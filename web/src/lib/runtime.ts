@@ -1,3 +1,5 @@
+export type RuntimeKind = "backend" | "conda" | "uv" | "venv";
+
 export type PythonEnvironment = {
   id: string;
   name: string;
@@ -7,17 +9,34 @@ export type PythonEnvironment = {
   has_python: boolean;
   is_backend?: boolean;
   can_install?: boolean;
+  can_delete?: boolean;
+  kind?: RuntimeKind;
+  registered?: boolean;
 };
+
+export function runtimeKind(environment: PythonEnvironment): RuntimeKind {
+  return environment.kind ?? (environment.id === "backend" ? "backend" : "conda");
+}
 
 export type EnvironmentJob = {
   id: string;
   title: string;
+  kind?: "install" | "delete" | "uninstall";
   status: "running" | "succeeded" | "failed";
   message: string;
   log: string;
   started_at: number;
   finished_at: number | null;
 };
+
+export type InstalledPackage = {
+  name: string;
+  version: string;
+  manager: "conda" | "pip" | "uv";
+  can_uninstall: boolean;
+};
+
+export type PackageInventory = { prefix: string; packages: InstalledPackage[] };
 
 export type RuntimeSelection = { selected: PythonEnvironment; error: string };
 export type RuntimeState = RuntimeSelection & {

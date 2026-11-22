@@ -2,18 +2,29 @@
 
 import { useLanguage } from "@/lib/i18n";
 
-import { FormEvent, useState } from "react";
+import { FormEvent, useRef, useState } from "react";
 import Link from "next/link";
-import { ArrowDown, ArrowLeft, ArrowUp, Check, FolderTree, Merge, Pencil, Plus, Trash2 } from "lucide-react";
+import { ArrowLeft, Check, FolderTree, GripVertical, Merge, Pencil, Plus, Trash2 } from "lucide-react";
 import { api, Category, errorMessage } from "@/lib/api";
+import { countCategoryProblems, findCategories, hasSameCategoryOrder } from "@/lib/categories";
+import { CategoryOrderEditor } from "./category-order-editor";
+import { CategorySearch } from "./category-search";
 import { useLibrary } from "./library-provider";
+import { ListPagination } from "./list-pagination";
 import { ErrorNotice, Modal } from "./ui";
 
 type CategoryAction = { type: "rename" | "merge" | "delete"; category: Category };
+type CategorySort = "manual" | "name" | "name-desc" | "newest" | "oldest";
+const CATEGORIES_PER_PAGE = 15;
+
+function creationTime(category: Category) {
+  const time = Date.parse(category.created_at || "");
+  return Number.isFinite(time) ? time : null;
+}
 
 export function CategoryManager() {
-  const { t, categoryLabel } = useLanguage();
-  const { categories, tasks, isLoading, error: libraryError, refresh } = useLibrary();
+  const { t, locale, categoryLabel } = useLanguage();
+  const { categories, tasks, isLoading, error: libraryError, refresh, saveCategoryOrder } = useLibrary();
   const [newName, setNewName] = useState("");
   const [action, setAction] = useState<CategoryAction | null>(null);
   const [name, setName] = useState("");
@@ -21,6 +32,43 @@ export function CategoryManager() {
   const [isBusy, setIsBusy] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
+  const [query, setQuery] = useState("");
+  const [sort, setSort] = useState<CategorySort>("manual");
+  const [page, setPage] = useState(1);
+  const [isReordering, setIsReordering] = useState(false);
+  const listHeading = useRef<HTMLDivElement>(null);
+  const collator = new Intl.Collator(locale === "zh-CN" ? "zh-CN-u-co-pinyin" : locale, { numeric: true, sensitivity: "base" });
+  const dateFormat = new Intl.DateTimeFormat(locale, { dateStyle: "medium" });
+  const categoryCounts = countCategoryProblems(tasks);
+  const sortedCategories = sortCategories(categories);
+  const matches = findCategories(sortedCategories, query, categoryLabel);
+  const pageCount = Math.max(1, Math.ceil(matches.length / CATEGORIES_PER_PAGE));
+  const currentPage = Math.min(page, pageCount);
+  const firstIndex = (currentPage - 1) * CATEGORIES_PER_PAGE;
+  const visibleCategories = matches.slice(firstIndex, firstIndex + CATEGORIES_PER_PAGE);
+  const isPreview = sort !== "manual";
+
+  function sortCategories(items: Category[]) {
+    if (sort === "manual") return items;
+    if (sort === "name" || sort === "name-desc") {
+      const direction = sort === "name" ? 1 : -1;
+      return [...items].sort((a, b) => direction * collator.compare(categoryLabel(a.name), categoryLabel(b.name)));
+    }
+    // Older records have no reliable creation date; keep them after dated categories.
+    return items.map((category) => ({ category, time: creationTime(category) }))
+      .sort((a, b) => {
+        if (a.time === null) return b.time === null ? 0 : 1;
+        if (b.time === null) return -1;
+        return sort === "newest" ? b.time - a.time : a.time - b.time;
+      })
+      .map(({ category }) => category);
+  }
+
+  function turnPage(nextPage: number) {
+    setPage(nextPage);
+    listHeading.current?.focus({ preventScroll: true });
+    listHeading.current?.scrollIntoView({ block: "start" });
+  }
 
   async function createCategory(event: FormEvent) {
     event.preventDefault();
@@ -35,15 +83,18 @@ export function CategoryManager() {
     finally { setIsBusy(false); }
   }
 
-  async function moveCategory(index: number, offset: number) {
-    const next = [...categories];
-    [next[index], next[index + offset]] = [next[index + offset], next[index]];
+  async function saveOrder(categories: Category[]) {
+    await saveCategoryOrder(categories.map(({ id }) => id));
+    setSort("manual");
+    setPage(1);
+    setMessage(t("分类顺序已同步到题库和分类选择框。"));
+  }
+
+  async function applySortedOrder() {
     setIsBusy(true);
     setError("");
     try {
-      await api("/categories/order", { method: "PUT", body: JSON.stringify({ category_ids: next.map((category) => category.id) }) });
-      await refresh();
-      setMessage(t("分类顺序已更新。"));
+      await saveOrder(sortedCategories);
     } catch (error) { setError(errorMessage(error)); }
     finally { setIsBusy(false); }
   }
@@ -80,18 +131,48 @@ export function CategoryManager() {
     <ErrorNotice message={error || libraryError} onRetry={() => void refresh().catch(() => undefined)} />
     {message && <div className="success-notice" role="status"><Check size={16} />{t(message)}</div>}
     <section className="category-management-panel"><form className="category-create-form" onSubmit={(event) => void createCategory(event)}><label htmlFor="category-name" className="form-label">{t("新增分类")}</label><div className="inline-form"><input id="category-name" className="field" value={newName} maxLength={60} required placeholder={t("例如：分布式训练、项目排错")} disabled={isBusy} onChange={(event) => setNewName(event.target.value)} /><button className="button button-primary" disabled={isBusy || !newName.trim() || isLoading || !!libraryError}><Plus size={17} />{t("添加分类")}</button></div></form>
-      <div className="category-table-heading"><span>{t("{0} 个分类", categories.length)}</span><span>{t("顺序会同步到题库与分类选择器")}</span></div>
+      <div className="category-management-toolbar" ref={listHeading} tabIndex={-1}>
+        <CategorySearch query={query} onChange={(value) => { setQuery(value); setPage(1); }} />
+        <select className="field category-sort" aria-label={t("分类排序")} disabled={isBusy} value={sort} onChange={(event) => { setSort(event.target.value as CategorySort); setPage(1); }}>
+          <option value="manual">{t("手动顺序")}</option>
+          <option value="name">{t("按名称 A–Z")}</option>
+          <option value="name-desc">{t("按名称 Z–A")}</option>
+          <option value="newest">{t("创建时间：最新优先")}</option>
+          <option value="oldest">{t("创建时间：最早优先")}</option>
+        </select>
+        <button type="button" className="button button-small" disabled={isLoading || isBusy || categories.length < 2} onClick={() => setIsReordering(true)}>
+          <GripVertical size={16} aria-hidden="true" />{t("调整顺序")}
+        </button>
+        {isPreview && <button type="button" className="button button-small button-primary" disabled={isBusy || hasSameCategoryOrder(sortedCategories, categories)} onClick={() => void applySortedOrder()}>
+          {t("应用到题库")}
+        </button>}
+      </div>
+      <div className="category-table-heading">
+        <span>{t("{0} 个分类", matches.length)}</span>
+        <span>{t(isPreview ? "这是排序预览。点「应用到题库」会保存所有分类的顺序。" : "题库和分类选择框使用此顺序。")}</span>
+      </div>
       {isLoading && <div className="empty-state">{t("正在加载分类…")}</div>}
-      {categories.map((category, index) => {
-        const count = tasks.filter((task) => task.category_ids.includes(category.id)).length;
-        return <div className="category-management-row" key={category.id}><div className="category-order"><button className="icon-button" disabled={isBusy || index === 0} aria-label={t("上移 {0}", categoryLabel(category.name))} onClick={() => void moveCategory(index, -1)}><ArrowUp size={15} /></button><button className="icon-button" disabled={isBusy || index === categories.length - 1} aria-label={t("下移 {0}", categoryLabel(category.name))} onClick={() => void moveCategory(index, 1)}><ArrowDown size={15} /></button></div>
-          <div className="category-name"><Link href={`/problems?category=${category.id}`}>{categoryLabel(category.name)}</Link><span className="muted">{t("{0} 个问题", count)}</span></div>
+      {visibleCategories.map((category) => {
+        const count = categoryCounts.get(category.id)?.total ?? 0;
+        const time = creationTime(category);
+        const creationDate = time === null ? t("创建日期未知") : t("创建于 {0}", dateFormat.format(time));
+        return <div className="category-management-row" key={category.id}>
+          <div className="category-name"><Link href={`/problems?category=${category.id}`}>{categoryLabel(category.name)}</Link><span className="muted">{t("{0} 个问题", count)} · {creationDate}</span></div>
           <div className="category-row-actions"><button className="text-button" disabled={isBusy} onClick={() => openAction("rename", category)}><Pencil size={14} />{t("改名")}</button><button className="text-button" disabled={isBusy || categories.length < 2} onClick={() => openAction("merge", category)}><Merge size={14} />{t("合并")}</button><button className="text-button danger" disabled={isBusy} onClick={() => openAction("delete", category)}><Trash2 size={14} />{t("删除")}</button></div>
         </div>;
       })}
       {!isLoading && !categories.length && <div className="empty-state"><FolderTree size={30} /><h3>{t("建立你的第一个分类")}</h3><p>{t("没有分类的问题仍然会保存在“未分类”中。")}</p></div>}
+      {!isLoading && !!categories.length && !matches.length && <div className="empty-state" role="status">{t("没有匹配的分类")}</div>}
+      {!isLoading && <ListPagination
+        label={t("分类分页")}
+        summary={t("第 {0}–{1} 项，共 {2} 个分类", firstIndex + 1, firstIndex + visibleCategories.length, matches.length)}
+        page={currentPage}
+        pageCount={pageCount}
+        onChange={turnPage}
+      />}
     </section>
     <p className="category-help">{t("一个问题可以归入多个分类。删除分类只移除分类关联；失去全部分类的问题会显示在“未分类”。")}</p>
+    {isReordering && <CategoryOrderEditor categories={categories} onClose={() => setIsReordering(false)} onSave={saveOrder} />}
     {action && <Modal title={actionTitle} onClose={() => setAction(null)} isBusy={isBusy}><form className="form-stack" onSubmit={(event) => void applyAction(event)}>
       {action.type === "rename" && <label className="form-label">{t("分类名称")}<input className="field" maxLength={60} required autoFocus value={name} disabled={isBusy} onChange={(event) => setName(event.target.value)} /></label>}
       {action.type === "merge" && <><p className="muted">{t("把“{0}”中的所有问题归入下方分类，然后移除原分类。题目和解法都会保留。", categoryLabel(action.category.name))}</p><label className="form-label">{t("合并到")}<select className="field" value={targetId} disabled={isBusy} onChange={(event) => setTargetId(event.target.value)}>{categories.filter((category) => category.id !== action.category.id).map((category) => <option value={category.id} key={category.id}>{categoryLabel(category.name)}</option>)}</select></label></>}

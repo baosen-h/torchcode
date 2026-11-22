@@ -14,6 +14,5 @@ notebooks/
 scripts/
 *.egg-info/
 
-bmc_qr.png
 docker-compose.yml
 Makefile

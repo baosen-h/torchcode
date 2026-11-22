@@ -25,7 +25,11 @@ class EnvironmentTests(unittest.TestCase):
         python.parent.mkdir(parents=True)
         python.touch()
         self.environment = {"id": environment_id(self.prefix), "name": "study", "prefix": str(self.prefix),
-                            "python": str(python), "has_python": True, "is_backend": False, "can_install": True}
+                            "python": str(python), "has_python": True, "is_backend": False, "can_install": True,
+                            "can_delete": True}
+        self.history = self.prefix / "conda-meta" / "history"
+        self.history.parent.mkdir()
+        self.history.touch()
         self.discovery = patch.object(self.manager, "discover", return_value=[self.manager.backend(), self.environment])
         self.discovery.start()
 
@@ -79,6 +83,35 @@ class EnvironmentTests(unittest.TestCase):
         self.assertIn("--no-input", command)
         self.assertNotIn("--user", command)
 
+    def test_package_inventory_uses_conda_records_for_distributions_with_different_names(self):
+        (self.history.parent / "native.json").write_text(json.dumps({
+            "name": "pytorch", "version": "2.0", "files": ["Lib/site-packages/torch-2.0.dist-info/METADATA"],
+        }), encoding="utf-8")
+        python_packages = [{"name": "torch", "version": "2.0"}, {"name": "pip", "version": "25.0"},
+                           {"name": "rich", "version": "14.1"}]
+        identifier = self.environment["id"]
+        with patch.object(self.manager, "python_packages", return_value=python_packages):
+            packages = {item["name"]: item for item in self.manager.package_inventory(identifier)["packages"]}
+            self.assertNotIn("torch", packages)
+            self.assertEqual(packages["pytorch"]["manager"], "conda")
+            self.assertFalse(packages["pip"]["can_uninstall"])
+            with self.assertRaisesRegex(ValueError, "发生变化"):
+                self.manager.uninstall_package(identifier, str(self.prefix), "pytorch", "2.0", "pip")
+            with patch.object(self.manager, "start_job", return_value="uninstall") as start:
+                self.manager.uninstall_package(identifier, str(self.prefix), "rich", "14.1", "pip")
+            self.assertEqual(start.call_args.args[1][0][-4:], ["uninstall", "--yes", "--", "rich"])
+            self.assertEqual(start.call_args.kwargs["kind"], "uninstall")
+
+    def test_conda_removal_plan_must_only_unlink_the_requested_package(self):
+        command = ["conda-test.exe", "remove", "--prefix", str(self.prefix), "--yes", "--offline", "sample"]
+        with patch("api.environments.read_package_command") as read:
+            read.return_value = {"actions": {"UNLINK": [{"name": "sample"}]}}
+            self.manager.check_conda_removal(command, "sample")
+            read.assert_called_with(command + ["--dry-run", "--json"])
+            read.return_value = {"actions": {"UNLINK": [{"name": "sample"}, {"name": "dependent"}]}}
+            with self.assertRaisesRegex(ValueError, "其他包"):
+                self.manager.check_conda_removal(command, "sample")
+
     def test_create_checks_names_versions_and_existing_names(self):
         for name, version in [("base", "3.11"), ("../bad", "3.11"), ("study", "3.11"), ("good", "2.7")]:
             with self.subTest(name=name), self.assertRaises(ValueError):
@@ -86,6 +119,55 @@ class EnvironmentTests(unittest.TestCase):
         with patch.object(self.manager, "start_job", return_value="new") as start:
             self.manager.create("torchcode-study", "3.11")
         self.assertEqual(start.call_args.args[1][0], ["conda-test.exe", "create", "--name", "torchcode-study", "python=3.11", "pip", "--yes"])
+
+    def test_custom_creation_uses_an_unused_absolute_prefix_as_one_argument(self):
+        destination = self.root / "ML environments"
+        with patch.object(self.manager, "start_job", return_value="new") as start:
+            self.manager.create(None, "3.11", str(destination))
+            self.assertEqual(start.call_args.args[1][0], ["conda-test.exe", "create", "--prefix", str(destination.resolve()), "python=3.11", "pip", "--yes"])
+            self.assertEqual(start.call_args.kwargs["creation_prefix"], destination.resolve())
+        for value in ("relative", str(self.prefix), str(self.root / "missing" / "nested"), str(self.root / ".." / "example")):
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                self.manager.create(None, "3.11", value)
+        with self.assertRaises(ValueError):
+            self.manager.create("named", "3.11", str(destination))
+
+    def test_custom_creation_wont_overwrite_a_directory_that_appeared_after_validation(self):
+        with patch("api.environments.subprocess.Popen") as spawn:
+            self.manager.start_job("test", [["conda-test.exe"]], creation_prefix=self.prefix)
+            job = self.wait_for_job()
+        spawn.assert_not_called()
+        self.assertEqual(job["status"], "failed")
+        self.assertTrue(self.history.is_file())
+
+    def test_removal_uses_a_fresh_catalog_and_requires_the_exact_confirmed_path(self):
+        identifier = self.environment["id"]
+        with self.assertRaisesRegex(ValueError, "路径已变化"):
+            self.manager.remove(identifier, str(self.root))
+        self.manager.discover.assert_called_with(refresh=True)
+        with patch.object(self.manager, "start_job", return_value="remove") as start:
+            self.assertEqual(self.manager.remove(identifier, str(self.prefix)), "remove")
+            self.assertEqual(start.call_args.args[1][0], ["conda-test.exe", "env", "remove", "--prefix", str(self.prefix), "--yes"])
+        with self.assertRaisesRegex(ValueError, "后端"):
+            self.manager.remove("backend", sys.prefix)
+        self.manager.select(identifier)
+        with self.assertRaisesRegex(ValueError, "当前使用"):
+            self.manager.remove(identifier, str(self.prefix))
+        self.manager.select("backend")
+        with self.manager.lease(), self.assertRaises(EnvironmentBusyError):
+            self.manager.remove(identifier, str(self.prefix))
+        self.environment["can_delete"] = False
+        with self.assertRaisesRegex(ValueError, "受保护"):
+            self.manager.remove(identifier, str(self.prefix))
+
+    def test_deletion_does_not_report_success_if_conda_left_the_directory(self):
+        with patch("api.environments.subprocess.Popen") as spawn:
+            spawn.return_value.wait.return_value = 0
+            self.manager.remove(self.environment["id"], str(self.prefix))
+            job = self.wait_for_job()
+        self.assertEqual(job["kind"], "delete")
+        self.assertEqual(job["status"], "failed")
+        self.assertIn("目录仍存在", job["message"])
 
     def test_empty_environment_can_receive_python_but_existing_python_cannot_be_replaced(self):
         with self.assertRaises(ValueError):
@@ -158,6 +240,25 @@ class EnvironmentDiscoveryTests(unittest.TestCase):
                 self.assertEqual(environment["id"], "backend")
                 self.assertIsNone(command)
 
+    def test_only_verified_unprotected_conda_prefixes_are_removable(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory).resolve()
+            startup = root / "startup.json"
+            manager = EnvironmentManager(root / "runtime.json", conda_executable="conda-test.exe")
+            base, outside, parent, active, launch, unknown = (root / name for name in ("base", "outside", "parent", "active", "launcher", "unknown"))
+            nested = parent / "nested"
+            for prefix in (base, outside, parent, nested, active, launch):
+                metadata = prefix / "conda-meta"
+                metadata.mkdir(parents=True)
+                (metadata / "history").touch()
+            unknown.mkdir()
+            startup.write_text(json.dumps({"python": str(python_path(launch))}), encoding="utf-8-sig")
+            info = {"envs": [str(prefix) for prefix in (base, outside, parent, nested, active, launch, unknown)],
+                    "root_prefix": str(base), "active_prefix": str(active)}
+            with patch("api.environments.STARTUP_SETTINGS", startup):
+                environments = {item["name"]: item["can_delete"] for item in manager.conda_environments(info)}
+            self.assertEqual({name for name, can_delete in environments.items() if can_delete}, {"outside", "nested"})
+
 
 class EnvironmentApiTests(unittest.TestCase):
     def setUp(self):
@@ -184,6 +285,20 @@ class EnvironmentApiTests(unittest.TestCase):
         self.assertEqual(response.status_code, 403)
         response = self.client.put("/api/environments/current", json={"environment_id": "backend"}, headers={"Host": "other-host"})
         self.assertEqual(response.status_code, 403)
+
+    def test_custom_prefix_and_delete_requests_use_the_manager_and_local_gate(self):
+        with patch.object(self.manager, "create", return_value="new") as create:
+            result = self.client.post("/api/environments", json={"prefix": str(self.manager.path.parent / "new"), "python_version": "3.12"})
+        self.assertEqual(result.status_code, 202, result.text)
+        self.assertEqual(create.call_args.args[:2], (None, "3.12"))
+        body = {"environment_id": "conda_test", "prefix": str(self.manager.path.parent / "test")}
+        with patch.object(self.manager, "remove", return_value="removed") as remove:
+            forbidden = self.client.post("/api/environments/delete", json=body, headers={"Origin": "https://example.com"})
+            self.assertEqual(forbidden.status_code, 403)
+            remove.assert_not_called()
+            response = self.client.post("/api/environments/delete", json=body)
+            self.assertEqual(response.status_code, 202)
+            remove.assert_called_once_with(body["environment_id"], body["prefix"])
 
     def test_busy_installation_is_a_visible_conflict_and_not_a_submission(self):
         task = self.client.post("/api/tasks", json={"title": "test"}).json()

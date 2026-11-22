@@ -13,7 +13,8 @@ from urllib.parse import urlsplit
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, Response
-from pydantic import BaseModel, Field, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
+from starlette.concurrency import run_in_threadpool
 
 sys.path.append(str(Path(__file__).resolve().parent.parent))
 
@@ -32,15 +33,16 @@ Status = Literal["todo", "attempted", "solved"]
 MAX_TEXT_LENGTH = 1_000_000
 MAX_MARKDOWN_LENGTH = 5_000_000
 BUILTIN_SOURCE_URL = "https://github.com/duoan/TorchCode"
+MAX_IMPORT_BYTES = 5 * 1024 * 1024
 
 
-class TaskInput(BaseModel):
+class ProblemFields(BaseModel):
     title: str = Field(min_length=1, max_length=200)
     description: str = Field(default="", max_length=MAX_MARKDOWN_LENGTH)
+    solution: str = Field(default="", max_length=MAX_MARKDOWN_LENGTH)
     difficulty: Difficulty = ""
     initial_code: str = Field(default="", max_length=MAX_TEXT_LENGTH)
     source_url: str = Field(default="", max_length=2000)
-    category_ids: list[str] = Field(default_factory=list, max_length=100)
 
     @field_validator("title")
     @classmethod
@@ -58,6 +60,10 @@ class TaskInput(BaseModel):
         return value
 
 
+class TaskInput(ProblemFields):
+    category_ids: list[str] = Field(default_factory=list, max_length=100)
+
+
 class CategoryInput(BaseModel):
     name: str = Field(min_length=1, max_length=60)
 
@@ -71,6 +77,10 @@ class CategoryInput(BaseModel):
 
 class CategorySelection(BaseModel):
     category_ids: list[str] = Field(max_length=100)
+
+
+class CategoryOrder(BaseModel):
+    category_ids: list[str] = Field(max_length=1000)
 
 
 class MergeCategory(BaseModel):
@@ -125,6 +135,44 @@ class TestCaseSuite(BaseModel):
         return validate_test_cases(values)
 
 
+class ImportTestCase(TestCaseInput):
+    model_config = ConfigDict(extra="forbid")
+
+
+class ImportProblem(ProblemFields):
+    model_config = ConfigDict(extra="forbid")
+    key: str = Field(pattern=r"^[a-z0-9][a-z0-9._-]{0,99}$")
+    categories: list[str] = Field(default_factory=list, max_length=100)
+    test_cases: list[ImportTestCase] = Field(default_factory=list, max_length=50)
+
+    @field_validator("categories")
+    @classmethod
+    def validate_categories(cls, values):
+        names = {}
+        for value in values:
+            name = CategoryInput(name=value.strip()).name
+            names.setdefault(name.casefold(), name)
+        return list(names.values())
+
+    @field_validator("test_cases")
+    @classmethod
+    def validate_suite(cls, values):
+        return validate_test_cases(values)
+
+
+class ProblemPack(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    format: Literal["torchcode-problems"]
+    version: Literal[1]
+    problems: list[ImportProblem] = Field(min_length=1, max_length=200)
+
+    @model_validator(mode="after")
+    def validate_keys(self):
+        if len({problem.key for problem in self.problems}) != len(self.problems):
+            raise ValueError("文件中的题目 key 不能重复")
+        return self
+
+
 class SubmitRequest(BaseModel):
     code: str = Field(max_length=MAX_TEXT_LENGTH)
     tests_revision: int | None = Field(default=None, ge=0)
@@ -143,6 +191,7 @@ class LegacyRecords(BaseModel):
 
 
 class BackupTask(TaskInput):
+    solution: str | None = Field(default=None, max_length=MAX_MARKDOWN_LENGTH)
     id: str = Field(pattern=r"^custom_[a-f0-9]{32}$")
     problem_number: int | None = Field(default=None, ge=1, le=1_000_000_000)
     created_at: str
@@ -159,6 +208,7 @@ class BackupTask(TaskInput):
 class BackupCategory(CategoryInput):
     id: str = Field(min_length=1, max_length=100)
     position: int = Field(ge=0)
+    created_at: str | None = Field(default=None, max_length=40)
 
 
 class BackupAssignment(BaseModel):
@@ -267,7 +317,7 @@ def create_app(database_path=None, environment_manager=None):
         return task
 
     def task_summaries(tasks):
-        return [{key: value for key, value in task.items() if key not in {"hint", "description", "initial_code", "progress", "test_cases", "tests_revision"}}
+        return [{key: value for key, value in task.items() if key not in {"hint", "description", "solution", "initial_code", "progress", "test_cases", "tests_revision"}}
                 | {"search_text": re.sub(r"data:image/[^;]+;base64,[A-Za-z0-9+/=]+", "", task["description"] + "\n" + task["progress"]["notes"]),
                    "progress": {key: value for key, value in task["progress"].items() if key not in {"code", "notes"}}}
                 for task in tasks]
@@ -309,6 +359,24 @@ def create_app(database_path=None, environment_manager=None):
     def list_tasks():
         return task_summaries(library_tasks(store.snapshot()))
 
+    @application.get("/api/problem-import/schema")
+    def problem_import_schema():
+        return ProblemPack.model_json_schema()
+
+    @application.post("/api/problem-import")
+    async def import_problems(request: Request, apply: bool = False):
+        raw = bytearray()
+        async for chunk in request.stream():
+            if len(raw) + len(chunk) > MAX_IMPORT_BYTES:
+                raise HTTPException(status_code=413, detail="题目文件不能超过 5 MB")
+            raw.extend(chunk)
+        try:
+            pack = ProblemPack.model_validate_json(raw.removeprefix(b"\xef\xbb\xbf"))
+        except ValidationError as error:
+            issues = error.errors(include_url=False, include_context=False, include_input=False)
+            raise HTTPException(status_code=422, detail=issues) from error
+        return await run_in_threadpool(store.import_problems, [problem.model_dump() for problem in pack.problems], apply)
+
     @application.post("/api/tasks", status_code=201)
     def create_task(request: TaskInput):
         return task_details(store.create_task(request.model_dump()))
@@ -323,7 +391,8 @@ def create_app(database_path=None, environment_manager=None):
     def update_task(task_id: str, request: TaskInput):
         if task_details(task_id)["source"] != "custom":
             raise HTTPException(status_code=400, detail="内置题目内容由判题引擎维护，可以调整分类或添加个人解法")
-        store.update_task(task_id, request.model_dump())
+        excluded_fields = {"solution"} - request.model_fields_set
+        store.update_task(task_id, request.model_dump(exclude=excluded_fields))
         return task_details(task_id)
 
     @application.delete("/api/tasks/{task_id}")
@@ -389,7 +458,7 @@ def create_app(database_path=None, environment_manager=None):
         return next(category for category in store.snapshot()["categories"] if category["id"] == category_id)
 
     @application.put("/api/categories/order")
-    def reorder_categories(request: CategorySelection):
+    def reorder_categories(request: CategoryOrder):
         store.reorder_categories(request.category_ids)
         return {"saved": True}
 

@@ -11,7 +11,7 @@ import { Allotment } from "allotment";
 import { ArrowLeft, Check, ChevronDown, ExternalLink, FolderTree, Pencil, Play, RotateCcw, Trash2 } from "lucide-react";
 import "allotment/dist/style.css";
 import "katex/dist/katex.min.css";
-import { api, COMPLETION_LABELS, errorMessage, safeReturnPath, STATUS_LABELS, TaskDetails, TaskStatus, TestCase } from "@/lib/api";
+import { api, COMPLETION_LABELS, deleteCustomProblem, errorMessage, safeReturnPath, STATUS_LABELS, TaskDetails, TaskStatus, TestCase } from "@/lib/api";
 import { useTaskDraft } from "@/lib/use-task-draft";
 import { useTestCases } from "@/lib/use-test-cases";
 import { useLibrary } from "./library-provider";
@@ -51,7 +51,7 @@ function LoadedWorkspace({ task, onTaskChange }: { task: TaskDetails; onTaskChan
   const searchParams = useSearchParams();
   const returnPath = safeReturnPath(searchParams.get("returnTo"));
   const { draft, updateDraft, flush, saveState, saveError, storageWarning } = useTaskDraft(task);
-  const [activeTab, setActiveTab] = useState<"problem" | "notes" | "tests" | "results">("problem");
+  const [activeTab, setActiveTab] = useState<"problem" | "solution" | "notes" | "tests" | "results">("problem");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isBusy, setIsBusy] = useState(false);
   const [results, setResults] = useState<SubmissionResponse | null>(null);
@@ -134,9 +134,8 @@ function LoadedWorkspace({ task, onTaskChange }: { task: TaskDetails; onTaskChan
     setError("");
     try {
       await flush();
-      await api(`/tasks/${task.id}`, { method: "DELETE" });
-      try { localStorage.removeItem(`torchcode_draft_${task.id}`); localStorage.removeItem(`torchcode_code_${task.id}`); localStorage.removeItem(`torchcode_tests_${task.id}`); } catch { /* The task has been deleted from the database. */ }
-      await refresh();
+      await deleteCustomProblem(task.id);
+      await refresh().catch(() => undefined);
       router.push(returnPath);
     } catch (error) { setError(errorMessage(error)); setIsBusy(false); }
   }
@@ -149,10 +148,10 @@ function LoadedWorkspace({ task, onTaskChange }: { task: TaskDetails; onTaskChan
     </div>
     <ErrorNotice message={error || saveError || storageWarning} onRetry={saveError ? () => void flush().catch(() => undefined) : undefined} />
     <div className="workspace-panes"><Allotment defaultSizes={[100, 100]} minSize={280} onChange={() => editorRef.current?.layout()}>
-      <div className="workspace-left"><div className="workspace-tabs"><button className={activeTab === "problem" ? "active" : ""} onClick={() => setActiveTab("problem")}>{t("问题描述")}</button><button className={activeTab === "notes" ? "active" : ""} onClick={() => setActiveTab("notes")}>{t("我的解法")}</button>{isCustom && <button className={activeTab === "tests" ? "active" : ""} onClick={() => setActiveTab("tests")}>{t("测试用例")}{testSuite.isDirty && <span className="tests-unsaved" aria-hidden="true" title={t("有未保存的用例")}>●</span>}</button>}<button className={activeTab === "results" ? "active" : ""} onClick={() => setActiveTab("results")}>{t("测试结果")}{results && results.mode !== "run" && <span className={results.success ? "text-success" : "text-error"}>{results.passed}/{results.total}</span>}</button></div>
+      <div className="workspace-left"><div className="workspace-tabs"><button className={activeTab === "problem" ? "active" : ""} onClick={() => setActiveTab("problem")}>{t("问题描述")}</button>{task.solution?.trim() && <button className={activeTab === "solution" ? "active" : ""} onClick={() => setActiveTab("solution")}>{t("题解")}</button>}<button className={activeTab === "notes" ? "active" : ""} onClick={() => setActiveTab("notes")}>{t("我的解法")}</button>{isCustom && <button className={activeTab === "tests" ? "active" : ""} onClick={() => setActiveTab("tests")}>{t("测试用例")}{testSuite.isDirty && <span className="tests-unsaved" aria-hidden="true" title={t("有未保存的用例")}>●</span>}</button>}<button className={activeTab === "results" ? "active" : ""} onClick={() => setActiveTab("results")}>{t("测试结果")}{results && results.mode !== "run" && <span className={results.success ? "text-success" : "text-error"}>{results.passed}/{results.total}</span>}</button></div>
         <div className={`workspace-description ${activeTab === "notes" ? "notes-pane" : ""}`}>
           {activeTab === "problem" && <>
-            <div className="task-title-row"><h1><span className="task-number">#{Number.isInteger(task.problem_number) ? String(task.problem_number).padStart(2, "0") : "—"}</span>{task.title}</h1><div>{isCustom && <button className="icon-button" aria-label={t("编辑问题")} title={t("编辑问题")} disabled={isBusy} onClick={() => setIsEditing(true)}><Pencil size={17} /></button>}{isCustom && <button className="icon-button danger" aria-label={t("删除问题")} title={t("删除问题")} disabled={isBusy} onClick={() => { setError(""); setConfirmation("delete"); }}><Trash2 size={17} /></button>}</div></div>
+            <div className="task-title-row"><h1><span className="task-number">#{Number.isInteger(task.problem_number) ? String(task.problem_number).padStart(2, "0") : "—"}</span>{task.title}</h1><div>{isCustom && <button className="icon-button" aria-label={t("编辑问题")} title={t("编辑问题")} disabled={isBusy || isSubmitting} onClick={() => setIsEditing(true)}><Pencil size={17} /></button>}{isCustom && <button className="text-button danger task-delete-button" type="button" disabled={isBusy || isSubmitting} onClick={() => { setError(""); setConfirmation("delete"); }}><Trash2 size={15} aria-hidden="true" />{t("删除问题")}</button>}</div></div>
             <div className="task-metadata"><DifficultyBadge difficulty={task.difficulty} /><span className={`source-label ${isCustom ? "custom" : ""}`}>{isCustom ? t("自建问题") : t("内置练习")}</span>{hasSolved && <span className="solved-label"><Check size={16} />{t("已解决 ·")} {task.progress.completion_source ? t(COMPLETION_LABELS[task.progress.completion_source]) : t("自行确认")}</span>}
               {isCustom && !hasSolved && <select className="status-select" aria-label={t("问题状态")} value={task.progress.status} disabled={isBusy} onChange={(event) => void updateStatus(event.target.value as TaskStatus)}><option value="todo">{t("未开始")}</option><option value="attempted">{t("进行中")}</option></select>}</div>
             <div className="task-categories">{categories.filter((category) => task.category_ids.includes(category.id)).map((category) => <span className="tag" key={category.id}>{categoryLabel(category.name)}</span>)}<button className="text-button" onClick={() => { setSelectedCategories(task.category_ids); setError(""); setIsEditingCategories(true); }}><FolderTree size={14} />{t("调整分类")}</button></div>
@@ -163,6 +162,7 @@ function LoadedWorkspace({ task, onTaskChange }: { task: TaskDetails; onTaskChan
             {task.progress.solved_at && <p className="solved-date">{t("解决于 {0}", new Date(task.progress.solved_at).toLocaleString(locale))}</p>}
             {task.progress.last_opened_at && <p className="solved-date">{t("最近打开：{0}", new Date(task.progress.last_opened_at).toLocaleString(locale))}</p>}
           </>}
+          {activeTab === "solution" && task.solution && <Markdown preserveHeading>{task.solution}</Markdown>}
           {activeTab === "notes" && <><div className="notes-heading"><div><h2>{t("我的解法")}</h2><p className="muted">{t("记录思路、关键代码与踩过的坑，支持 Markdown。")}</p></div><button className="button button-small" onClick={() => setNotesPreview(!notesPreview)}>{notesPreview ? t("继续编辑") : t("预览")}</button></div>{notesPreview ? draft.notes ? <Markdown>{draft.notes}</Markdown> : <div className="empty-state">{t("还没有解法记录。")}</div> : <MarkdownEditor className="notes-editor" rows={12} ariaLabel={t("我的解法")} value={draft.notes} onChange={(notes) => updateDraft({ notes })} placeholder={t("## 解决思路\n\n这次问题的原因是什么？\n\n## 关键实现\n\n## 下次遇到时要注意")} disabled={isBusy} />}</>}
           {activeTab === "results" && <TestResults results={results} isSubmitting={isSubmitting} />}
           {activeTab === "tests" && isCustom && <TestCasesEditor cases={testSuite.cases} onChange={changeTestCases} onSave={() => void testSuite.save().catch(() => undefined)} onDiscard={() => { testSuite.discard(); setResults(null); }} isDirty={testSuite.isDirty} isSaving={testSuite.isSaving} disabled={isBusy || isSubmitting} error={testSuite.error} />}
@@ -173,7 +173,7 @@ function LoadedWorkspace({ task, onTaskChange }: { task: TaskDetails; onTaskChan
         <div className="editor-footer"><span>{t(STATUS_LABELS[task.progress.status])}</span><span>{isCustom ? t("代码与解法自动保存 · 用例需保存") : t("代码与解法自动保存")}</span></div>
       </div>
     </Allotment></div>
-    {isEditing && <TaskForm task={task} onClose={() => setIsEditing(false)} onSaved={(updated) => { onTaskChange(updated); setIsEditing(false); }} />}
+    {isEditing && <TaskForm task={task} onClose={() => setIsEditing(false)} onSaved={(updated) => { onTaskChange(updated); setIsEditing(false); if (activeTab === "solution" && !updated.solution?.trim()) setActiveTab("problem"); }} />}
     {isEditingCategories && <Modal title={t("调整题目分类")} onClose={() => setIsEditingCategories(false)} isBusy={isBusy}><p className="muted modal-intro">{t("一道题可以属于多个分类；取消全部选择后进入“未分类”。")}</p><CategoryPicker selected={selectedCategories} onChange={setSelectedCategories} /><ErrorNotice message={error} /><div className="modal-actions"><button className="button" onClick={() => setIsEditingCategories(false)} disabled={isBusy}>{t("取消")}</button><button className="button button-primary" disabled={isBusy} onClick={() => void saveCategories()}>{isBusy ? t("保存中…") : t("保存分类")}</button></div></Modal>}
     {confirmation && <Modal title={confirmation === "delete" ? t("删除这个问题？") : t("重置代码？")} onClose={() => setConfirmation(null)} isBusy={isBusy}><p className="muted">{confirmation === "delete" ? t("“{0}”及其个人解法、代码草稿和完成记录将被删除。建议先在题库页导出备份。", task.title) : t("当前代码草稿将恢复为题目的初始代码。个人解法和完成状态保留。")}</p><ErrorNotice message={error} /><div className="modal-actions"><button className="button" onClick={() => setConfirmation(null)} disabled={isBusy}>{t("取消")}</button><button className={`button ${confirmation === "delete" ? "button-danger" : "button-primary"}`} disabled={isBusy} onClick={() => { if (confirmation === "delete") { void deleteTask(); return; } updateDraft({ code: task.initial_code }); setResults(null); setConfirmation(null); }}>{isBusy ? t("处理中…") : confirmation === "delete" ? t("确认删除") : t("重置代码")}</button></div></Modal>}
   </main>;

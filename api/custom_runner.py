@@ -61,6 +61,7 @@ def run_payload(request, mode, enabled_count, timeout_seconds, command_prefix):
     if command_prefix:
         environment["PYTHONNOUSERSITE"] = "1"
         environment.pop("PYTHONPATH", None)
+        environment.pop("PYTHONHOME", None)
     flags = {"creationflags": subprocess.CREATE_NO_WINDOW} if os.name == "nt" else {"start_new_session": True}
     payload = json.dumps(request, ensure_ascii=False)
     with tempfile.TemporaryDirectory(prefix="torchcode-run-") as directory:

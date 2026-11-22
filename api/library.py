@@ -7,7 +7,7 @@ import sqlite3
 from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
-from uuid import uuid4
+from uuid import NAMESPACE_URL, uuid4, uuid5
 
 from api.images import compact_images, export_images, import_images, save_image
 
@@ -72,7 +72,7 @@ class LibraryStore:
                 );
                 CREATE TABLE IF NOT EXISTS categories (
                     id TEXT PRIMARY KEY, name TEXT NOT NULL COLLATE NOCASE UNIQUE,
-                    position INTEGER NOT NULL
+                    position INTEGER NOT NULL, created_at TEXT
                 );
                 CREATE TABLE IF NOT EXISTS task_categories (
                     task_id TEXT NOT NULL, category_id TEXT NOT NULL
@@ -95,9 +95,14 @@ class LibraryStore:
                 connection.execute("ALTER TABLE custom_tasks ADD COLUMN tests_revision INTEGER NOT NULL DEFAULT 0")
             if "problem_number" not in columns:
                 connection.execute("ALTER TABLE custom_tasks ADD COLUMN problem_number INTEGER")
+            if "solution" not in columns:
+                connection.execute("ALTER TABLE custom_tasks ADD COLUMN solution TEXT NOT NULL DEFAULT ''")
             progress_columns = {row["name"] for row in connection.execute("PRAGMA table_info(progress)")}
             if "last_opened_at" not in progress_columns:
                 connection.execute("ALTER TABLE progress ADD COLUMN last_opened_at TEXT")
+            category_columns = {row["name"] for row in connection.execute("PRAGMA table_info(categories)")}
+            if "created_at" not in category_columns:
+                connection.execute("ALTER TABLE categories ADD COLUMN created_at TEXT")
             highest_number = connection.execute("SELECT COALESCE(MAX(problem_number), ?) FROM custom_tasks", (len(builtin_ids),)).fetchone()[0]
             next_number = max(highest_number, len(builtin_ids)) + 1
             for row in connection.execute("SELECT id FROM custom_tasks WHERE problem_number IS NULL ORDER BY created_at, id").fetchall():
@@ -112,9 +117,11 @@ class LibraryStore:
             if connection.execute("SELECT 1 FROM metadata WHERE key = 'database_id'").fetchone():
                 return
             connection.execute("INSERT INTO metadata VALUES ('database_id', ?)", (uuid4().hex,))
+            created_at = timestamp()
             for position, (name, task_ids) in enumerate(DEFAULT_CATEGORIES.items()):
                 category_id = "category_" + uuid4().hex
-                connection.execute("INSERT INTO categories VALUES (?, ?, ?)", (category_id, name, position))
+                connection.execute("INSERT INTO categories (id, name, position, created_at) VALUES (?, ?, ?, ?)",
+                                   (category_id, name, position, created_at))
                 connection.executemany("INSERT INTO task_categories VALUES (?, ?)",
                                        [(task_id, category_id) for task_id in task_ids if task_id in builtin_ids])
 
@@ -134,21 +141,62 @@ class LibraryStore:
 
     def create_task(self, values):
         task_id = "custom_" + uuid4().hex
-        now = timestamp()
         with self.connection() as connection:
             connection.execute("BEGIN IMMEDIATE")
-            values = {**values, 'description': compact_images(connection, values['description'])}
             self._validate_categories(connection, values["category_ids"])
-            sequence = connection.execute("SELECT value FROM metadata WHERE key = 'next_problem_number'").fetchone()
-            problem_number = int(sequence[0])
-            connection.execute("UPDATE metadata SET value = ? WHERE key = 'next_problem_number'", (str(problem_number + 1),))
-            connection.execute("""INSERT INTO custom_tasks
-                               (id, title, description, difficulty, initial_code, source_url, created_at, updated_at, problem_number)
-                               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
-                               (task_id, values["title"], values["description"], values["difficulty"],
-                                values["initial_code"], values["source_url"], now, now, problem_number))
-            self._assign_categories(connection, task_id, values["category_ids"])
+            self._insert_task(connection, task_id, values)
         return task_id
+
+    def _insert_task(self, connection, task_id, values):
+        now = timestamp()
+        description = compact_images(connection, values["description"])
+        solution = compact_images(connection, values.get("solution", ""))
+        sequence = connection.execute("SELECT value FROM metadata WHERE key = 'next_problem_number'").fetchone()
+        problem_number = int(sequence[0])
+        connection.execute("UPDATE metadata SET value = ? WHERE key = 'next_problem_number'", (str(problem_number + 1),))
+        connection.execute("""INSERT INTO custom_tasks
+            (id, title, description, solution, difficulty, initial_code, source_url, created_at, updated_at, problem_number, test_cases_json)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+            (task_id, values["title"], description, solution, values["difficulty"], values["initial_code"], values["source_url"],
+             now, now, problem_number, json.dumps(values.get("test_cases", []), ensure_ascii=False)))
+        self._assign_categories(connection, task_id, values["category_ids"])
+        return problem_number
+
+    def import_problems(self, problems, apply):
+        with self.connection() as connection:
+            connection.execute("BEGIN IMMEDIATE" if apply else "BEGIN")
+            categories = {row["name"].casefold(): row["id"] for row in connection.execute("SELECT id, name FROM categories ORDER BY position, id")}
+            new_categories = {}
+            results = []
+            for problem in problems:
+                task_id = "custom_" + uuid5(NAMESPACE_URL, "urn:torchcode:problem-import:" + problem["key"]).hex
+                existing = connection.execute("SELECT title, problem_number, solution FROM custom_tasks WHERE id = ?", (task_id,)).fetchone()
+                item = {"key": problem["key"], "id": task_id, "title": existing["title"] if existing else problem["title"],
+                        "status": "skipped" if existing else "ready", "problem_number": existing["problem_number"] if existing else None,
+                        "categories": problem["categories"], "test_count": len(problem["test_cases"]),
+                        "has_solution": bool((existing["solution"] if existing else problem.get("solution", "")).strip())}
+                if not existing:
+                    item.update(self._prepare_import_problem(connection, problem, task_id, categories, new_categories, apply))
+                results.append(item)
+            skipped = sum(item["status"] == "skipped" for item in results)
+            return {"applied": apply, "added": len(results) - skipped if apply else 0,
+                    "ready": 0 if apply else len(results) - skipped, "skipped": skipped,
+                    "new_categories": list(new_categories.values()), "problems": results}
+
+    def _prepare_import_problem(self, connection, problem, task_id, categories, new_categories, apply):
+        category_ids = []
+        for name in problem["categories"]:
+            key = name.casefold()
+            if key not in categories:
+                new_categories.setdefault(key, name)
+                if apply:
+                    categories[key] = self._insert_category(connection, name)
+            if apply:
+                category_ids.append(categories[key])
+        if not apply:
+            return {}
+        number = self._insert_task(connection, task_id, {**problem, "category_ids": category_ids})
+        return {"status": "added", "problem_number": number}
 
     def save_test_cases(self, task_id, test_cases, expected_revision):
         with self.connection() as connection:
@@ -170,11 +218,12 @@ class LibraryStore:
     def update_task(self, task_id, values):
         with self.connection() as connection:
             values = {**values, 'description': compact_images(connection, values['description'])}
+            solution = compact_images(connection, values["solution"]) if "solution" in values else None
             self._validate_categories(connection, values["category_ids"])
             cursor = connection.execute("""UPDATE custom_tasks SET title = ?, description = ?, difficulty = ?,
-                initial_code = ?, source_url = ?, updated_at = ? WHERE id = ?""",
+                initial_code = ?, source_url = ?, updated_at = ?, solution = COALESCE(?, solution) WHERE id = ?""",
                 (values["title"], values["description"], values["difficulty"], values["initial_code"],
-                 values["source_url"], timestamp(), task_id))
+                 values["source_url"], timestamp(), solution, task_id))
             if not cursor.rowcount:
                 raise KeyError("未找到自建问题")
             self._assign_categories(connection, task_id, values["category_ids"])
@@ -202,10 +251,15 @@ class LibraryStore:
             self._assign_categories(connection, task_id, category_ids)
 
     def create_category(self, name):
-        category_id = "category_" + uuid4().hex
         with self.connection() as connection:
-            position = connection.execute("SELECT COALESCE(MAX(position), -1) + 1 FROM categories").fetchone()[0]
-            connection.execute("INSERT INTO categories VALUES (?, ?, ?)", (category_id, name, position))
+            connection.execute("BEGIN IMMEDIATE")
+            return self._insert_category(connection, name)
+
+    def _insert_category(self, connection, name):
+        category_id = "category_" + uuid4().hex
+        position = connection.execute("SELECT COALESCE(MAX(position), -1) + 1 FROM categories").fetchone()[0]
+        connection.execute("INSERT INTO categories (id, name, position, created_at) VALUES (?, ?, ?, ?)",
+                           (category_id, name, position, timestamp()))
         return category_id
 
     def rename_category(self, category_id, name):
@@ -333,28 +387,36 @@ class LibraryStore:
             known_ids = builtin_ids | existing_ids | imported_ids
             category_map = {}
             for category in backup["categories"]:
-                matching = connection.execute("SELECT id FROM categories WHERE name = ? COLLATE NOCASE", (category["name"],)).fetchone()
+                matching = connection.execute("SELECT id, created_at FROM categories WHERE name = ? COLLATE NOCASE", (category["name"],)).fetchone()
                 category_id = matching[0] if matching else category["id"]
                 category_map[category["id"]] = category_id
+                created_at = category.get("created_at")
                 if matching:
+                    if created_at and not matching["created_at"]:
+                        connection.execute("UPDATE categories SET created_at = ? WHERE id = ?", (created_at, category_id))
                     continue
-                connection.execute("""INSERT INTO categories VALUES (?, ?, ?) ON CONFLICT(id)
-                    DO UPDATE SET name = excluded.name, position = excluded.position""",
-                    (category_id, category["name"], category["position"]))
+                connection.execute("""INSERT INTO categories (id, name, position, created_at)
+                    VALUES (?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET name = excluded.name,
+                    position = excluded.position, created_at = COALESCE(categories.created_at, excluded.created_at)""",
+                    (category_id, category["name"], category["position"], created_at))
             for task in backup["custom_tasks"]:
                 task = {**task, 'description': compact_images(connection, task['description'])}
+                solution = task.get("solution")
+                if solution is not None:
+                    solution = compact_images(connection, solution)
                 if task["id"] in builtin_ids:
                     raise ValueError("备份中的自建问题 ID 与内置题目冲突")
                 problem_number = self._import_problem_number(connection, task, len(builtin_ids))
                 connection.execute("""INSERT INTO custom_tasks
-                    (id, title, description, difficulty, initial_code, source_url, created_at, updated_at, test_cases_json, tests_revision, problem_number)
-                    VALUES (:id, :title, :description, :difficulty, :initial_code, :source_url, :created_at, :updated_at, :test_cases_json, :tests_revision, :problem_number)
+                    (id, title, description, solution, difficulty, initial_code, source_url, created_at, updated_at, test_cases_json, tests_revision, problem_number)
+                    VALUES (:id, :title, :description, COALESCE(:solution, ''), :difficulty, :initial_code, :source_url, :created_at, :updated_at, :test_cases_json, :tests_revision, :problem_number)
                     ON CONFLICT(id) DO UPDATE SET title = excluded.title, description = excluded.description,
+                    solution = COALESCE(:solution, custom_tasks.solution),
                     difficulty = excluded.difficulty, initial_code = excluded.initial_code,
                     source_url = excluded.source_url, updated_at = excluded.updated_at,
                     test_cases_json = excluded.test_cases_json,
                     tests_revision = MAX(custom_tasks.tests_revision, excluded.tests_revision) + 1""",
-                    {**task, "test_cases_json": json.dumps(task.get("test_cases", []), ensure_ascii=False),
+                    {**task, "solution": solution, "test_cases_json": json.dumps(task.get("test_cases", []), ensure_ascii=False),
                      "tests_revision": task.get("tests_revision", 0), "problem_number": problem_number})
             assignments = {}
             for assignment in backup["task_categories"]:

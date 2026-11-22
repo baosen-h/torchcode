@@ -1,6 +1,12 @@
 import type { NextConfig } from "next";
 
+const localBuildDirectory = process.env.TORCHCODE_FRONTEND_BUILD_DIR;
+
 const nextConfig: NextConfig = {
+  ...(localBuildDirectory && {
+    distDir: localBuildDirectory,
+    typescript: { tsconfigPath: `${localBuildDirectory}.tsconfig.json` },
+  }),
   async rewrites() {
     return [{
       source: "/api/:path*",

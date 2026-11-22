@@ -7,7 +7,7 @@ judge, and original web interface remain credited to An, Duo
 
 The starting upstream revision for this version is
 [`e3c8782a4be4f7cdb4de871ec739f66370968a77`](https://github.com/duoan/TorchCode/commit/e3c8782a4be4f7cdb4de871ec739f66370968a77).
-The original README is preserved in [README.upstream.md](README.upstream.md).
+The [original README at that revision](https://github.com/duoan/TorchCode/blob/e3c8782a4be4f7cdb4de871ec739f66370968a77/README.md) documents the upstream workflow.
 
 At that revision, the upstream README identifies MIT as the license, and
 `pyproject.toml`, `labextension/package.json`, and `labextension/pyproject.toml`
@@ -39,5 +39,4 @@ The upstream revision linked above identifies the source of the retained work.
 
 The current English documentation is [README.md](README.md), with a Chinese
 translation in [README.zh-CN.md](README.zh-CN.md). Each uses screenshots of the
-corresponding interface language. The upstream README is an unchanged
-historical archive of the original PyTorch-focused project.
+corresponding interface language.

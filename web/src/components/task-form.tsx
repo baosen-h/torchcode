@@ -13,7 +13,7 @@ export function TaskForm({ task, onClose, onSaved }: { task?: TaskDetails; onClo
   const { t } = useLanguage();
   const { refresh } = useLibrary();
   const [values, setValues] = useState<TaskInput>({
-    title: task?.title || "", description: task?.description || "", difficulty: task?.difficulty || "",
+    title: task?.title || "", description: task?.description || "", solution: task?.solution || "", difficulty: task?.difficulty || "",
     initial_code: task?.initial_code || "", source_url: task?.source_url || "", category_ids: task?.category_ids || [],
   });
   const [categoryName, setCategoryName] = useState("");
@@ -66,6 +66,12 @@ export function TaskForm({ task, onClose, onSaved }: { task?: TaskDetails; onClo
         <div className="form-columns"><label className="form-label">{t("难度")}<select className="field" value={values.difficulty} onChange={(event) => change("difficulty", event.target.value as Difficulty)}><option value="">{t("不设难度")}</option><option>Easy</option><option>Medium</option><option>Hard</option></select></label>
           <label className="form-label">{t("来源链接")} <span className="muted">{t("可选")}</span><input className="field" type="url" value={values.source_url} onChange={(event) => change("source_url", event.target.value)} placeholder="https://" /></label></div>
         <label className="form-label">{t("初始代码")} <span className="muted">{t("可选；与个人代码草稿分别保存")}</span><textarea className="field code-input" rows={4} value={values.initial_code} onChange={(event) => change("initial_code", event.target.value)} spellCheck={false} placeholder={t("# 可以先留空")} /></label>
+        <div className="form-label">
+          {t("题解")} <span className="muted">{t("可选")}</span>
+          <MarkdownEditor className="field" rows={6} value={values.solution} onChange={(value) => change("solution", value)}
+            placeholder={t("## 方法一 · 方法名称\n\n### 思路及算法\n\n### 代码\n\n### 复杂度分析")}
+            ariaLabel={t("题解")} disabled={isBusy} />
+        </div>
       </fieldset>
       <ErrorNotice message={error} />
       <div className="modal-actions"><button type="button" className="button" onClick={onClose} disabled={isBusy}>{t("取消")}</button><button className="button button-primary" disabled={isBusy}>{isSaving ? t("保存中…") : task ? t("保存修改") : t("创建问题")}</button></div>

@@ -1,0 +1,18 @@
+{
+  "format": "torchcode-problems",
+  "version": 1,
+  "problems": [
+    {
+      "key": "python.sum-two",
+      "title": "求两个整数之和",
+      "description": "实现 `add(a, b)` 并返回两个整数之和。",
+      "solution": "## 方法一 · 直接相加\n\n### 思路及算法\n返回两个输入之和。\n\n### 代码\n```python\ndef add(a, b):\n    return a + b\n```\n\n### 复杂度分析\n在固定字长的整数模型下，时间和额外空间均为 $O(1)$。",
+      "difficulty": "Easy",
+      "categories": ["Python 基础"],
+      "initial_code": "def add(a, b):\n    raise NotImplementedError",
+      "test_cases": [
+        {"id": "basic", "name": "基本用例", "code": "assert add(2, 3) == 5", "enabled": true}
+      ]
+    }
+  ]
+}

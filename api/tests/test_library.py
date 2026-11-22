@@ -1,8 +1,10 @@
 """Run with python -m unittest discover -s api/tests -v."""
 
 import copy
+import sqlite3
 import tempfile
 import unittest
+from datetime import datetime
 from pathlib import Path
 from unittest.mock import patch
 
@@ -152,6 +154,34 @@ class LibraryApiTests(unittest.TestCase):
         persisted = self.client.get(f"/api/tasks/{task['id']}").json()
         self.assertEqual(persisted["category_ids"], [])
         self.assertEqual(persisted["title"], task["title"])
+
+    def test_category_creation_dates_survive_legacy_upgrade_and_backup(self):
+        with sqlite3.connect(self.database) as connection:
+            connection.execute("ALTER TABLE categories DROP COLUMN created_at")
+
+        with TestClient(create_app(self.database)) as upgraded:
+            legacy = upgraded.get("/api/library").json()["categories"][0]
+            self.assertEqual(legacy["id"], self.category_id)
+            self.assertIsNone(legacy["created_at"])
+            created = upgraded.post("/api/categories", json={"name": "Dated category"}).json()
+            self.assertIsNotNone(datetime.fromisoformat(created["created_at"]).tzinfo)
+            backup = upgraded.get("/api/library/backup").json()
+            next(category for category in backup["categories"] if category["id"] == legacy["id"]).pop("created_at")
+
+        with TestClient(create_app(Path(self.directory.name) / "restored.db")) as restored:
+            response = restored.post("/api/library/restore", json=backup)
+            self.assertEqual(response.status_code, 200, response.text)
+            categories = {category["id"]: category for category in restored.get("/api/library").json()["categories"]}
+            self.assertEqual(categories[created["id"]]["created_at"], created["created_at"])
+
+    def test_reorder_supports_more_than_one_hundred_categories(self):
+        for index in range(101 - len(self.library["categories"])):
+            self.assertEqual(self.client.post("/api/categories", json={"name": f"Category {index}"}).status_code, 201)
+        categories = self.client.get("/api/library").json()["categories"]
+        order = [category["id"] for category in reversed(categories)]
+        response = self.client.put("/api/categories/order", json={"category_ids": order})
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertEqual([category["id"] for category in self.client.get("/api/library").json()["categories"]], order)
 
     def test_migration_is_non_destructive_and_preserves_empty_drafts(self):
         payload = {"solved_ids": ["relu", "unknown"], "drafts": {"relu": "", "softmax": "legacy draft"}}

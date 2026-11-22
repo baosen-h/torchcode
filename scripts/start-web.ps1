@@ -13,9 +13,16 @@ $webRoot = Join-Path $projectRoot "web"
 $ownedProcesses = New-Object System.Collections.ArrayList
 $previousApiUrl = $env:TORCHCODE_API_URL
 $previousTelemetry = $env:NEXT_TELEMETRY_DISABLED
+$previousBuildDirectory = $env:TORCHCODE_FRONTEND_BUILD_DIR
+$startupTimer = [Diagnostics.Stopwatch]::StartNew()
+$frontendBuildArguments = @("build", "--turbopack")
+
+function Write-StartupTiming([string]$Stage) {
+    Write-Host ("[{0:F1}s] {1}" -f $startupTimer.Elapsed.TotalSeconds, $Stage)
+}
 
 function Find-Conda {
-    $command = Get-Command conda.exe -CommandType Application -ErrorAction SilentlyContinue
+    $command = Get-Command conda.exe -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
     $candidates = @($env:TORCHCODE_CONDA_EXE, $env:CONDA_EXE)
     if ($command) { $candidates += $command.Source }
     foreach ($name in @("anaconda3", "miniconda3", "Anaconda3", "Miniconda3")) {
@@ -95,13 +102,65 @@ function Wait-ProjectHealth([string]$Url, $Process, [string]$Name) {
     throw "$Name did not become ready within 120 seconds. See logs in $logDirectory"
 }
 
+function Get-FrontendRevision {
+    $files = @(Get-ChildItem -LiteralPath (Join-Path $webRoot "src") -File -Recurse)
+    $files += @(Get-ChildItem -LiteralPath $webRoot -File -Force | Where-Object {
+        $_.Name -match '^(package(-lock)?\.json|next\.config\..+|postcss\.config\..+|tsconfig\.json|\.env(\.local|\.production(\.local)?)?)$'
+    })
+    $inputs = @($env:TORCHCODE_API_URL, (& $node.Source --version)) + $frontendBuildArguments
+    $algorithm = [Security.Cryptography.SHA256]::Create()
+    try {
+        $inputs += $files | Sort-Object FullName | ForEach-Object {
+            $stream = [IO.File]::OpenRead($_.FullName)
+            try { $_.FullName + ' ' + [BitConverter]::ToString($algorithm.ComputeHash($stream)) }
+            finally { $stream.Dispose() }
+        }
+        $bytes = [Text.Encoding]::UTF8.GetBytes(($inputs -join "`n"))
+        return [BitConverter]::ToString($algorithm.ComputeHash($bytes)).Replace("-", "")
+    }
+    finally { $algorithm.Dispose() }
+}
+
+function Test-CurrentFrontendBuild {
+    return (Test-Path -LiteralPath $buildIdFile -PathType Leaf) -and
+        (Test-Path -LiteralPath $buildRevisionFile -PathType Leaf) -and
+        ((Get-Content -LiteralPath $buildRevisionFile -Raw).Trim() -eq $frontendRevision)
+}
+
+function Build-Frontend {
+    Write-StartupTiming "Building frontend (first launch or frontend files changed)..."
+    if (Test-Path -LiteralPath $buildRevisionFile) { Remove-Item -LiteralPath $buildRevisionFile }
+    $types = "$($env:TORCHCODE_FRONTEND_BUILD_DIR)/types/**/*.ts"
+    $devTypes = "$($env:TORCHCODE_FRONTEND_BUILD_DIR)/dev/types/**/*.ts"
+    @{ extends = "./tsconfig.json"; include = @("next-env.d.ts", "src/**/*.ts", "src/**/*.tsx", $types, $devTypes) } |
+        ConvertTo-Json | Set-Content -LiteralPath (Join-Path $webRoot "$($env:TORCHCODE_FRONTEND_BUILD_DIR).tsconfig.json") -Encoding ASCII
+    $build = Start-OwnedProcess $node.Source (@($next) + $frontendBuildArguments) $webRoot "frontend-build"
+    $build.WaitForExit()
+    if ($build.ExitCode -ne 0 -or -not (Test-Path -LiteralPath $buildIdFile -PathType Leaf)) {
+        throw "Frontend build failed. See $logDirectory"
+    }
+    if ((Get-FrontendRevision) -ne $frontendRevision) { throw "Frontend files changed during the build. Launch again." }
+    Set-Content -LiteralPath $buildRevisionFile -Value $frontendRevision -Encoding ASCII
+    Write-StartupTiming "Frontend build complete."
+}
+
+function Test-RunningFrontendBuild([string]$SiteUrl) {
+    if (-not (Test-CurrentFrontendBuild)) { return $false }
+    $buildId = (Get-Content -LiteralPath $buildIdFile -Raw).Trim()
+    try {
+        $manifest = Invoke-WebRequest -Uri "$SiteUrl/_next/static/$buildId/_buildManifest.js" -TimeoutSec 4 -UseBasicParsing
+        return $manifest.StatusCode -eq 200
+    }
+    catch { return $false }
+}
+
 try {
     if ($BackendPort -lt 1024 -or $BackendPort -gt 65535 -or $FrontendPort -lt 1024 -or $FrontendPort -gt 65535 -or $BackendPort -eq $FrontendPort) {
         throw "Choose two different ports between 1024 and 65535."
     }
     if ($env:TORCHCODE_BACKEND_ENV) { $Environment = $env:TORCHCODE_BACKEND_ENV }
     $conda = Find-Conda
-    $node = Get-Command node.exe -CommandType Application -ErrorAction SilentlyContinue
+    $node = Get-Command node.exe -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
     if (-not $node) { throw "Node.js was not found. Install Node.js and reopen this launcher." }
     $next = Join-Path $webRoot "node_modules\next\dist\bin\next"
     if (-not (Test-Path -LiteralPath $next -PathType Leaf)) { throw "Frontend dependencies are missing. Run npm install in the web directory once." }
@@ -137,12 +196,18 @@ try {
     $expectedRevision = $revisionLine.Substring("TORCHCODE_API_REVISION=".Length)
     @{ environment = $Environment; python = $actualPython } | ConvertTo-Json | Set-Content -LiteralPath $backendSettings -Encoding UTF8
     Write-Host "Node.js: $($node.Source)"
+    Write-StartupTiming "Backend Python check passed."
     if ($CheckOnly) { Write-Host "Startup checks passed." -ForegroundColor Green; exit 0 }
 
     $apiUrl = "http://127.0.0.1:$BackendPort"
     $siteUrl = "http://127.0.0.1:$FrontendPort"
     $env:TORCHCODE_API_URL = $apiUrl
     $env:NEXT_TELEMETRY_DISABLED = "1"
+    $env:TORCHCODE_FRONTEND_BUILD_DIR = ".next-local-$FrontendPort"
+    $buildRoot = Join-Path $webRoot $env:TORCHCODE_FRONTEND_BUILD_DIR
+    $buildIdFile = Join-Path $buildRoot "BUILD_ID"
+    $buildRevisionFile = Join-Path $buildRoot "torchcode-revision"
+    $frontendRevision = Get-FrontendRevision
     $backend = $null
     $frontend = $null
     if (Test-PortInUse $BackendPort) {
@@ -157,15 +222,20 @@ try {
         $backend = Start-OwnedProcess $backendExecutable $serverArguments $projectRoot "backend"
     }
     Wait-ProjectHealth "$apiUrl/api/health" $backend "Backend"
+    Write-StartupTiming "Backend ready."
     if (Test-PortInUse $FrontendPort) {
         if (-not (Test-ProjectHealth (Read-Health "$siteUrl/api/health"))) { throw "Port $FrontendPort is occupied. Close the old server, or choose -FrontendPort with another port." }
-        Write-Host "Reusing this project's existing frontend on $FrontendPort."
+        if (-not (Test-RunningFrontendBuild $siteUrl)) { throw "Close the previous frontend (press Enter in its launcher window), then start TorchCode again to use the current production build." }
+        Write-Host "Reusing this project's current production frontend on $FrontendPort."
     }
-    if (-not (Test-PortInUse $FrontendPort)) {
-        Write-Host "Starting frontend..."
-        $frontend = Start-OwnedProcess $node.Source @($next, "dev", "--webpack", "--hostname", "127.0.0.1", "--port", "$FrontendPort") $webRoot "frontend"
+    else {
+        if (-not (Test-CurrentFrontendBuild)) { Build-Frontend }
+        else { Write-StartupTiming "Reusing cached frontend build." }
+        Write-Host "Starting production frontend..."
+        $frontend = Start-OwnedProcess $node.Source @($next, "start", "--hostname", "127.0.0.1", "--port", "$FrontendPort") $webRoot "frontend"
     }
     Wait-ProjectHealth "$siteUrl/api/health" $frontend "Frontend"
+    Write-StartupTiming "Frontend ready."
     Write-Host ""
     Write-Host "TorchCode is ready: $siteUrl/problems" -ForegroundColor Green
     Write-Host "Logs: $logDirectory"
@@ -195,4 +265,5 @@ finally {
     }
     $env:TORCHCODE_API_URL = $previousApiUrl
     $env:NEXT_TELEMETRY_DISABLED = $previousTelemetry
+    $env:TORCHCODE_FRONTEND_BUILD_DIR = $previousBuildDirectory
 }

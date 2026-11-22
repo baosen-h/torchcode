@@ -1,4 +1,6 @@
-from fastapi import APIRouter, HTTPException, Request
+from typing import Literal
+
+from fastapi import APIRouter, HTTPException, Query, Request
 from pydantic import BaseModel, Field
 
 
@@ -7,7 +9,8 @@ class EnvironmentSelection(BaseModel):
 
 
 class EnvironmentCreation(BaseModel):
-    name: str = Field(min_length=1, max_length=40)
+    name: str | None = Field(default=None, min_length=1, max_length=40)
+    prefix: str | None = Field(default=None, min_length=1, max_length=1024)
     python_version: str = "3.11"
 
 
@@ -17,6 +20,21 @@ class PythonInstallation(EnvironmentSelection):
 
 class PackageInstallation(EnvironmentSelection):
     packages: list[str] = Field(min_length=1, max_length=30)
+
+
+class PackageUninstallation(EnvironmentSelection):
+    prefix: str = Field(min_length=1, max_length=1024)
+    name: str = Field(min_length=1, max_length=200)
+    version: str = Field(min_length=1, max_length=200)
+    manager: Literal["conda", "pip", "uv"]
+
+
+class EnvironmentRemoval(EnvironmentSelection):
+    prefix: str = Field(min_length=1, max_length=1024)
+
+
+class ProjectEnvironmentRegistration(BaseModel):
+    path: str = Field(min_length=1, max_length=1024)
 
 
 def create_environment_router(manager):
@@ -51,7 +69,23 @@ def create_environment_router(manager):
     @router.post("", status_code=202)
     def create_environment(body: EnvironmentCreation, request: Request):
         require_local_request(request)
-        return {"job_id": manager.create(body.name, body.python_version)}
+        return {"job_id": manager.create(body.name, body.python_version, body.prefix)}
+
+    @router.post("/delete", status_code=202)
+    def delete_environment(body: EnvironmentRemoval, request: Request):
+        require_local_request(request)
+        return {"job_id": manager.remove(body.environment_id, body.prefix)}
+
+    @router.post("/registered", status_code=201)
+    def register_project(body: ProjectEnvironmentRegistration, request: Request):
+        require_local_request(request)
+        return manager.register_project(body.path.strip())
+
+    @router.delete("/registered/{environment_id}")
+    def unregister_project(environment_id: str, request: Request):
+        require_local_request(request)
+        manager.unregister_project(environment_id)
+        return {"removed": True}
 
     @router.post("/python", status_code=202)
     def install_python(body: PythonInstallation, request: Request):
@@ -62,5 +96,15 @@ def create_environment_router(manager):
     def install_packages(body: PackageInstallation, request: Request):
         require_local_request(request)
         return {"job_id": manager.install_packages(body.environment_id, body.packages)}
+
+    @router.get("/packages")
+    def list_packages(request: Request, environment_id: str = Query(min_length=1, max_length=100)):
+        require_local_request(request)
+        return manager.package_inventory(environment_id)
+
+    @router.post("/packages/uninstall", status_code=202)
+    def uninstall_package(body: PackageUninstallation, request: Request):
+        require_local_request(request)
+        return {"job_id": manager.uninstall_package(body.environment_id, body.prefix, body.name, body.version, body.manager)}
 
     return router

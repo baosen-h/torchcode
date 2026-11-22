@@ -12,7 +12,7 @@ export type Progress = {
   last_opened_at: string | null;
 };
 
-export type Category = { id: string; name: string; position: number };
+export type Category = { id: string; name: string; position: number; created_at?: string | null };
 export type TestCase = { id: string; name: string; code: string; enabled: boolean };
 export type Task = {
   id: string;
@@ -31,6 +31,7 @@ export type Task = {
 export type TaskDetails = Omit<Task, "search_text"> & {
   hint: string;
   description: string;
+  solution?: string;
   initial_code: string;
   test_cases: TestCase[];
   tests_revision: number;
@@ -40,6 +41,7 @@ export type TaskDetails = Omit<Task, "search_text"> & {
 export type TaskInput = {
   title: string;
   description: string;
+  solution: string;
   difficulty: Difficulty;
   initial_code: string;
   source_url: string;
@@ -60,7 +62,9 @@ export async function api<T>(path: string, options: RequestInit = {}): Promise<T
   if (!response.ok) {
     const detail = data?.detail;
     if (typeof detail === "string") throw new Error(detail);
-    if (Array.isArray(detail)) throw new Error(detail.map((item) => item.msg).join("\n"));
+    if (Array.isArray(detail)) throw new Error(detail.map((item) =>
+      path.startsWith("/problem-import") && item.loc?.length ? item.loc.join(".") + ": " + item.msg : item.msg,
+    ).join("\n"));
     throw new Error(t("请求失败（{0}），请检查后端服务是否已启动。", response.status));
   }
   if (data === null) throw new Error(t("后端未返回有效数据，请检查 API 地址。 "));
@@ -71,6 +75,13 @@ export function errorMessage(error: unknown) {
   if (error instanceof TypeError) return t("无法连接后端，请启动 API 服务后重试。");
   if (error instanceof Error) return error.message;
   return t("操作失败，请重试。");
+}
+
+export async function deleteCustomProblem(id: string) {
+  await api(`/tasks/${encodeURIComponent(id)}`, { method: "DELETE" });
+  try {
+    for (const key of ["draft", "code", "tests"]) localStorage.removeItem(`torchcode_${key}_${id}`);
+  } catch { /* The database deletion is already complete. */ }
 }
 
 export async function migrateLegacyRecords(databaseId: string): Promise<string> {
