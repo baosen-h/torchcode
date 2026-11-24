@@ -1,14 +1,14 @@
 "use client";
 
-import { type ChangeEvent, useState } from "react";
+import { type ChangeEvent, type ReactNode, useState } from "react";
 import { Copy, Download, FileUp } from "lucide-react";
 import { API_BASE, api, errorMessage } from "@/lib/api";
 import { useLanguage } from "@/lib/i18n";
 import { ErrorNotice, Modal } from "./ui";
 
 const MAX_FILE_BYTES = 5 * 1024 * 1024;
-const GUIDE_PATH = "/problem-import/format.md";
-const TEMPLATE_PATH = "/problem-import/example.json";
+export const GUIDE_PATH = "/problem-import/format.md";
+export const TEMPLATE_PATH = "/problem-import/example.json";
 
 export type ProblemImportReport = {
   added: number;
@@ -23,6 +23,29 @@ export type ProblemImportReport = {
 
 function submitPack(content: string, endpoint: string) {
   return api<ProblemImportReport>(endpoint, { method: "POST", body: content });
+}
+
+export function ProblemPackPreview({ preview, renderDetails }: {
+  preview: ProblemImportReport;
+  renderDetails?: (key: string) => ReactNode;
+}) {
+  const { t } = useLanguage();
+  return <section className="problem-import-preview" aria-label={t("导入预览")}>
+    <p role="status">{t("待添加 {0} 道，跳过 {1} 道。", preview.ready, preview.skipped)}</p>
+    {!!preview.new_categories.length && <p className="muted">{t("将创建分类：{0}", preview.new_categories.join(" · "))}</p>}
+    <ol>
+      {preview.problems.map((problem) => {
+        const metadata = problem.status === "skipped" ? t("已存在，保留原题") : [
+          ...problem.categories, t("{0} 个测试用例", problem.test_count),
+          ...(problem.has_solution ? [t("含题解")] : []),
+        ].join(" · ");
+        return <li key={problem.key}>{renderDetails ? <details className="agent-preview-problem">
+          <summary><strong>{problem.title}</strong><span className="muted">{metadata}</span></summary>
+          {renderDetails(problem.key)}
+        </details> : <><strong>{problem.title}</strong><span className="muted">{metadata}</span></>}</li>;
+      })}
+    </ol>
+  </section>;
 }
 
 export function ProblemImport({ onClose, onImported }: {
@@ -97,20 +120,7 @@ export function ProblemImport({ onClose, onImported }: {
       </label>
       {fileName && <span className="muted problem-import-filename"><FileUp size={14} />{fileName}</span>}
       <ErrorNotice message={error} />
-      {preview && <section className="problem-import-preview" aria-label={t("导入预览")}>
-        <p role="status">{t("待添加 {0} 道，跳过 {1} 道。", preview.ready, preview.skipped)}</p>
-        {!!preview.new_categories.length && <p className="muted">{t("将创建分类：{0}", preview.new_categories.join(" · "))}</p>}
-        <ol>
-          {preview.problems.map((problem) => <li key={problem.key}>
-            <strong>{problem.title}</strong>
-            <span className="muted">{problem.status === "skipped" ? t("已存在，保留原题") : [
-              ...problem.categories,
-              t("{0} 个测试用例", problem.test_count),
-              ...(problem.has_solution ? [t("含题解")] : []),
-            ].join(" · ")}</span>
-          </li>)}
-        </ol>
-      </section>}
+      {preview && <ProblemPackPreview preview={preview} />}
     </div>
     <div className="modal-actions">
       <button type="button" className="button" disabled={isBusy} onClick={onClose}>{t("关闭")}</button>

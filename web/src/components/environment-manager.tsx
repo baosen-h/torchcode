@@ -3,16 +3,18 @@
 import { useLanguage } from "@/lib/i18n";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { ArrowLeft, Check, Download, FolderPlus, Package, Plus, RefreshCw, Search, Terminal, Trash2, X } from "lucide-react";
 import { api, errorMessage } from "@/lib/api";
 import { environmentReturnPath, PythonEnvironment, runtimeKind, RuntimeKind, RuntimeState } from "@/lib/runtime";
 import { ListPagination } from "./list-pagination";
-import { EnvironmentPackages } from "./environment-packages";
+import { DialogLoading, LoadingState } from "./loading-state";
 import { ErrorNotice, Modal } from "./ui";
 
 const PYTHON_VERSIONS = ["3.11", "3.10", "3.12", "3.13"];
+const EnvironmentPackages = dynamic(() => import("./environment-packages").then((module) => module.EnvironmentPackages), { loading: DialogLoading });
 const ENVIRONMENTS_PER_PAGE = 6;
 const KIND_LABELS: Record<RuntimeKind, string> = { backend: "后端", conda: "Conda", uv: "uv", venv: "venv" };
 const JOB_LABELS = {
@@ -45,6 +47,7 @@ export function EnvironmentManager() {
   const [isRegistering, setIsRegistering] = useState(false);
   const [registrationError, setRegistrationError] = useState("");
   const listHeading = useRef<HTMLHeadingElement>(null);
+  const scrollContainer = useRef<HTMLElement>(null);
   const generation = useRef(0);
   const isFetching = useRef(false);
   const isMounted = useRef(false);
@@ -90,8 +93,13 @@ export function EnvironmentManager() {
   useEffect(() => { isMounted.current = true; void load(); return () => { isMounted.current = false; }; }, [load]);
   useEffect(() => {
     if (!hasRunningJob && !hasActiveRuns && !packageEnvironment) return;
-    const timer = window.setInterval(() => void load(), 2000);
-    return () => window.clearInterval(timer);
+    const updateVisibleEnvironment = () => { if (!document.hidden) void load(); };
+    const timer = window.setInterval(updateVisibleEnvironment, 2000);
+    document.addEventListener("visibilitychange", updateVisibleEnvironment);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", updateVisibleEnvironment);
+    };
   }, [hasRunningJob, hasActiveRuns, load, packageEnvironment]);
 
   async function perform(path: string, body: object | null, method = "POST") {
@@ -119,7 +127,7 @@ export function EnvironmentManager() {
   function turnPage(nextPage: number) {
     setPage(nextPage);
     listHeading.current?.focus({ preventScroll: true });
-    listHeading.current?.scrollIntoView({ block: "start" });
+    scrollContainer.current?.scrollTo({ top: 0 });
   }
 
   function openRegistration() {
@@ -172,10 +180,10 @@ export function EnvironmentManager() {
     }
   }
 
-  return <main className="library-scroll"><div className="library-content environment-content">
-    <div className="page-heading"><div><p className="eyebrow">PYTHON RUNTIME</p><h1>{t("运行环境")}</h1><p className="muted">{t("为内置练习与自建问题选择 Python，在网页中创建环境和安装依赖。")}</p></div>
+  return <main className="library-scroll" ref={scrollContainer}><div className="library-content environment-content">
+    <div className="page-heading"><h1>{t("运行环境")}</h1>
       <Link className="button" href={environmentReturnPath(parameters.get("returnTo"))}><ArrowLeft size={15} />{parameters.get("returnTo") ? t("返回题目") : t("返回题库")}</Link></div>
-    <div className="runtime-current"><Terminal size={20} /><div><span className="muted">{t("当前运行环境")}</span><strong>{(state?.selected.name ? t(state.selected.name) : "") || t("正在读取…")}</strong><code>{state?.selected.python}</code></div><span className="runtime-scope">{t("对下一次运行生效 · 自动记住选择")}</span></div>
+    <div className="runtime-current"><Terminal size={20} /><div><span className="muted">{t("当前运行环境")}</span><strong>{state?.selected.name ? t(state.selected.name) : t(isLoading ? "正在读取…" : "无法读取运行环境")}</strong><code>{state?.selected.python}</code></div><span className="runtime-scope">{t("对下一次运行生效 · 自动记住选择")}</span></div>
     <ErrorNotice message={error || state?.error || ""} onRetry={() => void load(true)} />
     {state?.discovery_error && <div className="execution-warning">{t(state.discovery_error)}</div>}
     {message && <div className="success-notice" role="status"><Check size={16} />{t(message)}</div>}
@@ -193,7 +201,7 @@ export function EnvironmentManager() {
           {Object.entries(KIND_LABELS).map(([kind, label]) => <option key={kind} value={kind}>{t(label)}</option>)}
         </select>
       </div>
-      {isLoading && !state && <p className="muted" role="status">{t("正在检测本机 Python 环境…")}</p>}
+      {isLoading && !state && <LoadingState />}
       {!!state && !matching.length && <div className="empty-state">{t("没有匹配的环境")}</div>}
       <div className="environment-list">{state && visibleEnvironments.map((environment) => <article className={`environment-card ${state.selected.id === environment.id ? "selected" : ""}`} key={environment.id}>
         <div className="environment-card-heading"><h3>{t(environment.name)}</h3><span className="tag">{t(KIND_LABELS[runtimeKind(environment)])}</span>{environment.version && <span className="muted">Python {environment.version}</span>}{state.selected.id === environment.id && <span className="runtime-active"><Check size={13} />{t("当前使用")}</span>}{!environment.has_python && <span className="runtime-missing">{t("Python 不可用")}</span>}</div>

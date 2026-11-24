@@ -286,6 +286,24 @@ class EnvironmentApiTests(unittest.TestCase):
         response = self.client.put("/api/environments/current", json={"environment_id": "backend"}, headers={"Host": "other-host"})
         self.assertEqual(response.status_code, 403)
 
+    def test_authenticated_proxy_requires_its_token_and_same_origin_for_writes(self):
+        origin = "https://practice.example"
+        token = "test-proxy-token"
+        settings = {"TORCHCODE_ENVIRONMENT_PROXY_TOKEN": token, "TORCHCODE_ENVIRONMENT_PUBLIC_ORIGIN": origin}
+        with tempfile.TemporaryDirectory() as directory, patch.dict("os.environ", settings):
+            root = Path(directory)
+            manager = EnvironmentManager(root / "runtime.json", conda_executable="conda-test.exe")
+            manager.discover = lambda refresh=False: [manager.backend()]
+            with TestClient(create_app(root / "library.db", manager), base_url=origin,
+                            client=("192.0.2.1", 12345)) as client:
+                header = {"X-TorchCode-Environment-Token": token}
+                self.assertEqual(client.get("/api/environments").status_code, 403)
+                self.assertEqual(client.get("/api/environments", headers=header).status_code, 200)
+                for request_origin, expected in [(None, 403), ("https://evil.example", 403), (origin, 200)]:
+                    headers = {**header, "Origin": request_origin} if request_origin else header
+                    response = client.put("/api/environments/current", json={"environment_id": "backend"}, headers=headers)
+                    self.assertEqual(response.status_code, expected, response.text)
+
     def test_custom_prefix_and_delete_requests_use_the_manager_and_local_gate(self):
         with patch.object(self.manager, "create", return_value="new") as create:
             result = self.client.post("/api/environments", json={"prefix": str(self.manager.path.parent / "new"), "python_version": "3.12"})

@@ -3,7 +3,7 @@
 import { translate as t } from "./i18n";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { api, errorMessage, TaskDetails } from "./api";
+import { api, errorMessage, taskCacheKey, TaskDetails } from "./api";
 
 type Draft = { code: string; notes: string; draft_updated_at: string };
 type SaveState = "saved" | "pending" | "saving" | "error";
@@ -11,7 +11,7 @@ type SaveState = "saved" | "pending" | "saving" | "error";
 function readDraft(task: TaskDetails): Draft {
   const fallback = { code: task.progress.code ?? task.initial_code, notes: task.progress.notes, draft_updated_at: task.progress.draft_updated_at };
   try {
-    const cached = JSON.parse(localStorage.getItem(`torchcode_draft_${task.id}`) || "null");
+    const cached = JSON.parse(localStorage.getItem(taskCacheKey("draft", task.id)) || "null");
     if (typeof cached?.code === "string" && typeof cached?.notes === "string"
       && Date.parse(cached.draft_updated_at) > (Date.parse(fallback.draft_updated_at) || 0)) return cached;
   } catch { /* The database remains the primary copy. */ }
@@ -63,8 +63,8 @@ export function useTaskDraft(task: TaskDetails) {
     setDraft(next);
     setSaveState("pending");
     try {
-      localStorage.setItem(`torchcode_draft_${task.id}`, JSON.stringify(next));
-      localStorage.setItem(`torchcode_code_${task.id}`, next.code);
+      localStorage.setItem(taskCacheKey("draft", task.id), JSON.stringify(next));
+      localStorage.setItem(taskCacheKey("code", task.id), next.code);
       setStorageWarning("");
     } catch { setStorageWarning(t("浏览器本地备份不可用，请确认数据库保存成功后再离开。")); }
   }

@@ -1,0 +1,249 @@
+import json
+from io import BytesIO
+from pathlib import Path
+from tempfile import TemporaryDirectory
+import unittest
+from unittest.mock import patch
+
+from fastapi.testclient import TestClient
+from PIL import Image
+
+from api.auth import AccountStore
+from api.library import LibraryStore
+from api.main import create_app
+
+
+ORIGIN = "https://practice.example"
+
+
+class WorkspaceAccessTests(unittest.TestCase):
+    def setUp(self):
+        temporary = TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        settings = patch.dict("os.environ", {"TORCHCODE_AUTH_ORIGIN": ORIGIN})
+        settings.start()
+        self.addCleanup(settings.stop)
+        database = Path(temporary.name) / "library.db"
+        self.database = database
+        self.accounts = AccountStore(database.with_suffix(".accounts.db"))
+        self.app = create_app(database)
+        owner = TestClient(self.app, base_url=ORIGIN)
+        self.owner = owner.__enter__()
+        self.addCleanup(owner.__exit__, None, None, None)
+        self.member = TestClient(self.app, base_url=ORIGIN)
+        self.addCleanup(self.member.close)
+
+    def register(self, client, role, email):
+        self.credentials = {"email": email, "password": "test-password-123"}
+        invitation = self.accounts.invite(role, email)
+        with patch("api.auth.send_email_code") as send_email:
+            requested = client.post("/api/auth/email-code", headers={"Origin": ORIGIN},
+                                    json={"email": email, "purpose": "register", "invite": invitation})
+        self.assertEqual(requested.status_code, 200, requested.text)
+        response = client.post("/api/auth/register", headers={"Origin": ORIGIN},
+                               json={**self.credentials, "invite": invitation,
+                                     "verification_code": send_email.call_args.args[1]})
+        self.assertEqual(response.status_code, 201, response.text)
+        self.assertIn("HttpOnly", response.headers["set-cookie"])
+        self.assertIn("Secure", response.headers["set-cookie"])
+        with patch("api.auth.send_email_code"):
+            reused_code = client.post("/api/auth/email-code", headers={"Origin": ORIGIN},
+                                      json={"email": email, "purpose": "register", "invite": invitation})
+        self.assertEqual(reused_code.status_code, 400)
+        return {"Origin": ORIGIN, "X-TorchCode-Account": response.json()["id"]}, invitation
+
+    def test_invite_and_session_keep_member_workspaces_separate(self):
+        self.assertEqual(self.owner.get("/api/library").status_code, 401)
+        self.assertEqual(self.owner.get("/api/mcp/").status_code, 401)
+        owner_headers, _ = self.register(self.owner, "owner", "owner@example.com")
+        category = self.owner.post("/api/categories", headers=owner_headers, json={"name": "Owner category"}).json()
+        member_headers, _ = self.register(self.member, "member", "member@example.com")
+        library = self.member.get("/api/library").json()
+        self.assertNotIn(category["id"], {item["id"] for item in library["categories"]})
+        self.assertEqual(self.member.get("/api/environments").status_code, 403)
+        self.assertEqual(self.member.get("/api/problem-agent/connections").status_code, 403)
+        self.assertEqual(self.member.post("/api/submit/relu", headers=member_headers, json={"code": "pass"}).status_code, 403)
+        self.assertEqual(self.member.post("/api/categories", headers=owner_headers, json={"name": "Wrong account"}).status_code, 409)
+        self.assertEqual(self.member.patch("/api/tasks/relu/progress", headers=member_headers,
+                                           json={"status": "solved"}).status_code, 200)
+        self.assertNotEqual(self.owner.get("/api/tasks/relu").json()["progress"]["status"], "solved")
+        image = BytesIO()
+        Image.new("RGB", (32, 24), "#df854c").save(image, format="JPEG")
+        avatar = self.member.put("/api/auth/profile/avatar", headers=member_headers, content=image.getvalue())
+        self.assertEqual(avatar.status_code, 200, avatar.text)
+        avatar_revision = avatar.json()["avatar_revision"]
+        self.assertEqual(self.member.get(f"/api/auth/profile/avatar/{avatar_revision}").headers["content-type"], "image/png")
+        self.assertEqual(self.member.get(f"/api/auth/profile/avatar/{avatar_revision}").content[:8], b"\x89PNG\r\n\x1a\n")
+        self.assertNotEqual(self.owner.get(f"/api/auth/profile/avatar/{avatar_revision}").status_code, 200)
+        self.assertEqual(self.member.get("/api/auth/profile/invitation", headers=member_headers).status_code, 200)
+        self.assertEqual(self.member.post("/api/auth/logout", headers=member_headers).status_code, 200)
+        self.assertEqual(self.member.get("/api/library").status_code, 401)
+        self.assertEqual(self.member.post("/api/auth/login", json=self.credentials).status_code, 403)
+        logged_in = self.member.post("/api/auth/login", headers={"Origin": ORIGIN}, json=self.credentials)
+        self.assertEqual(logged_in.status_code, 200)
+        self.assertEqual(self.member.get("/api/tasks/relu").json()["progress"]["status"], "solved")
+        me = self.member.get("/api/auth/profile/invitation", headers=member_headers)
+        self.assertEqual(me.status_code, 200)
+        invite = me.json()["invitation"]
+        with TestClient(create_app(self.database), base_url=ORIGIN) as friend:
+            with patch("api.auth.send_email_code") as send_email:
+                friend.post("/api/auth/email-code", headers={"Origin": ORIGIN},
+                            json={"email": "friend@example.com", "purpose": "register", "invite": invite["code"]})
+            friend_code = send_email.call_args.args[1]
+            joined = friend.post("/api/auth/register", headers={"Origin": ORIGIN},
+                                 json={"email": "friend@example.com", "password": "test-password-456",
+                                       "invite": invite["code"], "verification_code": friend_code})
+            self.assertEqual(joined.status_code, 201, joined.text)
+            self.assertEqual(friend.get("/api/auth/profile/invitation").status_code, 200)
+            self.assertEqual(friend.post("/api/auth/register", headers={"Origin": ORIGIN},
+                                         json={"email": "other@example.com", "password": "test-password-789",
+                                               "invite": invite["code"], "verification_code": friend_code}).status_code, 400)
+
+    def test_email_code_login_rejects_reuse(self):
+        self.register(self.owner, "owner", "owner@example.com")
+        with patch("api.auth.send_email_code") as send_email:
+            requested = self.owner.post("/api/auth/email-code", headers={"Origin": ORIGIN},
+                                        json={"email": "owner@example.com", "purpose": "login"})
+        self.assertEqual(requested.status_code, 200)
+        code = send_email.call_args.args[1]
+        self.assertEqual(len(code), 6)
+        invalid = self.owner.post("/api/auth/login-code", headers={"Origin": ORIGIN},
+                                  json={"email": "owner@example.com", "verification_code": "000000" if code != "000000" else "000001"})
+        self.assertEqual(invalid.status_code, 400)
+        valid = self.owner.post("/api/auth/login-code", headers={"Origin": ORIGIN},
+                                json={"email": "owner@example.com", "verification_code": code})
+        self.assertEqual(valid.status_code, 200, valid.text)
+        self.assertEqual(self.owner.get("/api/auth/session").json()["email"], "owner@example.com")
+        reused = self.owner.post("/api/auth/login-code", headers={"Origin": ORIGIN},
+                                 json={"email": "owner@example.com", "verification_code": code})
+        self.assertEqual(reused.status_code, 400)
+
+    def test_ai_title_preview_applies_selected_titles_and_preserves_originals(self):
+        headers, _ = self.register(self.owner, "owner", "owner@example.com")
+        with patch("api.problem_agent.list_available_models", return_value=["mock"]):
+            self.assertEqual(self.owner.post("/api/problem-agent/test", headers=headers,
+                json={"provider": "deepseek", "api_key": "test-key"}).status_code, 200)
+
+        def translate_batch(base, key, model, messages, max_tokens, wire_api):
+            tasks = json.loads(messages[-1]["content"])
+            return json.dumps({"changes": [{"task_id": task_id, "title_zh": "示例", "title_en": task["title"]}
+                                           for task_id, task in tasks.items()]})
+
+        endpoint = "/api/problem-agent/titles"
+        with patch("api.problem_agent.complete", side_effect=translate_batch):
+            response = self.owner.post(endpoint + "/preview", headers=headers,
+                                       json={"provider": "deepseek", "model": "mock"})
+        self.assertEqual(response.status_code, 200, response.text)
+        plan = response.json()
+        self.assertGreater(plan["remaining"], 0)
+        change = plan["changes"][0]
+        payload = {"revision": plan["revision"], "changes": [change]}
+        self.assertEqual(self.owner.post(endpoint + "/apply", headers=headers, json=payload).json(), {"updated": 1})
+        task = self.owner.get("/api/tasks/" + change["task_id"]).json()
+        self.assertEqual(task["title"], plan["tasks"][task["id"]]["title"])
+        self.assertEqual(task["title_zh"], change["title_zh"])
+        backup = self.owner.get("/api/library/backup").json()
+        self.assertEqual(backup["task_titles"][task["id"]]["title_zh"], change["title_zh"])
+        self.assertEqual(self.owner.post(endpoint + "/apply", headers=headers, json=payload).status_code, 400)
+
+    def test_responses_provider_keeps_invalid_model_output_for_inspection(self):
+        headers, _ = self.register(self.owner, "owner", "owner@example.com")
+        settings = {"provider": "newapi", "base_url": "https://gateway.example/v1",
+                    "api_key": "test-secret-key", "wire_api": "responses"}
+        with patch("api.problem_agent.list_available_models", return_value=["sample-model"]):
+            connection = self.owner.post("/api/problem-agent/test", headers=headers, json=settings)
+        self.assertEqual(connection.json()["wire_api"], "responses")
+        payload = {"provider": "newapi", "base_url": settings["base_url"],
+                   "model": "sample-model", "prompt": "Generate one practice problem"}
+        model_output = {"status": "completed", "output": [
+            {"type": "reasoning", "summary": []},
+            {"type": "message", "content": [{"type": "output_text", "text": "Invalid JSON test-secret-key"}]},
+        ]}
+        with patch("api.problem_agent.provider_request", return_value=model_output) as provider_request:
+            response = self.owner.post("/api/problem-agent/generate", headers=headers, json=payload)
+        request_args = provider_request.call_args.args
+        self.assertEqual(request_args[3], "/responses")
+        self.assertFalse(request_args[5]["store"])
+        self.assertEqual(response.status_code, 502)
+        self.assertEqual(response.json()["detail"]["raw_response"], "Invalid JSON [REDACTED]")
+
+    def test_ai_order_and_merge_apply_together_and_reject_a_stale_plan(self):
+        headers, _ = self.register(self.owner, "owner", "owner@example.com")
+        with patch("api.problem_agent.list_available_models", return_value=["mock"]):
+            response = self.owner.post("/api/problem-agent/test", headers=headers,
+                                       json={"provider": "deepseek", "api_key": "test-key"})
+        self.assertEqual(response.status_code, 200, response.text)
+        target = self.owner.post("/api/categories", headers=headers, json={"name": "Arrays"}).json()["id"]
+        source = self.owner.post("/api/categories", headers=headers, json={"name": "数组"}).json()["id"]
+        original = [item["id"] for item in self.owner.get("/api/library").json()["categories"]]
+        order = list(reversed(original))
+        changes = [{"target_id": target, "source_ids": [source], "name_zh": "数组", "name_en": "Arrays"}]
+        analysis = {"changes": changes, "category_ids": order}
+        with patch("api.problem_agent.complete", return_value=json.dumps(analysis)):
+            response = self.owner.post("/api/problem-agent/categories/preview", headers=headers,
+                                       json={"provider": "deepseek", "model": "mock"})
+        self.assertEqual(response.status_code, 200, response.text)
+        preview = response.json()
+        self.assertEqual(preview["category_ids"], order)
+        endpoint = "/api/problem-agent/categories/apply"
+        payload = {"revision": preview["revision"], "changes": changes, "category_ids": order}
+        self.assertEqual(self.owner.post(endpoint, headers=headers, json=payload).status_code, 400)
+        self.assertEqual([item["id"] for item in self.owner.get("/api/library").json()["categories"]], original)
+        payload["category_ids"] = [item for item in order if item != source]
+        result = self.owner.post(endpoint, headers=headers, json=payload)
+        self.assertEqual(result.json(), {"merged": 1, "renamed": 1, "ordered": True})
+        self.assertEqual([item["id"] for item in self.owner.get("/api/library").json()["categories"]], payload["category_ids"])
+        self.assertEqual(self.owner.post(endpoint, headers=headers, json=payload).status_code, 400)
+
+    def test_ai_category_order_changes_only_order(self):
+        headers, _ = self.register(self.owner, "owner", "owner@example.com")
+        with patch("api.problem_agent.list_available_models", return_value=["mock"]):
+            connected = self.owner.post("/api/problem-agent/test", headers=headers,
+                                        json={"provider": "deepseek", "api_key": "test-key"})
+        self.assertEqual(connected.status_code, 200, connected.text)
+        before = self.owner.get("/api/library").json()["categories"]
+        original_names = {item["id"]: (item["name"], item["name_zh"], item["name_en"]) for item in before}
+        original_order = [item["id"] for item in before]
+        suggested_order = list(reversed(original_order))
+        with patch("api.problem_agent.complete", return_value=json.dumps({"category_ids": suggested_order})):
+            response = self.owner.post("/api/problem-agent/categories/order-preview", headers=headers,
+                                       json={"provider": "deepseek", "model": "mock"})
+        self.assertEqual(response.status_code, 200, response.text)
+        plan = response.json()
+        self.assertEqual(plan["category_ids"], suggested_order)
+        result = self.owner.post("/api/problem-agent/categories/order-apply", headers=headers,
+                                 json={"revision": plan["revision"], "category_ids": suggested_order})
+        self.assertEqual(result.json(), {"ordered": True})
+        after = self.owner.get("/api/library").json()["categories"]
+        self.assertEqual([item["id"] for item in after], suggested_order)
+        self.assertEqual({item["id"]: (item["name"], item["name_zh"], item["name_en"]) for item in after}, original_names)
+
+    def test_public_guest_reads_builtins_and_cannot_change_any_data(self):
+        demo_origin = "https://demo.example"
+        with patch.dict("os.environ", {"TORCHCODE_GUEST_ORIGIN": demo_origin}):
+            guest_app = create_app(self.database)
+            with TestClient(guest_app, base_url=demo_origin) as guest:
+                library = guest.get("/api/library", headers={"Origin": demo_origin})
+                self.assertEqual(library.status_code, 200, library.text)
+                self.assertGreaterEqual(len(library.json()["tasks"]), 41)
+                self.assertTrue(all(task["source"] == "builtin" for task in library.json()["tasks"]))
+                guest_database = self.database.with_suffix(".guest.db")
+                self.assertNotEqual(library.json()["database_id"], LibraryStore(self.database).database_id())
+                headers = {"X-TorchCode-Guest": "1"}
+                self.assertEqual(guest.get("/api/auth/session", headers=headers).status_code, 403)
+                self.assertEqual(guest.get("/api/environments/current", headers=headers).status_code, 403)
+                self.assertEqual(guest.get("/api/mcp/", headers=headers).status_code, 403)
+                self.assertEqual(guest.post("/api/tasks", headers=headers, json={"title": "Guest"}).status_code, 403)
+                self.assertEqual(guest.patch("/api/tasks/relu/progress", headers=headers,
+                                             json={"status": "solved"}).status_code, 403)
+                self.assertEqual(guest.post("/api/problem-import?apply=true", headers=headers, json={"problems": []}).status_code, 403)
+                self.assertEqual(guest.put("/api/categories/order", headers=headers,
+                                           json={"category_ids": []}).status_code, 403)
+                opened = guest.get("/api/tasks/relu", headers=headers)
+                self.assertEqual(opened.status_code, 200)
+                self.assertIsNone(opened.json()["progress"]["last_opened_at"])
+                with LibraryStore(guest_database).connection() as database:
+                    opened_row = database.execute(
+                        "SELECT last_opened_at FROM progress WHERE task_id = 'relu'"
+                    ).fetchone()
+                    self.assertTrue(opened_row is None or opened_row[0] is None)

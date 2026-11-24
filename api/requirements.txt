@@ -1,3 +1,6 @@
 fastapi>=0.115
 uvicorn>=0.30
 pydantic>=2.9
+mcp>=1.23,<2
+cryptography>=42
+Pillow>=11.3

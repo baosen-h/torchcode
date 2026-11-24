@@ -12,12 +12,15 @@ export type Progress = {
   last_opened_at: string | null;
 };
 
-export type Category = { id: string; name: string; position: number; created_at?: string | null };
+export type CategoryNames = { name: string; name_zh?: string | null; name_en?: string | null };
+export type Category = CategoryNames & { id: string; position: number; created_at?: string | null };
 export type TestCase = { id: string; name: string; code: string; enabled: boolean };
 export type Task = {
   id: string;
   problem_number: number;
   title: string;
+  title_zh?: string;
+  title_en?: string;
   difficulty: Difficulty;
   source: "builtin" | "custom";
   source_url: string;
@@ -48,20 +51,59 @@ export type TaskInput = {
   category_ids: string[];
 };
 
-export type Library = { database_id: string; categories: Category[]; tasks: Task[] };
+export type Library = { database_id: string; api_version?: number; categories: Category[]; tasks: Task[] };
+
+export function problemTitle(task: Pick<Task, "title" | "title_zh" | "title_en">, locale: string) {
+  return (locale === "en" ? task.title_en : task.title_zh) || task.title;
+}
 
 export const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL || "/api";
 
+export class ApiResponseError extends Error {
+  constructor(message: string, readonly rawResponse: string, readonly truncated: boolean) {
+    super(message);
+  }
+}
+
+function browserAccount() {
+  return typeof document === "undefined" ? null : document.querySelector<HTMLMetaElement>('meta[name="torchcode-account"]');
+}
+
+export function taskCacheKey(type: "draft" | "code" | "tests", taskId: string) {
+  const account = browserAccount();
+  return account?.dataset.role === "member"
+    ? `torchcode_${account.content}_${type}_${taskId}` : `torchcode_${type}_${taskId}`;
+}
+
+export function clearTaskCache(taskId: string) {
+  try {
+    for (const type of ["draft", "code", "tests"] as const) localStorage.removeItem(taskCacheKey(type, taskId));
+  } catch { /* Browser cache is optional. */ }
+}
+
 export async function api<T>(path: string, options: RequestInit = {}): Promise<T> {
+  const accountMeta = browserAccount();
+  const accountId = accountMeta?.content;
   const response = await fetch(`${API_BASE}${path}`, {
     ...options,
     cache: "no-store",
-    headers: { ...(options.body && !(options.body instanceof Blob) ? { "Content-Type": "application/json" } : {}), ...options.headers },
+    headers: {
+      ...(options.body && !(options.body instanceof Blob) ? { "Content-Type": "application/json" } : {}),
+      ...(accountId ? { "X-TorchCode-Account": accountId } : {}),
+      ...(accountMeta?.dataset.role === "guest" ? { "X-TorchCode-Guest": "1" } : {}),
+      ...options.headers,
+    },
   });
+  if (accountId && (response.status === 401 || response.headers.has("X-TorchCode-Account-Changed"))) {
+    window.location.replace("/problems");
+  }
   const data = await response.json().catch(() => null);
   if (!response.ok) {
     const detail = data?.detail;
     if (typeof detail === "string") throw new Error(detail);
+    if (typeof detail?.message === "string" && typeof detail.raw_response === "string") {
+      throw new ApiResponseError(detail.message, detail.raw_response, detail.truncated === true);
+    }
     if (Array.isArray(detail)) throw new Error(detail.map((item) =>
       path.startsWith("/problem-import") && item.loc?.length ? item.loc.join(".") + ": " + item.msg : item.msg,
     ).join("\n"));
@@ -79,15 +121,13 @@ export function errorMessage(error: unknown) {
 
 export async function deleteCustomProblem(id: string) {
   await api(`/tasks/${encodeURIComponent(id)}`, { method: "DELETE" });
-  try {
-    for (const key of ["draft", "code", "tests"]) localStorage.removeItem(`torchcode_${key}_${id}`);
-  } catch { /* The database deletion is already complete. */ }
+  clearTaskCache(id);
 }
 
-export async function migrateLegacyRecords(databaseId: string): Promise<string> {
+export async function migrateLegacyRecords(databaseId: string): Promise<{ warning: string; migrated: boolean }> {
   try {
     const marker = `torchcode_migrated_${databaseId}`;
-    if (localStorage.getItem(marker)) return "";
+    if (localStorage.getItem(marker)) return { warning: "", migrated: false };
     const saved = JSON.parse(localStorage.getItem("torchcode_solved_tasks") || "{}");
     const solved_ids = Object.keys(saved).filter((key) => saved[key] === true);
     const drafts: Record<string, string> = {};
@@ -98,13 +138,14 @@ export async function migrateLegacyRecords(databaseId: string): Promise<string> 
         if (value !== null) drafts[key.slice("torchcode_code_".length)] = value;
       }
     }
-    if (solved_ids.length || Object.keys(drafts).length) {
+    const migrated = !!(solved_ids.length || Object.keys(drafts).length);
+    if (migrated) {
       await api("/library/migrate", { method: "POST", body: JSON.stringify({ solved_ids, drafts }) });
     }
-    localStorage.setItem(marker, "done");
-    return "";
+    try { localStorage.setItem(marker, "done"); } catch { /* Migration is already durable. */ }
+    return { warning: "", migrated };
   } catch (error) {
-    return t("旧记录尚未迁移成功，原始记录仍保留：{0}", errorMessage(error));
+    return { warning: t("旧记录尚未迁移成功，原始记录仍保留：{0}", errorMessage(error)), migrated: false };
   }
 }
 

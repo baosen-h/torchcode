@@ -6,6 +6,8 @@ data/progress.json
 data/*.db
 data/*.db-wal
 data/*.db-shm
+data/*.key
+data/*.members/
 .DS_Store
 notebooks/
 

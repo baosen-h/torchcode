@@ -3,8 +3,9 @@
 import { useLanguage } from "@/lib/i18n";
 
 import { FormEvent, useRef, useState } from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
-import { ArrowLeft, Check, FolderTree, GripVertical, Merge, Pencil, Plus, Trash2 } from "lucide-react";
+import { ArrowLeft, Check, FolderTree, GripVertical, Merge, Pencil, Plus, Sparkles, Trash2 } from "lucide-react";
 import { api, Category, errorMessage } from "@/lib/api";
 import { countCategoryProblems, findCategories, hasSameCategoryOrder } from "@/lib/categories";
 import { CategoryOrderEditor } from "./category-order-editor";
@@ -12,6 +13,10 @@ import { CategorySearch } from "./category-search";
 import { useLibrary } from "./library-provider";
 import { ListPagination } from "./list-pagination";
 import { ErrorNotice, Modal } from "./ui";
+import { DialogLoading } from "./loading-state";
+
+const CategoryCleanup = dynamic(() => import("./category-cleanup").then((module) => module.CategoryCleanup), { loading: DialogLoading });
+const CategoryOrderAgent = dynamic(() => import("./category-order-agent").then((module) => module.CategoryOrderAgent), { loading: DialogLoading });
 
 type CategoryAction = { type: "rename" | "merge" | "delete"; category: Category };
 type CategorySort = "manual" | "name" | "name-desc" | "newest" | "oldest";
@@ -24,10 +29,12 @@ function creationTime(category: Category) {
 
 export function CategoryManager() {
   const { t, locale, categoryLabel } = useLanguage();
-  const { categories, tasks, isLoading, error: libraryError, refresh, saveCategoryOrder } = useLibrary();
+  const { account, categories, tasks, isLoading, error: libraryError, refresh, saveCategoryOrder } = useLibrary();
+  const canManage = account?.role !== "guest";
   const [newName, setNewName] = useState("");
   const [action, setAction] = useState<CategoryAction | null>(null);
-  const [name, setName] = useState("");
+  const [chineseName, setChineseName] = useState("");
+  const [englishName, setEnglishName] = useState("");
   const [targetId, setTargetId] = useState("");
   const [isBusy, setIsBusy] = useState(false);
   const [error, setError] = useState("");
@@ -36,6 +43,9 @@ export function CategoryManager() {
   const [sort, setSort] = useState<CategorySort>("manual");
   const [page, setPage] = useState(1);
   const [isReordering, setIsReordering] = useState(false);
+  const [isCleaning, setIsCleaning] = useState(false);
+  const [isAiSorting, setIsAiSorting] = useState(false);
+  const scrollContainer = useRef<HTMLElement>(null);
   const listHeading = useRef<HTMLDivElement>(null);
   const collator = new Intl.Collator(locale === "zh-CN" ? "zh-CN-u-co-pinyin" : locale, { numeric: true, sensitivity: "base" });
   const dateFormat = new Intl.DateTimeFormat(locale, { dateStyle: "medium" });
@@ -52,7 +62,7 @@ export function CategoryManager() {
     if (sort === "manual") return items;
     if (sort === "name" || sort === "name-desc") {
       const direction = sort === "name" ? 1 : -1;
-      return [...items].sort((a, b) => direction * collator.compare(categoryLabel(a.name), categoryLabel(b.name)));
+      return [...items].sort((a, b) => direction * collator.compare(categoryLabel(a), categoryLabel(b)));
     }
     // Older records have no reliable creation date; keep them after dated categories.
     return items.map((category) => ({ category, time: creationTime(category) }))
@@ -67,7 +77,7 @@ export function CategoryManager() {
   function turnPage(nextPage: number) {
     setPage(nextPage);
     listHeading.current?.focus({ preventScroll: true });
-    listHeading.current?.scrollIntoView({ block: "start" });
+    scrollContainer.current?.scrollTo({ top: 0 });
   }
 
   async function createCategory(event: FormEvent) {
@@ -100,7 +110,8 @@ export function CategoryManager() {
   }
 
   function openAction(type: CategoryAction["type"], category: Category) {
-    setName(category.name);
+    setChineseName(category.name_zh || (/\p{Script=Han}/u.test(category.name) ? category.name : ""));
+    setEnglishName(category.name_en || (/\p{Script=Han}/u.test(category.name) ? "" : category.name));
     setTargetId(categories.find((item) => item.id !== category.id)?.id || "");
     setError("");
     setAction({ type, category });
@@ -113,7 +124,9 @@ export function CategoryManager() {
     setError("");
     try {
       const path = `/categories/${action.category.id}`;
-      if (action.type === "rename") await api(path, { method: "PUT", body: JSON.stringify({ name }) });
+      if (action.type === "rename") await api(path, { method: "PUT", body: JSON.stringify({
+        name: action.category.name, name_zh: chineseName.trim(), name_en: englishName.trim(),
+      }) });
       if (action.type === "delete") await api(path, { method: "DELETE" });
       if (action.type === "merge") await api(`${path}/merge`, { method: "POST", body: JSON.stringify({ target_id: targetId }) });
       setAction(null);
@@ -125,12 +138,17 @@ export function CategoryManager() {
 
   const actionTitle = action ? { rename: t("重命名分类"), merge: t("合并分类"), delete: t("删除分类") }[action.type] : "";
 
-  return <main className="library-scroll"><div className="category-content">
+  return <main className="library-scroll" ref={scrollContainer}><div className="category-content">
     <Link className="text-button back-link" href="/problems"><ArrowLeft size={16} />{t("返回题库")}</Link>
-    <div className="page-heading"><div><p className="eyebrow">ORGANIZE YOUR KNOWLEDGE</p><h1>{t("分类管理")}</h1><p className="muted">{t("按自己的思路组织问题。改名、排序和合并，题目始终保留。")}</p></div><FolderTree className="heading-icon" size={38} /></div>
+    <div className="page-heading"><h1>{t("分类管理")}</h1>
+      {canManage && account?.role !== "member" && <>
+        <button className="button" type="button" disabled={isLoading || isBusy || categories.length < 2} onClick={() => setIsAiSorting(true)}><Sparkles size={16} />{t("AI 排序分类")}</button>
+        <button className="button" type="button" disabled={isLoading || isBusy || !categories.length} onClick={() => setIsCleaning(true)}><FolderTree size={16} />{t("AI 整理分类")}</button>
+      </>}
+    </div>
     <ErrorNotice message={error || libraryError} onRetry={() => void refresh().catch(() => undefined)} />
     {message && <div className="success-notice" role="status"><Check size={16} />{t(message)}</div>}
-    <section className="category-management-panel"><form className="category-create-form" onSubmit={(event) => void createCategory(event)}><label htmlFor="category-name" className="form-label">{t("新增分类")}</label><div className="inline-form"><input id="category-name" className="field" value={newName} maxLength={60} required placeholder={t("例如：分布式训练、项目排错")} disabled={isBusy} onChange={(event) => setNewName(event.target.value)} /><button className="button button-primary" disabled={isBusy || !newName.trim() || isLoading || !!libraryError}><Plus size={17} />{t("添加分类")}</button></div></form>
+    <section className="category-management-panel">{canManage && <form className="category-create-form" onSubmit={(event) => void createCategory(event)}><label htmlFor="category-name" className="form-label">{t("新增分类")}</label><div className="inline-form"><input id="category-name" className="field" value={newName} maxLength={60} required placeholder={t("例如：分布式训练、项目排错")} disabled={isBusy} onChange={(event) => setNewName(event.target.value)} /><button className="button button-primary" disabled={isBusy || !newName.trim() || isLoading || !!libraryError}><Plus size={17} />{t("添加分类")}</button></div></form>}
       <div className="category-management-toolbar" ref={listHeading} tabIndex={-1}>
         <CategorySearch query={query} onChange={(value) => { setQuery(value); setPage(1); }} />
         <select className="field category-sort" aria-label={t("分类排序")} disabled={isBusy} value={sort} onChange={(event) => { setSort(event.target.value as CategorySort); setPage(1); }}>
@@ -140,10 +158,10 @@ export function CategoryManager() {
           <option value="newest">{t("创建时间：最新优先")}</option>
           <option value="oldest">{t("创建时间：最早优先")}</option>
         </select>
-        <button type="button" className="button button-small" disabled={isLoading || isBusy || categories.length < 2} onClick={() => setIsReordering(true)}>
+        {canManage && <button type="button" className="button button-small" disabled={isLoading || isBusy || categories.length < 2} onClick={() => setIsReordering(true)}>
           <GripVertical size={16} aria-hidden="true" />{t("调整顺序")}
-        </button>
-        {isPreview && <button type="button" className="button button-small button-primary" disabled={isBusy || hasSameCategoryOrder(sortedCategories, categories)} onClick={() => void applySortedOrder()}>
+        </button>}
+        {canManage && isPreview && <button type="button" className="button button-small button-primary" disabled={isBusy || hasSameCategoryOrder(sortedCategories, categories)} onClick={() => void applySortedOrder()}>
           {t("应用到题库")}
         </button>}
       </div>
@@ -157,8 +175,8 @@ export function CategoryManager() {
         const time = creationTime(category);
         const creationDate = time === null ? t("创建日期未知") : t("创建于 {0}", dateFormat.format(time));
         return <div className="category-management-row" key={category.id}>
-          <div className="category-name"><Link href={`/problems?category=${category.id}`}>{categoryLabel(category.name)}</Link><span className="muted">{t("{0} 个问题", count)} · {creationDate}</span></div>
-          <div className="category-row-actions"><button className="text-button" disabled={isBusy} onClick={() => openAction("rename", category)}><Pencil size={14} />{t("改名")}</button><button className="text-button" disabled={isBusy || categories.length < 2} onClick={() => openAction("merge", category)}><Merge size={14} />{t("合并")}</button><button className="text-button danger" disabled={isBusy} onClick={() => openAction("delete", category)}><Trash2 size={14} />{t("删除")}</button></div>
+          <div className="category-name"><Link href={`/problems?category=${category.id}`}>{categoryLabel(category)}</Link><span className="muted">{t("{0} 个问题", count)} · {creationDate}</span></div>
+          {canManage && <div className="category-row-actions"><button className="text-button" disabled={isBusy} onClick={() => openAction("rename", category)}><Pencil size={14} />{t("改名")}</button><button className="text-button" disabled={isBusy || categories.length < 2} onClick={() => openAction("merge", category)}><Merge size={14} />{t("合并")}</button><button className="text-button danger" disabled={isBusy} onClick={() => openAction("delete", category)}><Trash2 size={14} />{t("删除")}</button></div>}
         </div>;
       })}
       {!isLoading && !categories.length && <div className="empty-state"><FolderTree size={30} /><h3>{t("建立你的第一个分类")}</h3><p>{t("没有分类的问题仍然会保存在“未分类”中。")}</p></div>}
@@ -172,12 +190,29 @@ export function CategoryManager() {
       />}
     </section>
     <p className="category-help">{t("一个问题可以归入多个分类。删除分类只移除分类关联；失去全部分类的问题会显示在“未分类”。")}</p>
-    {isReordering && <CategoryOrderEditor categories={categories} onClose={() => setIsReordering(false)} onSave={saveOrder} />}
+    {canManage && isReordering && <CategoryOrderEditor categories={categories} onClose={() => setIsReordering(false)} onSave={saveOrder} />}
+    {canManage && isCleaning && <CategoryCleanup onClose={() => setIsCleaning(false)} onApplied={(result) => {
+      setIsCleaning(false);
+      setPage(1);
+      if (result.ordered) setSort("manual");
+      const details = result.renamed ? t("已合并 {0} 个重复分类，更新了 {1} 组双语名称。", result.merged, result.renamed) : "";
+      setMessage([details, result.ordered && t("分类顺序已同步到题库和分类选择框。")].filter(Boolean).join(" "));
+      void refresh().catch(() => undefined);
+    }} />}
+    {canManage && isAiSorting && <CategoryOrderAgent onClose={() => setIsAiSorting(false)} onApplied={async () => {
+      await refresh();
+      setPage(1);
+      setSort("manual");
+      setMessage(t("分类顺序已同步到题库和分类选择框。"));
+    }} />}
     {action && <Modal title={actionTitle} onClose={() => setAction(null)} isBusy={isBusy}><form className="form-stack" onSubmit={(event) => void applyAction(event)}>
-      {action.type === "rename" && <label className="form-label">{t("分类名称")}<input className="field" maxLength={60} required autoFocus value={name} disabled={isBusy} onChange={(event) => setName(event.target.value)} /></label>}
-      {action.type === "merge" && <><p className="muted">{t("把“{0}”中的所有问题归入下方分类，然后移除原分类。题目和解法都会保留。", categoryLabel(action.category.name))}</p><label className="form-label">{t("合并到")}<select className="field" value={targetId} disabled={isBusy} onChange={(event) => setTargetId(event.target.value)}>{categories.filter((category) => category.id !== action.category.id).map((category) => <option value={category.id} key={category.id}>{categoryLabel(category.name)}</option>)}</select></label></>}
-      {action.type === "delete" && <p className="muted">{t("确定删除“{0}”？其中的 {1} 个问题会保留；没有其他分类的问题将进入“未分类”。", categoryLabel(action.category.name), tasks.filter((task) => task.category_ids.includes(action.category.id)).length)}</p>}
-      <ErrorNotice message={error} /><div className="modal-actions"><button type="button" className="button" disabled={isBusy} onClick={() => setAction(null)}>{t("取消")}</button><button className={`button ${action.type === "delete" ? "button-danger" : "button-primary"}`} disabled={isBusy || (action.type === "rename" && !name.trim())}>{isBusy ? t("处理中…") : action.type === "delete" ? t("删除分类") : action.type === "merge" ? t("确认合并") : t("保存名称")}</button></div>
+      {action.type === "rename" && <>
+        <label className="form-label">{t("中文名称")}<input className="field" maxLength={60} value={chineseName} disabled={isBusy} onChange={(event) => setChineseName(event.target.value)} /></label>
+        <label className="form-label">{t("英文名称")}<input className="field" maxLength={60} value={englishName} disabled={isBusy} onChange={(event) => setEnglishName(event.target.value)} /></label>
+      </>}
+      {action.type === "merge" && <><p className="muted">{t("把“{0}”中的所有问题归入下方分类，然后移除原分类。题目和解法都会保留。", categoryLabel(action.category))}</p><label className="form-label">{t("合并到")}<select className="field" value={targetId} disabled={isBusy} onChange={(event) => setTargetId(event.target.value)}>{categories.filter((category) => category.id !== action.category.id).map((category) => <option value={category.id} key={category.id}>{categoryLabel(category)}</option>)}</select></label></>}
+      {action.type === "delete" && <p className="muted">{t("确定删除“{0}”？其中的 {1} 个问题会保留；没有其他分类的问题将进入“未分类”。", categoryLabel(action.category), tasks.filter((task) => task.category_ids.includes(action.category.id)).length)}</p>}
+      <ErrorNotice message={error} /><div className="modal-actions"><button type="button" className="button" disabled={isBusy} onClick={() => setAction(null)}>{t("取消")}</button><button className={`button ${action.type === "delete" ? "button-danger" : "button-primary"}`} disabled={isBusy || (action.type === "rename" && !chineseName.trim() && !englishName.trim())}>{isBusy ? t("处理中…") : action.type === "delete" ? t("删除分类") : action.type === "merge" ? t("确认合并") : t("保存名称")}</button></div>
     </form></Modal>}
   </div></main>;
 }

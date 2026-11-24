@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import sqlite3
+from hashlib import sha256
 from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
@@ -22,6 +23,18 @@ DEFAULT_CATEGORIES = {
     "推理与分词": ["beam_search", "topk_sampling", "speculative_decoding", "int8_quantization", "bpe"],
     "训练调试": [],
 }
+DEFAULT_CATEGORY_TRANSLATIONS = {
+    "基础算子": ("基础算子", "Fundamentals"), "损失函数": ("损失函数", "Loss functions"),
+    "归一化与正则化": ("归一化与正则化", "Normalization & regularization"), "模型结构": ("模型结构", "Architectures"),
+    "优化与训练": ("优化与训练", "Optimization & training"), "推理与分词": ("推理与分词", "Inference & tokenization"),
+    "训练调试": ("训练调试", "Training & debugging"), "Attention": ("注意力机制", "Attention"),
+}
+
+CATEGORY_LABEL_FIELDS = ("name_zh", "name_en")
+
+
+def category_labels(name):
+    return DEFAULT_CATEGORY_TRANSLATIONS.get(name, ("", ""))
 
 
 def timestamp():
@@ -72,7 +85,8 @@ class LibraryStore:
                 );
                 CREATE TABLE IF NOT EXISTS categories (
                     id TEXT PRIMARY KEY, name TEXT NOT NULL COLLATE NOCASE UNIQUE,
-                    position INTEGER NOT NULL, created_at TEXT
+                    position INTEGER NOT NULL, created_at TEXT,
+                    name_zh TEXT NOT NULL DEFAULT '', name_en TEXT NOT NULL DEFAULT ''
                 );
                 CREATE TABLE IF NOT EXISTS task_categories (
                     task_id TEXT NOT NULL, category_id TEXT NOT NULL
@@ -87,7 +101,11 @@ class LibraryStore:
                 CREATE TABLE IF NOT EXISTS images (
                     id TEXT PRIMARY KEY, content_type TEXT NOT NULL, content BLOB NOT NULL
                 );
+                CREATE TABLE IF NOT EXISTS task_titles (
+                    task_id TEXT PRIMARY KEY, title_zh TEXT NOT NULL, title_en TEXT NOT NULL
+                );
             """)
+            connection.execute("BEGIN IMMEDIATE")
             columns = {row["name"] for row in connection.execute("PRAGMA table_info(custom_tasks)")}
             if "test_cases_json" not in columns:
                 connection.execute("ALTER TABLE custom_tasks ADD COLUMN test_cases_json TEXT NOT NULL DEFAULT '[]'")
@@ -103,6 +121,13 @@ class LibraryStore:
             category_columns = {row["name"] for row in connection.execute("PRAGMA table_info(categories)")}
             if "created_at" not in category_columns:
                 connection.execute("ALTER TABLE categories ADD COLUMN created_at TEXT")
+            if "name_zh" not in category_columns:
+                connection.execute("ALTER TABLE categories ADD COLUMN name_zh TEXT NOT NULL DEFAULT ''")
+            if "name_en" not in category_columns:
+                connection.execute("ALTER TABLE categories ADD COLUMN name_en TEXT NOT NULL DEFAULT ''")
+            connection.executemany("""UPDATE categories SET name_zh = ?, name_en = ?
+                WHERE name = ? AND name_zh = '' AND name_en = ''""",
+                [(*labels, name) for name, labels in DEFAULT_CATEGORY_TRANSLATIONS.items()])
             highest_number = connection.execute("SELECT COALESCE(MAX(problem_number), ?) FROM custom_tasks", (len(builtin_ids),)).fetchone()[0]
             next_number = max(highest_number, len(builtin_ids)) + 1
             for row in connection.execute("SELECT id FROM custom_tasks WHERE problem_number IS NULL ORDER BY created_at, id").fetchall():
@@ -120,8 +145,8 @@ class LibraryStore:
             created_at = timestamp()
             for position, (name, task_ids) in enumerate(DEFAULT_CATEGORIES.items()):
                 category_id = "category_" + uuid4().hex
-                connection.execute("INSERT INTO categories (id, name, position, created_at) VALUES (?, ?, ?, ?)",
-                                   (category_id, name, position, created_at))
+                connection.execute("INSERT INTO categories (id, name, position, created_at, name_zh, name_en) VALUES (?, ?, ?, ?, ?, ?)",
+                                   (category_id, name, position, created_at, *category_labels(name)))
                 connection.executemany("INSERT INTO task_categories VALUES (?, ?)",
                                        [(task_id, category_id) for task_id in task_ids if task_id in builtin_ids])
 
@@ -135,8 +160,29 @@ class LibraryStore:
                 "custom_tasks": [decode_task(row) for row in connection.execute("SELECT * FROM custom_tasks ORDER BY created_at DESC")],
                 "categories": [dict(row) for row in connection.execute("SELECT * FROM categories ORDER BY position, name")],
                 "task_categories": [dict(row) for row in connection.execute("SELECT * FROM task_categories ORDER BY task_id, category_id")],
+                "task_titles": {row["task_id"]: dict(row) for row in connection.execute("SELECT * FROM task_titles")},
                 "progress": {row["task_id"]: {key: row[key] for key in row.keys() if key != "task_id"}
                              for row in connection.execute("SELECT * FROM progress")},
+            }
+
+    def task_snapshot(self, task_id, *, builtin, record_open=False):
+        with self.connection() as connection:
+            if record_open:
+                connection.execute("BEGIN IMMEDIATE")
+            task = connection.execute("SELECT * FROM custom_tasks WHERE id = ?", (task_id,)).fetchone()
+            if task is None and not builtin:
+                return None
+            if record_open:
+                self._record_opened(connection, task_id)
+            progress = connection.execute("SELECT * FROM progress WHERE task_id = ?", (task_id,)).fetchone()
+            titles = connection.execute("SELECT * FROM task_titles WHERE task_id = ?", (task_id,)).fetchone()
+            return {
+                "custom_tasks": [decode_task(task)] if task else [],
+                "task_titles": {task_id: dict(titles)} if titles else {},
+                "task_categories": [dict(row) for row in connection.execute(
+                    "SELECT * FROM task_categories WHERE task_id = ? ORDER BY category_id", (task_id,))],
+                "progress": {task_id: {key: progress[key] for key in progress.keys() if key != "task_id"}}
+                if progress else {},
             }
 
     def create_task(self, values):
@@ -165,7 +211,14 @@ class LibraryStore:
     def import_problems(self, problems, apply):
         with self.connection() as connection:
             connection.execute("BEGIN IMMEDIATE" if apply else "BEGIN")
-            categories = {row["name"].casefold(): row["id"] for row in connection.execute("SELECT id, name FROM categories ORDER BY position, id")}
+            categories = {}
+            stored = connection.execute("SELECT id, name, name_zh, name_en FROM categories ORDER BY position, id").fetchall()
+            for row in stored:
+                categories[row["name"].casefold()] = row["id"]
+            for row in stored:
+                for name in (row["name_zh"], row["name_en"]):
+                    if name.strip():
+                        categories.setdefault(name.casefold(), row["id"])
             new_categories = {}
             results = []
             for problem in problems:
@@ -195,7 +248,7 @@ class LibraryStore:
                 category_ids.append(categories[key])
         if not apply:
             return {}
-        number = self._insert_task(connection, task_id, {**problem, "category_ids": category_ids})
+        number = self._insert_task(connection, task_id, {**problem, "category_ids": list(dict.fromkeys(category_ids))})
         return {"status": "added", "problem_number": number}
 
     def save_test_cases(self, task_id, test_cases, expected_revision):
@@ -217,6 +270,8 @@ class LibraryStore:
 
     def update_task(self, task_id, values):
         with self.connection() as connection:
+            connection.execute("DELETE FROM task_titles WHERE task_id = ? AND EXISTS (SELECT 1 FROM custom_tasks WHERE id = ? AND title != ?)",
+                               (task_id, task_id, values["title"]))
             values = {**values, 'description': compact_images(connection, values['description'])}
             solution = compact_images(connection, values["solution"]) if "solution" in values else None
             self._validate_categories(connection, values["category_ids"])
@@ -234,6 +289,7 @@ class LibraryStore:
                 raise KeyError("未找到自建问题")
             connection.execute("DELETE FROM task_categories WHERE task_id = ?", (task_id,))
             connection.execute("DELETE FROM progress WHERE task_id = ?", (task_id,))
+            connection.execute("DELETE FROM task_titles WHERE task_id = ?", (task_id,))
 
     def _validate_categories(self, connection, category_ids):
         existing = {row[0] for row in connection.execute("SELECT id FROM categories")}
@@ -258,21 +314,27 @@ class LibraryStore:
     def _insert_category(self, connection, name):
         category_id = "category_" + uuid4().hex
         position = connection.execute("SELECT COALESCE(MAX(position), -1) + 1 FROM categories").fetchone()[0]
-        connection.execute("INSERT INTO categories (id, name, position, created_at) VALUES (?, ?, ?, ?)",
-                           (category_id, name, position, timestamp()))
+        connection.execute("INSERT INTO categories (id, name, position, created_at, name_zh, name_en) VALUES (?, ?, ?, ?, ?, ?)",
+                           (category_id, name, position, timestamp(), *category_labels(name)))
         return category_id
 
-    def rename_category(self, category_id, name):
+    def rename_category(self, category_id, name, name_zh=None, name_en=None):
         with self.connection() as connection:
-            if not connection.execute("UPDATE categories SET name = ? WHERE id = ?", (name, category_id)).rowcount:
+            names = category_labels(name) if name_zh is None and name_en is None else (name_zh or "", name_en or "")
+            if not connection.execute("UPDATE categories SET name = ?, name_zh = ?, name_en = ? WHERE id = ?",
+                                      (name, *names, category_id)).rowcount:
                 raise KeyError("未找到分类")
 
     def reorder_categories(self, category_ids):
         with self.connection() as connection:
-            existing = {row[0] for row in connection.execute("SELECT id FROM categories")}
-            if set(category_ids) != existing or len(category_ids) != len(existing):
-                raise ValueError("分类列表已变化，请刷新后重新排序")
-            connection.executemany("UPDATE categories SET position = ? WHERE id = ?", enumerate(category_ids))
+            connection.execute("BEGIN IMMEDIATE")
+            self._set_category_order(connection, category_ids)
+
+    def _set_category_order(self, connection, category_ids):
+        existing = {row[0] for row in connection.execute("SELECT id FROM categories")}
+        if set(category_ids) != existing or len(category_ids) != len(existing):
+            raise ValueError("分类列表已变化，请刷新后重新排序")
+        connection.executemany("UPDATE categories SET position = ? WHERE id = ?", enumerate(category_ids))
 
     def delete_category(self, category_id, target_id=None):
         with self.connection() as connection:
@@ -281,9 +343,58 @@ class LibraryStore:
                 if category_id == target_id:
                     raise ValueError("不能合并到同一个分类")
                 self._validate_categories(connection, [target_id])
-                connection.execute("""INSERT OR IGNORE INTO task_categories
-                    SELECT task_id, ? FROM task_categories WHERE category_id = ?""", (target_id, category_id))
+                self._move_category_tasks(connection, category_id, target_id)
             connection.execute("DELETE FROM categories WHERE id = ?", (category_id,))
+
+    def _move_category_tasks(self, connection, source_id, target_id):
+        connection.execute("""INSERT OR IGNORE INTO task_categories
+            SELECT task_id, ? FROM task_categories WHERE category_id = ?""", (target_id, source_id))
+
+    def category_cleanup_snapshot(self, connection):
+        categories = [dict(row) for row in connection.execute("""SELECT c.id, c.name, c.name_zh, c.name_en, c.position, COUNT(tc.task_id) AS task_count
+            FROM categories c LEFT JOIN task_categories tc ON tc.category_id = c.id
+            GROUP BY c.id ORDER BY c.position, c.name, c.id""")]
+        revision = sha256(json.dumps(categories, ensure_ascii=False).encode()).hexdigest()
+        return revision, {item["id"]: item for item in categories}
+
+    def task_title_snapshot(self, connection, builtin_titles):
+        titles = dict(builtin_titles)
+        titles.update(connection.execute("SELECT id, title FROM custom_tasks"))
+        localized = {row["task_id"]: (row["title_zh"], row["title_en"])
+                     for row in connection.execute("SELECT * FROM task_titles")}
+        records = {task_id: {"title": title, "title_zh": localized.get(task_id, ("", ""))[0],
+                             "title_en": localized.get(task_id, ("", ""))[1]}
+                   for task_id, title in sorted(titles.items())}
+        revision = sha256(json.dumps(records, ensure_ascii=False).encode()).hexdigest()
+        return revision, records
+
+    def apply_task_titles(self, revision, changes, builtin_titles):
+        with self.connection() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            current_revision, tasks = self.task_title_snapshot(connection, builtin_titles)
+            if current_revision != revision:
+                raise ValueError("题目标题已变化，请重新分析。")
+            identifiers = {change.task_id for change in changes}
+            if len(identifiers) != len(changes) or not identifiers.issubset(tasks):
+                raise ValueError("整理建议包含重复或无效的题目。")
+            connection.executemany("INSERT OR REPLACE INTO task_titles VALUES (?, ?, ?)",
+                                   [(change.task_id, change.title_zh, change.title_en) for change in changes])
+
+    def apply_category_cleanup(self, revision, changes, validate, category_ids=None):
+        with self.connection() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            current_revision, categories = self.category_cleanup_snapshot(connection)
+            if current_revision != revision:
+                raise ValueError("分类或关联题目已变化，请重新分析。")
+            validate(changes, categories)
+            for change in changes:
+                for source_id in change.source_ids:
+                    self._move_category_tasks(connection, source_id, change.target_id)
+                    connection.execute("DELETE FROM categories WHERE id = ?", (source_id,))
+                connection.execute("UPDATE categories SET name_zh = ?, name_en = ? WHERE id = ?",
+                                   (change.name_zh, change.name_en, change.target_id))
+            if category_ids is not None:
+                self._set_category_order(connection, category_ids)
 
     def _write_progress(self, connection, task_id, values):
         values = {**values, 'notes': compact_images(connection, values.get('notes', ''))}
@@ -297,12 +408,15 @@ class LibraryStore:
             {"last_opened_at": None, "task_id": task_id, **values})
 
     def record_opened(self, task_id):
-        opened_at = timestamp()
         with self.connection() as connection:
-            connection.execute("INSERT INTO progress (task_id, updated_at, last_opened_at) "
-                               "VALUES (?, ?, ?) ON CONFLICT(task_id) DO UPDATE "
-                               "SET last_opened_at = excluded.last_opened_at",
-                               (task_id, opened_at, opened_at))
+            self._record_opened(connection, task_id)
+
+    def _record_opened(self, connection, task_id):
+        opened_at = timestamp()
+        connection.execute("INSERT INTO progress (task_id, updated_at, last_opened_at) "
+                           "VALUES (?, ?, ?) ON CONFLICT(task_id) DO UPDATE "
+                           "SET last_opened_at = excluded.last_opened_at",
+                           (task_id, opened_at, opened_at))
 
     def update_progress(self, task_id, changes, completion_source="manual", expected_tests_revision=None):
         with self.connection() as connection:
@@ -385,20 +499,28 @@ class LibraryStore:
             existing_ids = {row[0] for row in connection.execute("SELECT id FROM custom_tasks")}
             imported_ids = {task["id"] for task in backup["custom_tasks"]}
             known_ids = builtin_ids | existing_ids | imported_ids
+            for task_id, titles in backup.get("task_titles", {}).items():
+                if task_id not in known_ids:
+                    raise ValueError("备份中存在未知题目的记录")
+                connection.execute("INSERT OR REPLACE INTO task_titles VALUES (?, ?, ?)",
+                                   (task_id, titles["title_zh"], titles["title_en"]))
             category_map = {}
             for category in backup["categories"]:
-                matching = connection.execute("SELECT id, created_at FROM categories WHERE name = ? COLLATE NOCASE", (category["name"],)).fetchone()
+                matching = connection.execute("SELECT id FROM categories WHERE name = ? COLLATE NOCASE", (category["name"],)).fetchone()
                 category_id = matching[0] if matching else category["id"]
                 category_map[category["id"]] = category_id
                 created_at = category.get("created_at")
+                name_zh, name_en = (category.get(field) for field in CATEGORY_LABEL_FIELDS)
                 if matching:
-                    if created_at and not matching["created_at"]:
-                        connection.execute("UPDATE categories SET created_at = ? WHERE id = ?", (created_at, category_id))
+                    connection.execute("""UPDATE categories SET created_at = COALESCE(created_at, ?),
+                        name_zh = COALESCE(NULLIF(?, ''), name_zh), name_en = COALESCE(NULLIF(?, ''), name_en) WHERE id = ?""",
+                        (created_at, name_zh, name_en, category_id))
                     continue
-                connection.execute("""INSERT INTO categories (id, name, position, created_at)
-                    VALUES (?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET name = excluded.name,
-                    position = excluded.position, created_at = COALESCE(categories.created_at, excluded.created_at)""",
-                    (category_id, category["name"], category["position"], created_at))
+                connection.execute("""INSERT INTO categories (id, name, position, created_at, name_zh, name_en)
+                    VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET name = excluded.name,
+                    position = excluded.position, created_at = COALESCE(categories.created_at, excluded.created_at),
+                    name_zh = excluded.name_zh, name_en = excluded.name_en""",
+                    (category_id, category["name"], category["position"], created_at, name_zh or "", name_en or ""))
             for task in backup["custom_tasks"]:
                 task = {**task, 'description': compact_images(connection, task['description'])}
                 solution = task.get("solution")

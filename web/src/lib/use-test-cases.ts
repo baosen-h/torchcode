@@ -1,13 +1,13 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { api, errorMessage, TaskDetails, TestCase } from "./api";
+import { api, errorMessage, taskCacheKey, TaskDetails, TestCase } from "./api";
 
 type LocalSuite = { test_cases: TestCase[]; base_revision: number };
 
 function readLocalSuite(task: TaskDetails): TestCase[] {
   try {
-    const cached: LocalSuite = JSON.parse(localStorage.getItem(`torchcode_tests_${task.id}`) || "null");
+    const cached: LocalSuite = JSON.parse(localStorage.getItem(taskCacheKey("tests", task.id)) || "null");
     if (cached?.base_revision === task.tests_revision && Array.isArray(cached.test_cases)
       && cached.test_cases.every((test) => typeof test.id === "string" && typeof test.name === "string"
         && typeof test.code === "string" && typeof test.enabled === "boolean")) return cached.test_cases;
@@ -27,7 +27,7 @@ export function useTestCases(task: TaskDetails, onSaved: (task: TaskDetails) => 
 
   function cache(nextCases: TestCase[]) {
     try {
-      localStorage.setItem(`torchcode_tests_${task.id}`, JSON.stringify({ test_cases: nextCases, base_revision: revision.current }));
+      localStorage.setItem(taskCacheKey("tests", task.id), JSON.stringify({ test_cases: nextCases, base_revision: revision.current }));
     } catch { /* Explicit database saving remains available. */ }
   }
 
@@ -40,7 +40,7 @@ export function useTestCases(task: TaskDetails, onSaved: (task: TaskDetails) => 
 
   function discard() {
     change(savedCases.current);
-    try { localStorage.removeItem(`torchcode_tests_${task.id}`); } catch { /* Optional browser cache. */ }
+    try { localStorage.removeItem(taskCacheKey("tests", task.id)); } catch { /* Optional browser cache. */ }
   }
 
   async function save(): Promise<TaskDetails> {
@@ -62,7 +62,7 @@ export function useTestCases(task: TaskDetails, onSaved: (task: TaskDetails) => 
       if (latest.current === snapshot) {
         latest.current = saved.test_cases;
         setCases(saved.test_cases);
-        try { localStorage.removeItem(`torchcode_tests_${task.id}`); } catch { /* Optional browser cache. */ }
+        try { localStorage.removeItem(taskCacheKey("tests", task.id)); } catch { /* Optional browser cache. */ }
       } else { cache(latest.current); }
       onSaved(saved);
       return saved;

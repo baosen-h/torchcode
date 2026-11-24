@@ -4,6 +4,8 @@
 
 TorchCode is a local workspace for practicing machine learning code and keeping a personal problem library. It includes 41 PyTorch exercises and supports custom Python problems.
 
+Test the read-only demo at [demo-torchcode.duckdns.org](https://demo-torchcode.duckdns.org/problems).
+
 ![TorchCode problem library in English](assets/screenshots/en/library.png)
 
 ## Quick start
@@ -30,6 +32,7 @@ For manual startup, run `python -m uvicorn api.main:app --host 127.0.0.1 --port 
 - Create and organize problems with Markdown, images, source links, and multiple categories. Save solutions and track completed or recently opened problems. Switch between English and Chinese from the header.
 - Run Python code and custom tests in a selected Conda, uv, or venv environment. The Environments page supports listing, searching, installing, and uninstalling packages in supported environments.
 - Import problem packs through the browser, CLI, or MCP. Packs can include starter code, tests, and reference solutions. [Problem pack format](web/public/problem-import/format.md) · [MCP setup](docs/torchcode-mcp.md)
+- Generate practice problems, order categories, and organize bilingual problem titles with a connected model.
 - Export or restore a JSON backup from the library. Your local library is stored in `data/library.db` by default.
 
 ![Python editor and custom test results in English](assets/screenshots/en/test-results.png)

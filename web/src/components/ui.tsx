@@ -5,33 +5,78 @@ import { useLanguage } from "@/lib/i18n";
 import { useEffect, useId, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { AlertCircle, BookOpen, ChevronDown, FolderTree, Settings2, X } from "lucide-react";
-import { Difficulty } from "@/lib/api";
+import { AlertCircle, BookOpen, ChevronDown, FolderTree, LogOut, Settings2, UserRound, X } from "lucide-react";
+import { api, errorMessage, Difficulty } from "@/lib/api";
 import { findCategories } from "@/lib/categories";
 import { CategorySearch } from "./category-search";
+import { AccountAvatar } from "./account-avatar";
 import { useLibrary } from "./library-provider";
 
 export function SiteHeader() {
   const { t, locale, setLocale } = useLanguage();
   const pathname = usePathname();
-  const { warning } = useLibrary();
+  const { account, warning } = useLibrary();
+  const [isSigningOut, setIsSigningOut] = useState(false);
+  const [signOutError, setSignOutError] = useState("");
+  const accountMenu = useRef<HTMLDetailsElement>(null);
+
+  useEffect(() => {
+    function closeOutside(event: PointerEvent) {
+      if (event.target instanceof Node && !accountMenu.current?.contains(event.target) && accountMenu.current) {
+        accountMenu.current.open = false;
+      }
+    }
+    document.addEventListener("pointerdown", closeOutside);
+    return () => document.removeEventListener("pointerdown", closeOutside);
+  }, []);
+
+  function closeAccountMenu() {
+    if (accountMenu.current) accountMenu.current.open = false;
+  }
+
+  async function signOut() {
+    setIsSigningOut(true);
+    setSignOutError("");
+    try {
+      await api("/auth/logout", { method: "POST" });
+      window.location.replace("/login");
+    } catch (failure) {
+      setSignOutError(errorMessage(failure));
+      setIsSigningOut(false);
+    }
+  }
   return <>
     <header className="site-header">
       <Link href="/problems" className="brand">TorchCode<span>{t("个人题库")}</span></Link>
       <nav aria-label={t("主导航")}>
-        <Link href="/problems" className={pathname.startsWith("/problems") ? "active" : ""}><BookOpen size={16} />{t("题库")}</Link>
-        <Link href="/categories" className={pathname === "/categories" ? "active" : ""}><FolderTree size={16} />{t("分类管理")}</Link>
-        <Link href="/environments" className={pathname === "/environments" ? "active" : ""}><Settings2 size={16} />{t("运行环境")}</Link>
+        <Link href="/problems" prefetch className={pathname.startsWith("/problems") ? "active" : ""}><BookOpen size={16} />{t("题库")}</Link>
+        <Link href="/categories" prefetch className={pathname === "/categories" ? "active" : ""}><FolderTree size={16} />{t("分类管理")}</Link>
+        {account?.role !== "member" && account?.role !== "guest" && <Link href="/environments" className={pathname === "/environments" ? "active" : ""}><Settings2 size={16} />{t("运行环境")}</Link>}
       </nav>
-      <label className="language-picker"><span className="visually-hidden">{t("切换界面语言")}</span><select aria-label={t("切换界面语言")} value={locale} onChange={(event) => setLocale(event.target.value as "en" | "zh-CN")}><option value="zh-CN">中文</option><option value="en">English</option></select></label>
-      <span className="header-caption">{t("记录问题，积累解法")}</span>
+      <div className="site-account-controls">
+        <label className="language-picker"><span className="visually-hidden">{t("切换界面语言")}</span><select aria-label={t("切换界面语言")} value={locale} onChange={(event) => setLocale(event.target.value as "en" | "zh-CN")}><option value="zh-CN">中文</option><option value="en">English</option></select></label>
+        {account && account.role !== "guest" && <details className="account-menu" ref={accountMenu} onKeyDown={(event) => {
+          if (event.key !== "Escape" || !accountMenu.current?.open) return;
+          closeAccountMenu();
+          accountMenu.current.querySelector("summary")?.focus();
+        }}>
+          <summary aria-label={t("账号菜单")}><AccountAvatar revision={account.avatar_revision} size={34} /></summary>
+          <div className="account-menu-panel">
+            <div className="account-menu-identity"><AccountAvatar revision={account.avatar_revision} size={38} /><strong>{account.email}</strong></div>
+            <Link href="/me" prefetch onClick={closeAccountMenu}><UserRound size={16} />{t("我的")}</Link>
+            <button type="button" disabled={isSigningOut} onClick={() => void signOut()}><LogOut size={16} />{t("退出登录")}</button>
+          </div>
+        </details>}
+        {account?.role === "guest" && <span className="guest-mode-pill">{t("测试用户 · 只读")}</span>}
+      </div>
     </header>
     {warning && <div className="migration-warning" role="status">{t(warning)}</div>}
+    <ErrorNotice message={signOutError} />
   </>;
 }
 
-export function Modal({ title, children, onClose, isBusy = false, wide = false }: {
-  title: string; children: React.ReactNode; onClose: () => void; isBusy?: boolean; wide?: boolean;
+export function Modal({ title, children, onClose, isBusy = false, wide = false, className = "" }: {
+  title: string; children: React.ReactNode; onClose: () => void; isBusy?: boolean; wide?: boolean; className?: string;
 }) {
   const { t } = useLanguage();
   const reference = useRef<HTMLDialogElement>(null);
@@ -41,7 +86,7 @@ export function Modal({ title, children, onClose, isBusy = false, wide = false }
     dialog?.showModal();
     return () => dialog?.close();
   }, []);
-  return <dialog ref={reference} aria-labelledby={titleId} className={`modal ${wide ? "modal-wide" : ""}`}
+  return <dialog ref={reference} aria-labelledby={titleId} className={["modal", wide && "modal-wide", className].filter(Boolean).join(" ")}
     onCancel={(event) => { event.preventDefault(); if (!isBusy) onClose(); }}
     onClick={(event) => { if (event.target === event.currentTarget && !isBusy) onClose(); }}>
     <div className="modal-content">
@@ -102,7 +147,7 @@ export function CategoryPicker({ selected, onChange }: { selected: string[]; onC
                 <label key={category.id} className={`category-choice ${isSelected ? "selected" : ""}`}>
                   <input type="checkbox" checked={isSelected} onChange={() => onChange(isSelected
                     ? selected.filter((id) => id !== category.id) : [...selected, category.id])} />
-                  <span>{categoryLabel(category.name)}</span>
+                  <span>{categoryLabel(category)}</span>
                 </label>
               );
             })}
@@ -114,7 +159,7 @@ export function CategoryPicker({ selected, onChange }: { selected: string[]; onC
       </details>
       {!!selectedCategories.length && (
         <div className="category-selection-summary">
-          {selectedCategories.map(({ id, name }) => <span key={id} className="tag">{categoryLabel(name)}</span>)}
+          {selectedCategories.map((category) => <span key={category.id} className="tag">{categoryLabel(category)}</span>)}
         </div>
       )}
     </div>

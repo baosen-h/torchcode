@@ -2,6 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useSyncExternalStore } from "react";
 import { ENGLISH } from "./translations";
+import type { CategoryNames } from "./api";
 
 export type Locale = "zh-CN" | "en";
 type Value = string | number | undefined | null;
@@ -78,7 +79,7 @@ export function translate(message: string, ...values: Value[]) {
 
 const DEFAULT_CATEGORY_NAMES = new Set(["基础算子", "损失函数", "归一化与正则化", "模型结构", "优化与训练", "推理与分词", "训练调试"]);
 
-type LanguageContextValue = { categoryLabel: (name: string) => string; locale: Locale; setLocale: (locale: Locale) => void; t: Translator };
+type LanguageContextValue = { categoryLabel: (category: CategoryNames) => string; locale: Locale; setLocale: (locale: Locale) => void; t: Translator };
 const LanguageContext = createContext<LanguageContextValue | null>(null);
 
 export function LanguageProvider({ children }: { children: React.ReactNode }) {
@@ -88,7 +89,10 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
     document.documentElement.lang = locale;
     document.title = locale === "en" ? "TorchCode · ML Code Practice" : "TorchCode · 机器学习代码练习";
   }, [locale]);
-  const categoryLabel = useCallback((name: string) => locale === "en" && DEFAULT_CATEGORY_NAMES.has(name) ? t(name) : name, [locale, t]);
+  const categoryLabel = useCallback(({ name, name_zh, name_en }: CategoryNames) => {
+    if (locale === "zh-CN") return name_zh || name;
+    return name_en || (DEFAULT_CATEGORY_NAMES.has(name) ? t(name) : name);
+  }, [locale, t]);
   const value = useMemo(() => ({ locale, setLocale, t, categoryLabel }), [locale, t, categoryLabel]);
   return <LanguageContext.Provider value={value}>{children}</LanguageContext.Provider>;
 }

@@ -5,7 +5,9 @@ import re
 import sqlite3
 import sys
 from contextlib import asynccontextmanager
+from contextvars import ContextVar
 from datetime import datetime, timezone
+from functools import lru_cache
 from pathlib import Path
 from typing import Literal
 from urllib.parse import urlsplit
@@ -18,11 +20,13 @@ from starlette.concurrency import run_in_threadpool
 
 sys.path.append(str(Path(__file__).resolve().parent.parent))
 
+from api.auth import AccountStore, add_authentication, configured_origin
 from api.custom_runner import run_custom_code, run_builtin_code as execute_code
 from api.environments import EnvironmentManager, EnvironmentBusyError
 from api.environment_routes import create_environment_router
 from api.library import LibraryStore, TestCasesConflictError, empty_progress, timestamp
 from api.parser import get_all_templates
+from api.problem_agent import create_problem_agent, initialize_problem_agent
 from api.images import IMAGE_ID, MAX_IMAGE_BYTES
 from api.version import API_VERSION, backend_revision
 from torch_judge.tasks import TASKS
@@ -66,6 +70,13 @@ class TaskInput(ProblemFields):
 
 class CategoryInput(BaseModel):
     name: str = Field(min_length=1, max_length=60)
+    name_zh: str | None = Field(default=None, max_length=60)
+    name_en: str | None = Field(default=None, max_length=60)
+
+    @field_validator("name_zh", "name_en")
+    @classmethod
+    def trim_label(cls, value):
+        return value.strip() if value is not None else None
 
     @field_validator("name")
     @classmethod
@@ -227,6 +238,11 @@ class BackupProgress(BaseModel):
     last_opened_at: str | None = None
 
 
+class BackupTaskTitles(BaseModel):
+    title_zh: str = Field(min_length=1, max_length=200)
+    title_en: str = Field(min_length=1, max_length=200)
+
+
 class Backup(BaseModel):
     version: Literal[1]
     next_problem_number: int | None = Field(default=None, ge=1, le=1_000_000_001)
@@ -237,6 +253,7 @@ class Backup(BaseModel):
     categories: list[BackupCategory] = Field(max_length=1000)
     task_categories: list[BackupAssignment] = Field(max_length=100000)
     progress: dict[str, BackupProgress] = Field(max_length=10000)
+    task_titles: dict[str, BackupTaskTitles] = Field(default_factory=dict, max_length=10000)
 
     @model_validator(mode="after")
     def validate_unique_ids(self):
@@ -264,26 +281,68 @@ def create_app(database_path=None, environment_manager=None):
     loaded_revision = backend_revision()
     store = LibraryStore(database_path or os.environ.get(
         "TORCHCODE_DB_PATH", str(Path(__file__).resolve().parent.parent / "data" / "library.db")))
+    origin = configured_origin("TORCHCODE_AUTH_ORIGIN")
+    guest_origin = configured_origin("TORCHCODE_GUEST_ORIGIN")
+    if guest_origin and not origin:
+        raise ValueError("TORCHCODE_GUEST_ORIGIN requires TORCHCODE_AUTH_ORIGIN")
+    accounts = AccountStore(store.path.with_suffix(".accounts.db")) if origin else None
+    current_workspace = ContextVar("current_workspace", default=store)
+    workspace = current_workspace.get
     templates = get_all_templates()
     environments = environment_manager or EnvironmentManager(store.path.with_suffix(".runtime.json"))
+    agent_router, mcp_sessions, mcp_app = create_problem_agent(
+        store, ProblemPack, MAX_IMPORT_BYTES, {task_id: task["title"] for task_id, task in TASKS.items()},
+    )
+
+    @lru_cache(maxsize=128)
+    def member_workspace(account_id):
+        library = LibraryStore(store.path.with_suffix(".members") / (account_id + ".db"))
+        if os.name != "nt":
+            library.path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+            os.chmod(library.path.parent, 0o700)
+        library.initialize(set(TASKS))
+        if os.name != "nt":
+            os.chmod(library.path, 0o600)
+        return library
+
+    @lru_cache(maxsize=1)
+    @lru_cache(maxsize=1)
+    def guest_workspace():
+        library = LibraryStore(store.path.with_suffix(".guest.db"))
+        library.initialize(set(TASKS))
+        return library
+
+    def workspace_for(account):
+        if account.role == "guest":
+            return guest_workspace()
+        return store if account.role == "owner" else member_workspace(account.id)
 
     @asynccontextmanager
     async def lifespan(application):
         store.initialize(set(TASKS))
+        initialize_problem_agent(store)
+        if accounts is not None:
+            accounts.initialize()
         try:
-            yield
+            async with mcp_sessions.run():
+                yield
         finally:
             environments.close()
 
-    application = FastAPI(title="TorchCode UI Backend", lifespan=lifespan)
+    application = FastAPI(title="TorchCode UI Backend", lifespan=lifespan,
+                          **({"docs_url": None, "redoc_url": None, "openapi_url": None} if origin else {}))
     application.state.environments = environments
     application.include_router(create_environment_router(environments))
+    application.include_router(agent_router)
+    application.mount("/api/mcp", mcp_app)
 
     @application.exception_handler(EnvironmentBusyError)
     async def environment_busy(request, exception):
         return JSONResponse(status_code=409, content={"detail": str(exception)})
     application.add_middleware(CORSMiddleware, allow_origins=["*"], allow_credentials=False,
                                allow_methods=["*"], allow_headers=["*"])
+    if accounts is not None:
+        add_authentication(application, accounts, origin, guest_origin, current_workspace, workspace_for)
 
     @application.exception_handler(sqlite3.IntegrityError)
     async def integrity_error(request, exception):
@@ -297,7 +356,7 @@ def create_app(database_path=None, environment_manager=None):
     async def missing_record(request, exception):
         return JSONResponse(status_code=404, content={"detail": str(exception.args[0])})
 
-    def library_tasks(snapshot):
+    def library_tasks(snapshot, only_task_id=None):
         assignments = {}
         for assignment in snapshot["task_categories"]:
             assignments.setdefault(assignment["task_id"], []).append(assignment["category_id"])
@@ -305,16 +364,19 @@ def create_app(database_path=None, environment_manager=None):
                      "source": "builtin", "source_url": BUILTIN_SOURCE_URL, "hint": task.get("hint", ""),
                      "description": templates.get(task_id, {}).get("description", "Description not found."),
                      "initial_code": templates.get(task_id, {}).get("initial_code", "# Write your code here."),
-                     "created_at": "", "updated_at": "", "test_cases": [], "tests_revision": 0} for index, (task_id, task) in enumerate(TASKS.items(), start=1)]
+                     "created_at": "", "updated_at": "", "test_cases": [], "tests_revision": 0}
+                    for index, (task_id, task) in enumerate(TASKS.items(), start=1)
+                    if only_task_id is None or task_id == only_task_id]
         tasks = builtins + [{**task, "source": "custom", "hint": ""} for task in snapshot["custom_tasks"]]
-        return [{**task, "category_ids": assignments.get(task["id"], []),
+        return [{**task, **{field: snapshot["task_titles"].get(task["id"], {}).get(field, "")
+                           for field in ("title_zh", "title_en")}, "category_ids": assignments.get(task["id"], []),
                  "progress": snapshot["progress"].get(task["id"], empty_progress())} for task in tasks]
 
-    def task_details(task_id):
-        task = next((task for task in library_tasks(store.snapshot()) if task["id"] == task_id), None)
-        if task is None:
+    def task_details(task_id, *, record_open=False):
+        snapshot = workspace().task_snapshot(task_id, builtin=task_id in TASKS, record_open=record_open)
+        if snapshot is None:
             raise HTTPException(status_code=404, detail="题目不存在，可能已被删除")
-        return task
+        return library_tasks(snapshot, task_id)[0]
 
     def task_summaries(tasks):
         return [{key: value for key, value in task.items() if key not in {"hint", "description", "solution", "initial_code", "progress", "test_cases", "tests_revision"}}
@@ -324,6 +386,8 @@ def create_app(database_path=None, environment_manager=None):
 
     @application.get("/api/health")
     def health():
+        if origin:
+            return {"status": "ok", "service": "torchcode", "api_version": API_VERSION}
         return {"status": "ok", "database_id": store.database_id(), "service": "torchcode",
                 "project_root": str(Path(__file__).resolve().parent.parent),
                 'api_version': API_VERSION, 'backend_revision': loaded_revision, 'pid': os.getpid()}
@@ -335,15 +399,15 @@ def create_app(database_path=None, environment_manager=None):
             content.extend(chunk)
             if len(content) > MAX_IMAGE_BYTES:
                 raise HTTPException(status_code=413, detail='单张图片不能超过 10 MB。')
-        return {'url': store.save_image(bytes(content))}
+        return {'url': workspace().save_image(bytes(content))}
 
     @application.post('/api/images/compact')
     def compact_markdown(request: MarkdownInput):
-        return {'markdown': store.compact_markdown(request.markdown)}
+        return {'markdown': workspace().compact_markdown(request.markdown)}
 
     @application.get('/api/images/{image_id}')
     def get_image(image_id: str):
-        row = store.get_image(image_id) if IMAGE_ID.fullmatch(image_id) else None
+        row = workspace().get_image(image_id) if IMAGE_ID.fullmatch(image_id) else None
         if row is None:
             raise HTTPException(status_code=404, detail='图片不存在')
         return Response(content=row['content'], media_type=row['content_type'],
@@ -351,13 +415,13 @@ def create_app(database_path=None, environment_manager=None):
 
     @application.get("/api/library")
     def get_library():
-        snapshot = store.snapshot()
-        return {"database_id": store.database_id(), "categories": snapshot["categories"],
+        snapshot = workspace().snapshot()
+        return {"database_id": workspace().database_id(), "api_version": API_VERSION, "categories": snapshot["categories"],
                 "tasks": task_summaries(library_tasks(snapshot))}
 
     @application.get("/api/tasks")
     def list_tasks():
-        return task_summaries(library_tasks(store.snapshot()))
+        return task_summaries(library_tasks(workspace().snapshot()))
 
     @application.get("/api/problem-import/schema")
     def problem_import_schema():
@@ -375,35 +439,34 @@ def create_app(database_path=None, environment_manager=None):
         except ValidationError as error:
             issues = error.errors(include_url=False, include_context=False, include_input=False)
             raise HTTPException(status_code=422, detail=issues) from error
-        return await run_in_threadpool(store.import_problems, [problem.model_dump() for problem in pack.problems], apply)
+        return await run_in_threadpool(workspace().import_problems, [problem.model_dump() for problem in pack.problems], apply)
 
     @application.post("/api/tasks", status_code=201)
     def create_task(request: TaskInput):
-        return task_details(store.create_task(request.model_dump()))
+        return task_details(workspace().create_task(request.model_dump()))
 
     @application.get("/api/tasks/{task_id}")
-    def get_task(task_id: str):
-        task_details(task_id)
-        store.record_opened(task_id)
-        return task_details(task_id)
+    def get_task(task_id: str, request: Request):
+        account = getattr(request.state, "account", None)
+        return task_details(task_id, record_open=account is None or account.role != "guest")
 
     @application.put("/api/tasks/{task_id}")
     def update_task(task_id: str, request: TaskInput):
         if task_details(task_id)["source"] != "custom":
             raise HTTPException(status_code=400, detail="内置题目内容由判题引擎维护，可以调整分类或添加个人解法")
         excluded_fields = {"solution"} - request.model_fields_set
-        store.update_task(task_id, request.model_dump(exclude=excluded_fields))
+        workspace().update_task(task_id, request.model_dump(exclude=excluded_fields))
         return task_details(task_id)
 
     @application.delete("/api/tasks/{task_id}")
     def delete_task(task_id: str):
-        store.delete_task(task_id)
+        workspace().delete_task(task_id)
         return {"deleted": True}
 
     @application.put("/api/tasks/{task_id}/categories")
     def assign_categories(task_id: str, request: CategorySelection):
         task_details(task_id)
-        store.assign_categories(task_id, request.category_ids)
+        workspace().assign_categories(task_id, request.category_ids)
         return {"saved": True}
 
     @application.put("/api/tasks/{task_id}/tests")
@@ -411,21 +474,22 @@ def create_app(database_path=None, environment_manager=None):
         if task_details(task_id)["source"] != "custom":
             raise HTTPException(status_code=400, detail="内置题目使用原有测试用例；自建问题可以编辑测试用例")
         try:
-            store.save_test_cases(task_id, [test.model_dump() for test in request.test_cases], request.expected_revision)
+            workspace().save_test_cases(task_id, [test.model_dump() for test in request.test_cases], request.expected_revision)
         except TestCasesConflictError as error:
             raise HTTPException(status_code=409, detail=str(error)) from error
         return task_details(task_id)
 
     @application.patch("/api/tasks/{task_id}/progress")
-    def update_progress(task_id: str, request: ProgressChange):
+    def update_progress(task_id: str, request: ProgressChange, http_request: Request):
         task = task_details(task_id)
         changes = request.model_dump(exclude_unset=True)
-        if task["source"] == "builtin" and changes.get("status") == "solved":
+        account = getattr(http_request.state, "account", None)
+        if task["source"] == "builtin" and changes.get("status") == "solved" and (account is None or account.role == "owner"):
             raise HTTPException(status_code=400, detail="内置题目通过运行测试标记完成")
         if "draft_updated_at" in changes:
             changes["draft_updated_at"] = (request.draft_updated_at.astimezone(timezone.utc).isoformat(timespec="milliseconds")
                                             if request.draft_updated_at else timestamp())
-        return store.update_progress(task_id, changes)
+        return workspace().update_progress(task_id, changes)
 
     @application.post("/api/submit/{task_id}")
     def submit_code(task_id: str, request: SubmitRequest):
@@ -454,27 +518,27 @@ def create_app(database_path=None, environment_manager=None):
 
     @application.post("/api/categories", status_code=201)
     def create_category(request: CategoryInput):
-        category_id = store.create_category(request.name)
-        return next(category for category in store.snapshot()["categories"] if category["id"] == category_id)
+        category_id = workspace().create_category(request.name)
+        return next(category for category in workspace().snapshot()["categories"] if category["id"] == category_id)
 
     @application.put("/api/categories/order")
     def reorder_categories(request: CategoryOrder):
-        store.reorder_categories(request.category_ids)
+        workspace().reorder_categories(request.category_ids)
         return {"saved": True}
 
     @application.put("/api/categories/{category_id}")
     def rename_category(category_id: str, request: CategoryInput):
-        store.rename_category(category_id, request.name)
+        workspace().rename_category(category_id, request.name, request.name_zh, request.name_en)
         return {"saved": True}
 
     @application.delete("/api/categories/{category_id}")
     def delete_category(category_id: str):
-        store.delete_category(category_id)
+        workspace().delete_category(category_id)
         return {"deleted": True}
 
     @application.post("/api/categories/{category_id}/merge")
     def merge_category(category_id: str, request: MergeCategory):
-        store.delete_category(category_id, request.target_id)
+        workspace().delete_category(category_id, request.target_id)
         return {"merged": True}
 
     @application.post("/api/library/migrate")
@@ -484,13 +548,13 @@ def create_app(database_path=None, environment_manager=None):
 
     @application.get("/api/library/backup")
     def export_backup():
-        backup = store.export_backup()
+        backup = workspace().export_backup()
         backup["task_ids"] = list(TASKS) + [task["id"] for task in backup["custom_tasks"]]
         return backup
 
     @application.post("/api/library/restore")
     def import_backup(request: Backup):
-        return store.import_backup(request.model_dump(), set(TASKS))
+        return workspace().import_backup(request.model_dump(), set(TASKS))
 
     return application
 

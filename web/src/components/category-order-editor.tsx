@@ -99,7 +99,7 @@ export function CategoryOrderEditor({ categories, onClose, onSave }: {
     const next = draft.filter((item) => item.id !== category.id);
     next.splice(destination, 0, category);
     setDraft(next);
-    setAnnouncement(t("已将“{0}”移到第 {1} 位。", categoryLabel(category.name), destination + 1));
+    setAnnouncement(t("已将“{0}”移到第 {1} 位。", categoryLabel(category), destination + 1));
   }
 
   function beginDrag(event: DragEvent, id: string) {
@@ -159,7 +159,7 @@ export function CategoryOrderEditor({ categories, onClose, onSave }: {
           }}
         >
           {draft.map((category, index) => {
-            const name = categoryLabel(category.name);
+            const name = categoryLabel(category);
             const edge = dropTarget?.id === category.id && draggedId !== category.id ? dropTarget.edge : undefined;
             return (
               <li className="category-reorder-row" key={category.id} data-drop={edge} data-dragging={draggedId === category.id || undefined}

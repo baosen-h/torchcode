@@ -1,6 +1,6 @@
 import type { Category, Task } from "./api";
 
-type CategoryLabel = (name: string) => string;
+type CategoryLabel = (category: Category) => string;
 
 export function hasSameCategoryOrder(first: Category[], second: Category[]) {
   return first.length === second.length && first.every(({ id }, index) => id === second[index].id);
@@ -9,8 +9,9 @@ export function hasSameCategoryOrder(first: Category[], second: Category[]) {
 export function findCategories(categories: Category[], query: string, label: CategoryLabel) {
   const search = query.trim().normalize("NFKC").toLocaleLowerCase();
   if (!search) return categories;
-  return categories.filter(({ name }) =>
-    [label(name), name].some((value) => value.normalize("NFKC").toLocaleLowerCase().includes(search)),
+  return categories.filter((category) =>
+    [label(category), category.name, category.name_zh, category.name_en]
+      .some((value) => value?.normalize("NFKC").toLocaleLowerCase().includes(search)),
   );
 }
 
