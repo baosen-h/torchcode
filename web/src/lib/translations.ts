@@ -866,5 +866,11 @@ export const ENGLISH: Record<string, string> = {
   "生成脚本与运行命令": "Generated scripts & run command",
   "预览生成脚本": "Preview generated scripts",
   "关闭预览": "Close preview",
-  "(空文件)": "(empty file)"
+  "(空文件)": "(empty file)",
+  "时间": "Time",
+  "继续添加文件 ({0}/8)": "Add more files ({0}/8)",
+  "选择本地数据文件（可多选）": "Select local data files (multi-select)",
+  "本地数据目录（可选，如 F:\\...\\assignment1-basics\\data）": "Local data folder (optional, e.g. F:\\...\\assignment1-basics\\data)",
+  "本地仅读前 {0} B": "Read first {0} B locally only",
+  "支持同时多选 train / valid / vocab 等最多 8 个文件，每个文件在浏览器本地只截取前 4 KB（0 上传）。": "Multi-select up to 8 files (train/valid/vocab); browser reads only the first 4 KB per file locally (0 upload)."
 };

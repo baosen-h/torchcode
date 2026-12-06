@@ -169,7 +169,7 @@ export function ProjectAssemblerModal({
   );
   const [envMode, setEnvMode] = useState<"reuse" | "venv">(initialProject?.env_mode || "reuse");
   const [dataMode, setDataMode] = useState<DataMode>("synthetic");
-  const [dataClip, setDataClip] = useState<DataClipDraft | null>(null);
+  const [dataClips, setDataClips] = useState<DataClipDraft[]>([]);
   const [dataLocalPath, setDataLocalPath] = useState(() => readLocalPref(LOCAL_DATA_PATH_KEY));
   const clipInputRef = useRef<HTMLInputElement>(null);
 
@@ -217,18 +217,24 @@ export function ProjectAssemblerModal({
     );
   }
 
-  async function handleSelectDataFile(event: ChangeEvent<HTMLInputElement>) {
-    const file = event.target.files?.[0];
+  async function handleSelectDataFiles(event: ChangeEvent<HTMLInputElement>) {
+    const files = Array.from(event.target.files ?? []);
     event.target.value = "";
-    if (!file) return;
+    if (!files.length) return;
     setError("");
     try {
-      const previewText = await readBrowserClip(file);
-      setDataClip({
-        filename: file.name,
-        total_bytes: file.size,
-        preview_text: previewText,
-        local_path: dataLocalPath.trim(),
+      const readList = await Promise.all(
+        files.slice(0, 8).map(async (file) => ({
+          filename: file.name,
+          total_bytes: file.size,
+          preview_text: await readBrowserClip(file),
+          local_path: "",
+        })),
+      );
+      setDataClips((prev) => {
+        const byName = new Map(prev.map((item) => [item.filename, item]));
+        for (const clip of readList) byName.set(clip.filename, clip);
+        return Array.from(byName.values()).slice(0, 8);
       });
     } catch (failure) {
       setError(errorMessage(failure));
@@ -242,15 +248,16 @@ export function ProjectAssemblerModal({
     setBundleNotice("");
     try {
       const localPython = readLocalPref(LOCAL_PYTHON_KEY);
-      const clipPayload =
-        dataMode === "real" && (dataClip || dataLocalPath.trim())
-          ? {
-              filename: dataClip?.filename || dataLocalPath.trim().split(/[\\/]/).pop() || "dataset",
-              total_bytes: dataClip?.total_bytes || 0,
-              preview_text: dataClip?.preview_text || "",
-              local_path: dataLocalPath.trim(),
-            }
-          : null;
+      const dirClean = dataLocalPath.trim();
+      const clipsPayload =
+        dataMode === "real"
+          ? dataClips.map((clip) => ({
+              filename: clip.filename,
+              total_bytes: clip.total_bytes,
+              preview_text: clip.preview_text,
+              local_path: clip.local_path.trim(),
+            }))
+          : [];
       const result = await api<{ filename: string; module_count: number; draft_count: number; bundle_markdown: string }>(
         "/projects/prompt-bundle",
         {
@@ -263,7 +270,8 @@ export function ProjectAssemblerModal({
             code_source: codeSource,
             env_mode: envMode,
             data_mode: dataMode,
-            data_clip: clipPayload,
+            data_dir: dataMode === "real" ? dirClean : "",
+            data_clips: clipsPayload,
             local_python: localPython,
           }),
         },
@@ -406,16 +414,17 @@ export function ProjectAssemblerModal({
                     <input
                       ref={clipInputRef}
                       type="file"
+                      multiple
                       className="visually-hidden"
-                      onChange={(event) => void handleSelectDataFile(event)}
+                      onChange={(event) => void handleSelectDataFiles(event)}
                     />
                     <button type="button" className="button" onClick={() => clipInputRef.current?.click()}>
-                      <Upload size={14} />{dataClip ? t("更换样本文件") : t("选择本地数据文件")}
+                      <Upload size={14} />{dataClips.length ? t("继续添加文件 ({0}/8)", dataClips.length) : t("选择本地数据文件（可多选）")}
                     </button>
                     <input
                       className="field project-data-path-input"
                       value={dataLocalPath}
-                      placeholder={t("本地完整路径（可选，如 F:\\data\\tinystories.txt）")}
+                      placeholder={t("本地数据目录（可选，如 F:\\...\\assignment1-basics\\data）")}
                       onChange={(event) => {
                         setDataLocalPath(event.target.value);
                         writeLocalPref(LOCAL_DATA_PATH_KEY, event.target.value);
@@ -423,19 +432,28 @@ export function ProjectAssemblerModal({
                       maxLength={400}
                     />
                   </div>
-                  {dataClip ? (
-                    <div className="project-data-clip-chip">
-                      <span>
-                        <strong>{dataClip.filename}</strong> · {formatFileSize(dataClip.total_bytes)} ·{" "}
-                        {t("浏览器仅本地截取前 {0} 字节（未上传完整文件）", Math.min(dataClip.total_bytes, MAX_DATA_CLIP_BYTES))}
-                      </span>
-                      <button type="button" className="icon-button" aria-label={t("移除样本")} onClick={() => setDataClip(null)}>
-                        <X size={13} />
-                      </button>
+                  {dataClips.length > 0 ? (
+                    <div className="project-data-clip-list">
+                      {dataClips.map((clip) => (
+                        <div className="project-data-clip-chip" key={clip.filename}>
+                          <span>
+                            <strong>{clip.filename}</strong> · {formatFileSize(clip.total_bytes)} ·{" "}
+                            {t("本地仅读前 {0} B", Math.min(clip.total_bytes, MAX_DATA_CLIP_BYTES))}
+                          </span>
+                          <button
+                            type="button"
+                            className="icon-button"
+                            aria-label={t("移除样本")}
+                            onClick={() => setDataClips((prev) => prev.filter((item) => item.filename !== clip.filename))}
+                          >
+                            <X size={13} />
+                          </button>
+                        </div>
+                      ))}
                     </div>
                   ) : (
                     <p className="muted project-data-hint">
-                      {t("再大的数据集也只读取开头 4 KB 让 Web AI 识别字段和格式，本地运行时通过 --data 传入完整文件。")}
+                      {t("支持同时多选 train / valid / vocab 等最多 8 个文件，每个文件在浏览器本地只截取前 4 KB（0 上传）。")}
                     </p>
                   )}
                 </div>

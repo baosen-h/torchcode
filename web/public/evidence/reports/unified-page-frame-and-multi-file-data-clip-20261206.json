@@ -1,0 +1,55 @@
+{
+  "protocol": 1,
+  "date": "2026-12-06",
+  "previous_release": "short-clear-ui-and-project-data-clip",
+  "current_release": "unified-page-frame-and-multi-file-data-clip",
+  "comparison_id": "universe-vibe-redesign-20261203",
+  "profile": "windows-local-v2",
+  "runs": 9,
+  "dataset_sha256": "9940cfac68f8d6a88e25541e015c3f5cf57e9b065a60d71c32993d025c10918e",
+  "course_sha256": "4a4c1c75fffa1872ba7ae485caa9bf7a8aa4f02dd9573d4d1b1e3abd88fc9169",
+  "metrics": {
+    "library-desktop": {
+      "before_ms": 175,
+      "after_ms": 136,
+      "delta_pct": -22.3
+    },
+    "problem-desktop": {
+      "before_ms": 150,
+      "after_ms": 128,
+      "delta_pct": -14.7
+    },
+    "library-mobile": {
+      "before_ms": 1184,
+      "after_ms": 1166,
+      "delta_pct": -1.5
+    },
+    "problem-mobile": {
+      "before_ms": 1191,
+      "after_ms": 1142,
+      "delta_pct": -4.1
+    }
+  },
+  "changed_files": [
+    "api/project_export.py",
+    "api/tests/test_project_export.py",
+    "docs/changes/unified-page-frame-and-multi-file-data-clip.json",
+    "docs/reports/unified-page-frame-and-multi-file-data-clip-20261206.json",
+    "docs/ui-and-speed-standard.md",
+    "problem-packs/torchcode-from-zero.json",
+    "web/src/app/daily.css",
+    "web/src/app/globals.css",
+    "web/src/app/library.css",
+    "web/src/app/projects.css",
+    "web/src/app/study-plans.css",
+    "web/src/app/universe.css",
+    "web/src/components/daily-brief.tsx",
+    "web/src/components/problem-library.tsx",
+    "web/src/components/problem-universe.tsx",
+    "web/src/components/projects-library.tsx",
+    "web/src/lib/architecture-map.json",
+    "web/src/lib/quality-reports.json",
+    "web/src/lib/translations.ts"
+  ],
+  "notes": "Shipped multi-file 4 KB local data clips (up to 8 files + shared data_dir), restored compact right-aligned completion/activity Time column on /problems, introduced unified PageShell full-width right-edge scroll containers with whisper-quiet 6px transparent-track scrollbars across all pages, overhauled /universe into a calm full-width map with on-demand inspector and header AI Path modal, and moved /daily operational status/budget diagnostics to the bottom footer. All 4 Chrome benchmark metrics improved (library-desktop -22.3% to 136ms, problem-desktop -14.7% to 128ms, library-mobile -1.5% to 1166ms, problem-mobile -4.1% to 1142ms) with 0 workflow failures."
+}

@@ -1,28 +1,39 @@
 .universe-page {
-  flex: 1;
-  min-height: 0;
-  overflow: auto;
   color-scheme: dark;
   background: var(--background);
   color: #f1eff6;
 }
 
 .universe-content {
-  max-width: 1360px;
+  width: min(100%, 1320px);
   margin: 0 auto;
-  padding: clamp(18px, 3vw, 42px);
+  padding: clamp(18px, 2.8vw, 32px) clamp(16px, 3vw, 28px) 48px;
 }
 
 .universe-header {
-  margin-bottom: 20px;
+  margin-bottom: 16px;
 }
 
-.universe-header-top {
+.universe-header-row {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: 12px 18px;
+}
+
+.universe-header-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px 16px;
+}
+
+.universe-header-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
 }
 
 .universe-header .text-button,
@@ -36,51 +47,63 @@
 .universe-header-stats {
   display: flex;
   flex-wrap: wrap;
-  gap: 14px;
-  font-size: 12px;
-  color: #a9a4ba;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+  color: #8f8c9a;
 }
 
 .universe-header-stats strong {
-  color: #efeaf9;
-  font-weight: 650;
-  margin-inline-end: 3px;
+  color: #e2dfec;
+  font-weight: 600;
 }
 
 .universe-header h1 {
-  font-size: clamp(28px, 4vw, 44px);
-  font-weight: 680;
-  letter-spacing: -0.04em;
-  margin: 10px 0 6px;
-}
-
-.universe-header p {
+  font-size: clamp(22px, 3vw, 30px);
+  font-weight: 660;
+  letter-spacing: -0.03em;
   margin: 0;
-  max-width: 78ch;
-  color: #b4afc4;
-  font-size: 14px;
-  line-height: 1.6;
 }
 
-/* Main two-column layout */
+/* Single-focus full-width layout; right inspector appears only on node/search selection */
 .universe-layout {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(300px, 350px);
+  grid-template-columns: minmax(0, 1fr);
   gap: 16px;
   align-items: start;
 }
 
+.universe-layout.has-inspector {
+  grid-template-columns: minmax(0, 1fr) minmax(300px, 360px);
+}
+
+.universe-inspector-close {
+  display: flex;
+  justify-content: flex-end;
+  margin: -6px -6px 4px 0;
+}
+
+.universe-footer-hint {
+  font-size: 12px;
+}
+
 .universe-chart,
-.universe-sidebar,
+.universe-sidebar {
+  border: 1px solid var(--border-subtle, #2e2e35);
+  border-radius: 12px;
+  background: var(--surface-1, #1b1b1f);
+}
+
 .universe-coach {
-  border: 1px solid #32313c;
-  border-radius: 16px;
-  background: #1d1d23;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  margin-top: 0;
 }
 
 .universe-chart {
   overflow: clip;
-  background: #18181e;
+  background: #16161a;
 }
 
 /* Toolbar & track tabs */
@@ -291,8 +314,6 @@
   width: 100%;
   overflow-x: auto;
   overflow-y: hidden;
-  scrollbar-color: #464359 #18181e;
-  scrollbar-width: thin;
 }
 
 .universe-sky {
@@ -301,10 +322,7 @@
   height: var(--canvas-height, 600px);
   min-width: 100%;
   isolation: isolate;
-  background:
-    radial-gradient(circle at 86% 18%, rgba(185, 152, 245, 0.06), transparent 38%),
-    radial-gradient(circle at 16% 52%, rgba(99, 199, 167, 0.05), transparent 36%),
-    #16161c;
+  background: #151519;
 }
 
 .universe-lanes {
@@ -366,25 +384,25 @@
 .universe-edge-path {
   fill: none;
   stroke: #565b70;
-  stroke-width: 1.8;
-  opacity: 0.65;
+  stroke-width: 1.5;
+  opacity: 0.34;
   transition: stroke 0.18s, opacity 0.18s, stroke-width 0.18s;
 }
 
 .universe-edge-path.is-bridge {
   stroke: #6e658a;
-  stroke-dasharray: 5 5;
-  stroke-width: 1.4;
-  opacity: 0.34;
+  stroke-dasharray: 4 5;
+  stroke-width: 1.2;
+  opacity: 0.14;
 }
 
 .universe-edge-path.is-planned {
   stroke-dasharray: 4 4;
-  opacity: 0.5;
+  opacity: 0.24;
 }
 
 .universe-edge-path.is-dimmed {
-  opacity: 0.12;
+  opacity: 0.07;
 }
 
 .universe-edge-path.is-incoming {
@@ -982,20 +1000,26 @@
   margin-top: 3px;
 }
 
-.universe-star-list {
+.universe-sidebar .universe-star-list {
   max-height: 390px;
   overflow: auto;
   padding-inline-end: 4px;
 }
 
-.universe-star-list button {
+.universe-sidebar .universe-star-list button {
   width: 100%;
   justify-content: space-between;
 }
 
-.universe-star-list button svg {
+.universe-sidebar .universe-star-list button svg {
   flex: none;
   color: #9e99b0;
+}
+
+@media (max-width: 960px) {
+  .universe-layout.has-inspector {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 .universe-sidebar-track-group {

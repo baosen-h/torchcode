@@ -1,5 +1,417 @@
 [
   {
+    "release": "unified-page-frame-and-multi-file-data-clip",
+    "rubric": 2,
+    "profile": "windows-local-v2",
+    "date": "2026-12-06T13:25:08+00:00",
+    "chromium": "158.0.8127.108",
+    "course_sha256": "4a4c1c75fffa1872ba7ae485caa9bf7a8aa4f02dd9573d4d1b1e3abd88fc9169",
+    "runs": 9,
+    "dataset_sha256": "9940cfac68f8d6a88e25541e015c3f5cf57e9b065a60d71c32993d025c10918e",
+    "environment": {
+      "platform": "Windows-10-10.0.26300-SP0",
+      "machine": "AMD64",
+      "cpu": "Intel64 Family 6 Model 154 Stepping 3, GenuineIntel",
+      "logical_cpus": 20,
+      "python": "3.11.7",
+      "node": "v24.11.1"
+    },
+    "cache": "cold browser; warmed server routes",
+    "load_only": false,
+    "comparison_id": "universe-vibe-redesign-20261203",
+    "workflow_dataset": "quality-course-v2",
+    "results": {
+      "library-desktop": {
+        "value": 136,
+        "samples": [
+          130,
+          132,
+          133,
+          134,
+          135,
+          135,
+          136,
+          137,
+          142
+        ],
+        "trials": [
+          {
+            "duration_ms": 142
+          },
+          {
+            "duration_ms": 135
+          },
+          {
+            "duration_ms": 133
+          },
+          {
+            "duration_ms": 135
+          },
+          {
+            "duration_ms": 130
+          },
+          {
+            "duration_ms": 136
+          },
+          {
+            "duration_ms": 134
+          },
+          {
+            "duration_ms": 132
+          },
+          {
+            "duration_ms": 137
+          }
+        ],
+        "count": 9,
+        "successes": 9,
+        "failed": []
+      },
+      "problem-desktop": {
+        "value": 128,
+        "samples": [
+          122,
+          123,
+          124,
+          125,
+          126,
+          127,
+          128,
+          130,
+          132
+        ],
+        "trials": [
+          {
+            "duration_ms": 132
+          },
+          {
+            "duration_ms": 130
+          },
+          {
+            "duration_ms": 123
+          },
+          {
+            "duration_ms": 127
+          },
+          {
+            "duration_ms": 128
+          },
+          {
+            "duration_ms": 125
+          },
+          {
+            "duration_ms": 124
+          },
+          {
+            "duration_ms": 126
+          },
+          {
+            "duration_ms": 122
+          }
+        ],
+        "count": 9,
+        "successes": 9,
+        "failed": []
+      },
+      "library-mobile": {
+        "value": 1166,
+        "samples": [
+          1080,
+          1102,
+          1115,
+          1126,
+          1133,
+          1148,
+          1166,
+          1182,
+          1193
+        ],
+        "trials": [
+          {
+            "duration_ms": 1182
+          },
+          {
+            "duration_ms": 1133
+          },
+          {
+            "duration_ms": 1193
+          },
+          {
+            "duration_ms": 1148
+          },
+          {
+            "duration_ms": 1115
+          },
+          {
+            "duration_ms": 1126
+          },
+          {
+            "duration_ms": 1102
+          },
+          {
+            "duration_ms": 1166
+          },
+          {
+            "duration_ms": 1080
+          }
+        ],
+        "count": 9,
+        "successes": 9,
+        "failed": []
+      },
+      "problem-mobile": {
+        "value": 1142,
+        "samples": [
+          1082,
+          1100,
+          1101,
+          1114,
+          1116,
+          1117,
+          1142,
+          1144,
+          1146
+        ],
+        "trials": [
+          {
+            "duration_ms": 1101
+          },
+          {
+            "duration_ms": 1142
+          },
+          {
+            "duration_ms": 1100
+          },
+          {
+            "duration_ms": 1116
+          },
+          {
+            "duration_ms": 1117
+          },
+          {
+            "duration_ms": 1144
+          },
+          {
+            "duration_ms": 1082
+          },
+          {
+            "duration_ms": 1114
+          },
+          {
+            "duration_ms": 1146
+          }
+        ],
+        "count": 9,
+        "successes": 9,
+        "failed": []
+      },
+      "random-draw": {
+        "value": 1,
+        "count": 5,
+        "successes": 5
+      },
+      "random-draw-time": {
+        "value": 55,
+        "samples": [
+          42,
+          47,
+          54,
+          55,
+          57
+        ],
+        "count": 5
+      },
+      "database-link": {
+        "value": 1,
+        "count": 5,
+        "successes": 5
+      },
+      "database-link-time": {
+        "value": 149,
+        "samples": [
+          136,
+          144,
+          145,
+          149,
+          263
+        ],
+        "count": 5
+      },
+      "course-link": {
+        "value": 1,
+        "count": 5,
+        "successes": 5
+      },
+      "course-link-time": {
+        "value": 186,
+        "samples": [
+          169,
+          173,
+          178,
+          186,
+          187
+        ],
+        "count": 5
+      },
+      "universe-return": {
+        "value": 1,
+        "count": 5,
+        "successes": 5
+      },
+      "universe-return-time": {
+        "value": 220,
+        "samples": [
+          203,
+          206,
+          210,
+          220,
+          296
+        ],
+        "count": 5
+      },
+      "library-search": {
+        "value": 1,
+        "count": 5,
+        "successes": 5
+      },
+      "library-search-time": {
+        "value": 91,
+        "samples": [
+          76,
+          82,
+          85,
+          91,
+          92
+        ],
+        "count": 5
+      },
+      "topic-focus": {
+        "value": 1,
+        "count": 5,
+        "successes": 5
+      },
+      "topic-focus-time": {
+        "value": 164,
+        "samples": [
+          95,
+          112,
+          157,
+          164,
+          164
+        ],
+        "count": 5
+      },
+      "mobile-width": {
+        "value": 1,
+        "count": 1,
+        "successes": 1
+      },
+      "draft-save": {
+        "value": 1,
+        "count": 5,
+        "successes": 5
+      },
+      "draft-save-time": {
+        "value": 1069,
+        "samples": [
+          1043,
+          1048,
+          1062,
+          1069,
+          1077
+        ],
+        "count": 5
+      },
+      "run-tests": {
+        "value": 1,
+        "count": 5,
+        "successes": 5
+      },
+      "run-tests-time": {
+        "value": 295,
+        "samples": [
+          288,
+          289,
+          291,
+          295,
+          314
+        ],
+        "count": 5
+      },
+      "read-document": {
+        "value": 1,
+        "count": 5,
+        "successes": 5
+      },
+      "read-document-time": {
+        "value": 109,
+        "samples": [
+          77,
+          82,
+          107,
+          109,
+          130
+        ],
+        "count": 5
+      },
+      "auto-preview": {
+        "value": 1.0,
+        "count": 5,
+        "successes": 5
+      },
+      "auto-apply": {
+        "value": 1.0,
+        "count": 5,
+        "successes": 5
+      },
+      "auto-retry": {
+        "value": 1.0,
+        "count": 5,
+        "successes": 5
+      },
+      "auto-reject": {
+        "value": 1.0,
+        "count": 5,
+        "successes": 5
+      },
+      "auto-end-to-end": {
+        "value": 1.0,
+        "count": 5,
+        "successes": 5
+      },
+      "auto-time": {
+        "value": 45,
+        "samples": [
+          41,
+          42,
+          44,
+          45,
+          52
+        ]
+      },
+      "statement": {
+        "value": 1.0,
+        "count": 47,
+        "failed": []
+      },
+      "examples": {
+        "value": 1.0,
+        "count": 47,
+        "failed": []
+      },
+      "assertions": {
+        "value": 1.0,
+        "count": 47,
+        "failed": []
+      },
+      "reference": {
+        "value": 1.0,
+        "count": 47,
+        "failed": []
+      }
+    }
+  },
+  {
     "release": "short-clear-ui-and-project-data-clip",
     "rubric": 2,
     "profile": "windows-local-v2",

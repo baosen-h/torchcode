@@ -6,7 +6,6 @@ import { useRouter, useSearchParams } from "next/navigation";
 import {
   ArrowLeft,
   ArrowRight,
-  Compass,
   ExternalLink,
   FolderTree,
   GitBranch,
@@ -14,6 +13,7 @@ import {
   Search,
   Sparkles,
   Trash2,
+  X,
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { api, errorMessage, problemTitle } from "@/lib/api";
@@ -41,7 +41,7 @@ import {
 import { useLibrary } from "./library-provider";
 import { UniverseCoach } from "./universe-coach";
 import { DialogLoading, LoadingState } from "./loading-state";
-import { ErrorNotice } from "./ui";
+import { ErrorNotice, Modal } from "./ui";
 
 const ProblemAgent = dynamic(
   () => import("./problem-agent").then((module) => module.ProblemAgent),
@@ -191,6 +191,7 @@ export function ProblemUniverse() {
   const [aiPathIds, setAiPathIds] = useState<string[]>([]);
   const [selectedSavedPathId, setSelectedSavedPathId] = useState<string | null>(null);
   const [isOrganizerOpen, setIsOrganizerOpen] = useState(false);
+  const [isCoachOpen, setIsCoachOpen] = useState(false);
   const [authoringPrompt, setAuthoringPrompt] = useState("");
   const [notice, setNotice] = useState("");
   const [graph, setGraph] = useState<TopicGraph | null>(null);
@@ -487,45 +488,49 @@ export function ProblemUniverse() {
     }
   }
 
+  const hasInspector = Boolean(star || activeRegion || keyword);
+
   return (
-    <main className="universe-page">
+    <main className="universe-page page-shell">
       <div className="universe-content">
         <header className="universe-header">
-          <div className="universe-header-top">
-            <Link className="text-button" href="/problems">
-              <ArrowLeft size={16} />
-              {zh ? "题库" : "Problems"}
-            </Link>
-            <div className="universe-header-stats" aria-label={zh ? "题库概览" : "Library summary"}>
-              <span className="universe-source-pill">
-                {customLayout
-                  ? zh
-                    ? "分类联动图谱"
-                    : "Category-backed atlas"
-                  : zh
-                    ? "默认知识图谱"
-                    : "Curated atlas"}
-              </span>
-              <span>
-                <strong>{visibleRegions.length}</strong> {zh ? "个主题" : "topics"}
-              </span>
-              <span>
-                <strong>{stars.length}</strong> {zh ? "道题" : "problems"}
-              </span>
-              <span>
-                <strong>{totalVerified}</strong> {zh ? "已验证" : "verified"}
-              </span>
+          <div className="universe-header-row">
+            <div className="universe-header-title">
+              <h1>{zh ? "题目宇宙" : "Problem Universe"}</h1>
+              <div className="universe-header-stats" aria-label={zh ? "题库概览" : "Library summary"}>
+                <span><strong>{visibleRegions.length}</strong>{zh ? " 主题" : " topics"}</span>
+                <span>·</span>
+                <span><strong>{stars.length}</strong>{zh ? " 题" : " problems"}</span>
+                <span>·</span>
+                <span><strong>{totalVerified}</strong>{zh ? " 已验证" : " verified"}</span>
+              </div>
+            </div>
+            <div className="universe-header-actions">
+              {canUseAgent && (
+                <button
+                  type="button"
+                  className="button"
+                  onClick={() => setIsOrganizerOpen(true)}
+                >
+                  <FolderTree size={14} />
+                  {zh ? "AI 整理" : "Organize"}
+                </button>
+              )}
+              {canUseAgent && (
+                <button
+                  type="button"
+                  className="button button-primary"
+                  onClick={() => setIsCoachOpen(true)}
+                >
+                  <Sparkles size={14} />
+                  {zh ? "AI 路线" : "AI Path"}
+                </button>
+              )}
             </div>
           </div>
-          <h1>{zh ? "题目宇宙" : "Problem Universe"}</h1>
-          <p>
-            {zh
-              ? "按知识轨道自然展开：实线箭头代表先修推进，虚线代表跨轨道桥接，路径可随主题自然延伸。可与「分类管理」联动，用 AI 一键整理图谱与学习顺序。"
-              : "Organized into natural-length knowledge tracks: solid arrows mark prerequisites, dashed curves mark cross-track bridges, and paths expand smoothly as your library grows."}
-          </p>
         </header>
 
-        <div className="universe-layout">
+        <div className={`universe-layout${hasInspector ? " has-inspector" : ""}`}>
           <section className="universe-chart" aria-label={zh ? "题目星图" : "Problem star map"}>
             <div className="universe-toolbar">
               <div className="universe-track-tabs" role="tablist" aria-label={zh ? "知识轨道筛选" : "Knowledge track filter"}>
@@ -536,7 +541,7 @@ export function ProblemUniverse() {
                   className={safeTrackFilter === "all" ? "is-active" : ""}
                   onClick={() => setActiveTrack("all")}
                 >
-                  {zh ? "全部轨道" : "All tracks"}
+                  {zh ? "全部" : "All"}
                 </button>
                 {activeTracks.map((track) => (
                   <button
@@ -564,16 +569,6 @@ export function ProblemUniverse() {
                     onChange={(event) => setQuery(event.target.value)}
                   />
                 </label>
-                {canUseAgent && (
-                  <button
-                    type="button"
-                    className="universe-organize-btn"
-                    onClick={() => setIsOrganizerOpen(true)}
-                  >
-                    <FolderTree size={13} />
-                    {zh ? "AI 整理星图" : "Organize with AI"}
-                  </button>
-                )}
                 {aiPathIds.length > 0 && (
                   <button
                     type="button"
@@ -582,18 +577,19 @@ export function ProblemUniverse() {
                     onClick={() => setHighlightAiPath((previous) => !previous)}
                   >
                     <Sparkles size={13} />
-                    {zh ? "高亮路线" : "Highlight path"}
+                    {zh ? "显示路线" : "Show path"}
                   </button>
                 )}
-                <button
-                  className="text-button"
-                  type="button"
-                  disabled={!regionId && !query && safeTrackFilter === "all" && !highlightAiPath}
-                  onClick={resetOverview}
-                >
-                  <RotateCcw size={14} />
-                  {zh ? "全览" : "Reset"}
-                </button>
+                {(regionId || query || safeTrackFilter !== "all" || highlightAiPath) && (
+                  <button
+                    className="text-button"
+                    type="button"
+                    onClick={resetOverview}
+                  >
+                    <RotateCcw size={14} />
+                    {zh ? "重置" : "Reset"}
+                  </button>
+                )}
               </form>
             </div>
 
@@ -714,7 +710,7 @@ export function ProblemUniverse() {
                   })}
                 </svg>
 
-                <div className="universe-nodes-layer">
+                <div className="universe-nodes-layer universe-star-list">
                   {atlas.nodes.map((node) => {
                     const nodeStars = regionalStars.get(node.id) ?? [];
                     const progress = summarizeRegionProgress(nodeStars);
@@ -723,7 +719,7 @@ export function ProblemUniverse() {
                     const isSelected = node.id === regionId;
                     const isFocusRelated =
                       !focusRegionId || node.id === focusRegionId || connectedToFocus.has(node.id);
-                    const isAiStep = aiStepIndexById.has(node.id);
+                    const isAiStep = highlightAiPath && aiStepIndexById.has(node.id);
                     const isDimmed =
                       (Boolean(focusRegionId) && !isFocusRelated) ||
                       (highlightAiPath && !focusRegionId && !isAiStep);
@@ -787,12 +783,20 @@ export function ProblemUniverse() {
               </div>
             </div>
 
-            <div className="universe-atlas-footer">
-              <div className="universe-legend">
-                <span className="legend-solid">{zh ? "先修 → 进阶" : "Prerequisite → Next"}</span>
-                <span className="legend-bridge">{zh ? "跨轨道桥接" : "Cross-track bridge"}</span>
-                <span className="legend-known">{zh ? "已有解题证据" : "Verified evidence"}</span>
-                <span className="legend-ai">{zh ? "AI 推荐路线" : "AI path step"}</span>
+            {(unmappedCount > 0 || focusSummaryEdge) && (
+              <div className="universe-atlas-footer">
+                {focusSummaryEdge ? (
+                  <p className="universe-edge-caption" role="status">
+                    <GitBranch size={13} aria-hidden="true" />
+                    <strong>
+                      {allRegionById.get(focusSummaryEdge.source)?.[localeKey]} →{" "}
+                      {allRegionById.get(focusSummaryEdge.target)?.[localeKey]}：
+                    </strong>
+                    <span>{zh ? focusSummaryEdge.reasonZh : focusSummaryEdge.reasonEn}</span>
+                  </p>
+                ) : (
+                  <span className="muted universe-footer-hint">{zh ? "点击任意节点查看前置依赖与题目" : "Click any topic to view prerequisites & problems"}</span>
+                )}
                 {unmappedCount > 0 && (
                   <button
                     type="button"
@@ -806,17 +810,7 @@ export function ProblemUniverse() {
                   </button>
                 )}
               </div>
-              {focusSummaryEdge && (
-                <p className="universe-edge-caption" role="status">
-                  <GitBranch size={13} aria-hidden="true" />
-                  <strong>
-                    {allRegionById.get(focusSummaryEdge.source)?.[localeKey]} →{" "}
-                    {allRegionById.get(focusSummaryEdge.target)?.[localeKey]}：
-                  </strong>
-                  <span>{zh ? focusSummaryEdge.reasonZh : focusSummaryEdge.reasonEn}</span>
-                </p>
-              )}
-            </div>
+            )}
 
             {(activeRegion || keyword) && (
               <div className="universe-problem-tray">
@@ -882,10 +876,21 @@ export function ProblemUniverse() {
             )}
           </section>
 
-          <aside className="universe-sidebar" ref={detailsRef} aria-label={zh ? "星图详情" : "Map details"}>
-            <ErrorNotice message={error} onRetry={() => void refresh().catch(() => undefined)} />
-            <ErrorNotice message={graphError} />
-            {isLoading && !stars.length && <LoadingState />}
+          {hasInspector && (
+            <aside className="universe-sidebar" ref={detailsRef} aria-label={zh ? "星图详情" : "Map details"}>
+              <div className="universe-inspector-close">
+                <button
+                  type="button"
+                  className="icon-button"
+                  aria-label={zh ? "关闭侧栏" : "Close details"}
+                  onClick={() => { setQuery(""); choose({}); }}
+                >
+                  <X size={15} />
+                </button>
+              </div>
+              <ErrorNotice message={error} onRetry={() => void refresh().catch(() => undefined)} />
+              <ErrorNotice message={graphError} />
+              {isLoading && !stars.length && <LoadingState />}
 
             {star && activeRegion && (
               <div className="universe-inspector-problem">
@@ -1039,122 +1044,79 @@ export function ProblemUniverse() {
               </>
             )}
 
-            {(!star || keyword) && !isLoading && (
+            {(!star || keyword) && !isLoading && (activeRegion || keyword) && (
               <div className="universe-sidebar-list-wrap">
-                {!activeRegion && !keyword && (
-                  <div className="universe-overview-tip">
-                    <Compass size={16} aria-hidden="true" />
-                    <p>
-                      {zh
-                        ? "点任意主题查看前后依赖；点工具栏「AI 整理星图」可直接按你的真实分类重建轨道，并同步到分类管理。"
-                        : "Click any topic to inspect prerequisites and next steps, or click 'Organize with AI' to build tracks directly from your Categories."}
-                    </p>
-                  </div>
-                )}
                 <h3>
                   {keyword
                     ? zh
                       ? "匹配题目"
                       : "Matching problems"
-                    : activeRegion
-                      ? zh
-                        ? "主题内题目"
-                        : "Problems in this topic"
-                      : zh
-                        ? "按轨道浏览主题"
-                        : "Browse topics by track"}
+                    : zh
+                      ? "主题内题目"
+                      : "Problems in this topic"}
                 </h3>
-                {(activeRegion || keyword) && !filteredStars.length && (
+                {!filteredStars.length && (
                   <p>{zh ? "这里暂时没有题目。" : "There are no matching problems here yet."}</p>
                 )}
                 <ul className="universe-results universe-star-list">
-                  {activeRegion || keyword
-                    ? filteredStars.map((entry) => (
-                        <li key={entry.task.id}>
-                          <button
-                            className="text-button"
-                            type="button"
-                            onClick={() => {
-                              setQuery("");
-                              choose({ star: entry.task.id });
-                            }}
-                          >
-                            <span>{problemTitle(entry.task, locale)}</span>
-                            <ArrowRight size={13} />
-                          </button>
-                        </li>
-                      ))
-                    : activeTracks.map((track) => {
-                        const trackRegions = visibleRegions.filter(
-                          (region) => region.id !== "unmapped" && region.track === track.id,
-                        );
-                        return (
-                          <li className="universe-sidebar-track-group" key={track.id}>
-                            <div
-                              className="universe-sidebar-track-title"
-                              style={{ "--track-accent": track.accent } as CSSProperties}
-                            >
-                              <i aria-hidden="true" />
-                              {track[localeKey]}
-                            </div>
-                            <ul>
-                              {trackRegions.map((region) => {
-                                const count = regionalStars.get(region.id)?.length ?? 0;
-                                return (
-                                  <li key={region.id}>
-                                    <button
-                                      className="text-button"
-                                      type="button"
-                                      onClick={() => choose({ region: region.id })}
-                                    >
-                                      <span>
-                                        {region[localeKey]}
-                                        {count > 0 && <small className="universe-list-count">{count}</small>}
-                                      </span>
-                                      <ArrowRight size={13} />
-                                    </button>
-                                  </li>
-                                );
-                              })}
-                            </ul>
-                          </li>
-                        );
-                      })}
+                  {filteredStars.map((entry) => (
+                    <li key={entry.task.id}>
+                      <button
+                        className="text-button"
+                        type="button"
+                        onClick={() => {
+                          setQuery("");
+                          choose({ star: entry.task.id });
+                        }}
+                      >
+                        <span>{problemTitle(entry.task, locale)}</span>
+                        <ArrowRight size={13} />
+                      </button>
+                    </li>
+                  ))}
                 </ul>
               </div>
             )}
           </aside>
+          )}
         </div>
 
-        {canUseAgent && !isLoading && !error && (
-          <UniverseCoach
-            activePath={activeSavedPath}
-            activeNodes={allRegions}
-            onFrontier={() => {
-              void reloadUniverseState();
-              setHighlightAiPath(true);
-            }}
-            onPathChange={setAiPathIds}
-            onPathGenerated={(generatedPath, allSaved) => {
-              setPathsState((current) =>
-                current ? { ...current, saved_paths: allSaved } : current,
-              );
-              setSelectedSavedPathId(generatedPath.id);
-              setAiPathIds(generatedPath.steps.map((step) => step.node_id));
-              setHighlightAiPath(true);
-              setNotice(
-                zh
-                  ? `已生成并保存路线「${generatedPath.title_zh}」，上方星图已同步高亮。`
-                  : `Generated and saved "${generatedPath.title_en}" and highlighted it on the atlas.`,
-              );
-            }}
-            onExplore={(targetId) => {
-              setQuery("");
-              setActiveTrack("all");
-              choose({ region: targetId });
-            }}
-            onDraftTopic={(topicLabel) => startAuthoringFor(topicLabel)}
-          />
+        {canUseAgent && isCoachOpen && !isLoading && !error && (
+          <Modal title={zh ? "AI 学习路线" : "AI Learning Path"} onClose={() => setIsCoachOpen(false)} wide>
+            <UniverseCoach
+              activePath={activeSavedPath}
+              activeNodes={allRegions}
+              onFrontier={() => {
+                void reloadUniverseState();
+                setHighlightAiPath(true);
+              }}
+              onPathChange={setAiPathIds}
+              onPathGenerated={(generatedPath, allSaved) => {
+                setPathsState((current) =>
+                  current ? { ...current, saved_paths: allSaved } : current,
+                );
+                setSelectedSavedPathId(generatedPath.id);
+                setAiPathIds(generatedPath.steps.map((step) => step.node_id));
+                setHighlightAiPath(true);
+                setIsCoachOpen(false);
+                setNotice(
+                  zh
+                    ? `已生成并保存路线「${generatedPath.title_zh}」，上方星图已同步高亮。`
+                    : `Generated and saved "${generatedPath.title_en}" and highlighted it on the atlas.`,
+                );
+              }}
+              onExplore={(targetId) => {
+                setIsCoachOpen(false);
+                setQuery("");
+                setActiveTrack("all");
+                choose({ region: targetId });
+              }}
+              onDraftTopic={(topicLabel) => {
+                setIsCoachOpen(false);
+                startAuthoringFor(topicLabel);
+              }}
+            />
+          </Modal>
         )}
 
         {!!notice && (

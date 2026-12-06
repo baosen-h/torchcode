@@ -38,6 +38,22 @@ function sourceHost(url: string) {
   return URL.canParse(url) ? new URL(url).hostname : url;
 }
 
+function formatCompactTime(iso: string | null | undefined): { short: string; full: string } | null {
+  if (!iso) return null;
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return null;
+  const now = new Date();
+  const pad = (n: number) => String(n).padStart(2, "0");
+  const full = `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
+  const isToday =
+    date.getFullYear() === now.getFullYear() &&
+    date.getMonth() === now.getMonth() &&
+    date.getDate() === now.getDate();
+  if (isToday) return { short: `${pad(date.getHours())}:${pad(date.getMinutes())}`, full };
+  if (date.getFullYear() === now.getFullYear()) return { short: `${pad(date.getMonth() + 1)}/${pad(date.getDate())}`, full };
+  return { short: `${String(date.getFullYear()).slice(-2)}/${pad(date.getMonth() + 1)}/${pad(date.getDate())}`, full };
+}
+
 export function ProblemLibrary({ initialLibrary = null }: { initialLibrary?: Library | null }) {
   const { t, locale, categoryLabel } = useLanguage();
   const { account, tasks: liveTasks, categories: liveCategories, study_plans: liveStudyPlans, isLoading: libraryLoading, error: libraryError, refresh, ensureSearchView, seedLibrary, updateTaskProgress } = useLibrary();
@@ -439,8 +455,10 @@ export function ProblemLibrary({ initialLibrary = null }: { initialLibrary?: Lib
               </button>
             ))}
           </div>}
-          {isLoading ? <LoadingState /> : <div className="table-scroll"><table className="problem-table" role="table"><thead role="rowgroup"><tr role="row"><th className="number-column">#</th><th className="status-column">{t("状态")}</th><th>{t("题目")}</th><th>{t("分类")}</th><th>{t("难度")}</th></tr></thead><tbody role="rowgroup">
-            {pageTasks.map((task) => <tr role="row" key={task.id}>
+          {isLoading ? <LoadingState /> : <div className="table-scroll"><table className="problem-table" role="table"><thead role="rowgroup"><tr role="row"><th className="number-column">#</th><th className="status-column">{t("状态")}</th><th>{t("题目")}</th><th>{t("分类")}</th><th>{t("难度")}</th><th className="time-column">{t("时间")}</th></tr></thead><tbody role="rowgroup">
+            {pageTasks.map((task) => {
+              const stamped = formatCompactTime(task.progress.updated_at || task.progress.last_opened_at);
+              return <tr role="row" key={task.id}>
               <td className="number-column">{Number.isInteger(task.problem_number) ? String(task.problem_number).padStart(2, "0") : "—"}</td>
               <td className="status-column">{task.source === "custom" ? <button className={`status-button status-${task.progress.status}`} aria-label={t("{0}：{1}", task.progress.status === "solved" ? t("撤销完成") : t("标记已解决"), task.title)} disabled={!!busyId} onClick={() => void toggleSolved(task)}>{task.progress.status === "solved" ? <Check size={19} /> : task.progress.status === "attempted" ? <Clock3 size={17} /> : <Circle size={17} />}</button> : <span className={`status-button status-${task.progress.status}`} title={t(STATUS_LABELS[task.progress.status])} aria-label={t(STATUS_LABELS[task.progress.status])}>{task.progress.status === "solved" ? <Check size={19} /> : task.progress.status === "attempted" ? <Clock3 size={17} /> : <Circle size={17} />}</span>}</td>
               <td className="problem-title-cell">
@@ -465,7 +483,9 @@ export function ProblemLibrary({ initialLibrary = null }: { initialLibrary?: Lib
                 </>;
               })()}</div></td>
               <td><DifficultyBadge difficulty={task.difficulty} /></td>
-            </tr>)}
+              <td className="time-column" title={stamped?.full || undefined}>{stamped ? stamped.short : "—"}</td>
+            </tr>;
+            })}
           </tbody></table>{!filteredTasks.length && <div className="empty-state"><Search size={30} /><h3>{tasks.length ? t("没有找到匹配的问题") : t("从第一个问题开始")}</h3><p>{tasks.length ? t("试试其他关键词，或清除筛选条件。") : t("点击右上角新增问题，记录你的学习与实践。")}</p>{hasFilters && <button className="button" onClick={() => window.history.replaceState(null, "", "/problems")}>{t("清除筛选")}</button>}</div>}</div>}
           {!isLoading && <ListPagination
             label={t("题目分页")}

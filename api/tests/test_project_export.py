@@ -79,7 +79,7 @@ class ProjectExportTests(unittest.TestCase):
             db_path = Path(directory) / "library.db"
             app = create_app(db_path)
             with TestClient(app) as client:
-                # 1. Generate Web AI prompt bundle with a 4KB real data clip.
+                # 1. Generate Web AI prompt bundle with multiple 4KB real data clips + shared data_dir.
                 bundle_resp = client.post(
                     "/api/projects/prompt-bundle",
                     json={
@@ -87,12 +87,19 @@ class ProjectExportTests(unittest.TestCase):
                         "task_ids": ["relu", "softmax"],
                         "goal": "Benchmark ReLU+Softmax",
                         "data_mode": "real",
-                        "data_clip": {
-                            "filename": "TinyStories-train.txt",
-                            "total_bytes": 524288000,
-                            "preview_text": "Once upon a time there was a little cat.<|endoftext|>",
-                            "local_path": r"F:\data\TinyStories-train.txt",
-                        },
+                        "data_dir": r"F:\Desktop\job\agent\assignment1-basics\data",
+                        "data_clips": [
+                            {
+                                "filename": "TinyStoriesV2-GPT4-train.txt",
+                                "total_bytes": 524288000,
+                                "preview_text": "Once upon a time there was a little cat.<|endoftext|>",
+                            },
+                            {
+                                "filename": "TinyStoriesV2-GPT4-valid.txt",
+                                "total_bytes": 22000000,
+                                "preview_text": "u don't have to be scared of the loud dog.<|endoftext|>",
+                            },
+                        ],
                     },
                 )
                 self.assertEqual(bundle_resp.status_code, 200, bundle_resp.text)
@@ -100,7 +107,10 @@ class ProjectExportTests(unittest.TestCase):
                 self.assertEqual(bundle["module_count"], 2)
                 self.assertIn("torchcode-project-plan/v1", bundle["bundle_markdown"])
                 self.assertIn("from modules.m01_", bundle["bundle_markdown"])
+                self.assertIn("TinyStoriesV2-GPT4-train.txt", bundle["bundle_markdown"])
+                self.assertIn("TinyStoriesV2-GPT4-valid.txt", bundle["bundle_markdown"])
                 self.assertIn("Once upon a time", bundle["bundle_markdown"])
+                self.assertIn("scared of the loud dog", bundle["bundle_markdown"])
 
                 # 2. Invalid syntax in Web AI JSON must be rejected with 422.
                 bad_plan = {

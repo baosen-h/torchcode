@@ -179,22 +179,20 @@ export function DailyBrief({ requestedDate, articleId }: { requestedDate?: strin
   const selectHighlight = (change: number) => setPosition((index) => (index + change + highlights.length) % highlights.length);
 
   return <main className="brief-workspace workspace-scroll" tabIndex={0}>
-    {issue.publication && !issue.publication.is_complete && <p className="brief-publication-status" role="status">
-      {locale === "zh-CN" ? `本期持续更新中 · 本期观察 ${issue.publication.counts.news}/${issue.publication.target_per_section} · 技术回顾 ${issue.publication.counts.classic}/${issue.publication.target_per_section}。合格内容即时发布，每 ${issue.publication.retry_minutes} 分钟检查续补。` :
-        `Updating · Developments ${issue.publication.counts.news}/${issue.publication.target_per_section} · Revisited ${issue.publication.counts.classic}/${issue.publication.target_per_section}. Verified articles publish immediately; pending work is checked every ${issue.publication.retry_minutes} minutes.`}
-      {issue.publication.last_attempt?.reason === "provider_unavailable" && <span>{locale === "zh-CN" ?
-        " 当前模型服务不可用或额度不足，待恢复后继续补齐。" : " The model service is unavailable or out of credit; supplements will resume when restored."}</span>}
-      {issue.publication.last_attempt?.reason === "pool_exhausted" && <span>{locale === "zh-CN" ?
-        " 经典题源槽位已耗尽，需扩充 classic 题源或新增专题切入点后自动续补。" : " Classic source pool exhausted; expand classics or revisit focuses to resume."}</span>}
-      {issue.publication.last_attempt?.reason === "generation_budget" && <span>{locale === "zh-CN" ?
-        " 已达到本期生成预算或重试上限，保留合格内容，等待排查。" : " Generation budget or retry limit reached; verified content is preserved for review."}</span>}
-      {issue.publication.classic_runway && <span>{locale === "zh-CN" ?
-        ` 经典题源余量 ${issue.publication.classic_runway.unused_slots} 槽位（约 ${issue.publication.classic_runway.runway_days} 天）。` :
-        ` Classic pool runway: ${issue.publication.classic_runway.unused_slots} slots (~${issue.publication.classic_runway.runway_days} days).`}</span>}
-      {issue.publication.last_attempt && <span>{locale === "zh-CN" ? " 最近检查：" : " Last check: "}{new Date(issue.publication.last_attempt.at).toLocaleString(locale)}</span>}
-    </p>}
     <header className="brief-masthead">
-      <div><p className="brief-kicker">{t("AI 与编程")}</p><h1>{t("每日见闻")}</h1></div>
+      <div>
+        <p className="brief-kicker">
+          {t("AI 与编程")}
+          {issue.publication && !issue.publication.is_complete && (
+            <span className="brief-updating-pill">
+              {locale === "zh-CN"
+                ? `更新中 ${issue.publication.counts.news}/${issue.publication.target_per_section}`
+                : `Updating ${issue.publication.counts.news}/${issue.publication.target_per_section}`}
+            </span>
+          )}
+        </p>
+        <h1>{t("每日见闻")}</h1>
+      </div>
       <div className="brief-masthead-actions">
         <div className="brief-archive"><span>{t("按日期回看")}</span>
           <BoundedSelect label={t("按日期回看")} value={issue.date} placeholder={t("输入日期搜索")}
@@ -204,7 +202,6 @@ export function DailyBrief({ requestedDate, articleId }: { requestedDate?: strin
       </div>
     </header>
     <ErrorNotice message={actionError} />
-    {account?.role === "owner" && <GenerationUsage key={issue.date} date={issue.date} />}
     <DailySearch />
     {feature && <section className="brief-hero" aria-label={t("本期头条")}>
       <ArticleCover key={feature.source_id} article={feature} className="brief-hero-image" priority />
@@ -235,7 +232,24 @@ export function DailyBrief({ requestedDate, articleId }: { requestedDate?: strin
         </div>
       </Link>)}</div>
     </section>)}
-    <p className="brief-schedule">{t("每日上午 8 点更新（加州时间）。")}</p>
+    <footer className="brief-ops-footer">
+      <p className="brief-schedule">{t("每日上午 8 点更新（加州时间）。")}</p>
+      {issue.publication && !issue.publication.is_complete && <p className="brief-publication-status" role="status">
+        {locale === "zh-CN" ? `本期持续更新中 · 本期观察 ${issue.publication.counts.news}/${issue.publication.target_per_section} · 技术回顾 ${issue.publication.counts.classic}/${issue.publication.target_per_section}。合格内容即时发布，每 ${issue.publication.retry_minutes} 分钟检查续补。` :
+          `Updating · Developments ${issue.publication.counts.news}/${issue.publication.target_per_section} · Revisited ${issue.publication.counts.classic}/${issue.publication.target_per_section}. Verified articles publish immediately; pending work is checked every ${issue.publication.retry_minutes} minutes.`}
+        {issue.publication.last_attempt?.reason === "provider_unavailable" && <span>{locale === "zh-CN" ?
+          " 当前模型服务不可用或额度不足，待恢复后继续补齐。" : " The model service is unavailable or out of credit; supplements will resume when restored."}</span>}
+        {issue.publication.last_attempt?.reason === "pool_exhausted" && <span>{locale === "zh-CN" ?
+          " 经典题源槽位已耗尽，需扩充 classic 题源或新增专题切入点后自动续补。" : " Classic source pool exhausted; expand classics or revisit focuses to resume."}</span>}
+        {issue.publication.last_attempt?.reason === "generation_budget" && <span>{locale === "zh-CN" ?
+          " 已达到本期生成预算或重试上限，保留合格内容，等待排查。" : " Generation budget or retry limit reached; verified content is preserved for review."}</span>}
+        {issue.publication.classic_runway && <span>{locale === "zh-CN" ?
+          ` 经典题源余量 ${issue.publication.classic_runway.unused_slots} 槽位（约 ${issue.publication.classic_runway.runway_days} 天）。` :
+          ` Classic pool runway: ${issue.publication.classic_runway.unused_slots} slots (~${issue.publication.classic_runway.runway_days} days).`}</span>}
+        {issue.publication.last_attempt && <span>{locale === "zh-CN" ? " 最近检查：" : " Last check: "}{new Date(issue.publication.last_attempt.at).toLocaleString(locale)}</span>}
+      </p>}
+      {account?.role === "owner" && <GenerationUsage key={issue.date} date={issue.date} />}
+    </footer>
   </main>;
 }
 

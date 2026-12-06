@@ -683,7 +683,7 @@ html[lang="en"] .category-row-actions { flex-wrap: wrap; }
 .bounded-select-search { display: flex; align-items: center; flex-shrink: 0; gap: 8px; padding: 10px 12px; border-bottom: 1px solid var(--border); }
 .bounded-select-search input { min-width: 0; width: 100%; background: transparent; outline: none; padding: 4px 0; }
 .bounded-select-search:focus-within { box-shadow: inset 0 0 0 2px var(--accent); }
-.bounded-select-options { min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable; scrollbar-width: thin; scrollbar-color: #8f6a56 #252427; padding: 4px; }
+.bounded-select-options { min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable; padding: 4px; }
 .bounded-select-options button { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; min-height: 36px; padding: 8px 10px; text-align: left; cursor: pointer; border-radius: 4px; }
 .bounded-select-options button[data-active="true"] { background: #493b36; }
 .bounded-select-options button[aria-selected="true"] { color: #ffc49b; }
@@ -702,6 +702,7 @@ html[lang="en"] .category-row-actions { flex-wrap: wrap; }
 .problem-title-inline { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; }
 .problem-inline-source { display: inline-flex; align-items: center; color: #8c8c96; opacity: 0.72; flex-shrink: 0; transition: color .15s, opacity .15s; }
 .problem-inline-source:hover { color: #f59e56; opacity: 1; }
+.problem-table .time-column { width: 72px; text-align: right; white-space: nowrap; font-size: 12px; color: #8c8c96; font-variant-numeric: tabular-nums; }
 .site-quick-jump { display: inline-flex; align-items: center; gap: 7px; height: 32px; padding: 0 10px; border: 1px solid var(--border-subtle, #34343c); border-radius: 8px; background: var(--surface-1, #1f1f24); color: #b4b4be; font-size: 12px; cursor: pointer; transition: border-color .15s, color .15s; }
 .site-quick-jump:hover { border-color: var(--accent-warm, #f59e56); color: #fafafa; }
 .site-quick-jump kbd { font-family: var(--font-mono), monospace; font-size: 12px; padding: 1px 5px; border-radius: 4px; background: #2a2a30; color: #a1a1aa; }

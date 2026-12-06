@@ -1,10 +1,10 @@
-.study-workspace { width: min(100%, 1160px); margin-inline: auto; padding: clamp(20px, 5vw, 52px) clamp(16px, 4vw, 38px); color: var(--foreground); }
-.study-heading { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px 20px; margin-bottom: 28px; }
+.study-workspace { width: 100%; padding-block: clamp(20px, 4vw, 44px) 56px; padding-inline: max(clamp(16px, 4vw, 36px), calc((100% - 1120px) / 2)); color: var(--foreground); }
+.study-heading { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 14px 20px; margin-bottom: 22px; }
 .study-heading-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
-.study-heading h1, .study-summary h1 { font-size: clamp(24px, 4vw, 42px); line-height: 1.2; letter-spacing: -.035em; font-weight: 690; }
-.study-heading p, .study-summary p, .study-card p { margin-top: 9px; color: var(--muted); line-height: 1.65; }
-.study-card-grid { display: grid; gap: 16px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr)); }
-.study-card, .study-summary { border: 1px solid var(--border); border-radius: 14px; padding: clamp(18px, 2.5vw, 24px); background: linear-gradient(145deg, #2d2624, #222224 55%); }
+.study-heading h1, .study-summary h1 { font-size: clamp(22px, 3.2vw, 32px); line-height: 1.2; letter-spacing: -.03em; font-weight: 670; }
+.study-heading p, .study-summary p, .study-card p { margin-top: 7px; color: var(--muted); line-height: 1.6; }
+.study-card-grid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr)); }
+.study-card, .study-summary { border: 1px solid var(--border-subtle, #2e2e35); border-radius: 12px; padding: clamp(16px, 2.2vw, 20px); background: var(--surface-1, #1b1b1f); }
 .study-card { display: flex; flex-direction: column; gap: 14px; color: inherit; transition: border-color .16s ease, transform .16s ease, background-color .16s ease; }
 .study-card:hover { border-color: #ab744e; transform: translateY(-1px); }
 .study-card-body { flex: 1 1 auto; }

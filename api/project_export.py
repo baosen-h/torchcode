@@ -52,7 +52,9 @@ class ProjectExportRequest(BaseModel):
     code_source: Literal["draft_or_solution", "solution", "draft_only"] = "draft_or_solution"
     env_mode: Literal["reuse", "venv"] = "reuse"
     data_mode: Literal["none", "synthetic", "real"] = "synthetic"
+    data_dir: str = Field(default="", max_length=400)
     data_clip: DataClipInput | None = None
+    data_clips: list[DataClipInput] = Field(default_factory=list, max_length=8)
     local_python: str = Field(default="", max_length=400)
 
 
@@ -537,8 +539,13 @@ def build_project_zip(
         for rel_path, content in module_files:
             add_text(rel_path, content)
         add_text("check_env.py", _render_check_env_py(sorted(all_third_party)))
+        default_data_hint = (
+            request.data_dir.strip()
+            or (request.data_clips[0].local_path.strip() if request.data_clips else "")
+            or (request.data_clip.local_path.strip() if request.data_clip else "")
+        )
         add_text("requirements.txt", _render_requirements_txt(sorted(all_third_party)))
-        add_text("run.py", _render_run_py(project_name, [row["module"] for row in module_rows], request.data_clip.local_path if request.data_clip else ""))
+        add_text("run.py", _render_run_py(project_name, [row["module"] for row in module_rows], default_data_hint))
         add_text("run.cmd", _render_run_cmd(request.local_python))
         add_text("manifest.json", json.dumps(manifest, ensure_ascii=False, indent=2) + "\n")
         add_text("COMPOSE_PROMPT.md", _render_compose_prompt(project_name, goal, request.env_mode, module_rows))
@@ -672,6 +679,11 @@ def build_web_ai_prompt_bundle(
         indent=2,
     )
 
+    all_clips: list[DataClipInput] = list(request.data_clips or [])
+    if request.data_clip is not None:
+        all_clips.insert(0, request.data_clip)
+    all_clips = [c for c in all_clips if c.filename.strip() or c.preview_text.strip() or c.local_path.strip()][:8]
+
     data_section: list[str] = []
     if request.data_mode == "none":
         data_section = [
@@ -679,23 +691,47 @@ def build_web_ai_prompt_bundle(
             "- 仅验证算法/模型前向与反向数值逻辑，不要求加载外部数据集文件。",
             "",
         ]
-    elif request.data_mode == "real" and request.data_clip and request.data_clip.preview_text.strip():
-        clip = request.data_clip
-        size_kb = round(clip.total_bytes / 1024.0, 1) if clip.total_bytes else 0
+    elif request.data_mode == "real" and (all_clips or request.data_dir.strip()):
         data_section = [
-            "## 数据策略：真实本地数据集（以下为浏览器截取的前 <=4 KB 真实样本切片）",
-            f"- 文件名：`{clip.filename or 'local_dataset'}`（原始大小约 `{size_kb} KB`）",
-            *([f"- 本地默认路径提示：`{clip.local_path}`"] if clip.local_path.strip() else []),
-            "- `experiment.py` 必须接受可选 `--data <path>` 参数（无 `--data` 时尝试读取 `data/`，再回退迷你合成数据保证 `smoke` 30 秒必通）；请严格按下方真实样本的格式/分隔符/编码编写加载器：",
-            "```text",
-            clip.preview_text[:4096].rstrip(),
-            "```",
-            "",
+            f"## 数据策略：真实本地数据集（共 {len(all_clips)} 个文件，均仅由浏览器本地截取前 <=4 KB 切片）",
+            *([f"- 本地数据目录提示：`{request.data_dir.strip()}`"] if request.data_dir.strip() else []),
+            "- `experiment.py` 必须接受可选 `--data <dir_or_file>` 参数：支持指向数据目录（自动匹配下方 train/valid 等多个文件）或单个文件；无 `--data` 时尝试读取 `data/`，再回退迷你合成数据保证 `smoke` 30 秒必通。",
         ]
+        if all_clips:
+            data_section.append("")
+            data_section.append("| # | 文件名 | 原始大小 | 本地路径提示 |")
+            data_section.append("| --- | --- | --- | --- |")
+            for idx_c, clip in enumerate(all_clips, start=1):
+                size_label = (
+                    f"{round(clip.total_bytes / (1024 * 1024), 1)} MB"
+                    if clip.total_bytes >= 1024 * 1024
+                    else f"{round(clip.total_bytes / 1024.0, 1)} KB"
+                    if clip.total_bytes
+                    else "—"
+                )
+                clean_dir = request.data_dir.strip().rstrip("/\\")
+                resolved_path = clip.local_path.strip() or (
+                    f"{clean_dir}/{clip.filename}"
+                    if clean_dir and clip.filename.strip()
+                    else ""
+                )
+                data_section.append(
+                    f"| {idx_c} | `{clip.filename or f'file_{idx_c}'}` | `{size_label}` | `{resolved_path or '—'}` |"
+                )
+            for idx_c, clip in enumerate(all_clips, start=1):
+                if clip.preview_text.strip():
+                    data_section.extend([
+                        "",
+                        f"### 样本切片 {idx_c}：`{clip.filename or f'file_{idx_c}'}`",
+                        "```text",
+                        clip.preview_text[:4096].rstrip(),
+                        "```",
+                    ])
+        data_section.append("")
     else:
         data_section = [
             "## 数据策略：模拟/合成数据 (`synthetic`)",
-            "- 在 `experiment.py` 中内置可复现的合成数据生成（支持可选 `--data <path>` 覆盖为本地真实文件），确保 `smoke` 30 秒内零外网依赖直接跑通。",
+            "- 在 `experiment.py` 中内置可复现的合成数据生成（支持可选 `--data <path>` 覆盖为本地真实文件/目录），确保 `smoke` 30 秒内零外网依赖直接跑通。",
             "",
         ]
 

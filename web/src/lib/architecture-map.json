@@ -50,7 +50,10 @@
         "web/src/components/compact-category-filter.tsx",
         "web/src/components/problem-library.tsx",
         "web/src/components/random-problem.tsx",
-        "web/src/components/ui.tsx"
+        "web/src/components/ui.tsx",
+        "web/src/app/globals.css",
+        "web/src/components/problem-universe.tsx",
+        "web/src/components/daily-brief.tsx"
       ]
     },
     {
@@ -160,6 +163,20 @@
     }
   ],
   "changes": [
+    {
+      "id": "unified-page-frame-and-multi-file-data-clip",
+      "date": "2026-12-06",
+      "title": {
+        "zh-CN": "全站统一 PageShell 贴右微弱滚动条、多文件 4 KB 数据切片、/problems 时间列与 /universe · /daily 减负",
+        "en": "Unified PageShell Right-Edge Quiet Scrollbars, Multi-File 4 KB Data Clips, /problems Time Column & /universe · /daily Declutter"
+      },
+      "summary": {
+        "zh-CN": "落地全站统一 UI 框架与五项高频体验打磨：1) Web AI 项目组装支持同时多选/增量添加最多 8 个数据文件（如 train.txt + valid.txt）与共享本地数据目录，浏览器对每个文件仅本地截取前 4 KB（0 上传）并汇总进 WEB_AI_BUNDLE.md 与 run.py；2) /problems 恢复紧凑右对齐「时间」列（优先显示完成/更新时间，当天显示 HH:mm、同年显示 MM/DD，未做题仅显示 —）；3) globals.css 引入统一 PageShell 规范与 6px 透明槽极暗低对比滚动条，彻底修复 /study-plans、/projects、/daily 滚动条悬在页面中间的问题，全站贴紧浏览器最右边缘；4) /universe 去掉常驻重复主题侧栏与底部 140px AI 大横幅，改为全宽清爽星图 + 按需点击展开详情侧栏与顶部「AI 路线」弹窗，连线静息降噪；5) /daily 将运维更新状态与预算消耗沉底，首屏直达标题、搜索与头条。",
+        "en": "Ship a unified PageShell UI frame and five polish upgrades: 1) multi-file 4 KB browser data clips (up to 8 files such as train.txt + valid.txt plus shared local data_dir, 0 large uploads) wired into WEB_AI_BUNDLE.md and run.py; 2) compact right-aligned completion/activity Time column on /problems (HH:mm today, MM/DD this year, clean — when untouched); 3) unified PageShell outer full-width scroll containers with 6px transparent-track quiet scrollbars flush on the right viewport edge across /study-plans, /projects, /daily, /universe, and /problems; 4) single-focus full-width /universe map with on-demand node inspector, header-triggered AI Path modal, and calmed resting edge opacity; 5) move /daily operational status and generation budget footer out of the top chrome."
+      },
+      "problemKey": "torchcode-build.multi-file-data-clip-manifest",
+      "problemId": "custom_9622579fd1ec53d8b6b722a220eb8183"
+    },
     {
       "id": "short-clear-ui-and-project-data-clip",
       "date": "2026-12-06",
