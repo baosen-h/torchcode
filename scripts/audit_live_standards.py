@@ -25,13 +25,13 @@ CATEGORY_COVERAGE_TARGET = 0.95
 DISK_FREE_TARGET_PCT = 25.0
 DISK_CRITICAL_PCT = 15.0
 DISCOVERY_FRONTIER_TARGET = 30
-TAXONOMY_MIN_CATEGORIES = 10
-TAXONOMY_MAX_CATEGORIES = 24
+TAXONOMY_MIN_DOMAINS = 8
+TAXONOMY_MAX_DOMAINS = 14
 TAXONOMY_MAX_SINGLETON_RATIO = 0.15
 LEARNABILITY_MAX_PARAGRAPH_CHARS = 260
 LEARNABILITY_WALL_TARGET = 0.15
 LEARNABILITY_STRUCTURED_TARGET = 0.85
-LEARNABILITY_HINTS_TARGET = 0.70
+LEARNABILITY_STARTER_TARGET = 0.80
 RPO_TARGET_MINUTES = 15.0
 RTO_TARGET_SECONDS = 300.0
 DEFAULT_RTO_AUDIT_PATH = Path("/var/backups/torchcode-rolling/latest-rto-audit.json")
@@ -267,50 +267,84 @@ def measure_category_coverage(connection: sqlite3.Connection) -> dict:
 
 
 def measure_taxonomy_health(connection: sqlite3.Connection) -> dict:
+    target_desc = f"{TAXONOMY_MIN_DOMAINS}-{TAXONOMY_MAX_DOMAINS} domains (2-level), 0 empty, leaf singleton <= 15%, 100% bilingual"
     if not table_exists(connection, "categories") or not table_exists(connection, "task_categories"):
         return {
             "standard_id": "taxonomy-health",
             "status": "UNMEASURED",
-            "target": f"{TAXONOMY_MIN_CATEGORIES}-{TAXONOMY_MAX_CATEGORIES} categories, 0 empty, singleton <= 15%, 100% bilingual",
+            "target": target_desc,
             "measured": {"total_categories": 0},
             "priority_score": 0.0,
             "priority_band": "UNMEASURED",
         }
-    rows = connection.execute(
+    cols = {row[1] for row in connection.execute("PRAGMA table_info(categories)")}
+    has_hierarchy = "kind" in cols and "parent_id" in cols
+    select_sql = (
         """
-        SELECT cat.id, cat.name_zh, cat.name_en, COUNT(tc.task_id) AS cnt
+        SELECT cat.id, cat.name_zh, cat.name_en,
+               COALESCE(cat.kind, 'domain') AS kind, cat.parent_id,
+               COUNT(tc.task_id) AS cnt
         FROM categories cat
         LEFT JOIN task_categories tc ON tc.category_id = cat.id
         GROUP BY cat.id
         """
-    ).fetchall()
+        if has_hierarchy
+        else """
+        SELECT cat.id, cat.name_zh, cat.name_en,
+               'domain' AS kind, NULL AS parent_id,
+               COUNT(tc.task_id) AS cnt
+        FROM categories cat
+        LEFT JOIN task_categories tc ON tc.category_id = cat.id
+        GROUP BY cat.id
+        """
+    )
+    rows = connection.execute(select_sql).fetchall()
     total = len(rows)
     if total == 0:
         return {
             "standard_id": "taxonomy-health",
             "status": "UNMEASURED",
-            "target": f"{TAXONOMY_MIN_CATEGORIES}-{TAXONOMY_MAX_CATEGORIES} categories, 0 empty, singleton <= 15%, 100% bilingual",
+            "target": target_desc,
             "measured": {"total_categories": 0},
             "priority_score": 0.0,
             "priority_band": "UNMEASURED",
         }
-    empty_count = sum(1 for row in rows if int(row[3]) == 0)
-    singleton_count = sum(1 for row in rows if int(row[3]) == 1)
+    children_by_parent: dict[str, list[tuple]] = {}
+    for row in rows:
+        if row[4]:
+            children_by_parent.setdefault(str(row[4]), []).append(row)
+    domain_rows = [row for row in rows if row[3] == "domain"]
+    topic_rows = [row for row in rows if row[3] == "topic"]
+    track_rows = [row for row in rows if row[3] == "track"]
+
+    def effective_count(row) -> int:
+        direct = int(row[5])
+        if row[3] == "domain":
+            return direct + sum(int(child[5]) for child in children_by_parent.get(str(row[0]), ()))
+        return direct
+
+    empty_count = sum(1 for row in rows if effective_count(row) == 0)
+    leaf_rows = [row for row in rows if row[3] == "topic" or (row[3] == "domain" and not children_by_parent.get(str(row[0])))]
+    singleton_count = sum(1 for row in leaf_rows if int(row[5]) == 1)
+    singleton_ratio = round(singleton_count / len(leaf_rows), 4) if leaf_rows else 0.0
     bilingual_ok = sum(1 for row in rows if str(row[1] or "").strip() and str(row[2] or "").strip())
-    singleton_ratio = round(singleton_count / total, 4)
     bilingual_ratio = round(bilingual_ok / total, 4)
-    in_range = TAXONOMY_MIN_CATEGORIES <= total <= TAXONOMY_MAX_CATEGORIES
+    domain_count = len(domain_rows)
+    in_range = TAXONOMY_MIN_DOMAINS <= domain_count <= TAXONOMY_MAX_DOMAINS
     passed = in_range and empty_count == 0 and singleton_ratio <= TAXONOMY_MAX_SINGLETON_RATIO and bilingual_ratio == 1.0
-    severe = total > 40 or singleton_ratio > 0.35 or empty_count >= 3
+    severe = domain_count > 20 or singleton_ratio > 0.35 or empty_count >= 3 or bilingual_ratio < 0.90
     status = "PASS" if passed else ("FAIL" if severe else "WARN")
     severity = 0.7 if status == "FAIL" else 0.45
     score = priority_score(severity, 0.9, 0.95, 0.9)
     return {
         "standard_id": "taxonomy-health",
         "status": status,
-        "target": f"{TAXONOMY_MIN_CATEGORIES}-{TAXONOMY_MAX_CATEGORIES} categories, 0 empty, singleton <= 15%, 100% bilingual",
+        "target": target_desc,
         "measured": {
             "total_categories": total,
+            "domain_count": domain_count,
+            "topic_count": len(topic_rows),
+            "track_count": len(track_rows),
             "empty_categories": empty_count,
             "singleton_categories": singleton_count,
             "singleton_ratio": singleton_ratio,
@@ -602,11 +636,12 @@ def _personal_task_ids(connection: sqlite3.Connection) -> set[str]:
 
 
 def measure_prompt_learnability(connection: sqlite3.Connection) -> dict:
+    target_desc = "wall_of_text <= 15%, structured >= 85%, annotated_starter >= 80%, empty_solution == 0 (native concise style)"
     if not table_exists(connection, "custom_tasks"):
         return {
             "standard_id": "content-learnability-and-prompt",
             "status": "UNMEASURED",
-            "target": "wall_of_text <= 15%, structured >= 85%, complete_3_hints >= 70%, canvas_viz & deep_solution tracked (100% on redesigned personal packs)",
+            "target": target_desc,
             "measured": {"total_problems": 0},
             "priority_score": 0.0,
             "priority_band": "UNMEASURED",
@@ -616,7 +651,7 @@ def measure_prompt_learnability(connection: sqlite3.Connection) -> dict:
         return {
             "standard_id": "content-learnability-and-prompt",
             "status": "UNMEASURED",
-            "target": "wall_of_text <= 15%, structured >= 85%, complete_3_hints >= 70%, canvas_viz & deep_solution tracked (100% on redesigned personal packs)",
+            "target": target_desc,
             "measured": {"total_problems": 0},
             "priority_score": 0.0,
             "priority_band": "UNMEASURED",
@@ -628,22 +663,22 @@ def measure_prompt_learnability(connection: sqlite3.Connection) -> dict:
         overall["personal_library"] = _score_problem_rows(personal_rows)
     wall_ratio = overall["wall_of_text_ratio"]
     structured_ratio = overall["structured_ratio"]
-    hints_ratio = overall["complete_three_hints_ratio"]
-    solution_ratio = overall["solution_depth_ratio"]
+    starter_ratio = overall["annotated_starter_ratio"]
+    empty_solutions = int(overall["empty_solution_count"])
     passed = (
         wall_ratio <= LEARNABILITY_WALL_TARGET
         and structured_ratio >= LEARNABILITY_STRUCTURED_TARGET
-        and hints_ratio >= LEARNABILITY_HINTS_TARGET
-        and solution_ratio >= 0.70
+        and starter_ratio >= LEARNABILITY_STARTER_TARGET
+        and empty_solutions == 0
     )
-    severe = wall_ratio > 0.40 or hints_ratio < 0.30 or solution_ratio < 0.30
+    severe = wall_ratio > 0.40 or structured_ratio < 0.60 or starter_ratio < 0.50 or empty_solutions > 0
     status = "PASS" if passed else ("FAIL" if severe else "WARN")
     severity = 0.75 if status == "FAIL" else 0.45
     score = priority_score(severity, 0.95, 0.95, 0.9)
     return {
         "standard_id": "content-learnability-and-prompt",
         "status": status,
-        "target": "wall_of_text <= 15%, structured >= 85%, complete_3_hints >= 70%, deep_solution >= 70%, canvas_viz (100% on personal packs)",
+        "target": target_desc,
         "measured": overall,
         "priority_score": score if not passed else 0.0,
         "priority_band": priority_band(score) if not passed else "PASS",
