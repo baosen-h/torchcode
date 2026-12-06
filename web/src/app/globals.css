@@ -679,3 +679,26 @@ body {
   box-shadow: 0 0 6px rgba(245, 196, 81, 0.7);
   margin-left: 2px;
 }
+
+.header-audio-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  transition: color 140ms ease, border-color 140ms ease, background 140ms ease;
+}
+.header-audio-btn:hover {
+  color: var(--text);
+  background: rgba(255, 255, 255, 0.05);
+}
+.header-audio-btn.is-on {
+  color: #f5c451;
+  border-color: rgba(245, 196, 81, 0.38);
+  background: rgba(245, 196, 81, 0.08);
+}

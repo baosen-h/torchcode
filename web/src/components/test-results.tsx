@@ -1,9 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Check, ChevronDown, Play, X } from "lucide-react";
 import { Progress } from "@/lib/api";
 import { useLanguage } from "@/lib/i18n";
+import { playSfx } from "@/lib/sound-engine";
 
 export type SubmissionResponse = {
   success: boolean;
@@ -42,6 +43,17 @@ export function TestResults({ results, isSubmitting }: { results: SubmissionResp
     results: null,
     index: 0,
   });
+  const lastSoundRef = useRef<SubmissionResponse | null>(null);
+
+  useEffect(() => {
+    if (!results || results === lastSoundRef.current) return;
+    lastSoundRef.current = results;
+    if (results.success) {
+      playSfx(results.mode === "run" ? "tick" : "levelUp");
+    } else {
+      playSfx("pop");
+    }
+  }, [results]);
 
   if (isSubmitting) return <div className="empty-state">{t("正在执行代码和测试，请稍候…")}</div>;
   if (!results) return <div className="empty-state"><Play size={34} /><p>{t("点击右上角运行按钮，在这里查看输出与测试结果。")}</p></div>;

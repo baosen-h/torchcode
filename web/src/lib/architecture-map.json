@@ -73,7 +73,9 @@
         "web/src/components/cards-studio.tsx",
         "web/src/components/card-visuals.tsx",
         "web/src/lib/pack3d-engine.ts",
-        "web/src/lib/pixel-portrait-engine.ts"
+        "web/src/lib/pixel-portrait-engine.ts",
+        "web/src/lib/sound-engine.ts",
+        "web/src/components/gacha-ceremony.tsx"
       ]
     },
     {
@@ -99,7 +101,8 @@
         "api/execution_worker.py",
         "api/cards.py",
         "api/cards_seed.py",
-        "api/cards_routes.py"
+        "api/cards_routes.py",
+        "api/seeds/human_seed.json.gz"
       ]
     }
   ],
@@ -191,6 +194,20 @@
     }
   ],
   "changes": [
+    {
+      "id": "global-sound-ceremony-rays-and-seed-sync",
+      "date": "2026-12-07",
+      "title": {
+        "zh-CN": "全站 Web Audio 音乐与 100bcards 音效、全卡池 3D 撕包光柱与翻牌仪式、精致双层浮雕卡面并修复 VPS 2000 历史人物底池同步",
+        "en": "Site-Wide Ambient BGM & 100bcards SFX, Full-Screen 3D Tear & Volumetric Light-Ray Gacha Ceremony, Sculpted Holo Cards & VPS Seed Sync Fix"
+      },
+      "summary": {
+        "zh-CN": "一次性解决 4 项核心体验与部署缺陷：1) 将 2000 位历史人类压缩底池从 `api/data/` 移至 `api/seeds/human_seed.json.gz`，彻底避开 `deploy.yml` 的 `rsync --exclude='data/'` 误排除，恢复线上 2000 位常驻历史人物底池；2) 新增全站零外部音频文件的 Web Audio 合成引擎 `web/src/lib/sound-engine.ts`（完整移植 `100bcards` 混响铃音、撕包声、爆裂声、升级乐段与 UR 交响乐，并内置柔和 D 大调五声环境背景音乐），顶栏全局提供「背景音乐 / 音效」一键开关，覆盖题库、做题 AC 提示与抽卡全场景；3) 新增全屏抽卡仪式组件 `web/src/components/gacha-ceremony.tsx`，常驻包 / 双周限定 UP / 周末复刻全部接入 3D 金属箔撕口 + 稀有度光柱与 140 颗星粒爆裂 + 逐张 3D 翻牌揭晓；4) 升级双层金属浮雕卡框与 SSR/UR 虹彩底纹，修复限定/复刻池按钮样式缺失并将周末 6 人复刻对齐为均衡 3×2 网格。",
+        "en": "Ship four high-impact fixes and upgrades: 1) relocate `human_seed.json.gz` from `api/data/` to `api/seeds/` so `deploy.yml`'s `rsync --exclude='data/'` never drops the 2,000-human standard pool on VPS; 2) add zero-asset site-wide Web Audio synthesizer (`web/src/lib/sound-engine.ts`) porting 100bcards's reverb bells, foil tear, burst, and UR fanfare plus calm D-major ambient BGM controlled from the global SiteHeader across all routes including problem library & AC results; 3) add full-screen `GachaCeremonyOverlay` with 3D WebGL foil tear, volumetric rarity light rays, particle bursts, and staggered 3D card-flip reveals across Standard, Biweekly Limited, and Weekend Rerun banners; 4) upgrade cards to ornate double-beveled holographic frames, fix banner pull button styling, and balance the 6-hero rerun roster into a 3x2 grid."
+      },
+      "problemKey": "torchcode-build.voice-budget-and-rarity-ceremony-tier",
+      "problemId": "custom_690d1aa6c576584ab97c88b593104b7f"
+    },
     {
       "id": "cards-3d-webgl-packs-and-isometric-portraits",
       "date": "2026-12-07",

@@ -9,7 +9,7 @@ from pathlib import Path
 import random
 from typing import Any
 
-SEED_PATH = Path(__file__).resolve().parent / "data" / "human_seed.json.gz"
+SEED_PATH = Path(__file__).resolve().parent / "seeds" / "human_seed.json.gz"
 
 RARITY_STAR_CAPS: dict[str, int] = {
     "N": 2,

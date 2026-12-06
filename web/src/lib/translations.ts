@@ -1014,5 +1014,12 @@ export const ENGLISH: Record<string, string> = {
   "已领取当前 30 分钟货架的全部免费卡包与星票。": "Claimed all free packs and Star Tickets from the 30-min shelf.",
   "领取成功，已放入卡包库存与星票余额。": "Claimed and added to your pack inventory and Star Tickets.",
   "已更新周末复刻心愿定轨，100 抽保底必出所选限定人物。": "Updated Weekend Rerun target — guaranteed within 100 pulls.",
-  "升星成功！已解锁专属「信物皮肤」，可在卡片上方自由切换原皮与新皮肤。": "Starred up! Exclusive Relic Skin unlocked — switch freely between Classic and Relic Skin above the card."
+  "升星成功！已解锁专属「信物皮肤」，可在卡片上方自由切换原皮与新皮肤。": "Starred up! Exclusive Relic Skin unlocked — switch freely between Classic and Relic Skin above the card.",
+  "开启背景音乐": "Enable ambient music",
+  "关闭背景音乐": "Mute ambient music",
+  "开启音效": "Enable sound effects",
+  "关闭音效": "Mute sound effects",
+  "正在撕开卡包...": "Tearing open pack...",
+  "跳过动画": "Skip",
+  "全部翻开": "Flip All"
 };

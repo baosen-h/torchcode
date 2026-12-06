@@ -86,7 +86,8 @@
           "torchcode-build.parse-venv-activate-to-python",
           "torchcode-build.inspect-assert-compare-diff",
           "torchcode-build.gacha-soft-hard-pity-and-star-overflow",
-          "torchcode-build.isometric-projection-and-culture-resolver"
+          "torchcode-build.isometric-projection-and-culture-resolver",
+          "torchcode-build.voice-budget-and-rarity-ceremony-tier"
         ]
       },
       {
@@ -2499,6 +2500,49 @@
           "id": "culture-era-routing",
           "name": "验证跨时代与跨地区文化场景路由",
           "code": "assert resolve_culture('CN', '东亚', 743) == 'china'\nassert resolve_culture('cn', '东亚', 1750) == 'qing'\nassert resolve_culture('IT', '欧洲', 1503) == 'renaissance'\nassert resolve_culture('EG', '北非', -2500) == 'egypt'\nassert resolve_culture('GB', '欧洲', 1666) == 'georgian'\nassert resolve_culture('US', '美洲', 1988) == 'modern'\nassert resolve_culture('XX', '非洲', -5000) == 'stone'",
+          "enabled": true
+        }
+      ]
+    },
+    {
+      "key": "torchcode-build.voice-budget-and-rarity-ceremony-tier",
+      "title": "实现 Web Audio 并发声部预算管理器与抽卡最高稀有度分级",
+      "title_en": "Implement Web Audio Voice Budget Scheduler and Pull Ceremony Tier",
+      "difficulty": "Easy",
+      "categories": [
+        "Web 开发与数据工程/前端、可视化与安全"
+      ],
+      "description": "实现 TorchCode 全站音效与抽卡仪式（`web/src/lib/sound-engine.ts`、`web/src/components/gacha-ceremony.tsx`）中的两个核心工具：`schedule_bell_partials`（在并发声部预算下决定是否播放泛音列，防止移动端 Web Audio 卡顿）与 `ceremony_tier`（从一批抽卡结果中计算最高稀有度光柱等级）。\n\n### Signature\n```python\ndef schedule_bell_partials(active_voices: int, base_volume: float) -> list[tuple[float, float]]:\n    # Returns list of (freq_ratio, gain_multiplier) partials to trigger\n\ndef ceremony_tier(rarities: list[str]) -> int:\n    # Maps N->0, R->1, SR->2, SSR->3, UR->4 and returns max tier (0 if empty)\n```\n\n### Requirements\n1. `schedule_bell_partials(active_voices, base_volume)`：\n   - 若 `active_voices >= 95` 且 `base_volume < 0.06`：返回 `[]`（丢弃极轻的泛音，避免音频爆音）；\n   - 若 `active_voices >= 55`：只保留基频 `[(1.0, 1.0)]`；\n   - 否则返回完整三声部铃音泛音列 `[(1.0, 1.0), (2.76, 0.24), (5.4, 0.08)]`。\n2. `ceremony_tier(rarities)`：\n   - 映射表 `{'N': 0, 'R': 1, 'SR': 2, 'SSR': 3, 'UR': 4}`（忽略未知项），返回列表中的最大等级；列表为空时返回 `0`。\n\n### Steps\n- 按并发声部阈值降级泛音列 → 遍历抽卡稀有度列表求最大值\n\n> **提示**\n> UR 交响乐一秒内可能触发上百个铃音振荡器；加入声部预算后，桌面和手机端都能保持清脆零爆音。",
+      "description_en": "Implement two helpers from TorchCode's Web Audio synthesizer (`web/src/lib/sound-engine.ts`) and pull ceremony (`web/src/components/gacha-ceremony.tsx`): `schedule_bell_partials` (polyphony voice budget guard) and `ceremony_tier` (highest rarity light-ray tier).\n\n### Signature\n```python\ndef schedule_bell_partials(active_voices: int, base_volume: float) -> list[tuple[float, float]]:\n    # Returns list of (freq_ratio, gain_multiplier) partials to trigger\n\ndef ceremony_tier(rarities: list[str]) -> int:\n    # Maps N->0, R->1, SR->2, SSR->3, UR->4 and returns max tier (0 if empty)\n```\n\n### Requirements\n1. `schedule_bell_partials(active_voices, base_volume)`:\n   - If `active_voices >= 95` and `base_volume < 0.06`: return `[]`;\n   - If `active_voices >= 55`: return fundamental only `[(1.0, 1.0)]`;\n   - Otherwise return full bell partials `[(1.0, 1.0), (2.76, 0.24), (5.4, 0.08)]`.\n2. `ceremony_tier(rarities)`:\n   - Map `{'N': 0, 'R': 1, 'SR': 2, 'SSR': 3, 'UR': 4}` (ignoring unknown values) and return the maximum (`0` if empty).\n\n### Steps\n- Gate harmonic partials by active voice count -> reduce rarity list to max tier\n\n> **Hint**\n> Bounding concurrent Web Audio oscillators prevents crackling during grand UR fanfares while keeping bell harmonics lush.",
+      "examples": [
+        {
+          "input": "schedule_bell_partials(10, 0.05), schedule_bell_partials(60, 0.05), schedule_bell_partials(95, 0.04)",
+          "output": "([(1.0, 1.0), (2.76, 0.24), (5.4, 0.08)], [(1.0, 1.0)], [])",
+          "explanation": "空闲时播放完整 3 泛音，高负载时降级为单基频，超载时跳过微弱声部。",
+          "explanation_en": "Plays all 3 partials when idle, fundamental-only at 60 voices, and skips quiet notes at 95+ voices."
+        },
+        {
+          "input": "ceremony_tier(['N', 'R', 'SSR', 'R']), ceremony_tier([])",
+          "output": "(3, 0)",
+          "explanation": "包含 SSR 时返回金光等级 3；空列表返回 0。",
+          "explanation_en": "Returns tier 3 (golden rays) when SSR is present, and 0 for empty input."
+        }
+      ],
+      "images": [],
+      "initial_code": "# ✏️ YOUR IMPLEMENTATION HERE\n\ndef schedule_bell_partials(active_voices: int, base_volume: float) -> list[tuple[float, float]]:\n    pass\n\ndef ceremony_tier(rarities: list[str]) -> int:\n    pass\n",
+      "solution": "```python\nTIER_MAP = {'N': 0, 'R': 1, 'SR': 2, 'SSR': 3, 'UR': 4}\n\ndef schedule_bell_partials(active_voices: int, base_volume: float) -> list[tuple[float, float]]:\n    if active_voices >= 95 and base_volume < 0.06:\n        return []\n    if active_voices >= 55:\n        return [(1.0, 1.0)]\n    return [(1.0, 1.0), (2.76, 0.24), (5.4, 0.08)]\n\ndef ceremony_tier(rarities: list[str]) -> int:\n    return max((TIER_MAP.get(r, 0) for r in rarities), default=0)\n```",
+      "solution_en": "```python\nTIER_MAP = {'N': 0, 'R': 1, 'SR': 2, 'SSR': 3, 'UR': 4}\n\ndef schedule_bell_partials(active_voices: int, base_volume: float) -> list[tuple[float, float]]:\n    if active_voices >= 95 and base_volume < 0.06:\n        return []\n    if active_voices >= 55:\n        return [(1.0, 1.0)]\n    return [(1.0, 1.0), (2.76, 0.24), (5.4, 0.08)]\n\ndef ceremony_tier(rarities: list[str]) -> int:\n    return max((TIER_MAP.get(r, 0) for r in rarities), default=0)\n```",
+      "test_cases": [
+        {
+          "id": "voice-budget-thresholds",
+          "name": "验证并发声部预算降级与静默阈值",
+          "code": "assert schedule_bell_partials(0, 0.02) == [(1.0, 1.0), (2.76, 0.24), (5.4, 0.08)]\nassert schedule_bell_partials(55, 0.02) == [(1.0, 1.0)]\nassert schedule_bell_partials(95, 0.059) == []\nassert schedule_bell_partials(95, 0.08) == [(1.0, 1.0)]",
+          "enabled": true
+        },
+        {
+          "id": "ceremony-highest-tier",
+          "name": "验证抽卡最高稀有度光柱等级",
+          "code": "assert ceremony_tier([]) == 0\nassert ceremony_tier(['N', 'R', 'SR']) == 2\nassert ceremony_tier(['R', 'UR', 'SSR']) == 4\nassert ceremony_tier(['UNKNOWN']) == 0",
           "enabled": true
         }
       ]

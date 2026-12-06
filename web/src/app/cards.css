@@ -624,9 +624,76 @@
 
 .rerun-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(176px, 1fr));
-  gap: 12px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
 }
+
+.banner-showcase-pair {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.banner-pack-preview {
+  width: 112px;
+  height: 150px;
+  flex-shrink: 0;
+}
+
+/* Styled Action Buttons (self-contained in cards.css) */
+.cards-btn-primary,
+.cards-btn-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 9px 18px;
+  border-radius: 10px;
+  font-size: 0.88rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: transform 120ms ease, filter 140ms ease, border-color 140ms ease, background 140ms ease;
+}
+
+.cards-btn-primary {
+  border: 1px solid rgba(247, 210, 118, 0.55);
+  background: linear-gradient(135deg, #e79e2d 0%, #f5c451 55%, #df9524 100%);
+  color: #1a1204;
+  box-shadow: 0 6px 20px rgba(240, 166, 66, 0.24);
+}
+
+.cards-btn-primary:hover:not(:disabled) {
+  filter: brightness(1.08);
+  transform: translateY(-1px);
+}
+
+.cards-btn-secondary {
+  border: 1px solid #3c3c46;
+  background: #25252c;
+  color: #f4f4f5;
+}
+
+.cards-btn-secondary:hover:not(:disabled) {
+  border-color: rgba(245, 196, 81, 0.5);
+  background: #2d2d36;
+}
+
+.cards-btn-primary:disabled,
+.cards-btn-secondary:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  transform: none;
+}
+
+.cards-btn-link {
+  border: none;
+  background: transparent;
+  color: #f5c451;
+  font-size: 0.84rem;
+  cursor: pointer;
+  padding: 4px 6px;
+}
+.cards-btn-link:hover { text-decoration: underline; }
 
 .rerun-pick {
   position: relative;
@@ -703,24 +770,67 @@
   gap: 14px;
 }
 
-/* Character Card + 0★~6★ Dark Visual Evolution */
+/* Ornate Double-Beveled Sculpted Card Frame (100bcards holo + Slay-the-Spire collectible feel) */
 .char-card {
   position: relative;
-  border-radius: 12px;
-  padding: 0;
+  border-radius: 14px;
+  padding: 6px;
   overflow: hidden;
-  border: 1px solid #2e2e34;
-  background: #1c1c20;
+  border: 1.5px solid #383842;
+  background: linear-gradient(160deg, #22232b 0%, #17171c 60%, #1d1c24 100%);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.08);
   color: var(--text);
   text-align: left;
   cursor: pointer;
   display: flex;
   flex-direction: column;
-  transition: transform 160ms ease, border-color 160ms ease, box-shadow 160ms ease;
+  gap: 6px;
+  transition: transform 180ms cubic-bezier(0.2, 0.8, 0.2, 1), border-color 180ms ease, box-shadow 180ms ease;
+}
+
+.char-card::before {
+  content: "";
+  position: absolute;
+  inset: 3px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  pointer-events: none;
 }
 
 .char-card:hover {
-  transform: translateY(-3px);
+  transform: translateY(-5px) scale(1.015);
+  box-shadow: 0 14px 30px rgba(0, 0, 0, 0.55);
+}
+
+.char-card.rarity-r {
+  border-color: rgba(96, 165, 250, 0.45);
+  background: linear-gradient(160deg, #1b2436 0%, #151722 65%, #192235 100%);
+}
+.char-card.rarity-sr {
+  border-color: rgba(192, 132, 252, 0.52);
+  background: linear-gradient(160deg, #261b38 0%, #171522 65%, #241935 100%);
+}
+.char-card.rarity-ssr {
+  border-color: rgba(245, 196, 81, 0.65);
+  background: linear-gradient(150deg, #2e2415 0%, #1a181c 50%, #2c2114 100%);
+  box-shadow: 0 10px 26px rgba(245, 196, 81, 0.14), inset 0 1px 0 rgba(255, 236, 170, 0.25);
+}
+.char-card.rarity-ur {
+  border-color: rgba(255, 178, 107, 0.78);
+  background:
+    linear-gradient(130deg, rgba(255, 92, 168, 0.16), rgba(96, 165, 250, 0.16), rgba(245, 196, 81, 0.18), rgba(74, 222, 128, 0.12)),
+    linear-gradient(160deg, #261c2c 0%, #17161e 55%, #291e1a 100%);
+  box-shadow: 0 10px 28px rgba(245, 196, 81, 0.18), 0 0 18px rgba(192, 132, 252, 0.16);
+}
+
+.char-card-scene-wrap {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 84 / 44;
+  border-radius: 9px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: #12151f;
+  overflow: hidden;
 }
 
 .char-card.star-tier-1,
@@ -1063,8 +1173,173 @@
   padding: 2px;
 }
 
+/* Full-Screen Cinematic Gacha Tear + Rays + Flip Ceremony */
+.gacha-ceremony-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  background: radial-gradient(circle at 50% 42%, #1d1e2b 0%, #0d0e14 70%, #07070a 100%);
+  display: flex;
+  flex-direction: column;
+  padding: 20px 24px 28px;
+  overflow-y: auto;
+}
+
+.gacha-ceremony-backdrop.ceremony-tier-3 {
+  background: radial-gradient(circle at 50% 38%, #342614 0%, #121117 62%, #08080c 100%);
+}
+
+.gacha-ceremony-backdrop.ceremony-tier-4 {
+  background: radial-gradient(circle at 50% 38%, #371c3a 0%, #1a1829 45%, #090910 100%);
+}
+
+.gacha-ceremony-rays {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.gacha-ceremony-topbar {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  max-width: 1120px;
+  width: 100%;
+  margin: 0 auto 12px;
+}
+
+.gacha-ceremony-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: #f5c451;
+}
+
+.gacha-ceremony-tear-stage {
+  position: relative;
+  z-index: 2;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+}
+
+.gacha-ceremony-flash-tag {
+  padding: 6px 18px;
+  border-radius: 999px;
+  font-size: 0.86rem;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  background: rgba(245, 196, 81, 0.18);
+  border: 1px solid rgba(245, 196, 81, 0.7);
+  color: #ffe39b;
+  animation: ceremonyPulse 0.6s ease-in-out infinite alternate;
+}
+
+.gacha-ceremony-flash-tag.tier-4 {
+  background: linear-gradient(90deg, rgba(255, 61, 127, 0.25), rgba(245, 196, 81, 0.3), rgba(96, 165, 250, 0.25));
+  border-color: #fff0b8;
+  color: #ffffff;
+}
+
+@keyframes ceremonyPulse {
+  from { transform: scale(0.96); opacity: 0.85; }
+  to { transform: scale(1.04); opacity: 1; }
+}
+
+.gacha-ceremony-reveal-body {
+  position: relative;
+  z-index: 2;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 22px;
+  max-width: 1100px;
+  width: 100%;
+  margin: 0 auto;
+}
+
+.gacha-ceremony-grid {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.gacha-ceremony-grid.compact {
+  grid-template-columns: repeat(auto-fit, minmax(210px, 240px));
+  justify-content: center;
+}
+
+.ceremony-flip-slot {
+  animation: cardDropIn 320ms cubic-bezier(0.2, 0.9, 0.25, 1) both;
+  animation-delay: var(--delay, 0ms);
+}
+
+.ceremony-flip-slot.is-flipped > * {
+  animation: cardFlipPop 360ms cubic-bezier(0.18, 0.9, 0.28, 1.08) both;
+}
+
+@keyframes cardDropIn {
+  from { opacity: 0; transform: translateY(22px) scale(0.92); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes cardFlipPop {
+  0% { transform: perspective(700px) rotateY(90deg) scale(0.94); filter: brightness(1.6); }
+  65% { transform: perspective(700px) rotateY(-6deg) scale(1.03); filter: brightness(1.15); }
+  100% { transform: perspective(700px) rotateY(0deg) scale(1); filter: brightness(1); }
+}
+
+.ceremony-card-back {
+  width: 100%;
+  min-height: 196px;
+  border-radius: 14px;
+  border: 1.5px solid #444452;
+  background: radial-gradient(circle at 50% 45%, #2b2942 0%, #151520 75%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  color: #f5c451;
+}
+
+.ceremony-card-back.rarity-ssr { border-color: #f5c451; box-shadow: 0 0 22px rgba(245, 196, 81, 0.35); }
+.ceremony-card-back.rarity-ur { border-color: #ff9fd6; box-shadow: 0 0 28px rgba(255, 120, 210, 0.45); }
+
+.ceremony-card-back-crest {
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(245, 196, 81, 0.55);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(245, 196, 81, 0.1);
+}
+
+.gacha-ceremony-actions {
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+}
+
 @media (max-width: 860px) {
-  .market-visual-grid {
+  .market-visual-grid,
+  .rerun-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .gacha-ceremony-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .banner-hero-grid,

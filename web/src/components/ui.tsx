@@ -5,9 +5,10 @@ import { useLanguage } from "@/lib/i18n";
 import { useEffect, useId, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { AlertCircle, BookOpen, ChevronDown, Files, FolderKanban, FolderTree, Layers, LogOut, Newspaper, Orbit, Settings2, Sparkles, UserRound, X } from "lucide-react";
+import { AlertCircle, BookOpen, ChevronDown, Files, FolderKanban, FolderTree, Layers, LogOut, Music, Newspaper, Orbit, Settings2, Sparkles, UserRound, Volume2, VolumeX, X } from "lucide-react";
 import { api, errorMessage, Difficulty } from "@/lib/api";
 import { categoryKind, categoryTagClass, findCategories, groupCategoriesByLayer, sortCategoriesByLayer } from "@/lib/categories";
+import { ensureGlobalAudioGestures, getAudioPrefs, playSfx, subscribeAudioPrefs, toggleBgm, toggleSfx } from "@/lib/sound-engine";
 import { CategorySearch } from "./category-search";
 import { AccountAvatar } from "./account-avatar";
 import { CommandPalette } from "./command-palette";
@@ -20,7 +21,18 @@ export function SiteHeader() {
   const [isSigningOut, setIsSigningOut] = useState(false);
   const [signOutError, setSignOutError] = useState("");
   const [cardsBadge, setCardsBadge] = useState(0);
+  const [audioPrefs, setAudioPrefs] = useState<{ sfx: boolean; bgm: boolean }>({ sfx: true, bgm: false });
   const accountMenu = useRef<HTMLDetailsElement>(null);
+
+  useEffect(() => {
+    ensureGlobalAudioGestures();
+    const syncId = window.setTimeout(() => setAudioPrefs(getAudioPrefs()), 0);
+    const unsub = subscribeAudioPrefs(() => setAudioPrefs(getAudioPrefs()));
+    return () => {
+      window.clearTimeout(syncId);
+      unsub();
+    };
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -69,7 +81,7 @@ export function SiteHeader() {
   return <>
     <header className="site-header">
       <Link href="/architecture" className="brand" aria-current={pathname.startsWith("/architecture") ? "page" : undefined}>TorchCode<span>{t("网站架构")}</span></Link>
-      <nav aria-label={t("主导航")}>
+      <nav aria-label={t("主导航")} onClick={() => playSfx("nav")}>
         <Link href="/problems" prefetch className={pathname.startsWith("/problems") ? "active" : ""}><BookOpen size={16} />{t("题库")}</Link>
         <Link href="/universe" prefetch className={pathname.startsWith("/universe") ? "active" : ""}><Orbit size={16} />{locale === "zh-CN" ? "题目宇宙" : "Universe"}</Link>
         <Link href="/study-plans" className={pathname.startsWith("/study-plans") ? "active" : ""}><Layers size={16} />{t("题集")}</Link>
@@ -82,6 +94,24 @@ export function SiteHeader() {
       </nav>
       <div className="site-account-controls">
         <CommandPalette />
+        <button
+          type="button"
+          className={`header-audio-btn ${audioPrefs.bgm ? "is-on" : ""}`}
+          title={audioPrefs.bgm ? t("关闭背景音乐") : t("开启背景音乐")}
+          aria-label={audioPrefs.bgm ? t("关闭背景音乐") : t("开启背景音乐")}
+          onClick={() => toggleBgm()}
+        >
+          <Music size={15} />
+        </button>
+        <button
+          type="button"
+          className={`header-audio-btn ${audioPrefs.sfx ? "is-on" : ""}`}
+          title={audioPrefs.sfx ? t("关闭音效") : t("开启音效")}
+          aria-label={audioPrefs.sfx ? t("关闭音效") : t("开启音效")}
+          onClick={() => toggleSfx()}
+        >
+          {audioPrefs.sfx ? <Volume2 size={15} /> : <VolumeX size={15} />}
+        </button>
         <label className="language-picker"><span className="visually-hidden">{t("切换界面语言")}</span><select aria-label={t("切换界面语言")} value={locale} onChange={(event) => setLocale(event.target.value as "en" | "zh-CN")}><option value="zh-CN">中文</option><option value="en">English</option></select></label>
         {account && account.role !== "guest" && <details className="account-menu" ref={accountMenu} onKeyDown={(event) => {
           if (event.key !== "Escape" || !accountMenu.current?.open) return;

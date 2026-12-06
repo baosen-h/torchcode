@@ -18,7 +18,9 @@ import {
 import { api, errorMessage } from "@/lib/api";
 import { useLanguage } from "@/lib/i18n";
 import type { PackVisualSpec } from "@/lib/pack3d-engine";
+import { playSfx } from "@/lib/sound-engine";
 import { ErrorNotice, Modal } from "./ui";
+import { GachaCeremonyOverlay } from "./gacha-ceremony";
 import {
   CardEntity,
   CharacterCardTile,
@@ -123,7 +125,7 @@ export function CardsStudio() {
   const [notice, setNotice] = useState("");
   const heroTearRef = useRef<{ triggerTear: () => void } | null>(null);
 
-  const [revealPulls, setRevealPulls] = useState<PullResultItem[] | null>(null);
+  const [ceremony, setCeremony] = useState<{ packSpec: PackVisualSpec; pulls: PullResultItem[] } | null>(null);
   const [activeCardKey, setActiveCardKey] = useState<string | null>(null);
 
   const [filterScope, setFilterScope] = useState<"all" | "limited" | "favorite">("all");
@@ -239,6 +241,7 @@ export function CardsStudio() {
         body: JSON.stringify({ kind, index }),
       });
       applyState(res.state);
+      playSfx("claim");
       setNotice(
         kind === "all"
           ? t("已领取当前 30 分钟货架的全部免费卡包与星票。")
@@ -256,22 +259,20 @@ export function CardsStudio() {
     const qty = state.profile.packs[effectivePackKey] || 0;
     if (qty <= 0) {
       setTab("market");
+      playSfx("nav");
       return;
     }
     setBusy(true);
     setError("");
     setNotice("");
-    heroTearRef.current?.triggerTear();
+    const spec = makePackSpec(effectivePackKey);
     try {
-      const [res] = await Promise.all([
-        api<{ pulls: PullResultItem[]; state: CardsState }>("/cards/open-pack", {
-          method: "POST",
-          body: JSON.stringify({ pack_key: effectivePackKey, count: Math.min(count, qty) }),
-        }),
-        new Promise((resolve) => window.setTimeout(resolve, 440)),
-      ]);
+      const res = await api<{ pulls: PullResultItem[]; state: CardsState }>("/cards/open-pack", {
+        method: "POST",
+        body: JSON.stringify({ pack_key: effectivePackKey, count: Math.min(count, qty) }),
+      });
       applyState(res.state);
-      setRevealPulls(res.pulls);
+      setCeremony({ packSpec: spec, pulls: res.pulls });
     } catch (failure) {
       setError(errorMessage(failure));
     } finally {
@@ -283,13 +284,18 @@ export function CardsStudio() {
     setBusy(true);
     setError("");
     setNotice("");
+    const spec = makePackSpec(
+      banner === "limited" ? "limited_up" : "rerun_up",
+      banner === "limited" ? t("双周限定 UP") : t("周末复刻轮换"),
+      locale === "zh-CN" ? `${count}抽` : `×${count}`,
+    );
     try {
       const res = await api<{ pulls: PullResultItem[]; state: CardsState }>("/cards/pull", {
         method: "POST",
         body: JSON.stringify({ banner, count }),
       });
       applyState(res.state);
-      setRevealPulls(res.pulls);
+      setCeremony({ packSpec: spec, pulls: res.pulls });
     } catch (failure) {
       setError(errorMessage(failure));
     } finally {
@@ -306,6 +312,7 @@ export function CardsStudio() {
         body: JSON.stringify({ entity_id: entityId }),
       });
       applyState(res.state);
+      playSfx("fav");
       setNotice(t("已更新周末复刻心愿定轨，100 抽保底必出所选限定人物。"));
     } catch (failure) {
       setError(errorMessage(failure));
@@ -323,6 +330,7 @@ export function CardsStudio() {
         body: JSON.stringify({ tickets }),
       });
       applyState(res.state);
+      playSfx("claim");
       setNotice(locale === "zh-CN" ? `已用星尘兑换 ${tickets} 张星票。` : `Exchanged Stardust for ${tickets} Star Ticket(s).`);
     } catch (failure) {
       setError(errorMessage(failure));
@@ -340,6 +348,7 @@ export function CardsStudio() {
         body: JSON.stringify({ card_key: cardKey }),
       });
       applyState(res.state);
+      playSfx(res.unlocked.includes("relic_skin") ? "levelParty" : "levelUp");
       if (res.unlocked.includes("relic_skin")) {
         setNotice(t("升星成功！已解锁专属「信物皮肤」，可在卡片上方自由切换原皮与新皮肤。"));
       } else {
@@ -363,6 +372,8 @@ export function CardsStudio() {
         method: "PATCH",
         body: JSON.stringify(patch),
       });
+      if (patch.favorite !== undefined) playSfx(patch.favorite ? "fav" : "unfav");
+      else playSfx("tick");
       setState((prev) =>
         prev
           ? {
@@ -551,16 +562,16 @@ export function CardsStudio() {
               <div className="pack-actions-row">
                 <button
                   type="button"
-                  className="primary-button"
+                  className="cards-btn-primary"
                   disabled={busy}
                   onClick={() => void handleOpenPack(1)}
                 >
-                  {effectivePackQty > 0 ? t("拆 1 包") : t("去货架领免费包 →")}
+                  <Sparkles size={15} /> {effectivePackQty > 0 ? t("拆 1 包") : t("去货架领免费包 →")}
                 </button>
                 {effectivePackQty >= 2 && (
                   <button
                     type="button"
-                    className="secondary-button"
+                    className="cards-btn-secondary"
                     disabled={busy}
                     onClick={() => void handleOpenPack(Math.min(5, effectivePackQty))}
                   >
@@ -580,7 +591,10 @@ export function CardsStudio() {
                       key={key}
                       type="button"
                       className={`pack3d-tray-slot ${effectivePackKey === key ? "active" : ""}`}
-                      onClick={() => setSelectedPackKey(key)}
+                      onClick={() => {
+                        setSelectedPackKey(key);
+                        playSfx("tick");
+                      }}
                       title={locale === "en" ? state.pack_defs[key]?.name_en : state.pack_defs[key]?.name}
                     >
                       <Pack3DMini spec={makePackSpec(key)} phase={idx * 1.1} roll={idx % 2 ? 0.04 : -0.04} />
@@ -593,7 +607,7 @@ export function CardsStudio() {
           )}
 
           {gachaMode === "limited" && featuredHero && (
-            <section className="banner-stage">
+            <section className="banner-stage banner-limited">
               <div className="banner-hero-grid">
                 <div className="banner-hero-info">
                   <span className="banner-kicker">
@@ -629,7 +643,7 @@ export function CardsStudio() {
                   <div className="banner-pull-actions">
                     <button
                       type="button"
-                      className="secondary-button"
+                      className="cards-btn-secondary"
                       disabled={busy || state.profile.tickets < 1}
                       onClick={() => void handlePullBanner("limited", 1)}
                     >
@@ -637,28 +651,37 @@ export function CardsStudio() {
                     </button>
                     <button
                       type="button"
-                      className="primary-button"
+                      className="cards-btn-primary"
                       disabled={busy || state.profile.tickets < 10}
                       onClick={() => void handlePullBanner("limited", 10)}
                     >
                       <Sparkles size={15} /> {t("十连抽")} (10)
                     </button>
                     {state.profile.tickets < 1 && (
-                      <button type="button" className="text-button" onClick={() => setTab("market")}>
+                      <button type="button" className="cards-btn-link" onClick={() => setTab("market")}>
                         {t("去 30 分钟货架领免费星票 →")}
                       </button>
                     )}
                   </div>
                 </div>
 
-                <div>
-                  <CharacterCardTile
-                    entity={featuredHero}
-                    stars={0}
-                    maxStars={6}
-                    locale={locale}
-                    badgeText={t("本期限定")}
-                  />
+                <div className="banner-showcase-pair">
+                  <div className="banner-pack-preview">
+                    <Pack3DMini
+                      spec={makePackSpec("limited_up", t("双周限定 UP"), "UR")}
+                      phase={0.5}
+                      roll={-0.06}
+                    />
+                  </div>
+                  <div style={{ flex: 1, minWidth: 210 }}>
+                    <CharacterCardTile
+                      entity={featuredHero}
+                      stars={0}
+                      maxStars={6}
+                      locale={locale}
+                      badgeText={t("本期限定")}
+                    />
+                  </div>
                 </div>
               </div>
             </section>
@@ -729,7 +752,7 @@ export function CardsStudio() {
               <div className="banner-pull-actions">
                 <button
                   type="button"
-                  className="secondary-button"
+                  className="cards-btn-secondary"
                   disabled={busy || !state.banners.rerun.active || state.profile.tickets < 1}
                   onClick={() => void handlePullBanner("rerun", 1)}
                 >
@@ -737,7 +760,7 @@ export function CardsStudio() {
                 </button>
                 <button
                   type="button"
-                  className="primary-button"
+                  className="cards-btn-primary"
                   disabled={busy || !state.banners.rerun.active || state.profile.tickets < 10}
                   onClick={() => void handlePullBanner("rerun", 10)}
                 >
@@ -846,18 +869,18 @@ export function CardsStudio() {
             </span>
             <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
               {state.market.daily_gift.ready && (
-                <button type="button" className="secondary-button" disabled={busy} onClick={() => void handleClaim("daily")}>
+                <button type="button" className="cards-btn-secondary" disabled={busy} onClick={() => void handleClaim("daily")}>
                   <Ticket size={14} /> {t("每日登录星票礼")} +5
                 </button>
               )}
               {state.market.weekend_gift.ready && (
-                <button type="button" className="secondary-button" disabled={busy} onClick={() => void handleClaim("weekend")}>
+                <button type="button" className="cards-btn-secondary" disabled={busy} onClick={() => void handleClaim("weekend")}>
                   <Sparkles size={14} /> {t("周末狂欢星票礼")} +10
                 </button>
               )}
               <button
                 type="button"
-                className="primary-button"
+                className="cards-btn-primary"
                 disabled={busy || state.market.unclaimed_count === 0}
                 onClick={() => void handleClaim("all")}
               >
@@ -910,7 +933,7 @@ export function CardsStudio() {
             <div style={{ display: "flex", gap: 8 }}>
               <button
                 type="button"
-                className="secondary-button"
+                className="cards-btn-secondary"
                 disabled={busy || state.profile.stardust < state.profile.stardust_per_ticket}
                 onClick={() => void handleExchangeStardust(1)}
               >
@@ -918,7 +941,7 @@ export function CardsStudio() {
               </button>
               <button
                 type="button"
-                className="secondary-button"
+                className="cards-btn-secondary"
                 disabled={busy || state.profile.stardust < state.profile.stardust_per_ticket * 10}
                 onClick={() => void handleExchangeStardust(10)}
               >
@@ -987,7 +1010,7 @@ export function CardsStudio() {
                   : t("没有符合当前筛选条件的角色。")}
               </span>
               {state.collection.length === 0 && (
-                <button type="button" className="primary-button" onClick={() => setTab("gacha")}>
+                <button type="button" className="cards-btn-primary" onClick={() => setTab("gacha")}>
                   {t("去拆包 →")}
                 </button>
               )}
@@ -1005,7 +1028,10 @@ export function CardsStudio() {
                   favorite={card.favorite}
                   canStarUp={card.can_star_up}
                   locale={locale}
-                  onClick={() => setActiveCardKey(card.card_key)}
+                  onClick={() => {
+                    playSfx("sheet");
+                    setActiveCardKey(card.card_key);
+                  }}
                 />
               ))}
             </div>
@@ -1013,43 +1039,17 @@ export function CardsStudio() {
         </>
       )}
 
-      {/* PULL REVEAL MODAL */}
-      {revealPulls && (
-        <Modal
-          title={locale === "zh-CN" ? `获得 ${revealPulls.length} 位人类角色` : `Obtained ${revealPulls.length} Human Card(s)`}
-          wide
-          onClose={() => setRevealPulls(null)}
-        >
-          <div className="pull-reveal-grid">
-            {revealPulls.map((item, idx) => (
-              <CharacterCardTile
-                key={`${item.card_key}_${idx}`}
-                entity={item.entity}
-                stars={item.stars}
-                maxStars={item.max_stars}
-                locale={locale}
-                badgeText={
-                  item.is_new
-                    ? "NEW"
-                    : item.stardust_gained > 0
-                      ? `+${item.stardust_gained} ✨`
-                      : locale === "zh-CN"
-                        ? "星印 +1"
-                        : "+1 Copy"
-                }
-                onClick={() => {
-                  setRevealPulls(null);
-                  setActiveCardKey(item.card_key);
-                }}
-              />
-            ))}
-          </div>
-          <div style={{ display: "flex", justifyContent: "flex-end", marginTop: 14, gap: 10 }}>
-            <button type="button" className="primary-button" onClick={() => setRevealPulls(null)}>
-              {t("收入图鉴")}
-            </button>
-          </div>
-        </Modal>
+      {/* CINEMATIC 3D PACK TEAR + LIGHT RAYS + CARD FLIP CEREMONY */}
+      {ceremony && (
+        <GachaCeremonyOverlay
+          packSpec={ceremony.packSpec}
+          pulls={ceremony.pulls}
+          onClose={() => setCeremony(null)}
+          onInspectCard={(cardKey) => {
+            setCeremony(null);
+            setActiveCardKey(cardKey);
+          }}
+        />
       )}
 
       {/* CHARACTER DOSSIER MODAL (3D Holo Tilt + Pure Classic + Switchable Relic Skin) */}
@@ -1227,7 +1227,7 @@ export function CardsStudio() {
                       {card.stars < card.max_stars && (
                         <button
                           type="button"
-                          className="primary-button"
+                          className="cards-btn-primary"
                           disabled={busy || !card.can_star_up}
                           onClick={() => void handleStarUp(card.card_key)}
                         >
