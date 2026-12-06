@@ -1,47 +1,48 @@
 {
   "protocol": 1,
   "date": "2026-12-07",
-  "previous_release": "cards-05pct-cap-nextday-ac-skills-and-lore-import",
-  "current_release": "cards-structured-skill-effects-and-star-scaling",
+  "previous_release": "cards-structured-skill-effects-and-star-scaling",
+  "current_release": "cards-slay-the-spire-endless-spire",
   "comparison_id": "universe-vibe-redesign-20261203",
   "profile": "windows-local-v2",
   "runs": 9,
   "dataset_sha256": "9940cfac68f8d6a88e25541e015c3f5cf57e9b065a60d71c32993d025c10918e",
-  "course_sha256": "ec9d54395d3201dd937c7a2d28b5206c04f1ff18e4a7e238919ea79d093a2067",
+  "course_sha256": "bc1b7575d448d5e767e1a436bd6a78a1dd9512868530c6b29092b992b2ef534a",
   "metrics": {
     "library-desktop": {
-      "before_ms": 148,
-      "after_ms": 141,
-      "delta_pct": -4.7
+      "before_ms": 141,
+      "after_ms": 159,
+      "delta_pct": 12.8
     },
     "problem-desktop": {
-      "before_ms": 136,
-      "after_ms": 129,
-      "delta_pct": -5.1
+      "before_ms": 129,
+      "after_ms": 153,
+      "delta_pct": 18.6
     },
     "library-mobile": {
-      "before_ms": 1158,
-      "after_ms": 1191,
-      "delta_pct": 2.8
+      "before_ms": 1191,
+      "after_ms": 1194,
+      "delta_pct": 0.3
     },
     "problem-mobile": {
-      "before_ms": 1187,
-      "after_ms": 1192,
-      "delta_pct": 0.4
+      "before_ms": 1192,
+      "after_ms": 1216,
+      "delta_pct": 2.0
     }
   },
   "changed_files": [
     "api/cards.py",
-    "api/cards_seed.py",
+    "api/cards_routes.py",
     "api/tests/test_cards.py",
-    "docs/changes/cards-structured-skill-effects-and-star-scaling.json",
-    "docs/reports/cards-structured-skill-effects-and-star-scaling-20261207.json",
+    "docs/changes/cards-slay-the-spire-endless-spire.json",
+    "docs/reports/cards-slay-the-spire-endless-spire-20261207.json",
     "problem-packs/torchcode-from-zero.json",
     "web/src/app/cards.css",
-    "web/src/components/card-visuals.tsx",
     "web/src/components/cards-studio.tsx",
+    "web/src/components/spire-tower.tsx",
     "web/src/lib/architecture-map.json",
-    "web/src/lib/quality-reports.json"
+    "web/src/lib/quality-reports.json",
+    "web/src/lib/spire-engine.ts"
   ],
-  "notes": "Added structured Slay-the-Spire skill effects (damage, aoe_damage, hits, block, heal, draw, energy, weak, vulnerable, burn, cleanse, pierce) with concrete numeric descriptions across all 12 Limited UR heroes, flagship legends, and 13 role archetypes, added sanitize_skill_effects validation for WebAI JSON imports and Daily Brief auto-enrichment, upgraded Desktop format.md to v2 with rarity numeric budgets, and rendered live star-scaled (+15%/star) combat effect chips inside the Character Dossier modal. All 9 unit tests and 9-round Chrome workflows passed with 0 failures (library-desktop 141ms -4.7%, problem-desktop 129ms -5.1%)."
+  "notes": "Shipped the Slay-the-Spire-inspired Endless Spire roguelike deckbuilder as the fourth tab inside /cards: pure TypeScript combat/deckbuilding/synergy engine (spire-engine.ts), interactive dark arena UI (spire-tower.tsx) with 3-hero squad building, 2-star Relic passives, 8 combo tactic cards, 12 run relics, 5th-floor Campfire Rest/Smith upgrades, 10th-floor Bosses, infinite exponential Loop scaling past Floor 30 with Blights and Void Static curses, and SQLite persistence for best floor/squad/history via POST /api/cards/tower/record. All 9 unit tests and 9-round Chrome workflows passed with 0 failures (desktop SSR 159ms/153ms, well within the 180ms budget)."
 }

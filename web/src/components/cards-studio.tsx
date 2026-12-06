@@ -16,6 +16,7 @@ import {
   Search,
   Sparkles,
   Store,
+  Swords,
   Ticket,
   Upload,
 } from "lucide-react";
@@ -25,6 +26,7 @@ import type { PackVisualSpec } from "@/lib/pack3d-engine";
 import { playSfx } from "@/lib/sound-engine";
 import { ErrorNotice, Modal } from "./ui";
 import { GachaCeremonyOverlay } from "./gacha-ceremony";
+import { SpireTowerPanel, TowerSummary } from "./spire-tower";
 import {
   CardEntity,
   CardSkillEffects,
@@ -118,6 +120,7 @@ interface CardsState {
   star_up_costs: number[];
   collection: CollectionCard[];
   pool_stats: { standard_total: number; limited_total: number };
+  tower?: TowerSummary;
 }
 
 const RARITY_RANK: Record<Rarity, number> = { UR: 5, SSR: 4, SR: 3, R: 2, N: 1 };
@@ -148,7 +151,7 @@ export function CardsStudio() {
   const [state, setState] = useState<CardsState | null>(null);
   const [fetchedAtMs, setFetchedAtMs] = useState<number>(() => Date.now());
   const [tickSec, setTickSec] = useState<number>(0);
-  const [tab, setTab] = useState<"gacha" | "market" | "collection">("gacha");
+  const [tab, setTab] = useState<"gacha" | "market" | "collection" | "spire">("gacha");
   const [gachaMode, setGachaMode] = useState<"standard" | "limited" | "rerun">("standard");
   const [selectedPackKey, setSelectedPackKey] = useState<string>("base");
   const [busy, setBusy] = useState(false);
@@ -651,6 +654,19 @@ export function CardsStudio() {
         >
           <Layers size={16} />
           {t("人物图鉴")} ({state.collection.length})
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === "spire"}
+          className={`cards-tab ${tab === "spire" ? "active" : ""}`}
+          onClick={() => setTab("spire")}
+        >
+          <Swords size={16} />
+          {locale === "zh-CN" ? "无尽尖塔" : "Endless Spire"}
+          {(state.tower?.best_floor ?? 0) > 0 && (
+            <span className="cards-tab-best">F{state.tower?.best_floor}</span>
+          )}
         </button>
       </div>
 
@@ -1265,6 +1281,26 @@ export function CardsStudio() {
             </div>
           )}
         </>
+      )}
+
+      {/* TAB 4: SLAY-THE-SPIRE ENDLESS SPIRE */}
+      {tab === "spire" && (
+        <SpireTowerPanel
+          collection={state.collection}
+          tower={
+            state.tower || {
+              best_floor: 0,
+              best_loop: 0,
+              total_runs: 0,
+              claimed_floor_milestone: 0,
+              best_squad: [],
+              recent_runs: [],
+            }
+          }
+          onSyncState={(next) => {
+            if (next && typeof next === "object") applyState(next as CardsState);
+          }}
+        />
       )}
 
       {/* CINEMATIC 3D PACK TEAR + LIGHT RAYS + CARD FLIP CEREMONY */}

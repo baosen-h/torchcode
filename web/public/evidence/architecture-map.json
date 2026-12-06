@@ -75,7 +75,9 @@
         "web/src/lib/pack3d-engine.ts",
         "web/src/lib/pixel-portrait-engine.ts",
         "web/src/lib/sound-engine.ts",
-        "web/src/components/gacha-ceremony.tsx"
+        "web/src/components/gacha-ceremony.tsx",
+        "web/src/lib/spire-engine.ts",
+        "web/src/components/spire-tower.tsx"
       ]
     },
     {
@@ -195,6 +197,20 @@
     }
   ],
   "changes": [
+    {
+      "id": "cards-slay-the-spire-endless-spire",
+      "date": "2026-12-07",
+      "title": {
+        "zh-CN": "人类图鉴「无尽尖塔」上线：3 人小队杀戮尖塔风回合制卡牌构筑、2★ 信物被动、12 件流派遗物与无尽指数轮回",
+        "en": "Humanity Cards Endless Spire: Slay-the-Spire 3-Hero Deckbuilder, 2★ Relic Passives, 12 Synergy Relics & Infinite Exponential Loops"
+      },
+      "summary": {
+        "zh-CN": "在 `/cards` 中正式上线零体力、纯策略乐趣的第四标签页「无尽尖塔（Endless Spire）」：1) 新增纯前端零延迟战斗与构筑引擎 `web/src/lib/spire-engine.ts`——挑选 1–3 位已收集角色组成小队，每人的「普通技能 ×2 + 专属技能 ×1」按星级倍率（每星 `+15%`）构成初始牌库，2★ 以上角色自动激活专属信物被动；2) 完整复刻《杀戮尖塔》核心循环：3 能量 / 抽 5 张 / 敌人头顶预告意图 / 实时动态绿红伤害计算（力量、虚弱、易伤、穿甲、灼烧、格挡），每场战后 3 选 1 抓牌或拿遗物（重盾猛击、燃尽催化、双倍回响、黑曜壁垒、永恒余烬、余音共鸣等 8 张联动战术牌 + 12 件流派遗物），每 5 层营火休整/锻造升级 `+`；3) 每 10 层大 Boss、30 层后进入无尽 Loop +1/+2… 指数血攻爬坡与枯萎诅咒（高练度能冲到极高层但永无终点）；4) 后端 `api/cards.py` 与 `api/cards_routes.py` 持久化个人最高层数、最佳阵容与最近战绩（同步支持存档导出/导入/重置），每突破 5 层新纪录一次性赠送 20 星尘。",
+        "en": "Launch the fourth `/cards` tab — Endless Spire, a zero-stamina Slay-the-Spire-inspired roguelike deckbuilder powered by your collected human cards: 1) add client-side zero-latency engine `web/src/lib/spire-engine.ts` where 1–3 owned heroes contribute HP, star-scaled (`+15%/star`) Normal×2 + Special×1 skill decks, and active 2★ Relic passives; 2) implement the full Slay-the-Spire loop (3 Energy, Draw 5, visible enemy intents, live green/red dynamic damage calculation with Strength/Weak/Vulnerable/Pierce/Burn/Block, 1-of-3 post-battle rewards featuring 8 combo tactic cards & 12 synergy relics, plus 5th-floor Campfire Rest/Smith upgrades); 3) scale bosses every 10 floors and infinite exponential Loops past Floor 30 with Blights and Void Static curses so high-star squads climb far yet can never truly beat the endless tower; 4) persist personal best floor, best squad, and run history via `POST /api/cards/tower/record` integrated with archive export/import/reset."
+      },
+      "problemKey": "torchcode-build.spire-dynamic-damage-and-endless-scaling",
+      "problemId": "custom_b31f415d96435ef0ab6cef2220424b53"
+    },
     {
       "id": "cards-structured-skill-effects-and-star-scaling",
       "date": "2026-12-07",

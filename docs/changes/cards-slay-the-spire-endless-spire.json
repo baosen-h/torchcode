@@ -1,0 +1,69 @@
+{
+  "change": {
+    "id": "cards-slay-the-spire-endless-spire",
+    "date": "2026-12-07",
+    "title": {
+      "zh-CN": "人类图鉴「无尽尖塔」上线：3 人小队杀戮尖塔风回合制卡牌构筑、2★ 信物被动、12 件流派遗物与无尽指数轮回",
+      "en": "Humanity Cards Endless Spire: Slay-the-Spire 3-Hero Deckbuilder, 2★ Relic Passives, 12 Synergy Relics & Infinite Exponential Loops"
+    },
+    "summary": {
+      "zh-CN": "在 `/cards` 中正式上线零体力、纯策略乐趣的第四标签页「无尽尖塔（Endless Spire）」：1) 新增纯前端零延迟战斗与构筑引擎 `web/src/lib/spire-engine.ts`——挑选 1–3 位已收集角色组成小队，每人的「普通技能 ×2 + 专属技能 ×1」按星级倍率（每星 `+15%`）构成初始牌库，2★ 以上角色自动激活专属信物被动；2) 完整复刻《杀戮尖塔》核心循环：3 能量 / 抽 5 张 / 敌人头顶预告意图 / 实时动态绿红伤害计算（力量、虚弱、易伤、穿甲、灼烧、格挡），每场战后 3 选 1 抓牌或拿遗物（重盾猛击、燃尽催化、双倍回响、黑曜壁垒、永恒余烬、余音共鸣等 8 张联动战术牌 + 12 件流派遗物），每 5 层营火休整/锻造升级 `+`；3) 每 10 层大 Boss、30 层后进入无尽 Loop +1/+2… 指数血攻爬坡与枯萎诅咒（高练度能冲到极高层但永无终点）；4) 后端 `api/cards.py` 与 `api/cards_routes.py` 持久化个人最高层数、最佳阵容与最近战绩（同步支持存档导出/导入/重置），每突破 5 层新纪录一次性赠送 20 星尘。",
+      "en": "Launch the fourth `/cards` tab — Endless Spire, a zero-stamina Slay-the-Spire-inspired roguelike deckbuilder powered by your collected human cards: 1) add client-side zero-latency engine `web/src/lib/spire-engine.ts` where 1–3 owned heroes contribute HP, star-scaled (`+15%/star`) Normal×2 + Special×1 skill decks, and active 2★ Relic passives; 2) implement the full Slay-the-Spire loop (3 Energy, Draw 5, visible enemy intents, live green/red dynamic damage calculation with Strength/Weak/Vulnerable/Pierce/Burn/Block, 1-of-3 post-battle rewards featuring 8 combo tactic cards & 12 synergy relics, plus 5th-floor Campfire Rest/Smith upgrades); 3) scale bosses every 10 floors and infinite exponential Loops past Floor 30 with Blights and Void Static curses so high-star squads climb far yet can never truly beat the endless tower; 4) persist personal best floor, best squad, and run history via `POST /api/cards/tower/record` integrated with archive export/import/reset."
+    }
+  },
+  "section": "六、实现练习",
+  "paths": {
+    "api": [
+      "api/cards.py",
+      "api/cards_routes.py",
+      "api/tests/test_cards.py"
+    ],
+    "web": [
+      "web/src/lib/spire-engine.ts",
+      "web/src/components/spire-tower.tsx",
+      "web/src/components/cards-studio.tsx",
+      "web/src/app/cards.css"
+    ]
+  },
+  "problem": {
+    "key": "torchcode-build.spire-dynamic-damage-and-endless-scaling",
+    "title": "实现杀戮尖塔动态伤害结算与无尽轮回指数缩放",
+    "title_en": "Implement Slay-the-Spire Dynamic Damage Calculation and Endless Loop Scaling",
+    "difficulty": "Easy",
+    "categories": ["Web 开发与数据工程/前端、可视化与安全"],
+    "description": "实现 TorchCode 无尽尖塔引擎（`web/src/lib/spire-engine.ts`）中的两个核心数值函数：`calc_spire_damage`（结合力量、虚弱与目标易伤动态计算单段伤害）与 `endless_enemy_hp`（计算任意层数 `floor >= 1` 经无尽 Loop 指数放大的敌人生命值）。\n\n### Signature\n```python\ndef calc_spire_damage(base_damage: int, strength: int, attacker_weak: bool, target_vulnerable: bool) -> int:\n    # Apply +strength -> floor(*0.75) if weak -> floor(*1.5) if vulnerable -> clamp >= 0\n\ndef endless_enemy_hp(base_hp: int, floor: int) -> int:\n    # loop = (floor - 1) // 30, floor_in_loop = ((floor - 1) % 30) + 1\n    # scale = (1.58 ** loop) * (1 + (floor_in_loop - 1) * 0.11); return max(20, round(base_hp * scale))\n```\n\n### Requirements\n1. `calc_spire_damage(base_damage, strength, attacker_weak, target_vulnerable)`：\n   - 依次执行：`val = base_damage + strength`；若 `attacker_weak` 则 `val = int(math.floor(val * 0.75))`；若 `target_vulnerable` 则 `val = int(math.floor(val * 1.5))`；最终返回 `max(0, val)`。\n2. `endless_enemy_hp(base_hp, floor)`：\n   - `loop = (floor - 1) // 30`，`floor_in_loop = ((floor - 1) % 30) + 1`；\n   - `scale = (1.58 ** loop) * (1.0 + (floor_in_loop - 1) * 0.11)`；\n   - 返回 `max(20, int(round(base_hp * scale)))`。\n\n### Steps\n- 按顺序叠乘力量/虚弱/易伤 → 按 30 层一轮回计算指数血量倍率\n\n> **提示**\n> 每 30 层乘以 `1.58^loop` 的指数爬坡保证了前 30 层策略爽感十足，而进入无尽轮回后任何阵容最终都会迎来极限挑战。",
+    "description_en": "Implement two core formulas from TorchCode's Endless Spire engine (`web/src/lib/spire-engine.ts`): `calc_spire_damage` (dynamic Slay-the-Spire damage with Strength, Weak, and Vulnerable) and `endless_enemy_hp` (30-floor loop exponential enemy HP scaling).\n\n### Signature\n```python\ndef calc_spire_damage(base_damage: int, strength: int, attacker_weak: bool, target_vulnerable: bool) -> int:\n    # Apply +strength -> floor(*0.75) if weak -> floor(*1.5) if vulnerable -> clamp >= 0\n\ndef endless_enemy_hp(base_hp: int, floor: int) -> int:\n    # loop = (floor - 1) // 30, floor_in_loop = ((floor - 1) % 30) + 1\n    # scale = (1.58 ** loop) * (1 + (floor_in_loop - 1) * 0.11); return max(20, round(base_hp * scale))\n```\n\n### Requirements\n1. `calc_spire_damage(base_damage, strength, attacker_weak, target_vulnerable)`:\n   - Compute `val = base_damage + strength`, apply `floor(val * 0.75)` when `attacker_weak`, apply `floor(val * 1.5)` when `target_vulnerable`, and clamp at `>= 0`.\n2. `endless_enemy_hp(base_hp, floor)`:\n   - Compute `loop = (floor - 1) // 30` and `floor_in_loop = ((floor - 1) % 30) + 1`, multiply `base_hp` by `(1.58 ** loop) * (1.0 + (floor_in_loop - 1) * 0.11)`, and return `max(20, int(round(...)))`.\n\n### Steps\n- Apply strength/weak/vulnerable pipeline -> scale enemy HP exponentially per 30-floor endless loop\n\n> **Hint**\n> Exponential per-loop scaling (`1.58^loop`) lets strong high-star synergy decks climb very high while guaranteeing the endless tower can never be permanently solved.",
+    "examples": [
+      {
+        "input": "calc_spire_damage(10, 4, False, True), calc_spire_damage(10, 0, True, False)",
+        "output": "(21, 7)",
+        "explanation": "10+4=14 经易伤 1.5× 得 21；10 经虚弱 0.75× 向下取整得 7。",
+        "explanation_en": "(10+4)*1.5 = 21 with Vulnerable; floor(10*0.75) = 7 when Weak."
+      },
+      {
+        "input": "endless_enemy_hp(100, 1), endless_enemy_hp(100, 31)",
+        "output": "(100, 158)",
+        "explanation": "第 1 层 Loop 0 为 100 血，第 31 层进入 Loop 1 血量跃升至 158。",
+        "explanation_en": "Floor 1 (Loop 0) is 100 HP; Floor 31 (Loop 1) jumps to 158 HP."
+      }
+    ],
+    "images": [],
+    "initial_code": "# ✏️ YOUR IMPLEMENTATION HERE\n\ndef calc_spire_damage(base_damage: int, strength: int, attacker_weak: bool, target_vulnerable: bool) -> int:\n    pass\n\ndef endless_enemy_hp(base_hp: int, floor: int) -> int:\n    pass\n",
+    "solution": "```python\nimport math\n\ndef calc_spire_damage(base_damage: int, strength: int, attacker_weak: bool, target_vulnerable: bool) -> int:\n    val = int(base_damage) + int(strength)\n    if attacker_weak:\n        val = math.floor(val * 0.75)\n    if target_vulnerable:\n        val = math.floor(val * 1.5)\n    return max(0, int(val))\n\ndef endless_enemy_hp(base_hp: int, floor: int) -> int:\n    fl = max(1, int(floor))\n    loop = (fl - 1) // 30\n    floor_in_loop = ((fl - 1) % 30) + 1\n    scale = (1.58 ** loop) * (1.0 + (floor_in_loop - 1) * 0.11)\n    return max(20, int(round(base_hp * scale)))\n```",
+    "solution_en": "```python\nimport math\n\ndef calc_spire_damage(base_damage: int, strength: int, attacker_weak: bool, target_vulnerable: bool) -> int:\n    val = int(base_damage) + int(strength)\n    if attacker_weak:\n        val = math.floor(val * 0.75)\n    if target_vulnerable:\n        val = math.floor(val * 1.5)\n    return max(0, int(val))\n\ndef endless_enemy_hp(base_hp: int, floor: int) -> int:\n    fl = max(1, int(floor))\n    loop = (fl - 1) // 30\n    floor_in_loop = ((fl - 1) % 30) + 1\n    scale = (1.58 ** loop) * (1.0 + (floor_in_loop - 1) * 0.11)\n    return max(20, int(round(base_hp * scale)))\n```",
+    "test_cases": [
+      {
+        "id": "spire-damage-pipeline",
+        "name": "验证力量/虚弱/易伤动态伤害结算",
+        "code": "assert calc_spire_damage(10, 4, False, True) == 21\nassert calc_spire_damage(10, 0, True, False) == 7\nassert calc_spire_damage(10, 2, True, True) == 13\nassert calc_spire_damage(0, -5, False, False) == 0",
+        "enabled": true
+      },
+      {
+        "id": "spire-endless-loop-hp",
+        "name": "验证无尽轮回 30 层指数血量缩放",
+        "code": "assert endless_enemy_hp(100, 1) == 100\nassert endless_enemy_hp(100, 11) == 210\nassert endless_enemy_hp(100, 31) == 158\nassert endless_enemy_hp(100, 61) == 250",
+        "enabled": true
+      }
+    ]
+  }
+}

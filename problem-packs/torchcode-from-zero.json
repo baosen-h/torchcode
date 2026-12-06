@@ -91,7 +91,8 @@
           "torchcode-build.section-sfx-dedup-and-reveal-layout",
           "torchcode-build.gacha-timer-ac-speedup-and-luck-bonus",
           "torchcode-build.strict-half-percent-cap-and-nextday-ac-gate",
-          "torchcode-build.skill-effect-sanitizer-and-star-scaler"
+          "torchcode-build.skill-effect-sanitizer-and-star-scaler",
+          "torchcode-build.spire-dynamic-damage-and-endless-scaling"
         ]
       },
       {
@@ -2719,6 +2720,49 @@
           "id": "star-scaling-values",
           "name": "验证按星级每星 +15% 放大核心数值",
           "code": "assert scale_skill_effects_for_stars({'damage': 10, 'hits': 3, 'pierce': True}, 0) == {'damage': 10, 'hits': 3, 'pierce': True}\nassert scale_skill_effects_for_stars({'block': 16, 'heal': 6, 'draw': 2}, 2) == {'block': 21, 'heal': 8, 'draw': 2}",
+          "enabled": true
+        }
+      ]
+    },
+    {
+      "key": "torchcode-build.spire-dynamic-damage-and-endless-scaling",
+      "title": "实现杀戮尖塔动态伤害结算与无尽轮回指数缩放",
+      "title_en": "Implement Slay-the-Spire Dynamic Damage Calculation and Endless Loop Scaling",
+      "difficulty": "Easy",
+      "categories": [
+        "Web 开发与数据工程/前端、可视化与安全"
+      ],
+      "description": "实现 TorchCode 无尽尖塔引擎（`web/src/lib/spire-engine.ts`）中的两个核心数值函数：`calc_spire_damage`（结合力量、虚弱与目标易伤动态计算单段伤害）与 `endless_enemy_hp`（计算任意层数 `floor >= 1` 经无尽 Loop 指数放大的敌人生命值）。\n\n### Signature\n```python\ndef calc_spire_damage(base_damage: int, strength: int, attacker_weak: bool, target_vulnerable: bool) -> int:\n    # Apply +strength -> floor(*0.75) if weak -> floor(*1.5) if vulnerable -> clamp >= 0\n\ndef endless_enemy_hp(base_hp: int, floor: int) -> int:\n    # loop = (floor - 1) // 30, floor_in_loop = ((floor - 1) % 30) + 1\n    # scale = (1.58 ** loop) * (1 + (floor_in_loop - 1) * 0.11); return max(20, round(base_hp * scale))\n```\n\n### Requirements\n1. `calc_spire_damage(base_damage, strength, attacker_weak, target_vulnerable)`：\n   - 依次执行：`val = base_damage + strength`；若 `attacker_weak` 则 `val = int(math.floor(val * 0.75))`；若 `target_vulnerable` 则 `val = int(math.floor(val * 1.5))`；最终返回 `max(0, val)`。\n2. `endless_enemy_hp(base_hp, floor)`：\n   - `loop = (floor - 1) // 30`，`floor_in_loop = ((floor - 1) % 30) + 1`；\n   - `scale = (1.58 ** loop) * (1.0 + (floor_in_loop - 1) * 0.11)`；\n   - 返回 `max(20, int(round(base_hp * scale)))`。\n\n### Steps\n- 按顺序叠乘力量/虚弱/易伤 → 按 30 层一轮回计算指数血量倍率\n\n> **提示**\n> 每 30 层乘以 `1.58^loop` 的指数爬坡保证了前 30 层策略爽感十足，而进入无尽轮回后任何阵容最终都会迎来极限挑战。",
+      "description_en": "Implement two core formulas from TorchCode's Endless Spire engine (`web/src/lib/spire-engine.ts`): `calc_spire_damage` (dynamic Slay-the-Spire damage with Strength, Weak, and Vulnerable) and `endless_enemy_hp` (30-floor loop exponential enemy HP scaling).\n\n### Signature\n```python\ndef calc_spire_damage(base_damage: int, strength: int, attacker_weak: bool, target_vulnerable: bool) -> int:\n    # Apply +strength -> floor(*0.75) if weak -> floor(*1.5) if vulnerable -> clamp >= 0\n\ndef endless_enemy_hp(base_hp: int, floor: int) -> int:\n    # loop = (floor - 1) // 30, floor_in_loop = ((floor - 1) % 30) + 1\n    # scale = (1.58 ** loop) * (1 + (floor_in_loop - 1) * 0.11); return max(20, round(base_hp * scale))\n```\n\n### Requirements\n1. `calc_spire_damage(base_damage, strength, attacker_weak, target_vulnerable)`:\n   - Compute `val = base_damage + strength`, apply `floor(val * 0.75)` when `attacker_weak`, apply `floor(val * 1.5)` when `target_vulnerable`, and clamp at `>= 0`.\n2. `endless_enemy_hp(base_hp, floor)`:\n   - Compute `loop = (floor - 1) // 30` and `floor_in_loop = ((floor - 1) % 30) + 1`, multiply `base_hp` by `(1.58 ** loop) * (1.0 + (floor_in_loop - 1) * 0.11)`, and return `max(20, int(round(...)))`.\n\n### Steps\n- Apply strength/weak/vulnerable pipeline -> scale enemy HP exponentially per 30-floor endless loop\n\n> **Hint**\n> Exponential per-loop scaling (`1.58^loop`) lets strong high-star synergy decks climb very high while guaranteeing the endless tower can never be permanently solved.",
+      "examples": [
+        {
+          "input": "calc_spire_damage(10, 4, False, True), calc_spire_damage(10, 0, True, False)",
+          "output": "(21, 7)",
+          "explanation": "10+4=14 经易伤 1.5× 得 21；10 经虚弱 0.75× 向下取整得 7。",
+          "explanation_en": "(10+4)*1.5 = 21 with Vulnerable; floor(10*0.75) = 7 when Weak."
+        },
+        {
+          "input": "endless_enemy_hp(100, 1), endless_enemy_hp(100, 31)",
+          "output": "(100, 158)",
+          "explanation": "第 1 层 Loop 0 为 100 血，第 31 层进入 Loop 1 血量跃升至 158。",
+          "explanation_en": "Floor 1 (Loop 0) is 100 HP; Floor 31 (Loop 1) jumps to 158 HP."
+        }
+      ],
+      "images": [],
+      "initial_code": "# ✏️ YOUR IMPLEMENTATION HERE\n\ndef calc_spire_damage(base_damage: int, strength: int, attacker_weak: bool, target_vulnerable: bool) -> int:\n    pass\n\ndef endless_enemy_hp(base_hp: int, floor: int) -> int:\n    pass\n",
+      "solution": "```python\nimport math\n\ndef calc_spire_damage(base_damage: int, strength: int, attacker_weak: bool, target_vulnerable: bool) -> int:\n    val = int(base_damage) + int(strength)\n    if attacker_weak:\n        val = math.floor(val * 0.75)\n    if target_vulnerable:\n        val = math.floor(val * 1.5)\n    return max(0, int(val))\n\ndef endless_enemy_hp(base_hp: int, floor: int) -> int:\n    fl = max(1, int(floor))\n    loop = (fl - 1) // 30\n    floor_in_loop = ((fl - 1) % 30) + 1\n    scale = (1.58 ** loop) * (1.0 + (floor_in_loop - 1) * 0.11)\n    return max(20, int(round(base_hp * scale)))\n```",
+      "solution_en": "```python\nimport math\n\ndef calc_spire_damage(base_damage: int, strength: int, attacker_weak: bool, target_vulnerable: bool) -> int:\n    val = int(base_damage) + int(strength)\n    if attacker_weak:\n        val = math.floor(val * 0.75)\n    if target_vulnerable:\n        val = math.floor(val * 1.5)\n    return max(0, int(val))\n\ndef endless_enemy_hp(base_hp: int, floor: int) -> int:\n    fl = max(1, int(floor))\n    loop = (fl - 1) // 30\n    floor_in_loop = ((fl - 1) % 30) + 1\n    scale = (1.58 ** loop) * (1.0 + (floor_in_loop - 1) * 0.11)\n    return max(20, int(round(base_hp * scale)))\n```",
+      "test_cases": [
+        {
+          "id": "spire-damage-pipeline",
+          "name": "验证力量/虚弱/易伤动态伤害结算",
+          "code": "assert calc_spire_damage(10, 4, False, True) == 21\nassert calc_spire_damage(10, 0, True, False) == 7\nassert calc_spire_damage(10, 2, True, True) == 13\nassert calc_spire_damage(0, -5, False, False) == 0",
+          "enabled": true
+        },
+        {
+          "id": "spire-endless-loop-hp",
+          "name": "验证无尽轮回 30 层指数血量缩放",
+          "code": "assert endless_enemy_hp(100, 1) == 100\nassert endless_enemy_hp(100, 11) == 210\nassert endless_enemy_hp(100, 31) == 158\nassert endless_enemy_hp(100, 61) == 250",
           "enabled": true
         }
       ]

@@ -397,6 +397,7 @@ class CardsStore:
                     market_json TEXT NOT NULL DEFAULT '{}',
                     daily_claim_date TEXT NOT NULL DEFAULT '',
                     weekend_claim_key TEXT NOT NULL DEFAULT '',
+                    tower_json TEXT NOT NULL DEFAULT '{}',
                     updated_at REAL NOT NULL DEFAULT 0
                 );
 
@@ -433,6 +434,9 @@ class CardsStore:
             cols = {r["name"] for r in conn.execute("PRAGMA table_info(card_entities)").fetchall()}
             if "skills_json" not in cols:
                 conn.execute("ALTER TABLE card_entities ADD COLUMN skills_json TEXT NOT NULL DEFAULT '{}'")
+            p_cols = {r["name"] for r in conn.execute("PRAGMA table_info(card_profile)").fetchall()}
+            if "tower_json" not in p_cols:
+                conn.execute("ALTER TABLE card_profile ADD COLUMN tower_json TEXT NOT NULL DEFAULT '{}'")
 
     def _seed_if_needed(self) -> None:
         now = time.time()
@@ -887,6 +891,15 @@ class CardsStore:
 
         packs = json.loads(profile["packs_json"] or "{}")
         packs = {k: int(v) for k, v in packs.items() if int(v) > 0}
+        tower_raw = json.loads(profile.get("tower_json") or "{}")
+        tower_state = {
+            "best_floor": int(tower_raw.get("best_floor") or 0),
+            "best_loop": int(tower_raw.get("best_loop") or 0),
+            "total_runs": int(tower_raw.get("total_runs") or 0),
+            "claimed_floor_milestone": int(tower_raw.get("claimed_floor_milestone") or 0),
+            "best_squad": list(tower_raw.get("best_squad") or []),
+            "recent_runs": list(tower_raw.get("recent_runs") or [])[:8],
+        }
 
         return {
             "now": int(ts),
@@ -956,6 +969,7 @@ class CardsStore:
             "collection": collection,
             "pool_stats": pool_stats,
             "recent_logs": [dict(r) for r in recent_logs],
+            "tower": tower_state,
         }
 
     def get_badge_summary(self, now: float | None = None) -> dict[str, Any]:
@@ -1712,6 +1726,7 @@ class CardsStore:
                 "milestone_claimed_level": int(profile["milestone_claimed_level"]),
                 "packs": json.loads(profile["packs_json"] or "{}"),
                 "market": json.loads(profile["market_json"] or "{}"),
+                "tower": json.loads(profile.get("tower_json") or "{}"),
                 "daily_claim_date": profile["daily_claim_date"] or "",
                 "weekend_claim_key": profile["weekend_claim_key"] or "",
             },
@@ -1747,6 +1762,7 @@ class CardsStore:
         packs_raw = prof.get("packs") if isinstance(prof.get("packs"), dict) else {}
         packs_clean = {str(k): max(0, int(v)) for k, v in packs_raw.items() if str(k) in PACK_DEFS and int(v) > 0}
         market_raw = prof.get("market") if isinstance(prof.get("market"), dict) else {}
+        tower_raw = prof.get("tower") if isinstance(prof.get("tower"), dict) else {}
 
         with self._connect() as conn:
             conn.execute(
@@ -1754,7 +1770,7 @@ class CardsStore:
                 UPDATE card_profile
                 SET level = ?, exp = ?, total_draws = ?, tickets = ?, stardust = ?,
                     limited_pity = ?, rerun_pity = ?, rerun_target_id = ?, milestone_claimed_level = ?,
-                    packs_json = ?, market_json = ?, daily_claim_date = ?, weekend_claim_key = ?, updated_at = ?
+                    packs_json = ?, market_json = ?, tower_json = ?, daily_claim_date = ?, weekend_claim_key = ?, updated_at = ?
                 WHERE profile_id = 'default'
                 """,
                 (
@@ -1769,6 +1785,7 @@ class CardsStore:
                     max(0, int(prof.get("milestone_claimed_level", 0))),
                     json.dumps(packs_clean, ensure_ascii=False),
                     json.dumps(market_raw, ensure_ascii=False),
+                    json.dumps(tower_raw, ensure_ascii=False),
                     str(prof.get("daily_claim_date") or "")[:20],
                     str(prof.get("weekend_claim_key") or "")[:30],
                     ts,
@@ -1828,12 +1845,92 @@ class CardsStore:
                 UPDATE card_profile
                 SET level = 1, exp = 0, total_draws = 0, tickets = 15, stardust = 0,
                     limited_pity = 0, rerun_pity = 0, rerun_target_id = '', milestone_claimed_level = 0,
-                    packs_json = ?, market_json = '{}', daily_claim_date = '', weekend_claim_key = '', updated_at = ?
+                    packs_json = ?, market_json = '{}', tower_json = '{}', daily_claim_date = '', weekend_claim_key = '', updated_at = ?
                 WHERE profile_id = 'default'
                 """,
                 (json.dumps({"base": 3, "rare": 1}, ensure_ascii=False), ts),
             )
-        return {"reset": True, "state": self.get_state(ts)}
+        return {
+            "reset": True,
+            "state": self.get_state(ts),
+        }
+
+    def record_tower_run(
+        self,
+        *,
+        floor_reached: int,
+        loop_reached: int = 0,
+        squad: list[dict[str, Any]] | None = None,
+        relics_count: int = 0,
+        turns_played: int = 0,
+        now: float | None = None,
+    ) -> dict[str, Any]:
+        """Persist an Endless Spire run result, updating best floor and awarding one-time 5-floor milestone stardust."""
+        ts = _now_ts(now)
+        floor = max(1, min(9999, int(floor_reached)))
+        loop = max(0, min(999, int(loop_reached)))
+        clean_squad = [
+            {
+                "card_key": str(m.get("card_key") or "")[:120],
+                "name": str(m.get("name") or "")[:60],
+                "rarity": str(m.get("rarity") or "N")[:6],
+                "stars": max(0, min(6, int(m.get("stars", 0)))),
+            }
+            for m in (squad or [])[:3]
+            if isinstance(m, dict)
+        ]
+        with self._connect() as conn:
+            row = conn.execute("SELECT tower_json, stardust FROM card_profile WHERE profile_id = 'default'").fetchone()
+            tower = json.loads(row["tower_json"] or "{}")
+            best_floor = int(tower.get("best_floor") or 0)
+            best_loop = int(tower.get("best_loop") or 0)
+            claimed_ms = int(tower.get("claimed_floor_milestone") or 0)
+            is_new_best = floor > best_floor
+            if is_new_best:
+                best_floor = floor
+                best_loop = max(best_loop, loop)
+                tower["best_squad"] = clean_squad
+            tower["best_floor"] = best_floor
+            tower["best_loop"] = best_loop
+            tower["total_runs"] = int(tower.get("total_runs") or 0) + 1
+
+            # One-time celebratory stardust (+20 per new 5-floor personal best tier, zero grind/chore!)
+            new_milestone = (best_floor // 5) * 5
+            stardust_reward = 0
+            if new_milestone > claimed_ms:
+                tiers = (new_milestone - claimed_ms) // 5
+                stardust_reward = tiers * 20
+                claimed_ms = new_milestone
+            tower["claimed_floor_milestone"] = claimed_ms
+
+            recent = list(tower.get("recent_runs") or [])
+            recent.insert(
+                0,
+                {
+                    "floor": floor,
+                    "loop": loop,
+                    "squad": clean_squad,
+                    "relics_count": max(0, int(relics_count)),
+                    "turns_played": max(0, int(turns_played)),
+                    "ended_at": int(ts),
+                },
+            )
+            tower["recent_runs"] = recent[:8]
+
+            conn.execute(
+                """
+                UPDATE card_profile
+                SET tower_json = ?, stardust = stardust + ?, updated_at = ?
+                WHERE profile_id = 'default'
+                """,
+                (json.dumps(tower, ensure_ascii=False), stardust_reward, ts),
+            )
+        return {
+            "is_new_best": is_new_best,
+            "best_floor": best_floor,
+            "stardust_reward": stardust_reward,
+            "state": self.get_state(ts),
+        }
 
 
 def seed_humans_from_daily_articles(db_path: Path, issue_date: str, articles: list[dict[str, Any]]) -> int:

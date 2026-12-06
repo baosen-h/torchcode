@@ -124,6 +124,16 @@
   font-variant-numeric: tabular-nums;
 }
 
+.cards-tab-best {
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(245, 196, 81, 0.16);
+  border: 1px solid rgba(245, 196, 81, 0.45);
+  color: #f5c451;
+  font-size: 0.7rem;
+  font-weight: 700;
+}
+
 .cards-notice {
   padding: 10px 14px;
   border-radius: 10px;
@@ -1936,7 +1946,658 @@
   background: rgba(239, 68, 68, 0.06);
 }
 
+/* Slay-the-Spire Endless Spire Arena */
+.spire-lobby,
+.spire-arena {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.spire-record-banner {
+  padding: 28px 32px;
+  border-radius: 18px;
+  background:
+    radial-gradient(circle at 86% 32%, rgba(245, 196, 81, 0.14), transparent 48%),
+    linear-gradient(135deg, #1d1e25 0%, #17171d 60%, #241d18 100%);
+  border: 1px solid rgba(245, 196, 81, 0.3);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+}
+
+.spire-record-banner h2 {
+  margin: 12px 0 0;
+  font-size: 1.7rem;
+  color: var(--text);
+}
+
+.spire-record-stats {
+  display: flex;
+  gap: 12px;
+}
+
+.spire-stat-box {
+  min-width: 96px;
+  padding: 12px 16px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  color: #f5c451;
+}
+
+.spire-stat-box span {
+  font-size: 0.74rem;
+  color: var(--muted);
+}
+
+.spire-stat-box strong {
+  font-size: 1.35rem;
+  color: var(--text);
+}
+
+.spire-squad-bar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 260px;
+  gap: 18px;
+  padding: 18px;
+  border-radius: 16px;
+  background: #1b1c22;
+  border: 1px solid var(--border);
+  align-items: center;
+}
+
+.spire-squad-slots {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.spire-squad-slot {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px;
+  border-radius: 12px;
+  background: #15161b;
+  border: 1px solid #2e2e36;
+  min-height: 76px;
+}
+
+.spire-squad-slot.rarity-ur { border-color: rgba(255, 178, 107, 0.65); }
+.spire-squad-slot.rarity-ssr { border-color: rgba(245, 196, 81, 0.6); }
+.spire-squad-slot.rarity-sr { border-color: rgba(192, 132, 252, 0.5); }
+.spire-squad-slot.is-empty { justify-content: center; border-style: dashed; }
+
+.spire-slot-canvas {
+  width: 78px;
+  aspect-ratio: 84 / 44;
+  border-radius: 7px;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.spire-slot-meta {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.spire-slot-meta strong {
+  font-size: 0.9rem;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.spire-slot-meta span {
+  font-size: 0.74rem;
+  color: var(--muted);
+}
+
+.spire-relic-active-tag {
+  color: #f5c451 !important;
+  font-weight: 600;
+}
+
+.spire-launch-box {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.spire-launch-summary {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.82rem;
+  color: var(--muted);
+}
+
+.spire-launch-summary span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.spire-launch-summary strong { color: var(--text); }
+
+.spire-start-btn {
+  width: 100%;
+  padding: 13px 20px;
+  font-size: 1rem;
+  border-radius: 12px;
+}
+
+.spire-picker-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+.spire-picker-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(196px, 1fr));
+  gap: 14px;
+}
+
+.spire-pick-tile {
+  padding: 8px;
+  border-radius: 12px;
+  border: 1.5px solid #30303a;
+  background: #1a1b21;
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  transition: transform 140ms ease, border-color 140ms ease;
+}
+
+.spire-pick-tile:hover { transform: translateY(-2px); border-color: rgba(245, 196, 81, 0.5); }
+.spire-pick-tile.is-picked {
+  border-color: #f5c451;
+  box-shadow: 0 0 0 1px rgba(245, 196, 81, 0.5), 0 8px 22px rgba(245, 196, 81, 0.14);
+}
+
+.spire-pick-scene {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 84 / 44;
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.spire-picked-tag {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: #f5c451;
+  color: #161206;
+  font-size: 0.7rem;
+  font-weight: 800;
+}
+
+.spire-pick-foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+/* Active Combat HUD & Arena */
+.spire-hud {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 18px;
+  border-radius: 14px;
+  background: #1b1c22;
+  border: 1px solid var(--border);
+}
+
+.spire-hud-left,
+.spire-hud-right {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.spire-floor-pill {
+  padding: 5px 12px;
+  border-radius: 999px;
+  font-size: 0.84rem;
+  font-weight: 800;
+  background: rgba(96, 165, 250, 0.14);
+  border: 1px solid rgba(96, 165, 250, 0.4);
+  color: #93c5fd;
+}
+
+.spire-floor-pill.tier-elite {
+  background: rgba(192, 132, 252, 0.16);
+  border-color: rgba(192, 132, 252, 0.5);
+  color: #d8b4fe;
+}
+
+.spire-floor-pill.tier-boss {
+  background: rgba(245, 196, 81, 0.18);
+  border-color: rgba(245, 196, 81, 0.6);
+  color: #fde68a;
+}
+
+.spire-hp-bar-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.86rem;
+}
+
+.spire-hp-icon { color: #f87171; }
+
+.spire-hp-track {
+  width: 140px;
+  height: 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+  overflow: hidden;
+}
+
+.spire-hp-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #dc2626, #f87171);
+  transition: width 200ms ease;
+}
+
+.spire-status-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 700;
+}
+
+.spire-status-chip.block { background: rgba(56, 189, 248, 0.16); color: #7dd3fc; border: 1px solid rgba(56, 189, 248, 0.4); }
+.spire-status-chip.str { background: rgba(245, 158, 11, 0.16); color: #fcd34d; border: 1px solid rgba(245, 158, 11, 0.4); }
+.spire-status-chip.burn { background: rgba(249, 115, 22, 0.18); color: #fdba74; border: 1px solid rgba(249, 115, 22, 0.45); }
+.spire-status-chip.debuff { background: rgba(244, 63, 94, 0.16); color: #fda4af; border: 1px solid rgba(244, 63, 94, 0.4); }
+.spire-status-chip.buff { background: rgba(192, 132, 252, 0.18); color: #e9d5ff; border: 1px solid rgba(192, 132, 252, 0.45); }
+
+.spire-relics-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.spire-relic-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  background: rgba(245, 196, 81, 0.08);
+  border: 1px solid rgba(245, 196, 81, 0.28);
+  font-size: 0.76rem;
+  color: #fde68a;
+  cursor: help;
+}
+
+.spire-battlefield {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+  gap: 24px;
+  padding: 28px 26px;
+  border-radius: 18px;
+  background:
+    radial-gradient(circle at 22% 50%, rgba(96, 165, 250, 0.08), transparent 46%),
+    radial-gradient(circle at 78% 50%, rgba(239, 68, 68, 0.1), transparent 48%),
+    #15161c;
+  border: 1px solid #2b2c36;
+  align-items: center;
+}
+
+.spire-heroes-side {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.spire-hero-unit {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+}
+
+.spire-hero-unit.rarity-ur { border-color: rgba(255, 178, 107, 0.55); }
+.spire-hero-unit.rarity-ssr { border-color: rgba(245, 196, 81, 0.5); }
+
+.spire-hero-canvas {
+  width: 96px;
+  aspect-ratio: 84 / 44;
+  border-radius: 8px;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.spire-hero-label {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.spire-hero-label strong { font-size: 0.94rem; color: var(--text); }
+.spire-hero-label span { font-size: 0.76rem; color: var(--muted); }
+
+.spire-enemies-side {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 16px;
+}
+
+.spire-enemy-card {
+  position: relative;
+  min-width: 210px;
+  flex: 1 1 210px;
+  max-width: 280px;
+  padding: 18px 16px 16px;
+  border-radius: 16px;
+  background: linear-gradient(160deg, #241c24 0%, #17161e 70%);
+  border: 1.5px solid #3c3444;
+  color: var(--text);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+  transition: transform 140ms ease, border-color 140ms ease, box-shadow 140ms ease;
+}
+
+.spire-enemy-card.tier-boss {
+  border-color: rgba(245, 196, 81, 0.55);
+  background: linear-gradient(160deg, #301f1f 0%, #19151e 72%);
+}
+
+.spire-enemy-card.is-targeted {
+  border-color: #f87171;
+  box-shadow: 0 0 0 1.5px rgba(248, 113, 113, 0.6), 0 12px 28px rgba(239, 68, 68, 0.22);
+  transform: translateY(-3px);
+}
+
+.spire-enemy-card.is-dead {
+  opacity: 0.35;
+  filter: grayscale(1);
+  cursor: default;
+}
+
+.spire-intent-pill {
+  padding: 4px 12px;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 800;
+  background: rgba(239, 68, 68, 0.18);
+  border: 1px solid rgba(248, 113, 113, 0.5);
+  color: #fecaca;
+}
+
+.spire-intent-pill.intent-block {
+  background: rgba(56, 189, 248, 0.16);
+  border-color: rgba(56, 189, 248, 0.5);
+  color: #bae6fd;
+}
+
+.spire-intent-pill.intent-buff {
+  background: rgba(245, 158, 11, 0.18);
+  border-color: rgba(245, 196, 81, 0.55);
+  color: #fde68a;
+}
+
+.spire-enemy-glyph { font-size: 2.6rem; line-height: 1; }
+
+.spire-enemy-hp-track {
+  width: 100%;
+  height: 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+  overflow: hidden;
+}
+
+.spire-enemy-hp-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #b91c1c, #ef4444);
+  transition: width 200ms ease;
+}
+
+.spire-enemy-hp-text {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: #e4e4e7;
+}
+
+.spire-enemy-badges {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 5px;
+}
+
+.spire-turn-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 12px 18px;
+  border-radius: 14px;
+  background: #1b1c22;
+  border: 1px solid var(--border);
+}
+
+.spire-energy-orb {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 16px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #d97706, #f5c451);
+  color: #1a1204;
+  font-size: 0.96rem;
+  font-weight: 800;
+  box-shadow: 0 0 18px rgba(245, 196, 81, 0.35);
+}
+
+.spire-log-line {
+  flex: 1;
+  min-width: 180px;
+  text-align: center;
+  font-size: 0.86rem;
+  color: #d4d4d8;
+}
+
+.spire-hand-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 14px;
+}
+
+.spire-hand-card {
+  width: 210px;
+  padding: 14px;
+  border-radius: 14px;
+  border: 1.5px solid #3c3c48;
+  background: linear-gradient(160deg, #22232d 0%, #16171f 75%);
+  color: var(--text);
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  cursor: pointer;
+  transition: transform 150ms cubic-bezier(0.2, 0.9, 0.2, 1), border-color 150ms ease, box-shadow 150ms ease;
+}
+
+.spire-hand-card.kind-attack { border-color: rgba(248, 113, 113, 0.5); }
+.spire-hand-card.kind-burst { border-color: rgba(245, 196, 81, 0.65); background: linear-gradient(160deg, #2d2318 0%, #181720 72%); }
+.spire-hand-card.kind-utility { border-color: rgba(96, 165, 250, 0.55); }
+.spire-hand-card.kind-buff { border-color: rgba(192, 132, 252, 0.55); }
+.spire-hand-card.kind-curse { border-color: #52525b; background: #18181b; }
+
+.spire-hand-card.is-playable:hover {
+  transform: translateY(-8px) scale(1.02);
+  box-shadow: 0 14px 28px rgba(0, 0, 0, 0.5), 0 0 18px rgba(245, 196, 81, 0.2);
+}
+
+.spire-hand-card.is-unplayable {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.spire-hand-card.is-upgraded .spire-card-title { color: #86efac; }
+
+.spire-hand-card-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+}
+
+.spire-card-cost {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(245, 196, 81, 0.2);
+  color: #fde68a;
+  font-size: 0.78rem;
+  font-weight: 800;
+}
+
+.spire-card-owner {
+  font-size: 0.72rem;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.spire-card-title {
+  font-size: 0.96rem;
+  color: #fafafa;
+}
+
+.spire-card-live-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.spire-live-val {
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.06);
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: #e4e4e7;
+}
+
+.spire-live-val.tone-buff {
+  background: rgba(74, 222, 128, 0.16);
+  color: #86efac;
+}
+
+.spire-live-val.tone-debuff {
+  background: rgba(248, 113, 113, 0.16);
+  color: #fca5a5;
+}
+
+.spire-card-desc {
+  margin: 0;
+  font-size: 0.78rem;
+  line-height: 1.48;
+  color: var(--muted);
+}
+
+.spire-intermission {
+  padding: 36px 28px;
+  border-radius: 18px;
+  background: #1a1b22;
+  border: 1px solid rgba(245, 196, 81, 0.3);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 18px;
+  text-align: center;
+}
+
+.spire-intermission h3 {
+  margin: 0;
+  font-size: 1.45rem;
+  color: #fafafa;
+}
+
+.spire-reward-grid {
+  width: 100%;
+  max-width: 860px;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 16px;
+}
+
+.spire-reward-card {
+  padding: 22px 18px;
+  border-radius: 16px;
+  border: 1.5px solid #343440;
+  background: #20212a;
+  color: var(--text);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  transition: transform 150ms ease, border-color 150ms ease;
+}
+
+.spire-reward-card:hover {
+  transform: translateY(-4px);
+  border-color: #f5c451;
+}
+
+.spire-reward-card.is-gold {
+  border-color: rgba(245, 196, 81, 0.55);
+  background: linear-gradient(155deg, #2b2317 0%, #1c1b22 72%);
+}
+
+.spire-reward-icon { font-size: 2rem; }
+.spire-reward-kicker { font-size: 0.74rem; font-weight: 700; color: #f5c451; }
+.spire-reward-card strong { font-size: 1.04rem; }
+.spire-reward-card p { margin: 0; font-size: 0.82rem; color: var(--muted); line-height: 1.5; }
+
 @media (max-width: 1020px) {
+  .spire-squad-bar,
+  .spire-battlefield {
+    grid-template-columns: 1fr;
+  }
+  .spire-squad-slots {
+    grid-template-columns: 1fr;
+  }
+
   .banner-hero-grid {
     grid-template-columns: 1fr;
     gap: 28px;

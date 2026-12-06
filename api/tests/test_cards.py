@@ -298,6 +298,31 @@ class CardsApiTests(unittest.TestCase):
                 self.assertEqual(imp.status_code, 200)
                 self.assertEqual(len(imp.json()["state"]["collection"]), 1)
 
+                # Endless Spire run recording & one-time 5-floor stardust milestone
+                tr1 = client.post(
+                    "/api/cards/tower/record",
+                    json={
+                        "floor_reached": 12,
+                        "loop_reached": 0,
+                        "squad": [{"card_key": "lim_newton", "name": "艾萨克·牛顿", "rarity": "UR", "stars": 2}],
+                        "relics_count": 4,
+                        "turns_played": 26,
+                    },
+                )
+                self.assertEqual(tr1.status_code, 200, tr1.text)
+                d1 = tr1.json()
+                self.assertTrue(d1["is_new_best"])
+                self.assertEqual(d1["best_floor"], 12)
+                self.assertEqual(d1["stardust_reward"], 40)  # 5F + 10F milestones = 2 * 20
+                self.assertEqual(d1["state"]["tower"]["best_floor"], 12)
+
+                # Lower run does NOT re-award milestone stardust
+                tr2 = client.post("/api/cards/tower/record", json={"floor_reached": 8, "loop_reached": 0})
+                self.assertEqual(tr2.status_code, 200)
+                self.assertFalse(tr2.json()["is_new_best"])
+                self.assertEqual(tr2.json()["stardust_reward"], 0)
+                self.assertEqual(tr2.json()["state"]["tower"]["total_runs"], 2)
+
 
 if __name__ == "__main__":
     unittest.main()

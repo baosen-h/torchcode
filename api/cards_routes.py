@@ -53,6 +53,14 @@ class PersonaLoreImportRequest(BaseModel):
     characters: list[dict[str, Any]]
 
 
+class TowerRunRecordRequest(BaseModel):
+    floor_reached: int = Field(ge=1, le=9999)
+    loop_reached: int = Field(default=0, ge=0, le=999)
+    squad: list[dict[str, Any]] = Field(default_factory=list)
+    relics_count: int = Field(default=0, ge=0, le=200)
+    turns_played: int = Field(default=0, ge=0, le=9999)
+
+
 def create_cards_router(workspace_getter: Callable) -> APIRouter:
     router = APIRouter(prefix="/api/cards", tags=["cards"])
 
@@ -147,5 +155,15 @@ def create_cards_router(workspace_getter: Callable) -> APIRouter:
             return cards_store().import_persona_lore_overrides({"characters": request.characters})
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    @router.post("/tower/record")
+    def record_tower_run(request: TowerRunRecordRequest):
+        return cards_store().record_tower_run(
+            floor_reached=request.floor_reached,
+            loop_reached=request.loop_reached,
+            squad=request.squad,
+            relics_count=request.relics_count,
+            turns_played=request.turns_played,
+        )
 
     return router
