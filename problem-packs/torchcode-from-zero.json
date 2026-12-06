@@ -83,7 +83,8 @@
           "torchcode-build.multi-file-data-clip-manifest",
           "torchcode-build.short-clear-ui-budget-checker",
           "torchcode-build.tree-toggle-and-return-path-guard",
-          "torchcode-build.parse-venv-activate-to-python"
+          "torchcode-build.parse-venv-activate-to-python",
+          "torchcode-build.inspect-assert-compare-diff"
         ]
       },
       {
@@ -2367,6 +2368,49 @@
           "id": "direct-path-and-reject-shell-noise",
           "name": "支持直接 python 路径并拦截无路径的脏 shell 命令",
           "code": "assert normalize_local_python(r'\"F:\\env\\Scripts\\python.exe\"') == r'F:\\env\\Scripts\\python.exe'\nassert normalize_local_python('conda activate ml ; echo hi') == ''\nassert normalize_local_python('') == ''",
+          "enabled": true
+        }
+      ]
+    },
+    {
+      "key": "torchcode-build.inspect-assert-compare-diff",
+      "title": "实现基于 AST 的断言失败实际/预期值提取器",
+      "title_en": "Implement AST-Based Assertion Actual-vs-Expected Diff Extractor",
+      "difficulty": "Easy",
+      "categories": [
+        "Web 开发与数据工程/数据管线、备份与发布"
+      ],
+      "description": "实现 TorchCode 判题工作进程（`api/execution_worker.py`）的 `inspect_assert_compare` 函数：当一条测试代码中的 `assert` 语句失败时，按行号定位对应的 `ast.Assert` 节点，并在给定命名空间 `namespace` 中求值，提取可读的 `expr`、`op`、`actual`、`expected` 字典。\n\n### Signature\n```python\ndef inspect_assert_compare(test_code: str, lineno: int, namespace: dict) -> dict | None:\n    # Returns {'expr': str, 'op': str, 'actual': str, 'expected': str} or None\n```\n\n### Requirements\n1. 使用 `ast.parse(test_code)` 寻找 `node.lineno == lineno` 的 `ast.Assert` 节点；找不到或语法非法时返回 `None`。\n2. 支持两种常见断言形态：\n   - `ast.Compare`（如 `assert f(2) == 4` 或 `assert len(x) >= 3`）：用 `eval(compile(ast.Expression(node), '<assert>', 'eval'), namespace)` 分别计算左右操作数，运算符映射到 `'==' | '!=' | '<' | '<=' | '>' | '>=' | 'in' | 'not in' | 'is' | 'is not'`，返回 `{'expr': left_src, 'op': op_str, 'actual': repr(left_val), 'expected': repr(right_val)}`。\n   - `ast.BoolOp(op=ast.And)`（如 `assert len(x) == 2 and x[0] == 9`）：按顺序求值各子句，对第一个结果为假的子句，若是 `ast.Compare` 则按上面规则提取；否则返回 `{'expr': clause_src, 'op': 'truthy', 'actual': repr(val), 'expected': 'True'}`。\n3. 其他普通真值断言（如 `assert ok`）：求值后返回 `{'expr': expr_src, 'op': 'truthy', 'actual': repr(val), 'expected': 'True'}`。\n\n### Steps\n- 解析 AST 并按 `lineno` 匹配 `ast.Assert` → 分派 `Compare` / `And` / 普通真值求值 → 截断并格式化 `repr` 结果\n\n> **提示**\n> 判题器只返回 `AssertionError` 会让学习者无从排查；借助 AST 拆出左值实际输出与右值预期结果，无需引入 pytest 就能做出清晰直观的 diff 卡片。",
+      "description_en": "Implement `inspect_assert_compare` from TorchCode's execution worker (`api/execution_worker.py`): locate the failing `ast.Assert` at `lineno`, evaluate its operands in `namespace`, and return a structured `{'expr', 'op', 'actual', 'expected'}` diff.\n\n### Signature\n```python\ndef inspect_assert_compare(test_code: str, lineno: int, namespace: dict) -> dict | None:\n    # Returns {'expr': str, 'op': str, 'actual': str, 'expected': str} or None\n```\n\n### Requirements\n1. Parse `test_code` with `ast.parse` and find the `ast.Assert` with `node.lineno == lineno`; return `None` if absent or invalid syntax.\n2. Support:\n   - `ast.Compare` (e.g. `assert f(2) == 4`): evaluate left and right operands in `namespace`, map operator to `'==' | '!=' | '<' | '<=' | '>' | '>=' | 'in' | 'not in' | 'is' | 'is not'`, and return `{'expr': left_src, 'op': op_str, 'actual': repr(left_val), 'expected': repr(right_val)}`.\n   - `ast.BoolOp(op=ast.And)` (e.g. `assert len(x) == 2 and x[0] == 9`): inspect the first falsy clause (as `Compare` or truthy).\n3. For any other truthy assertion (e.g. `assert ok`), evaluate and return `{'expr': expr_src, 'op': 'truthy', 'actual': repr(val), 'expected': 'True'}`.\n\n### Steps\n- Parse AST and match `ast.Assert` by `lineno` -> inspect `Compare` / `And` / truthy expression -> format with `repr`\n\n> **Hint**\n> Showing actual vs expected directly from Python's built-in `ast` turns a bare `AssertionError` into a LeetCode-grade failure card without extra dependencies.",
+      "examples": [
+        {
+          "input": "inspect_assert_compare('assert f(2) == 4', 1, {'f': lambda x: x + 1})",
+          "output": "{'expr': 'f(2)', 'op': '==', 'actual': '3', 'expected': '4'}",
+          "explanation": "对等式断言分别求值左右两侧，输出实际值 3 与预期值 4。",
+          "explanation_en": "Evaluates both sides of the equality assertion, yielding actual '3' vs expected '4'."
+        },
+        {
+          "input": "inspect_assert_compare('assert len(x) == 2 and x[0] == 9', 1, {'x': [1, 2]})",
+          "output": "{'expr': 'x[0]', 'op': '==', 'actual': '1', 'expected': '9'}",
+          "explanation": "定位到 and 连接中第一个失败的比较子句 x[0] == 9 并提取对比值。",
+          "explanation_en": "Pinpoints the first failing comparison clause x[0] == 9 inside an `and` assertion."
+        }
+      ],
+      "images": [],
+      "initial_code": "import ast\n\n# ✏️ YOUR IMPLEMENTATION HERE\n\ndef inspect_assert_compare(test_code: str, lineno: int, namespace: dict) -> dict | None:\n    pass  # Parse AST, locate Assert at lineno, and return {'expr', 'op', 'actual', 'expected'}\n",
+      "solution": "```python\nimport ast\n\n_OP_MAP = {\n    ast.Eq: '==',\n    ast.NotEq: '!=',\n    ast.Lt: '<',\n    ast.LtE: '<=',\n    ast.Gt: '>',\n    ast.GtE: '>=',\n    ast.In: 'in',\n    ast.NotIn: 'not in',\n    ast.Is: 'is',\n    ast.IsNot: 'is not',\n}\n\ndef _eval_node(node: ast.AST, namespace: dict):\n    expr = ast.Expression(body=node)\n    ast.fix_missing_locations(expr)\n    return eval(compile(expr, '<assert>', 'eval'), namespace)\n\ndef _from_compare(node: ast.Compare, src: str, namespace: dict) -> dict:\n    left_val = _eval_node(node.left, namespace)\n    right_val = _eval_node(node.comparators[0], namespace)\n    left_src = (ast.get_source_segment(src, node.left) or '').strip()\n    op_str = _OP_MAP.get(type(node.ops[0]), '==')\n    return {\n        'expr': left_src,\n        'op': op_str,\n        'actual': repr(left_val),\n        'expected': repr(right_val),\n    }\n\ndef inspect_assert_compare(test_code: str, lineno: int, namespace: dict) -> dict | None:\n    try:\n        tree = ast.parse(test_code)\n    except SyntaxError:\n        return None\n    target = next((n for n in ast.walk(tree) if isinstance(n, ast.Assert) and n.lineno == lineno), None)\n    if target is None:\n        return None\n    test_node = target.test\n    if isinstance(test_node, ast.Compare) and len(test_node.ops) == 1:\n        return _from_compare(test_node, test_code, namespace)\n    if isinstance(test_node, ast.BoolOp) and isinstance(test_node.op, ast.And):\n        for clause in test_node.values:\n            val = _eval_node(clause, namespace)\n            if not val:\n                if isinstance(clause, ast.Compare) and len(clause.ops) == 1:\n                    return _from_compare(clause, test_code, namespace)\n                clause_src = (ast.get_source_segment(test_code, clause) or '').strip()\n                return {'expr': clause_src, 'op': 'truthy', 'actual': repr(val), 'expected': 'True'}\n    expr_src = (ast.get_source_segment(test_code, test_node) or '').strip()\n    val = _eval_node(test_node, namespace)\n    return {'expr': expr_src, 'op': 'truthy', 'actual': repr(val), 'expected': 'True'}\n```",
+      "solution_en": "```python\nimport ast\n\n_OP_MAP = {\n    ast.Eq: '==',\n    ast.NotEq: '!=',\n    ast.Lt: '<',\n    ast.LtE: '<=',\n    ast.Gt: '>',\n    ast.GtE: '>=',\n    ast.In: 'in',\n    ast.NotIn: 'not in',\n    ast.Is: 'is',\n    ast.IsNot: 'is not',\n}\n\ndef _eval_node(node: ast.AST, namespace: dict):\n    expr = ast.Expression(body=node)\n    ast.fix_missing_locations(expr)\n    return eval(compile(expr, '<assert>', 'eval'), namespace)\n\ndef _from_compare(node: ast.Compare, src: str, namespace: dict) -> dict:\n    left_val = _eval_node(node.left, namespace)\n    right_val = _eval_node(node.comparators[0], namespace)\n    left_src = (ast.get_source_segment(src, node.left) or '').strip()\n    op_str = _OP_MAP.get(type(node.ops[0]), '==')\n    return {\n        'expr': left_src,\n        'op': op_str,\n        'actual': repr(left_val),\n        'expected': repr(right_val),\n    }\n\ndef inspect_assert_compare(test_code: str, lineno: int, namespace: dict) -> dict | None:\n    try:\n        tree = ast.parse(test_code)\n    except SyntaxError:\n        return None\n    target = next((n for n in ast.walk(tree) if isinstance(n, ast.Assert) and n.lineno == lineno), None)\n    if target is None:\n        return None\n    test_node = target.test\n    if isinstance(test_node, ast.Compare) and len(test_node.ops) == 1:\n        return _from_compare(test_node, test_code, namespace)\n    if isinstance(test_node, ast.BoolOp) and isinstance(test_node.op, ast.And):\n        for clause in test_node.values:\n            val = _eval_node(clause, namespace)\n            if not val:\n                if isinstance(clause, ast.Compare) and len(clause.ops) == 1:\n                    return _from_compare(clause, test_code, namespace)\n                clause_src = (ast.get_source_segment(test_code, clause) or '').strip()\n                return {'expr': clause_src, 'op': 'truthy', 'actual': repr(val), 'expected': 'True'}\n    expr_src = (ast.get_source_segment(test_code, test_node) or '').strip()\n    val = _eval_node(test_node, namespace)\n    return {'expr': expr_src, 'op': 'truthy', 'actual': repr(val), 'expected': 'True'}\n```",
+      "test_cases": [
+        {
+          "id": "compare-and-boolop-clauses",
+          "name": "提取比较断言与 and 复合断言中的失败子句",
+          "code": "ns1 = {'f': lambda x: x + 1}\nassert inspect_assert_compare('assert f(2) == 4', 1, ns1) == {'expr': 'f(2)', 'op': '==', 'actual': '3', 'expected': '4'}\nns2 = {'x': [1, 2]}\nassert inspect_assert_compare('x = [1, 2]\\nassert len(x) == 2 and x[0] == 9', 2, ns2) == {'expr': 'x[0]', 'op': '==', 'actual': '1', 'expected': '9'}",
+          "enabled": true
+        },
+        {
+          "id": "truthy-and-missing-line",
+          "name": "处理普通真值断言与无效行号/语法",
+          "code": "assert inspect_assert_compare('assert ready', 1, {'ready': False}) == {'expr': 'ready', 'op': 'truthy', 'actual': 'False', 'expected': 'True'}\nassert inspect_assert_compare('assert ready', 99, {'ready': False}) is None\nassert inspect_assert_compare('def broken(', 1, {}) is None",
           "enabled": true
         }
       ]

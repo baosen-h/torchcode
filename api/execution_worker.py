@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import ast
 from contextlib import redirect_stderr, redirect_stdout
 import io
 import json
@@ -11,6 +12,19 @@ import time
 import traceback
 
 OUTPUT_LIMIT = 64_000
+MAX_REPR_LEN = 500
+CMP_OP_LABELS = {
+    ast.Eq: "==",
+    ast.NotEq: "!=",
+    ast.Lt: "<",
+    ast.LtE: "<=",
+    ast.Gt: ">",
+    ast.GtE: ">=",
+    ast.Is: "is",
+    ast.IsNot: "is not",
+    ast.In: "in",
+    ast.NotIn: "not in",
+}
 
 
 class BoundedOutput(io.StringIO):
@@ -30,6 +44,88 @@ class BoundedOutput(io.StringIO):
         return len(text)
 
 
+def _safe_repr(value) -> str:
+    try:
+        text = repr(value)
+    except Exception:
+        text = f"<{type(value).__name__}>"
+    if len(text) > MAX_REPR_LEN:
+        return text[:MAX_REPR_LEN] + "…"
+    return text
+
+
+def _eval_expr(node: ast.AST, namespace: dict) -> tuple[bool, object]:
+    try:
+        expr = ast.Expression(body=node)
+        ast.fix_missing_locations(expr)
+        return True, eval(compile(expr, "<assert_inspect>", "eval"), namespace)
+    except BaseException:
+        return False, None
+
+
+def _inspect_compare(node: ast.Compare, test_code: str, namespace: dict) -> dict | None:
+    if len(node.ops) != 1 or len(node.comparators) != 1:
+        return None
+    op_symbol = CMP_OP_LABELS.get(type(node.ops[0]))
+    if not op_symbol:
+        return None
+    ok_l, val_l = _eval_expr(node.left, namespace)
+    ok_r, val_r = _eval_expr(node.comparators[0], namespace)
+    if not (ok_l and ok_r):
+        return None
+    expr_src = (ast.get_source_segment(test_code, node.left) or "").strip()
+    return {
+        "expr": expr_src,
+        "op": op_symbol,
+        "actual": _safe_repr(val_l),
+        "expected": _safe_repr(val_r),
+    }
+
+
+def inspect_assertion_failure(error: BaseException, test_code: str, namespace: dict) -> dict | None:
+    if not isinstance(error, AssertionError) or not test_code:
+        return None
+    tb = error.__traceback__
+    fail_lineno = None
+    while tb is not None:
+        filename = tb.tb_frame.f_code.co_filename
+        if filename.startswith("<test:"):
+            fail_lineno = tb.tb_lineno
+        tb = tb.tb_next
+    if fail_lineno is None:
+        return None
+    try:
+        tree = ast.parse(test_code)
+    except SyntaxError:
+        return None
+    target_assert = None
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Assert):
+            start = getattr(node, "lineno", 0)
+            end = getattr(node, "end_lineno", start)
+            if start <= fail_lineno <= end:
+                target_assert = node
+                break
+    if target_assert is None:
+        return None
+    test_node = target_assert.test
+    if isinstance(test_node, ast.Compare):
+        return _inspect_compare(test_node, test_code, namespace)
+    if isinstance(test_node, ast.BoolOp) and isinstance(test_node.op, ast.And):
+        for clause in test_node.values:
+            ok, passed = _eval_expr(clause, namespace)
+            if ok and not passed:
+                if isinstance(clause, ast.Compare):
+                    return _inspect_compare(clause, test_code, namespace)
+                clause_src = (ast.get_source_segment(test_code, clause) or "").strip()
+                return {"expr": clause_src, "op": "truthy", "actual": _safe_repr(passed), "expected": "True"}
+    expr_src = (ast.get_source_segment(test_code, test_node) or "").strip()
+    ok, val = _eval_expr(test_node, namespace)
+    if expr_src and ok:
+        return {"expr": expr_src, "op": "truthy", "actual": _safe_repr(val), "expected": "True"}
+    return None
+
+
 def exception_details(error):
     return f"{type(error).__name__}: {error}".rstrip(": "), "".join(traceback.format_exception(type(error), error, error.__traceback__))
 
@@ -39,17 +135,29 @@ def run_script(compiled_code, test=None):
     started = time.perf_counter()
     error_message = None
     error_traceback = None
+    failure_detail = None
+    namespace = {"__name__": "__main__"}
     with redirect_stdout(stdout), redirect_stderr(stderr):
         try:
-            namespace = {"__name__": "__main__"}
             exec(compiled_code, namespace)
             if test is not None:
                 exec(compile(test["code"], f"<test:{test['name']}>", "exec"), namespace)
         except BaseException as error:
             error_message, error_traceback = exception_details(error)
-    return {"passed": error_message is None, "time_ms": (time.perf_counter() - started) * 1000,
-            "error_msg": error_message, "error_traceback": error_traceback,
-            "stdout": stdout.getvalue(), "stderr": stderr.getvalue()}
+            if test is not None:
+                failure_detail = inspect_assertion_failure(error, test.get("code", ""), namespace)
+                if failure_detail and error_message == "AssertionError":
+                    op = failure_detail.get("op", "==")
+                    error_message = f"AssertionError ({op})"
+    return {
+        "passed": error_message is None,
+        "time_ms": (time.perf_counter() - started) * 1000,
+        "error_msg": error_message,
+        "error_traceback": error_traceback,
+        "failure_detail": failure_detail,
+        "stdout": stdout.getvalue(),
+        "stderr": stderr.getvalue(),
+    }
 
 
 def execute(payload):

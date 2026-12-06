@@ -44,6 +44,10 @@ class CustomRunnerTests(unittest.TestCase):
         self.assertIn("pass output", result["tests"][0]["stdout"])
         self.assertIn("expected 99", result["tests"][1]["error_msg"])
         self.assertIn("<test:case_2>", result["tests"][1]["error_traceback"])
+        self.assertEqual(
+            result["tests"][1].get("failure_detail"),
+            {"expr": "add(1, 2)", "op": "==", "actual": "3", "expected": "99"},
+        )
         self.assertTrue(result["tests"][2]["passed"])
 
     def test_cases_receive_fresh_user_namespaces(self):

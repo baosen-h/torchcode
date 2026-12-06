@@ -206,12 +206,13 @@ export function ProjectAssemblerModal({
   const visibleTasks = useMemo(() => {
     const q = query.trim().toLocaleLowerCase();
     const catIds = categoryFilter ? matchingCategoryIds(categories, categoryFilter) : null;
-    return tasks.filter((task) => {
+    const filtered = tasks.filter((task) => {
       if (catIds && !task.category_ids.some((id) => catIds.has(id))) return false;
       if (!q) return true;
       return `${task.problem_number} ${task.title} ${task.title_en ?? ""} ${task.id}`.toLocaleLowerCase().includes(q);
     });
-  }, [tasks, query, categoryFilter, categories]);
+    return filtered.sort((a, b) => Number(selectedSet.has(b.id)) - Number(selectedSet.has(a.id)));
+  }, [tasks, query, categoryFilter, categories, selectedSet]);
 
   function applyStudyPlan(planId: string) {
     setStudyPlanId(planId);
@@ -302,7 +303,8 @@ export function ProjectAssemblerModal({
       if (action === "copy") {
         await navigator.clipboard.writeText(result.bundle_markdown);
         setCopiedBundle(true);
-        setBundleNotice(t("已复制 {0} 个模块组装包（含 {1} 份个人草稿），去 Web AI 发送后切到第 2 步粘贴 JSON。", result.module_count, result.draft_count));
+        setBundleNotice(t("已复制 {0} 个模块组装包（含 {1} 份个人草稿），去 Web AI 发送后直接贴回下方。", result.module_count, result.draft_count));
+        setStep(2);
         window.setTimeout(() => setCopiedBundle(false), 3000);
       } else {
         const blob = new Blob([result.bundle_markdown], { type: "text/markdown;charset=utf-8" });
@@ -394,172 +396,181 @@ export function ProjectAssemblerModal({
 
         {step === 1 && (
           <>
-            <div className="project-export-grid">
-              <label className="form-label">
-                {t("从题集一键带入（可选）")}
-                <select className="field" value={studyPlanId} onChange={(event) => applyStudyPlan(event.target.value)}>
-                  <option value="">{t("自由勾选普通题目…")}</option>
-                  {plans.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {(locale === "en" && p.title_en) || p.title} ({p.items.length})
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label className="form-label">
-                {t("项目名称")}
-                <input className="field" value={projectName} placeholder={t("例如：TinyStories 17M Lab")} onChange={(event) => setProjectName(event.target.value)} maxLength={120} />
-              </label>
-            </div>
+            <div className="project-assembler-cols">
+              <div className="project-assembler-col">
+                <div className="project-export-grid">
+                  <label className="form-label">
+                    {t("从题集带入")}
+                    <select className="field" value={studyPlanId} onChange={(event) => applyStudyPlan(event.target.value)}>
+                      <option value="">{t("自由选普通题…")}</option>
+                      {plans.map((p) => (
+                        <option key={p.id} value={p.id}>
+                          {(locale === "en" && p.title_en) || p.title} ({p.items.length})
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <label className="form-label">
+                    {t("项目名称")}
+                    <input className="field" value={projectName} placeholder={t("例如：TinyStories 17M Lab")} onChange={(event) => setProjectName(event.target.value)} maxLength={120} />
+                  </label>
+                </div>
 
-            <label className="form-label">
-              {t("实验目标")}
-              <textarea className="field" rows={2} value={goal} placeholder={t("一句话说明希望 Web AI 拼出什么可运行实验（如过拟合诊断、LR 扫描、文本生成）")} onChange={(event) => setGoal(event.target.value)} maxLength={1000} />
-            </label>
+                <label className="form-label">
+                  {t("实验目标")}
+                  <textarea className="field" rows={2} value={goal} placeholder={t("一句话说明想拼出的可运行实验")} onChange={(event) => setGoal(event.target.value)} maxLength={1000} />
+                </label>
 
-            <div className="project-env-row">
-              <span className="project-env-label">{t("本地环境")}</span>
-              <button type="button" className={`project-pill ${envMode === "reuse" ? "is-active" : ""}`} onClick={() => setEnvMode("reuse")}>
-                {t("复用当前 Python / Conda（推荐）")}
-              </button>
-              <button type="button" className={`project-pill ${envMode === "venv" ? "is-active" : ""}`} onClick={() => setEnvMode("venv")}>
-                {t("独立 .venv")}
-              </button>
-              <select className="field project-source-select" aria-label={t("代码来源")} value={codeSource} onChange={(event) => setCodeSource(event.target.value as "draft_or_solution" | "solution" | "draft_only")}>
-                <option value="draft_or_solution">{t("优先我的草稿（未写用参考解）")}</option>
-                <option value="solution">{t("全部使用参考解")}</option>
-                <option value="draft_only">{t("仅导出我的草稿")}</option>
-              </select>
-            </div>
-
-            <label className="form-label">
-              {t("本项目 Python 路径或终端激活命令（可选，自动解析写入 run.cmd 与 Web AI 提示）")}
-              <input
-                className="field project-mono-input"
-                value={localPython}
-                placeholder="直接粘贴 python.exe 路径，或完整 PowerShell Activate.ps1 激活命令"
-                onChange={(event) => setLocalPython(event.target.value)}
-                maxLength={400}
-              />
-              {localPython.trim() && extractPythonExecutable(localPython) && extractPythonExecutable(localPython) !== localPython.trim() && (
-                <span className="project-parsed-hint">
-                  <Check size={12} aria-hidden="true" />
-                  {t("已自动解析 Python：{0}", extractPythonExecutable(localPython))}
-                </span>
-              )}
-            </label>
-
-            <div className="project-data-box">
-              <div className="project-env-row">
-                <span className="project-env-label"><Database size={13} aria-hidden="true" />{t("数据模式")}</span>
-                <button type="button" className={`project-pill ${dataMode === "none" ? "is-active" : ""}`} onClick={() => setDataMode("none")}>
-                  {t("无数据")}
-                </button>
-                <button type="button" className={`project-pill ${dataMode === "synthetic" ? "is-active" : ""}`} onClick={() => setDataMode("synthetic")}>
-                  {t("模拟数据")}
-                </button>
-                <button type="button" className={`project-pill ${dataMode === "real" ? "is-active" : ""}`} onClick={() => setDataMode("real")}>
-                  {t("真实数据（仅读 4 KB 切片）")}
-                </button>
-              </div>
-              {dataMode === "real" && (
-                <div className="project-data-real">
-                  <div className="project-data-real-row">
-                    <input
-                      ref={clipInputRef}
-                      type="file"
-                      multiple
-                      className="visually-hidden"
-                      onChange={(event) => void handleSelectDataFiles(event)}
-                    />
-                    <button type="button" className="button" onClick={() => clipInputRef.current?.click()}>
-                      <Upload size={14} />{dataClips.length ? t("继续添加文件 ({0}/8)", dataClips.length) : t("选择本地数据文件（可多选）")}
-                    </button>
-                    <input
-                      className="field project-data-path-input"
-                      value={dataLocalPath}
-                      placeholder={t("本地数据目录（可选，如 F:\\...\\assignment1-basics\\data）")}
-                      onChange={(event) => setDataLocalPath(event.target.value)}
-                      maxLength={400}
-                    />
-                  </div>
-                  {dataClips.length > 0 ? (
-                    <div className="project-data-clip-list">
-                      {dataClips.map((clip) => {
-                        const isPreviewOpen = expandedClipName === clip.filename;
-                        return (
-                          <div className="project-data-clip-card" key={clip.filename}>
-                            <div className="project-data-clip-chip">
-                              <button
-                                type="button"
-                                className="project-data-clip-toggle"
-                                aria-expanded={isPreviewOpen}
-                                onClick={() => setExpandedClipName(isPreviewOpen ? "" : clip.filename)}
-                              >
-                                <Eye size={13} aria-hidden="true" />
-                                <span>
-                                  <strong>{clip.filename}</strong> · {formatFileSize(clip.total_bytes)} ·{" "}
-                                  {t("本地仅读前 {0} B", Math.min(clip.total_bytes, MAX_DATA_CLIP_BYTES))}
-                                </span>
-                                {isPreviewOpen ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
-                              </button>
-                              <button
-                                type="button"
-                                className="icon-button"
-                                aria-label={t("移除样本")}
-                                onClick={() => {
-                                  setDataClips((prev) => prev.filter((item) => item.filename !== clip.filename));
-                                  if (isPreviewOpen) setExpandedClipName("");
-                                }}
-                              >
-                                <X size={13} />
-                              </button>
-                            </div>
-                            {isPreviewOpen && (
-                              <pre className="project-data-clip-preview"><code>{clip.preview_text || t("(空切片)")}</code></pre>
-                            )}
-                          </div>
-                        );
-                      })}
+                <div className="project-picker-stack">
+                  <div className="project-picker-header">
+                    <label className="search-field project-picker-search">
+                      <Search size={14} aria-hidden="true" />
+                      <input type="search" value={query} placeholder={t("筛选题目（已选置顶）…")} onChange={(event) => setQuery(event.target.value)} />
+                    </label>
+                    <div className="project-picker-actions">
+                      <span className="muted">{t("已选 {0}/40", selectedIds.length)}</span>
+                      <button type="button" className="text-button" onClick={() => setSelectedIds([])}>{t("清空")}</button>
                     </div>
-                  ) : (
-                    <p className="muted project-data-hint">
-                      {t("支持同时多选 train / valid / vocab 等最多 8 个文件，每个文件在浏览器本地只截取前 4 KB（0 上传）；点击文件名可查看切片内容。")}
-                    </p>
+                  </div>
+                  <CompactCategoryFilter categories={categories} value={categoryFilter} onChange={setCategoryFilter} />
+                  <div className="project-task-list project-task-list-tall">
+                    {visibleTasks.slice(0, 100).map((task) => {
+                      const checked = selectedSet.has(task.id);
+                      const hasDraft = Boolean(task.progress.draft_updated_at);
+                      return (
+                        <label key={task.id} className={`project-task-row ${checked ? "is-checked" : ""}`}>
+                          <input type="checkbox" checked={checked} onChange={() => toggleTask(task.id)} />
+                          <span className="project-task-title">#{task.problem_number} {problemTitle(task, locale)}</span>
+                          <span className="project-task-badges">
+                            {task.progress.status === "solved" && <span className="study-code-pill is-solved"><Check size={11} />{t("已通过")}</span>}
+                            {hasDraft && <span className="study-code-pill is-draft">{t("草稿")}</span>}
+                            <DifficultyBadge difficulty={task.difficulty} />
+                          </span>
+                        </label>
+                      );
+                    })}
+                    {!visibleTasks.length && <p className="muted project-task-empty">{t("没有匹配的题目")}</p>}
+                  </div>
+                </div>
+              </div>
+
+              <div className="project-assembler-col">
+                <div className="project-data-box">
+                  <div className="project-env-row">
+                    <span className="project-env-label"><Database size={13} aria-hidden="true" />{t("数据模式")}</span>
+                    <button type="button" className={`project-pill ${dataMode === "none" ? "is-active" : ""}`} onClick={() => setDataMode("none")}>
+                      {t("无数据")}
+                    </button>
+                    <button type="button" className={`project-pill ${dataMode === "synthetic" ? "is-active" : ""}`} onClick={() => setDataMode("synthetic")}>
+                      {t("模拟数据")}
+                    </button>
+                    <button type="button" className={`project-pill ${dataMode === "real" ? "is-active" : ""}`} onClick={() => setDataMode("real")}>
+                      {t("真实数据")}
+                    </button>
+                  </div>
+                  {dataMode === "real" && (
+                    <div className="project-data-real">
+                      <div className="project-data-real-row">
+                        <input
+                          ref={clipInputRef}
+                          type="file"
+                          multiple
+                          className="visually-hidden"
+                          onChange={(event) => void handleSelectDataFiles(event)}
+                        />
+                        <button type="button" className="button button-small" onClick={() => clipInputRef.current?.click()}>
+                          <Upload size={13} />{dataClips.length ? t("添加文件 ({0}/8)", dataClips.length) : t("选数据文件（可多选）")}
+                        </button>
+                        <input
+                          className="field project-data-path-input"
+                          value={dataLocalPath}
+                          placeholder={t("本地数据目录（可选，如 F:\\...\\data）")}
+                          onChange={(event) => setDataLocalPath(event.target.value)}
+                          maxLength={400}
+                        />
+                      </div>
+                      {dataClips.length > 0 ? (
+                        <div className="project-data-clip-list">
+                          {dataClips.map((clip) => {
+                            const isPreviewOpen = expandedClipName === clip.filename;
+                            return (
+                              <div className="project-data-clip-card" key={clip.filename}>
+                                <div className="project-data-clip-chip">
+                                  <button
+                                    type="button"
+                                    className="project-data-clip-toggle"
+                                    aria-expanded={isPreviewOpen}
+                                    onClick={() => setExpandedClipName(isPreviewOpen ? "" : clip.filename)}
+                                  >
+                                    <Eye size={13} aria-hidden="true" />
+                                    <span>
+                                      <strong>{clip.filename}</strong> · {formatFileSize(clip.total_bytes)}
+                                    </span>
+                                    {isPreviewOpen ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
+                                  </button>
+                                  <button
+                                    type="button"
+                                    className="icon-button"
+                                    aria-label={t("移除样本")}
+                                    onClick={() => {
+                                      setDataClips((prev) => prev.filter((item) => item.filename !== clip.filename));
+                                      if (isPreviewOpen) setExpandedClipName("");
+                                    }}
+                                  >
+                                    <X size={13} />
+                                  </button>
+                                </div>
+                                {isPreviewOpen && (
+                                  <pre className="project-data-clip-preview"><code>{clip.preview_text || t("(空切片)")}</code></pre>
+                                )}
+                              </div>
+                            );
+                          })}
+                        </div>
+                      ) : (
+                        <p className="muted project-data-hint">
+                          {t("每个文件仅本地截取前 4 KB（0 上传）；点击文件名可预览切片。")}
+                        </p>
+                      )}
+                    </div>
                   )}
                 </div>
-              )}
-            </div>
 
-            <div className="project-picker-stack">
-              <div className="project-picker-header">
-                <label className="search-field project-picker-search">
-                  <Search size={14} aria-hidden="true" />
-                  <input type="search" value={query} placeholder={t("筛选题目…")} onChange={(event) => setQuery(event.target.value)} />
+                <label className="form-label">
+                  {t("本机 Python / 激活命令（可选）")}
+                  <input
+                    className="field project-mono-input"
+                    value={localPython}
+                    placeholder={t("粘贴 python.exe 路径或 Activate.ps1 激活命令")}
+                    onChange={(event) => setLocalPython(event.target.value)}
+                    maxLength={400}
+                  />
+                  {localPython.trim() && extractPythonExecutable(localPython) && extractPythonExecutable(localPython) !== localPython.trim() && (
+                    <span className="project-parsed-hint">
+                      <Check size={12} aria-hidden="true" />
+                      {t("已自动解析 Python：{0}", extractPythonExecutable(localPython))}
+                    </span>
+                  )}
                 </label>
-                <div className="project-picker-actions">
-                  <span className="muted">{t("已选 {0} / 40", selectedIds.length)}</span>
-                  <button type="button" className="text-button" onClick={() => setSelectedIds([])}>{t("清空")}</button>
-                </div>
-              </div>
-              <CompactCategoryFilter categories={categories} value={categoryFilter} onChange={setCategoryFilter} />
-              <div className="project-task-list">
-                {visibleTasks.slice(0, 100).map((task) => {
-                  const checked = selectedSet.has(task.id);
-                  const hasDraft = Boolean(task.progress.draft_updated_at);
-                  return (
-                    <label key={task.id} className={`project-task-row ${checked ? "is-checked" : ""}`}>
-                      <input type="checkbox" checked={checked} onChange={() => toggleTask(task.id)} />
-                      <span className="project-task-title">#{task.problem_number} {problemTitle(task, locale)}</span>
-                      <span className="project-task-badges">
-                        {task.progress.status === "solved" && <span className="study-code-pill is-solved"><Check size={11} />{t("已通过")}</span>}
-                        {hasDraft && <span className="study-code-pill is-draft">{t("有草稿")}</span>}
-                        <DifficultyBadge difficulty={task.difficulty} />
-                      </span>
-                    </label>
-                  );
-                })}
-                {!visibleTasks.length && <p className="muted project-task-empty">{t("没有匹配的题目")}</p>}
+
+                <details className="project-advanced-details">
+                  <summary>{t("更多选项（环境策略 · 代码来源）")}</summary>
+                  <div className="project-advanced-body">
+                    <div className="project-env-row">
+                      <button type="button" className={`project-pill ${envMode === "reuse" ? "is-active" : ""}`} onClick={() => setEnvMode("reuse")}>
+                        {t("复用当前环境（推荐）")}
+                      </button>
+                      <button type="button" className={`project-pill ${envMode === "venv" ? "is-active" : ""}`} onClick={() => setEnvMode("venv")}>
+                        {t("独立 .venv")}
+                      </button>
+                    </div>
+                    <select className="field" aria-label={t("代码来源")} value={codeSource} onChange={(event) => setCodeSource(event.target.value as "draft_or_solution" | "solution" | "draft_only")}>
+                      <option value="draft_or_solution">{t("优先我的草稿（未写用参考解）")}</option>
+                      <option value="solution">{t("全部使用参考解")}</option>
+                      <option value="draft_only">{t("仅导出我的草稿")}</option>
+                    </select>
+                  </div>
+                </details>
               </div>
             </div>
 
@@ -567,14 +578,11 @@ export function ProjectAssemblerModal({
             <ErrorNotice message={error} />
             <div className="modal-actions">
               <button type="button" className="button" onClick={() => void requestPromptBundle("download")} disabled={!selectedIds.length || isBundling}>
-                <Download size={15} />{t("下载 .md 文件")}
+                <Download size={15} />{t("下载 .md")}
               </button>
               <button type="button" className="button button-primary" onClick={() => void requestPromptBundle("copy")} disabled={!selectedIds.length || isBundling}>
                 {copiedBundle ? <ClipboardCheck size={15} /> : <Copy size={15} />}
-                {copiedBundle ? t("已复制给 Web AI") : t("一键复制给 Web AI")}
-              </button>
-              <button type="button" className="button" onClick={() => setStep(2)}>
-                {t("下一步：粘贴 JSON →")}
+                {copiedBundle ? t("已复制给 Web AI") : t("复制给 Web AI 并去第 2 步 →")}
               </button>
             </div>
           </>
@@ -582,6 +590,7 @@ export function ProjectAssemblerModal({
 
         {step === 2 && (
           <>
+            {bundleNotice && <p className="project-notice" role="status">{bundleNotice}</p>}
             <p className="muted project-export-intro">
               {t("直接粘贴 Web AI 返回的完整回复（支持带 ```json 代码块），TorchCode 会自动校验任务引用、文件路径安全与 Python 语法。")}
             </p>
@@ -803,8 +812,9 @@ export function ProjectsLibrary() {
         <div className="projects-list">
           {projects.map((project) => {
             const pct = project.module_count ? Math.round((project.solved_count / project.module_count) * 100) : 0;
-            const hasLocalPython = Boolean(project.local_python?.trim());
+            const hasLocalPython = Boolean(extractPythonExecutable(project.local_python || ""));
             const smokeCmd = hasLocalPython ? ".\\run smoke" : (project.commands?.smoke || "python run.py smoke");
+            const fullCmd = hasLocalPython ? ".\\run full" : (project.commands?.full || "python run.py full");
             const activePath = activeFileByProject[project.id] || "";
             const activeFile = project.files.find((f) => f.path === activePath) || null;
             const clips = project.data_clips || [];
@@ -1007,17 +1017,31 @@ export function ProjectsLibrary() {
                         <pre><code>{activeClip.preview_text || t("(空切片)")}</code></pre>
                       </div>
                     )}
-                    <div className="project-cmd-bar">
-                      <Terminal size={13} aria-hidden="true" />
-                      <code>{smokeCmd}</code>
-                      <button
-                        type="button"
-                        className="text-button project-cmd-copy"
-                        onClick={() => void copyCommand(project.id, smokeCmd)}
-                      >
-                        {copiedCmdId === project.id ? <Check size={12} /> : <Copy size={12} />}
-                        {copiedCmdId === project.id ? t("已复制") : t("复制")}
-                      </button>
+                    <div className="project-cmd-grid">
+                      <div className="project-cmd-bar">
+                        <Terminal size={13} aria-hidden="true" />
+                        <code>{smokeCmd}</code>
+                        <button
+                          type="button"
+                          className="text-button project-cmd-copy"
+                          onClick={() => void copyCommand(`${project.id}:smoke`, smokeCmd)}
+                        >
+                          {copiedCmdId === `${project.id}:smoke` ? <Check size={12} /> : <Copy size={12} />}
+                          {copiedCmdId === `${project.id}:smoke` ? t("已复制") : t("快检")}
+                        </button>
+                      </div>
+                      <div className="project-cmd-bar">
+                        <Terminal size={13} aria-hidden="true" />
+                        <code>{fullCmd}</code>
+                        <button
+                          type="button"
+                          className="text-button project-cmd-copy"
+                          onClick={() => void copyCommand(`${project.id}:full`, fullCmd)}
+                        >
+                          {copiedCmdId === `${project.id}:full` ? <Check size={12} /> : <Copy size={12} />}
+                          {copiedCmdId === `${project.id}:full` ? t("已复制") : t("全量")}
+                        </button>
+                      </div>
                     </div>
                   </div>
                 </div>

@@ -385,6 +385,10 @@ def cmd_experiment(preset: str, device: str, data_path: str) -> int:
         return 0
     cmd = [sys.executable, str(entry), "--preset", preset, "--device", device]
     resolved_data = (data_path or DEFAULT_DATA).strip()
+    if not resolved_data:
+        local_data_dir = ROOT / "data"
+        if local_data_dir.is_dir() and any(p.is_file() and not p.name.startswith(".") for p in local_data_dir.iterdir()):
+            resolved_data = str(local_data_dir)
     if resolved_data:
         cmd.extend(["--data", resolved_data])
     return subprocess.call(cmd)
@@ -743,7 +747,7 @@ def build_web_ai_prompt_bundle(
         data_section = [
             f"## 数据策略：真实本地数据集（共 {len(all_clips)} 个文件，均仅由浏览器本地截取前 <=4 KB 切片）",
             *([f"- 本地数据目录提示：`{request.data_dir.strip()}`"] if request.data_dir.strip() else []),
-            "- `experiment.py` 必须接受可选 `--data <dir_or_file>` 参数：支持指向数据目录（自动匹配下方 train/valid 等多个文件）或单个文件；无 `--data` 时尝试读取 `data/`，再回退迷你合成数据保证 `smoke` 30 秒必通。",
+            "- `experiment.py` 必须接受可选 `--data <dir_or_file>` 参数并自动扫描 `./data/`：只要 `--data` 或 `./data/` 下存在真实文件，**`smoke` 模式取真实文件前几批小切片验证（30 秒内），`full` 模式用 `memmap`/流式读取完整全量数据集训练评测**；仅在无任何本地文件时才回退迷你合成数据。",
         ]
         if all_clips:
             data_section.append("")

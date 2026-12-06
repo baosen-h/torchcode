@@ -23,6 +23,12 @@ export type SubmissionResponse = {
     time_ms: number;
     error_msg: string | null;
     error_traceback: string | null;
+    failure_detail?: {
+      expr?: string;
+      op?: string;
+      actual?: string;
+      expected?: string;
+    } | null;
     stdout: string;
     stderr: string;
   }[];
@@ -118,7 +124,30 @@ export function TestResults({ results, isSubmitting }: { results: SubmissionResp
                 </div>
               )}
 
-              {activeTest.error_msg && (
+              {activeTest.failure_detail ? (
+                <>
+                  {activeTest.failure_detail.expr && (
+                    <div className="lc-block">
+                      <span className="lc-block-label">{t("失败表达式")}</span>
+                      <pre className="lc-block-body">{activeTest.failure_detail.expr}</pre>
+                    </div>
+                  )}
+                  <div className="lc-block">
+                    <span className="lc-block-label">{t("输出")}</span>
+                    <pre className="lc-block-body is-error">{activeTest.failure_detail.actual ?? "None"}</pre>
+                  </div>
+                  <div className="lc-block">
+                    <span className="lc-block-label">{t("预期结果")}</span>
+                    <pre className="lc-block-body is-pass">{activeTest.failure_detail.expected ?? "—"}</pre>
+                  </div>
+                  {activeTest.error_traceback && (
+                    <details className="lc-trace-details lc-trace-standalone">
+                      <summary><ChevronDown size={13} />{t("查看完整 Traceback")}</summary>
+                      <pre className="lc-block-body">{activeTest.error_traceback}</pre>
+                    </details>
+                  )}
+                </>
+              ) : activeTest.error_msg && (
                 <div className="lc-block">
                   <span className="lc-block-label">{t("输出与报错")}</span>
                   <div className="lc-block-body is-error">

@@ -2,9 +2,10 @@
 
 import ReactMarkdown, { defaultUrlTransform } from "react-markdown";
 import { Children, cloneElement, isValidElement, memo, useState, type ReactElement, type ReactNode } from "react";
-import { ChevronDown } from "lucide-react";
+import { Check, ChevronDown, Copy } from "lucide-react";
 import dynamic from "next/dynamic";
 import remarkGfm from "remark-gfm";
+import { formatCodeLanguage, tokenizeCode } from "@/lib/code-highlight";
 import { rehypeSectionCards } from "@/lib/markdown-section-cards";
 import { AnimatedSvgDiagram } from "./animated-svg-diagram";
 
@@ -98,11 +99,47 @@ function stripHintLabelFromNodes(nodes: ReactNode): ReactNode {
   return walk(nodes);
 }
 
+function CodeBlockView({ code, language }: { code: string; language: string }) {
+  const [copied, setCopied] = useState(false);
+  const tokens = tokenizeCode(code);
+  async function copyCode() {
+    try {
+      await navigator.clipboard.writeText(code);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1800);
+    } catch {
+      /* clipboard optional */
+    }
+  }
+  return (
+    <div className="md-code-block">
+      <div className="md-code-head">
+        <span>{language || "Code"}</span>
+        <button type="button" className="md-code-copy" aria-label="Copy code" onClick={() => void copyCode()}>
+          {copied ? <Check size={13} /> : <Copy size={13} />}
+        </button>
+      </div>
+      <pre>
+        <code>
+          {tokens.map((tok, i) =>
+            tok.type === "plain" ? (
+              tok.text
+            ) : (
+              <span key={i} className={`tok-${tok.type}`}>{tok.text}</span>
+            ),
+          )}
+        </code>
+      </pre>
+    </div>
+  );
+}
+
 function MarkdownPre({ children }: { children?: ReactNode }) {
   const child = Children.toArray(children)[0];
   if (isValidElement<{ className?: string; children?: ReactNode }>(child)) {
     const className = child.props.className || "";
-    const code = nodeText(child.props.children).trim();
+    const rawCode = nodeText(child.props.children);
+    const code = rawCode.trim();
     if (
       className.includes("language-viz")
       || className.includes("language-canvas-viz")
@@ -116,6 +153,7 @@ function MarkdownPre({ children }: { children?: ReactNode }) {
     ) {
       return <AnimatedSvgDiagram source={code} />;
     }
+    return <CodeBlockView code={rawCode.replace(/\n$/, "")} language={formatCodeLanguage(className)} />;
   }
   return <pre>{children}</pre>;
 }
