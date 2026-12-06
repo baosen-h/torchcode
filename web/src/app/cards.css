@@ -1372,6 +1372,68 @@
   gap: 10px;
 }
 
+.dossier-skills-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.dossier-skill-card {
+  padding: 12px 13px;
+  border-radius: 12px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.dossier-skill-card.is-special {
+  border-color: rgba(245, 196, 81, 0.42);
+  background: linear-gradient(155deg, rgba(245, 196, 81, 0.08), var(--surface-2) 70%);
+}
+
+.dossier-skill-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.skill-tag-pill {
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  background: rgba(96, 165, 250, 0.14);
+  color: #93c5fd;
+  border: 1px solid rgba(96, 165, 250, 0.35);
+}
+
+.skill-tag-pill.special {
+  background: rgba(245, 196, 81, 0.16);
+  color: #f5c451;
+  border-color: rgba(245, 196, 81, 0.45);
+}
+
+.skill-cost-pill {
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: #fde68a;
+}
+
+.dossier-skill-card strong {
+  font-size: 0.92rem;
+  color: var(--text);
+}
+
+.dossier-skill-card p {
+  margin: 0;
+  font-size: 0.79rem;
+  line-height: 1.5;
+  color: var(--muted);
+}
+
 .dossier-starup-head {
   display: flex;
   align-items: center;

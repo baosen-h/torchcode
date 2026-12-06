@@ -15,7 +15,10 @@ from api.cards import (
     CardsStore,
     HARD_PITY,
     LIMITED_TICKET_INTERVAL_SECONDS,
+    MAX_HIGH_RARITY_SUM,
+    PACK_DEFS,
     SHELF_INTERVAL_SECONDS,
+    compute_pack_probabilities,
     seed_human_from_problem,
 )
 from api.cards_seed import _WISHES
@@ -73,16 +76,68 @@ class CardsEngineTests(unittest.TestCase):
         self.assertTrue(s1["market"]["base_gift"]["ready"])
         self.assertFalse(s1["market"]["ticket_gift"]["ready"])
 
-        # Solving a problem randomly speeds up timers by >= 1 hour (1h–3h)
+        # Solving a problem randomly speeds up timers by >= 1 hour (1h–3h),
+        # but re-solving the SAME problem on the same day does NOT speed up again until next day!
         boost = self.store.accelerate_timers_on_solve("demo-task", now=t1, rng=random.Random(99))
+        self.assertTrue(boost["applied"])
         self.assertGreaterEqual(boost["seconds"], 3600)
         s2 = self.store.get_state(now=t1)
         self.assertLess(
             s2["market"]["ticket_gift"]["cooldown_seconds"],
             s1["market"]["ticket_gift"]["cooldown_seconds"],
         )
+
+        # Same problem solved again same day -> blocked
+        boost_same_day = self.store.accelerate_timers_on_solve("demo-task", now=t1 + 60, rng=random.Random(100))
+        self.assertFalse(boost_same_day["applied"])
+        self.assertEqual(boost_same_day["seconds"], 0)
+
+        # Next day -> AC speedup allowed again!
+        boost_next_day = self.store.accelerate_timers_on_solve("demo-task", now=t1 + 86400, rng=random.Random(101))
+        self.assertTrue(boost_next_day["applied"])
+        self.assertGreaterEqual(boost_next_day["seconds"], 3600)
+
         self.assertEqual(BASE_GIFT_INTERVAL_SECONDS, 3600)
         self.assertEqual(LIMITED_TICKET_INTERVAL_SECONDS, 8 * 3600)
+
+    def test_ssr_plus_ur_probability_strictly_capped_at_half_percent_and_lore_import(self):
+        # Strict invariant: P(SSR) + P(UR) <= 0.5% across EVERY pack and EVERY collector level!
+        for pack_key, spec in PACK_DEFS.items():
+            for lv in (1, 10, 50, 100):
+                probs = compute_pack_probabilities(spec["weights"], lv)
+                self.assertAlmostEqual(sum(probs), 1.0, places=6)
+                self.assertLessEqual(
+                    probs[3] + probs[4],
+                    MAX_HIGH_RARITY_SUM + 1e-12,
+                    f"{pack_key} at Lv.{lv} exceeded 0.5% cap: {probs[3] + probs[4]}",
+                )
+
+        # All limited heroes carry bespoke Normal & Special skills
+        state = self.store.get_state()
+        featured = state["banners"]["limited"]["featured"]
+        self.assertIn("skills", featured)
+        self.assertTrue(featured["skills"]["normal"]["name"])
+        self.assertTrue(featured["skills"]["special"]["name"])
+        self.assertNotIn("rank_title", state["profile"])
+
+        # WebAI JSON lore & skill override import updates catalog cleanly
+        res = self.store.import_persona_lore_overrides({
+            "characters": [
+                {
+                    "id": featured["id"],
+                    "quote": "自定义真实历史名言测试",
+                    "wishes": [{"zh": "自定义第一阶段愿望", "en": "Custom stage 1 wish"}],
+                    "skills": {
+                        "normal": {"name": "自定义普攻", "desc": "测试普攻效果", "cost": 1, "kind": "attack"},
+                        "special": {"name": "自定义大招", "desc": "测试大招效果", "cost": 2, "kind": "burst"},
+                    },
+                }
+            ]
+        })
+        self.assertEqual(res["updated"], 1)
+        updated_featured = res["state"]["banners"]["limited"]["featured"]
+        self.assertEqual(updated_featured["lore"]["quote"], "自定义真实历史名言测试")
+        self.assertEqual(updated_featured["skills"]["special"]["name"], "自定义大招")
 
     def test_distinct_persona_words_archive_roundtrip_and_problem_pool_growth(self):
         # Historical UR/SSR figures must have distinct archetype/bespoke wishes (not generic N/R wishes)

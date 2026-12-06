@@ -196,6 +196,20 @@
   ],
   "changes": [
     {
+      "id": "cards-05pct-cap-nextday-ac-skills-and-lore-import",
+      "date": "2026-12-07",
+      "title": {
+        "zh-CN": "严控 SSR+UR≤0.5% 爆率上限、已做题次日 AC 加速规则、角色双技能体系、WebAI 台词/技能 JSON 导入与每日见闻自动润色",
+        "en": "Strict <=0.5% SSR+UR Ceiling, Next-Day Solved-Problem AC Speedup Rule, Character-Named Normal & Special Skills, WebAI Lore JSON Importer & Daily Brief Card Enrichment"
+      },
+      "summary": {
+        "zh-CN": "围绕稀有度稀缺感、防刷题机制与角色深度完成 6 项核心升级：1) 在 `api/cards.py` 中通过 `compute_pack_probabilities` 数学硬性封顶所有常驻卡包与限定非保底抽的 `P(SSR) + P(UR) <= 0.5%`（在任意等级下绝不突破 0.5%）；2) 优化解题加速规则：已通过的题目当日重复 AC 不再触发加速，仅首次 AC 或次日（UTC+8 跨日）复刷 AC 时才触发 ≥1 小时随机加速；3) 精简等级界面，移除中二头衔晋升文案，保留清晰数值加成与每 5 级里程碑说明；4) 为全部 12 位限定 UR 及多位标志性历史 UR 写入真实历史名言与基于其真实背景命名的「普通技能 + 专属技能」，并在角色档案弹窗中直接展示；5) 新增 `/api/cards/catalog/import-lore` 接口、存档弹窗「导入台词/技能 JSON」按钮与 `api/seeds/persona_lore_overrides.json` 自动加载机制，配合导出的 `format.md` 与分批名单支持 WebAI 批量润色；6) 在 `api/daily.py` 每日见闻发布流程末尾接入 `enrich_pending_cards_with_daily_model`，每天自动为新题/每日见闻催生的新角色润色专属台词与技能。",
+        "en": "Deliver six precision upgrades to Humanity Cards: 1) enforce a strict mathematical `P(SSR) + P(UR) <= 0.5%` ceiling across every standard pack at every collector level (plus non-pity banner draws) via `compute_pack_probabilities`; 2) gate problem-AC cooldown speedup so a problem already solved today never grants repeat speedup until re-solved on a subsequent UTC+8 day; 3) remove decorative collector rank titles from profile state and Level UI; 4) add authentic real-world quotes and character-named Normal + Special combat skills for all 12 Limited UR heroes and flagship historical legends, displayed in the Character Dossier; 5) add `/api/cards/catalog/import-lore` + browser JSON upload UI + auto-loaded `persona_lore_overrides.json` for bulk WebAI enrichment; 6) hook `enrich_pending_cards_with_daily_model` into Daily Brief publication so newly created cards automatically receive bespoke lore and skills each day."
+      },
+      "problemKey": "torchcode-build.strict-half-percent-cap-and-nextday-ac-gate",
+      "problemId": "custom_e819ececc5c85099aac3426a2c62b122"
+    },
+    {
       "id": "cards-distinct-words-1card-ac-speedup-archive-and-scroll",
       "date": "2026-12-07",
       "title": {

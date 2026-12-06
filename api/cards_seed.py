@@ -493,6 +493,57 @@ INAUGURAL_LIMITED_HEROES: list[dict[str, Any]] = [
     },
 ]
 
+LIMITED_HERO_SKILLS: dict[str, dict[str, Any]] = {
+    "lim_newton": {
+        "normal": {"name": "三棱镜色散", "name_en": "Prism Dispersion", "cost": 1, "kind": "attack", "desc": "将白光折射为七色束，造成智力倍率伤害并暴露敌人弱点。", "desc_en": "Split white light into a focused prism strike that exposes enemy defenses."},
+        "special": {"name": "万有引力定律", "name_en": "Law of Universal Gravitation", "cost": 2, "kind": "burst", "desc": "以星体质量引动重压，造成巨额全体伤害并使敌人下回合攻击力下降。", "desc_en": "Crush all foes under planetary gravity, dealing heavy damage and weakening their next intent."},
+    },
+    "lim_curie": {
+        "normal": {"name": "沥青铀萃取", "name_en": "Pitchblende Extraction", "cost": 1, "kind": "utility", "desc": "提纯微光样本，获得护盾并为下一张技能附带灼烧穿透。", "desc_en": "Refine ore into armor and imbue the next skill with piercing radiance."},
+        "special": {"name": "幽蓝镭光辐射", "name_en": "Luminous Radium Radiance", "cost": 2, "kind": "burst", "desc": "释放持续衰变的蓝光领域，每回合叠加穿透伤害并净化自身减益。", "desc_en": "Unleash persistent radium decay across all enemies while cleansing debuffs."},
+    },
+    "lim_turing": {
+        "normal": {"name": "纸带推演", "name_en": "Tape Deduction", "cost": 1, "kind": "utility", "desc": "向前推演一步状态机，抽 1 张牌并造成精准逻辑打击。", "desc_en": "Advance the tape state to draw 1 card and deal crisp logic damage."},
+        "special": {"name": "图灵完备破译", "name_en": "Enigma Decryption", "cost": 2, "kind": "control", "desc": "彻底破译敌人本回合行动密码，令其护甲归零并返还 1 点能量。", "desc_en": "Crack enemy cipher intents, shattering their Block and refunding 1 Energy."},
+    },
+    "lim_davinci": {
+        "normal": {"name": "黄金透视素描", "name_en": "Golden Perspective Sketch", "cost": 1, "kind": "attack", "desc": "以精准解剖构图直击要害，同时获得等量护盾。", "desc_en": "Strike an anatomical weak point while gaining matching Block."},
+        "special": {"name": "维特鲁威全才重构", "name_en": "Vitruvian Polymathy", "cost": 2, "kind": "buff", "desc": "复刻本回合上一张打出的任意角色技能，并使其威力提升 40%。", "desc_en": "Echo the last skill played this turn at 140% potency."},
+    },
+    "lim_einstein": {
+        "normal": {"name": "光电效应脉冲", "name_en": "Photoelectric Pulse", "cost": 1, "kind": "attack", "desc": "发射高能光子束，若敌人拥有护甲则触发双倍破盾。", "desc_en": "Fire a high-frequency photon beam dealing double damage against Block."},
+        "special": {"name": "广义相对论坍缩", "name_en": "Spacetime Curvature", "cost": 3, "kind": "burst", "desc": "扭曲局部时空流速，造成高额伤害并额外获得 1 次行动缓冲。", "desc_en": "Bend local spacetime for massive damage and delay enemy retaliation."},
+    },
+    "lim_libai": {
+        "normal": {"name": "青莲剑歌", "name_en": "Azure Lotus Swordplay", "cost": 1, "kind": "attack", "desc": "飘逸连斩两段，每次暴击额外回复 1 点灵感值。", "desc_en": "Two swift poetic strikes that generate Momentum on critical hits."},
+        "special": {"name": "将进酒·银河落九天", "name_en": "Cascade from Nine Heavens", "cost": 2, "kind": "burst", "desc": "倾泻满腔诗酒豪气，消耗所有灵感值化作倾盆星河多段重击。", "desc_en": "Expend all Momentum to unleash a multi-hit celestial waterfall barrage."},
+    },
+    "lim_mozart": {
+        "normal": {"name": "轻快回旋曲", "name_en": "Allegro Rondo", "cost": 1, "kind": "utility", "desc": "奏响灵动节拍，为全队回复少量生命并降低下一张手牌耗能。", "desc_en": "Heal the squad slightly and reduce the cost of the next card played."},
+        "special": {"name": "安魂曲·星空复调", "name_en": "Starlight Polyphony", "cost": 2, "kind": "buff", "desc": "展开三重复调共鸣，本回合内每次出牌追加一道共鸣音波伤害。", "desc_en": "Weave three harmonic voices that trigger bonus resonant damage on every card played this turn."},
+    },
+    "lim_hypatia": {
+        "normal": {"name": "圆锥曲线推演", "name_en": "Conic Section Proof", "cost": 1, "kind": "attack", "desc": "沿椭圆轨道锁定目标，造成无视闪避的精准伤害。", "desc_en": "Trace a conic trajectory for unerring damage that ignores evasion."},
+        "special": {"name": "亚历山大星盘裁决", "name_en": "Astrolabe Alignment", "cost": 2, "kind": "buff", "desc": "校准南天星位，预视牌库顶 3 张牌并赋予全队高额护盾。", "desc_en": "Scry 3 cards from the draw pile and grant strong squad-wide Block."},
+    },
+    "lim_feynman": {
+        "normal": {"name": "费曼图跃迁", "name_en": "Feynman Diagram Hop", "cost": 1, "kind": "attack", "desc": "随机分裂出 2–3 条虚拟粒子路径攻击敌人，并附带愉悦增伤。", "desc_en": "Split into 2–3 virtual particle paths striking randomly with bonus energy."},
+        "special": {"name": "量子路径积分", "name_en": "Sum Over Histories", "cost": 2, "kind": "burst", "desc": "叠加本场已打出过的所有技能回响，按种类数引爆指数级爆发。", "desc_en": "Sum over every unique skill played this combat for escalating burst damage."},
+    },
+    "lim_shannon": {
+        "normal": {"name": "布尔门压缩", "name_en": "Boolean Compression", "cost": 1, "kind": "utility", "desc": "压缩冗余手牌，丢弃 1 张牌并抽 2 张牌，同时获得护盾。", "desc_en": "Discard 1 card to draw 2 and gain compact digital Block."},
+        "special": {"name": "香农极限编码", "name_en": "Shannon Limit Coding", "cost": 2, "kind": "buff", "desc": "消除所有信道噪声，本回合手牌耗能上限锁为 1 且免疫干扰。", "desc_en": "Eliminate noise: cap card costs at 1 Energy this turn and block status curses."},
+    },
+    "lim_lovelace": {
+        "normal": {"name": "伯努利算表", "name_en": "Bernoulli Table", "cost": 1, "kind": "utility", "desc": "编织有序运算步骤，为下回合预设 1 点额外能量与抽牌。", "desc_en": "Weave an algorithmic loop granting +1 Energy and +1 Draw next turn."},
+        "special": {"name": "分析机通用乐章", "name_en": "Analytical Engine Symphony", "cost": 2, "kind": "burst", "desc": "将符号与旋律合一，把当前手牌数量转化为等倍星辉连击。", "desc_en": "Unite symbols and music, firing rapid strikes scaling with current hand size."},
+    },
+    "lim_galileo": {
+        "normal": {"name": "斜面落体校准", "name_en": "Inclined Plane Strike", "cost": 1, "kind": "attack", "desc": "连续使用威力按平方递增，精准打击前排目标。", "desc_en": "Deals accelerating damage that scales quadratically with consecutive plays."},
+        "special": {"name": "星际信使·四卫齐辉", "name_en": "Sidereus Nuncius", "cost": 2, "kind": "burst", "desc": "召唤木星四颗伽利略卫星环绕齐射，造成 4 段星光伤害并破防。", "desc_en": "Call Jupiter's four moons for 4 starlight hits that apply Vulnerable."},
+    },
+}
+
 LIMITED_QIDS = {item["qid"] for item in INAUGURAL_LIMITED_HEROES if item.get("qid")}
 
 # Procedural generator pools for infinite ordinary humans (N / R / SR)
@@ -762,7 +813,204 @@ _BESPOKE_HISTORICAL_TEXT: dict[str, tuple[list[tuple[str, str]], str, str]] = {
         "在失聪困境中创作出《第九交响曲》等不朽杰作，架起古典与浪漫主义音乐的桥梁。",
         "Composed immortal symphonies even after losing his hearing, bridging Classical form and Romantic fire.",
     ),
+    "荷马": (
+        [
+            ("歌唱吧，女神，歌唱阿喀琉斯的愤怒与特洛伊城外十年的风沙", "Sing, O Muse, of the wrath of Achilles and ten years of Trojan dust"),
+            ("愿奥德修斯历经沧海漂泊，终能认出故乡伊萨卡升起的炊烟", "May Odysseus outlast the wine-dark sea and glimpse Ithaca's hearth smoke"),
+            ("英雄终将化作尘土，唯有吟游诗篇能让他们的名字长存人间", "Heroes return to dust; only song keeps their names alive among mortals"),
+        ],
+        "古希腊盲诗人，相传创作史诗《伊利亚特》与《奥德赛》，奠定西方叙事文学的源头。",
+        "Ancient Greek epic poet credited with the Iliad and the Odyssey, fountainhead of Western literature.",
+    ),
+    "老子": (
+        [
+            ("道可道，非常道；宁愿骑青牛出函谷关，留五千言与后人自悟", "The Tao that can be spoken is not the eternal Tao—leave five thousand words and ride west"),
+            ("上善若水，水善利万物而不争，处众人之所恶，故几于道", "The highest good is like water, nourishing all things without striving"),
+            ("知人者智，自知者明；胜人者有力，自胜者强", "Knowing others is intelligence; knowing yourself is true wisdom"),
+        ],
+        "道家学派创始人，著《道德经》五千言，以“无为而治”“道法自然”深刻影响中华哲学。",
+        "Founder of Taoism and author of the Tao Te Ching, teaching effortless harmony with nature.",
+    ),
+    "孙武": (
+        [
+            ("知彼知己，百战不殆；真正的高手胜于庙算，而非血战沙场", "Know the enemy and know yourself, and in a hundred battles you will never be in peril"),
+            ("不战而屈人之兵，善之善者也", "To subdue the enemy without fighting is the acme of skill"),
+            ("兵无常势，水无常形，能因敌变化而取胜者，谓之神", "Military tactics are like water—adapt to the enemy's shape to win"),
+        ],
+        "春秋时期齐国军事家，著《孙子兵法》十三篇，被尊为“兵圣”。",
+        "Spring and Autumn strategist and author of The Art of War, revered across millennia.",
+    ),
+    "阿基米德": (
+        [
+            ("给我一个支点，我就能撬动整个地球", "Give me a place to stand, and I shall move the Earth"),
+            ("尤里卡！从浴盆溢出的那一刻水花里，浮力的秘密终于水落石出", "Eureka! In the water spilling from the bath, buoyancy reveals its exact measure"),
+            ("别踩坏我的圆——哪怕城池已破，几何的真理依然纹丝不动", "Do not disturb my circles—even as walls fall, geometry endures"),
+        ],
+        "古希腊叙拉古数学家与物理学家，发现杠杆原理、浮力定律并首创穷竭法逼近圆周率。",
+        "Mathematician and engineer of Syracuse who discovered buoyancy, lever mechanics, and early calculus.",
+    ),
+    "苏格拉底": (
+        [
+            ("未经省察的人生不值得过", "The unexamined life is not worth living"),
+            ("我唯一知道的事，就是我一无所知", "The only true wisdom is knowing you know nothing"),
+            ("在雅典街市一遍遍追问正义与美德，愿做一只叫醒沉睡城邦的牛虻", "Walk Athens questioning virtue and justice—a gadfly waking a drowsy city"),
+        ],
+        "古希腊哲学奠基者之一，以“精神助产术”对话法启发柏拉图与西方理性思辨传统。",
+        "Classical Greek philosopher whose probing Socratic dialogue founded Western ethical inquiry.",
+    ),
+    "司马迁": (
+        [
+            ("究天人之际，通古今之变，成一家之言", "Explore the boundary of heaven and humanity, trace change across ages, and forge a voice of one's own"),
+            ("人固有一死，或重于泰山，或轻于鸿毛", "Every person must die once—some deaths weigh heavier than Mount Tai, others lighter than a feather"),
+            ("忍辱负重把《史记》一百三十篇写完，藏之名山，传之其人", "Endure disgrace to finish all 130 chapters of the Shiji for generations unborn"),
+        ],
+        "西汉史学家，忍辱完成中国第一部纪传体通史《史记》，被誉为“史家之绝唱”。",
+        "Han dynasty Grand Historian who endured disgrace to complete the 130-chapter Records of the Grand Historian.",
+    ),
+    "尤利乌斯·凯撒": (
+        [
+            ("我来，我见，我征服", "Veni, vidi, vici — I came, I saw, I conquered"),
+            ("骰子已经掷下，跨过卢比孔河之后便再无回头之路", "The die is cast; once we cross the Rubicon there is no turning back"),
+            ("与其在罗马做第二，宁愿在阿尔卑斯山村做第一", "Better to be first in an Alpine village than second in Rome"),
+        ],
+        "罗马共和国末期统帅、政治家与作家，著《高卢战记》，其改革深刻重塑地中海世界与儒略历。",
+        "Roman general, statesman, and author of the Gallic Wars whose calendar and reign reshaped Europe.",
+    ),
+    "查尔斯·达尔文": (
+        [
+            ("加拉帕戈斯群岛上每一只雀鸟的喙，都在悄悄讲述亿万年自然选择的史诗", "Every finch beak across the Galápagos whispers the epic of natural selection"),
+            ("存活下来的既非最强壮也非最聪明，而是最能适应变化的物种", "It is not the strongest nor the most intelligent that survives, but the one most responsive to change"),
+            ("从最初如此简单的开端，演化出无穷无尽最美丽奇妙的生命形态", "From so simple a beginning endless forms most beautiful and wonderful have been evolved"),
+        ],
+        "英国博物学家，乘贝格尔号环球考察后发表《物种起源》，奠基现代演化生物学。",
+        "English naturalist whose voyage aboard HMS Beagle culminated in On the Origin of Species.",
+    ),
+    "尼古拉·特斯拉": (
+        [
+            ("如果你想揭开宇宙的秘密，就从能量、频率与振动的角度去思考", "If you want to find the secrets of the universe, think in terms of energy, frequency, and vibration"),
+            ("现在属于他们，但我毕生为之工作的未来属于我", "The present is theirs; the future, for which I really worked, is mine"),
+            ("让交流电像河流一样穿过山谷，点亮地球上每一扇深夜的窗", "Send alternating current across valleys like a river to light every midnight window"),
+        ],
+        "交流电系统与感应电动机发明先驱，其高压共振与电磁构想点亮了现代电力文明。",
+        "Inventor of the polyphase AC power system and induction motor whose coils electrified the modern world.",
+    ),
+    "文森特·梵高": (
+        [
+            ("我看向夜晚的星空，常常觉得黑夜比白昼还要色彩斑斓", "I often think that the night is more alive and more richly colored than the day"),
+            ("我梦见了我的画，然后我画下了我的梦", "I dream my painting and I paint my dream"),
+            ("即使无人买下我的画布，也要用最滚烫的铬黄把向日葵与麦田燃到尽头", "Even if no one buys a canvas, burn chrome yellow into sunflowers and wheatfields"),
+        ],
+        "荷兰后印象派画家，在阿尔勒与圣雷米以炽烈旋转的笔触创作《星月夜》与《向日葵》。",
+        "Dutch Post-Impressionist whose swirling brushwork created The Starry Night and Sunflowers.",
+    ),
 }
+
+_BESPOKE_SKILLS: dict[str, dict[str, Any]] = {
+    "嬴政": {
+        "normal": {"name": "秦弩齐射", "name_en": "Qin Crossbow Volley", "cost": 1, "kind": "attack", "desc": "令大秦锐士三段齐射，造成穿甲伤害。", "desc_en": "Unleash a disciplined Qin crossbow volley that pierces Block."},
+        "special": {"name": "车同轨·书同文", "name_en": "Unify the Six Realms", "cost": 2, "kind": "burst", "desc": "统一全场节奏，造成高额群体伤害并将所有手牌升级为强化态一回合。", "desc_en": "Deal heavy AoE damage and empower all cards in hand for the turn."},
+    },
+    "孔子": {
+        "normal": {"name": "温故知新", "name_en": "Review & Illuminate", "cost": 1, "kind": "utility", "desc": "从弃牌堆召回 1 张技能牌并获得护盾。", "desc_en": "Retrieve 1 skill from the discard pile and gain steady Block."},
+        "special": {"name": "仁者无敌", "name_en": "Way of Benevolence", "cost": 2, "kind": "buff", "desc": "净化全队负面状态，回复生命并赋予高额护盾。", "desc_en": "Cleanse all debuffs, heal the party, and grant substantial Block."},
+    },
+    "孙武": {
+        "normal": {"name": "虚实奇正", "name_en": "Feint & Strike", "cost": 1, "kind": "attack", "desc": "若敌人意图攻击则先手破防，否则造成双倍突袭伤害。", "desc_en": "Weaken attacking foes or deal double ambush damage to defending ones."},
+        "special": {"name": "不战屈兵", "name_en": "Win Without Fighting", "cost": 2, "kind": "control", "desc": "瓦解敌方全部增益与护甲，并使其下回合伤害减半。", "desc_en": "Strip all enemy buffs and Block while halving their next attack."},
+    },
+    "阿基米德": {
+        "normal": {"name": "浮力折射", "name_en": "Buoyant Counter", "cost": 1, "kind": "utility", "desc": "获得护盾，并将所受过量攻击反弹给敌人。", "desc_en": "Gain Block and reflect absorbed impact back at the attacker."},
+        "special": {"name": "撬动地球之杠杆", "name_en": "Lever of Syracuse", "cost": 2, "kind": "burst", "desc": "将当前自身护盾值翻倍转化为毁灭性单体一击。", "desc_en": "Leverage your current Block into a devastating single-target strike."},
+    },
+    "利昂内尔·梅西": {
+        "normal": {"name": "沉肩假动作", "name_en": "Body Feint", "cost": 1, "kind": "attack", "desc": "灵巧突破造成精准伤害，并抽 1 张牌。", "desc_en": "Dribble past enemy guard for crisp damage and draw 1 card."},
+        "special": {"name": "潘帕斯绝杀弧线", "name_en": "Curving World-Cup Strike", "cost": 2, "kind": "burst", "desc": "无视全部护甲直挂死角，对低血量目标触发额外斩杀。", "desc_en": "Ignore Block completely with bonus execute damage against weakened foes."},
+    },
+    "尼古拉·特斯拉": {
+        "normal": {"name": "交流电弧", "name_en": "AC Arc Bolt", "cost": 1, "kind": "attack", "desc": "在所有敌人间弹跳传递高压电流。", "desc_en": "Chain high-voltage alternating arcs across every enemy."},
+        "special": {"name": "特斯拉线圈共振", "name_en": "Resonant Coil Storm", "cost": 2, "kind": "burst", "desc": "引发全场谐振雷暴，每点剩余能量追加一段闪电重击。", "desc_en": "Unleash a resonant lightning storm scaling with remaining Energy."},
+    },
+    "路德维希·范·贝多芬": {
+        "normal": {"name": "命运叩门", "name_en": "Fate Knocks", "cost": 1, "kind": "attack", "desc": "连续四下短促重击（短-短-短-长），尾击附带易伤。", "desc_en": "Strike four times (da-da-da-DUM), applying Vulnerable on the final blow."},
+        "special": {"name": "欢乐颂·第九终章", "name_en": "Ode to Joy Finale", "cost": 3, "kind": "burst", "desc": "气势恢宏的全场终章齐鸣，同时回复全队士气与护盾。", "desc_en": "Monumental AoE symphony dealing massive damage while shielding the squad."},
+    },
+    "文森特·梵高": {
+        "normal": {"name": "向日葵笔触", "name_en": "Sunflowers Brushstroke", "cost": 1, "kind": "attack", "desc": "以炽烈铬黄灼烧敌人，附加 2 层燃烧。", "desc_en": "Sear the target with radiant chrome yellow, applying 2 Burn."},
+        "special": {"name": "星月夜旋涡", "name_en": "Starry Night Vortex", "cost": 2, "kind": "burst", "desc": "卷起蓝色夜空旋涡，引爆全场燃烧并转化为璀璨星光伤害。", "desc_en": "Detonate all Burn stacks across enemies in a swirling starry tempest."},
+    },
+}
+
+_ARCHETYPE_DEFAULT_SKILLS: dict[str, dict[str, Any]] = {
+    "ruler": {
+        "normal": {"name": "号令策击", "name_en": "Imperial Decree", "cost": 1, "kind": "attack", "desc": "以统御之势发动精准打击并小幅提升己方攻击。", "desc_en": "Commanding strike that slightly boosts squad attack."},
+        "special": {"name": "经纬天下", "name_en": "Grand Governance", "cost": 2, "kind": "burst", "desc": "调度全局阵势，造成群体伤害并赋予全队护盾。", "desc_en": "Deal AoE damage while fortifying the whole squad with Block."},
+    },
+    "science": {
+        "normal": {"name": "精密实证", "name_en": "Empirical Probe", "cost": 1, "kind": "attack", "desc": "剖析敌人结构弱点，造成智力伤害并施加易伤。", "desc_en": "Analyze enemy structure to deal damage and apply Vulnerable."},
+        "special": {"name": "第一性原理爆发", "name_en": "First-Principles Breakthrough", "cost": 2, "kind": "burst", "desc": "直击自然规律核心，无视护甲造成高额洞察伤害。", "desc_en": "Pierce enemy defenses for heavy truth-driven damage."},
+    },
+    "math_cs": {
+        "normal": {"name": "逻辑归约", "name_en": "Formal Reduction", "cost": 1, "kind": "utility", "desc": "简化局面，抽 1 张牌并造成精准伤害。", "desc_en": "Simplify the board: draw 1 card and deal crisp damage."},
+        "special": {"name": "完备证明终结", "name_en": "Q.E.D. Finale", "cost": 2, "kind": "burst", "desc": "按本回合已出牌数倍增伤害，完成优雅收官。", "desc_en": "Deal scaling burst damage multiplied by cards played this turn."},
+    },
+    "literature": {
+        "normal": {"name": "笔锋如刃", "name_en": "Incisive Verse", "cost": 1, "kind": "attack", "desc": "以锋利词句刺穿虚饰，削弱敌方攻击。", "desc_en": "Cut through illusions, dealing damage and applying Weak."},
+        "special": {"name": "传世绝唱", "name_en": "Immortal Chapter", "cost": 2, "kind": "burst", "desc": "唤起跨越世纪的共鸣，造成高额精神冲击并抽 2 张牌。", "desc_en": "Unleash timeless resonance for heavy damage and draw 2 cards."},
+    },
+    "music": {
+        "normal": {"name": "即兴乐句", "name_en": "Improvised Phrase", "cost": 1, "kind": "utility", "desc": "奏出明快节拍，回复少量生命并获得护盾。", "desc_en": "Play an uplifting motif to restore HP and gain Block."},
+        "special": {"name": "华彩终乐章", "name_en": "Cadenza Finale", "cost": 2, "kind": "buff", "desc": "点燃全场和声，使本回合后续技能额外触发一次共鸣。", "desc_en": "Ignite harmonic crescendo so subsequent skills echo bonus damage."},
+    },
+    "art": {
+        "normal": {"name": "明暗塑形", "name_en": "Chiaroscuro Stroke", "cost": 1, "kind": "attack", "desc": "在光影交界处出击，造成伤害并获护盾。", "desc_en": "Strike from shadow into light, dealing damage and gaining Block."},
+        "special": {"name": "不朽杰作", "name_en": "Masterpiece Unveiled", "cost": 2, "kind": "burst", "desc": "展开惊艳构图震撼全场，对所有敌人造成高额伤害。", "desc_en": "Unveil a breathtaking vision dealing strong AoE damage."},
+    },
+    "philosophy": {
+        "normal": {"name": "诘问思辨", "name_en": "Dialectical Inquiry", "cost": 1, "kind": "control", "desc": "拆解敌方逻辑，降低其下回合攻击力并抽 1 张牌。", "desc_en": "Question enemy assumptions, weakening them and drawing 1 card."},
+        "special": {"name": "理性明灯", "name_en": "Lantern of Reason", "cost": 2, "kind": "buff", "desc": "净化异常状态，回复 1 点能量并赋予稳固护盾。", "desc_en": "Cleanse debuffs, restore 1 Energy, and raise steady Block."},
+    },
+    "sport": {
+        "normal": {"name": "极限冲刺", "name_en": "Full-Throttle Sprint", "cost": 1, "kind": "attack", "desc": "高速连续突进两段打击。", "desc_en": "High-speed double strike against the front target."},
+        "special": {"name": "巅峰破纪录", "name_en": "Record Breaker", "cost": 2, "kind": "burst", "desc": "爆发全部体能，造成高暴击率的致命一击。", "desc_en": "Push past physical limits for a high-crit finishing blow."},
+    },
+    "explorer": {
+        "normal": {"name": "航线侦察", "name_en": "Horizon Scout", "cost": 1, "kind": "utility", "desc": "检视牌库顶 2 张牌并造成敏捷打击。", "desc_en": "Scry 2 cards and deliver a swift strike."},
+        "special": {"name": "未知新大陆", "name_en": "Uncharted Horizon", "cost": 2, "kind": "burst", "desc": "全速破浪突进，造成群体伤害并抽 2 张牌。", "desc_en": "Charge into uncharted seas for AoE damage and 2 card draws."},
+    },
+    "medicine": {
+        "normal": {"name": "精准施治", "name_en": "Targeted Remedy", "cost": 1, "kind": "utility", "desc": "为全队回复生命并移除 1 层负面效果。", "desc_en": "Heal the squad and cleanse 1 debuff."},
+        "special": {"name": "悬壶济世", "name_en": "Lifesaving Cure", "cost": 2, "kind": "buff", "desc": "大幅恢复生命值并赋予持续再生护佑。", "desc_en": "Restore substantial HP and grant ongoing regeneration."},
+    },
+    "cinema": {
+        "normal": {"name": "特写定格", "name_en": "Close-Up Frame", "cost": 1, "kind": "control", "desc": "定格关键瞬间，施加易伤并造成伤害。", "desc_en": "Freeze the decisive moment, dealing damage and Vulnerable."},
+        "special": {"name": "银幕高潮", "name_en": "Silver Screen Climax", "cost": 2, "kind": "burst", "desc": "以张力拉满的终场戏码造成华丽连段伤害。", "desc_en": "Deliver a dramatic multi-hit climax across the stage."},
+    },
+    "military": {
+        "normal": {"name": "锋矢突击", "name_en": "Vanguard Thrust", "cost": 1, "kind": "attack", "desc": "率阵强攻，对目标造成稳健穿甲打击。", "desc_en": "Lead a disciplined vanguard thrust piercing enemy guard."},
+        "special": {"name": "决胜千里", "name_en": "Decisive Campaign", "cost": 2, "kind": "burst", "desc": "全军合围重击敌阵，并大幅强化己方防御。", "desc_en": "Encircle all foes for heavy damage and strong defensive Block."},
+    },
+    "history_econ": {
+        "normal": {"name": "复利筹算", "name_en": "Compounding Ledger", "cost": 1, "kind": "utility", "desc": "获得护盾并为下回合积蓄额外能量。", "desc_en": "Gain Block and bank extra Energy for next turn."},
+        "special": {"name": "历史周期律", "name_en": "Cycle of Eras", "cost": 2, "kind": "burst", "desc": "以漫长周期的势能席卷全场，敌人增益越多伤害越高。", "desc_en": "Turn enemy buffs against them with sweeping era-scale damage."},
+    },
+}
+
+
+def craft_character_skills(name: str, role: str, rarity: str, entity_id: str = "") -> dict[str, Any]:
+    """Return {normal, special} character-named skills grounded in the person's identity or role."""
+    if entity_id in LIMITED_HERO_SKILLS:
+        return LIMITED_HERO_SKILLS[entity_id]
+    if name in _BESPOKE_SKILLS:
+        return _BESPOKE_SKILLS[name]
+    arch = _classify_role_archetype(role)
+    base = _ARCHETYPE_DEFAULT_SKILLS.get(arch, _ARCHETYPE_DEFAULT_SKILLS["philosophy"])
+    if rarity in ("N", "R"):
+        short_role = role[:6] or "旅人"
+        return {
+            "normal": {**base["normal"], "name": f"{short_role}·本手", "name_en": f"{short_role} Strike"},
+            "special": {**base["special"], "name": f"{short_role}·全力以赴", "name_en": f"{short_role} Resolve"},
+        }
+    return base
 
 
 def _classify_role_archetype(role: str) -> str:
@@ -965,7 +1213,9 @@ def build_historical_entity(row: dict[str, Any]) -> dict[str, Any]:
             "secret_en": secret_en,
             "quote": w2[0],
             "quote_en": w2[1],
+            "enriched": name in _BESPOKE_HISTORICAL_TEXT,
         },
+        "skills": craft_character_skills(name, role, rarity, rid),
         "visual_seed": _seed_int(rid),
         "source": "pantheon_seed",
     }
@@ -1089,6 +1339,7 @@ def generate_procedural_human(
             "quote": w1[0],
             "quote_en": w1[1],
         },
+        "skills": craft_character_skills(name, role, rarity, entity_id),
         "visual_seed": _seed_int(entity_id),
         "source": "procedural",
     }

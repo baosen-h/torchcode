@@ -140,6 +140,7 @@ export function CardsStudio() {
   const [showArchiveModal, setShowArchiveModal] = useState(false);
   const [confirmReset, setConfirmReset] = useState(false);
   const archiveInputRef = useRef<HTMLInputElement>(null);
+  const loreInputRef = useRef<HTMLInputElement>(null);
 
   const [filterScope, setFilterScope] = useState<"all" | "limited" | "favorite">("all");
   const [filterRarity, setFilterRarity] = useState<"ALL" | Rarity>("ALL");
@@ -449,6 +450,36 @@ export function CardsStudio() {
     } finally {
       setBusy(false);
       if (archiveInputRef.current) archiveInputRef.current.value = "";
+    }
+  }
+
+  async function handleImportLoreFile(file: File) {
+    setBusy(true);
+    setError("");
+    try {
+      const text = await file.text();
+      const parsed = JSON.parse(text) as { characters?: Record<string, unknown>[] } | Record<string, unknown>[];
+      const characters = Array.isArray(parsed) ? parsed : parsed.characters;
+      if (!Array.isArray(characters)) {
+        throw new Error(locale === "zh-CN" ? "JSON 需包含 characters 数组" : "Expected a characters array in JSON");
+      }
+      const res = await api<{ updated: number; received: number; state: CardsState }>("/cards/catalog/import-lore", {
+        method: "POST",
+        body: JSON.stringify({ characters }),
+      });
+      applyState(res.state);
+      playSfx("levelUp");
+      setShowArchiveModal(false);
+      setNotice(
+        locale === "zh-CN"
+          ? `已导入并更新 ${res.updated} 位角色的专属台词、名言与技能。`
+          : `Updated bespoke lore and skills for ${res.updated} character(s).`,
+      );
+    } catch (failure) {
+      setError(errorMessage(failure));
+    } finally {
+      setBusy(false);
+      if (loreInputRef.current) loreInputRef.current.value = "";
     }
   }
 
@@ -1387,6 +1418,47 @@ export function CardsStudio() {
                     </div>
                   </div>
 
+                  {ent.skills && (ent.skills.normal || ent.skills.special) && (
+                    <div className="dossier-skills-grid">
+                      {ent.skills.normal && (
+                        <div className="dossier-skill-card">
+                          <div className="dossier-skill-head">
+                            <span className="skill-tag-pill">{locale === "zh-CN" ? "普通技能" : "Normal"}</span>
+                            <span className="skill-cost-pill">{ent.skills.normal.cost ?? 1}⚡</span>
+                          </div>
+                          <strong>
+                            {locale === "en" && ent.skills.normal.name_en
+                              ? ent.skills.normal.name_en
+                              : ent.skills.normal.name}
+                          </strong>
+                          <p>
+                            {locale === "en" && ent.skills.normal.desc_en
+                              ? ent.skills.normal.desc_en
+                              : ent.skills.normal.desc}
+                          </p>
+                        </div>
+                      )}
+                      {ent.skills.special && (
+                        <div className="dossier-skill-card is-special">
+                          <div className="dossier-skill-head">
+                            <span className="skill-tag-pill special">{locale === "zh-CN" ? "专属技能" : "Special"}</span>
+                            <span className="skill-cost-pill">{ent.skills.special.cost ?? 2}⚡</span>
+                          </div>
+                          <strong>
+                            {locale === "en" && ent.skills.special.name_en
+                              ? ent.skills.special.name_en
+                              : ent.skills.special.name}
+                          </strong>
+                          <p>
+                            {locale === "en" && ent.skills.special.desc_en
+                              ? ent.skills.special.desc_en
+                              : ent.skills.special.desc}
+                          </p>
+                        </div>
+                      )}
+                    </div>
+                  )}
+
                   <div className="dossier-starup-box">
                     <div className="dossier-starup-head">
                       <div>
@@ -1422,24 +1494,19 @@ export function CardsStudio() {
       {/* COLLECTOR LEVEL EXPLAINER MODAL */}
       {showLevelModal && (
         <Modal
-          title={locale === "zh-CN" ? `收藏家等级 · Lv.${state.profile.level}` : `Collector Level · Lv.${state.profile.level}`}
+          title={locale === "zh-CN" ? `等级说明 · Lv.${state.profile.level}` : `Level Details · Lv.${state.profile.level}`}
           onClose={() => setShowLevelModal(false)}
           closeOnBackdrop
         >
           <div className="level-guide-modal">
             <div className="level-guide-hero">
               <div>
-                <span className="level-guide-kicker">
-                  {locale === "en" && state.profile.rank_title_en
-                    ? state.profile.rank_title_en
-                    : state.profile.rank_title || "星海拾遗者"}
-                </span>
                 <h3>
                   Lv.{state.profile.level} · EXP {state.profile.exp} / {state.profile.exp_needed}
                 </h3>
               </div>
               <span className="cards-pill ticket">
-                <Sparkles size={14} /> SSR/UR +{state.profile.luck_bonus_pct ?? 0}%
+                <Sparkles size={14} /> SR/SSR/UR +{state.profile.luck_bonus_pct ?? 0}%
               </span>
             </div>
 
@@ -1452,11 +1519,11 @@ export function CardsStudio() {
 
             <div className="level-guide-grid">
               <div className="level-guide-card">
-                <strong>{locale === "zh-CN" ? "1. 高稀有度幸运加成" : "1. Luck Bonus on Standard Packs"}</strong>
+                <strong>{locale === "zh-CN" ? "1. 常驻卡包权重提升" : "1. Standard Pack Weight Bonus"}</strong>
                 <p>
                   {locale === "zh-CN"
-                    ? `每升 1 级都会略微提高常驻卡包出现 SR / SSR / UR 历史人物的概率（当前 SSR/UR 权重加成 +${state.profile.luck_bonus_pct ?? 0}%，最高 +80%）。`
-                    : `Every level gently lifts SR / SSR / UR odds in standard packs (currently +${state.profile.luck_bonus_pct ?? 0}%, up to +80%).`}
+                    ? `每升 1 级提升常驻卡包 SR 概率与稀有度权重（当前 +${state.profile.luck_bonus_pct ?? 0}%，最高 +50%）；SSR + UR 合计概率严格封顶 ≤ 0.5%。`
+                    : `Every level boosts SR odds and rarity weight (+${state.profile.luck_bonus_pct ?? 0}% now, max +50%), while SSR + UR combined stays strictly <= 0.5%.`}
                 </p>
               </div>
               <div className="level-guide-card">
@@ -1537,6 +1604,35 @@ export function CardsStudio() {
                 onClick={() => archiveInputRef.current?.click()}
               >
                 <Upload size={15} /> {locale === "zh-CN" ? "选择存档文件" : "Load JSON"}
+              </button>
+            </div>
+
+            <div className="archive-action-row">
+              <div>
+                <strong>{locale === "zh-CN" ? "导入人物台词与技能包" : "Import Persona Lore & Skills"}</strong>
+                <p className="muted" style={{ margin: "4px 0 0", fontSize: "0.82rem" }}>
+                  {locale === "zh-CN"
+                    ? "上传由 WebAI 按 format.md 生成的 JSON，批量更新 SR / SSR / UR 角色的真实名言、愿望与双技能。"
+                    : "Upload WebAI JSON generated with format.md to enrich SR/SSR/UR quotes, wishes, and Normal+Special skills."}
+                </p>
+              </div>
+              <input
+                ref={loreInputRef}
+                type="file"
+                accept="application/json,.json"
+                style={{ display: "none" }}
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  if (file) void handleImportLoreFile(file);
+                }}
+              />
+              <button
+                type="button"
+                className="cards-btn-secondary"
+                disabled={busy}
+                onClick={() => loreInputRef.current?.click()}
+              >
+                <Sparkles size={15} /> {locale === "zh-CN" ? "导入台词/技能 JSON" : "Import Lore JSON"}
               </button>
             </div>
 

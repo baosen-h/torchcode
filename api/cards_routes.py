@@ -49,6 +49,10 @@ class ArchiveImportRequest(BaseModel):
     archive: dict[str, Any]
 
 
+class PersonaLoreImportRequest(BaseModel):
+    characters: list[dict[str, Any]]
+
+
 def create_cards_router(workspace_getter: Callable) -> APIRouter:
     router = APIRouter(prefix="/api/cards", tags=["cards"])
 
@@ -136,5 +140,12 @@ def create_cards_router(workspace_getter: Callable) -> APIRouter:
     @router.post("/archive/reset")
     def reset_archive():
         return cards_store().reset_archive()
+
+    @router.post("/catalog/import-lore")
+    def import_persona_lore(request: PersonaLoreImportRequest):
+        try:
+            return cards_store().import_persona_lore_overrides({"characters": request.characters})
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
 
     return router

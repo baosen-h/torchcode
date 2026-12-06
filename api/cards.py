@@ -19,6 +19,7 @@ from api.cards_seed import (
     STAR_UP_COSTS,
     STARDUST_PER_TICKET,
     build_historical_entity,
+    craft_character_skills,
     craft_historical_persona_text,
     generate_procedural_human,
     load_historical_seed_rows,
@@ -31,6 +32,7 @@ BASE_GIFT_INTERVAL_SECONDS = 60 * 60        # 1-hour free normal pack
 LIMITED_TICKET_INTERVAL_SECONDS = 8 * 3600  # 8-hour free limited Star Ticket supply
 SOLVE_SPEEDUP_MIN_SECONDS = 60 * 60         # >= 1 hour random speedup on problem AC
 SOLVE_SPEEDUP_MAX_SECONDS = 3 * 60 * 60     # up to 3 hours random speedup on problem AC
+MAX_HIGH_RARITY_SUM = 0.005                 # Strict ceiling: P(SSR) + P(UR) <= 0.5%
 SOFT_PITY_START = 75
 HARD_PITY = 100
 RERUN_ROTATION_COUNT = 6
@@ -44,16 +46,16 @@ PACK_DEFS: dict[str, dict[str, Any]] = {
         "name_en": "Humanity Base Pack",
         "shelf": "normal",
         "cards": 1,
-        "weights": [58, 26, 11, 4.2, 0.8],
-        "desc": "跨越全人类历史与地域的随机人类",
-        "desc_en": "Random humans across all eras and regions",
+        "weights": [70.0, 22.0, 7.65, 0.28, 0.07],
+        "desc": "跨越全人类历史与地域的随机人类（SSR+UR 合计 ≤0.5%）",
+        "desc_en": "Random humans across all eras and regions (SSR+UR <= 0.5%)",
     },
     "east_asia": {
         "name": "东亚人文包",
         "name_en": "East Asia Pack",
         "shelf": "normal",
         "cards": 1,
-        "weights": [52, 28, 13, 5.8, 1.2],
+        "weights": [66.0, 24.0, 9.60, 0.32, 0.08],
         "region": "东亚",
         "desc": "聚焦东亚古今人物与历史坐标",
         "desc_en": "Humans across East Asian history",
@@ -63,7 +65,7 @@ PACK_DEFS: dict[str, dict[str, Any]] = {
         "name_en": "Europe Pack",
         "shelf": "normal",
         "cards": 1,
-        "weights": [52, 28, 13, 5.8, 1.2],
+        "weights": [66.0, 24.0, 9.60, 0.32, 0.08],
         "region": "欧洲",
         "desc": "聚焦地中海与欧洲各时代人物",
         "desc_en": "Humans across European history",
@@ -73,7 +75,7 @@ PACK_DEFS: dict[str, dict[str, Any]] = {
         "name_en": "Americas Pack",
         "shelf": "normal",
         "cards": 1,
-        "weights": [52, 28, 13, 5.8, 1.2],
+        "weights": [66.0, 24.0, 9.60, 0.32, 0.08],
         "region": "美洲",
         "desc": "聚焦美洲历史与近现代探索者",
         "desc_en": "Humans across the Americas",
@@ -83,7 +85,7 @@ PACK_DEFS: dict[str, dict[str, Any]] = {
         "name_en": "Antiquity Pack",
         "shelf": "normal",
         "cards": 1,
-        "weights": [50, 29, 14, 5.8, 1.2],
+        "weights": [66.0, 24.0, 9.60, 0.32, 0.08],
         "year_range": (-3000, 500),
         "desc": "公元 500 年之前的古老灵魂",
         "desc_en": "Souls born before 500 CE",
@@ -93,7 +95,7 @@ PACK_DEFS: dict[str, dict[str, Any]] = {
         "name_en": "Medieval Pack",
         "shelf": "normal",
         "cards": 1,
-        "weights": [50, 29, 14, 5.8, 1.2],
+        "weights": [66.0, 24.0, 9.60, 0.32, 0.08],
         "year_range": (501, 1500),
         "desc": "公元 501–1500 年的匠人、诗人与行者",
         "desc_en": "Humans born between 501 and 1500 CE",
@@ -103,7 +105,7 @@ PACK_DEFS: dict[str, dict[str, Any]] = {
         "name_en": "Modern Era Pack",
         "shelf": "blue",
         "cards": 1,
-        "weights": [36, 34, 19, 9.0, 2.0],
+        "weights": [52.0, 32.0, 15.55, 0.36, 0.09],
         "year_range": (1501, 2026),
         "desc": "近现代科学、艺术与当代人物概率提升",
         "desc_en": "Boosted odds for modern thinkers and artists",
@@ -113,39 +115,39 @@ PACK_DEFS: dict[str, dict[str, Any]] = {
         "name_en": "Azure Rare Pack",
         "shelf": "blue",
         "cards": 1,
-        "weights": [24, 38, 24, 11.5, 2.5],
-        "desc": "R/SR/SSR 爆率显著提升",
-        "desc_en": "Elevated R / SR / SSR drop rates",
+        "weights": [52.0, 32.0, 15.55, 0.36, 0.09],
+        "desc": "R / SR 爆率显著提升，SSR+UR 严控 ≤0.5%",
+        "desc_en": "Elevated R / SR odds with rare SSR/UR <= 0.5%",
     },
     "famous": {
         "name": "曜紫名人包",
         "name_en": "Violet Luminary Pack",
         "shelf": "purple",
         "cards": 1,
-        "weights": [0, 35, 38, 22, 5.0],
+        "weights": [0.0, 56.0, 43.52, 0.38, 0.10],
         "historical_only": True,
-        "desc": "必出历史留名人物，高概率 SR / SSR",
-        "desc_en": "Guaranteed historical figures with high SR/SSR odds",
+        "desc": "必出历史留名人物，高概率 SR",
+        "desc_en": "Guaranteed historical figures with high SR odds",
     },
     "super_rare": {
         "name": "星渊超稀有包",
         "name_en": "Abyssal Super Pack",
         "shelf": "purple",
         "cards": 1,
-        "weights": [0, 20, 44, 29, 7.0],
+        "weights": [0.0, 46.0, 53.52, 0.38, 0.10],
         "historical_only": True,
-        "desc": "必出史册名人，高额 SSR/UR 概率",
-        "desc_en": "Historical luminary with strong SSR/UR odds",
+        "desc": "必出史册名人，极高 SR 概率与顶级珍稀 SSR/UR",
+        "desc_en": "Historical luminary with strong SR odds and rare SSR/UR",
     },
     "gold_famous": {
         "name": "暗金传奇名人包",
         "name_en": "Gilded Legend Pack",
         "shelf": "gold",
         "cards": 1,
-        "weights": [0, 0, 0, 78, 22],
+        "weights": [0.0, 0.0, 99.50, 0.38, 0.12],
         "historical_only": True,
-        "desc": "保底常驻 SSR，超高概率直出常驻 UR 传奇人物",
-        "desc_en": "Guaranteed standard SSR with 22% UR rate",
+        "desc": "保底历史 SR 以上，SSR+UR 达 0.5% 顶格概率",
+        "desc_en": "Guaranteed historical SR+ with top 0.5% SSR+UR rate",
     },
 }
 
@@ -235,22 +237,36 @@ def _exp_for_level(level: int) -> int:
 
 def _level_rank_info(level: int) -> dict[str, Any]:
     lv = max(1, int(level))
-    if lv >= 35:
-        title, title_en = "千亿纪元馆长", "Curator of 100 Billion"
-    elif lv >= 20:
-        title, title_en = "群星见证者", "Witness of Stars"
-    elif lv >= 10:
-        title, title_en = "文明典藏家", "Civilization Archivist"
-    elif lv >= 5:
-        title, title_en = "星海拾遗者", "Starlight Chronicler"
-    else:
-        title, title_en = "见习史官", "Apprentice Historian"
-    lv_mult = min(1.8, 1.0 + max(0, lv - 1) * 0.012)
+    lv_mult = min(1.5, 1.0 + max(0, lv - 1) * 0.01)
     return {
-        "rank_title": title,
-        "rank_title_en": title_en,
         "luck_bonus_pct": round((lv_mult - 1.0) * 100.0, 1),
     }
+
+
+def compute_pack_probabilities(base_weights: list[float], level: int = 1) -> list[float]:
+    """Compute normalized [N, R, SR, SSR, UR] probabilities with strict P(SSR)+P(UR) <= 0.005 (0.5%)."""
+    lv = max(1, int(level))
+    lv_mult = min(1.5, 1.0 + max(0, lv - 1) * 0.01)
+    w = [max(0.0, float(x)) for x in base_weights]
+    adjusted = [
+        w[0],
+        w[1],
+        w[2] * (1.0 + (lv_mult - 1.0) * 0.6),
+        w[3] * lv_mult,
+        w[4] * lv_mult,
+    ]
+    total = sum(adjusted)
+    if total <= 0:
+        return [0.70, 0.22, 0.075, 0.004, 0.001]
+    probs = [x / total for x in adjusted]
+    high_sum = probs[3] + probs[4]
+    if high_sum > MAX_HIGH_RARITY_SUM:
+        scale = MAX_HIGH_RARITY_SUM / high_sum
+        overflow = high_sum - MAX_HIGH_RARITY_SUM
+        probs[3] *= scale
+        probs[4] *= scale
+        probs[2] += overflow
+    return probs
 
 
 def _max_copies_needed(rarity: str, current_stars: int) -> int:
@@ -323,6 +339,7 @@ class CardsStore:
                     relic_json TEXT NOT NULL DEFAULT '{}',
                     stages_json TEXT NOT NULL DEFAULT '[]',
                     lore_json TEXT NOT NULL DEFAULT '{}',
+                    skills_json TEXT NOT NULL DEFAULT '{}',
                     visual_seed INTEGER NOT NULL DEFAULT 0,
                     source TEXT NOT NULL DEFAULT 'seed',
                     created_at REAL NOT NULL DEFAULT 0
@@ -380,6 +397,9 @@ class CardsStore:
                 );
                 """
             )
+            cols = {r["name"] for r in conn.execute("PRAGMA table_info(card_entities)").fetchall()}
+            if "skills_json" not in cols:
+                conn.execute("ALTER TABLE card_entities ADD COLUMN skills_json TEXT NOT NULL DEFAULT '{}'")
 
     def _seed_if_needed(self) -> None:
         now = time.time()
@@ -537,6 +557,17 @@ class CardsStore:
                             (json.dumps(snap, ensure_ascii=False), oc["card_key"]),
                         )
 
+            # 5. Auto-apply optional WebAI persona_lore_overrides.json if present beside seed.
+            overrides_path = Path(__file__).resolve().parent / "seeds" / "persona_lore_overrides.json"
+            if overrides_path.exists():
+                try:
+                    raw_ov = json.loads(overrides_path.read_text(encoding="utf-8"))
+                    items = raw_ov.get("characters") if isinstance(raw_ov, dict) else raw_ov
+                    if isinstance(items, list) and items:
+                        self._apply_persona_overrides_in_tx(conn, items)
+                except Exception:
+                    pass
+
     def upsert_living_entity(
         self,
         *,
@@ -644,6 +675,9 @@ class CardsStore:
         return True
 
     def _row_to_entity(self, row: sqlite3.Row) -> dict[str, Any]:
+        skills_raw = json.loads(row["skills_json"] or "{}") if "skills_json" in row.keys() else {}
+        if not skills_raw or "normal" not in skills_raw:
+            skills_raw = craft_character_skills(row["name"], row["role"], row["rarity"], row["id"])
         return {
             "id": row["id"],
             "name": row["name"],
@@ -668,6 +702,7 @@ class CardsStore:
             "relic": json.loads(row["relic_json"] or "{}"),
             "stages": json.loads(row["stages_json"] or "[]"),
             "lore": json.loads(row["lore_json"] or "{}"),
+            "skills": skills_raw,
             "visual_seed": row["visual_seed"],
             "source": row["source"],
         }
@@ -826,8 +861,6 @@ class CardsStore:
                 "level": int(profile["level"]),
                 "exp": int(profile["exp"]),
                 "exp_needed": _exp_for_level(int(profile["level"])),
-                "rank_title": rank_info["rank_title"],
-                "rank_title_en": rank_info["rank_title_en"],
                 "luck_bonus_pct": rank_info["luck_bonus_pct"],
                 "next_milestone_level": next_milestone,
                 "total_draws": int(profile["total_draws"]),
@@ -1211,17 +1244,9 @@ class CardsStore:
             exp = int(profile["exp"])
             total_draws = int(profile["total_draws"])
 
-            # Mild level luck bonus (mirrors 100bcards: leveling up makes high rarities slightly more likely)
-            lv_bonus = min(1.8, 1.0 + max(0, level - 1) * 0.012)
-            base_w = list(spec["weights"])
-            adjusted = [
-                base_w[0],
-                base_w[1],
-                base_w[2] * (1.0 + (lv_bonus - 1.0) * 0.4),
-                base_w[3] * lv_bonus,
-                base_w[4] * (lv_bonus ** 1.3),
-            ]
-            rarity_items = list(zip(RARITY_ORDER, adjusted))
+            # Strict ceiling: P(SSR) + P(UR) <= 0.5% at every collector level.
+            probs = compute_pack_probabilities(list(spec["weights"]), level)
+            rarity_items = list(zip(RARITY_ORDER, probs))
 
             for _ in range(open_count * int(spec["cards"])):
                 rarity = _weighted_choice(rarity_items, rng)
@@ -1252,8 +1277,8 @@ class CardsStore:
         if next_pull_number >= HARD_PITY:
             return 1.0
         if next_pull_number >= SOFT_PITY_START:
-            return min(0.96, 0.05 + (next_pull_number - SOFT_PITY_START) * 0.038)
-        return 0.012
+            return min(0.96, 0.04 + (next_pull_number - SOFT_PITY_START) * 0.038)
+        return 0.003  # 0.30% base limited UR + 0.20% off-banner SSR => <= 0.50% combined!
 
     def pull_banner(
         self,
@@ -1301,7 +1326,7 @@ class CardsStore:
                         ent = featured
                         limited_pity = 0
                     else:
-                        sub_rarity = _weighted_choice([("R", 56.0), ("SR", 33.0), ("SSR", 11.0)], rng)
+                        sub_rarity = _weighted_choice([("R", 64.8), ("SR", 35.0), ("SSR", 0.20)], rng)
                         ent = self._draw_standard_entity(conn, sub_rarity, rng)
                 else:
                     rerun_pity += 1
@@ -1310,7 +1335,7 @@ class CardsStore:
                         ent = target_hero if target_hero is not None else rng.choice(lineup)
                         rerun_pity = 0
                     else:
-                        sub_rarity = _weighted_choice([("R", 54.0), ("SR", 34.0), ("SSR", 12.0)], rng)
+                        sub_rarity = _weighted_choice([("R", 64.8), ("SR", 35.0), ("SSR", 0.20)], rng)
                         ent = self._draw_standard_entity(conn, sub_rarity, rng)
 
                 res = self._grant_drawn_entity(conn, ent, banner, ts)
@@ -1434,6 +1459,13 @@ class CardsStore:
         cap = RARITY_STAR_CAPS.get(rarity, 2)
         next_cost = STAR_UP_COSTS[stars] if stars < cap else 0
         snapshot = json.loads(row["snapshot_json"] or "{}")
+        if not snapshot.get("skills") or "normal" not in (snapshot.get("skills") or {}):
+            snapshot["skills"] = craft_character_skills(
+                str(snapshot.get("name") or ""),
+                str(snapshot.get("role") or ""),
+                rarity,
+                row["entity_id"],
+            )
         stages = snapshot.get("stages") or []
         unlocked_stages = 1
         if stars >= 1 and len(stages) >= 2:
@@ -1467,16 +1499,36 @@ class CardsStore:
         task_id: str,
         now: float | None = None,
         rng: random.Random | None = None,
+        *,
+        already_solved_today: bool = False,
     ) -> dict[str, Any]:
-        """Randomly accelerate both the 1h normal pack & 8h limited ticket timers by >= 1h (1h–3h) upon solving a problem."""
+        """Randomly accelerate 1h normal & 8h limited timers by >= 1h (1h–3h) on AC.
+        A problem that was already solved today does NOT trigger another speedup until the next day (UTC+8).
+        """
         ts = _now_ts(now)
+        today = _day_key(ts)
+        task_key = str(task_id or "").strip()
         rng = rng or random.Random()
-        boost_seconds = rng.randint(SOLVE_SPEEDUP_MIN_SECONDS, SOLVE_SPEEDUP_MAX_SECONDS)
         with self._connect() as conn:
             row = conn.execute("SELECT * FROM card_profile WHERE profile_id = 'default'").fetchone()
             profile = dict(row)
             market, _ = self._ensure_market(profile, ts)
 
+            solved_days: dict[str, str] = dict(market.get("solved_speedup_days") or {})
+            # Prune stale day records older than 7 days
+            cutoff_day = _day_key(ts - 7 * 86400)
+            solved_days = {k: v for k, v in solved_days.items() if str(v) >= cutoff_day}
+
+            if already_solved_today or (task_key and solved_days.get(task_key) == today):
+                return {
+                    "applied": False,
+                    "reason": "already_solved_today",
+                    "seconds": 0,
+                    "minutes": 0,
+                    "task_id": task_key,
+                }
+
+            boost_seconds = rng.randint(SOLVE_SPEEDUP_MIN_SECONDS, SOLVE_SPEEDUP_MAX_SECONDS)
             base_claimed_at = float(market.get("base_claimed_at") or 0.0)
             ticket_claimed_at = float(market.get("ticket_claimed_at") or 0.0)
             if base_claimed_at > 0:
@@ -1488,10 +1540,15 @@ class CardsStore:
             limited_left = max(
                 0, int((float(market.get("ticket_claimed_at") or 0.0) + LIMITED_TICKET_INTERVAL_SECONDS) - ts)
             )
+            if task_key:
+                solved_days[task_key] = today
+            market["solved_speedup_days"] = solved_days
+
             speedup_info = {
+                "applied": True,
                 "seconds": boost_seconds,
                 "minutes": boost_seconds // 60,
-                "task_id": str(task_id or ""),
+                "task_id": task_key,
                 "normal_ready": normal_left == 0,
                 "limited_ready": limited_left == 0,
                 "at": int(ts),
@@ -1502,6 +1559,101 @@ class CardsStore:
                 (json.dumps(market, ensure_ascii=False), ts),
             )
         return speedup_info
+
+    def _apply_persona_overrides_in_tx(
+        self, conn: sqlite3.Connection, items: list[dict[str, Any]]
+    ) -> int:
+        """Merge bespoke wishes, real-world quotes/secrets, and Normal+Special skills into card_entities & collection."""
+        updated = 0
+        for item in items:
+            if not isinstance(item, dict):
+                continue
+            ent_id = str(item.get("id") or "").strip()
+            name = str(item.get("name") or "").strip()
+            name_en = str(item.get("name_en") or "").strip()
+            row = None
+            if ent_id:
+                row = conn.execute("SELECT * FROM card_entities WHERE id = ?", (ent_id,)).fetchone()
+            if row is None and name:
+                row = conn.execute("SELECT * FROM card_entities WHERE lower(name) = lower(?)", (name,)).fetchone()
+            if row is None and name_en:
+                row = conn.execute("SELECT * FROM card_entities WHERE lower(name_en) = lower(?)", (name_en,)).fetchone()
+            if row is None:
+                continue
+
+            stages = json.loads(row["stages_json"] or "[]")
+            raw_wishes = item.get("wishes")
+            if isinstance(raw_wishes, list) and raw_wishes:
+                for idx_w, w in enumerate(raw_wishes[: len(stages)]):
+                    if isinstance(w, dict) and w.get("zh"):
+                        stages[idx_w]["wish"] = str(w["zh"]).strip()
+                        if w.get("en"):
+                            stages[idx_w]["wish_en"] = str(w["en"]).strip()
+                    elif isinstance(w, str) and w.strip():
+                        stages[idx_w]["wish"] = w.strip()
+
+            lore = json.loads(row["lore_json"] or "{}")
+            if item.get("quote"):
+                lore["quote"] = str(item["quote"]).strip()
+            if item.get("quote_en"):
+                lore["quote_en"] = str(item["quote_en"]).strip()
+            if item.get("secret"):
+                lore["secret"] = str(item["secret"]).strip()
+            if item.get("secret_en"):
+                lore["secret_en"] = str(item["secret_en"]).strip()
+            lore["enriched"] = True
+
+            skills = json.loads(row["skills_json"] or "{}") if "skills_json" in row.keys() else {}
+            if not skills:
+                skills = craft_character_skills(row["name"], row["role"], row["rarity"], row["id"])
+            raw_skills = item.get("skills")
+            if isinstance(raw_skills, dict):
+                for slot in ("normal", "special"):
+                    sk = raw_skills.get(slot)
+                    if isinstance(sk, dict) and sk.get("name"):
+                        prev = skills.get(slot) or {}
+                        skills[slot] = {
+                            "name": str(sk["name"]).strip(),
+                            "name_en": str(sk.get("name_en") or prev.get("name_en") or sk["name"]).strip(),
+                            "cost": max(0, min(5, int(sk.get("cost", 1 if slot == "normal" else 2)))),
+                            "kind": str(sk.get("kind") or prev.get("kind") or ("attack" if slot == "normal" else "burst")),
+                            "desc": str(sk.get("desc") or prev.get("desc") or "").strip(),
+                            "desc_en": str(sk.get("desc_en") or prev.get("desc_en") or "").strip(),
+                        }
+
+            conn.execute(
+                "UPDATE card_entities SET stages_json = ?, lore_json = ?, skills_json = ? WHERE id = ?",
+                (
+                    json.dumps(stages, ensure_ascii=False),
+                    json.dumps(lore, ensure_ascii=False),
+                    json.dumps(skills, ensure_ascii=False),
+                    row["id"],
+                ),
+            )
+            owned = conn.execute(
+                "SELECT card_key, snapshot_json FROM card_collection WHERE entity_id = ?",
+                (row["id"],),
+            ).fetchall()
+            for oc in owned:
+                snap = json.loads(oc["snapshot_json"] or "{}")
+                snap["stages"] = stages
+                snap["lore"] = lore
+                snap["skills"] = skills
+                conn.execute(
+                    "UPDATE card_collection SET snapshot_json = ? WHERE card_key = ?",
+                    (json.dumps(snap, ensure_ascii=False), oc["card_key"]),
+                )
+            updated += 1
+        return updated
+
+    def import_persona_lore_overrides(self, payload: Any) -> dict[str, Any]:
+        """Validate & apply WebAI-generated character quotes, wishes, secrets, and Normal+Special skills."""
+        items = payload.get("characters") if isinstance(payload, dict) else payload
+        if not isinstance(items, list):
+            raise ValueError("Expected a JSON array or {'characters': [...]} list")
+        with self._connect() as conn:
+            updated = self._apply_persona_overrides_in_tx(conn, items)
+        return {"updated": updated, "received": len(items), "state": self.get_state()}
 
     def export_archive(self, now: float | None = None) -> dict[str, Any]:
         """Export portable JSON snapshot of the user's card progress & collection."""
@@ -1780,3 +1932,62 @@ def seed_human_from_problem(
         source="problem_library",
         source_ref=f"problem:{problem_key or digest[:10]}",
     )
+
+
+def enrich_pending_cards_with_daily_model(library_store, max_batch: int = 4) -> int:
+    """Called quietly during Daily Brief publication: uses the configured daily LLM to write authentic
+    background quotes, wishes, and character-named Normal+Special skills for newly added or un-enriched cards.
+    """
+    cards = CardsStore(library_store.path)
+    with cards._connect() as conn:
+        pending = conn.execute(
+            """
+            SELECT id, name, name_en, role, place, era_year, rarity, source, lore_json
+            FROM card_entities
+            WHERE (lore_json NOT LIKE '%"enriched": true%' AND lore_json NOT LIKE '%"enriched":true%')
+              AND (source IN ('problem_library', 'daily_brief') OR rarity IN ('UR', 'SSR'))
+            ORDER BY
+              CASE WHEN source IN ('problem_library', 'daily_brief') THEN 0 ELSE 1 END,
+              CASE rarity WHEN 'UR' THEN 0 WHEN 'SSR' THEN 1 WHEN 'SR' THEN 2 ELSE 3 END,
+              created_at DESC
+            LIMIT ?
+            """,
+            (max(1, min(8, int(max_batch))),),
+        ).fetchall()
+    if not pending:
+        return 0
+
+    from api.daily import complete, model_connection
+
+    connection = model_connection(library_store)
+    base, key, model, protocol = connection
+    compact_input = [
+        {
+            "id": r["id"],
+            "name": r["name"],
+            "name_en": r["name_en"],
+            "role": r["role"],
+            "place": r["place"],
+            "era_year": r["era_year"],
+            "rarity": r["rarity"],
+        }
+        for r in pending
+    ]
+    system_prompt = (
+        "You write concise, historically authentic bilingual persona lore and Slay-the-Spire style skills for human collectible cards. "
+        "Return a valid JSON object {\"characters\": [...]} matching every input id. "
+        "For each character return: id, wishes (array of 3 objects {\"zh\", \"en\"} grounded in their real historical background, no repetitive templates), "
+        "quote (their real famous saying in Simplified Chinese), quote_en (English), "
+        "secret (1 concise true biographical fact in Chinese), secret_en (English), "
+        "skills: {\"normal\": {\"name\", \"name_en\", \"cost\": 1, \"kind\": \"attack|utility|control\", \"desc\", \"desc_en\"}, "
+        "\"special\": {\"name\", \"name_en\", \"cost\": 2, \"kind\": \"burst|buff|control\", \"desc\", \"desc_en\"}} "
+        "where both skill names are uniquely named after the character's real achievements or background."
+    )
+    messages = [
+        {"role": "system", "content": system_prompt},
+        {"role": "user", "content": json.dumps(compact_input, ensure_ascii=False, separators=(",", ":"))},
+    ]
+    raw_text = complete(base, key, model, messages, 2400, protocol, json_mode=True, timeout=90, reasoning_effort="low")
+    parsed = json.loads(raw_text)
+    res = cards.import_persona_lore_overrides(parsed)
+    return int(res.get("updated", 0))

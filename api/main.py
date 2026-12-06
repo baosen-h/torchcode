@@ -852,6 +852,16 @@ def create_app(database_path=None, environment_manager=None):
     @application.post("/api/submit/{task_id}")
     def submit_code(task_id: str, request: SubmitRequest):
         task = task_details(task_id)
+        prev_progress = task.get("progress") or {}
+        prev_solved_today = False
+        if prev_progress.get("status") == "solved" and prev_progress.get("updated_at"):
+            try:
+                from api.cards import UTC8
+
+                prev_dt = datetime.fromisoformat(str(prev_progress["updated_at"]).replace("Z", "+00:00"))
+                prev_solved_today = prev_dt.astimezone(UTC8).strftime("%Y-%m-%d") == datetime.now(UTC8).strftime("%Y-%m-%d")
+            except Exception:
+                prev_solved_today = False
         if task["source"] == "custom":
             if request.tests_revision is not None and request.tests_revision != task["tests_revision"]:
                 raise HTTPException(status_code=409, detail="测试用例已更新，请刷新后重新运行")
@@ -868,7 +878,11 @@ def create_app(database_path=None, environment_manager=None):
                 try:
                     from api.cards import CardsStore
 
-                    result["card_speedup"] = CardsStore(workspace().path).accelerate_timers_on_solve(task_id)
+                    boost = CardsStore(workspace().path).accelerate_timers_on_solve(
+                        task_id, already_solved_today=prev_solved_today
+                    )
+                    if boost.get("applied"):
+                        result["card_speedup"] = boost
                 except Exception:
                     pass
             return result
@@ -880,7 +894,11 @@ def create_app(database_path=None, environment_manager=None):
             try:
                 from api.cards import CardsStore
 
-                result["card_speedup"] = CardsStore(workspace().path).accelerate_timers_on_solve(task_id)
+                boost = CardsStore(workspace().path).accelerate_timers_on_solve(
+                    task_id, already_solved_today=prev_solved_today
+                )
+                if boost.get("applied"):
+                    result["card_speedup"] = boost
             except Exception:
                 pass
         if not result.get("success") and task["progress"]["status"] != "solved":

@@ -29,6 +29,15 @@ export interface LifeStage {
   mood?: string;
 }
 
+export interface CardSkill {
+  name: string;
+  name_en?: string;
+  cost?: number;
+  kind?: string;
+  desc?: string;
+  desc_en?: string;
+}
+
 export interface CardEntity {
   id: string;
   serial?: string;
@@ -58,6 +67,10 @@ export interface CardEntity {
     quote?: string;
     quote_en?: string;
     source_ref?: string;
+  };
+  skills?: {
+    normal?: CardSkill;
+    special?: CardSkill;
   };
   visual_seed?: number;
   source?: string;
