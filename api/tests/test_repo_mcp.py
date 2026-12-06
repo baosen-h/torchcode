@@ -47,6 +47,9 @@ class FakeGitHubClient:
     def search_code(self, query, path_prefix=""):
         return [{"path": p, "name": Path(p).name, "sha": "s1"} for p, txt in self.branches["main"].items() if query in txt]
 
+    def branch_exists(self, branch):
+        return branch in self.branches
+
     def create_branch(self, branch, from_ref="main"):
         if not branch.startswith("gemini/"):
             raise ValueError("Branch must start with 'gemini/'")
@@ -60,6 +63,14 @@ class FakeGitHubClient:
             raise ValueError("Branch must start with 'gemini/'")
         self.branches.setdefault(branch, {})[path] = content
         return {"branch": branch, "path": path, "commit_sha": "c_new", "file_sha": f"sha_{len(content)}"}
+
+    def commit_files(self, branch, files, commit_message):
+        if not branch.startswith("gemini/"):
+            raise ValueError("Branch must start with 'gemini/'")
+        target = self.branches.setdefault(branch, {})
+        for path, content in files.items():
+            target[path] = content
+        return {"branch": branch, "commit_sha": "c_batch", "files": sorted(files.keys())}
 
     def open_pr(self, branch, title, body="", base="main"):
         if not branch.startswith("gemini/"):
@@ -240,6 +251,59 @@ class RepoMcpTests(unittest.TestCase):
 
         pr_res = self._mcp_call(token, "open_pull_request", {"branch": "gemini/perf-fix", "title": "Perf fix"})
         self.assertEqual(pr_res["number"], 1)
+
+        # 5b. Batch read + atomic multi-file edit (auto-creates branch, supports multiple edits on one file + rollback).
+        batch_read = self._mcp_call(
+            token,
+            "read_files_batch",
+            {"files": [{"path": "README.md", "start_line": 1, "end_line": 2}, "web/demo.ts", "missing.txt"]},
+        )
+        self.assertEqual(batch_read["count"], 3)
+        self.assertIn("1: line1", batch_read["results"][0]["content"])
+        self.assertIn("const x = 1;", batch_read["results"][1]["content"])
+        self.assertIn("error", batch_read["results"][2])
+
+        # Failing edit in batch must NOT create branch or partially commit.
+        fail_batch = self.client.post(
+            "/api/repo-mcp",
+            headers={"Authorization": f"Bearer {token}", "Accept": "application/json, text/event-stream"},
+            json={
+                "jsonrpc": "2.0",
+                "id": 9,
+                "method": "tools/call",
+                "params": {
+                    "name": "apply_edits_on_branch",
+                    "arguments": {
+                        "branch": "gemini/should-rollback",
+                        "commit_message": "Atomic fail test",
+                        "edits": [
+                            {"path": "web/demo.ts", "target": "const x = 1;", "replacement": "const x = 9;"},
+                            {"path": "web/demo.ts", "target": "NO_SUCH_TEXT", "replacement": "boom"},
+                        ],
+                    },
+                },
+            },
+        )
+        self.assertTrue(fail_batch.json()["result"]["isError"])
+        self.assertNotIn("gemini/should-rollback", self.fake_gh.branches)
+
+        batch_edit = self._mcp_call(
+            token,
+            "apply_edits_on_branch",
+            {
+                "branch": "gemini/atomic-batch",
+                "commit_message": "Batch optimize",
+                "edits": [
+                    {"path": "web/demo.ts", "target": "const x = 1;", "replacement": "const x = 7;"},
+                    {"path": "web/demo.ts", "target": "const y = 2;", "replacement": "const y = 8;"},
+                    {"path": "docs/changes/atomic.json", "content": "{\"ok\": true}\n"},
+                ],
+            },
+        )
+        self.assertTrue(batch_edit["branch_created"])
+        self.assertEqual(batch_edit["commit_sha"], "c_batch")
+        self.assertEqual(self.fake_gh.branches["gemini/atomic-batch"]["web/demo.ts"], "const x = 7;\nconst y = 8;\n")
+        self.assertEqual(self.fake_gh.branches["gemini/atomic-batch"]["docs/changes/atomic.json"], "{\"ok\": true}\n")
 
         # 6. Writing directly to main is strictly rejected.
         bad_resp = self.client.post(

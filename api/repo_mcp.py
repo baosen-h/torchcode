@@ -40,6 +40,8 @@ REFRESH_TOKEN_TTL_SECONDS = 90 * 24 * 3600
 AUTH_CODE_TTL_SECONDS = 300
 CONSENT_NONCE_TTL_SECONDS = 600
 MAX_READ_LINES = 400
+MAX_BATCH_READ_FILES = 8
+MAX_BATCH_EDITS = 20
 MAX_REPO_MCP_BYTES = 5 * 1024 * 1024
 BRANCH_NAME_RE = re.compile(r"^gemini/[a-zA-Z0-9._/-]{1,80}$")
 SAFE_PATH_RE = re.compile(r"^[a-zA-Z0-9._/@()\[\] -]{1,300}$")
@@ -199,6 +201,14 @@ class GitHubRepoClient:
             for item in data.get("items", [])
         ]
 
+    def branch_exists(self, branch: str) -> bool:
+        clean_branch = _validate_branch_name(branch)
+        try:
+            self._request("GET", f"/repos/{self.repo}/git/ref/heads/{quote(clean_branch, safe='/')}")
+            return True
+        except ValueError:
+            return False
+
     def create_branch(self, branch: str, from_ref: str = "main") -> dict[str, Any]:
         clean_branch = _validate_branch_name(branch)
         try:
@@ -233,6 +243,45 @@ class GitHubRepoClient:
             "commit_sha": result["commit"]["sha"],
             "file_sha": result["content"]["sha"],
         }
+
+    def commit_files(self, branch: str, files: dict[str, str], commit_message: str) -> dict[str, Any]:
+        """Atomically commit multiple UTF-8 files to a gemini/* branch in one Git commit."""
+        clean_branch = _validate_branch_name(branch)
+        if not files:
+            raise ValueError("No files to commit.")
+        ref_data = self._request("GET", f"/repos/{self.repo}/git/ref/heads/{quote(clean_branch, safe='/')}")
+        head_sha = ref_data["object"]["sha"]
+        head_commit = self._request("GET", f"/repos/{self.repo}/git/commits/{head_sha}")
+        base_tree_sha = head_commit["tree"]["sha"]
+        tree_entries = []
+        for path, content in files.items():
+            clean_path = _validate_repo_path(path)
+            blob = self._request(
+                "POST",
+                f"/repos/{self.repo}/git/blobs",
+                {"content": base64.b64encode(content.encode("utf-8")).decode("ascii"), "encoding": "base64"},
+            )
+            tree_entries.append({"path": clean_path, "mode": "100644", "type": "blob", "sha": blob["sha"]})
+        new_tree = self._request(
+            "POST",
+            f"/repos/{self.repo}/git/trees",
+            {"base_tree": base_tree_sha, "tree": tree_entries},
+        )
+        new_commit = self._request(
+            "POST",
+            f"/repos/{self.repo}/git/commits",
+            {
+                "message": commit_message.strip() or f"Batch update ({len(files)} files)",
+                "tree": new_tree["sha"],
+                "parents": [head_sha],
+            },
+        )
+        self._request(
+            "PATCH",
+            f"/repos/{self.repo}/git/refs/heads/{quote(clean_branch, safe='/')}",
+            {"sha": new_commit["sha"], "force": False},
+        )
+        return {"branch": clean_branch, "commit_sha": new_commit["sha"], "files": sorted(files.keys())}
 
     def open_pr(self, branch: str, title: str, body: str = "", base: str = "main") -> dict[str, Any]:
         clean_branch = _validate_branch_name(branch)
@@ -601,10 +650,9 @@ def create_repo_mcp(store, accounts=None, public_origin: str | None = None, gith
         "TorchCode Repo",
         instructions=(
             "You are the TorchCode Co-Developer for baosen-h/torchcode (Next.js + FastAPI + SQLite/LadybugDB). "
-            "At the start of a session, call get_project_context() once to load AGENTS.md, docs/COLLABORATION_STANDARD.md, "
-            "docs/HANDOFF.md, and recent commits. Work autonomously end-to-end: read exact lines with read_file_lines, "
-            "edit surgically on a gemini/<topic> branch via edit_file_on_branch/write_file_on_branch, add a ~2 KB "
-            "docs/changes/<id>.json when changing site code, prepend to docs/HANDOFF.md, and call open_pull_request "
+            "Minimize tool calls to fit within a single turn: call get_project_context() once, read multiple files at once "
+            "with read_files_batch(), apply all code edits + docs/changes/<id>.json + docs/HANDOFF.md atomically in one "
+            "commit with apply_edits_on_branch() (auto-creates gemini/<topic>), and call open_pull_request() "
             "(green CI auto-merges into main and deploys to VPS with zero manual clicks). Never write secrets or push to main."
         ),
         streamable_http_path="/",
@@ -666,6 +714,30 @@ def create_repo_mcp(store, accounts=None, public_origin: str | None = None, gith
         }
 
     @mcp.tool(annotations=ToolAnnotations(readOnlyHint=True, openWorldHint=False))
+    def read_files_batch(files: list[Any], ref: str = "main") -> dict[str, Any]:
+        """Read up to 8 repository files in ONE tool call. Each entry is {path, start_line?, end_line?} or a path string."""
+        if not isinstance(files, list) or not files:
+            raise ValueError("files must be a non-empty list.")
+        if len(files) > MAX_BATCH_READ_FILES:
+            raise ValueError(f"At most {MAX_BATCH_READ_FILES} files can be read per batch call.")
+        results: list[dict[str, Any]] = []
+        for entry in files:
+            if isinstance(entry, str):
+                path, start_line, end_line = entry, 1, 250
+            elif isinstance(entry, dict):
+                path = str(entry.get("path") or "")
+                start_line = int(entry.get("start_line") or 1)
+                end_line = int(entry.get("end_line") or 250)
+            else:
+                results.append({"error": f"Unsupported file request entry: {entry!r}"})
+                continue
+            try:
+                results.append(read_file_lines(path, start_line=start_line, end_line=end_line, ref=ref))
+            except Exception as exc:
+                results.append({"path": path, "ref": ref, "error": str(exc)})
+        return {"repo": gh.repo, "ref": ref, "count": len(results), "results": results}
+
+    @mcp.tool(annotations=ToolAnnotations(readOnlyHint=True, openWorldHint=False))
     def list_recent_commits(branch: str = "main", limit: int = 10) -> dict[str, Any]:
         """List recent commits on a branch."""
         return {"repo": gh.repo, "branch": branch, "commits": gh.list_commits(branch, limit)}
@@ -705,6 +777,62 @@ def create_repo_mcp(store, accounts=None, public_origin: str | None = None, gith
     def write_file_on_branch(branch: str, path: str, content: str, commit_message: str) -> dict[str, Any]:
         """Create or update a file (e.g., docs/changes/<id>.json or docs/HANDOFF.md) on a gemini/* branch."""
         return gh.put_file(branch, path, content, commit_message)
+
+    @mcp.tool(annotations=ToolAnnotations(destructiveHint=False, idempotentHint=False, openWorldHint=False))
+    def apply_edits_on_branch(
+        branch: str,
+        edits: list[dict[str, Any]],
+        commit_message: str,
+        from_ref: str = "main",
+    ) -> dict[str, Any]:
+        """Atomically apply up to 20 surgical edits or full-file writes in ONE commit on a gemini/* branch (auto-creates branch).
+
+        Each item in `edits` must include `path` and either:
+        - `content`: full UTF-8 file text to create or overwrite, OR
+        - `target` + `replacement` (optional `replace_all: bool`): exact surgical replacement.
+        Multiple edits to the same file are applied in order; if any target fails to match, nothing is committed.
+        """
+        clean_branch = _validate_branch_name(branch)
+        if not isinstance(edits, list) or not edits:
+            raise ValueError("edits must be a non-empty list.")
+        if len(edits) > MAX_BATCH_EDITS:
+            raise ValueError(f"At most {MAX_BATCH_EDITS} edits can be applied per batch call.")
+        read_ref = clean_branch if gh.branch_exists(clean_branch) else from_ref
+        buffers: dict[str, str] = {}
+        summary: list[dict[str, Any]] = []
+        for index, edit in enumerate(edits):
+            if not isinstance(edit, dict):
+                raise ValueError(f"Edit #{index + 1} must be an object.")
+            clean_path = _validate_repo_path(str(edit.get("path") or ""))
+            if "content" in edit and edit["content"] is not None:
+                buffers[clean_path] = str(edit["content"])
+                summary.append({"path": clean_path, "mode": "write", "occurrences_replaced": 1})
+                continue
+            target = str(edit.get("target") or "")
+            if not target:
+                raise ValueError(f"Edit #{index + 1} for {clean_path} requires non-empty 'target' or 'content'.")
+            replacement = str(edit.get("replacement") if edit.get("replacement") is not None else "")
+            replace_all = bool(edit.get("replace_all", False))
+            if clean_path not in buffers:
+                buffers[clean_path] = gh.read_file(clean_path, ref=read_ref)["text"]
+            text = buffers[clean_path]
+            occurrences = text.count(target)
+            if occurrences == 0:
+                raise ValueError(f"Edit #{index + 1}: target text not found in {clean_path} on ref {read_ref}.")
+            if occurrences > 1 and not replace_all:
+                raise ValueError(
+                    f"Edit #{index + 1}: target text matched {occurrences} times in {clean_path}; include more context or pass replace_all=true."
+                )
+            buffers[clean_path] = text.replace(target, replacement) if replace_all else text.replace(target, replacement, 1)
+            summary.append({"path": clean_path, "mode": "replace", "occurrences_replaced": occurrences if replace_all else 1})
+        branch_info = gh.create_branch(clean_branch, from_ref=from_ref)
+        committed = gh.commit_files(clean_branch, buffers, commit_message)
+        return {
+            "branch": clean_branch,
+            "branch_created": bool(branch_info.get("created")),
+            "commit_sha": committed["commit_sha"],
+            "files_updated": summary,
+        }
 
     @mcp.tool(annotations=ToolAnnotations(destructiveHint=False, idempotentHint=True, openWorldHint=False))
     def open_pull_request(branch: str, title: str, body: str = "", base: str = "main") -> dict[str, Any]:

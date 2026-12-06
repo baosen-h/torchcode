@@ -20,11 +20,9 @@
 
 ## 3. Autonomous Shipping Flow
 
-- **Web Gemini**:
-  1. `read_file_lines` / `search_repo_code` to inspect exact target lines.
-  2. `create_branch("gemini/<topic>")` → `edit_file_on_branch` (unique surgical replace) or `write_file_on_branch`.
-  3. If touching site code (`api/`, `web/src/`, `web/public/`, `deploy/`, `scripts/`), add a ~2 KB `docs/changes/<release-id>.json` (bilingual `change` + linked bilingual `problem`, model on `docs/changes/library-speed-and-autonomous-repo-mcp.json`).
-  4. Prepend a 1-line summary to `docs/HANDOFF.md` and call `open_pull_request`.
-  5. Poll `get_pr_checks`: green `Checks` **auto-merge into `main` and auto-deploy to VPS** via `.github/workflows/deploy.yml` (0 human clicks); if red, fix on the same branch.
+- **Web Gemini (4-call single-turn flow)**:
+  1. `read_files_batch` (up to 8 files per call) / `search_repo_code` to inspect exact target lines.
+  2. `apply_edits_on_branch("gemini/<topic>", edits=[...], commit_message=...)` — auto-creates branch and atomically commits up to 20 surgical edits + new files (including ~2 KB `docs/changes/<release-id>.json` when touching site code + prepended 1-line entry in `docs/HANDOFF.md`) in **1 call / 1 commit**.
+  3. Call `open_pull_request` and verify via `get_pr_checks`: green `Checks` **auto-merge into `main` and auto-deploy to VPS** via `.github/workflows/deploy.yml` (0 human clicks); if red, fix on the same branch.
 - **Local Release Gates**: `python scripts/apply_change_drops.py --write` → `check_architecture.py` → `check_release_evidence.py` → `publish_transparency.py`.
 - **Problem Import MCP**: `problem_pack_format`, `preview_problem_pack`, `import_problem_pack` (`docs/torchcode-mcp.md`); CLI fallback `python scripts/import_problems.py PATH --apply`.
