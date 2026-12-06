@@ -48,6 +48,7 @@ function CommandPaletteDialog({ freshSeed, onClose }: { freshSeed: number; onClo
       { id: "nav-problems", label: zh ? "题库" : "Problems", hint: "/problems", href: "/problems", icon: "route" },
       { id: "nav-universe", label: zh ? "题目宇宙" : "Problem Universe", hint: "/universe", href: "/universe", icon: "route" },
       { id: "nav-plans", label: zh ? "题集" : "Study Plans", hint: "/study-plans", href: "/study-plans", icon: "route" },
+      { id: "nav-projects", label: zh ? "项目库" : "Projects", hint: "/projects", href: "/projects", icon: "route" },
       { id: "nav-daily", label: zh ? "每日见闻" : "Daily Brief", hint: "/daily", href: "/daily", icon: "route" },
       { id: "nav-documents", label: zh ? "文档阅读" : "Documents", hint: "/documents", href: "/documents", icon: "route" },
       { id: "nav-categories", label: zh ? "分类管理" : "Categories", hint: "/categories", href: "/categories", icon: "route" },

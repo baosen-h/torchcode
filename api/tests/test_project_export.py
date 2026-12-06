@@ -74,6 +74,84 @@ class ProjectExportTests(unittest.TestCase):
                     self.assertIn("Run single-batch overfit and generate stories locally", prompt_md)
                     self.assertIn("Preserve Learner Implementations", prompt_md)
 
+    def test_project_library_web_ai_roundtrip_and_live_draft_sync(self):
+        with tempfile.TemporaryDirectory() as directory:
+            db_path = Path(directory) / "library.db"
+            app = create_app(db_path)
+            with TestClient(app) as client:
+                # 1. Generate Web AI prompt bundle for arbitrary normal tasks.
+                bundle_resp = client.post(
+                    "/api/projects/prompt-bundle",
+                    json={"project_name": "Mini Activations Lab", "task_ids": ["relu", "softmax"], "goal": "Benchmark ReLU+Softmax"},
+                )
+                self.assertEqual(bundle_resp.status_code, 200, bundle_resp.text)
+                bundle = bundle_resp.json()
+                self.assertEqual(bundle["module_count"], 2)
+                self.assertIn("torchcode-project-plan/v1", bundle["bundle_markdown"])
+                self.assertIn("from modules.m01_", bundle["bundle_markdown"])
+
+                # 2. Invalid syntax in Web AI JSON must be rejected with 422.
+                bad_plan = {
+                    "title": "Broken",
+                    "modules": [{"task_id": "relu", "module": "m01_relu"}],
+                    "files": [{"path": "experiment.py", "content": "def broken(:\n    pass\n"}],
+                }
+                bad_resp = client.post("/api/projects/plan?apply=false", json={"raw_text": json.dumps(bad_plan)})
+                self.assertEqual(bad_resp.status_code, 422)
+
+                # 3. Path traversal / reserved path must be rejected with 422.
+                evil_plan = {
+                    "title": "Evil",
+                    "modules": [{"task_id": "relu", "module": "m01_relu"}],
+                    "files": [{"path": "../escape.py", "content": "x = 1\n"}],
+                }
+                self.assertEqual(client.post("/api/projects/plan?apply=false", json={"raw_text": json.dumps(evil_plan)}).status_code, 422)
+
+                # 4. Valid fenced Web AI reply -> preview -> apply -> list -> live draft update -> export runnable ZIP.
+                good_plan = {
+                    "schema_version": "torchcode-project-plan/v1",
+                    "title": "Mini Activations Lab",
+                    "slug": "mini-activations-lab",
+                    "description": "Benchmark ReLU+Softmax",
+                    "modules": [
+                        {"task_id": "relu", "module": "m01_relu", "role": "ReLU activation"},
+                        {"task_id": "softmax", "module": "m02_softmax", "role": "Softmax"},
+                    ],
+                    "files": [
+                        {"path": "experiment.py", "content": "import argparse\nfrom modules.m01_relu import *\nprint('ok')\n"},
+                    ],
+                    "commands": {"smoke": "python run.py smoke"},
+                }
+                fenced = f"Here is your plan:\n```json\n{json.dumps(good_plan)}\n```\nDone!"
+                preview_resp = client.post("/api/projects/plan?apply=false", json={"raw_text": fenced})
+                self.assertEqual(preview_resp.status_code, 200, preview_resp.text)
+                self.assertFalse(preview_resp.json()["applied"])
+                self.assertTrue(preview_resp.json()["preview"]["has_experiment_entry"])
+
+                saved_resp = client.post("/api/projects/plan?apply=true", json={"raw_text": fenced})
+                self.assertEqual(saved_resp.status_code, 200, saved_resp.text)
+                project_id = saved_resp.json()["project"]["id"]
+
+                # User now writes a real draft for relu AFTER saving the project!
+                client.patch("/api/tasks/relu/progress", json={"code": "def custom_relu_v2(x):\n    return max(0, x)\n"})
+                listed = client.get("/api/projects").json()["projects"]
+                self.assertEqual(len(listed), 1)
+                self.assertEqual(listed[0]["draft_count"], 1)
+
+                # Export saved project -> MUST contain BOTH experiment.py AND the newly updated relu draft!
+                zip_resp = client.post(f"/api/projects/{project_id}/export", json={})
+                self.assertEqual(zip_resp.status_code, 200, zip_resp.text)
+                with zipfile.ZipFile(io.BytesIO(zip_resp.content), "r") as zf:
+                    names = set(zf.namelist())
+                    self.assertIn("mini-activations-lab/experiment.py", names)
+                    self.assertIn("mini-activations-lab/modules/m01_relu.py", names)
+                    self.assertIn("custom_relu_v2", zf.read("mini-activations-lab/modules/m01_relu.py").decode("utf-8"))
+
+                # Delete saved project cleanly.
+                del_resp = client.delete(f"/api/projects/{project_id}")
+                self.assertEqual(del_resp.status_code, 200)
+                self.assertEqual(client.get("/api/projects").json()["projects"], [])
+
 
 if __name__ == "__main__":
     unittest.main()

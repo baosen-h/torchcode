@@ -34,7 +34,17 @@ from api.library_view import library_summaries
 from api.learning_review import LearningReview, ReviewInput, ReviewConflictError, record_review
 from api.parser import get_all_templates
 from api.problem_agent import create_problem_agent, initialize_problem_agent
-from api.project_export import ProjectExportRequest, build_project_zip
+from api.project_export import (
+    ProjectExportRequest,
+    ProjectPlanInput,
+    ProjectPlanRawRequest,
+    SavedProjectExportRequest,
+    build_project_zip,
+    build_saved_project_zip,
+    build_web_ai_prompt_bundle,
+    extract_json_object,
+    validate_project_plan,
+)
 from api.study_plans import StudyPlanBackup, StudyPlanInput, StudyPlanPack
 from api.topic_graph import TopicGraph
 from api.images import IMAGE_ID, MAX_IMAGE_BYTES
@@ -937,6 +947,104 @@ def create_app(database_path=None, environment_manager=None):
             media_type="application/zip",
             headers={"Content-Disposition": f'attachment; filename="{filename}"'},
         )
+
+    @application.get("/api/projects")
+    def list_projects():
+        current = workspace()
+        projects = current.list_projects()
+        enriched = []
+        for project in projects:
+            solved = 0
+            drafted = 0
+            modules_view = []
+            for mod in project.get("modules", []):
+                tid = mod.get("task_id", "")
+                try:
+                    detail = task_details(tid, record_open=False)
+                except HTTPException:
+                    modules_view.append({**mod, "title": mod.get("role") or tid, "status": "missing", "has_draft": False})
+                    continue
+                prog = detail.get("progress") or {}
+                has_draft = bool(prog.get("draft_updated_at"))
+                if prog.get("status") == "solved":
+                    solved += 1
+                if has_draft:
+                    drafted += 1
+                modules_view.append({
+                    **mod,
+                    "title": detail.get("title") or tid,
+                    "title_en": detail.get("title_en") or "",
+                    "status": prog.get("status") or "todo",
+                    "has_draft": has_draft,
+                })
+            enriched.append({
+                **project,
+                "modules": modules_view,
+                "module_count": len(modules_view),
+                "solved_count": solved,
+                "draft_count": drafted,
+            })
+        return {"projects": enriched}
+
+    @application.post("/api/projects/prompt-bundle")
+    def generate_project_prompt_bundle(request: ProjectExportRequest):
+        current = workspace()
+        plan = None
+        if request.study_plan_id:
+            plan = current.get_study_plan(request.study_plan_id)
+            if plan is None:
+                raise HTTPException(status_code=404, detail="题集不存在")
+        try:
+            return build_web_ai_prompt_bundle(
+                request,
+                task_reader=lambda task_id: task_details(task_id, record_open=False),
+                study_plan=plan,
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+    @application.post("/api/projects/plan")
+    def preview_or_save_project_plan(request: ProjectPlanRawRequest, apply: bool = False):
+        try:
+            raw_obj = extract_json_object(request.raw_text)
+            if request.project_id and not raw_obj.get("project_id"):
+                raw_obj["project_id"] = request.project_id
+            if request.study_plan_id and not raw_obj.get("study_plan_id"):
+                raw_obj["study_plan_id"] = request.study_plan_id
+            plan = ProjectPlanInput.model_validate(raw_obj)
+            validated = validate_project_plan(plan, task_reader=lambda task_id: task_details(task_id, record_open=False))
+        except (ValueError, ValidationError) as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        if not apply:
+            return {"applied": False, "preview": validated["preview"]}
+        saved = workspace().save_project(validated["values"], identifier=plan.project_id)
+        return {"applied": True, "project": saved, "preview": validated["preview"]}
+
+    @application.post("/api/projects/{project_id}/export")
+    def export_saved_project(project_id: str, request: SavedProjectExportRequest | None = None):
+        project = workspace().get_project(project_id)
+        if project is None:
+            raise HTTPException(status_code=404, detail="项目不存在")
+        try:
+            filename, payload = build_saved_project_zip(
+                project,
+                task_reader=lambda task_id: task_details(task_id, record_open=False),
+                code_source=request.code_source if request else None,
+                env_mode=request.env_mode if request else None,
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        return Response(
+            content=payload,
+            media_type="application/zip",
+            headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+        )
+
+    @application.delete("/api/projects/{project_id}")
+    def delete_saved_project(project_id: str):
+        if not workspace().delete_project(project_id):
+            raise HTTPException(status_code=404, detail="项目不存在")
+        return {"deleted": True}
 
     @application.post("/api/library/restore")
     def import_backup(request: Backup, overwrite_existing: bool = True, include_progress: bool = True):

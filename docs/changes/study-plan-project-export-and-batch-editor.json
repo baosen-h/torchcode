@@ -3,12 +3,12 @@
     "id": "study-plan-project-export-and-batch-editor",
     "date": "2026-12-06",
     "title": {
-      "zh-CN": "题集页升级、批量组题编辑器与一键导出本地可运行项目包 (.zip)",
-      "en": "Study Plan UX upgrade, batch problem picker, and 1-click local project ZIP export"
+      "zh-CN": "实战项目库 (/projects)、Web AI 蓝图组装入库、题集升级与精简两级分类选择器",
+      "en": "Projects Library (/projects), Web AI blueprint assembly, Study Plan UX upgrade & compact 2-level filter"
     },
     "summary": {
-      "zh-CN": "新增 POST /api/library/export-project（api/project_export.py），支持将任意题集或自由勾选的普通题打包为跨平台本地可运行项目 .zip：优先导出用户真实草稿代码（未写自动回退参考解或内置 .ipynb 参考解并标注来源），内置零依赖 check_env.py 环境自检、Windows PowerShell 与 Linux 通用的 run.py 单命令入口（check/test/smoke/full）、manifest.json、README.md 与严禁重写用户核心算法的 COMPOSE_PROMPT.md；同步升级 /study-plans 详情页（新增完成进度条、草稿数统计、章节完成比与草稿徽标）与 StudyPlanEditor（按两级分类筛选 + 复选框批量加入），并在 /study-plans 顶部增加「自由组题导出 (.zip)」入口。",
-      "en": "Add POST /api/library/export-project (api/project_export.py) to package any study plan or arbitrary selection of problems into a cross-platform local project ZIP: prefers learner drafts (falling back to markdown or built-in .ipynb reference solutions with explicit source labels) and bundles zero-dependency check_env.py, PowerShell/POSIX-safe run.py launcher (check/test/smoke/full), manifest.json, README.md, and COMPOSE_PROMPT.md (enforcing strict reuse of learner modules with smoke/full presets); upgrade /study-plans detail UI with progress bars, draft counts, per-section completion, and draft badges; upgrade StudyPlanEditor with 2-level category filtering and multi-select batch add; and add free-compose project export on /study-plans."
+      "zh-CN": "上线全新「项目库（/projects）」与 Web AI 项目组装闭环：SQLite 新增 projects 表与 5 个接口（GET /api/projects、POST /api/projects/prompt-bundle 一键生成单文件组装包、POST /api/projects/plan 自动去围栏解析 JSON 并执行 task_id/路径安全/Python AST 语法校验预览入库、POST /api/projects/{id}/export 实时拉取用户最新草稿与保存的 experiment.py 打包导出即跑 .zip、DELETE /api/projects/{id}），模块文件名规范为合法 Python 标识符 m01_...；同步升级 /study-plans 详情页进度条与草稿徽标、批量组题编辑器、顶栏与 Ctrl+K 入口，并将所有弹窗的 60 项扁平下拉替换为精简 10 领域短下拉 + 横排 #子类 胶囊（CompactCategoryFilter）。",
+      "en": "Ship the new Projects Library (/projects) and Web AI assembly loop: add SQLite projects table and 5 API endpoints (GET /api/projects, POST /api/projects/prompt-bundle for 1-click single-file Web AI bundles, POST /api/projects/plan with fenced-JSON parsing + task_id/path/Python AST syntax validation preview & save, POST /api/projects/{id}/export syncing latest live user drafts with saved experiment.py into runnable ZIPs, and DELETE /api/projects/{id}) using valid Python module identifiers m01_...; upgrade /study-plans progress/draft UI, batch editor, top nav & Ctrl+K; and replace tall 60-item dropdowns with CompactCategoryFilter (10 domains + horizontal #topic pills)."
     }
   },
   "section": "六、实现练习",
@@ -17,7 +17,9 @@
       "api/project_export.py"
     ],
     "web": [
-      "web/src/components/project-export-modal.tsx"
+      "web/src/components/project-export-modal.tsx",
+      "web/src/components/projects-library.tsx",
+      "web/src/components/compact-category-filter.tsx"
     ]
   },
   "problem": {

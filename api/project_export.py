@@ -15,7 +15,12 @@ from pydantic import BaseModel, Field
 ROOT = Path(__file__).resolve().parents[1]
 SOLUTIONS_DIR = ROOT / "solutions"
 MAX_PROJECT_TASKS = 40
+MAX_PROJECT_FILES = 20
+MAX_PROJECT_FILE_BYTES = 200_000
+RESERVED_PROJECT_PATHS = {"run.py", "check_env.py", "manifest.json"}
+SAFE_REL_PATH_RE = re.compile(r"^[a-zA-Z0-9._/-]{1,140}$")
 FENCED_PYTHON_RE = re.compile(r"```python\s*\n(.*?)```", re.DOTALL | re.IGNORECASE)
+FENCED_JSON_RE = re.compile(r"```(?:json)?\s*\n(.*?)```", re.DOTALL | re.IGNORECASE)
 STDLIB_HINT = {
     "abc", "argparse", "collections", "contextlib", "copy", "dataclasses", "datetime",
     "functools", "hashlib", "heapq", "inspect", "io", "itertools", "json", "math",
@@ -33,6 +38,42 @@ class ProjectExportRequest(BaseModel):
     env_mode: Literal["reuse", "venv"] = "reuse"
 
 
+class ProjectPlanModule(BaseModel):
+    task_id: str = Field(min_length=1, max_length=120)
+    module: str = Field(default="", max_length=80)
+    role: str = Field(default="", max_length=240)
+
+
+class ProjectPlanFile(BaseModel):
+    path: str = Field(min_length=1, max_length=140)
+    content: str = Field(default="", max_length=MAX_PROJECT_FILE_BYTES)
+
+
+class ProjectPlanInput(BaseModel):
+    schema_version: str = Field(default="torchcode-project-plan/v1", max_length=60)
+    project_id: str | None = Field(default=None, max_length=80)
+    title: str = Field(min_length=1, max_length=120)
+    slug: str = Field(default="", max_length=60)
+    description: str = Field(default="", max_length=2000)
+    study_plan_id: str | None = Field(default=None, max_length=80)
+    env_mode: Literal["reuse", "venv"] = "reuse"
+    code_source: Literal["draft_or_solution", "solution", "draft_only"] = "draft_or_solution"
+    modules: list[ProjectPlanModule] = Field(default_factory=list)
+    files: list[ProjectPlanFile] = Field(default_factory=list)
+    commands: dict[str, str] = Field(default_factory=dict)
+
+
+class ProjectPlanRawRequest(BaseModel):
+    raw_text: str = Field(min_length=2, max_length=600_000)
+    project_id: str | None = Field(default=None, max_length=80)
+    study_plan_id: str | None = Field(default=None, max_length=80)
+
+
+class SavedProjectExportRequest(BaseModel):
+    code_source: Literal["draft_or_solution", "solution", "draft_only"] | None = None
+    env_mode: Literal["reuse", "venv"] | None = None
+
+
 def slugify_name(text: str, fallback: str = "torchcode-project") -> str:
     ascii_part = re.sub(r"[^a-zA-Z0-9]+", "-", (text or "").strip().lower()).strip("-")
     if ascii_part:
@@ -44,7 +85,7 @@ def module_slug(task: dict[str, Any], index: int) -> str:
     raw = str(task.get("title_en") or task.get("id") or f"module_{index}")
     cleaned = re.sub(r"[^a-zA-Z0-9]+", "_", raw.strip().lower()).strip("_")
     cleaned = cleaned[:36].strip("_") or f"task_{index}"
-    return f"{index:02d}_{cleaned}"
+    return f"m{index:02d}_{cleaned}"
 
 
 def extract_solution_python(solution: str) -> str:
@@ -432,6 +473,362 @@ def build_project_zip(
         add_text("manifest.json", json.dumps(manifest, ensure_ascii=False, indent=2) + "\n")
         add_text("COMPOSE_PROMPT.md", _render_compose_prompt(project_name, goal, request.env_mode, module_rows))
         add_text("README.md", _render_readme(project_name, slug, goal, request.env_mode, len(module_rows)))
+        add_text("outputs/.gitkeep", "")
+
+    return f"{slug}.zip", buffer.getvalue()
+
+
+def extract_json_object(raw_text: str) -> dict[str, Any]:
+    text = (raw_text or "").strip()
+    if not text:
+        raise ValueError("请粘贴 Web AI 返回的 JSON 内容。")
+    candidates = [text]
+    for match in FENCED_JSON_RE.findall(text):
+        cleaned = match.strip()
+        if cleaned:
+            candidates.insert(0, cleaned)
+    first_brace = text.find("{")
+    last_brace = text.rfind("}")
+    if first_brace != -1 and last_brace > first_brace:
+        candidates.append(text[first_brace : last_brace + 1])
+    for candidate in candidates:
+        try:
+            parsed = json.loads(candidate)
+            if isinstance(parsed, dict):
+                return parsed
+        except json.JSONDecodeError:
+            continue
+    raise ValueError("无法解析 JSON，请确认粘贴的是完整的 torchcode-project-plan/v1 JSON 对象。")
+
+
+def _validate_project_file_path(raw_path: str) -> str:
+    cleaned = (raw_path or "").strip().replace("\\", "/").lstrip("/")
+    if not cleaned or cleaned.endswith("/") or ".." in cleaned.split("/") or not SAFE_REL_PATH_RE.fullmatch(cleaned):
+        raise ValueError(f"非法项目文件路径：{raw_path}")
+    if cleaned in RESERVED_PROJECT_PATHS or cleaned.startswith("modules/") or cleaned.startswith("outputs/"):
+        raise ValueError(f"路径 {cleaned} 为系统保留路径；请把组装代码写入 experiment.py、adapters.py 或子目录中。")
+    return cleaned
+
+
+def _clean_module_stem(raw: str, fallback: str) -> str:
+    cleaned = re.sub(r"[^a-zA-Z0-9_]+", "_", (raw or "").strip().removesuffix(".py")).strip("_")
+    if not cleaned:
+        return fallback
+    if cleaned[0].isdigit():
+        cleaned = f"m{cleaned}"
+    return cleaned[:48]
+
+
+def build_web_ai_prompt_bundle(
+    request: ProjectExportRequest,
+    *,
+    task_reader: Callable[[str], dict[str, Any]],
+    study_plan: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    raw_ids = list(request.task_ids or [])
+    if not raw_ids and study_plan is not None:
+        raw_ids = [item["task_id"] for item in study_plan.get("items", []) if item.get("task_id")]
+    seen: set[str] = set()
+    ordered_ids = [tid for tid in raw_ids if not (tid in seen or seen.add(tid))]
+    if not ordered_ids:
+        raise ValueError("请至少选择一道要组装的题目。")
+    if len(ordered_ids) > MAX_PROJECT_TASKS:
+        raise ValueError(f"单次最多组装 {MAX_PROJECT_TASKS} 道题目。")
+
+    project_name = (
+        request.project_name.strip()
+        or (study_plan.get("title") if study_plan else "")
+        or "TorchCode Local Project"
+    )
+    slug = slugify_name(
+        request.project_name.strip()
+        or (study_plan.get("title_en") if study_plan else "")
+        or (study_plan.get("title") if study_plan else "")
+        or "torchcode-project"
+    )
+    goal = request.goal.strip() or (str(study_plan.get("description") or "").strip() if study_plan else "")
+    resolved_goal = goal or f"将以下 {len(ordered_ids)} 个 TorchCode 模块组装成可本地运行的端到端实验项目。"
+
+    module_blocks: list[str] = []
+    module_entries: list[dict[str, Any]] = []
+    draft_count = 0
+    for idx, task_id in enumerate(ordered_ids, start=1):
+        task = task_reader(task_id)
+        code, source_label = select_task_code(task, request.code_source)
+        if source_label == "draft":
+            draft_count += 1
+        mod_name = module_slug(task, idx)
+        title = str(task.get("title") or task_id)
+        module_entries.append({"task_id": task_id, "module": mod_name, "title": title, "code_source": source_label})
+        module_blocks.append(
+            f"### `{mod_name}` — {title}\n"
+            f"- `task_id`: `{task_id}`\n"
+            f"- `import path`: `modules/{mod_name}.py`（可直接 `from modules.{mod_name} import ...`）\n"
+            f"- `code_source`: `{source_label}`\n\n"
+            f"```python\n{code.rstrip()}\n```"
+        )
+
+    env_note = (
+        "Reuse the user's active Python/Conda PyTorch environment (never reinstall torch)."
+        if request.env_mode == "reuse"
+        else "Assume an isolated .venv with minimal packages."
+    )
+    example_modules = [{"task_id": m["task_id"], "module": m["module"], "role": m["title"][:60]} for m in module_entries]
+    schema_example = json.dumps(
+        {
+            "schema_version": "torchcode-project-plan/v1",
+            "title": project_name,
+            "slug": slug,
+            "description": resolved_goal,
+            "study_plan_id": request.study_plan_id,
+            "env_mode": request.env_mode,
+            "code_source": request.code_source,
+            "modules": example_modules,
+            "files": [
+                {
+                    "path": "experiment.py",
+                    "content": "# CLI entry invoked by `python run.py smoke` / `python run.py full`\n...",
+                }
+            ],
+            "commands": {
+                "check": "python run.py check",
+                "test": "python run.py test",
+                "smoke": "python run.py smoke",
+                "full": "python run.py full",
+            },
+        },
+        ensure_ascii=False,
+        indent=2,
+    )
+
+    bundle_md = "\n".join(
+        [
+            f"# TorchCode Web AI 项目组装任务：{project_name}",
+            "",
+            f"> **实验目标**：{resolved_goal}",
+            "",
+            "请阅读下方所有 TorchCode 模块代码，**只输出一个合法 JSON 代码块**（不要输出多余解释），格式严格遵循 `torchcode-project-plan/v1`，我会直接粘贴回 TorchCode 保存到我的项目库并导出本地运行。",
+            "",
+            "## 硬性要求",
+            "1. **绝不重写 `modules/` 中的核心算法**：在 `experiment.py`（及可选 `adapters.py`）中直接 `from modules.<module> import ...` 导入下方模块；若签名略有差异，只写薄适配层。",
+            "2. **`experiment.py` 必须支持 `argparse` 参数 `--preset {smoke,full}` 与 `--device {auto,cpu,cuda,mps}`**：",
+            "   - `--preset smoke`：纯 CPU **30 秒内**跑通完整流水线（迷你维度 + 合成/迷你语料），验证全部模块串联无误；",
+            "   - `--preset full`：`auto` 自动选 `cuda`/`mps`/`cpu`，跑完整实验规模。",
+            f"3. **本地环境**：{env_note} 所有输出写入 `outputs/`（`outputs/metrics.json`、`outputs/samples.txt`、`outputs/checkpoints/`）。",
+            "4. **保留原始 `task_id` 与 `module` 名称**，不要编造不存在的 `task_id`，也不要写入 `run.py` / `check_env.py` / `manifest.json` / `modules/*`（这些由 TorchCode 导出时实时自动生成并挂载用户最新草稿）。",
+            "5. 所有 `.py` 文件内容必须通过 Python 3.10+ 语法检查（无未闭合引号/转义错误）。",
+            "",
+            "## 输出 JSON 模板",
+            "```json",
+            schema_example,
+            "```",
+            "",
+            "## 待组装模块源码",
+            "",
+            *module_blocks,
+            "",
+        ]
+    )
+
+    return {
+        "filename": f"{slug}-web-ai-bundle.md",
+        "project_name": project_name,
+        "slug": slug,
+        "module_count": len(module_entries),
+        "draft_count": draft_count,
+        "bundle_markdown": bundle_md,
+    }
+
+
+def validate_project_plan(
+    plan: ProjectPlanInput,
+    *,
+    task_reader: Callable[[str], dict[str, Any]],
+) -> dict[str, Any]:
+    if not plan.modules:
+        raise ValueError("项目蓝图至少需要关联 1 个题目模块（modules 不能为空）。")
+    if len(plan.modules) > MAX_PROJECT_TASKS:
+        raise ValueError(f"单个项目最多关联 {MAX_PROJECT_TASKS} 个模块。")
+    if not plan.files:
+        raise ValueError("项目蓝图至少需要包含 1 个组装脚本文件（如 experiment.py）。")
+    if len(plan.files) > MAX_PROJECT_FILES:
+        raise ValueError(f"单个项目最多包含 {MAX_PROJECT_FILES} 个自定义脚本文件。")
+
+    seen_tasks: set[str] = set()
+    seen_stems: set[str] = set()
+    normalized_modules: list[dict[str, Any]] = []
+    solved_count = 0
+    draft_count = 0
+    for idx, mod in enumerate(plan.modules, start=1):
+        if mod.task_id in seen_tasks:
+            continue
+        seen_tasks.add(mod.task_id)
+        task = task_reader(mod.task_id)
+        default_stem = module_slug(task, idx)
+        stem = _clean_module_stem(mod.module, default_stem)
+        if stem in seen_stems:
+            stem = f"{idx:02d}_{stem}"
+        seen_stems.add(stem)
+        progress = task.get("progress") or {}
+        if progress.get("status") == "solved":
+            solved_count += 1
+        _, source_label = select_task_code(task, plan.code_source)
+        if source_label == "draft":
+            draft_count += 1
+        normalized_modules.append(
+            {
+                "task_id": mod.task_id,
+                "module": stem,
+                "role": mod.role.strip() or str(task.get("title") or mod.task_id),
+                "title": str(task.get("title") or mod.task_id),
+                "status": str(progress.get("status") or "todo"),
+                "code_source": source_label,
+            }
+        )
+
+    seen_paths: set[str] = set()
+    normalized_files: list[dict[str, str]] = []
+    syntax_checked: list[str] = []
+    has_python_entry = False
+    for file_item in plan.files:
+        clean_path = _validate_project_file_path(file_item.path)
+        if clean_path in seen_paths:
+            raise ValueError(f"重复的项目文件路径：{clean_path}")
+        seen_paths.add(clean_path)
+        content = file_item.content
+        if clean_path.endswith(".py"):
+            has_python_entry = True
+            try:
+                ast.parse(content, filename=clean_path)
+            except SyntaxError as exc:
+                raise ValueError(f"{clean_path} 第 {exc.lineno} 行存在 Python 语法错误：{exc.msg}") from exc
+            syntax_checked.append(clean_path)
+        normalized_files.append({"path": clean_path, "content": content})
+
+    if not has_python_entry:
+        raise ValueError("项目蓝图至少需要包含 1 个 .py 文件（建议为 experiment.py）。")
+
+    slug = slugify_name(plan.slug or plan.title)
+    commands = {
+        "check": "python run.py check",
+        "test": "python run.py test",
+        "smoke": "python run.py smoke",
+        "full": "python run.py full",
+        **{str(k).strip(): str(v).strip() for k, v in (plan.commands or {}).items() if str(k).strip() and str(v).strip()},
+    }
+    stored_values = {
+        "slug": slug,
+        "title": plan.title.strip(),
+        "description": plan.description.strip(),
+        "study_plan_id": plan.study_plan_id,
+        "env_mode": plan.env_mode,
+        "code_source": plan.code_source,
+        "modules": [{"task_id": m["task_id"], "module": m["module"], "role": m["role"]} for m in normalized_modules],
+        "files": normalized_files,
+        "commands": commands,
+    }
+    file_tree = (
+        [f"modules/{m['module']}.py" for m in normalized_modules]
+        + [f["path"] for f in normalized_files]
+        + ["check_env.py", "run.py", "manifest.json", "README.md", "outputs/"]
+    )
+    return {
+        "values": stored_values,
+        "preview": {
+            "title": stored_values["title"],
+            "slug": slug,
+            "description": stored_values["description"],
+            "env_mode": stored_values["env_mode"],
+            "code_source": stored_values["code_source"],
+            "modules": normalized_modules,
+            "files": [{"path": f["path"], "lines": len(f["content"].splitlines()), "bytes": len(f["content"].encode("utf-8"))} for f in normalized_files],
+            "commands": commands,
+            "file_tree": file_tree,
+            "syntax_checked_files": syntax_checked,
+            "module_count": len(normalized_modules),
+            "solved_count": solved_count,
+            "draft_count": draft_count,
+            "has_experiment_entry": any(f["path"] == "experiment.py" for f in normalized_files),
+        },
+    }
+
+
+def build_saved_project_zip(
+    project: dict[str, Any],
+    *,
+    task_reader: Callable[[str], dict[str, Any]],
+    code_source: str | None = None,
+    env_mode: str | None = None,
+) -> tuple[str, bytes]:
+    resolved_code_source = code_source or project.get("code_source") or "draft_or_solution"
+    resolved_env_mode = env_mode or project.get("env_mode") or "reuse"
+    project_name = str(project.get("title") or "TorchCode Project")
+    slug = slugify_name(str(project.get("slug") or project_name))
+    goal = str(project.get("description") or "")
+
+    module_rows: list[dict[str, Any]] = []
+    module_files: list[tuple[str, str]] = []
+    all_third_party: set[str] = set()
+    for idx, entry in enumerate(project.get("modules", []), start=1):
+        task_id = str(entry["task_id"])
+        task = task_reader(task_id)
+        code, source_label = select_task_code(task, resolved_code_source)
+        mod_name = _clean_module_stem(str(entry.get("module") or ""), module_slug(task, idx))
+        rel_path = f"modules/{mod_name}.py"
+        imports = detect_top_level_imports(code)
+        third_party = [pkg for pkg in imports if pkg not in STDLIB_HINT and not pkg.startswith("_")]
+        all_third_party.update(third_party)
+        module_files.append((rel_path, _render_module_file(task, code, source_label)))
+        module_rows.append(
+            {
+                "module": mod_name,
+                "file": rel_path,
+                "task_id": task_id,
+                "title": str(task.get("title") or task_id),
+                "role": str(entry.get("role") or ""),
+                "status": str((task.get("progress") or {}).get("status") or "todo"),
+                "code_source": source_label,
+                "imports": third_party,
+            }
+        )
+
+    custom_files: list[dict[str, str]] = project.get("files", [])
+    for file_item in custom_files:
+        if str(file_item.get("path", "")).endswith(".py"):
+            imports = detect_top_level_imports(str(file_item.get("content") or ""))
+            all_third_party.update(
+                pkg for pkg in imports if pkg not in STDLIB_HINT and pkg != "modules" and not pkg.startswith("_")
+            )
+
+    manifest = {
+        "schema": "torchcode-project-bundle/v1",
+        "project_id": project.get("id"),
+        "project_name": project_name,
+        "slug": slug,
+        "study_plan_id": project.get("study_plan_id"),
+        "goal": goal,
+        "code_source_mode": resolved_code_source,
+        "env_mode": resolved_env_mode,
+        "assembled": True,
+        "modules": module_rows,
+        "files": [f["path"] for f in custom_files],
+        "commands": project.get("commands") or {},
+    }
+
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+        def add_text(rel: str, content: str) -> None:
+            archive.writestr(f"{slug}/{rel}", content.encode("utf-8"))
+
+        add_text("modules/__init__.py", '"""Exported TorchCode modules (live synced from user drafts)."""\n')
+        for rel_path, content in module_files:
+            add_text(rel_path, content)
+        for file_item in custom_files:
+            add_text(_validate_project_file_path(file_item["path"]), str(file_item.get("content") or ""))
+        add_text("check_env.py", _render_check_env_py(sorted(all_third_party)))
+        add_text("run.py", _render_run_py(project_name, [row["module"] for row in module_rows]))
+        add_text("manifest.json", json.dumps(manifest, ensure_ascii=False, indent=2) + "\n")
+        add_text("README.md", _render_readme(project_name, slug, goal, resolved_env_mode, len(module_rows)))
         add_text("outputs/.gitkeep", "")
 
     return f"{slug}.zip", buffer.getvalue()

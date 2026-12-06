@@ -5,6 +5,7 @@ import { Check, Download, FolderArchive, Search } from "lucide-react";
 import { apiResponse, errorMessage, problemTitle, type Category, type StudyPlan, type Task } from "@/lib/api";
 import { matchingCategoryIds } from "@/lib/categories";
 import { useLanguage } from "@/lib/i18n";
+import { CompactCategoryFilter } from "./compact-category-filter";
 import { DifficultyBadge, ErrorNotice, Modal } from "./ui";
 
 type CodeSourceMode = "draft_or_solution" | "solution" | "draft_only";
@@ -21,7 +22,7 @@ export function ProjectExportModal({
   categories: Category[];
   onClose: () => void;
 }) {
-  const { t, locale, categoryLabel } = useLanguage();
+  const { t, locale } = useLanguage();
   const planTasks = useMemo(() => {
     if (!plan) return tasks;
     const byId = new Map(tasks.map((task) => [task.id, task]));
@@ -181,8 +182,8 @@ export function ProjectExportModal({
           </button>
         </div>
 
-        <div className="project-picker-header">
-          <div className="project-picker-filters">
+        <div className="project-picker-stack">
+          <div className="project-picker-header">
             <label className="search-field project-picker-search">
               <Search size={14} aria-hidden="true" />
               <input
@@ -192,27 +193,13 @@ export function ProjectExportModal({
                 onChange={(event) => setQuery(event.target.value)}
               />
             </label>
-            {!plan && (
-              <select
-                className="field project-picker-cat"
-                aria-label={t("按分类筛选")}
-                value={categoryFilter}
-                onChange={(event) => setCategoryFilter(event.target.value)}
-              >
-                <option value="">{t("全部分类")}</option>
-                {categories.map((cat) => (
-                  <option key={cat.id} value={cat.id}>
-                    {cat.kind === "topic" ? `# ${categoryLabel(cat)}` : categoryLabel(cat)}
-                  </option>
-                ))}
-              </select>
-            )}
+            <div className="project-picker-actions">
+              <button type="button" className="text-button" onClick={selectAllVisible}>{t("全选当前")}</button>
+              <button type="button" className="text-button" onClick={selectDraftedOnly}>{t("仅选已写/已通过")}</button>
+              <button type="button" className="text-button" onClick={() => setSelectedIds([])}>{t("清空")}</button>
+            </div>
           </div>
-          <div className="project-picker-actions">
-            <button type="button" className="text-button" onClick={selectAllVisible}>{t("全选当前")}</button>
-            <button type="button" className="text-button" onClick={selectDraftedOnly}>{t("仅选已写/已通过")}</button>
-            <button type="button" className="text-button" onClick={() => setSelectedIds([])}>{t("清空")}</button>
-          </div>
+          {!plan && <CompactCategoryFilter categories={categories} value={categoryFilter} onChange={setCategoryFilter} />}
         </div>
 
         <div className="project-task-list" role="listbox" aria-multiselectable="true">

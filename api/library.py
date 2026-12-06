@@ -77,6 +77,23 @@ def decode_study_plan(row):
             "category": row["category"], "items": json.loads(row["items_json"])}
 
 
+def decode_project(row):
+    return {
+        "id": row["id"],
+        "slug": row["slug"],
+        "title": row["title"],
+        "description": row["description"],
+        "study_plan_id": row["study_plan_id"],
+        "env_mode": row["env_mode"] or "reuse",
+        "code_source": row["code_source"] or "draft_or_solution",
+        "modules": json.loads(row["modules_json"] or "[]"),
+        "files": json.loads(row["files_json"] or "[]"),
+        "commands": json.loads(row["commands_json"] or "{}"),
+        "created_at": row["created_at"],
+        "updated_at": row["updated_at"],
+    }
+
+
 def imported_task_id(key):
     return "custom_" + uuid5(NAMESPACE_URL, "urn:torchcode:problem-import:" + key).hex
 
@@ -153,6 +170,20 @@ class LibraryStore:
                 );
                 CREATE TABLE IF NOT EXISTS study_plans (
                     id TEXT PRIMARY KEY, title TEXT NOT NULL, description TEXT NOT NULL, items_json TEXT NOT NULL
+                );
+                CREATE TABLE IF NOT EXISTS projects (
+                    id TEXT PRIMARY KEY,
+                    slug TEXT NOT NULL,
+                    title TEXT NOT NULL,
+                    description TEXT NOT NULL DEFAULT '',
+                    study_plan_id TEXT,
+                    env_mode TEXT NOT NULL DEFAULT 'reuse',
+                    code_source TEXT NOT NULL DEFAULT 'draft_or_solution',
+                    modules_json TEXT NOT NULL DEFAULT '[]',
+                    files_json TEXT NOT NULL DEFAULT '[]',
+                    commands_json TEXT NOT NULL DEFAULT '{}',
+                    created_at TEXT NOT NULL,
+                    updated_at TEXT NOT NULL
                 );
                 CREATE TABLE IF NOT EXISTS daily_issues (
                     issue_date TEXT PRIMARY KEY, articles_json TEXT NOT NULL, pack_json TEXT NOT NULL
@@ -577,6 +608,66 @@ class LibraryStore:
         with self.connection() as connection:
             row = connection.execute("SELECT * FROM study_plans WHERE id = ?", (identifier,)).fetchone()
             return decode_study_plan(row) if row else None
+
+    def list_projects(self):
+        with self.connection() as connection:
+            rows = connection.execute("SELECT * FROM projects ORDER BY updated_at DESC, title COLLATE NOCASE").fetchall()
+            return [decode_project(row) for row in rows]
+
+    def get_project(self, identifier):
+        with self.connection() as connection:
+            row = connection.execute("SELECT * FROM projects WHERE id = ?", (identifier,)).fetchone()
+            return decode_project(row) if row else None
+
+    def save_project(self, values, identifier=None):
+        now = timestamp()
+        with self.connection() as connection:
+            existing = (
+                connection.execute("SELECT created_at FROM projects WHERE id = ?", (identifier,)).fetchone()
+                if identifier else None
+            )
+            project_id = identifier if existing else (identifier or f"project_{uuid4().hex}")
+            created_at = existing["created_at"] if existing else now
+            connection.execute(
+                """
+                INSERT INTO projects (
+                    id, slug, title, description, study_plan_id, env_mode, code_source,
+                    modules_json, files_json, commands_json, created_at, updated_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT(id) DO UPDATE SET
+                    slug = excluded.slug,
+                    title = excluded.title,
+                    description = excluded.description,
+                    study_plan_id = excluded.study_plan_id,
+                    env_mode = excluded.env_mode,
+                    code_source = excluded.code_source,
+                    modules_json = excluded.modules_json,
+                    files_json = excluded.files_json,
+                    commands_json = excluded.commands_json,
+                    updated_at = excluded.updated_at
+                """,
+                (
+                    project_id,
+                    values["slug"],
+                    values["title"],
+                    values.get("description", ""),
+                    values.get("study_plan_id"),
+                    values.get("env_mode", "reuse"),
+                    values.get("code_source", "draft_or_solution"),
+                    json.dumps(values.get("modules", []), ensure_ascii=False),
+                    json.dumps(values.get("files", []), ensure_ascii=False),
+                    json.dumps(values.get("commands", {}), ensure_ascii=False),
+                    created_at,
+                    now,
+                ),
+            )
+            row = connection.execute("SELECT * FROM projects WHERE id = ?", (project_id,)).fetchone()
+            return decode_project(row)
+
+    def delete_project(self, identifier):
+        with self.connection() as connection:
+            deleted = connection.execute("DELETE FROM projects WHERE id = ?", (identifier,)).rowcount
+            return bool(deleted)
 
     def delete_study_plan(self, identifier):
         with self.connection() as connection:

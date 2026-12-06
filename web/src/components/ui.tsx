@@ -5,7 +5,7 @@ import { useLanguage } from "@/lib/i18n";
 import { useEffect, useId, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { AlertCircle, BookOpen, ChevronDown, Files, FolderTree, Layers, LogOut, Newspaper, Orbit, Settings2, UserRound, X } from "lucide-react";
+import { AlertCircle, BookOpen, ChevronDown, Files, FolderKanban, FolderTree, Layers, LogOut, Newspaper, Orbit, Settings2, UserRound, X } from "lucide-react";
 import { api, errorMessage, Difficulty } from "@/lib/api";
 import { categoryKind, categoryTagClass, findCategories, groupCategoriesByLayer, sortCategoriesByLayer } from "@/lib/categories";
 import { CategorySearch } from "./category-search";
@@ -53,6 +53,7 @@ export function SiteHeader() {
         <Link href="/problems" prefetch className={pathname.startsWith("/problems") ? "active" : ""}><BookOpen size={16} />{t("题库")}</Link>
         <Link href="/universe" prefetch className={pathname.startsWith("/universe") ? "active" : ""}><Orbit size={16} />{locale === "zh-CN" ? "题目宇宙" : "Universe"}</Link>
         <Link href="/study-plans" className={pathname.startsWith("/study-plans") ? "active" : ""}><Layers size={16} />{t("题集")}</Link>
+        <Link href="/projects" prefetch className={pathname.startsWith("/projects") ? "active" : ""}><FolderKanban size={16} />{t("项目库")}</Link>
         <Link href="/daily" className={pathname.startsWith("/daily") ? "active" : ""}><Newspaper size={16} />{t("每日见闻")}</Link>
         <Link href="/categories" prefetch className={pathname === "/categories" ? "active" : ""}><FolderTree size={16} />{t("分类管理")}</Link>
         <Link href="/documents" prefetch className={pathname === "/documents" ? "active" : ""}><Files size={16} />{t("文档")}</Link>
