@@ -17,44 +17,20 @@ type PaletteItem = {
   icon: "route" | "problem" | "fresh";
 };
 
-export function CommandPalette() {
+function CommandPaletteDialog({ freshSeed, onClose }: { freshSeed: number; onClose: () => void }) {
   const { locale } = useLanguage();
   const zh = locale === "zh-CN";
   const router = useRouter();
-  const { tasks, account } = useLibrary();
-  const [open, setOpen] = useState(false);
+  const { tasks, account, ensureSearchView } = useLibrary();
   const [query, setQuery] = useState("");
   const [selectedIndex, setSelectedIndex] = useState(0);
-  const [freshSeed, setFreshSeed] = useState(1);
   const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    function onKeyDown(event: KeyboardEvent) {
-      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
-        event.preventDefault();
-        setOpen((current) => {
-          const next = !current;
-          if (next) {
-            setQuery("");
-            setSelectedIndex(0);
-            setFreshSeed((seed) => (seed * 1664525 + 1013904223) >>> 0);
-          }
-          return next;
-        });
-      } else if (event.key === "Escape") {
-        setOpen(false);
-      }
-    }
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, []);
-
-  useEffect(() => {
-    if (open) {
-      const frame = requestAnimationFrame(() => inputRef.current?.focus());
-      return () => cancelAnimationFrame(frame);
-    }
-  }, [open]);
+    void ensureSearchView().catch(() => undefined);
+    const frame = requestAnimationFrame(() => inputRef.current?.focus());
+    return () => cancelAnimationFrame(frame);
+  }, [ensureSearchView]);
 
   const items = useMemo<PaletteItem[]>(() => {
     const q = query.trim().toLocaleLowerCase();
@@ -104,10 +80,99 @@ export function CommandPalette() {
 
   function choose(item: PaletteItem | undefined) {
     if (!item) return;
-    setOpen(false);
+    onClose();
     if (item.action) item.action();
     else if (item.href) router.push(item.href);
   }
+
+  return (
+    <div
+      className="command-palette-backdrop"
+      data-command-palette="true"
+      role="dialog"
+      aria-modal="true"
+      aria-label={zh ? "全局快速跳转" : "Quick jump palette"}
+      onClick={(event) => { if (event.target === event.currentTarget) onClose(); }}
+    >
+      <div className="command-palette">
+        <div className="command-palette-input-row">
+          <Search size={17} aria-hidden="true" />
+          <input
+            ref={inputRef}
+            type="search"
+            value={query}
+            aria-label={zh ? "搜索题目或页面" : "Search problems or pages"}
+            placeholder={zh ? "搜索任意题目、题集、文档或页面…" : "Jump to any problem, plan, doc, or page…"}
+            onChange={(event) => { setQuery(event.target.value); setSelectedIndex(0); }}
+            onKeyDown={(event) => {
+              if (event.key === "ArrowDown") {
+                event.preventDefault();
+                setSelectedIndex((idx) => (items.length ? (idx + 1) % items.length : 0));
+              } else if (event.key === "ArrowUp") {
+                event.preventDefault();
+                setSelectedIndex((idx) => (items.length ? (idx - 1 + items.length) % items.length : 0));
+              } else if (event.key === "Enter") {
+                event.preventDefault();
+                choose(items[activeIndex]);
+              }
+            }}
+          />
+          <kbd>ESC</kbd>
+        </div>
+        <div className="command-palette-list" role="listbox">
+          {items.map((item, idx) => (
+            <button
+              key={item.id}
+              type="button"
+              role="option"
+              aria-selected={idx === activeIndex}
+              className={`command-palette-item ${idx === activeIndex ? "active" : ""}`}
+              onMouseEnter={() => setSelectedIndex(idx)}
+              onClick={() => choose(item)}
+            >
+              <span style={{ display: "inline-flex", alignItems: "center", gap: 9, minWidth: 0 }}>
+                {item.icon === "fresh" ? <Compass size={15} aria-hidden="true" />
+                  : item.id === "nav-universe" ? <Orbit size={15} aria-hidden="true" />
+                  : item.id === "nav-plans" ? <Layers size={15} aria-hidden="true" />
+                  : item.id === "nav-daily" ? <Newspaper size={15} aria-hidden="true" />
+                  : item.id === "nav-documents" ? <Files size={15} aria-hidden="true" />
+                  : item.id === "nav-categories" ? <FolderTree size={15} aria-hidden="true" />
+                  : item.id === "nav-env" ? <Settings2 size={15} aria-hidden="true" />
+                  : <BookOpen size={15} aria-hidden="true" />}
+                <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{item.label}</span>
+              </span>
+              <small>{item.hint}</small>
+            </button>
+          ))}
+          {!items.length && <p className="command-palette-empty">{zh ? "没有匹配的题目或页面" : "No matching problems or pages"}</p>}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function CommandPalette() {
+  const { locale } = useLanguage();
+  const zh = locale === "zh-CN";
+  const [open, setOpen] = useState(false);
+  const [freshSeed, setFreshSeed] = useState(1);
+
+  useEffect(() => {
+    function onKeyDown(event: KeyboardEvent) {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        setOpen((current) => {
+          const next = !current;
+          if (next) setFreshSeed((seed) => (seed * 1664525 + 1013904223) >>> 0);
+          return next;
+        });
+      } else if (event.key === "Escape") {
+        setOpen(false);
+      }
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
 
   return (
     <>
@@ -116,76 +181,16 @@ export function CommandPalette() {
         className="site-quick-jump"
         aria-label={zh ? "快速跳转 (Ctrl+K)" : "Quick jump (Ctrl+K)"}
         title={zh ? "快速跳转 (Ctrl+K)" : "Quick jump (Ctrl+K)"}
-        onClick={() => { setQuery(""); setSelectedIndex(0); setOpen(true); }}
+        onClick={() => {
+          setFreshSeed((seed) => (seed * 1664525 + 1013904223) >>> 0);
+          setOpen(true);
+        }}
       >
         <Search size={14} aria-hidden="true" />
         <span>{zh ? "跳转" : "Jump"}</span>
         <kbd>⌘K</kbd>
       </button>
-      {open && (
-        <div
-          className="command-palette-backdrop"
-          data-command-palette="true"
-          role="dialog"
-          aria-modal="true"
-          aria-label={zh ? "全局快速跳转" : "Quick jump palette"}
-          onClick={(event) => { if (event.target === event.currentTarget) setOpen(false); }}
-        >
-          <div className="command-palette">
-            <div className="command-palette-input-row">
-              <Search size={17} aria-hidden="true" />
-              <input
-                ref={inputRef}
-                type="search"
-                value={query}
-                aria-label={zh ? "搜索题目或页面" : "Search problems or pages"}
-                placeholder={zh ? "搜索任意题目、题集、文档或页面…" : "Jump to any problem, plan, doc, or page…"}
-                onChange={(event) => { setQuery(event.target.value); setSelectedIndex(0); }}
-                onKeyDown={(event) => {
-                  if (event.key === "ArrowDown") {
-                    event.preventDefault();
-                    setSelectedIndex((idx) => (items.length ? (idx + 1) % items.length : 0));
-                  } else if (event.key === "ArrowUp") {
-                    event.preventDefault();
-                    setSelectedIndex((idx) => (items.length ? (idx - 1 + items.length) % items.length : 0));
-                  } else if (event.key === "Enter") {
-                    event.preventDefault();
-                    choose(items[activeIndex]);
-                  }
-                }}
-              />
-              <kbd>ESC</kbd>
-            </div>
-            <div className="command-palette-list" role="listbox">
-              {items.map((item, idx) => (
-                <button
-                  key={item.id}
-                  type="button"
-                  role="option"
-                  aria-selected={idx === activeIndex}
-                  className={`command-palette-item ${idx === activeIndex ? "active" : ""}`}
-                  onMouseEnter={() => setSelectedIndex(idx)}
-                  onClick={() => choose(item)}
-                >
-                  <span style={{ display: "inline-flex", alignItems: "center", gap: 9, minWidth: 0 }}>
-                    {item.icon === "fresh" ? <Compass size={15} aria-hidden="true" />
-                      : item.id === "nav-universe" ? <Orbit size={15} aria-hidden="true" />
-                      : item.id === "nav-plans" ? <Layers size={15} aria-hidden="true" />
-                      : item.id === "nav-daily" ? <Newspaper size={15} aria-hidden="true" />
-                      : item.id === "nav-documents" ? <Files size={15} aria-hidden="true" />
-                      : item.id === "nav-categories" ? <FolderTree size={15} aria-hidden="true" />
-                      : item.id === "nav-env" ? <Settings2 size={15} aria-hidden="true" />
-                      : <BookOpen size={15} aria-hidden="true" />}
-                    <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{item.label}</span>
-                  </span>
-                  <small>{item.hint}</small>
-                </button>
-              ))}
-              {!items.length && <p className="command-palette-empty">{zh ? "没有匹配的题目或页面" : "No matching problems or pages"}</p>}
-            </div>
-          </div>
-        </div>
-      )}
+      {open && <CommandPaletteDialog freshSeed={freshSeed} onClose={() => setOpen(false)} />}
     </>
   );
 }

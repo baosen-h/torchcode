@@ -40,7 +40,10 @@ function sourceHost(url: string) {
 
 export function ProblemLibrary({ initialLibrary = null }: { initialLibrary?: Library | null }) {
   const { t, locale, categoryLabel } = useLanguage();
-  const { account, tasks: liveTasks, categories: liveCategories, study_plans: liveStudyPlans, isLoading: libraryLoading, error: libraryError, refresh, updateTaskProgress } = useLibrary();
+  const { account, tasks: liveTasks, categories: liveCategories, study_plans: liveStudyPlans, isLoading: libraryLoading, error: libraryError, refresh, ensureSearchView, seedLibrary, updateTaskProgress } = useLibrary();
+  useEffect(() => {
+    if (initialLibrary) seedLibrary(initialLibrary);
+  }, [initialLibrary, seedLibrary]);
   const tasks = useMemo(
     () => (liveTasks.length || !libraryLoading ? liveTasks : (initialLibrary?.tasks ?? [])),
     [liveTasks, libraryLoading, initialLibrary],
@@ -81,6 +84,9 @@ export function ProblemLibrary({ initialLibrary = null }: { initialLibrary?: Lib
   const didRestoreScroll = useRef(false);
   const query = searchParams.get("q") || "";
   const searchTerm = useDeferredValue(query.trim().toLocaleLowerCase());
+  useEffect(() => {
+    if (query.trim()) void ensureSearchView().catch(() => undefined);
+  }, [query, ensureSearchView]);
   const categoryId = searchParams.get("category") || "";
   const source = searchParams.get("source") || "";
   const difficulty = searchParams.get("difficulty") || "";
@@ -419,7 +425,7 @@ export function ProblemLibrary({ initialLibrary = null }: { initialLibrary?: Lib
         </aside>
         <section className="problem-panel" aria-label={t("题目列表")} ref={problemPanel} tabIndex={-1}>
           <div className="source-tabs">{[{ value: "", label: t("全部题目"), count: tasks.length }, { value: "builtin", label: t("内置练习"), count: tasks.length - customCount }, { value: "custom", label: t("我的问题"), count: customCount }].map((tab) => <button key={tab.value} className={source === tab.value ? "active" : ""} onClick={() => filter("source", tab.value)}>{tab.label}<span>{tab.count}</span></button>)}</div>
-          <div className="filter-bar"><label className="search-field"><Search size={17} /><input aria-label={t("搜索问题")} placeholder={t("搜索标题、问题描述或个人解法…")} value={query} onChange={(event) => filter("q", event.target.value)} /></label>
+          <div className="filter-bar"><label className="search-field"><Search size={17} /><input aria-label={t("搜索问题")} placeholder={t("搜索标题、问题描述或个人解法…")} value={query} onFocus={() => { void ensureSearchView().catch(() => undefined); }} onChange={(event) => { if (event.target.value.trim()) void ensureSearchView().catch(() => undefined); filter("q", event.target.value); }} /></label>
             <select className="field filter-select" aria-label={t("按状态筛选")} value={status} onChange={(event) => filter("status", event.target.value)}><option value="">{t("全部状态")}</option><option value="unexplored">{locale === "zh-CN" ? "未探索（新内容）" : "Unexplored (Fresh)"}</option><option value="todo">{t("未开始")}</option><option value="attempted">{t("进行中")}</option><option value="solved">{t("已解决")}</option></select>
             <select className="field filter-select" aria-label={t("按难度筛选")} value={difficulty} onChange={(event) => filter("difficulty", event.target.value)}><option value="">{t("全部难度")}</option><option>Easy</option><option>Medium</option><option>Hard</option><option value="unset">{t("未设置")}</option></select>
           </div>

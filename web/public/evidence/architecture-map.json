@@ -43,7 +43,8 @@
         "web/src/lib/markdown-section-cards.ts",
         "web/src/components/backup-dialogs.tsx",
         "web/src/components/category-web-ai.tsx",
-        "web/public/problem-import/category-plan.md"
+        "web/public/problem-import/category-plan.md",
+        "web/src/components/workspace-split.tsx"
       ]
     },
     {
@@ -152,6 +153,20 @@
     }
   ],
   "changes": [
+    {
+      "id": "mobile-hydration-and-split-bundle-speed",
+      "date": "2026-12-06",
+      "title": {
+        "zh-CN": "全站首屏与移动端深度加速（-31.6% 桌面 / -12.6% 移动）",
+        "en": "Full-site first-paint & mobile hydration acceleration (-31.6% desktop / -12.6% mobile)"
+      },
+      "summary": {
+        "zh-CN": "落地 6 项经 Chrome 瀑布流实证的首屏与水合优化：① 移除 (workspace)/loading.tsx 与动态 SSR 页多余 Suspense 包装，彻底消除 React 19 流式 hidden +300ms 防闪烁延迟；② 关闭根布局 Inter / JetBrains Mono 字体抢跑 preload（保留 display: swap），释放 200 KB/s 移动端关键 CSS 带宽；③ i18n.tsx 改为英文大词典（82 KB）按需动态分包并惰性编译反向映射与正则模板，中文首屏零下载；④ TaskWorkspace 拆分 Allotment 为桌面按需加载（移动端零下载零 ResizeObserver）并修复 Ctrl+Enter 监听依赖数组；⑤ CommandPalette 拆为轻量触发壳，弹窗打开才订阅 useLibrary()；⑥ LibraryProvider 支持 SSR 种子并把 /library?view=search 推迟至搜索聚焦或打开 Ctrl+K 时按需升级。同口径 Chrome 实测：library-desktop 206→141ms（-31.6%）、problem-desktop 186→130ms（-30.1%）、library-mobile 1301→1137ms（-12.6%）、problem-mobile 1252→1117ms（-10.8%），全部流程 0 失败。",
+        "en": "Ship 6 waterfall-verified first-paint & mobile hydration optimizations: (1) remove (workspace)/loading.tsx and redundant Suspense wrappers on dynamic SSR pages to eliminate React 19's hidden streaming +300ms anti-flicker lock; (2) set preload: false on root Inter/JetBrains Mono fonts (keeping display: swap) so render-blocking CSS isn't starved on 200 KB/s mobile; (3) dynamically code-split the 82 KB English translation bundle and lazily compile reverse/template regexes in i18n.tsx; (4) split Allotment into desktop-only WorkspaceSplit (zero download/ResizeObserver on mobile) and stabilize TaskWorkspace keydown listener via ref; (5) split CommandPalette into a thin trigger shell that subscribes to useLibrary() only when open; and (6) seed LibraryProvider from SSR and defer /library?view=search until search focus or Ctrl+K. Same-profile Chrome results: library-desktop 206->141ms (-31.6%), problem-desktop 186->130ms (-30.1%), library-mobile 1301->1137ms (-12.6%), problem-mobile 1252->1117ms (-10.8%), 0 failures."
+      },
+      "problemKey": "torchcode-build.lazy-i18n-and-view-upgrade",
+      "problemId": "custom_dcdcab6f7b6e520d96a754b446916ed6"
+    },
     {
       "id": "library-speed-and-autonomous-repo-mcp",
       "date": "2026-12-06",

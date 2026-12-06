@@ -6,12 +6,16 @@ import { api, errorMessage, Library, migrateLegacyRecords, type Progress } from 
 import { reconcileLibrary, withTaskProgress } from "@/lib/library-state";
 import type { Account } from "@/lib/auth-server";
 
+type LibraryView = "compact" | "search";
+
 type LibraryContextValue = Library & {
   account: Account | null;
   isLoading: boolean;
   error: string;
   warning: string;
-  refresh: () => Promise<void>;
+  refresh: (targetView?: LibraryView) => Promise<void>;
+  ensureSearchView: () => Promise<void>;
+  seedLibrary: (initial: Library) => void;
   markTaskOpened: (taskId: string, openedAt: string) => void;
   saveCategoryOrder: (categoryIds: string[]) => Promise<void>;
   updateTaskProgress: (taskId: string, progress: Partial<Progress>) => void;
@@ -19,26 +23,27 @@ type LibraryContextValue = Library & {
 
 const LibraryContext = createContext<LibraryContextValue | null>(null);
 const IdentityContext = createContext<Pick<LibraryContextValue, "account" | "warning"> | null>(null);
-const ActionsContext = createContext<Pick<LibraryContextValue, "refresh" | "markTaskOpened" | "saveCategoryOrder" | "updateTaskProgress"> | null>(null);
+const ActionsContext = createContext<Pick<LibraryContextValue, "refresh" | "ensureSearchView" | "seedLibrary" | "markTaskOpened" | "saveCategoryOrder" | "updateTaskProgress"> | null>(null);
 const StructureContext = createContext<Pick<LibraryContextValue, "categories" | "study_plans" | "isLoading"> | null>(null);
 const CATEGORY_ORDER_CHANGED = "torchcode_category_order_changed";
 
 export function LibraryProvider({ account, children }: { account: Account | null; children: React.ReactNode }) {
   const pathname = usePathname();
   const isLibraryNeeded = !pathname.startsWith("/architecture") && pathname !== "/documents" && pathname !== "/me" && !pathname.startsWith("/daily");
-  const view = pathname === "/problems" ? "search" : "compact";
   const [library, setLibrary] = useState<Library>({ database_id: "", categories: [], tasks: [] });
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState("");
   const [warning, setWarning] = useState("");
   const generation = useRef(0);
-  const loadedView = useRef("");
+  const loadedView = useRef<"" | LibraryView>("");
   const lastRefreshedAt = useRef(0);
+  const searchUpgrade = useRef<Promise<void> | null>(null);
   const migration = useRef<{ databaseId: string; result: ReturnType<typeof migrateLegacyRecords> } | null>(null);
 
-  const refresh = useCallback(async () => {
+  const refresh = useCallback(async (requestedView?: LibraryView) => {
+    const view: LibraryView = requestedView ?? (loadedView.current === "search" ? "search" : "compact");
     const current = ++generation.current;
-    if (loadedView.current !== view) setIsLoading(true);
+    if (loadedView.current !== view && !loadedView.current) setIsLoading(true);
     try {
       let nextLibrary = await api<Library>(`/library?view=${view}`);
       const apiVersion = nextLibrary.api_version ?? (await api<{ api_version?: number }>("/health")).api_version;
@@ -67,7 +72,27 @@ export function LibraryProvider({ account, children }: { account: Account | null
     } finally {
       if (current === generation.current) setIsLoading(false);
     }
-  }, [account?.role, view]);
+  }, [account?.role]);
+
+  const seedLibrary = useCallback((initial: Library) => {
+    if (!initial || !initial.tasks.length) return;
+    if (loadedView.current) return;
+    loadedView.current = "compact";
+    lastRefreshedAt.current = Date.now();
+    setLibrary((previous) => (previous.tasks.length ? previous : initial));
+    setIsLoading(false);
+  }, []);
+
+  const ensureSearchView = useCallback(async () => {
+    if (loadedView.current === "search") return;
+    if (!searchUpgrade.current) {
+      const promise = refresh("search").finally(() => {
+        if (searchUpgrade.current === promise) searchUpgrade.current = null;
+      });
+      searchUpgrade.current = promise;
+    }
+    return searchUpgrade.current;
+  }, [refresh]);
 
   const saveCategoryOrder = useCallback(async (categoryIds: string[]) => {
     await api("/categories/order", { method: "PUT", body: JSON.stringify({ category_ids: categoryIds }) });
@@ -92,12 +117,24 @@ export function LibraryProvider({ account, children }: { account: Account | null
 
   useEffect(() => {
     if (!isLibraryNeeded) return;
-    if (pathname === "/problems" || pathname.startsWith("/problems/")) {
-      const timer = window.setTimeout(() => { void refresh().catch(() => undefined); }, 350);
+    if (pathname === "/problems") {
+      // ProblemLibrary seeds fresh SSR compact data synchronously on mount; only fetch if unseeded or stale.
+      if (loadedView.current && Date.now() - lastRefreshedAt.current < 15_000) return;
+      const timer = window.setTimeout(() => {
+        if (!loadedView.current || Date.now() - lastRefreshedAt.current >= 15_000) {
+          void refresh().catch(() => undefined);
+        }
+      }, 1500);
+      return () => window.clearTimeout(timer);
+    }
+    if (pathname.startsWith("/problems/")) {
+      if (loadedView.current) return;
+      const timer = window.setTimeout(() => { void refresh("compact").catch(() => undefined); }, 1500);
       return () => window.clearTimeout(timer);
     }
     void refresh().catch(() => undefined);
   }, [isLibraryNeeded, pathname, refresh]);
+
   useEffect(() => {
     if (!isLibraryNeeded) return;
     const refreshLibrary = () => { void refresh().catch(() => undefined); };
@@ -119,7 +156,7 @@ export function LibraryProvider({ account, children }: { account: Account | null
   }, [account, isLibraryNeeded, refresh]);
 
   const identity = useMemo(() => ({ account, warning }), [account, warning]);
-  const actions = useMemo(() => ({ refresh, saveCategoryOrder, markTaskOpened, updateTaskProgress }), [refresh, saveCategoryOrder, markTaskOpened, updateTaskProgress]);
+  const actions = useMemo(() => ({ refresh, ensureSearchView, seedLibrary, saveCategoryOrder, markTaskOpened, updateTaskProgress }), [refresh, ensureSearchView, seedLibrary, saveCategoryOrder, markTaskOpened, updateTaskProgress]);
   const structure = useMemo(() => ({ categories: library.categories, study_plans: library.study_plans, isLoading }), [library.categories, library.study_plans, isLoading]);
   const value = useMemo(() => ({ ...library, ...identity, ...actions, isLoading, error }), [library, identity, actions, isLoading, error]);
   return <IdentityContext.Provider value={identity}><ActionsContext.Provider value={actions}><StructureContext.Provider value={structure}>

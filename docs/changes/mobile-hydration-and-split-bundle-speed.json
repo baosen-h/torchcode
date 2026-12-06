@@ -1,0 +1,61 @@
+{
+  "change": {
+    "id": "mobile-hydration-and-split-bundle-speed",
+    "date": "2026-12-06",
+    "title": {
+      "zh-CN": "全站首屏与移动端深度加速（-31.6% 桌面 / -12.6% 移动）",
+      "en": "Full-site first-paint & mobile hydration acceleration (-31.6% desktop / -12.6% mobile)"
+    },
+    "summary": {
+      "zh-CN": "落地 6 项经 Chrome 瀑布流实证的首屏与水合优化：① 移除 (workspace)/loading.tsx 与动态 SSR 页多余 Suspense 包装，彻底消除 React 19 流式 hidden +300ms 防闪烁延迟；② 关闭根布局 Inter / JetBrains Mono 字体抢跑 preload（保留 display: swap），释放 200 KB/s 移动端关键 CSS 带宽；③ i18n.tsx 改为英文大词典（82 KB）按需动态分包并惰性编译反向映射与正则模板，中文首屏零下载；④ TaskWorkspace 拆分 Allotment 为桌面按需加载（移动端零下载零 ResizeObserver）并修复 Ctrl+Enter 监听依赖数组；⑤ CommandPalette 拆为轻量触发壳，弹窗打开才订阅 useLibrary()；⑥ LibraryProvider 支持 SSR 种子并把 /library?view=search 推迟至搜索聚焦或打开 Ctrl+K 时按需升级。同口径 Chrome 实测：library-desktop 206→141ms（-31.6%）、problem-desktop 186→130ms（-30.1%）、library-mobile 1301→1137ms（-12.6%）、problem-mobile 1252→1117ms（-10.8%），全部流程 0 失败。",
+      "en": "Ship 6 waterfall-verified first-paint & mobile hydration optimizations: (1) remove (workspace)/loading.tsx and redundant Suspense wrappers on dynamic SSR pages to eliminate React 19's hidden streaming +300ms anti-flicker lock; (2) set preload: false on root Inter/JetBrains Mono fonts (keeping display: swap) so render-blocking CSS isn't starved on 200 KB/s mobile; (3) dynamically code-split the 82 KB English translation bundle and lazily compile reverse/template regexes in i18n.tsx; (4) split Allotment into desktop-only WorkspaceSplit (zero download/ResizeObserver on mobile) and stabilize TaskWorkspace keydown listener via ref; (5) split CommandPalette into a thin trigger shell that subscribes to useLibrary() only when open; and (6) seed LibraryProvider from SSR and defer /library?view=search until search focus or Ctrl+K. Same-profile Chrome results: library-desktop 206->141ms (-31.6%), problem-desktop 186->130ms (-30.1%), library-mobile 1301->1137ms (-12.6%), problem-mobile 1252->1117ms (-10.8%), 0 failures."
+    }
+  },
+  "section": "六、实现练习",
+  "paths": {
+    "web": [
+      "web/src/components/workspace-split.tsx"
+    ]
+  },
+  "problem": {
+    "key": "torchcode-build.lazy-i18n-and-view-upgrade",
+    "title": "实现按需词典懒加载与题库视图去重升级器",
+    "title_en": "Implement Lazy Locale Loader & Deduplicated View Upgrader",
+    "difficulty": "Easy",
+    "categories": ["Web 开发"],
+    "description": "实现前端首屏提速的两项核心状态机：按需加载英文翻译词典的 `LazyTranslator`，以及仅在用户搜索时才从 `compact` 升级到 `search` 且自动去重的 `ViewUpgrader`。\n\n### Signature\n```python\nclass LazyTranslator:\n    def __init__(self, loader):\n        # loader: callable returning dict[str, str] mapping zh -> en\n    def translate(self, locale: str, text: str) -> str:\n        # Returns: text directly for 'zh-CN' without calling loader; loads once for 'en'\n\nclass ViewUpgrader:\n    def __init__(self, fetcher):\n        # fetcher: callable returning dict of upgraded search data\n    def seed_compact(self, data: dict) -> None:\n        # Seed initial SSR compact view if not yet loaded\n    def ensure_search(self) -> dict:\n        # Upgrade to 'search' view at most once; return cached data thereafter\n```\n\n### Requirements\n- `LazyTranslator.translate('zh-CN', text)`: 绝不调用 `loader()`，直接返回 `text`\n- `LazyTranslator.translate('en', text)`: 首次调用时执行一次 `loader()` 并缓存，命中返回译文，未命中返回原 `text`\n- `ViewUpgrader.seed_compact(data)`: 若尚未加载任何视图，则记录 `view = 'compact'` 与 `data`；已升级为 `'search'` 时不可被旧 `compact` 覆盖\n- `ViewUpgrader.ensure_search()`: 若 `view != 'search'`，调用一次 `fetcher()` 更新状态并标记 `view = 'search'`；再次调用直接返回缓存结果，不再重复调用 `fetcher()`\n\n### Steps\n- `LazyTranslator`: 缓存 `_dict = None` → 仅 `locale == 'en'` 且 `_dict is None` 时加载 → `get(text, text)`\n- `ViewUpgrader`: 维护 `self.view`（`''` / `'compact'` / `'search'`）与 `self.data` → 按状态守卫 `seed_compact` 与 `ensure_search`\n\n> **提示**\n> 懒加载的核心是把“默认路径（中文 + 首屏浏览）”的开销降为 0，仅在用户触发英文或搜索时才支付一次加载成本。",
+    "description_en": "Implement two frontend startup optimization primitives: `LazyTranslator` for on-demand English dictionary loading, and `ViewUpgrader` for SSR compact seeding with idempotent upgrade to `search`.\n\n### Signature\n```python\nclass LazyTranslator:\n    def __init__(self, loader):\n        # loader: callable returning dict[str, str] mapping zh -> en\n    def translate(self, locale: str, text: str) -> str:\n        # Returns: text directly for 'zh-CN' without calling loader; loads once for 'en'\n\nclass ViewUpgrader:\n    def __init__(self, fetcher):\n        # fetcher: callable returning dict of upgraded search data\n    def seed_compact(self, data: dict) -> None:\n        # Seed initial SSR compact view if not yet loaded\n    def ensure_search(self) -> dict:\n        # Upgrade to 'search' view at most once; return cached data thereafter\n```\n\n### Requirements\n- `LazyTranslator.translate('zh-CN', text)`: never invoke `loader()`, return `text` directly\n- `LazyTranslator.translate('en', text)`: invoke `loader()` once on first call, cache dict, return mapped string or fallback `text`\n- `ViewUpgrader.seed_compact(data)`: record `view = 'compact'` and `data` only if nothing is loaded yet; never overwrite `'search'`\n- `ViewUpgrader.ensure_search()`: if `view != 'search'`, call `fetcher()` once, store result, set `view = 'search'`; subsequent calls return cached data without calling `fetcher()` again\n\n### Steps\n- `LazyTranslator`: cache `_dict = None` -> load only when `locale == 'en'` and `_dict is None` -> `.get(text, text)`\n- `ViewUpgrader`: track `self.view` (`''`, `'compact'`, `'search'`) and `self.data` -> guard `seed_compact` and `ensure_search`\n\n> **Hint**\n> Keeping the default path (`zh-CN` + initial SSR browse) at zero extra fetches or bundle loads is the key to fast mobile first paint.",
+    "examples": [
+      {
+        "input": "calls = 0; t = LazyTranslator(lambda: {'题库': 'Problems'}); (t.translate('zh-CN', '题库'), t.translate('en', '题库'))",
+        "output": "('题库', 'Problems')",
+        "explanation": "中文直接返回不触发加载；切换英文后首次加载并命中译文。",
+        "explanation_en": "Chinese returns immediately without loading; English loads once and maps the string."
+      },
+      {
+        "input": "u = ViewUpgrader(lambda: {'mode': 'search'}); u.seed_compact({'mode': 'compact'}); (u.view, u.ensure_search(), u.view)",
+        "output": "('compact', {'mode': 'search'}, 'search')",
+        "explanation": "先用 SSR compact 种子初始化，触发搜索时升级一次到 search 并缓存。",
+        "explanation_en": "Seeds from SSR compact data, then upgrades once to search on demand."
+      }
+    ],
+    "images": [],
+    "initial_code": "# ✏️ YOUR IMPLEMENTATION HERE\n\nclass LazyTranslator:\n    def __init__(self, loader):\n        pass  # Store loader and initialize cached dictionary to None\n\n    def translate(self, locale, text):\n        pass  # Fast-path zh-CN without loading; load once for en\n\n\nclass ViewUpgrader:\n    def __init__(self, fetcher):\n        pass  # Store fetcher, view='', data=None\n\n    def seed_compact(self, data):\n        pass  # Seed compact view only when view is empty\n\n    def ensure_search(self):\n        pass  # Fetch search view at most once and cache\n",
+    "solution": "```python\nclass LazyTranslator:\n    def __init__(self, loader):\n        self._loader = loader\n        self._dict = None\n\n    def translate(self, locale: str, text: str) -> str:\n        if locale != 'en':\n            return text\n        if self._dict is None:\n            self._dict = dict(self._loader())\n        return self._dict.get(text, text)\n\n\nclass ViewUpgrader:\n    def __init__(self, fetcher):\n        self._fetcher = fetcher\n        self.view = ''\n        self.data = None\n\n    def seed_compact(self, data: dict) -> None:\n        if not self.view:\n            self.view = 'compact'\n            self.data = data\n\n    def ensure_search(self) -> dict:\n        if self.view != 'search':\n            self.data = self._fetcher()\n            self.view = 'search'\n        return self.data\n```",
+    "solution_en": "```python\nclass LazyTranslator:\n    def __init__(self, loader):\n        self._loader = loader\n        self._dict = None\n\n    def translate(self, locale: str, text: str) -> str:\n        if locale != 'en':\n            return text\n        if self._dict is None:\n            self._dict = dict(self._loader())\n        return self._dict.get(text, text)\n\n\nclass ViewUpgrader:\n    def __init__(self, fetcher):\n        self._fetcher = fetcher\n        self.view = ''\n        self.data = None\n\n    def seed_compact(self, data: dict) -> None:\n        if not self.view:\n            self.view = 'compact'\n            self.data = data\n\n    def ensure_search(self) -> dict:\n        if self.view != 'search':\n            self.data = self._fetcher()\n            self.view = 'search'\n        return self.data\n```",
+    "test_cases": [
+      {
+        "id": "lazy-translator-zh-zero-load",
+        "name": "中文零加载且英文仅加载一次",
+        "code": "loads = [0]\ndef loader():\n    loads[0] += 1\n    return {'题库': 'Problems'}\nt = LazyTranslator(loader)\nassert t.translate('zh-CN', '题库') == '题库'\nassert loads[0] == 0\nassert t.translate('en', '题库') == 'Problems'\nassert t.translate('en', '未知') == '未知'\nassert loads[0] == 1",
+        "enabled": true
+      },
+      {
+        "id": "view-upgrader-idempotent",
+        "name": "SSR 种子与去重搜索升级",
+        "code": "fetches = [0]\ndef fetcher():\n    fetches[0] += 1\n    return {'tasks': ['relu'], 'search': True}\nu = ViewUpgrader(fetcher)\nu.seed_compact({'tasks': ['relu']})\nassert u.view == 'compact' and fetches[0] == 0\nassert u.ensure_search()['search'] is True\nassert u.ensure_search()['search'] is True\nassert fetches[0] == 1\nu.seed_compact({'tasks': ['stale']})\nassert u.view == 'search' and u.data['tasks'] == ['relu']",
+        "enabled": true
+      }
+    ]
+  }
+}
