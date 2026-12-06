@@ -200,6 +200,20 @@
   ],
   "changes": [
     {
+      "id": "spire-sts2-full-loop-pixel-monsters-and-combat-juice",
+      "date": "2026-12-07",
+      "title": {
+        "zh-CN": "无尽尖塔《杀戮尖塔 2》完整玩法与像素怪物重铸：涅奥赐福、分叉路线图、药水/商店/删牌/奇遇事件、像素怪与分步打击演出",
+        "en": "Endless Spire Full Slay-the-Spire 2 Loop & Pixel Monsters: Neow Blessings, Branching Act Map, Potions/Shop/Removal/Events, Pixel Creatures & Visceral Strike Choreography"
+      },
+      "summary": {
+        "zh-CN": "深度还原《杀戮尖塔 2》核心乐趣与打击反馈，并清理已完成的 WebAI 导入入口：1) 从 `web/src/components/cards-studio.tsx` 存档弹窗中移除临时的 WebAI 台词/技能 JSON 导入 UI；2) 重写 `web/src/components/spire-monsters.tsx`，手工绘制 10 款与像素英雄风格 100% 统一的多帧动画像素怪物与 32×32 像素 Boss（噬尸蛞蝓、酸液史莱姆、幽灵骑士、链锤巨像、迷雾织影、焦土炼金师、发条仲裁者及三大像素首领），自带环绕像素粒子与受击纯白帧闪烁；3) 全面扩展 `web/src/lib/spire-engine.ts` 与 `web/src/components/spire-tower.tsx`：新增「涅奥开局三选一赐福」、每幕 10 层 3 路分叉「星穹路线图」（普通/精英/未知事件/神秘商人/营火/宝箱/首领）、金币经济与顶部 3 格战斗即饮药水栏、战后「战利品搜刮 + 跳过选牌换金币」、神秘商人（买牌/买遗物/买药水/删牌精简牌库）、5 个高风险高回报奇遇事件、完整牌库抽屉及 12 张连携组合牌（新增愤怒、飞剑回旋镖、突破横扫、肾上腺素）；4) 强化 `web/src/lib/spire-vfx.ts` 与战斗演出：全屏青/金巨型横扫刀光（`sweep`）、受击屏幕微闪与巨号弹跳伤害数字、分段红色箭头瞄准链、目标怪物四角金色锁定框、出牌中央卡面闪现，以及敌方回合逐只前冲利爪撕裂/盾牌火花的分步演出。",
+        "en": "Bring the complete Slay the Spire 2 gameplay loop, pixel-art creatures, and visceral strike choreography to Endless Spire while removing the temporary WebAI lore importer UI: 1) remove the WebAI lore JSON import button from the Archive modal in `cards-studio.tsx`; 2) replace vector SVG enemies in `spire-monsters.tsx` with 10 hand-crafted multi-frame animated pixel-art monsters & 32x32 pixel Bosses (Corpse Slug, Acid Slime, Spectral Knight, Flail Golem, Void Eye, Cinder Alchemist, Clockwork Arbiter, plus 3 towering Pixel Bosses) featuring orbiting pixel sparks and white hit-flash frames; 3) expand `spire-engine.ts` and `spire-tower.tsx` with Neow's 3-choice opening Blessing, branching 10-row Act Route Maps (Combat/Elite/? Event/Merchant Shop/Campfire/Treasure/Boss), Gold & 3-slot clickable combat Potion Belt, post-battle Spoils with Skip-Card (+15G), Merchant Shop with Card Removal, 5 risk/reward Mystery Events, a live Deck Drawer, and 12 combo cards; 4) supercharge `spire-vfx.ts` and combat staging with full-arena glowing blade sweeps, giant spring-pop damage numbers, segmented red chevron targeting arrows, 4 golden STS2 target corner brackets, center-stage card-cast flash, and sequential staged Enemy Turn animations."
+      },
+      "problemKey": "torchcode-build.spire-map-reachability-and-bezier-arrow",
+      "problemId": "custom_11242f69569b5376b42869fd1d6d7e19"
+    },
+    {
       "id": "spire-standing-pixel-heroes-gate-lobby-and-pagination",
       "date": "2026-12-07",
       "title": {

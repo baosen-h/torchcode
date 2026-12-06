@@ -1,159 +1,844 @@
 "use client";
 
-import React from "react";
+import React, { useEffect, useRef } from "react";
 import type { SpireDeckCard, SpireEnemy } from "@/lib/spire-engine";
 
+type PixelGrid = readonly string[];
+type Palette = Record<string, string>;
+
+interface MonsterSpriteDef {
+  w: number;
+  h: number;
+  pal: Palette;
+  frames: readonly PixelGrid[];
+  /** Optional animated ambient pixels drawn procedurally around the monster */
+  sparks?: { color: string; count: number; radius: number };
+}
+
 /**
- * Custom dark-fantasy animated SVG creatures for Endless Spire enemies & bosses
- * (replaces plain emojis with atmospheric, breathing, glowing illustrated entities).
+ * Hand-crafted multi-frame Pixel-Art Monsters & Bosses matching 100bcards's crisp pixel aesthetic,
+ * inspired by Slay the Spire 2's creature silhouettes (Corpse Slug, Acid Slime, Spectral Knight,
+ * Flail Golem, Void Eye, Cinder Cultist, Clockwork Arbiter, and 3 towering Pixel Bosses).
  */
-export function SpireMonsterSvg({ enemy }: { enemy: SpireEnemy }) {
+const PIXEL_MONSTERS: Record<string, MonsterSpriteDef> = {
+  // 1. Corpse Slug (噬尸蛞蝓 - STS2 style pale-blue & gold ridged slug)
+  slug: {
+    w: 24,
+    h: 20,
+    pal: {
+      k: "#1a1826",
+      b: "#5b86a8",
+      l: "#9ac2de",
+      h: "#d7ecf7",
+      g: "#e5c158",
+      m: "#f4b4b4",
+      e: "#ff5c7a",
+    },
+    frames: [
+      [
+        "........................",
+        "........................",
+        ".....kk.................",
+        "....kmmk................",
+        "...kmkkbkkk.............",
+        "...kklbbbbkkkk..........",
+        "....kllgbbblbbkk........",
+        "...klllgbbllgbbbkk......",
+        "..kkhllggbllggbbbbkk....",
+        "..kmellggblllggbbbbbkk..",
+        "...kkllggbbllggbbbbbbkk.",
+        "....kllgbbbllggbbbbbbbk.",
+        "...kllbbbbblllggbbbbbbk.",
+        "...kbbbbbbbbllggbbbbbbk.",
+        "...kbbbbbbbbbbbbbbbbbbk.",
+        "....kkkkkkkkkkkkkkkkkk..",
+        "........................",
+        "........................",
+        "........................",
+        "........................",
+      ],
+      [
+        "........................",
+        "....kk..................",
+        "...kmmk.................",
+        "....kmkk................",
+        "...kklbbkkk.............",
+        "...kllbbbbkkkk..........",
+        "...klllgbbblbbkk........",
+        "..kkhllggbllgbbbkk......",
+        "..kmellggblllggbbbkk....",
+        "...kkllggbbllggbbbbbkk..",
+        "....kllgbbbllggbbbbbbkk.",
+        "...kllbbbbblllggbbbbbbk.",
+        "...kbbbbbbbbllggbbbbbbk.",
+        "...kbbbbbbbbbbbbbbbbbbk.",
+        "....kkkkkkkkkkkkkkkkkk..",
+        "........................",
+        "........................",
+        "........................",
+        "........................",
+        "........................",
+      ],
+    ],
+    sparks: { color: "#93c5fd", count: 3, radius: 9 },
+  },
+
+  // 2. Acid Slime (酸液史莱姆 - STS2 emerald gel slime with bubbles)
+  slime: {
+    w: 24,
+    h: 20,
+    pal: {
+      k: "#14221c",
+      d: "#1d6f42",
+      g: "#34b86b",
+      l: "#7bf09c",
+      h: "#d8ffe2",
+      e: "#11181c",
+      y: "#fef08a",
+    },
+    frames: [
+      [
+        "........................",
+        "........................",
+        "........kkkkkkkk........",
+        "......kkggggggggkk......",
+        ".....kggllllllggggk.....",
+        "....kglhhllllllggggk....",
+        "....kglhllllllgggggk....",
+        "...kggllllllggggggggk...",
+        "...kggleellgggleelggk...",
+        "...kggleellgggleelggk...",
+        "..kgggllllggggglllgggk..",
+        "..kgggggllgdddgggggggk..",
+        "..kggddggggdddggggddgk..",
+        "..kggdddgggggggggdddgk..",
+        "..kddddddddddddddddddk..",
+        "...kkkkkkkkkkkkkkkkkk...",
+        "........................",
+        "........................",
+        "........................",
+        "........................",
+      ],
+      [
+        "........................",
+        "........................",
+        "........................",
+        ".......kkkkkkkkkk.......",
+        ".....kkggggggggggkk.....",
+        "....kgglllllllgggggk....",
+        "...kglhhlllllllgggggk...",
+        "...kggllllllggggggggk...",
+        "..kgggleellgggleelgggk..",
+        "..kgggleellgggleelgggk..",
+        "..kgggllllggggglllgggk..",
+        ".kggggggllgdddggggggggk.",
+        ".kgggddggggdddggggddggk.",
+        ".kgggdddgggggggggdddggk.",
+        ".kddddddddddddddddddddk.",
+        "..kkkkkkkkkkkkkkkkkkkk..",
+        "........................",
+        "........................",
+        "........................",
+        "........................",
+      ],
+    ],
+    sparks: { color: "#4ade80", count: 4, radius: 10 },
+  },
+
+  // 3. Spectral Knight (幽灵骑士 - STS2 teal ghost armor & glowing greatsword)
+  spectral: {
+    w: 26,
+    h: 26,
+    pal: {
+      k: "#102026",
+      d: "#1b5963",
+      c: "#36a6a8",
+      l: "#7be8df",
+      h: "#d8fffb",
+      y: "#fde047",
+      s: "#94e2ff",
+    },
+    frames: [
+      [
+        "..........kkkk............",
+        ".........kcccck...........",
+        "........kcclllck..........",
+        "........kclhylck..........",
+        "........kcclllck..........",
+        ".......kkcccccckk.........",
+        ".....kkcccllllccckk.......",
+        "....kcccllccccllccck..kk..",
+        "...kcccllccccccclcck.kshk.",
+        "...kccclccccccccclck.kshk.",
+        "...kcccddccccccddcck.kshk.",
+        "....kkcddccccccddcckkshk..",
+        "......kddccccccddccckshk..",
+        "......kddccclccddcckksck..",
+        "......kddccclccddcck.kck..",
+        ".....kkddccccccddcck..k...",
+        ".....kdddccccccdddck......",
+        "....kddddccddccddddk......",
+        "....kdd..kddddk..ddk......",
+        "....k....kdd.dk....k......",
+        ".........kd...k...........",
+        ".........k................",
+        "..........................",
+        "..........................",
+        "..........................",
+        "..........................",
+      ],
+      [
+        "..........................",
+        "..........kkkk............",
+        ".........kcccck...........",
+        "........kcclllck..........",
+        "........kclhylck..........",
+        "........kcclllck..........",
+        ".......kkcccccckk....kk...",
+        ".....kkcccllllccckk.kshk..",
+        "....kcccllccccllcck.kshk..",
+        "...kcccllccccccclck.kshk..",
+        "...kccclccccccccclckkshk..",
+        "...kcccddccccccddcckkshk..",
+        "....kkcddccccccddcckksck..",
+        "......kddccclccddcck.kck..",
+        "......kddccclccddcck..k...",
+        ".....kkddccccccddcck......",
+        ".....kdddccccccdddck......",
+        "....kddddccddccddddk......",
+        ".....kdd.kddddk.ddk.......",
+        ".........kdd.dk...........",
+        ".........kd...k...........",
+        "..........................",
+        "..........................",
+        "..........................",
+        "..........................",
+        "..........................",
+      ],
+    ],
+    sparks: { color: "#5eead4", count: 5, radius: 11 },
+  },
+
+  // 4. Void Eye / Mist Weaver (迷雾织影 - arcane floating pixel eye)
+  eye: {
+    w: 24,
+    h: 22,
+    pal: {
+      k: "#170e24",
+      p: "#5b21b6",
+      v: "#9333ea",
+      l: "#d8b4fe",
+      w: "#f5f3ff",
+      r: "#ff3366",
+      y: "#fde047",
+      c: "#38bdf8",
+    },
+    frames: [
+      [
+        ".........kkkkkk.........",
+        ".......kkvvvvvvkk.......",
+        ".....kkvvllllllvvkk.....",
+        "....kvvlwwwwwwwwlvvk....",
+        "...kvvlwwppvvppwwlvvk...",
+        "..kvvlwwpvrrrrvpwwlvvk..",
+        "..kvlwwpvrrkkrrvpwwlvk..",
+        "..kvlwwpvrrkkrrvpwwlvk..",
+        "..kvvlwwpvrrrrvpwwlvvk..",
+        "...kvvlwwppvvppwwlvvk...",
+        "....kvvlwwwwwwwwlvvk....",
+        ".....kkvvllllllvvkk.....",
+        ".......kkvvppvvkk.......",
+        "......kv.kppppk.vk......",
+        ".....kv...kppk...vk.....",
+        ".....k....kppk....k.....",
+        "...........kk...........",
+        "........................",
+        "........................",
+        "........................",
+        "........................",
+        "........................",
+      ],
+      [
+        "........................",
+        ".........kkkkkk.........",
+        ".......kkvvvvvvkk.......",
+        ".....kkvvllllllvvkk.....",
+        "....kvvlwwwwwwwwlvvk....",
+        "...kvvlwwppvvppwwlvvk...",
+        "..kvvlwwpvrryrvpwwlvvk..",
+        "..kvlwwpvrrkkrrvpwwlvk..",
+        "..kvlwwpvrrkkrrvpwwlvk..",
+        "..kvvlwwpvrryrvpwwlvvk..",
+        "...kvvlwwppvvppwwlvvk...",
+        "....kvvlwwwwwwwwlvvk....",
+        ".....kkvvllllllvvkk.....",
+        ".......kkvvppvvkk.......",
+        ".......kv.kppk.vk.......",
+        "......kv..kppk..vk......",
+        "...........kk...........",
+        "........................",
+        "........................",
+        "........................",
+        "........................",
+        "........................",
+      ],
+    ],
+    sparks: { color: "#c084fc", count: 5, radius: 11 },
+  },
+
+  // 5. Cinder Alchemist / Abyss Stalker (焦土炼金师 - hooded ember cultist)
+  cinder: {
+    w: 24,
+    h: 24,
+    pal: {
+      k: "#1c0e10",
+      d: "#4c1d24",
+      r: "#b91c1c",
+      o: "#f97316",
+      y: "#fde047",
+      w: "#fffbeb",
+      g: "#78716c",
+    },
+    frames: [
+      [
+        "..........oo............",
+        ".........ooyo...........",
+        "........kkrrkk..........",
+        ".......krrrrrrk.........",
+        "......krrddddrrk........",
+        ".....krrdkkkkdrk........",
+        ".....krdkkyykkdrk.......",
+        ".....krdkkkkkkdrk.......",
+        "......krddddddrk........",
+        ".....kkrrrrrrrrkk.......",
+        "....krrddrrrrddrrk..oo..",
+        "...krrdddrrrrdddrrkooyo.",
+        "...krrdddrrrrdddrrkoyyo.",
+        "...krrddrrrrrrddrrk.kk..",
+        "....kkddrrrrrrddkk..kg..",
+        ".....kddrrrrrrddk...kg..",
+        ".....kddrrrrrrddk...kg..",
+        "....kdddrrrrrrdddk..kg..",
+        "....kdddrrrrrrdddk......",
+        "....kkkkkk..kkkkkk......",
+        "........................",
+        "........................",
+        "........................",
+        "........................",
+      ],
+      [
+        ".........oo.............",
+        "........oywo............",
+        "........kkrrkk..........",
+        ".......krrrrrrk.........",
+        "......krrddddrrk........",
+        ".....krrdkkkkdrk........",
+        ".....krdkkyykkdrk.......",
+        ".....krdkkkkkkdrk.......",
+        "......krddddddrk........",
+        ".....kkrrrrrrrrkk..oo...",
+        "....krrddrrrrddrrkoywo..",
+        "...krrdddrrrrdddrrkoyo..",
+        "...krrdddrrrrdddrrk.kk..",
+        "...krrddrrrrrrddrrk.kg..",
+        "....kkddrrrrrrddkk..kg..",
+        ".....kddrrrrrrddk...kg..",
+        ".....kddrrrrrrddk...kg..",
+        "....kdddrrrrrrdddk......",
+        "....kdddrrrrrrdddk......",
+        "....kkkkkk..kkkkkk......",
+        "........................",
+        "........................",
+        "........................",
+        "........................",
+      ],
+    ],
+    sparks: { color: "#fb923c", count: 5, radius: 10 },
+  },
+
+  // 6. Flail Golem / Armored Sentinel (链锤巨像 - STS2 twin-flail bronze knight)
+  golem: {
+    w: 28,
+    h: 26,
+    pal: {
+      k: "#1a171c",
+      d: "#4b4349",
+      m: "#8b7a70",
+      l: "#c7b299",
+      h: "#f2e4cf",
+      r: "#ef4444",
+      y: "#f59e0b",
+    },
+    frames: [
+      [
+        "...........kkkkkk...........",
+        "..........kmmmmmmk..........",
+        ".........kmlhmmlmmk.........",
+        ".........kmkrrkkmmk.........",
+        ".........kmmmmmmmmk.........",
+        "......kkkkddmmmmddkkkk......",
+        "....kkmmmllllmmllllmmmkk....",
+        "...kmmlhmmmmmmmmmmmmlhmmk...",
+        "...kmmmmmmmmmmmmmmmmmmmmk...",
+        "..kmmddmmmmmyyyymmmmddmmmk..",
+        "..kmmddmmmmmyyyymmmmddmmmk..",
+        ".kkmddkmmmmmmmmmmmmmkddmkk..",
+        ".kmdkk.kmmmmmmmmmmmmk.kkdmk.",
+        ".kk....kmmddmmmmddmmk....kk.",
+        "kyk....kmmddmmmmddmmk....kyk",
+        "kyyk...kmmddmmmmddmmk...kyyk",
+        "kyk....kmmmkk..kkmmmk....kyk",
+        ".......kmmmk....kmmmk.......",
+        "......kmmmmk....kmmmmk......",
+        "......kddddk....kddddk......",
+        "......kkkkkk....kkkkkk......",
+        "............................",
+        "............................",
+        "............................",
+        "............................",
+        "............................",
+      ],
+      [
+        "............................",
+        "...........kkkkkk...........",
+        "..........kmmmmmmk..........",
+        ".........kmlhmmlmmk.........",
+        ".........kmkrrkkmmk.........",
+        ".........kmmmmmmmmk.........",
+        "......kkkkddmmmmddkkkk......",
+        "....kkmmmllllmmllllmmmkk....",
+        "...kmmlhmmmmmmmmmmmmlhmmk...",
+        "...kmmmmmmmmmmmmmmmmmmmmk...",
+        "..kmmddmmmmmyyyymmmmddmmmk..",
+        "..kmmddmmmmmyyyymmmmddmmmk..",
+        ".kkmddkmmmmmmmmmmmmmkddmkk..",
+        ".kmdkk.kmmmmmmmmmmmmk.kkdmk.",
+        "kyk....kmmddmmmmddmmk....kyk",
+        "kyyk...kmmddmmmmddmmk...kyyk",
+        "kyk....kmmddmmmmddmmk....kyk",
+        ".......kmmmkk..kkmmmk.......",
+        "......kmmmmk....kmmmmk......",
+        "......kddddk....kddddk......",
+        "......kkkkkk....kkkkkk......",
+        "............................",
+        "............................",
+        "............................",
+        "............................",
+        "............................",
+      ],
+    ],
+    sparks: { color: "#f59e0b", count: 4, radius: 12 },
+  },
+
+  // 7. Clockwork Arbiter (发条仲裁者 - brass mechanical sentinel)
+  clockwork: {
+    w: 24,
+    h: 24,
+    pal: {
+      k: "#1b1610",
+      d: "#6b4c1e",
+      g: "#d97706",
+      y: "#fbbf24",
+      h: "#fef3c7",
+      r: "#ef4444",
+      w: "#ffffff",
+    },
+    frames: [
+      [
+        "..........kkkk..........",
+        ".........kyyyyk.........",
+        "....kk...kgyygk...kk....",
+        "...kyyk.kkggggkk.kyyk...",
+        "....kgykggyyyyggkygk....",
+        ".....kggyyyyyyyyggk.....",
+        "....kggyyddddddyyggk....",
+        "...kggydrrrrrrrrdyggk...",
+        "..kgyydrrrkwwkrrrdyygk..",
+        "..kgyydrrrkwwkrrrdyygk..",
+        "..kgyydrrrrrrrrrrdyygk..",
+        "...kggydrrrrrrrrdyggk...",
+        "....kggyyddddddyyggk....",
+        ".....kggyyyyyyyyggk.....",
+        "....kgykggyyyyggkygk....",
+        "...kyyk.kkggggkk.kyyk...",
+        "....kk...kgyygk...kk....",
+        ".........kyyyyk.........",
+        "..........kkkk..........",
+        "........................",
+        "........................",
+        "........................",
+        "........................",
+        "........................",
+      ],
+      [
+        "........kk....kk........",
+        ".......kyyk..kyyk.......",
+        "........kgykkgyk........",
+        ".....kkkggggggggkkk.....",
+        "...kyyggyyyyyyyyggyyk...",
+        "...kyggyyddddddyyggyk...",
+        "....kggydrrrrrrrrdygk...",
+        "..kkgyydrrrkwwkrrrdygkk.",
+        ".kyygyydrrrkwwkrrrdygyyk",
+        "..kkgyydrrrrrrrrrrdygkk.",
+        "....kggydrrrrrrrrdygk...",
+        "...kyggyyddddddyyggyk...",
+        "...kyyggyyyyyyyyggyyk...",
+        ".....kkkggggggggkkk.....",
+        "........kgykkgyk........",
+        ".......kyyk..kyyk.......",
+        "........kk....kk........",
+        "........................",
+        "........................",
+        "........................",
+        "........................",
+        "........................",
+        "........................",
+        "........................",
+      ],
+    ],
+    sparks: { color: "#fde047", count: 5, radius: 10 },
+  },
+
+  // BOSS 1: Entropy Colossus (熵增巨像 - Crowned Molten-Gold Obsidian Titan)
+  boss_entropy: {
+    w: 32,
+    h: 32,
+    pal: {
+      k: "#140d14",
+      d: "#2d1f2d",
+      p: "#4c2f42",
+      g: "#d97706",
+      y: "#f5c451",
+      h: "#fef3c7",
+      r: "#ff2a55",
+      o: "#f97316",
+    },
+    frames: [
+      [
+        ".........kk....kk....kk.........",
+        "........kyyk..kyyk..kyyk........",
+        "........khyk..khyk..khyk........",
+        "........kyyykkkyyykkkyyk........",
+        ".........kyyyyyyyyyyyyk.........",
+        "........kkddddddddddddkk........",
+        ".......kddppddddddddppddk.......",
+        "......kddpkkrrrrrrrrkkpddk......",
+        "......kddpkrrrohhhorrrkpdk......",
+        "......kddpkkrrrrrrrrkkpddk......",
+        ".......kddppppddddppppddk.......",
+        "...kkkkkggddddddddddddggkkkkk...",
+        "..kgyyyggddddppppppddddggyyygk..",
+        ".kghyyggddppggyyyyggppddggyyhgk.",
+        ".kgyyggddppgyyrrrrryygppddggyyk.",
+        ".kggk.kddppgyyrohhoryygppddk.kgk",
+        "..kk..kddppgyyrrrrryygppddk..kk.",
+        "......kddppggyyyyyyyyggppddk....",
+        "......kdddppggggggggggppdddk....",
+        ".....kddddppppppppppppppddddk...",
+        ".....kddddppddyyyyyyddppddddk...",
+        ".....kddddddddggggggddddddddk...",
+        "......kdddddddkkkkkkdddddddk....",
+        "......kddddddk......kddddddk....",
+        ".....kdddddddk......kdddddddk...",
+        ".....kgggggggk......kgggggggk...",
+        ".....kkkkkkkkk......kkkkkkkkk...",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+      ],
+      [
+        "................................",
+        ".........kk....kk....kk.........",
+        "........kyyk..kyyk..kyyk........",
+        "........khyk..khyk..khyk........",
+        "........kyyykkkyyykkkyyk........",
+        ".........kyyyyyyyyyyyyk.........",
+        "........kkddddddddddddkk........",
+        ".......kddppddddddddppddk.......",
+        "......kddpkkrrrrrrrrkkpddk......",
+        "......kddpkrrrohhhorrrkpdk......",
+        "......kddpkkrrrrrrrrkkpddk......",
+        ".......kddppppddddppppddk.......",
+        "...kkkkkggddddddddddddggkkkkk...",
+        "..kgyyyggddddppppppddddggyyygk..",
+        ".kghyyggddppggyyyyggppddggyyhgk.",
+        ".kgyyggddppgyyrohhoryygppddggyyk",
+        ".kggk.kddppgyyrrrrryygppddk.kgk.",
+        "..kk..kddppggyyyyyyyyggppddk..kk",
+        "......kdddppggggggggggppdddk....",
+        ".....kddddppppppppppppppddddk...",
+        ".....kddddppddyyyyyyddppddddk...",
+        ".....kddddddddggggggddddddddk...",
+        "......kdddddddkkkkkkdddddddk....",
+        "......kddddddk......kddddddk....",
+        ".....kdddddddk......kdddddddk...",
+        ".....kgggggggk......kgggggggk...",
+        ".....kkkkkkkkk......kkkkkkkkk...",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+      ],
+    ],
+    sparks: { color: "#f59e0b", count: 8, radius: 15 },
+  },
+
+  // BOSS 2: Phantom of Babel (巴别塔幽影 - Floating Arcane Monolith Lich)
+  boss_babel: {
+    w: 32,
+    h: 32,
+    pal: {
+      k: "#140b24",
+      d: "#2e1065",
+      p: "#6d28d9",
+      v: "#a855f7",
+      l: "#e879f9",
+      h: "#fdf4ff",
+      c: "#38bdf8",
+    },
+    frames: [
+      [
+        "..............kkkk..............",
+        ".............kvllvk.............",
+        "............kvlhhlvk............",
+        "...........kvvvllvvvk...........",
+        "..........kppvvvvvvppk..........",
+        ".........kppddvvvvddppk.........",
+        "........kppddllhhllppddk........",
+        "........kppddlhllhlppddk........",
+        ".......kppddvvllllvvddppk.......",
+        "...kk..kppddvvvvvvvvddppk..kk...",
+        "..kvlk.kppddppccccppddppk.klvk..",
+        ".kvlhk.kppddppccccppddppk.khlvk.",
+        "..kvlk.kppddddppppddddppk.klvk..",
+        "...kk..kppddvvvvvvvvddppk..kk...",
+        ".......kppddvvllllvvddppk.......",
+        "........kppddvvvvvvddppk........",
+        "........kppddddvvddddppk........",
+        ".........kppddvvvvddppk.........",
+        ".........kppddvllvddppk.........",
+        "..........kppddvvddppk..........",
+        "..........kppddvvddppk..........",
+        "...........kppddddppk...........",
+        "...........kddkddkddk...........",
+        "...........kdk.kk.kdk...........",
+        "...........kk......kk...........",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+      ],
+      [
+        "................................",
+        "..............kkkk..............",
+        ".............kvllvk.............",
+        "............kvlhhlvk............",
+        "...........kvvvllvvvk...........",
+        "..........kppvvvvvvppk..........",
+        ".........kppddvvvvddppk.........",
+        "..kk....kppddllhhllppddk....kk..",
+        ".kvlk...kppddlhllhlppddk...klvk.",
+        "kvlhk..kppddvvllllvvddppk..khlvk",
+        ".kvlk..kppddvvvvvvvvddppk..klvk.",
+        "..kk...kppddppccccppddppk...kk..",
+        ".......kppddppccccppddppk.......",
+        ".......kppddddppppddddppk.......",
+        ".......kppddvvvvvvvvddppk.......",
+        ".......kppddvvllllvvddppk.......",
+        "........kppddvvvvvvddppk........",
+        "........kppddddvvddddppk........",
+        ".........kppddvvvvddppk.........",
+        ".........kppddvllvddppk.........",
+        "..........kppddvvddppk..........",
+        "...........kppddddppk...........",
+        "...........kddkddkddk...........",
+        "...........kdk.kk.kdk...........",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+      ],
+    ],
+    sparks: { color: "#e879f9", count: 9, radius: 15 },
+  },
+
+  // BOSS 3: Chronos Devourer (时之吞噬者 - Celestial Sapphire & Gold Hourglass Wyrm)
+  boss_chronos: {
+    w: 32,
+    h: 32,
+    pal: {
+      k: "#0a1624",
+      d: "#164e63",
+      b: "#0284c7",
+      c: "#38bdf8",
+      l: "#bae6fd",
+      h: "#ffffff",
+      g: "#f59e0b",
+      y: "#fde047",
+    },
+    frames: [
+      [
+        ".....kkkkkkkkkkkkkkkkkkkkkk.....",
+        "....kggggggggggggggggggggggk....",
+        "....kgyyyyyyyyyyyyyyyyyyyygk....",
+        ".....kkbbbbbbbbbbbbbbbbbbkk.....",
+        "......kbbccccccccccccccbbk......",
+        ".......kbbccyyyyyyyyccbbk.......",
+        "........kbbccyyyyyyccbbk........",
+        "....kk...kbbccyyyyccbbk...kk....",
+        "...kclk...kbbccyyccbbk...klck...",
+        "..kclhk....kbbccccbbk....khlck..",
+        "..kclck.....kbbhhbbk.....kclck..",
+        "...kck.......kchhck.......kck...",
+        ".............kchhck.............",
+        "............kbbccbbk............",
+        "...........kbbccccbbk...........",
+        "..........kbbccyyccbbk..........",
+        ".........kbbccyyyyccbbk.........",
+        "........kbbccyyyyyyccbbk........",
+        ".......kbbccyyyyyyyyccbbk.......",
+        "......kbbccccccccccccccbbk......",
+        ".....kkbbbbbbbbbbbbbbbbbbkk.....",
+        "....kgyyyyyyyyyyyyyyyyyyyygk....",
+        "....kggggggggggggggggggggggk....",
+        ".....kkkkkkkkkkkkkkkkkkkkkk.....",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+      ],
+      [
+        "................................",
+        ".....kkkkkkkkkkkkkkkkkkkkkk.....",
+        "....kggggggggggggggggggggggk....",
+        "....kgyyyyyyyyyyyyyyyyyyyygk....",
+        ".....kkbbbbbbbbbbbbbbbbbbkk.....",
+        "......kbbccccccccccccccbbk......",
+        "...kk..kbbccyyyyyyyyccbbk..kk...",
+        "..kclk..kbbccyyyyyyccbbk..klck..",
+        ".kclhk...kbbccyyyyccbbk...khlck.",
+        ".kclck....kbbccyyccbbk....kclck.",
+        "..kck......kbbccccbbk......kck..",
+        "............kbbhhbbk............",
+        ".............kchhck.............",
+        "............kbbccbbk............",
+        "...........kbbccccbbk...........",
+        "..........kbbccyyccbbk..........",
+        ".........kbbccyyyyccbbk.........",
+        "........kbbccyyyyyyccbbk........",
+        ".......kbbccyyyyyyyyccbbk.......",
+        "......kbbccccccccccccccbbk......",
+        ".....kkbbbbbbbbbbbbbbbbbbkk.....",
+        "....kgyyyyyyyyyyyyyyyyyyyygk....",
+        "....kggggggggggggggggggggggk....",
+        ".....kkkkkkkkkkkkkkkkkkkkkk.....",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+      ],
+    ],
+    sparks: { color: "#38bdf8", count: 9, radius: 15 },
+  },
+};
+
+function resolveMonsterSprite(enemy: SpireEnemy): MonsterSpriteDef {
   const n = enemy.name_en.toLowerCase();
+  if (n.includes("entropy colossus")) return PIXEL_MONSTERS.boss_entropy;
+  if (n.includes("babel")) return PIXEL_MONSTERS.boss_babel;
+  if (n.includes("chronos")) return PIXEL_MONSTERS.boss_chronos;
+  if (n.includes("slug") || n.includes("leech")) return PIXEL_MONSTERS.slug;
+  if (n.includes("slime") || n.includes("ooze")) return PIXEL_MONSTERS.slime;
+  if (n.includes("spectral") || n.includes("phantom") || n.includes("wraith")) return PIXEL_MONSTERS.spectral;
+  if (n.includes("mist") || n.includes("observer") || n.includes("void")) return PIXEL_MONSTERS.eye;
+  if (n.includes("cinder") || n.includes("stalker") || n.includes("cultist")) return PIXEL_MONSTERS.cinder;
+  if (n.includes("clockwork")) return PIXEL_MONSTERS.clockwork;
+  return PIXEL_MONSTERS.golem;
+}
 
-  // Boss 1: Entropy Colossus
-  if (n.includes("entropy colossus")) {
-    return (
-      <svg viewBox="0 0 160 150" className="spire-monster-svg is-boss" aria-hidden="true">
-        <defs>
-          <radialGradient id="bossGlow1" cx="50%" cy="45%" r="50%">
-            <stop offset="0%" stopColor="#f59e0b" stopOpacity="0.42" />
-            <stop offset="100%" stopColor="#f59e0b" stopOpacity="0" />
-          </radialGradient>
-        </defs>
-        <circle cx="80" cy="72" r="64" fill="url(#bossGlow1)" />
-        <g className="monster-orbit-slow">
-          <circle cx="80" cy="70" r="52" fill="none" stroke="rgba(245,196,81,0.35)" strokeWidth="1.5" strokeDasharray="8 6" />
-          <polygon points="80,14 85,22 75,22" fill="#f5c451" />
-          <polygon points="80,126 85,118 75,118" fill="#f5c451" />
-        </g>
-        <path d="M46 124 L56 62 L80 42 L104 62 L114 124 Z" fill="#231c24" stroke="#f5c451" strokeWidth="2.5" />
-        <path d="M32 76 L54 58 L48 92 Z M128 76 L106 58 L112 92 Z" fill="#312428" stroke="#f59e0b" strokeWidth="2" />
-        <polygon points="64,40 72,22 80,36 88,22 96,40" fill="#f5c451" />
-        <ellipse cx="80" cy="68" rx="18" ry="12" fill="#120d14" stroke="#fbbf24" strokeWidth="1.8" />
-        <circle cx="80" cy="68" r="6" fill="#ff4d6d" className="monster-core-pulse" />
-        <path d="M64 94 L80 106 L96 94" fill="none" stroke="#f59e0b" strokeWidth="2.5" />
-      </svg>
-    );
-  }
+/**
+ * Crisp animated Pixel-Art Monster & Boss Canvas matching our 100bcards pixel heroes.
+ * Supports multi-frame idle animation, orbiting pixel sparks, and white/crimson hit flash!
+ */
+export function SpireMonsterSvg({ enemy, isHit = false }: { enemy: SpireEnemy; isHit?: boolean }) {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const def = resolveMonsterSprite(enemy);
+  const isBoss = enemy.tier === "boss";
 
-  // Boss 2: Phantom of Babel
-  if (n.includes("babel")) {
-    return (
-      <svg viewBox="0 0 160 150" className="spire-monster-svg is-boss" aria-hidden="true">
-        <defs>
-          <radialGradient id="bossGlow2" cx="50%" cy="48%" r="50%">
-            <stop offset="0%" stopColor="#c084fc" stopOpacity="0.45" />
-            <stop offset="100%" stopColor="#c084fc" stopOpacity="0" />
-          </radialGradient>
-        </defs>
-        <circle cx="80" cy="74" r="64" fill="url(#bossGlow2)" />
-        <g className="monster-orbit-slow">
-          <ellipse cx="80" cy="74" rx="58" ry="20" fill="none" stroke="rgba(192,132,252,0.55)" strokeWidth="2" strokeDasharray="10 5" />
-        </g>
-        <polygon points="80,18 106,56 96,126 64,126 54,56" fill="#1e172c" stroke="#c084fc" strokeWidth="2.5" />
-        <line x1="60" y1="68" x2="100" y2="68" stroke="#e879f9" strokeWidth="2" />
-        <line x1="62" y1="92" x2="98" y2="92" stroke="#a855f7" strokeWidth="2" />
-        <circle cx="80" cy="52" r="9" fill="#f0abfc" className="monster-core-pulse" />
-        <polygon points="36,52 48,44 44,64" fill="#c084fc" opacity="0.7" />
-        <polygon points="124,52 112,44 116,64" fill="#c084fc" opacity="0.7" />
-      </svg>
-    );
-  }
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    canvas.width = def.w;
+    canvas.height = def.h;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
 
-  // Boss 3: Chronos Devourer
-  if (n.includes("chronos")) {
-    return (
-      <svg viewBox="0 0 160 150" className="spire-monster-svg is-boss" aria-hidden="true">
-        <defs>
-          <radialGradient id="bossGlow3" cx="50%" cy="50%" r="50%">
-            <stop offset="0%" stopColor="#38bdf8" stopOpacity="0.44" />
-            <stop offset="100%" stopColor="#38bdf8" stopOpacity="0" />
-          </radialGradient>
-        </defs>
-        <circle cx="80" cy="74" r="64" fill="url(#bossGlow3)" />
-        <g className="monster-orbit-slow">
-          <circle cx="80" cy="74" r="50" fill="none" stroke="#38bdf8" strokeWidth="2" strokeDasharray="4 6" />
-        </g>
-        <polygon points="48,26 112,26 84,74 112,122 48,122 76,74" fill="#132234" stroke="#38bdf8" strokeWidth="2.6" />
-        <polygon points="62,36 98,36 80,64" fill="#f5c451" opacity="0.85" />
-        <polygon points="80,84 96,112 64,112" fill="#38bdf8" opacity="0.85" />
-        <circle cx="80" cy="74" r="7" fill="#ffffff" className="monster-core-pulse" />
-      </svg>
-    );
-  }
+    let frameIdx = 0;
+    let tick = 0;
 
-  // Mist Weaver / Void Observer (Cosmic Floating Eye)
-  if (n.includes("mist") || n.includes("observer")) {
-    return (
-      <svg viewBox="0 0 140 130" className="spire-monster-svg" aria-hidden="true">
-        <defs>
-          <radialGradient id="eyeGlow" cx="50%" cy="50%" r="50%">
-            <stop offset="0%" stopColor="#a855f7" stopOpacity="0.42" />
-            <stop offset="100%" stopColor="#a855f7" stopOpacity="0" />
-          </radialGradient>
-        </defs>
-        <circle cx="70" cy="64" r="52" fill="url(#eyeGlow)" />
-        <g className="monster-orbit-slow">
-          <circle cx="70" cy="64" r="42" fill="none" stroke="rgba(192,132,252,0.5)" strokeWidth="1.8" strokeDasharray="12 6" />
-          <circle cx="112" cy="64" r="4" fill="#e879f9" />
-          <circle cx="28" cy="64" r="4" fill="#38bdf8" />
-        </g>
-        <path d="M24 64 Q70 24 116 64 Q70 104 24 64 Z" fill="#1e162e" stroke="#c084fc" strokeWidth="2.5" />
-        <circle cx="70" cy="64" r="18" fill="#3b1d5e" stroke="#e879f9" strokeWidth="2" />
-        <circle cx="70" cy="64" r="8" fill="#ff4d6d" className="monster-core-pulse" />
-        <circle cx="65" cy="59" r="3" fill="#ffffff" />
-      </svg>
-    );
-  }
+    const paint = () => {
+      ctx.clearRect(0, 0, def.w, def.h);
+      const grid = def.frames[frameIdx % def.frames.length];
+      for (let y = 0; y < grid.length; y++) {
+        const row = grid[y];
+        for (let x = 0; x < row.length; x++) {
+          const ch = row[x];
+          if (ch === ".") continue;
+          const col = isHit ? "#ffffff" : def.pal[ch];
+          if (!col) continue;
+          ctx.fillStyle = col;
+          ctx.fillRect(x, y, 1, 1);
+        }
+      }
 
-  // Cinder Alchemist / Abyss Stalker (Flame / Shadow Wraith)
-  if (n.includes("cinder") || n.includes("stalker")) {
-    return (
-      <svg viewBox="0 0 140 130" className="spire-monster-svg" aria-hidden="true">
-        <defs>
-          <radialGradient id="fireGlow" cx="50%" cy="55%" r="50%">
-            <stop offset="0%" stopColor="#f97316" stopOpacity="0.45" />
-            <stop offset="100%" stopColor="#f97316" stopOpacity="0" />
-          </radialGradient>
-        </defs>
-        <circle cx="70" cy="68" r="52" fill="url(#fireGlow)" />
-        <path d="M40 112 Q46 52 70 24 Q94 52 100 112 Q84 98 70 110 Q56 98 40 112 Z" fill="#2b161a" stroke="#fb923c" strokeWidth="2.4" />
-        <path d="M52 52 L64 60 L54 64 Z M88 52 L76 60 L86 64 Z" fill="#fde047" className="monster-core-pulse" />
-        <circle cx="70" cy="84" r="10" fill="#ef4444" opacity="0.7" />
-        <path d="M30 74 Q42 64 48 80 M110 74 Q98 64 92 80" fill="none" stroke="#f97316" strokeWidth="2.5" strokeLinecap="round" />
-      </svg>
-    );
-  }
+      // Orbiting pixel sparks around creature
+      if (def.sparks && !isHit) {
+        ctx.fillStyle = def.sparks.color;
+        for (let i = 0; i < def.sparks.count; i++) {
+          const angle = tick * 0.25 + (i * Math.PI * 2) / def.sparks.count;
+          const px = Math.round(def.w / 2 + Math.cos(angle) * def.sparks.radius);
+          const py = Math.round(def.h / 2 + Math.sin(angle) * (def.sparks.radius * 0.65));
+          if (px >= 0 && px < def.w && py >= 0 && py < def.h) {
+            ctx.fillRect(px, py, 1, 1);
+          }
+        }
+      }
+      tick += 1;
+      if (tick % 3 === 0) frameIdx += 1;
+    };
 
-  // Clockwork Arbiter (Mechanical Gears)
-  if (n.includes("clockwork")) {
-    return (
-      <svg viewBox="0 0 140 130" className="spire-monster-svg" aria-hidden="true">
-        <g className="monster-orbit-slow">
-          <circle cx="70" cy="64" r="38" fill="#231f1b" stroke="#f5c451" strokeWidth="5" strokeDasharray="10 6" />
-        </g>
-        <circle cx="70" cy="64" r="24" fill="#18161a" stroke="#fbbf24" strokeWidth="2.5" />
-        <polygon points="70,46 84,64 70,82 56,64" fill="#ef4444" className="monster-core-pulse" />
-        <circle cx="70" cy="64" r="5" fill="#fffbeb" />
-      </svg>
-    );
-  }
+    paint();
+    const timer = window.setInterval(paint, 140);
+    return () => window.clearInterval(timer);
+  }, [def, isHit]);
 
-  // Default Armored Sentinel / Knight / Colossus
   return (
-    <svg viewBox="0 0 140 130" className="spire-monster-svg" aria-hidden="true">
-      <defs>
-        <radialGradient id="guardGlow" cx="50%" cy="50%" r="50%">
-          <stop offset="0%" stopColor="#f87171" stopOpacity="0.34" />
-          <stop offset="100%" stopColor="#f87171" stopOpacity="0" />
-        </radialGradient>
-      </defs>
-      <circle cx="70" cy="66" r="50" fill="url(#guardGlow)" />
-      <path d="M38 36 L70 22 L102 36 L96 92 L70 114 L44 92 Z" fill="#232430" stroke="#94a3b8" strokeWidth="2.6" />
-      <path d="M48 44 L70 34 L92 44 L88 86 L70 102 L52 86 Z" fill="#171822" stroke="#f59e0b" strokeWidth="1.6" />
-      <rect x="54" y="54" width="32" height="8" rx="4" fill="#ef4444" className="monster-core-pulse" />
-      <path d="M58 76 L70 86 L82 76" fill="none" stroke="#94a3b8" strokeWidth="2.2" />
-    </svg>
+    <canvas
+      ref={canvasRef}
+      width={def.w}
+      height={def.h}
+      className={`spire-pixel-monster-canvas ${isBoss ? "is-boss" : ""}`}
+      aria-hidden="true"
+    />
   );
 }
 
@@ -173,49 +858,48 @@ export function SpireCardArtSvg({ card }: { card: SpireDeckCard }) {
   if (eff.burn) {
     return (
       <svg viewBox="0 0 80 42" className="spire-card-art-svg" aria-hidden="true">
-        <path d="M40 5 Q52 17 48 31 Q40 38 32 31 Q28 17 40 5 Z" fill="#f97316" opacity="0.88" />
-        <path d="M40 13 Q46 21 44 29 Q40 33 36 29 Q34 21 40 13 Z" fill="#fde047" />
+        <path d="M40 4 Q55 17 50 32 Q40 40 30 32 Q25 17 40 4 Z" fill="#f97316" opacity="0.92" />
+        <path d="M40 12 Q47 21 44 30 Q40 34 36 30 Q33 21 40 12 Z" fill="#fde047" />
       </svg>
     );
   }
   if (eff.aoe_damage || card.kind === "burst") {
     return (
       <svg viewBox="0 0 80 42" className="spire-card-art-svg" aria-hidden="true">
-        <polygon points="40,4 45,16 58,21 45,26 40,38 35,26 22,21 35,16" fill="#f5c451" />
-        <circle cx="40" cy="21" r="5" fill="#fffbeb" />
+        <polygon points="40,3 46,15 60,21 46,27 40,39 34,27 20,21 34,15" fill="#f5c451" />
+        <circle cx="40" cy="21" r="6" fill="#fffbeb" />
       </svg>
     );
   }
   if (eff.block && !eff.damage) {
     return (
       <svg viewBox="0 0 80 42" className="spire-card-art-svg" aria-hidden="true">
-        <path d="M26 8 L40 4 L54 8 L52 24 L40 36 L28 24 Z" fill="#1e3a5f" stroke="#38bdf8" strokeWidth="2.2" />
-        <path d="M40 10 L40 30 M32 18 L48 18" stroke="#bae6fd" strokeWidth="2" />
+        <path d="M25 8 L40 3 L55 8 L53 25 L40 38 L27 25 Z" fill="#1e3a5f" stroke="#38bdf8" strokeWidth="2.4" />
+        <path d="M40 10 L40 31 M31 19 L49 19" stroke="#bae6fd" strokeWidth="2.2" />
       </svg>
     );
   }
   if (eff.heal) {
     return (
       <svg viewBox="0 0 80 42" className="spire-card-art-svg" aria-hidden="true">
-        <rect x="36" y="7" width="8" height="28" rx="2" fill="#4ade80" />
-        <rect x="26" y="17" width="28" height="8" rx="2" fill="#4ade80" />
+        <rect x="36" y="6" width="8" height="30" rx="2" fill="#4ade80" />
+        <rect x="25" y="17" width="30" height="8" rx="2" fill="#4ade80" />
       </svg>
     );
   }
   if (card.kind === "buff" || card.kind === "control") {
     return (
       <svg viewBox="0 0 80 42" className="spire-card-art-svg" aria-hidden="true">
-        <circle cx="40" cy="21" r="13" fill="none" stroke="#c084fc" strokeWidth="2.2" />
-        <polygon points="40,10 49,26 31,26" fill="#e879f9" opacity="0.85" />
+        <circle cx="40" cy="21" r="14" fill="none" stroke="#c084fc" strokeWidth="2.2" />
+        <polygon points="40,9 50,27 30,27" fill="#e879f9" opacity="0.88" />
       </svg>
     );
   }
-  // Attack crossed sword arc
   return (
     <svg viewBox="0 0 80 42" className="spire-card-art-svg" aria-hidden="true">
-      <path d="M22 33 Q40 6 58 11" fill="none" stroke="#fb7185" strokeWidth="3.5" strokeLinecap="round" />
-      <path d="M24 31 Q41 11 56 14" fill="none" stroke="#fff1f2" strokeWidth="1.5" strokeLinecap="round" />
-      <polygon points="56,11 63,9 59,17" fill="#fde68a" />
+      <path d="M18 33 Q40 4 62 11" fill="none" stroke="#fb7185" strokeWidth="4" strokeLinecap="round" />
+      <path d="M21 31 Q41 10 59 14" fill="none" stroke="#fff1f2" strokeWidth="1.6" strokeLinecap="round" />
+      <polygon points="58,11 66,8 61,18" fill="#fde68a" />
     </svg>
   );
 }

@@ -94,7 +94,8 @@
           "torchcode-build.skill-effect-sanitizer-and-star-scaler",
           "torchcode-build.spire-dynamic-damage-and-endless-scaling",
           "torchcode-build.spire-card-fan-and-sts2-glow",
-          "torchcode-build.cards-pagination-window-and-sprite-crop"
+          "torchcode-build.cards-pagination-window-and-sprite-crop",
+          "torchcode-build.spire-map-reachability-and-bezier-arrow"
         ]
       },
       {
@@ -2851,6 +2852,49 @@
           "id": "cards-rgba-sprite-crop",
           "name": "验证透明像素英雄 RGBA 子矩形裁剪",
           "code": "img = [i for i in range(4 * 4 * 4)]\npatch = crop_rgba_region(img, 4, 1, 2, 2, 2)\nassert len(patch) == 16\nassert patch[:8] == img[(2 * 4 + 1) * 4 : (2 * 4 + 3) * 4]\nassert patch[8:] == img[(3 * 4 + 1) * 4 : (3 * 4 + 3) * 4]",
+          "enabled": true
+        }
+      ]
+    },
+    {
+      "key": "torchcode-build.spire-map-reachability-and-bezier-arrow",
+      "title": "实现尖塔分叉路线可达性筛选与二次贝塞尔分段瞄准箭头采样",
+      "title_en": "Implement Spire Branching Map Reachability and Quadratic Bezier Arrow Sampling",
+      "difficulty": "Easy",
+      "categories": [
+        "Web 开发与数据工程/前端、可视化与安全"
+      ],
+      "description": "实现 TorchCode 无尽尖塔分叉路线图与分段瞄准箭（`web/src/lib/spire-engine.ts`、`web/src/components/spire-tower.tsx`）中的两个核心算法：`selectable_map_nodes`（根据当前所在节点返回下一步可点击的房间 ID 集合）与 `sample_bezier_arrow`（沿二次贝塞尔曲线均匀采样分段红色箭头节点的坐标）。\n\n### Signature\n```python\ndef selectable_map_nodes(nodes: list[dict], current_node_id: str | None) -> list[str]:\n    # Each node has {'id': str, 'row': int, 'next_ids': list[str]}\n    # If current_node_id is None, return sorted IDs of row == 1; else sorted next_ids of that node\n\ndef sample_bezier_arrow(x0: float, y0: float, cx: float, cy: float, x1: float, y1: float, steps: int) -> list[tuple[float, float]]:\n    # For i in 1..steps-1, t = i / steps, B(t) = (1-t)^2*P0 + 2(1-t)t*C + t^2*P1, rounded to 1 decimal\n```\n\n### Requirements\n1. `selectable_map_nodes(nodes, current_node_id)`：\n   - 若 `current_node_id is None`（尚未进入第 1 行），返回所有 `node['row'] == 1` 的节点 `id` 按字典序升序排列；\n   - 否则找到 `node['id'] == current_node_id` 的节点，返回其 `next_ids` 按字典序升序排列；若未找到返回 `[]`。\n2. `sample_bezier_arrow(x0, y0, cx, cy, x1, y1, steps)`：\n   - 若 `steps <= 1` 返回 `[]`；\n   - 对每个 `i in range(1, steps)`，令 `t = i / steps`、`inv = 1.0 - t`，计算：\n     - `x = round(inv * inv * x0 + 2 * inv * t * cx + t * t * x1, 1)`\n     - `y = round(inv * inv * y0 + 2 * inv * t * cy + t * t * y1, 1)`\n   - 返回 `[(x, y), ...]`。\n\n### Steps\n- 查询当前路线节点出边生成可点击房间 → 按二次贝塞尔参数采样分段红色箭头坐标\n\n> **提示**\n> 尖塔路线本质上是一张分层有向无环图（DAG），配合 `next_ids` 邻接表即可同时驱动 SVG 虚线连线渲染与玩家步进校验。",
+      "description_en": "Implement two core algorithms powering TorchCode's Endless Spire branching route map (`web/src/lib/spire-engine.ts`) and segmented red targeting arrow (`web/src/components/spire-tower.tsx`): `selectable_map_nodes` and `sample_bezier_arrow`.\n\n### Signature\n```python\ndef selectable_map_nodes(nodes: list[dict], current_node_id: str | None) -> list[str]:\n    # Each node has {'id': str, 'row': int, 'next_ids': list[str]}\n    # If current_node_id is None, return sorted IDs of row == 1; else sorted next_ids of that node\n\ndef sample_bezier_arrow(x0: float, y0: float, cx: float, cy: float, x1: float, y1: float, steps: int) -> list[tuple[float, float]]:\n    # For i in 1..steps-1, t = i / steps, B(t) = (1-t)^2*P0 + 2(1-t)t*C + t^2*P1, rounded to 1 decimal\n```\n\n### Requirements\n1. `selectable_map_nodes(nodes, current_node_id)`:\n   - If `current_node_id is None`, return sorted `id`s of all nodes with `row == 1`.\n   - Otherwise locate `current_node_id` and return its sorted `next_ids` (or `[]` if not found).\n2. `sample_bezier_arrow(x0, y0, cx, cy, x1, y1, steps)`:\n   - Return `[]` if `steps <= 1`.\n   - For `i in range(1, steps)`, compute quadratic Bezier coordinates at `t = i / steps` rounded to 1 decimal place.\n\n### Steps\n- Traverse layered DAG adjacency for next clickable rooms -> sample quadratic Bezier arrow chevrons\n\n> **Hint**\n> Representing each Spire Act as a layered DAG makes both dotted SVG edge rendering and legal move validation trivial and bug-free.",
+      "examples": [
+        {
+          "input": "selectable_map_nodes([{'id':'r1_0','row':1,'next_ids':['r2_0','r2_1']},{'id':'r1_1','row':1,'next_ids':['r2_1']}], None)",
+          "output": "['r1_0', 'r1_1']",
+          "explanation": "未进入地图前，第 1 行的全部入口房间均可选择。",
+          "explanation_en": "Before entering Row 1, all Row-1 starting nodes are selectable."
+        },
+        {
+          "input": "sample_bezier_arrow(0, 100, 50, 0, 100, 100, 2)",
+          "output": "[(50.0, 50.0)]",
+          "explanation": "steps=2 时在 t=0.5 处采样中点，二次贝塞尔中点为 (50.0, 50.0)。",
+          "explanation_en": "With steps=2, t=0.5 evaluates the quadratic Bezier midpoint at (50.0, 50.0)."
+        }
+      ],
+      "images": [],
+      "initial_code": "# ✏️ YOUR IMPLEMENTATION HERE\n\ndef selectable_map_nodes(nodes: list[dict], current_node_id: str | None) -> list[str]:\n    pass\n\ndef sample_bezier_arrow(x0: float, y0: float, cx: float, cy: float, x1: float, y1: float, steps: int) -> list[tuple[float, float]]:\n    pass\n",
+      "solution": "```python\ndef selectable_map_nodes(nodes: list[dict], current_node_id: str | None) -> list[str]:\n    if current_node_id is None:\n        return sorted(str(n[\"id\"]) for n in nodes if n.get(\"row\") == 1)\n    for n in nodes:\n        if n.get(\"id\") == current_node_id:\n            return sorted(str(x) for x in n.get(\"next_ids\", []))\n    return []\n\ndef sample_bezier_arrow(x0: float, y0: float, cx: float, cy: float, x1: float, y1: float, steps: int) -> list[tuple[float, float]]:\n    if steps <= 1:\n        return []\n    out: list[tuple[float, float]] = []\n    for i in range(1, steps):\n        t = i / steps\n        inv = 1.0 - t\n        x = round(inv * inv * x0 + 2.0 * inv * t * cx + t * t * x1, 1)\n        y = round(inv * inv * y0 + 2.0 * inv * t * cy + t * t * y1, 1)\n        out.append((x, y))\n    return out\n```",
+      "solution_en": "```python\ndef selectable_map_nodes(nodes: list[dict], current_node_id: str | None) -> list[str]:\n    if current_node_id is None:\n        return sorted(str(n[\"id\"]) for n in nodes if n.get(\"row\") == 1)\n    for n in nodes:\n        if n.get(\"id\") == current_node_id:\n            return sorted(str(x) for x in n.get(\"next_ids\", []))\n    return []\n\ndef sample_bezier_arrow(x0: float, y0: float, cx: float, cy: float, x1: float, y1: float, steps: int) -> list[tuple[float, float]]:\n    if steps <= 1:\n        return []\n    out: list[tuple[float, float]] = []\n    for i in range(1, steps):\n        t = i / steps\n        inv = 1.0 - t\n        x = round(inv * inv * x0 + 2.0 * inv * t * cx + t * t * x1, 1)\n        y = round(inv * inv * y0 + 2.0 * inv * t * cy + t * t * y1, 1)\n        out.append((x, y))\n    return out\n```",
+      "test_cases": [
+        {
+          "id": "spire-map-dag-reachability",
+          "name": "验证尖塔分叉地图起点与邻接节点可达性",
+          "code": "nodes = [\n    {'id': 'r1_b', 'row': 1, 'next_ids': ['r2_b', 'r2_a']},\n    {'id': 'r1_a', 'row': 1, 'next_ids': ['r2_a']},\n    {'id': 'r2_a', 'row': 2, 'next_ids': ['r3_boss']},\n]\nassert selectable_map_nodes(nodes, None) == ['r1_a', 'r1_b']\nassert selectable_map_nodes(nodes, 'r1_b') == ['r2_a', 'r2_b']\nassert selectable_map_nodes(nodes, 'missing') == []",
+          "enabled": true
+        },
+        {
+          "id": "spire-bezier-arrow-sampling",
+          "name": "验证二次贝塞尔分段瞄准箭头坐标采样",
+          "code": "assert sample_bezier_arrow(0, 100, 50, 0, 100, 100, 1) == []\nassert sample_bezier_arrow(0, 100, 50, 0, 100, 100, 2) == [(50.0, 50.0)]\npts = sample_bezier_arrow(0, 100, 50, 0, 100, 100, 4)\nassert pts == [(25.0, 62.5), (50.0, 50.0), (75.0, 62.5)]",
           "enabled": true
         }
       ]

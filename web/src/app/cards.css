@@ -3601,6 +3601,474 @@
 .spire-reward-kicker { font-size: 0.74rem; font-weight: 700; color: #f5c451; }
 .spire-reward-card strong { font-size: 1.04rem; }
 .spire-reward-card p { margin: 0; font-size: 0.82rem; color: var(--muted); line-height: 1.5; }
+.spire-reward-card.is-sold { opacity: 0.4; cursor: default; transform: none !important; }
+
+/* Animated Pixel-Art Monsters & Bosses + STS2 Target Corner Brackets + Cast Flash */
+.spire-pixel-monster-canvas {
+  display: block;
+  width: 136px;
+  height: 124px;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+  filter: drop-shadow(0 12px 16px rgba(0, 0, 0, 0.72));
+  animation: spireMonsterFloat 3s ease-in-out infinite;
+  position: relative;
+  z-index: 2;
+}
+
+.spire-pixel-monster-canvas.is-boss {
+  width: 176px;
+  height: 176px;
+  filter: drop-shadow(0 16px 26px rgba(245, 158, 11, 0.36));
+}
+
+.spire-enemy-unit.is-dead .spire-pixel-monster-canvas {
+  animation: none;
+}
+
+.spire-monster-stage-wrap {
+  position: relative;
+}
+
+.spire-corner-brackets {
+  position: absolute;
+  inset: -4px -8px 4px;
+  pointer-events: none;
+  z-index: 3;
+}
+
+.spire-corner-brackets span {
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  border-color: #f5c451;
+  border-style: solid;
+  border-width: 0;
+  filter: drop-shadow(0 0 6px rgba(245, 196, 81, 0.75));
+}
+
+.spire-corner-brackets .br-tl { top: 0; left: 0; border-top-width: 3px; border-left-width: 3px; }
+.spire-corner-brackets .br-tr { top: 0; right: 0; border-top-width: 3px; border-right-width: 3px; }
+.spire-corner-brackets .br-bl { bottom: 0; left: 0; border-bottom-width: 3px; border-left-width: 3px; }
+.spire-corner-brackets .br-br { bottom: 0; right: 0; border-bottom-width: 3px; border-right-width: 3px; }
+
+@keyframes spireCastFlash {
+  0% { opacity: 0; transform: translate(-50%, -20%) scale(0.75); }
+  25% { opacity: 1; transform: translate(-50%, -50%) scale(1.06); }
+  75% { opacity: 1; transform: translate(-50%, -54%) scale(1.02); }
+  100% { opacity: 0; transform: translate(-50%, -72%) scale(0.9); }
+}
+
+.spire-cast-flash {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  z-index: 7;
+  width: 158px;
+  padding: 14px 12px 12px;
+  border-radius: 16px;
+  background: linear-gradient(168deg, #2b2236, #14121d);
+  border: 2px solid #fde047;
+  box-shadow: 0 0 36px rgba(245, 196, 81, 0.52), 0 18px 36px rgba(0, 0, 0, 0.7);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  pointer-events: none;
+  animation: spireCastFlash 320ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.spire-cast-flash strong {
+  font-size: 0.92rem;
+  color: #fef3c7;
+  text-align: center;
+}
+
+/* Top Run Bar: Gold Pill, 3-Slot Clickable Potion Belt & Deck Drawer */
+.spire-gold-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 11px;
+  border-radius: 999px;
+  background: rgba(245, 196, 81, 0.14);
+  border: 1px solid rgba(245, 196, 81, 0.42);
+  color: #fde68a;
+  font-size: 0.82rem;
+}
+
+.spire-potion-belt {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.spire-potion-slot {
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.05);
+  color: #fafafa;
+  font-size: 0.96rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: default;
+  transition: transform 140ms ease, border-color 140ms ease, box-shadow 140ms ease;
+}
+
+.spire-potion-slot.is-empty {
+  color: #525266;
+  border-style: dashed;
+}
+
+.spire-potion-slot.is-ready {
+  cursor: pointer;
+  border-color: rgba(56, 189, 248, 0.65);
+  background: radial-gradient(circle at 50% 40%, rgba(56, 189, 248, 0.22), rgba(15, 23, 42, 0.6));
+  box-shadow: 0 0 12px rgba(56, 189, 248, 0.3);
+}
+
+.spire-potion-slot.is-ready:hover {
+  transform: translateY(-2px) scale(1.1);
+  border-color: #fde047;
+  box-shadow: 0 0 18px rgba(250, 204, 21, 0.5);
+}
+
+.spire-hud-btn {
+  padding: 6px 12px;
+  font-size: 0.8rem;
+}
+
+.spire-deck-drawer {
+  padding: 18px;
+  border-radius: 16px;
+  background: #161720;
+  border: 1px solid #323244;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.spire-deck-drawer-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+/* Neow Starting Blessing, Mystery Events & Treasure Chest */
+.spire-neow-stage {
+  position: relative;
+  overflow: hidden;
+  padding: 36px 28px;
+  border-radius: 22px;
+  background: linear-gradient(160deg, #101d2c 0%, #131320 62%, #1d1526 100%);
+  border: 1.5px solid rgba(56, 189, 248, 0.36);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  text-align: center;
+}
+
+.spire-neow-glow {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse 56% 52% at 50% 24%, rgba(56, 189, 248, 0.18), transparent 68%);
+  pointer-events: none;
+}
+
+.spire-neow-avatar {
+  position: relative;
+  z-index: 1;
+  font-size: 3.4rem;
+  line-height: 1;
+  filter: drop-shadow(0 0 24px rgba(56, 189, 248, 0.55));
+}
+
+.spire-neow-stage h3 {
+  position: relative;
+  z-index: 1;
+  margin: 0;
+  font-size: 1.4rem;
+  color: #f0f9ff;
+}
+
+.spire-event-story {
+  position: relative;
+  z-index: 1;
+  max-width: 620px;
+  margin: 0;
+  font-size: 0.92rem;
+  line-height: 1.65;
+  color: #cbd5e1;
+}
+
+.spire-neow-list {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  max-width: 660px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 8px;
+}
+
+.spire-neow-choice {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  padding: 15px 18px;
+  border-radius: 14px;
+  border: 1.5px solid rgba(56, 189, 248, 0.34);
+  background: rgba(15, 23, 42, 0.72);
+  color: #f8fafc;
+  text-align: left;
+  cursor: pointer;
+  transition: transform 140ms ease, border-color 140ms ease, box-shadow 140ms ease;
+}
+
+.spire-neow-choice:hover {
+  transform: translateX(4px);
+  border-color: #7dd3fc;
+  box-shadow: 0 0 22px rgba(56, 189, 248, 0.25);
+}
+
+.spire-neow-choice.tone-gold {
+  border-color: rgba(245, 196, 81, 0.45);
+  background: rgba(45, 32, 16, 0.65);
+}
+
+.spire-neow-choice.tone-gold:hover {
+  border-color: #fde047;
+  box-shadow: 0 0 22px rgba(245, 196, 81, 0.28);
+}
+
+.spire-neow-choice.tone-risk {
+  border-color: rgba(248, 113, 113, 0.45);
+  background: rgba(46, 18, 26, 0.68);
+}
+
+.spire-neow-choice.tone-risk:hover {
+  border-color: #fb7185;
+  box-shadow: 0 0 22px rgba(239, 68, 68, 0.28);
+}
+
+.spire-neow-icon { font-size: 1.7rem; flex-shrink: 0; }
+.spire-neow-choice strong { display: block; font-size: 0.98rem; color: #fafafa; }
+.spire-neow-choice p { margin: 4px 0 0; font-size: 0.82rem; color: #cbd5e1; }
+
+/* Branching Spire Route Map (STS2 Image 4!) */
+.spire-map-shell {
+  padding: 24px 26px;
+  border-radius: 22px;
+  background:
+    radial-gradient(ellipse 70% 50% at 50% 15%, rgba(245, 196, 81, 0.08), transparent 65%),
+    linear-gradient(180deg, #1b1926 0%, #14131c 100%);
+  border: 1.5px solid #353248;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.spire-map-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.spire-map-header h3 {
+  margin: 6px 0 0;
+  font-size: 1.25rem;
+  color: #fef3c7;
+}
+
+.spire-map-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.spire-legend-item {
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  font-size: 0.74rem;
+  color: #d4d4e0;
+}
+
+.spire-map-canvas {
+  position: relative;
+  width: 100%;
+  height: 560px;
+  border-radius: 16px;
+  background:
+    radial-gradient(circle at 50% 8%, rgba(245, 158, 11, 0.14), transparent 36%),
+    linear-gradient(180deg, #24212e 0%, #1a1822 100%);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  overflow: hidden;
+}
+
+.spire-map-lines {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+@keyframes spireNodePulse {
+  0%, 100% { box-shadow: 0 0 0 2px rgba(245, 196, 81, 0.85), 0 0 22px rgba(245, 196, 81, 0.45); }
+  50% { box-shadow: 0 0 0 5px rgba(254, 240, 138, 0.95), 0 0 32px rgba(245, 196, 81, 0.78); }
+}
+
+.spire-map-node {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  border: 1.5px solid rgba(255, 255, 255, 0.15);
+  background: rgba(20, 19, 30, 0.92);
+  color: #a1a1b5;
+  font-size: 0.76rem;
+  font-weight: 800;
+  cursor: default;
+  z-index: 2;
+  transition: transform 140ms ease, border-color 140ms ease, background 140ms ease;
+}
+
+.spire-map-node.type-boss {
+  padding: 8px 18px;
+  font-size: 0.92rem;
+  border-color: rgba(245, 196, 81, 0.55);
+  background: linear-gradient(135deg, #351d1d, #1f1622);
+  color: #fde68a;
+}
+
+.spire-map-node.type-elite { border-color: rgba(192, 132, 252, 0.42); color: #e9d5ff; }
+.spire-map-node.type-shop { border-color: rgba(245, 196, 81, 0.4); color: #fde68a; }
+.spire-map-node.type-campfire { border-color: rgba(249, 115, 22, 0.42); color: #fed7aa; }
+.spire-map-node.type-treasure { border-color: rgba(56, 189, 248, 0.45); color: #bae6fd; }
+
+.spire-map-node.is-visited {
+  opacity: 0.42;
+  border-style: dashed;
+}
+
+.spire-map-node.is-current {
+  opacity: 1;
+  border-color: #38bdf8;
+  background: rgba(14, 116, 144, 0.42);
+  color: #f0f9ff;
+}
+
+.spire-map-node.is-selectable {
+  cursor: pointer;
+  color: #fffbeb;
+  border-color: #fde047;
+  background: linear-gradient(135deg, #382a16, #241d29);
+  animation: spireNodePulse 1.7s ease-in-out infinite;
+}
+
+.spire-map-node.is-selectable:hover {
+  transform: translate(-50%, -50%) scale(1.12);
+}
+
+/* Spoils Bar & Merchant Shop */
+.spire-spoils-bar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+}
+
+.spire-spoil-pill {
+  padding: 9px 16px;
+  border-radius: 12px;
+  border: 1.5px solid rgba(56, 189, 248, 0.45);
+  background: rgba(15, 23, 42, 0.8);
+  color: #e0f2fe;
+  font-size: 0.86rem;
+  font-weight: 800;
+  cursor: pointer;
+  transition: transform 140ms ease, border-color 140ms ease;
+}
+
+.spire-spoil-pill:hover:not(:disabled) {
+  transform: translateY(-2px);
+  border-color: #fde047;
+}
+
+.spire-spoil-pill.is-gold {
+  border-color: rgba(245, 196, 81, 0.6);
+  background: rgba(52, 37, 14, 0.72);
+  color: #fde68a;
+}
+
+.spire-spoil-pill.is-danger {
+  border-color: rgba(248, 113, 113, 0.55);
+  background: rgba(54, 18, 24, 0.72);
+  color: #fecaca;
+}
+
+.spire-spoil-pill.is-claimed,
+.spire-spoil-pill:disabled {
+  opacity: 0.42;
+  cursor: default;
+}
+
+.spire-shop-section-title {
+  font-size: 0.82rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #f5c451;
+}
+
+.spire-shop-cards-grid {
+  width: 100%;
+  max-width: 920px;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(195px, 1fr));
+  gap: 14px;
+}
+
+.spire-shop-row-split {
+  width: 100%;
+  max-width: 920px;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 16px;
+}
+
+.spire-shop-subbox {
+  padding: 14px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.spire-price-tag {
+  margin-top: auto;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: rgba(245, 196, 81, 0.16);
+  color: #fde68a;
+  font-size: 0.8rem;
+  font-weight: 800;
+}
 
 @media (max-width: 1020px) {
   .spire-battlefield,

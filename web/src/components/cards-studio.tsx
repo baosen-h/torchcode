@@ -167,7 +167,6 @@ export function CardsStudio() {
   const [showArchiveModal, setShowArchiveModal] = useState(false);
   const [confirmReset, setConfirmReset] = useState(false);
   const archiveInputRef = useRef<HTMLInputElement>(null);
-  const loreInputRef = useRef<HTMLInputElement>(null);
 
   const [filterScope, setFilterScope] = useState<"all" | "limited" | "favorite">("all");
   const [filterRarity, setFilterRarity] = useState<"ALL" | Rarity>("ALL");
@@ -480,36 +479,6 @@ export function CardsStudio() {
     } finally {
       setBusy(false);
       if (archiveInputRef.current) archiveInputRef.current.value = "";
-    }
-  }
-
-  async function handleImportLoreFile(file: File) {
-    setBusy(true);
-    setError("");
-    try {
-      const text = await file.text();
-      const parsed = JSON.parse(text) as { characters?: Record<string, unknown>[] } | Record<string, unknown>[];
-      const characters = Array.isArray(parsed) ? parsed : parsed.characters;
-      if (!Array.isArray(characters)) {
-        throw new Error(locale === "zh-CN" ? "JSON 需包含 characters 数组" : "Expected a characters array in JSON");
-      }
-      const res = await api<{ updated: number; received: number; state: CardsState }>("/cards/catalog/import-lore", {
-        method: "POST",
-        body: JSON.stringify({ characters }),
-      });
-      applyState(res.state);
-      playSfx("levelUp");
-      setShowArchiveModal(false);
-      setNotice(
-        locale === "zh-CN"
-          ? `已导入并更新 ${res.updated} 位角色的专属台词、名言与技能。`
-          : `Updated bespoke lore and skills for ${res.updated} character(s).`,
-      );
-    } catch (failure) {
-      setError(errorMessage(failure));
-    } finally {
-      setBusy(false);
-      if (loreInputRef.current) loreInputRef.current.value = "";
     }
   }
 
@@ -1769,35 +1738,6 @@ export function CardsStudio() {
                 onClick={() => archiveInputRef.current?.click()}
               >
                 <Upload size={15} /> {locale === "zh-CN" ? "选择存档文件" : "Load JSON"}
-              </button>
-            </div>
-
-            <div className="archive-action-row">
-              <div>
-                <strong>{locale === "zh-CN" ? "导入人物台词与技能包" : "Import Persona Lore & Skills"}</strong>
-                <p className="muted" style={{ margin: "4px 0 0", fontSize: "0.82rem" }}>
-                  {locale === "zh-CN"
-                    ? "上传由 WebAI 按 format.md 生成的 JSON，批量更新 SR / SSR / UR 角色的真实名言、愿望与双技能。"
-                    : "Upload WebAI JSON generated with format.md to enrich SR/SSR/UR quotes, wishes, and Normal+Special skills."}
-                </p>
-              </div>
-              <input
-                ref={loreInputRef}
-                type="file"
-                accept="application/json,.json"
-                style={{ display: "none" }}
-                onChange={(e) => {
-                  const file = e.target.files?.[0];
-                  if (file) void handleImportLoreFile(file);
-                }}
-              />
-              <button
-                type="button"
-                className="cards-btn-secondary"
-                disabled={busy}
-                onClick={() => loreInputRef.current?.click()}
-              >
-                <Sparkles size={15} /> {locale === "zh-CN" ? "导入台词/技能 JSON" : "Import Lore JSON"}
               </button>
             </div>
 
