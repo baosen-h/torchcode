@@ -1,55 +1,46 @@
 {
   "protocol": 1,
   "date": "2026-12-07",
-  "previous_release": "assert-diff-code-highlight-and-project-ux",
-  "current_release": "living-human-cards-gacha-and-relic-skins",
+  "previous_release": "living-human-cards-gacha-and-relic-skins",
+  "current_release": "cards-3d-webgl-packs-and-isometric-portraits",
   "comparison_id": "universe-vibe-redesign-20261203",
   "profile": "windows-local-v2",
   "runs": 9,
   "dataset_sha256": "9940cfac68f8d6a88e25541e015c3f5cf57e9b065a60d71c32993d025c10918e",
-  "course_sha256": "27b17d936503ac31de135d7e88e124e3c6a941fcced4132d5903f9cbe61eafa7",
+  "course_sha256": "2340432919cb4c8024b191632a2e745f92474215915e38bfa479fae213024c40",
   "metrics": {
     "library-desktop": {
       "before_ms": 138,
-      "after_ms": 138,
-      "delta_pct": 0.0
+      "after_ms": 136,
+      "delta_pct": -1.4
     },
     "problem-desktop": {
-      "before_ms": 126,
+      "before_ms": 129,
       "after_ms": 129,
-      "delta_pct": 2.4
+      "delta_pct": 0.0
     },
     "library-mobile": {
-      "before_ms": 1155,
-      "after_ms": 1118,
-      "delta_pct": -3.2
+      "before_ms": 1118,
+      "after_ms": 1137,
+      "delta_pct": 1.7
     },
     "problem-mobile": {
-      "before_ms": 1144,
-      "after_ms": 1140,
-      "delta_pct": -0.3
+      "before_ms": 1140,
+      "after_ms": 1146,
+      "delta_pct": 0.5
     }
   },
   "changed_files": [
-    "api/cards.py",
-    "api/cards_routes.py",
-    "api/cards_seed.py",
-    "api/daily.py",
-    "api/data/human_seed.json.gz",
-    "api/main.py",
-    "api/tests/test_cards.py",
-    "docs/changes/living-human-cards-gacha-and-relic-skins.json",
-    "docs/reports/living-human-cards-gacha-and-relic-skins-20261207.json",
+    "docs/changes/cards-3d-webgl-packs-and-isometric-portraits.json",
+    "docs/reports/cards-3d-webgl-packs-and-isometric-portraits-20261207.json",
     "problem-packs/torchcode-from-zero.json",
-    "web/src/app/(workspace)/cards/page.tsx",
     "web/src/app/cards.css",
-    "web/src/app/globals.css",
     "web/src/components/card-visuals.tsx",
     "web/src/components/cards-studio.tsx",
-    "web/src/components/ui.tsx",
     "web/src/lib/architecture-map.json",
-    "web/src/lib/quality-reports.json",
-    "web/src/lib/translations.ts"
+    "web/src/lib/pack3d-engine.ts",
+    "web/src/lib/pixel-portrait-engine.ts",
+    "web/src/lib/quality-reports.json"
   ],
-  "notes": "Shipped TorchCode's dark living Humanity Cards gacha (/cards) with server-side SQLite pool (2,000 Pantheon 2.0 historical humans compressed to 125 KB server-only + 12 inaugural Limited UR figures + infinite procedural humans + silent Daily Brief background human seeding), 30-min free market shelf, isolated Standard / Biweekly Limited UP / Weekend 6-Hero Rerun banners with persistent 75 soft / 100 hard pity & target guarantee, tiered rarity star caps (N:2..UR:6) with 0-6 star visual evolution, and 2-star switchable Relic Skins leaving Classic cards untouched. Zero regressions across Chrome frozen workflows (library-desktop 138ms, problem-desktop 129ms, library-mobile 1118ms -3.2%), ESLint 0 errors, and all 33 backend unit tests passing."
+  "notes": "Ported 100bcards's zero-asset 3D WebGL crimped metallic foil pack engine (rotating 3D Earth, custom emblems, 3D tear-strip physics, shared offscreen mini-pack renderer) and 27-culture animated 84x44 isometric pixel diorama engine (era architecture, skies, wildlife, blinking sprites, plus bespoke 2-star Relic Skin overlays) into TorchCode's dark /cards page, rebuilt the 30-min Market into a clean 3-column visual 3D-pack shelf, and added 3D interactive holo-tilt to Character Dossier cards. All Chrome frozen workflows passed with 0 failures and library-desktop improved to 136ms (-1.4%)."
 }

@@ -1,7 +1,14 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useImperativeHandle, useRef, useState } from "react";
 import { Heart, Sparkles, Star } from "lucide-react";
+import { mountPortraitCanvas, PX_H, PX_W } from "@/lib/pixel-portrait-engine";
+import {
+  HeroPackHandle,
+  mountHeroPack3D,
+  PackVisualSpec,
+  renderMiniPackToCanvas,
+} from "@/lib/pack3d-engine";
 
 export type Rarity = "N" | "R" | "SR" | "SSR" | "UR";
 
@@ -109,29 +116,35 @@ export function formatCountdown(seconds: number): string {
   return `${pad(m)}:${pad(sec)}`;
 }
 
-function seededRand(seed: number) {
-  let state = (seed >>> 0) || 1337;
-  return () => {
-    state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
-    return state / 4294967296;
-  };
+export function packTiersForKey(packKey: string): Rarity[] {
+  switch (packKey) {
+    case "gold_famous":
+      return ["SSR", "UR"];
+    case "limited_up":
+    case "rerun_up":
+      return ["R", "SR", "SSR", "UR"];
+    case "famous":
+    case "super_rare":
+      return ["R", "SR", "SSR", "UR"];
+    case "ticket_gift":
+      return ["UR"];
+    default:
+      return ["N", "R", "SR", "SSR", "UR"];
+  }
 }
 
 /**
- * Crisp 72x42 procedural pixel-art diorama.
- * Classic skin renders a pure era/region scene; Relic skin renders a distinct signature-relic theme.
+ * Real-time animated 84x44 isometric pixel diorama powered by 100bcards's 27-culture portrait engine.
  */
 export function PixelSceneCanvas({
   entity,
   skin = "classic",
-  stageMood = "orchard",
-  stars = 0,
+  stageIndex = 0,
   className = "",
 }: {
   entity: CardEntity;
   skin?: "classic" | "relic";
-  stageMood?: string;
-  stars?: number;
+  stageIndex?: number;
   className?: string;
 }) {
   const ref = useRef<HTMLCanvasElement>(null);
@@ -139,229 +152,160 @@ export function PixelSceneCanvas({
   useEffect(() => {
     const canvas = ref.current;
     if (!canvas) return;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return;
-    const W = 72;
-    const seed = (entity.visual_seed || 9973) + (skin === "relic" ? 77713 : 0);
-    const rng = seededRand(seed);
-    const theme = entity.relic?.theme || "lantern_road";
-    const accent = entity.relic?.accent || "#f0a642";
-    const isRelic = skin === "relic";
-
-    ctx.imageSmoothingEnabled = false;
-
-    // 1. Sky backdrop
-    const skyPalettes: Record<string, [string, string, string]> = {
-      orchard: ["#1c2940", "#2b3e58", "#405570"],
-      dusk: ["#241b35", "#4a2c4a", "#7c4752"],
-      starlight: ["#0e1324", "#17203a", "#233056"],
-      lab: ["#131c26", "#1d2e3d", "#244354"],
-      study: ["#1f1c18", "#312922", "#47392e"],
-    };
-    const [s0, s1, s2] = isRelic
-      ? ["#0c0f1d", "#181d34", "#282647"]
-      : skyPalettes[stageMood] || skyPalettes.orchard;
-
-    ctx.fillStyle = s0;
-    ctx.fillRect(0, 0, W, 11);
-    ctx.fillStyle = s1;
-    ctx.fillRect(0, 11, W, 9);
-    ctx.fillStyle = s2;
-    ctx.fillRect(0, 20, W, 8);
-
-    // Stars & celestial accents (richer at 3★+ or Relic skin)
-    const starCount = isRelic ? 20 : stars >= 3 ? 14 : 7;
-    for (let i = 0; i < starCount; i++) {
-      const sx = Math.floor(rng() * W);
-      const sy = Math.floor(rng() * 21);
-      ctx.fillStyle = i % 4 === 0 && isRelic ? accent : i % 2 === 0 ? "#dbe7ff" : "#8ea4cc";
-      ctx.fillRect(sx, sy, 1, 1);
-    }
-
-    // Moon / celestial halo
-    if (isRelic || stageMood === "starlight" || stageMood === "dusk") {
-      ctx.fillStyle = isRelic ? accent : "#f5e4b8";
-      const mx = isRelic && theme === "moonlit_gourd" ? 54 : 56;
-      const my = 8;
-      ctx.fillRect(mx, my, 5, 5);
-      ctx.fillStyle = "rgba(255,255,255,0.22)";
-      ctx.fillRect(mx - 1, my - 1, 7, 7);
-    }
-
-    // 2. Ground & path
-    ctx.fillStyle = isRelic ? "#1b202b" : entity.era_year < 500 ? "#3c342b" : "#262b33";
-    ctx.fillRect(0, 26, W, 16);
-    ctx.fillStyle = isRelic ? "#262d3d" : "#343944";
-    ctx.fillRect(0, 31, W, 5);
-    // Cobblestone pixels
-    for (let x = 2; x < W; x += 6) {
-      ctx.fillStyle = "rgba(255,255,255,0.06)";
-      ctx.fillRect(x, 32 + (x % 2), 3, 1);
-    }
-
-    // 3. Background architecture / nature
-    const drawTree = (tx: number, ty: number, leafColor: string, fruitColor?: string) => {
-      ctx.fillStyle = "#5b3e2b";
-      ctx.fillRect(tx + 2, ty + 6, 2, 5);
-      ctx.fillStyle = leafColor;
-      ctx.fillRect(tx, ty + 1, 6, 5);
-      ctx.fillRect(tx + 1, ty, 4, 2);
-      if (fruitColor) {
-        ctx.fillStyle = fruitColor;
-        ctx.fillRect(tx + 1, ty + 3, 1, 1);
-        ctx.fillRect(tx + 4, ty + 2, 1, 1);
-        ctx.fillRect(tx + 3, ty + 5, 1, 1);
-      }
-    };
-
-    const drawBuilding = (bx: number, by: number, bw: number, bh: number, wall: string, roof: string) => {
-      ctx.fillStyle = wall;
-      ctx.fillRect(bx, by, bw, bh);
-      ctx.fillStyle = roof;
-      ctx.fillRect(bx - 1, by - 2, bw + 2, 3);
-      ctx.fillStyle = "#f2c97d";
-      for (let wx = bx + 2; wx < bx + bw - 2; wx += 4) {
-        ctx.fillRect(wx, by + 3, 2, 2);
-      }
-    };
-
-    if (isRelic) {
-      // Dedicated Relic Skin showcase props!
-      if (theme === "apple_orchard") {
-        drawTree(10, 17, "#2f6b47", "#ff5f4c");
-        drawTree(52, 16, "#285e3e", "#ff5f4c");
-        // Falling glowing apple beside character
-        ctx.fillStyle = "#ff5f4c";
-        ctx.fillRect(44, 24, 2, 2);
-        ctx.fillStyle = "#86efac";
-        ctx.fillRect(45, 23, 1, 1);
-      } else if (theme === "radium_glow") {
-        drawBuilding(8, 16, 16, 12, "#2a3542", "#1f2933");
-        // Luminous cyan radium flask on table
-        ctx.fillStyle = "#4ee4d2";
-        ctx.fillRect(45, 25, 3, 4);
-        ctx.fillStyle = "rgba(78, 228, 210, 0.28)";
-        ctx.fillRect(43, 23, 7, 8);
-      } else if (theme === "enigma_rotor" || theme === "relay_pulse") {
-        // Glowing golden/cyan mechanical gears & signal pulses
-        ctx.fillStyle = accent;
-        ctx.fillRect(10, 14, 7, 7);
-        ctx.fillStyle = "#141824";
-        ctx.fillRect(12, 16, 3, 3);
-        ctx.fillStyle = accent;
-        ctx.fillRect(52, 17, 6, 6);
-        ctx.fillStyle = "#141824";
-        ctx.fillRect(54, 19, 2, 2);
-        for (let x = 20; x < 50; x += 4) {
-          ctx.fillStyle = accent;
-          ctx.fillRect(x, 19 + (x % 8 === 0 ? -1 : 1), 2, 1);
-        }
-      } else if (theme === "cosmic_watch" || theme === "astrolabe_gold") {
-        // Golden orbital ring & clock hands in the sky
-        ctx.fillStyle = accent;
-        for (let a = 0; a < 16; a++) {
-          const rx = Math.round(36 + Math.cos((a / 16) * Math.PI * 2) * 18);
-          const ry = Math.round(14 + Math.sin((a / 16) * Math.PI * 2) * 7);
-          ctx.fillRect(rx, ry, 1, 1);
-        }
-        drawBuilding(9, 17, 12, 11, "#2f3347", "#484d69");
-      } else if (theme === "moonlit_gourd") {
-        // Mountain peaks + silver river reflection
-        ctx.fillStyle = "#24304a";
-        ctx.fillRect(4, 19, 14, 8);
-        ctx.fillRect(8, 15, 7, 4);
-        ctx.fillRect(50, 18, 16, 9);
-        ctx.fillRect(55, 14, 7, 4);
-        ctx.fillStyle = "#6ad3ff";
-        ctx.fillRect(44, 28, 16, 1);
-        ctx.fillRect(48, 30, 10, 1);
-      } else if (theme === "star_telescope") {
-        // Jupiter + 4 tiny Galilean moons + brass telescope
-        ctx.fillStyle = "#f4b97c";
-        ctx.fillRect(15, 9, 4, 4);
-        ctx.fillStyle = "#e0f2fe";
-        ctx.fillRect(11, 11, 1, 1);
-        ctx.fillRect(13, 10, 1, 1);
-        ctx.fillRect(21, 11, 1, 1);
-        ctx.fillRect(23, 10, 1, 1);
-        ctx.fillStyle = accent;
-        ctx.fillRect(46, 24, 6, 2);
-        ctx.fillRect(48, 26, 2, 5);
-      } else if (theme === "starlight_score") {
-        // Floating glowing musical notes
-        ctx.fillStyle = accent;
-        for (const [nx, ny] of [[14, 15], [22, 11], [48, 12], [56, 16]]) {
-          ctx.fillRect(nx, ny, 2, 2);
-          ctx.fillRect(nx + 1, ny - 3, 1, 4);
-        }
-      } else {
-        // Elegant glowing relic aura plinth + trees
-        drawTree(10, 17, "#2a4752");
-        drawTree(54, 17, "#2a4752");
-        ctx.fillStyle = accent;
-        ctx.fillRect(46, 25, 3, 3);
-        ctx.fillStyle = "rgba(255,255,255,0.22)";
-        ctx.fillRect(45, 24, 5, 5);
-      }
-    } else {
-      // Classic pure historical diorama
-      drawBuilding(8, 16, 14, 11, "#3b3842", "#594842");
-      drawBuilding(49, 17, 15, 10, "#353c48", "#4d5566");
-      drawTree(24, 18, "#2e5c45");
-      drawTree(64, 18, "#2a523e");
-      // Warm street lamp
-      ctx.fillStyle = "#52525b";
-      ctx.fillRect(45, 20, 1, 8);
-      ctx.fillStyle = "#f5c451";
-      ctx.fillRect(44, 19, 3, 2);
-    }
-
-    // 4. Pixel Human Sprite (centered at x=36, y=27)
-    const cx = 34;
-    const cy = 24;
-    const skinTones = ["#f2c9a6", "#e4b28a", "#c89068", "#f6d7bc"];
-    const hairColors = ["#272324", "#4a3324", "#8a623c", "#d6d3d1", "#1e293b"];
-    const robeColors = isRelic
-      ? [accent, "#2b2f42"]
-      : ["#4f6d9a", "#7b4b5c", "#3f6e5c", "#8a643d", "#554b7a", "#3f4f63"];
-    const skinTone = skinTones[Math.floor(rng() * skinTones.length)];
-    const hairColor = entity.era_year < 1850 && (entity.stages?.[0]?.age || 40) > 52
-      ? "#d6d3d1"
-      : hairColors[Math.floor(rng() * hairColors.length)];
-    const outfitColor = isRelic ? accent : robeColors[Math.floor(rng() * robeColors.length)];
-
-    // Ground shadow
-    ctx.fillStyle = "rgba(0,0,0,0.45)";
-    ctx.fillRect(cx - 1, cy + 12, 8, 2);
-    // Body / coat
-    ctx.fillStyle = outfitColor;
-    ctx.fillRect(cx, cy + 6, 6, 6);
-    ctx.fillStyle = "rgba(0,0,0,0.22)";
-    ctx.fillRect(cx, cy + 10, 6, 2);
-    // Head
-    ctx.fillStyle = skinTone;
-    ctx.fillRect(cx + 1, cy + 1, 4, 5);
-    // Hair
-    ctx.fillStyle = hairColor;
-    ctx.fillRect(cx, cy, 6, 2);
-    if (entity.gender === 1) {
-      ctx.fillRect(cx, cy + 1, 1, 5);
-      ctx.fillRect(cx + 5, cy + 1, 1, 5);
-    }
-    // Eyes
-    ctx.fillStyle = "#111318";
-    ctx.fillRect(cx + 2, cy + 3, 1, 1);
-    ctx.fillRect(cx + 4, cy + 3, 1, 1);
-  }, [entity, skin, stageMood, stars]);
+    return mountPortraitCanvas(canvas, entity, skin, stageIndex);
+  }, [entity, skin, stageIndex]);
 
   return (
     <canvas
       ref={ref}
-      width={72}
-      height={42}
+      width={PX_W}
+      height={PX_H}
       className={`card-pixel-canvas ${className}`}
       aria-hidden="true"
     />
+  );
+}
+
+/**
+ * Interactive 3D WebGL metallic foil pack (supports pointer tilt + 3D top-strip tear animation).
+ */
+export function Pack3DHero({
+  spec,
+  disabled = false,
+  empty = false,
+  onOpen,
+  tearRef,
+}: {
+  spec: PackVisualSpec;
+  disabled?: boolean;
+  empty?: boolean;
+  onOpen?: () => void;
+  tearRef?: React.RefObject<{ triggerTear: () => void } | null>;
+}) {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const handleRef = useRef<HeroPackHandle | null>(null);
+  const [initialSpec] = useState(spec);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const handle = mountHeroPack3D(canvas, initialSpec);
+    handleRef.current = handle;
+    return () => {
+      handle.destroy();
+      handleRef.current = null;
+    };
+  }, [initialSpec]);
+
+  useEffect(() => {
+    handleRef.current?.updateSpec(spec);
+  }, [spec]);
+
+  useImperativeHandle(tearRef, () => ({
+    triggerTear() {
+      handleRef.current?.triggerTear();
+    },
+  }));
+
+  return (
+    <button
+      type="button"
+      disabled={disabled}
+      onClick={onOpen}
+      className={`pack3d-hero-button ${empty ? "is-empty" : ""}`}
+      aria-label={spec.title}
+    >
+      <canvas ref={canvasRef} className="pack3d-hero-canvas" />
+    </button>
+  );
+}
+
+/**
+ * Crisp 3D WebGL rendered mini-pack for Market shelves and Pack Inventory tray.
+ */
+export function Pack3DMini({
+  spec,
+  phase = 0,
+  roll = -0.04,
+  dimmed = false,
+  className = "",
+}: {
+  spec: PackVisualSpec;
+  phase?: number;
+  roll?: number;
+  dimmed?: boolean;
+  className?: string;
+}) {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const raf = requestAnimationFrame(() => {
+      renderMiniPackToCanvas(canvas, spec, phase, roll);
+    });
+    return () => cancelAnimationFrame(raf);
+  }, [spec, phase, roll]);
+
+  return (
+    <canvas
+      ref={canvasRef}
+      width={240}
+      height={320}
+      className={`pack3d-mini-canvas ${dimmed ? "is-dimmed" : ""} ${className}`}
+      style={{ "--sway-delay": `${(-((phase * 1.3) % 5)).toFixed(2)}s` } as React.CSSProperties}
+      aria-hidden="true"
+    />
+  );
+}
+
+/**
+ * Interactive 3D tilt + holographic rainbow foil wrapper for Character Dossier cards.
+ */
+export function HoloCardFrame({
+  children,
+  className = "",
+  style,
+}: {
+  children: React.ReactNode;
+  className?: string;
+  style?: React.CSSProperties;
+}) {
+  const [tilt, setTilt] = useState({ rx: 0, ry: 0, gx: 50, gy: 50, active: false });
+
+  return (
+    <div
+      className={`holo-tilt-wrap ${tilt.active ? "is-tilting" : ""}`}
+      onPointerMove={(e) => {
+        const rect = e.currentTarget.getBoundingClientRect();
+        if (!rect.width || !rect.height) return;
+        const px = (e.clientX - rect.left) / rect.width;
+        const py = (e.clientY - rect.top) / rect.height;
+        setTilt({
+          rx: (0.5 - py) * 14,
+          ry: (px - 0.5) * 16,
+          gx: Math.round(px * 100),
+          gy: Math.round(py * 100),
+          active: true,
+        });
+      }}
+      onPointerLeave={() => setTilt({ rx: 0, ry: 0, gx: 50, gy: 50, active: false })}
+    >
+      <div
+        className={`dossier-card-frame ${className}`}
+        style={
+          {
+            ...style,
+            transform: `perspective(900px) rotateX(${tilt.rx.toFixed(2)}deg) rotateY(${tilt.ry.toFixed(2)}deg)`,
+            "--holo-x": `${tilt.gx}%`,
+            "--holo-y": `${tilt.gy}%`,
+          } as React.CSSProperties
+        }
+      >
+        {children}
+        <div className="dossier-holo-sheen" aria-hidden="true" />
+      </div>
+    </div>
   );
 }
 
@@ -421,20 +365,10 @@ export function RadarChartSvg({
         return (
           <g key={i}>
             <circle cx={px} cy={py} r={isHigh ? 3.2 : 2.3} fill={isHigh ? "#fbbf24" : accent} />
-            <text
-              x={lx}
-              y={ly - 4}
-              textAnchor="middle"
-              className="card-radar-label"
-            >
+            <text x={lx} y={ly - 4} textAnchor="middle" className="card-radar-label">
               {labels[i]}
             </text>
-            <text
-              x={lx}
-              y={ly + 9}
-              textAnchor="middle"
-              className={`card-radar-val ${isHigh ? "high" : ""}`}
-            >
+            <text x={lx} y={ly + 9} textAnchor="middle" className={`card-radar-val ${isHigh ? "high" : ""}`}>
               {v}
             </text>
           </g>
@@ -502,12 +436,7 @@ export function CharacterCardTile({
       style={isRelic ? ({ "--relic-accent": relicAccent } as React.CSSProperties) : undefined}
     >
       <div className="char-card-scene-wrap">
-        <PixelSceneCanvas
-          entity={entity}
-          skin={activeSkin}
-          stageMood={stage?.mood || "orchard"}
-          stars={stars}
-        />
+        <PixelSceneCanvas entity={entity} skin={activeSkin} stageIndex={activeStage} />
         <span className={`rarity-pill rarity-${entity.rarity.toLowerCase()}`}>
           {entity.is_limited ? (locale === "zh-CN" ? "限定 UR" : "LTD UR") : entity.rarity}
         </span>

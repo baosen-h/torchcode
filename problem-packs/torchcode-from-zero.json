@@ -85,7 +85,8 @@
           "torchcode-build.tree-toggle-and-return-path-guard",
           "torchcode-build.parse-venv-activate-to-python",
           "torchcode-build.inspect-assert-compare-diff",
-          "torchcode-build.gacha-soft-hard-pity-and-star-overflow"
+          "torchcode-build.gacha-soft-hard-pity-and-star-overflow",
+          "torchcode-build.isometric-projection-and-culture-resolver"
         ]
       },
       {
@@ -2455,6 +2456,49 @@
           "id": "tiered-star-caps-and-stardust-overflow",
           "name": "验证不同稀有度星级上限与满星星尘溢出",
           "code": "assert apply_duplicate_copy('N', 0, 0) == (1, 0)\nassert apply_duplicate_copy('N', 1, 1) == (1, 5)\nassert apply_duplicate_copy('UR', 6, 0) == (0, 250)\nassert apply_duplicate_copy('SSR', 4, 2) == (3, 0)\nassert apply_duplicate_copy('SSR', 4, 3) == (3, 100)",
+          "enabled": true
+        }
+      ]
+    },
+    {
+      "key": "torchcode-build.isometric-projection-and-culture-resolver",
+      "title": "实现像素图鉴的等距坐标投影与年代文化场景路由",
+      "title_en": "Implement Isometric Pixel Projection and Era-Culture Scene Resolver",
+      "difficulty": "Easy",
+      "categories": [
+        "Web 开发与数据工程/前端、可视化与安全"
+      ],
+      "description": "实现 TorchCode 人类图鉴等距像素场景引擎（`web/src/lib/pixel-portrait-engine.ts`）中的两个核心函数：`iso_project`（将等距网格坐标 `(gx, gy, z)` 投影到 84×44 像素画布坐标）与 `resolve_culture`（根据国家代码 `country`、大区 `region` 和年份 `year` 路由到对应文化场景）。\n\n### Signature\n```python\ndef iso_project(gx: float, gy: float, z: float = 0.0) -> tuple[float, float]:\n    # Origin (42, -8), x = 42 + (gx - gy) * 4, y = -8 + (gx + gy) * 2 - z\n\ndef resolve_culture(country: str, region: str, year: int) -> str:\n    # Returns culture diorama key such as 'stone', 'china', 'qing', 'modern', 'egypt', 'classical', etc.\n```\n\n### Requirements\n1. `iso_project(gx, gy, z=0.0)`：以 `ISO_OX = 42, ISO_OY = -8` 返回 `(42 + (gx - gy) * 4, -8 + (gx + gy) * 2 - z)`。\n2. `resolve_culture(country, region, year)`（按优先级依次判断，`country` 忽略大小写）：\n   - `year < -3500` → `'stone'`\n   - `year >= 1955` → `'modern'`\n   - `country in {'CN', 'TW', 'HK'}` → `year >= 1912` 返回 `'republic'`，`year >= 1645` 返回 `'qing'`，否则 `'china'`\n   - `country == 'JP'` → `year >= 1890` 返回 `'interwar'`，否则 `'japan'`\n   - `country == 'EG'` → `year < 500` 返回 `'egypt'`，否则 `'arab'`\n   - `country in {'IN', 'PK'}` 或 `region == '南亚'` → `'india'`\n   - `country in {'GR', 'IT'}` → `year < 500` 返回 `'classical'`，`year < 1400` 返回 `'medieval'`，`year < 1680` 返回 `'renaissance'`，`year < 1914` 返回 `'victorian'`，否则 `'interwar'`\n   - 其余地区按年代：`year < 1450` `'medieval'`，`year < 1660` `'renaissance'`，`year < 1800` `'georgian'`，`year < 1914` `'victorian'`，否则 `'interwar'`。\n\n### Steps\n- 实现 2:1 等距投影公式 → 按史前/现代/国家/年代顺序分发文化场景键\n\n> **提示**\n> 2:1 像素等距投影（水平步长 4、垂直步长 2）配合文化×年代路由，仅用几百行零素材代码就能让两千位历史人物各自站在属于自己时代的鲜活小世界里。",
+      "description_en": "Implement two core helpers from TorchCode's isometric pixel portrait engine (`web/src/lib/pixel-portrait-engine.ts`): `iso_project` (2:1 isometric grid-to-pixel projection) and `resolve_culture` (country/region/year scene router).\n\n### Signature\n```python\ndef iso_project(gx: float, gy: float, z: float = 0.0) -> tuple[float, float]:\n    # Origin (42, -8), x = 42 + (gx - gy) * 4, y = -8 + (gx + gy) * 2 - z\n\ndef resolve_culture(country: str, region: str, year: int) -> str:\n    # Returns culture diorama key such as 'stone', 'china', 'qing', 'modern', 'egypt', 'classical', etc.\n```\n\n### Requirements\n1. `iso_project(gx, gy, z=0.0)`: return `(42 + (gx - gy) * 4, -8 + (gx + gy) * 2 - z)`.\n2. `resolve_culture(country, region, year)` (case-insensitive `country`, in priority order):\n   - `year < -3500` -> `'stone'`\n   - `year >= 1955` -> `'modern'`\n   - `country in {'CN', 'TW', 'HK'}` -> `'republic'` if `year >= 1912`, `'qing'` if `year >= 1645`, else `'china'`\n   - `country == 'JP'` -> `'interwar'` if `year >= 1890`, else `'japan'`\n   - `country == 'EG'` -> `'egypt'` if `year < 500`, else `'arab'`\n   - `country in {'IN', 'PK'}` or `region == '南亚'` -> `'india'`\n   - `country in {'GR', 'IT'}` -> `'classical'` (`<500`), `'medieval'` (`<1400`), `'renaissance'` (`<1680`), `'victorian'` (`<1914`), else `'interwar'`\n   - Fallback by era: `'medieval'` (`<1450`), `'renaissance'` (`<1660`), `'georgian'` (`<1800`), `'victorian'` (`<1914`), else `'interwar'`.\n\n### Steps\n- Apply 2:1 isometric projection -> dispatch culture key by prehistoric/modern/country/era rules\n\n> **Hint**\n> A crisp 2:1 isometric grid paired with culture-era routing lets thousands of historical humans stand inside living zero-asset worlds.",
+      "examples": [
+        {
+          "input": "iso_project(10.5, 10.5, 0), iso_project(4, 2, 5)",
+          "output": "((42.0, 34.0), (50.0, -1.0))",
+          "explanation": "(10.5, 10.5) 落在画布正中底部 (42, 34)；抬升 z=5 使 y 坐标向上偏移 5 像素。",
+          "explanation_en": "(10.5, 10.5) maps to center ground (42, 34); z=5 lifts the pixel vertically by 5px."
+        },
+        {
+          "input": "resolve_culture('CN', '东亚', 743), resolve_culture('IT', '欧洲', 1503), resolve_culture('IN', '南亚', 1920)",
+          "output": "('china', 'renaissance', 'india')",
+          "explanation": "盛唐中国路由至 china，1503 年意大利路由至 renaissance，1920 年印度路由至 india。",
+          "explanation_en": "Tang China maps to 'china', 1503 Italy to 'renaissance', and 1920 India to 'india'."
+        }
+      ],
+      "images": [],
+      "initial_code": "# ✏️ YOUR IMPLEMENTATION HERE\n\ndef iso_project(gx: float, gy: float, z: float = 0.0) -> tuple[float, float]:\n    pass\n\ndef resolve_culture(country: str, region: str, year: int) -> str:\n    pass\n",
+      "solution": "```python\ndef iso_project(gx: float, gy: float, z: float = 0.0) -> tuple[float, float]:\n    return 42.0 + (gx - gy) * 4.0, -8.0 + (gx + gy) * 2.0 - z\n\ndef resolve_culture(country: str, region: str, year: int) -> str:\n    c = (country or '').upper()\n    if year < -3500:\n        return 'stone'\n    if year >= 1955:\n        return 'modern'\n    if c in {'CN', 'TW', 'HK'}:\n        return 'republic' if year >= 1912 else ('qing' if year >= 1645 else 'china')\n    if c == 'JP':\n        return 'interwar' if year >= 1890 else 'japan'\n    if c == 'EG':\n        return 'egypt' if year < 500 else 'arab'\n    if c in {'IN', 'PK'} or region == '南亚':\n        return 'india'\n    if c in {'GR', 'IT'}:\n        if year < 500:\n            return 'classical'\n        if year < 1400:\n            return 'medieval'\n        if year < 1680:\n            return 'renaissance'\n        return 'victorian' if year < 1914 else 'interwar'\n    if year < 1450:\n        return 'medieval'\n    if year < 1660:\n        return 'renaissance'\n    if year < 1800:\n        return 'georgian'\n    return 'victorian' if year < 1914 else 'interwar'\n```",
+      "solution_en": "```python\ndef iso_project(gx: float, gy: float, z: float = 0.0) -> tuple[float, float]:\n    return 42.0 + (gx - gy) * 4.0, -8.0 + (gx + gy) * 2.0 - z\n\ndef resolve_culture(country: str, region: str, year: int) -> str:\n    c = (country or '').upper()\n    if year < -3500:\n        return 'stone'\n    if year >= 1955:\n        return 'modern'\n    if c in {'CN', 'TW', 'HK'}:\n        return 'republic' if year >= 1912 else ('qing' if year >= 1645 else 'china')\n    if c == 'JP':\n        return 'interwar' if year >= 1890 else 'japan'\n    if c == 'EG':\n        return 'egypt' if year < 500 else 'arab'\n    if c in {'IN', 'PK'} or region == '南亚':\n        return 'india'\n    if c in {'GR', 'IT'}:\n        if year < 500:\n            return 'classical'\n        if year < 1400:\n            return 'medieval'\n        if year < 1680:\n            return 'renaissance'\n        return 'victorian' if year < 1914 else 'interwar'\n    if year < 1450:\n        return 'medieval'\n    if year < 1660:\n        return 'renaissance'\n    if year < 1800:\n        return 'georgian'\n    return 'victorian' if year < 1914 else 'interwar'\n```",
+      "test_cases": [
+        {
+          "id": "isometric-projection-math",
+          "name": "验证等距 2:1 投影与高度抬升",
+          "code": "assert iso_project(10.5, 10.5, 0) == (42.0, 34.0)\nassert iso_project(4, 2, 5) == (50.0, -1.0)\nassert iso_project(0, 0, 0) == (42.0, -8.0)",
+          "enabled": true
+        },
+        {
+          "id": "culture-era-routing",
+          "name": "验证跨时代与跨地区文化场景路由",
+          "code": "assert resolve_culture('CN', '东亚', 743) == 'china'\nassert resolve_culture('cn', '东亚', 1750) == 'qing'\nassert resolve_culture('IT', '欧洲', 1503) == 'renaissance'\nassert resolve_culture('EG', '北非', -2500) == 'egypt'\nassert resolve_culture('GB', '欧洲', 1666) == 'georgian'\nassert resolve_culture('US', '美洲', 1988) == 'modern'\nassert resolve_culture('XX', '非洲', -5000) == 'stone'",
           "enabled": true
         }
       ]

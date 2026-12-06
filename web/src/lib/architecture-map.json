@@ -71,7 +71,9 @@
         "web/src/app/(workspace)/cards/page.tsx",
         "web/src/app/cards.css",
         "web/src/components/cards-studio.tsx",
-        "web/src/components/card-visuals.tsx"
+        "web/src/components/card-visuals.tsx",
+        "web/src/lib/pack3d-engine.ts",
+        "web/src/lib/pixel-portrait-engine.ts"
       ]
     },
     {
@@ -189,6 +191,20 @@
     }
   ],
   "changes": [
+    {
+      "id": "cards-3d-webgl-packs-and-isometric-portraits",
+      "date": "2026-12-07",
+      "title": {
+        "zh-CN": "人类图鉴全面升级 3D WebGL 金属箔卡包、27 种文化等距动态像素世界、清爽可视化货架与 3D 全息倾斜档案卡",
+        "en": "3D WebGL Metallic Foil Packs, 27-Culture Animated Isometric Pixel Dioramas, Clean Visual Market Shelf & 3D Holo-Tilt Dossier Cards"
+      },
+      "summary": {
+        "zh-CN": "将《1000亿分之一》的核心视觉引擎完整移植进 TorchCode 暗黑「人类图鉴」：1) 新增零图片资源 3D WebGL 金属箔卡包引擎 `web/src/lib/pack3d-engine.ts`（锯齿封口、鼓包枕形法线、菲涅尔金属光泽、自转 3D 地球、各主题包定制徽章与真实 3D 撕口动画），主开包区居中呈现悬浮 3D 卡包 + 10 格等级条 + 凹槽 3D 迷你包托盘；2) 移植 27 种文化 × 年代 × 昼夜动态 84×44 等距像素世界引擎 `web/src/lib/pixel-portrait-engine.ts`（含云朵、繁星、水波、飞鸟、萤火虫、樱花落叶、风车炊烟及会眨眼呼吸的对应年代着装/帽子/手持物人物，并叠加 2★ 信物皮肤专属像素生态），每张卡都独一无二且鲜活；3) 重构「30 分钟货架」为清爽可视化 3 列卡包货架（蓝/紫/金箔大卡包 + 一键领票），档案卡新增随鼠标 3D 倾斜与虹彩全息反光；仅在 `/cards` 懒加载，不影响 `/problems` 首屏速度。",
+        "en": "Upgrade Humanity Cards (`/cards`) with the full visual craft of 1 in 100 Billion in TorchCode's dark theme: 1) zero-asset 3D WebGL metallic foil pack engine (`web/src/lib/pack3d-engine.ts`) with crimped sawtooth seals, pillow normal lighting, rotating 3D Earth, custom emblems, 3D tear-strip physics, and shared offscreen WebGL mini-packs; 2) 27-culture animated 84x44 isometric pixel diorama engine (`web/src/lib/pixel-portrait-engine.ts`) with era-accurate architecture, skies, wildlife, blinking sprites, and bespoke 2★ Relic Skin environments; 3) clean 3-column visual market shelf with 3D foil packs and interactive 3D holo-tilt character dossier cards, isolated to `/cards` so `/problems` speed stays unaffected."
+      },
+      "problemKey": "torchcode-build.isometric-projection-and-culture-resolver",
+      "problemId": "custom_fc88128934ff509a953edbea59141eba"
+    },
     {
       "id": "living-human-cards-gacha-and-relic-skins",
       "date": "2026-12-07",

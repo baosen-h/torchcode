@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Clock,
   Crown,
@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { api, errorMessage } from "@/lib/api";
 import { useLanguage } from "@/lib/i18n";
+import type { PackVisualSpec } from "@/lib/pack3d-engine";
 import { ErrorNotice, Modal } from "./ui";
 import {
   CardEntity,
@@ -24,6 +25,10 @@ import {
   CollectionCard,
   formatCountdown,
   formatEraYear,
+  HoloCardFrame,
+  Pack3DHero,
+  Pack3DMini,
+  packTiersForKey,
   PixelSceneCanvas,
   PullResultItem,
   RadarChartSvg,
@@ -114,15 +119,13 @@ export function CardsStudio() {
   const [gachaMode, setGachaMode] = useState<"standard" | "limited" | "rerun">("standard");
   const [selectedPackKey, setSelectedPackKey] = useState<string>("base");
   const [busy, setBusy] = useState(false);
-  const [openingAnim, setOpeningAnim] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const heroTearRef = useRef<{ triggerTear: () => void } | null>(null);
 
-  // Pull reveal & Dossier modals
   const [revealPulls, setRevealPulls] = useState<PullResultItem[] | null>(null);
   const [activeCardKey, setActiveCardKey] = useState<string | null>(null);
 
-  // Collection filters
   const [filterScope, setFilterScope] = useState<"all" | "limited" | "favorite">("all");
   const [filterRarity, setFilterRarity] = useState<"ALL" | Rarity>("ALL");
   const [searchQuery, setSearchQuery] = useState("");
@@ -151,7 +154,6 @@ export function CardsStudio() {
     return () => window.clearTimeout(id);
   }, [loadState]);
 
-  // Live 1-second countdown ticker; auto-refreshes when the 30-min market slot rolls over
   useEffect(() => {
     const timer = window.setInterval(() => {
       const elapsed = Math.floor((Date.now() - fetchedAtMs) / 1000);
@@ -180,6 +182,24 @@ export function CardsStudio() {
     if ((state.profile.packs[selectedPackKey] || 0) > 0) return selectedPackKey;
     return packEntries[0]?.[0] || "base";
   }, [packEntries, selectedPackKey, state]);
+
+  const makePackSpec = useCallback(
+    (packKey: string, overrideTitle?: string, overrideCount?: string): PackVisualSpec => {
+      const def = state?.pack_defs[packKey];
+      const title = overrideTitle || (def ? (locale === "en" ? def.name_en : def.name) : packKey);
+      const cards = def?.cards ?? 3;
+      const countLabel = overrideCount || (locale === "zh-CN" ? `${cards}张` : `${cards} cards`);
+      return {
+        key: packKey,
+        title,
+        countLabel,
+        tiers: packTiersForKey(packKey),
+      };
+    },
+    [locale, state?.pack_defs],
+  );
+
+  const heroPackSpec = useMemo(() => makePackSpec(effectivePackKey), [effectivePackKey, makePackSpec]);
 
   const activeCollectionCard = useMemo(() => {
     if (!state || !activeCardKey) return null;
@@ -239,16 +259,16 @@ export function CardsStudio() {
       return;
     }
     setBusy(true);
-    setOpeningAnim(true);
     setError("");
     setNotice("");
+    heroTearRef.current?.triggerTear();
     try {
       const [res] = await Promise.all([
         api<{ pulls: PullResultItem[]; state: CardsState }>("/cards/open-pack", {
           method: "POST",
           body: JSON.stringify({ pack_key: effectivePackKey, count: Math.min(count, qty) }),
         }),
-        new Promise((resolve) => window.setTimeout(resolve, 260)),
+        new Promise((resolve) => window.setTimeout(resolve, 440)),
       ]);
       applyState(res.state);
       setRevealPulls(res.pulls);
@@ -256,7 +276,6 @@ export function CardsStudio() {
       setError(errorMessage(failure));
     } finally {
       setBusy(false);
-      setOpeningAnim(false);
     }
   }
 
@@ -373,10 +392,9 @@ export function CardsStudio() {
   const limitedLeft = Math.max(0, state.banners.limited.remaining_seconds - tickSec);
   const rerunLeft = Math.max(0, state.banners.rerun.remaining_seconds - tickSec);
   const totalPackCount = Object.values(state.profile.packs).reduce((s, v) => s + v, 0);
-  const effectivePackDef = state.pack_defs[effectivePackKey] || state.pack_defs.base;
   const effectivePackQty = state.profile.packs[effectivePackKey] || 0;
   const featuredHero = state.banners.limited.featured;
-  const expPct = Math.min(100, Math.round((state.profile.exp / Math.max(1, state.profile.exp_needed)) * 100));
+  const filledCells = Math.min(10, Math.round((state.profile.exp / Math.max(1, state.profile.exp_needed)) * 10));
 
   function nextStarUnlockHint(card: CollectionCard): string {
     const next = card.stars + 1;
@@ -413,8 +431,8 @@ export function CardsStudio() {
           <h1>{t("人类图鉴")}</h1>
           <p>
             {locale === "zh-CN"
-              ? `后台活池 ${state.pool_stats.standard_total.toLocaleString()} 位历史与当代人类 · ${state.pool_stats.limited_total} 位限定传奇 · 零任务纯抽卡`
-              : `${state.pool_stats.standard_total.toLocaleString()} living humans + ${state.pool_stats.limited_total} limited legends · zero-chore gacha`}
+              ? `${state.pool_stats.standard_total.toLocaleString()} 位历史与当代人类 · ${state.pool_stats.limited_total} 位限定传奇 · 30 分钟免费货架`
+              : `${state.pool_stats.standard_total.toLocaleString()} living humans + ${state.pool_stats.limited_total} limited legends · 30-min free shelf`}
           </p>
         </div>
 
@@ -471,7 +489,7 @@ export function CardsStudio() {
       <ErrorNotice message={error} onRetry={() => void loadState()} />
       {notice && <div className="cards-notice" role="status">{notice}</div>}
 
-      {/* TAB 1: GACHA & BANNERS */}
+      {/* TAB 1: 3D PACK OPENING & BANNERS */}
       {tab === "gacha" && (
         <>
           <div className="gacha-mode-row">
@@ -506,102 +524,70 @@ export function CardsStudio() {
           </div>
 
           {gachaMode === "standard" && (
-            <section className="pack-stage">
-              <div className="pack-hero-column">
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() => void handleOpenPack(1)}
-                  className={`foil-pack shelf-${effectivePackDef?.shelf || "normal"} ${openingAnim ? "opening" : ""}`}
-                >
-                  <span className="foil-pack-top">
-                    {effectivePackDef?.cards || 3} {t("张 · 常驻池")}
-                  </span>
-                  <div className="foil-pack-orb">
-                    <Sparkles size={32} />
-                  </div>
-                  <div>
-                    <div className="foil-pack-name">
-                      {locale === "en" ? effectivePackDef?.name_en : effectivePackDef?.name}
-                    </div>
-                    <div className="foil-pack-sub">
-                      {effectivePackQty > 0
-                        ? locale === "zh-CN"
-                          ? `库存 ×${effectivePackQty} · 点击拆包`
-                          : `Owned ×${effectivePackQty} · Click to open`
-                        : t("库存已空 · 去 30 分钟货架免费领取")}
-                    </div>
-                  </div>
-                </button>
-
-                <div className="pack-actions-row">
-                  <button
-                    type="button"
-                    className="primary-button"
-                    disabled={busy}
-                    onClick={() => void handleOpenPack(1)}
-                  >
-                    {effectivePackQty > 0 ? t("拆 1 包") : t("去货架领免费包 →")}
-                  </button>
-                  {effectivePackQty >= 2 && (
-                    <button
-                      type="button"
-                      className="secondary-button"
-                      disabled={busy}
-                      onClick={() => void handleOpenPack(Math.min(5, effectivePackQty))}
-                    >
-                      {locale === "zh-CN" ? `连拆 ${Math.min(5, effectivePackQty)} 包` : `Open ×${Math.min(5, effectivePackQty)}`}
-                    </button>
-                  )}
+            <section className="pack3d-stage">
+              <div className="pack3d-level-row">
+                <strong className="pack3d-lv-label">Lv {state.profile.level}</strong>
+                <div className="pack3d-cells" aria-label={`EXP ${state.profile.exp}/${state.profile.exp_needed}`}>
+                  {Array.from({ length: 10 }, (_, i) => (
+                    <span key={i} className={`pack3d-cell ${i < filledCells ? "lit" : ""}`} />
+                  ))}
                 </div>
+                <span className="muted" style={{ fontSize: "0.78rem" }}>
+                  {t("累计抽卡")} {state.profile.total_draws}
+                </span>
               </div>
 
-              <div className="pack-inventory-column">
-                <div className="level-strip">
-                  <div className="level-strip-head">
-                    <span>
-                      <strong>Lv.{state.profile.level}</strong> · {t("累计抽卡")} {state.profile.total_draws}
-                    </span>
-                    <span>
-                      EXP {state.profile.exp} / {state.profile.exp_needed}
-                    </span>
-                  </div>
-                  <div className="level-bar-track">
-                    <div className="level-bar-fill" style={{ width: `${expPct}%` }} />
-                  </div>
-                  <span className="pack-tray-meta">
-                    {t("纯靠拆包升级：等级越高常驻 SSR/UR 爆率越高，每 5 级可在货架免费领黄金名人包与星票。常驻池不含限定角色。")}
-                  </span>
-                </div>
+              <div className="pack3d-center-wrap">
+                <Pack3DHero
+                  spec={heroPackSpec}
+                  disabled={busy}
+                  empty={effectivePackQty === 0}
+                  tearRef={heroTearRef}
+                  onOpen={() => void handleOpenPack(1)}
+                />
+                <span className="pack3d-count-badge">×{effectivePackQty}</span>
+              </div>
 
-                <div className="pack-tray-grid">
-                  {packEntries.length === 0 ? (
-                    <p className="muted" style={{ gridColumn: "1 / -1", fontSize: "0.86rem" }}>
-                      {t("当前背包没有卡包了，去「30分钟货架」一键领取免费卡包吧。")}
-                    </p>
-                  ) : (
-                    packEntries.map(([key, qty]) => {
-                      const def = state.pack_defs[key];
-                      if (!def) return null;
-                      return (
-                        <button
-                          key={key}
-                          type="button"
-                          className={`pack-tray-item shelf-${def.shelf} ${effectivePackKey === key ? "active" : ""}`}
-                          onClick={() => setSelectedPackKey(key)}
-                        >
-                          <div className="pack-tray-head">
-                            <span>{locale === "en" ? def.name_en : def.name}</span>
-                            <span className="pack-tray-qty">×{qty}</span>
-                          </div>
-                          <span className="pack-tray-meta">
-                            {def.cards} {t("张")} · {locale === "en" ? def.desc_en : def.desc}
-                          </span>
-                        </button>
-                      );
-                    })
-                  )}
-                </div>
+              <div className="pack-actions-row">
+                <button
+                  type="button"
+                  className="primary-button"
+                  disabled={busy}
+                  onClick={() => void handleOpenPack(1)}
+                >
+                  {effectivePackQty > 0 ? t("拆 1 包") : t("去货架领免费包 →")}
+                </button>
+                {effectivePackQty >= 2 && (
+                  <button
+                    type="button"
+                    className="secondary-button"
+                    disabled={busy}
+                    onClick={() => void handleOpenPack(Math.min(5, effectivePackQty))}
+                  >
+                    {locale === "zh-CN" ? `连拆 ${Math.min(5, effectivePackQty)} 包` : `Open ×${Math.min(5, effectivePackQty)}`}
+                  </button>
+                )}
+              </div>
+
+              <div className="pack3d-groove-tray">
+                {packEntries.length === 0 ? (
+                  <span className="muted" style={{ fontSize: "0.84rem", padding: "12px 6px" }}>
+                    {t("当前背包没有卡包了，去「30分钟货架」一键领取免费卡包吧。")}
+                  </span>
+                ) : (
+                  packEntries.map(([key, qty], idx) => (
+                    <button
+                      key={key}
+                      type="button"
+                      className={`pack3d-tray-slot ${effectivePackKey === key ? "active" : ""}`}
+                      onClick={() => setSelectedPackKey(key)}
+                      title={locale === "en" ? state.pack_defs[key]?.name_en : state.pack_defs[key]?.name}
+                    >
+                      <Pack3DMini spec={makePackSpec(key)} phase={idx * 1.1} roll={idx % 2 ? 0.04 : -0.04} />
+                      <span className="pack3d-tray-qty">×{qty}</span>
+                    </button>
+                  ))
+                )}
               </div>
             </section>
           )}
@@ -727,7 +713,7 @@ export function CardsStudio() {
                         </span>
                       )}
                       <div className="char-card-scene-wrap" style={{ borderRadius: 8 }}>
-                        <PixelSceneCanvas entity={hero} stageMood={hero.stages?.[0]?.mood || "starlight"} stars={2} />
+                        <PixelSceneCanvas entity={hero} stageIndex={0} />
                       </div>
                       <strong className="char-card-name">
                         {locale === "en" && hero.name_en ? hero.name_en : hero.name}
@@ -768,148 +754,140 @@ export function CardsStudio() {
         </>
       )}
 
-      {/* TAB 2: 30-MINUTE FREE MARKET */}
+      {/* TAB 2: CLEAN 100BCARDS-STYLE DARK VISUAL MARKET */}
       {tab === "market" && (
-        <>
-          <div className="market-header-card">
-            <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
-              <span className="market-timer-pill">
-                <Clock size={15} /> {t("30 分钟货架重置")} {formatCountdown(marketResetLeft)}
-              </span>
-              <span className="muted" style={{ fontSize: "0.84rem" }}>
-                {t("全程免费领取 · 不设任何做题任务门槛")}
-              </span>
+        <section className="market-visual-wrap">
+          {/* Featured top horizontal cards with real 3D mini packs */}
+          <div className="market-featured-stack">
+            <div className={`market-featured-row shelf-gold ${!state.market.milestone_gift.ready ? "is-locked" : ""}`}>
+              <div className="market-featured-pack">
+                <Pack3DMini
+                  spec={makePackSpec("gold_famous")}
+                  phase={0.4}
+                  roll={-0.05}
+                  dimmed={!state.market.milestone_gift.ready}
+                />
+              </div>
+              <div className="market-featured-side">
+                <div className="market-featured-name">
+                  {locale === "en" ? state.pack_defs.gold_famous.name_en : state.pack_defs.gold_famous.name}
+                  <span className="market-qty-tag">+5 🎫</span>
+                </div>
+                <span className="market-featured-sub">
+                  {locale === "zh-CN"
+                    ? `${state.market.milestone_gift.required_level} 级可免费领取`
+                    : `Free at level ${state.market.milestone_gift.required_level}`}
+                </span>
+                <button
+                  type="button"
+                  className="market-claim-pill gold"
+                  disabled={busy || !state.market.milestone_gift.ready}
+                  onClick={() => void handleClaim("milestone")}
+                >
+                  {state.market.milestone_gift.ready ? t("免费领取") : `Lv.${state.market.milestone_gift.required_level}`}
+                </button>
+              </div>
             </div>
-            <button
-              type="button"
-              className="primary-button"
-              disabled={busy || state.market.unclaimed_count === 0}
-              onClick={() => void handleClaim("all")}
-            >
-              <Gift size={16} /> {t("一键全部免费领取")} ({state.market.unclaimed_count})
-            </button>
+
+            <div className={`market-featured-row ${baseGiftLeft > 0 ? "is-locked" : ""}`}>
+              <div className="market-featured-pack">
+                <Pack3DMini spec={makePackSpec("base")} phase={1.1} roll={0.05} dimmed={baseGiftLeft > 0} />
+              </div>
+              <div className="market-featured-side">
+                <div className="market-featured-name">
+                  {locale === "en" ? state.pack_defs.base.name_en : state.pack_defs.base.name}
+                  <span className="market-qty-tag">×{state.market.base_gift.qty}</span>
+                </div>
+                <span className="market-featured-sub">
+                  {baseGiftLeft > 0 ? `${t("冷却中")} ${formatCountdown(baseGiftLeft)}` : t("每 10 分钟可免费补领一次，随时回来拆包。")}
+                </span>
+                <button
+                  type="button"
+                  className="market-claim-pill"
+                  disabled={busy || baseGiftLeft > 0}
+                  onClick={() => void handleClaim("base")}
+                >
+                  {baseGiftLeft > 0 ? formatCountdown(baseGiftLeft) : t("免费领取")}
+                </button>
+              </div>
+            </div>
+
+            <div className={`market-featured-row shelf-gold ${state.market.ticket_gift.claimed ? "is-locked" : ""}`}>
+              <div className="market-featured-pack">
+                <Pack3DMini
+                  spec={makePackSpec("ticket_gift", t("星票"), `×${state.market.ticket_gift.amount}`)}
+                  phase={2.2}
+                  roll={-0.04}
+                  dimmed={state.market.ticket_gift.claimed}
+                />
+              </div>
+              <div className="market-featured-side">
+                <div className="market-featured-name">
+                  {t("每 30 分钟星票补给")}
+                  <span className="market-qty-tag">×{state.market.ticket_gift.amount}</span>
+                </div>
+                <span className="market-featured-sub">{t("用于双周限定 UP 与周末复刻池，随货架同步刷新。")}</span>
+                <button
+                  type="button"
+                  className="market-claim-pill gold"
+                  disabled={busy || state.market.ticket_gift.claimed}
+                  onClick={() => void handleClaim("ticket")}
+                >
+                  {state.market.ticket_gift.claimed ? t("本轮已领") : t("免费领取")}
+                </button>
+              </div>
+            </div>
           </div>
 
-          <div className="market-gifts-row">
-            <div className={`market-card shelf-gold ${state.market.ticket_gift.claimed ? "claimed" : ""}`}>
-              <div>
-                <div className="market-card-title">
-                  <span>{t("每 30 分钟星票补给")}</span>
-                  <span>×{state.market.ticket_gift.amount}</span>
-                </div>
-                <p className="market-card-desc">{t("用于双周限定 UP 与周末复刻池，随货架同步刷新。")}</p>
-              </div>
+          {/* Shelf Reset Timer + Claim All */}
+          <div className="market-shelf-bar">
+            <span className="market-timer-pill">
+              <Clock size={14} /> {t("30 分钟货架重置")} {formatCountdown(marketResetLeft)}
+            </span>
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+              {state.market.daily_gift.ready && (
+                <button type="button" className="secondary-button" disabled={busy} onClick={() => void handleClaim("daily")}>
+                  <Ticket size={14} /> {t("每日登录星票礼")} +5
+                </button>
+              )}
+              {state.market.weekend_gift.ready && (
+                <button type="button" className="secondary-button" disabled={busy} onClick={() => void handleClaim("weekend")}>
+                  <Sparkles size={14} /> {t("周末狂欢星票礼")} +10
+                </button>
+              )}
               <button
                 type="button"
-                className="secondary-button"
-                disabled={busy || state.market.ticket_gift.claimed}
-                onClick={() => void handleClaim("ticket")}
+                className="primary-button"
+                disabled={busy || state.market.unclaimed_count === 0}
+                onClick={() => void handleClaim("all")}
               >
-                {state.market.ticket_gift.claimed ? t("本轮已领") : t("免费领取")}
-              </button>
-            </div>
-
-            <div className={`market-card ${!state.market.base_gift.ready ? "claimed" : ""}`}>
-              <div>
-                <div className="market-card-title">
-                  <span>{t("常驻基础人类包")}</span>
-                  <span>×{state.market.base_gift.qty}</span>
-                </div>
-                <p className="market-card-desc">
-                  {baseGiftLeft > 0
-                    ? `${t("冷却中")} ${formatCountdown(baseGiftLeft)}`
-                    : t("每 10 分钟可免费补领一次，随时回来拆包。")}
-                </p>
-              </div>
-              <button
-                type="button"
-                className="secondary-button"
-                disabled={busy || baseGiftLeft > 0}
-                onClick={() => void handleClaim("base")}
-              >
-                {baseGiftLeft > 0 ? formatCountdown(baseGiftLeft) : t("免费领取")}
-              </button>
-            </div>
-
-            <div className={`market-card shelf-purple ${!state.market.daily_gift.ready ? "claimed" : ""}`}>
-              <div>
-                <div className="market-card-title">
-                  <span>{t("每日登录星票礼")}</span>
-                  <span>×{state.market.daily_gift.tickets}</span>
-                </div>
-                <p className="market-card-desc">{t("每天打开网站即可免费领 5 张星票。")}</p>
-              </div>
-              <button
-                type="button"
-                className="secondary-button"
-                disabled={busy || !state.market.daily_gift.ready}
-                onClick={() => void handleClaim("daily")}
-              >
-                {state.market.daily_gift.ready ? t("免费领取") : t("今日已领")}
-              </button>
-            </div>
-
-            <div className={`market-card shelf-gold ${!state.market.weekend_gift.ready ? "claimed" : ""}`}>
-              <div>
-                <div className="market-card-title">
-                  <span>{t("周末狂欢星票礼")}</span>
-                  <span>×{state.market.weekend_gift.tickets}</span>
-                </div>
-                <p className="market-card-desc">
-                  {state.market.weekend_gift.active
-                    ? t("周末复刻开启加赠 10 张星票（一发十连）！")
-                    : t("周五 18:00 至周一 06:00 开放领取。")}
-                </p>
-              </div>
-              <button
-                type="button"
-                className="secondary-button"
-                disabled={busy || !state.market.weekend_gift.ready}
-                onClick={() => void handleClaim("weekend")}
-              >
-                {!state.market.weekend_gift.active
-                  ? t("周末开启")
-                  : state.market.weekend_gift.ready
-                    ? t("免费领取")
-                    : t("本周末已领")}
-              </button>
-            </div>
-
-            <div className={`market-card shelf-gold ${!state.market.milestone_gift.ready ? "claimed" : ""}`}>
-              <div>
-                <div className="market-card-title">
-                  <span>{t("等级里程碑金礼")}</span>
-                  <span>Lv.{state.market.milestone_gift.required_level}</span>
-                </div>
-                <p className="market-card-desc">{t("暗金传奇名人包 ×1 + 星票 ×5。")}</p>
-              </div>
-              <button
-                type="button"
-                className="secondary-button"
-                disabled={busy || !state.market.milestone_gift.ready}
-                onClick={() => void handleClaim("milestone")}
-              >
-                {state.market.milestone_gift.ready ? t("免费领取") : `Lv.${state.market.milestone_gift.required_level}`}
+                <Gift size={15} /> {t("一键全部免费领取")} ({state.market.unclaimed_count})
               </button>
             </div>
           </div>
 
-          <div className="market-shelf-grid">
+          {/* 3-Column 100bcards Visual Pack Shelf */}
+          <div className="market-visual-grid">
             {state.market.offers.map((offer) => (
               <div
                 key={offer.index}
-                className={`market-card shelf-${offer.shelf} ${offer.claimed ? "claimed" : ""}`}
+                className={`market-shelf-tile shelf-${offer.shelf} ${offer.claimed ? "claimed" : ""}`}
               >
-                <div>
-                  <div className="market-card-title">
-                    <span>{locale === "en" ? offer.pack.name_en : offer.pack.name}</span>
-                    <span>×{offer.qty}</span>
-                  </div>
-                  <p className="market-card-desc">{locale === "en" ? offer.pack.desc_en : offer.pack.desc}</p>
+                <div className="market-shelf-pack-wrap">
+                  <Pack3DMini
+                    spec={makePackSpec(offer.pack_key)}
+                    phase={offer.index * 1.3}
+                    roll={offer.index % 2 ? 0.05 : -0.05}
+                    dimmed={offer.claimed}
+                  />
+                  {offer.qty > 1 && <span className="market-shelf-qty">×{offer.qty}</span>}
                 </div>
+                <strong className="market-shelf-name">
+                  {locale === "en" ? offer.pack.name_en : offer.pack.name}
+                </strong>
                 <button
                   type="button"
-                  className="secondary-button"
+                  className={`market-claim-pill ${offer.shelf === "gold" ? "gold" : offer.shelf === "purple" ? "purple" : offer.shelf === "blue" ? "blue" : ""}`}
                   disabled={busy || offer.claimed}
                   onClick={() => void handleClaim("offer", offer.index)}
                 >
@@ -919,14 +897,15 @@ export function CardsStudio() {
             ))}
           </div>
 
+          {/* Compact Stardust Exchange Footer */}
           <div className="market-header-card">
             <div>
-              <strong style={{ fontSize: "0.92rem" }}>{t("满星溢出星尘兑换")}</strong>
-              <p className="muted" style={{ margin: "3px 0 0", fontSize: "0.8rem" }}>
+              <strong style={{ fontSize: "0.9rem" }}>{t("满星溢出星尘兑换")}</strong>
+              <span className="muted" style={{ marginLeft: 10, fontSize: "0.82rem" }}>
                 {locale === "zh-CN"
-                  ? `当前星尘 ${state.profile.stardust} · 每 ${state.profile.stardust_per_ticket} 星尘可兑换 1 张限定星票`
-                  : `Stardust ${state.profile.stardust} · ${state.profile.stardust_per_ticket} Stardust = 1 Star Ticket`}
-              </p>
+                  ? `星尘 ${state.profile.stardust}（${state.profile.stardust_per_ticket} = 1 星票）`
+                  : `Stardust ${state.profile.stardust} (${state.profile.stardust_per_ticket} = 1 Ticket)`}
+              </span>
             </div>
             <div style={{ display: "flex", gap: 8 }}>
               <button
@@ -947,7 +926,7 @@ export function CardsStudio() {
               </button>
             </div>
           </div>
-        </>
+        </section>
       )}
 
       {/* TAB 3: COLLECTION GALLERY */}
@@ -1073,7 +1052,7 @@ export function CardsStudio() {
         </Modal>
       )}
 
-      {/* CHARACTER DOSSIER MODAL (Clean Classic Card + Separate Switchable Relic Skin!) */}
+      {/* CHARACTER DOSSIER MODAL (3D Holo Tilt + Pure Classic + Switchable Relic Skin) */}
       {activeCollectionCard && (
         <Modal
           title={
@@ -1134,21 +1113,16 @@ export function CardsStudio() {
                     </button>
                   </div>
 
-                  <div
+                  <HoloCardFrame
                     className={[
-                      "dossier-card-frame",
+                      `rarity-${card.rarity.toLowerCase()}`,
                       `star-tier-${card.stars}`,
                       isRelic ? "skin-relic" : "",
                     ].filter(Boolean).join(" ")}
                     style={isRelic ? ({ "--relic-accent": accent } as React.CSSProperties) : undefined}
                   >
                     <div className="char-card-scene-wrap">
-                      <PixelSceneCanvas
-                        entity={ent}
-                        skin={card.active_skin}
-                        stageMood={stage?.mood || "orchard"}
-                        stars={card.stars}
-                      />
+                      <PixelSceneCanvas entity={ent} skin={card.active_skin} stageIndex={card.active_stage} />
                       <span className={`rarity-pill rarity-${card.rarity.toLowerCase()}`}>
                         {card.is_limited ? (locale === "zh-CN" ? "限定 UR" : "LTD UR") : card.rarity}
                       </span>
@@ -1192,7 +1166,7 @@ export function CardsStudio() {
                         </div>
                       )}
                     </div>
-                  </div>
+                  </HoloCardFrame>
                 </div>
 
                 <div className="dossier-right">
