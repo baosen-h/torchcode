@@ -22,7 +22,15 @@ class FakeGitHubClient:
     repo = "baosen-h/torchcode"
 
     def __init__(self):
-        self.branches = {"main": {"README.md": "line1\nline2\nline3\n", "web/demo.ts": "const x = 1;\nconst y = 2;\n"}}
+        self.branches = {
+            "main": {
+                "README.md": "line1\nline2\nline3\n",
+                "web/demo.ts": "const x = 1;\nconst y = 2;\n",
+                "AGENTS.md": "# TorchCode Co-Developer\n",
+                "docs/COLLABORATION_STANDARD.md": "# Collab\n",
+                "docs/HANDOFF.md": "# Handoff\n",
+            }
+        }
         self.prs = []
 
     def list_dir(self, path="", ref="main"):
@@ -200,7 +208,12 @@ class RepoMcpTests(unittest.TestCase):
         self.assertEqual(refreshed.status_code, 200, refreshed.text)
         token = refreshed.json()["access_token"]
 
-        # 4. Plain-text line-range read works without EmbeddedResource.
+        # 4. Single-call project context bootstrap + plain-text line-range read.
+        ctx_res = self._mcp_call(token, "get_project_context", {})
+        self.assertIn("AGENTS.md", ctx_res["files"])
+        self.assertIn("TorchCode Co-Developer", ctx_res["files"]["AGENTS.md"])
+        self.assertEqual(len(ctx_res["recent_commits"]), 1)
+
         read_res = self._mcp_call(token, "read_file_lines", {"path": "README.md", "start_line": 1, "end_line": 2})
         self.assertEqual(read_res["total_lines"], 3)
         self.assertTrue(read_res["has_more"])

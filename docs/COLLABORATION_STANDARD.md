@@ -15,7 +15,7 @@
 
 | 维度 | 规范 |
 | --- | --- |
-| **Web Gemini（全自动）** | 用 `/api/repo-mcp`（`read_file_lines` → `edit_file_on_branch` / `write_file_on_branch`）在 `gemini/<topic>` 改代码并开 PR（无本地 shell，靠 PR 触发 CI 自动验测作闸门，绿灯即自动合入 `main` 并部署，全程无需人工） |
+| **Web Gemini（全自动）** | 开工先调 `get_project_context()`（1 次加载人设+规则+交接板），再用 `read_file_lines` → `edit_file_on_branch` / `write_file_on_branch` 在 `gemini/<topic>` 改代码并开 PR（靠 CI 自动验测作闸门，绿灯即自动合入 `main` 并部署，全程无需人工） |
 | **Antigravity** | 开工先 `git pull --rebase`；负责本地 Chrome 基准、复杂重构、线上排障与最终收口 |
 | **自动合入部署** | `gemini/*` PR 通过 `Checks` 全部 3 项后，`.github/workflows/deploy.yml` 自动 Squash Merge、合入 `docs/changes/*.json` 并部署 VPS；CI 红灯自动拦截（防未测代码直推破坏线上） |
 | **安全与代码红线** | 严禁提交密钥/PAT/私密 IP/`.env`/`.db`；沿用暗色暖橙主题；中文文案同步 `translations.ts` 且无重 key；分类用 `"Domain/Topic"` 且不填 `track` |

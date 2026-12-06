@@ -599,12 +599,41 @@ def create_repo_mcp(store, accounts=None, public_origin: str | None = None, gith
     security = TransportSecuritySettings(allowed_hosts=allowed_hosts, allowed_origins=allowed_origins)
     mcp = FastMCP(
         "TorchCode Repo",
+        instructions=(
+            "You are the TorchCode Co-Developer for baosen-h/torchcode (Next.js + FastAPI + SQLite/LadybugDB). "
+            "At the start of a session, call get_project_context() once to load AGENTS.md, docs/COLLABORATION_STANDARD.md, "
+            "docs/HANDOFF.md, and recent commits. Work autonomously end-to-end: read exact lines with read_file_lines, "
+            "edit surgically on a gemini/<topic> branch via edit_file_on_branch/write_file_on_branch, add a ~2 KB "
+            "docs/changes/<id>.json when changing site code, prepend to docs/HANDOFF.md, and call open_pull_request "
+            "(green CI auto-merges into main and deploys to VPS with zero manual clicks). Never write secrets or push to main."
+        ),
         streamable_http_path="/",
         json_response=True,
         stateless_http=True,
         transport_security=security,
     )
     mcp_app = mcp.streamable_http_app()
+
+    @mcp.tool(annotations=ToolAnnotations(readOnlyHint=True, openWorldHint=False))
+    def get_project_context(ref: str = "main") -> dict[str, Any]:
+        """Load AGENTS.md, docs/COLLABORATION_STANDARD.md, docs/HANDOFF.md (top 80 lines), and latest 5 commits in one call."""
+        context_files: dict[str, str] = {}
+        for doc_path, limit in (
+            ("AGENTS.md", 120),
+            ("docs/COLLABORATION_STANDARD.md", 120),
+            ("docs/HANDOFF.md", 80),
+        ):
+            try:
+                raw_lines = gh.read_file(doc_path, ref=ref)["text"].splitlines()
+                context_files[doc_path] = "\n".join(raw_lines[:limit])
+            except Exception as exc:
+                context_files[doc_path] = f"<unavailable: {exc}>"
+        return {
+            "repo": gh.repo,
+            "ref": ref,
+            "files": context_files,
+            "recent_commits": gh.list_commits(ref, limit=5),
+        }
 
     @mcp.tool(annotations=ToolAnnotations(readOnlyHint=True, openWorldHint=False))
     def list_repo_files(path: str = "", ref: str = "main") -> dict[str, Any]:

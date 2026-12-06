@@ -22,6 +22,7 @@
 
 ## 交接记录（最新写在最上方）
 
+- **2026-12-06 · Antigravity**：将原 `@torchcode-co-developer` 角色设定与全自动闭环规范收口进 `AGENTS.md` + `docs/COLLABORATION_STANDARD.md` + `FastMCP(instructions=...)`，并在 `/api/repo-mcp` 新增 1 次调用即可加载完整上下文的 `get_project_context()` 工具；全部 8 份在用标准文档已统一精简为表格+硬门禁风格（移除已废弃 `canvas-animation-standard.md`）。普通 Gemini 对话只需 `@TorchCode Repo` + 任务描述即可全自动开工，无需自定义 Gem。
 - **2026-12-06 · Antigravity**：落地 Web Gemini 诊断的全部 5 项题库加载优化（`library-provider.tsx` / `problem-library.tsx` / `categories.ts`）；新增 `docs/changes/*.json` 小文件增量更新日志与 `scripts/apply_change_drops.py`；上线自托管 OAuth 2.1 纯文本精准编辑 Repo MCP（`https://torchcode.duckdns.org/api/repo-mcp`，支持 `read_file_lines`、`edit_file_on_branch`、`write_file_on_branch`、`open_pull_request`、`get_pr_checks`），彻底消除 GitHub 官方 MCP 吞文件内容与整文件覆盖限制。
 - **2026-12-06 · Antigravity**：升级 `.github/workflows/deploy.yml` 支持高自动化闭环：凡本仓库 `gemini/*` 分支 PR 通过全部 3 项 `Checks` 后，自动 Squash Merge 入 `main`、删除临时分支并立即无缝衔接 VPS 滚动备份、构建与重启上线（CI 未全绿则自动拦截，外部 Fork 绝不触发）。
 - **2026-12-06 · Antigravity**：新增 `.github/workflows/deploy.yml`（GitHub Actions `Checks` 全绿后自动执行 VPS 滚动备份、rsync 同步、课程包幂等同步、`TORCHCODE_API_URL=http://127.0.0.1:8002` 构建重启与验活，支持手动 `workflow_dispatch`）。待用户在 GitHub Repository Secrets 配置 `VPS_HOST` / `VPS_USER` / `VPS_SSH_KEY` 后即全自动生效。
