@@ -1,15 +1,22 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Check, Circle, FolderOpen, Layers, Newspaper, Pencil, Play, Plus, Search, Trash2, X } from "lucide-react";
-import { api, apiResponse, errorMessage, problemTitle, STATUS_LABELS, type StudyPlan, type StudyPlanCategory, type StudyPlanInput, type Task } from "@/lib/api";
+import { useMemo, useState } from "react";
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Check, Circle, FileCode2, FolderArchive, FolderOpen, Layers, Newspaper, Pencil, Play, Plus, Search, Trash2, X } from "lucide-react";
+import { api, apiResponse, errorMessage, problemTitle, STATUS_LABELS, type Category, type StudyPlan, type StudyPlanCategory, type StudyPlanInput, type Task } from "@/lib/api";
+import { matchingCategoryIds } from "@/lib/categories";
 import { useLanguage } from "@/lib/i18n";
 import { studyPlanPath, studyProblemPath } from "@/lib/study-plans";
 import { useLibrary } from "./library-provider";
-import { LoadingState } from "./loading-state";
+import { DialogLoading, LoadingState } from "./loading-state";
 import { DifficultyBadge, ErrorNotice, Modal } from "./ui";
+
+const ProjectExportModal = dynamic(
+  () => import("./project-export-modal").then((module) => module.ProjectExportModal),
+  { loading: DialogLoading },
+);
 
 type PlanEntry = { task: Task; section: string; position: number };
 const planGroups = [
@@ -25,22 +32,50 @@ function planEntries(plan: StudyPlan, tasksById: Map<string, Task>, locale: stri
   });
 }
 
-function StudyPlanEditor({ plan, tasks, onClose, onSaved }: {
-  plan?: StudyPlan; tasks: Task[]; onClose: () => void; onSaved: (plan: StudyPlan) => void;
+function StudyPlanEditor({ plan, tasks, categories, onClose, onSaved }: {
+  plan?: StudyPlan; tasks: Task[]; categories: Category[]; onClose: () => void; onSaved: (plan: StudyPlan) => void;
 }) {
-  const { t, locale } = useLanguage();
+  const { t, locale, categoryLabel } = useLanguage();
   const [title, setTitle] = useState(plan?.title ?? "");
   const [description, setDescription] = useState(plan?.description ?? "");
   const [category, setCategory] = useState<StudyPlanCategory>(plan?.category ?? "personal");
   const [items, setItems] = useState<StudyPlanInput["items"]>(plan?.items ?? []);
   const [query, setQuery] = useState("");
-  const [selected, setSelected] = useState("");
+  const [categoryFilter, setCategoryFilter] = useState("");
+  const [targetSection, setTargetSection] = useState(() => plan?.items.at(-1)?.section ?? "");
+  const [checkedIds, setCheckedIds] = useState<string[]>([]);
   const [error, setError] = useState("");
   const [isSaving, setIsSaving] = useState(false);
-  const tasksById = new Map(tasks.map((task) => [task.id, task]));
-  const included = new Set(items.map((item) => item.task_id));
-  const matchingTasks = tasks.filter((task) => !included.has(task.id) &&
-    `${task.problem_number} ${problemTitle(task, locale)}`.toLowerCase().includes(query.trim().toLowerCase()));
+
+  const tasksById = useMemo(() => new Map(tasks.map((task) => [task.id, task])), [tasks]);
+  const included = useMemo(() => new Set(items.map((item) => item.task_id)), [items]);
+  const checkedSet = useMemo(() => new Set(checkedIds), [checkedIds]);
+  const matchingTasks = useMemo(() => {
+    const q = query.trim().toLocaleLowerCase();
+    const catIds = categoryFilter ? matchingCategoryIds(categories, categoryFilter) : null;
+    return tasks.filter((task) => {
+      if (included.has(task.id)) return false;
+      if (catIds && !task.category_ids.some((id) => catIds.has(id))) return false;
+      if (!q) return true;
+      return `${task.problem_number} ${problemTitle(task, locale)} ${task.title_en ?? ""}`.toLocaleLowerCase().includes(q);
+    });
+  }, [tasks, included, query, categoryFilter, categories, locale]);
+
+  function toggleCandidate(taskId: string) {
+    setCheckedIds((prev) => (prev.includes(taskId) ? prev.filter((id) => id !== taskId) : [...prev, taskId]));
+  }
+
+  function addCheckedTasks() {
+    if (!checkedIds.length) return;
+    const sectionName = targetSection.trim() || items.at(-1)?.section || "";
+    const remainingCapacity = Math.max(0, 500 - items.length);
+    const additions = checkedIds
+      .filter((id) => !included.has(id))
+      .slice(0, remainingCapacity)
+      .map((task_id) => ({ task_id, section: sectionName }));
+    if (additions.length) setItems([...items, ...additions]);
+    setCheckedIds([]);
+  }
 
   function moveItem(index: number, step: number) {
     const order = [...items];
@@ -56,9 +91,11 @@ function StudyPlanEditor({ plan, tasks, onClose, onSaved }: {
     try {
       const result = await api<StudyPlan>(plan ? studyPlanPath(plan.id) : "/study-plans", {
         method: plan ? "PUT" : "POST",
-        body: JSON.stringify({ title, description, items, category,
+        body: JSON.stringify({
+          title, description, items, category,
           title_en: title === plan?.title ? plan.title_en : undefined,
-          description_en: description === plan?.description ? plan.description_en : undefined }),
+          description_en: description === plan?.description ? plan.description_en : undefined,
+        }),
       });
       onSaved(result);
     } catch (failure) {
@@ -71,23 +108,47 @@ function StudyPlanEditor({ plan, tasks, onClose, onSaved }: {
   return <Modal title={t(plan ? "编辑题集" : "新建题集")} onClose={onClose} wide isBusy={isSaving}>
     <form className="form-stack" onSubmit={(event) => { event.preventDefault(); void save(); }}>
       <fieldset className="form-stack" disabled={isSaving}>
-        <label className="form-label">{t("题集名称")}<input className="field" value={title} onChange={(event) => setTitle(event.target.value)} required maxLength={100} /></label>
-        <label className="form-label">{t("题集简介")}<textarea className="field" rows={2} value={description} onChange={(event) => setDescription(event.target.value)} maxLength={2000} /></label>
-        <label className="form-label">{t("题集分类")}<select className="field" value={category} onChange={(event) => setCategory(event.target.value as StudyPlanCategory)}>
-          {planGroups.map((group) => <option key={group.category} value={group.category}>{t(group.label)}</option>)}
-        </select></label>
-        <div className="study-editor-add">
-          <input className="field" type="search" aria-label={t("搜索题目")} placeholder={t("搜索题目")} value={query}
-            onChange={(event) => { setQuery(event.target.value); setSelected(""); }} />
-          <select className="field" aria-label={t("选择题目")} value={selected} onChange={(event) => setSelected(event.target.value)}>
-            <option value="">{t("选择题目")}</option>
-            {matchingTasks.slice(0, 100).map((task) => <option key={task.id} value={task.id}>#{task.problem_number} {problemTitle(task, locale)}</option>)}
-          </select>
-          <button type="button" className="button" disabled={!selected || items.length >= 500} onClick={() => {
-            setItems([...items, { task_id: selected, section: items.at(-1)?.section ?? "" }]);
-            setSelected("");
-          }}><Plus size={15} />{t("加入题集")}</button>
+        <div className="project-export-grid">
+          <label className="form-label">{t("题集名称")}<input className="field" value={title} onChange={(event) => setTitle(event.target.value)} required maxLength={100} /></label>
+          <label className="form-label">{t("题集分类")}<select className="field" value={category} onChange={(event) => setCategory(event.target.value as StudyPlanCategory)}>
+            {planGroups.map((group) => <option key={group.category} value={group.category}>{t(group.label)}</option>)}
+          </select></label>
         </div>
+        <label className="form-label">{t("题集简介")}<textarea className="field" rows={2} value={description} onChange={(event) => setDescription(event.target.value)} maxLength={2000} /></label>
+
+        <div className="study-batch-picker">
+          <div className="study-batch-controls">
+            <input className="field" type="search" aria-label={t("搜索题目")} placeholder={t("搜索题目…")} value={query}
+              onChange={(event) => setQuery(event.target.value)} />
+            <select className="field" aria-label={t("按分类筛选")} value={categoryFilter} onChange={(event) => setCategoryFilter(event.target.value)}>
+              <option value="">{t("全部分类")}</option>
+              {categories.map((cat) => (
+                <option key={cat.id} value={cat.id}>
+                  {cat.kind === "topic" ? `# ${categoryLabel(cat)}` : categoryLabel(cat)}
+                </option>
+              ))}
+            </select>
+            <input className="field" aria-label={t("加入章节名")} placeholder={t("归入章节（可选）")} value={targetSection} maxLength={100}
+              onChange={(event) => setTargetSection(event.target.value)} />
+            <button type="button" className="button button-primary" disabled={!checkedIds.length || items.length >= 500} onClick={addCheckedTasks}>
+              <Plus size={15} />{t("批量加入 ({0})", checkedIds.length)}
+            </button>
+          </div>
+          <div className="study-batch-list">
+            {matchingTasks.slice(0, 80).map((task) => {
+              const isChecked = checkedSet.has(task.id);
+              return (
+                <label key={task.id} className={`project-task-row ${isChecked ? "is-checked" : ""}`}>
+                  <input type="checkbox" checked={isChecked} onChange={() => toggleCandidate(task.id)} />
+                  <span className="project-task-title">#{task.problem_number} {problemTitle(task, locale)}</span>
+                  <DifficultyBadge difficulty={task.difficulty} />
+                </label>
+              );
+            })}
+            {!matchingTasks.length && <p className="muted project-task-empty">{t("没有可加入的匹配题目")}</p>}
+          </div>
+        </div>
+
         {!!items.length && <ol className="study-editor-items">
           {items.map((item, index) => {
             const task = tasksById.get(item.task_id);
@@ -117,8 +178,9 @@ function StudyPlanEditor({ plan, tasks, onClose, onSaved }: {
 export function StudyPlans({ id }: { id?: string }) {
   const { t, locale } = useLanguage();
   const router = useRouter();
-  const { account, tasks, study_plans: plans = [], error, isLoading, refresh } = useLibrary();
+  const { account, tasks, categories, study_plans: plans = [], error, isLoading, refresh } = useLibrary();
   const [isEditing, setIsEditing] = useState(false);
+  const [isExportingProject, setIsExportingProject] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
   const [isBusy, setIsBusy] = useState(false);
   const [actionError, setActionError] = useState("");
@@ -127,9 +189,9 @@ export function StudyPlans({ id }: { id?: string }) {
   const [showAllDaily, setShowAllDaily] = useState(false);
   const canEdit = account?.role !== "guest";
   const plan = plans.find((item) => item.id === id);
-  const tasksById = new Map(tasks.map((task) => [task.id, task]));
+  const tasksById = useMemo(() => new Map(tasks.map((task) => [task.id, task])), [tasks]);
   const normalizedPlanQuery = planQuery.trim().toLocaleLowerCase();
-  const filteredPlans = plans.filter((item) => {
+  const filteredPlans = useMemo(() => plans.filter((item) => {
     const category = item.category ?? "personal";
     if (planFilter && category !== planFilter) return false;
     if (!normalizedPlanQuery) return true;
@@ -142,17 +204,25 @@ export function StudyPlans({ id }: { id?: string }) {
       .join(" ")
       .toLocaleLowerCase();
     return haystack.includes(normalizedPlanQuery);
-  });
-  const entries = plan ? planEntries(plan, tasksById, locale) : [];
+  }), [plans, planFilter, normalizedPlanQuery, tasksById]);
+
+  const entries = useMemo(() => (plan ? planEntries(plan, tasksById, locale) : []), [plan, tasksById, locale]);
   const planTitle = (locale === "en" && plan?.title_en) || plan?.title;
   const planDescription = (locale === "en" && plan?.description_en) || plan?.description;
   const next = entries.find(({ task }) => task.progress.status !== "solved");
-  const sections: { title: string; entries: PlanEntry[] }[] = [];
-  for (const entry of entries) {
-    const section = sections.at(-1);
-    if (section?.title === entry.section) section.entries.push(entry);
-    else sections.push({ title: entry.section, entries: [entry] });
-  }
+  const solvedInPlan = entries.reduce((count, { task }) => count + (task.progress.status === "solved" ? 1 : 0), 0);
+  const draftedInPlan = entries.reduce((count, { task }) => count + (task.progress.draft_updated_at ? 1 : 0), 0);
+  const planProgressPct = entries.length ? Math.round((solvedInPlan / entries.length) * 100) : 0;
+
+  const sections = useMemo(() => {
+    const grouped: { title: string; entries: PlanEntry[] }[] = [];
+    for (const entry of entries) {
+      const section = grouped.at(-1);
+      if (section?.title === entry.section) section.entries.push(entry);
+      else grouped.push({ title: entry.section, entries: [entry] });
+    }
+    return grouped;
+  }, [entries]);
 
   function onSaved(saved: StudyPlan) {
     setIsEditing(false);
@@ -181,8 +251,11 @@ export function StudyPlans({ id }: { id?: string }) {
     {isLoading && <LoadingState />}
     {!id && !isLoading && <>
       <header className="study-heading">
-        <div><h1>{t("题集")}</h1><p>{t("按主题和章节浏览练习。")}</p></div>
-        {canEdit && <button type="button" className="button button-primary" onClick={() => setIsEditing(true)}><Plus size={16} />{t("新建题集")}</button>}
+        <div><h1>{t("题集")}</h1><p>{t("按主题和章节浏览练习，或任意组合题目导出本地实验项目。")}</p></div>
+        {canEdit && <div className="study-heading-actions">
+          <button type="button" className="button" onClick={() => setIsExportingProject(true)}><FolderArchive size={15} />{t("自由组题导出 (.zip)")}</button>
+          <button type="button" className="button button-primary" onClick={() => setIsEditing(true)}><Plus size={16} />{t("新建题集")}</button>
+        </div>}
       </header>
       {plans.length > 0 && <div className="study-toolbar" role="search">
         <label className="search-field study-search-field">
@@ -258,9 +331,27 @@ export function StudyPlans({ id }: { id?: string }) {
         <span className="study-emblem"><Layers size={26} /></span>
         <h1>{planTitle}</h1>
         {planDescription && <p>{planDescription}</p>}
-        {entries.length > 0 && <Link className="button button-primary" href={studyProblemPath((next ?? entries[0]).task.id, studyPlanPath(plan.id))}>
-          <Play size={16} />{t(!next ? "复习题集" : entries.some(({ task }) => task.progress.status !== "todo") ? "继续练习" : "开始练习")}
-        </Link>}
+        {entries.length > 0 && (
+          <div className="study-summary-progress">
+            <div className="study-summary-stats">
+              <span>{t("{0} / {1} 已完成", solvedInPlan, entries.length)}</span>
+              <span>{t("{0} 份草稿", draftedInPlan)}</span>
+            </div>
+            <div className="study-card-bar" aria-hidden="true">
+              <div className={`study-card-bar-fill${solvedInPlan === entries.length ? " is-complete" : ""}`} style={{ width: `${planProgressPct}%` }} />
+            </div>
+          </div>
+        )}
+        <div className="study-summary-actions">
+          {entries.length > 0 && <Link className="button button-primary" href={studyProblemPath((next ?? entries[0]).task.id, studyPlanPath(plan.id))}>
+            <Play size={16} />{t(!next ? "复习题集" : entries.some(({ task }) => task.progress.status !== "todo") ? "继续练习" : "开始练习")}
+          </Link>}
+          {canEdit && entries.length > 0 && (
+            <button type="button" className="button study-export-button" onClick={() => setIsExportingProject(true)}>
+              <FolderArchive size={16} />{t("导出本地项目 (.zip)")}
+            </button>
+          )}
+        </div>
         {canEdit && <div className="study-row-actions">
           <button type="button" className="button button-small" onClick={() => setIsEditing(true)}><Pencil size={15} />{t("编辑题集")}</button>
           <button type="button" className="icon-button danger" aria-label={t("删除题集")} title={t("删除题集")}
@@ -269,24 +360,40 @@ export function StudyPlans({ id }: { id?: string }) {
       </aside>
       <div className="study-outline">
         {!entries.length && <p className="study-empty">{t("这个题集还没有题目。")}</p>}
-        {sections.map((section) => <section className="study-section" key={section.entries[0].task.id}>
-          <h2>{section.title || t(sections.length > 1 ? "其他练习" : "练习题目")} <span>{t("{0} 道题", section.entries.length)}</span></h2>
-          <ol start={section.entries[0].position}>
-            {section.entries.map(({ task, position }) => <li key={task.id}>
-              <Link href={studyProblemPath(task.id, studyPlanPath(plan.id))}>
-                <span className={`study-status study-status-${task.progress.status}`} title={t(STATUS_LABELS[task.progress.status])}>
-                  <span className="visually-hidden">{t(STATUS_LABELS[task.progress.status])}</span>
-                  {task.progress.status === "solved" ? <Check size={15} /> : <Circle size={15} />}
-                </span>
-                <span className="study-task-position">{position}.</span><strong>{problemTitle(task, locale)}</strong>
-                <DifficultyBadge difficulty={task.difficulty} /><ArrowRight className="study-task-arrow" size={16} />
-              </Link>
-            </li>)}
-          </ol>
-        </section>)}
+        {sections.map((section) => {
+          const sectionSolved = section.entries.reduce((acc, item) => acc + (item.task.progress.status === "solved" ? 1 : 0), 0);
+          return <section className="study-section" key={section.entries[0].task.id}>
+            <h2>
+              {section.title || t(sections.length > 1 ? "其他练习" : "练习题目")}
+              <span>{t("{0} / {1} 完成", sectionSolved, section.entries.length)}</span>
+            </h2>
+            <ol start={section.entries[0].position}>
+              {section.entries.map(({ task, position }) => <li key={task.id}>
+                <Link href={studyProblemPath(task.id, studyPlanPath(plan.id))}>
+                  <span className={`study-status study-status-${task.progress.status}`} title={t(STATUS_LABELS[task.progress.status])}>
+                    <span className="visually-hidden">{t(STATUS_LABELS[task.progress.status])}</span>
+                    {task.progress.status === "solved" ? <Check size={15} /> : <Circle size={15} />}
+                  </span>
+                  <span className="study-task-position">{position}.</span>
+                  <strong>{problemTitle(task, locale)}</strong>
+                  <span className="study-task-meta">
+                    {Boolean(task.progress.draft_updated_at) && (
+                      <span className="study-code-pill is-draft" title={t("已保存个人代码草稿")}>
+                        <FileCode2 size={11} />{t("草稿")}
+                      </span>
+                    )}
+                    <DifficultyBadge difficulty={task.difficulty} />
+                  </span>
+                  <ArrowRight className="study-task-arrow" size={16} />
+                </Link>
+              </li>)}
+            </ol>
+          </section>;
+        })}
       </div>
     </div>}
-    {isEditing && <StudyPlanEditor plan={plan} tasks={tasks} onClose={() => setIsEditing(false)} onSaved={onSaved} />}
+    {isEditing && <StudyPlanEditor plan={plan} tasks={tasks} categories={categories} onClose={() => setIsEditing(false)} onSaved={onSaved} />}
+    {isExportingProject && <ProjectExportModal plan={plan} tasks={tasks} categories={categories} onClose={() => setIsExportingProject(false)} />}
     {isDeleting && plan && <Modal title={t("删除题集")} onClose={() => setIsDeleting(false)} isBusy={isBusy}>
       <p>{t("确定删除「{0}」？其中的题目和练习进度仍可在题库查看。", planTitle)}</p>
       <ErrorNotice message={actionError} />

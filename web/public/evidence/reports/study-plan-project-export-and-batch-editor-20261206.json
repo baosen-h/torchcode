@@ -1,0 +1,49 @@
+{
+  "protocol": 1,
+  "date": "2026-12-06",
+  "previous_release": "mobile-hydration-and-split-bundle-speed",
+  "current_release": "study-plan-project-export-and-batch-editor",
+  "comparison_id": "universe-vibe-redesign-20261203",
+  "profile": "windows-local-v2",
+  "runs": 9,
+  "dataset_sha256": "9940cfac68f8d6a88e25541e015c3f5cf57e9b065a60d71c32993d025c10918e",
+  "course_sha256": "4c658230abb1bcd7e88d9e762be61319c2de342da6a6710a17b8137731572468",
+  "metrics": {
+    "library-desktop": {
+      "before_ms": 141,
+      "after_ms": 161,
+      "delta_pct": 14.2
+    },
+    "problem-desktop": {
+      "before_ms": 130,
+      "after_ms": 167,
+      "delta_pct": 28.5
+    },
+    "library-mobile": {
+      "before_ms": 1137,
+      "after_ms": 1141,
+      "delta_pct": 0.4
+    },
+    "problem-mobile": {
+      "before_ms": 1117,
+      "after_ms": 1140,
+      "delta_pct": 2.1
+    }
+  },
+  "changed_files": [
+    "api/library.py",
+    "api/main.py",
+    "api/project_export.py",
+    "api/tests/test_project_export.py",
+    "docs/changes/study-plan-project-export-and-batch-editor.json",
+    "docs/reports/study-plan-project-export-and-batch-editor-20261206.json",
+    "problem-packs/torchcode-from-zero.json",
+    "web/src/app/study-plans.css",
+    "web/src/components/project-export-modal.tsx",
+    "web/src/components/study-plans.tsx",
+    "web/src/lib/architecture-map.json",
+    "web/src/lib/quality-reports.json",
+    "web/src/lib/translations.ts"
+  ],
+  "notes": "Shipped POST /api/library/export-project (stdlib zipfile exporter bundling learner drafts/reference solutions, check_env.py, PowerShell/POSIX-safe run.py, manifest.json, README.md, and COMPOSE_PROMPT.md), upgraded /study-plans detail UI with progress bars/draft badges, upgraded StudyPlanEditor with 2-level category filter + multi-select batch add, and added dynamic-loaded ProjectExportModal for both study plans and free-composed normal problems. Mobile load stayed steady (~1.14s) and all workflows and course exercises passed with 0 failures."
+}

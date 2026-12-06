@@ -34,6 +34,7 @@ from api.library_view import library_summaries
 from api.learning_review import LearningReview, ReviewInput, ReviewConflictError, record_review
 from api.parser import get_all_templates
 from api.problem_agent import create_problem_agent, initialize_problem_agent
+from api.project_export import ProjectExportRequest, build_project_zip
 from api.study_plans import StudyPlanBackup, StudyPlanInput, StudyPlanPack
 from api.topic_graph import TopicGraph
 from api.images import IMAGE_ID, MAX_IMAGE_BYTES
@@ -914,6 +915,28 @@ def create_app(database_path=None, environment_manager=None):
         if not request.task_ids:
             raise HTTPException(status_code=422, detail="请至少选择一道要导出的自建题目")
         return workspace().export_problem_pack(request.task_ids)
+
+    @application.post("/api/library/export-project")
+    def export_local_project(request: ProjectExportRequest):
+        current = workspace()
+        plan = None
+        if request.study_plan_id:
+            plan = current.get_study_plan(request.study_plan_id)
+            if plan is None:
+                raise HTTPException(status_code=404, detail="题集不存在")
+        try:
+            filename, payload = build_project_zip(
+                request,
+                task_reader=lambda task_id: task_details(task_id, record_open=False),
+                study_plan=plan,
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        return Response(
+            content=payload,
+            media_type="application/zip",
+            headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+        )
 
     @application.post("/api/library/restore")
     def import_backup(request: Backup, overwrite_existing: bool = True, include_progress: bool = True):

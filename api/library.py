@@ -573,6 +573,11 @@ class LibraryStore:
             self._write_study_plan(connection, identifier, values)
         return {"id": identifier, **values}
 
+    def get_study_plan(self, identifier):
+        with self.connection() as connection:
+            row = connection.execute("SELECT * FROM study_plans WHERE id = ?", (identifier,)).fetchone()
+            return decode_study_plan(row) if row else None
+
     def delete_study_plan(self, identifier):
         with self.connection() as connection:
             if not connection.execute("DELETE FROM study_plans WHERE id = ?", (identifier,)).rowcount:

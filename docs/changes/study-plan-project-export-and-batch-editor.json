@@ -1,0 +1,64 @@
+{
+  "change": {
+    "id": "study-plan-project-export-and-batch-editor",
+    "date": "2026-12-06",
+    "title": {
+      "zh-CN": "题集页升级、批量组题编辑器与一键导出本地可运行项目包 (.zip)",
+      "en": "Study Plan UX upgrade, batch problem picker, and 1-click local project ZIP export"
+    },
+    "summary": {
+      "zh-CN": "新增 POST /api/library/export-project（api/project_export.py），支持将任意题集或自由勾选的普通题打包为跨平台本地可运行项目 .zip：优先导出用户真实草稿代码（未写自动回退参考解或内置 .ipynb 参考解并标注来源），内置零依赖 check_env.py 环境自检、Windows PowerShell 与 Linux 通用的 run.py 单命令入口（check/test/smoke/full）、manifest.json、README.md 与严禁重写用户核心算法的 COMPOSE_PROMPT.md；同步升级 /study-plans 详情页（新增完成进度条、草稿数统计、章节完成比与草稿徽标）与 StudyPlanEditor（按两级分类筛选 + 复选框批量加入），并在 /study-plans 顶部增加「自由组题导出 (.zip)」入口。",
+      "en": "Add POST /api/library/export-project (api/project_export.py) to package any study plan or arbitrary selection of problems into a cross-platform local project ZIP: prefers learner drafts (falling back to markdown or built-in .ipynb reference solutions with explicit source labels) and bundles zero-dependency check_env.py, PowerShell/POSIX-safe run.py launcher (check/test/smoke/full), manifest.json, README.md, and COMPOSE_PROMPT.md (enforcing strict reuse of learner modules with smoke/full presets); upgrade /study-plans detail UI with progress bars, draft counts, per-section completion, and draft badges; upgrade StudyPlanEditor with 2-level category filtering and multi-select batch add; and add free-compose project export on /study-plans."
+    }
+  },
+  "section": "六、实现练习",
+  "paths": {
+    "api": [
+      "api/project_export.py"
+    ],
+    "web": [
+      "web/src/components/project-export-modal.tsx"
+    ]
+  },
+  "problem": {
+    "key": "torchcode-build.project-bundle-code-selector",
+    "title": "实现本地项目导出器的代码来源选择与导入依赖扫描",
+    "title_en": "Implement Project Bundle Code Selector & AST Import Scanner",
+    "difficulty": "Easy",
+    "categories": ["Web 开发与数据工程/数据管线、备份与发布"],
+    "description": "实现 TorchCode 本地项目导出器（`api/project_export.py`）的两项核心辅助函数：按策略选择每道题应导出的代码（`select_module_code`），以及用 `ast` 扫描模块顶层第三方依赖（`detect_third_party_imports`）。\n\n### Signature\n```python\ndef select_module_code(draft: str, starter: str, reference: str, mode: str = 'draft_or_solution') -> tuple[str, str]:\n    # Returns: (selected_code, source_label) where source_label in {'draft', 'reference', 'starter'}\n\ndef detect_third_party_imports(code: str, stdlib_names: set[str]) -> list[str]:\n    # Returns: sorted unique top-level non-stdlib imported package names\n```\n\n### Requirements\n- 仅当 `draft.strip()` 非空且 `draft.strip() != starter.strip()` 时视为有效个人草稿\n- `mode == 'draft_or_solution'`: 有效草稿 → `(draft, 'draft')`；否则若 `reference.strip()` 非空 → `(reference, 'reference')`；否则 `(starter, 'starter')`\n- `mode == 'solution'`: 若 `reference.strip()` 非空 → `(reference, 'reference')`；否则 `(starter, 'starter')`\n- `mode == 'draft_only'`: 有效草稿 → `(draft, 'draft')`；否则 `(draft if draft.strip() else starter, 'starter')`\n- `detect_third_party_imports`: 用 `ast.parse(code)` 提取 `import a.b` 和绝对 `from a.b import c`（忽略相对导入 `level > 0`），过滤 `stdlib_names` 与下划线开头模块，去重排序返回；语法错误时返回 `[]`\n\n### Steps\n- `select_module_code`: 先计算 `has_draft` → 按 `mode` 分支返回 `(code, label)`\n- `detect_third_party_imports`: `try ast.parse` → 遍历 `ast.Import` 与 `ast.ImportFrom` 取顶层包名 → 过滤并 `sorted`\n\n> **提示**\n> 导出本地项目时，区分“未改动的初始模板”和“用户亲手写过的草稿”能避免把一堆 `pass` 当成已实现模块导出去。",
+    "description_en": "Implement two core helpers from TorchCode's local project ZIP exporter (`api/project_export.py`): `select_module_code` for choosing between learner draft, reference solution, and starter code, and `detect_third_party_imports` for scanning top-level non-stdlib dependencies via `ast`.\n\n### Signature\n```python\ndef select_module_code(draft: str, starter: str, reference: str, mode: str = 'draft_or_solution') -> tuple[str, str]:\n    # Returns: (selected_code, source_label) where source_label in {'draft', 'reference', 'starter'}\n\ndef detect_third_party_imports(code: str, stdlib_names: set[str]) -> list[str]:\n    # Returns: sorted unique top-level non-stdlib imported package names\n```\n\n### Requirements\n- Treat `draft` as meaningful only when `draft.strip()` is non-empty and `draft.strip() != starter.strip()`\n- `mode == 'draft_or_solution'`: meaningful draft -> `(draft, 'draft')`; else non-empty `reference` -> `(reference, 'reference')`; else `(starter, 'starter')`\n- `mode == 'solution'`: non-empty `reference` -> `(reference, 'reference')`; else `(starter, 'starter')`\n- `mode == 'draft_only'`: meaningful draft -> `(draft, 'draft')`; else `(draft if draft.strip() else starter, 'starter')`\n- `detect_third_party_imports`: parse via `ast.parse`, collect top-level package names from `ast.Import` and absolute `ast.ImportFrom` (`level == 0`), exclude `stdlib_names` and `_`-prefixed names, return sorted unique list; return `[]` on `SyntaxError`\n\n### Steps\n- `select_module_code`: compute `has_draft` -> branch by `mode` -> return `(code, label)`\n- `detect_third_party_imports`: `try ast.parse` -> walk import nodes -> filter and sort\n\n> **Hint**\n> Distinguishing untouched starter code from real learner drafts ensures exported projects fall back to working reference code instead of exporting `pass` stubs.",
+    "examples": [
+      {
+        "input": "select_module_code('def f(): pass', 'def f(): pass', 'def f(): return 1')",
+        "output": "('def f(): return 1', 'reference')",
+        "explanation": "草稿与初始模板一致，自动回退参考解。",
+        "explanation_en": "Draft matches starter verbatim, so it falls back to the reference solution."
+      },
+      {
+        "input": "detect_third_party_imports('import math\\nimport torch.nn as nn\\nfrom numpy.linalg import norm\\nfrom .local import x', {'math'})",
+        "output": "['numpy', 'torch']",
+        "explanation": "过滤标准库与相对导入，提取顶层包名并排序。",
+        "explanation_en": "Filters stdlib and relative imports, returning sorted top-level third-party packages."
+      }
+    ],
+    "images": [],
+    "initial_code": "import ast\n\n# ✏️ YOUR IMPLEMENTATION HERE\n\ndef select_module_code(draft, starter, reference, mode='draft_or_solution'):\n    pass  # Return (code, source_label) based on mode and whether draft differs from starter\n\ndef detect_third_party_imports(code, stdlib_names):\n    pass  # Parse AST imports, ignore stdlib/relative/_private, return sorted unique list\n",
+    "solution": "```python\nimport ast\n\ndef select_module_code(draft: str, starter: str, reference: str, mode: str = 'draft_or_solution') -> tuple[str, str]:\n    has_draft = bool(draft.strip()) and draft.strip() != starter.strip()\n    has_ref = bool(reference.strip())\n    if mode == 'draft_only':\n        return (draft if draft.strip() else starter), ('draft' if has_draft else 'starter')\n    if mode == 'solution':\n        return (reference, 'reference') if has_ref else (starter, 'starter')\n    if has_draft:\n        return draft, 'draft'\n    if has_ref:\n        return reference, 'reference'\n    return starter, 'starter'\n\ndef detect_third_party_imports(code: str, stdlib_names: set[str]) -> list[str]:\n    try:\n        tree = ast.parse(code)\n    except SyntaxError:\n        return []\n    found = set()\n    for node in ast.walk(tree):\n        if isinstance(node, ast.Import):\n            for alias in node.names:\n                found.add(alias.name.split('.', 1)[0])\n        elif isinstance(node, ast.ImportFrom) and node.module and node.level == 0:\n            found.add(node.module.split('.', 1)[0])\n    return sorted(pkg for pkg in found if pkg not in stdlib_names and not pkg.startswith('_'))\n```",
+    "solution_en": "```python\nimport ast\n\ndef select_module_code(draft: str, starter: str, reference: str, mode: str = 'draft_or_solution') -> tuple[str, str]:\n    has_draft = bool(draft.strip()) and draft.strip() != starter.strip()\n    has_ref = bool(reference.strip())\n    if mode == 'draft_only':\n        return (draft if draft.strip() else starter), ('draft' if has_draft else 'starter')\n    if mode == 'solution':\n        return (reference, 'reference') if has_ref else (starter, 'starter')\n    if has_draft:\n        return draft, 'draft'\n    if has_ref:\n        return reference, 'reference'\n    return starter, 'starter'\n\ndef detect_third_party_imports(code: str, stdlib_names: set[str]) -> list[str]:\n    try:\n        tree = ast.parse(code)\n    except SyntaxError:\n        return []\n    found = set()\n    for node in ast.walk(tree):\n        if isinstance(node, ast.Import):\n            for alias in node.names:\n                found.add(alias.name.split('.', 1)[0])\n        elif isinstance(node, ast.ImportFrom) and node.module and node.level == 0:\n            found.add(node.module.split('.', 1)[0])\n    return sorted(pkg for pkg in found if pkg not in stdlib_names and not pkg.startswith('_'))\n```",
+    "test_cases": [
+      {
+        "id": "select-code-modes",
+        "name": "草稿优先、模板回退与纯参考解模式",
+        "code": "assert select_module_code('def f(): pass', 'def f(): pass', 'def f(): return 1') == ('def f(): return 1', 'reference')\nassert select_module_code('def f(): return 2', 'def f(): pass', 'def f(): return 1') == ('def f(): return 2', 'draft')\nassert select_module_code('def f(): return 2', 'def f(): pass', 'def f(): return 1', 'solution') == ('def f(): return 1', 'reference')\nassert select_module_code('', 'def f(): pass', 'def f(): return 1', 'draft_only') == ('def f(): pass', 'starter')",
+        "enabled": true
+      },
+      {
+        "id": "ast-import-scan",
+        "name": "AST 扫描第三方依赖并忽略标准库与语法错误",
+        "code": "src = 'import math\\nimport torch.nn as nn\\nfrom numpy.linalg import norm\\nfrom .rel import y\\nimport _private'\nassert detect_third_party_imports(src, {'math'}) == ['numpy', 'torch']\nassert detect_third_party_imports('def broken(:', {'math'}) == []",
+        "enabled": true
+      }
+    ]
+  }
+}

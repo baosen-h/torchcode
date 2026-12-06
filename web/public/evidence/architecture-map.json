@@ -44,7 +44,8 @@
         "web/src/components/backup-dialogs.tsx",
         "web/src/components/category-web-ai.tsx",
         "web/public/problem-import/category-plan.md",
-        "web/src/components/workspace-split.tsx"
+        "web/src/components/workspace-split.tsx",
+        "web/src/components/project-export-modal.tsx"
       ]
     },
     {
@@ -61,7 +62,8 @@
       "paths": [
         "api/main.py",
         "api/auth.py",
-        "scripts/apply_change_drops.py"
+        "scripts/apply_change_drops.py",
+        "api/project_export.py"
       ]
     }
   ],
@@ -153,6 +155,20 @@
     }
   ],
   "changes": [
+    {
+      "id": "study-plan-project-export-and-batch-editor",
+      "date": "2026-12-06",
+      "title": {
+        "zh-CN": "题集页升级、批量组题编辑器与一键导出本地可运行项目包 (.zip)",
+        "en": "Study Plan UX upgrade, batch problem picker, and 1-click local project ZIP export"
+      },
+      "summary": {
+        "zh-CN": "新增 POST /api/library/export-project（api/project_export.py），支持将任意题集或自由勾选的普通题打包为跨平台本地可运行项目 .zip：优先导出用户真实草稿代码（未写自动回退参考解或内置 .ipynb 参考解并标注来源），内置零依赖 check_env.py 环境自检、Windows PowerShell 与 Linux 通用的 run.py 单命令入口（check/test/smoke/full）、manifest.json、README.md 与严禁重写用户核心算法的 COMPOSE_PROMPT.md；同步升级 /study-plans 详情页（新增完成进度条、草稿数统计、章节完成比与草稿徽标）与 StudyPlanEditor（按两级分类筛选 + 复选框批量加入），并在 /study-plans 顶部增加「自由组题导出 (.zip)」入口。",
+        "en": "Add POST /api/library/export-project (api/project_export.py) to package any study plan or arbitrary selection of problems into a cross-platform local project ZIP: prefers learner drafts (falling back to markdown or built-in .ipynb reference solutions with explicit source labels) and bundles zero-dependency check_env.py, PowerShell/POSIX-safe run.py launcher (check/test/smoke/full), manifest.json, README.md, and COMPOSE_PROMPT.md (enforcing strict reuse of learner modules with smoke/full presets); upgrade /study-plans detail UI with progress bars, draft counts, per-section completion, and draft badges; upgrade StudyPlanEditor with 2-level category filtering and multi-select batch add; and add free-compose project export on /study-plans."
+      },
+      "problemKey": "torchcode-build.project-bundle-code-selector",
+      "problemId": "custom_9920b977194f55c08a6bdb3b19450f20"
+    },
     {
       "id": "mobile-hydration-and-split-bundle-speed",
       "date": "2026-12-06",
