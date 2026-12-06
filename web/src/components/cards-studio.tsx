@@ -4,16 +4,20 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Clock,
   Crown,
+  Download,
   Gift,
   Heart,
+  HelpCircle,
   Layers,
   Package,
   RefreshCw,
+  RotateCcw,
+  Save,
   Search,
   Sparkles,
   Store,
-  Target,
   Ticket,
+  Upload,
 } from "lucide-react";
 import { api, errorMessage } from "@/lib/api";
 import { useLanguage } from "@/lib/i18n";
@@ -62,6 +66,10 @@ interface CardsState {
     level: number;
     exp: number;
     exp_needed: number;
+    rank_title?: string;
+    rank_title_en?: string;
+    luck_bonus_pct?: number;
+    next_milestone_level?: number;
     total_draws: number;
     tickets: number;
     stardust: number;
@@ -75,9 +83,10 @@ interface CardsState {
     slot: number;
     reset_in_seconds: number;
     interval_seconds: number;
+    last_speedup?: { seconds: number; minutes: number; task_id: string; at: number } | null;
     offers: MarketOffer[];
-    ticket_gift: { amount: number; claimed: boolean };
-    base_gift: { pack_key: string; qty: number; cooldown_seconds: number; ready: boolean };
+    ticket_gift: { amount: number; cooldown_seconds: number; interval_seconds?: number; ready: boolean; claimed: boolean };
+    base_gift: { pack_key: string; qty: number; cooldown_seconds: number; interval_seconds?: number; ready: boolean };
     milestone_gift: { required_level: number; ready: boolean; pack_key: string; tickets: number };
     daily_gift: { tickets: number; ready: boolean };
     weekend_gift: { tickets: number; active: boolean; ready: boolean };
@@ -127,6 +136,10 @@ export function CardsStudio() {
 
   const [ceremony, setCeremony] = useState<{ packSpec: PackVisualSpec; pulls: PullResultItem[] } | null>(null);
   const [activeCardKey, setActiveCardKey] = useState<string | null>(null);
+  const [showLevelModal, setShowLevelModal] = useState(false);
+  const [showArchiveModal, setShowArchiveModal] = useState(false);
+  const [confirmReset, setConfirmReset] = useState(false);
+  const archiveInputRef = useRef<HTMLInputElement>(null);
 
   const [filterScope, setFilterScope] = useState<"all" | "limited" | "favorite">("all");
   const [filterRarity, setFilterRarity] = useState<"ALL" | Rarity>("ALL");
@@ -389,6 +402,79 @@ export function CardsStudio() {
     }
   }
 
+  async function handleExportArchive() {
+    setBusy(true);
+    setError("");
+    try {
+      const archive = await api<Record<string, unknown>>("/cards/archive/export");
+      const blob = new Blob([JSON.stringify(archive, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      const day = new Date().toISOString().slice(0, 10).replace(/-/g, "");
+      a.href = url;
+      a.download = `torchcode-cards-save-${day}.json`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      playSfx("claim");
+      setNotice(locale === "zh-CN" ? "已导出图鉴存档文件（JSON）。" : "Exported cards archive JSON.");
+    } catch (failure) {
+      setError(errorMessage(failure));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleImportArchiveFile(file: File) {
+    setBusy(true);
+    setError("");
+    try {
+      const text = await file.text();
+      const parsed = JSON.parse(text) as Record<string, unknown>;
+      const res = await api<{ imported_cards: number; state: CardsState }>("/cards/archive/import", {
+        method: "POST",
+        body: JSON.stringify({ archive: parsed }),
+      });
+      applyState(res.state);
+      playSfx("levelUp");
+      setShowArchiveModal(false);
+      setNotice(
+        locale === "zh-CN"
+          ? `读档成功，已恢复 ${res.imported_cards} 张人物卡片与当前进度。`
+          : `Archive loaded (${res.imported_cards} cards restored).`,
+      );
+    } catch (failure) {
+      setError(errorMessage(failure));
+    } finally {
+      setBusy(false);
+      if (archiveInputRef.current) archiveInputRef.current.value = "";
+    }
+  }
+
+  async function handleResetArchive() {
+    setBusy(true);
+    setError("");
+    try {
+      const res = await api<{ reset: boolean; state: CardsState }>("/cards/archive/reset", {
+        method: "POST",
+      });
+      applyState(res.state);
+      playSfx("claim");
+      setConfirmReset(false);
+      setShowArchiveModal(false);
+      setNotice(
+        locale === "zh-CN"
+          ? "已重置图鉴进度至 Lv.1（题库与做题记录不受任何影响）。"
+          : "Cards progress reset to Lv.1 (coding library untouched).",
+      );
+    } catch (failure) {
+      setError(errorMessage(failure));
+    } finally {
+      setBusy(false);
+    }
+  }
+
   if (!state) {
     return (
       <main className="cards-page">
@@ -400,6 +486,7 @@ export function CardsStudio() {
 
   const marketResetLeft = Math.max(0, state.market.reset_in_seconds - tickSec);
   const baseGiftLeft = Math.max(0, state.market.base_gift.cooldown_seconds - tickSec);
+  const ticketGiftLeft = Math.max(0, (state.market.ticket_gift.cooldown_seconds || 0) - tickSec);
   const limitedLeft = Math.max(0, state.banners.limited.remaining_seconds - tickSec);
   const rerunLeft = Math.max(0, state.banners.rerun.remaining_seconds - tickSec);
   const totalPackCount = Object.values(state.profile.packs).reduce((s, v) => s + v, 0);
@@ -442,15 +529,21 @@ export function CardsStudio() {
           <h1>{t("人类图鉴")}</h1>
           <p>
             {locale === "zh-CN"
-              ? `${state.pool_stats.standard_total.toLocaleString()} 位历史与当代人类 · ${state.pool_stats.limited_total} 位限定传奇 · 30 分钟免费货架`
-              : `${state.pool_stats.standard_total.toLocaleString()} living humans + ${state.pool_stats.limited_total} limited legends · 30-min free shelf`}
+              ? `${state.pool_stats.standard_total.toLocaleString()} 位历史与当代人类 · ${state.pool_stats.limited_total} 位限定传奇 · 1 小时常驻 / 8 小时限定 · 解题随机加速 ≥1h`
+              : `${state.pool_stats.standard_total.toLocaleString()} humans + ${state.pool_stats.limited_total} limited legends · 1h normal / 8h limited · solve AC speeds up ≥1h`}
           </p>
         </div>
 
         <div className="cards-wallet">
-          <span className="cards-pill">
+          <button
+            type="button"
+            className="cards-pill cards-pill-btn"
+            onClick={() => setShowLevelModal(true)}
+            title={locale === "zh-CN" ? "点击查看等级作用与加成" : "Inspect collector level bonuses"}
+          >
             <Crown size={14} /> Lv.{state.profile.level}
-          </span>
+            <HelpCircle size={12} style={{ opacity: 0.65 }} />
+          </button>
           <span className="cards-pill">
             <Package size={14} /> {t("卡包")} <strong>{totalPackCount}</strong>
           </span>
@@ -460,6 +553,17 @@ export function CardsStudio() {
           <span className="cards-pill dust">
             <Sparkles size={14} /> {t("星尘")} <strong>{state.profile.stardust}</strong>
           </span>
+          <button
+            type="button"
+            className="cards-pill cards-pill-btn"
+            onClick={() => {
+              setConfirmReset(false);
+              setShowArchiveModal(true);
+            }}
+            title={locale === "zh-CN" ? "存档 / 读档 / 重置图鉴" : "Save / Load / Reset"}
+          >
+            <Save size={14} /> {locale === "zh-CN" ? "存档" : "Save"}
+          </button>
         </div>
       </div>
 
@@ -482,7 +586,7 @@ export function CardsStudio() {
           onClick={() => setTab("market")}
         >
           <Store size={16} />
-          {t("30分钟货架")}
+          {locale === "zh-CN" ? "定时补给货架" : "Timed Supply"}
           {state.market.unclaimed_count > 0 && <span className="cards-tab-badge">{state.market.unclaimed_count}</span>}
         </button>
         <button
@@ -780,30 +884,30 @@ export function CardsStudio() {
               <div className="rerun-grid">
                 {state.banners.rerun.lineup.map((hero) => {
                   const targeted = state.profile.rerun_target_id === hero.id;
+                  const owned = state.collection.find((c) => c.entity_id === hero.id);
                   return (
-                    <button
+                    <div
                       key={hero.id}
-                      type="button"
-                      disabled={busy}
-                      className={`rerun-pick ${targeted ? "targeted" : ""}`}
-                      onClick={() => void handleSelectRerunTarget(hero.id)}
+                      className={`rerun-card-wrap ${targeted ? "is-targeted" : ""}`}
                     >
-                      {targeted && (
-                        <span className="rerun-target-pill">
-                          <Target size={10} style={{ verticalAlign: "-1px", marginRight: 2 }} />
-                          {t("已定轨")}
-                        </span>
-                      )}
-                      <div className="char-card-scene-wrap" style={{ borderRadius: 8 }}>
-                        <PixelSceneCanvas entity={hero} stageIndex={0} />
-                      </div>
-                      <strong className="char-card-name">
-                        {locale === "en" && hero.name_en ? hero.name_en : hero.name}
-                      </strong>
-                      <span className="char-card-meta">
-                        {locale === "en" && hero.title_badge_en ? hero.title_badge_en : hero.title_badge}
-                      </span>
-                    </button>
+                      <CharacterCardTile
+                        entity={hero}
+                        stars={owned?.stars ?? 0}
+                        maxStars={6}
+                        activeSkin={owned?.active_skin ?? "classic"}
+                        locale={locale}
+                        badgeText={
+                          targeted
+                            ? locale === "zh-CN"
+                              ? "★ 已定轨"
+                              : "★ Targeted"
+                            : locale === "zh-CN"
+                              ? "点击定轨"
+                              : "Select Target"
+                        }
+                        onClick={() => void handleSelectRerunTarget(hero.id)}
+                      />
+                    </div>
                   );
                 })}
               </div>
@@ -877,11 +981,15 @@ export function CardsStudio() {
               </div>
               <div className="market-featured-side">
                 <div className="market-featured-name">
-                  {locale === "en" ? state.pack_defs.base.name_en : state.pack_defs.base.name}
+                  {locale === "zh-CN" ? "每 1 小时常驻卡包" : "1-Hour Normal Pack"}
                   <span className="market-qty-tag">×{state.market.base_gift.qty}</span>
                 </div>
                 <span className="market-featured-sub">
-                  {baseGiftLeft > 0 ? `${t("冷却中")} ${formatCountdown(baseGiftLeft)}` : t("每 10 分钟可免费补领一次，随时回来拆包。")}
+                  {baseGiftLeft > 0
+                    ? `${t("冷却中")} ${formatCountdown(baseGiftLeft)} · ${locale === "zh-CN" ? "完成任意题目随机加速 ≥1 小时" : "Solve a problem to speed up ≥1h"}`
+                    : locale === "zh-CN"
+                      ? "每 1 小时自动就绪，完成题目可随机加速 ≥1 小时。"
+                      : "Refills every 1 hour; solving a problem randomly speeds it up by ≥1h."}
                 </span>
                 <button
                   type="button"
@@ -894,28 +1002,34 @@ export function CardsStudio() {
               </div>
             </div>
 
-            <div className={`market-featured-row shelf-gold ${state.market.ticket_gift.claimed ? "is-locked" : ""}`}>
+            <div className={`market-featured-row shelf-gold ${ticketGiftLeft > 0 ? "is-locked" : ""}`}>
               <div className="market-featured-pack">
                 <Pack3DMini
                   spec={makePackSpec("ticket_gift", t("星票"), `×${state.market.ticket_gift.amount}`)}
                   phase={2.2}
                   roll={-0.04}
-                  dimmed={state.market.ticket_gift.claimed}
+                  dimmed={ticketGiftLeft > 0}
                 />
               </div>
               <div className="market-featured-side">
                 <div className="market-featured-name">
-                  {t("每 30 分钟星票补给")}
+                  {locale === "zh-CN" ? "每 8 小时限定星票" : "8-Hour Limited Tickets"}
                   <span className="market-qty-tag">×{state.market.ticket_gift.amount}</span>
                 </div>
-                <span className="market-featured-sub">{t("用于双周限定 UP 与周末复刻池，随货架同步刷新。")}</span>
+                <span className="market-featured-sub">
+                  {ticketGiftLeft > 0
+                    ? `${t("冷却中")} ${formatCountdown(ticketGiftLeft)} · ${locale === "zh-CN" ? "解题通过随机缩短 1–3 小时" : "Solve AC shaves 1–3h off"}`
+                    : locale === "zh-CN"
+                      ? "用于双周限定 UP 与周末复刻；每 8 小时就绪，解题 AC 随机加速 ≥1h。"
+                      : "For Limited & Rerun banners; refills every 8h, problem AC speeds up ≥1h."}
+                </span>
                 <button
                   type="button"
                   className="market-claim-pill gold"
-                  disabled={busy || state.market.ticket_gift.claimed}
+                  disabled={busy || ticketGiftLeft > 0}
                   onClick={() => void handleClaim("ticket")}
                 >
-                  {state.market.ticket_gift.claimed ? t("本轮已领") : t("免费领取")}
+                  {ticketGiftLeft > 0 ? formatCountdown(ticketGiftLeft) : t("免费领取")}
                 </button>
               </div>
             </div>
@@ -924,7 +1038,7 @@ export function CardsStudio() {
           {/* Shelf Reset Timer + Claim All */}
           <div className="market-shelf-bar">
             <span className="market-timer-pill">
-              <Clock size={14} /> {t("30 分钟货架重置")} {formatCountdown(marketResetLeft)}
+              <Clock size={14} /> {locale === "zh-CN" ? "每小时货架刷新" : "Hourly shelf reset"} {formatCountdown(marketResetLeft)}
             </span>
             <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
               {state.market.daily_gift.ready && (
@@ -1302,6 +1416,160 @@ export function CardsStudio() {
               </div>
             );
           })()}
+        </Modal>
+      )}
+
+      {/* COLLECTOR LEVEL EXPLAINER MODAL */}
+      {showLevelModal && (
+        <Modal
+          title={locale === "zh-CN" ? `收藏家等级 · Lv.${state.profile.level}` : `Collector Level · Lv.${state.profile.level}`}
+          onClose={() => setShowLevelModal(false)}
+          closeOnBackdrop
+        >
+          <div className="level-guide-modal">
+            <div className="level-guide-hero">
+              <div>
+                <span className="level-guide-kicker">
+                  {locale === "en" && state.profile.rank_title_en
+                    ? state.profile.rank_title_en
+                    : state.profile.rank_title || "星海拾遗者"}
+                </span>
+                <h3>
+                  Lv.{state.profile.level} · EXP {state.profile.exp} / {state.profile.exp_needed}
+                </h3>
+              </div>
+              <span className="cards-pill ticket">
+                <Sparkles size={14} /> SSR/UR +{state.profile.luck_bonus_pct ?? 0}%
+              </span>
+            </div>
+
+            <div className="level-bar-track">
+              <div
+                className="level-bar-fill"
+                style={{ width: `${Math.min(100, Math.round((state.profile.exp / Math.max(1, state.profile.exp_needed)) * 100))}%` }}
+              />
+            </div>
+
+            <div className="level-guide-grid">
+              <div className="level-guide-card">
+                <strong>{locale === "zh-CN" ? "1. 高稀有度幸运加成" : "1. Luck Bonus on Standard Packs"}</strong>
+                <p>
+                  {locale === "zh-CN"
+                    ? `每升 1 级都会略微提高常驻卡包出现 SR / SSR / UR 历史人物的概率（当前 SSR/UR 权重加成 +${state.profile.luck_bonus_pct ?? 0}%，最高 +80%）。`
+                    : `Every level gently lifts SR / SSR / UR odds in standard packs (currently +${state.profile.luck_bonus_pct ?? 0}%, up to +80%).`}
+                </p>
+              </div>
+              <div className="level-guide-card">
+                <strong>{locale === "zh-CN" ? "2. 每 5 级里程碑金包" : "2. Every-5-Levels Milestone Gift"}</strong>
+                <p>
+                  {locale === "zh-CN"
+                    ? `每达到 Lv.5 / Lv.10 / Lv.15... 可在补给货架免费领取「暗金传奇名人包 ×1 + 限定星票 ×5」（下一个里程碑：Lv.${state.profile.next_milestone_level ?? 5}）。`
+                    : `Every 5 levels unlocks a free Gilded Legend Pack + 5 Star Tickets in Timed Supply (next: Lv.${state.profile.next_milestone_level ?? 5}).`}
+                </p>
+              </div>
+              <div className="level-guide-card">
+                <strong>{locale === "zh-CN" ? "3. 经验获取方式" : "3. How EXP Works"}</strong>
+                <p>
+                  {locale === "zh-CN"
+                    ? "每次抽到人类角色自动获得经验：N +1、R +2、SR +4、SSR +8、UR +16。无需做任何额外任务。"
+                    : "Earned automatically from every pull: N +1, R +2, SR +4, SSR +8, UR +16 — zero chores required."}
+                </p>
+              </div>
+            </div>
+          </div>
+        </Modal>
+      )}
+
+      {/* SAVE / LOAD / RESET ARCHIVE MODAL */}
+      {showArchiveModal && (
+        <Modal
+          title={locale === "zh-CN" ? "图鉴存档管理（导出 / 读档 / 重置）" : "Cards Archive (Save / Load / Reset)"}
+          onClose={() => {
+            setConfirmReset(false);
+            setShowArchiveModal(false);
+          }}
+          closeOnBackdrop
+        >
+          <div className="archive-modal-body">
+            <p className="muted" style={{ margin: 0, fontSize: "0.88rem", lineHeight: 1.6 }}>
+              {locale === "zh-CN"
+                ? "所有操作仅针对「人类图鉴」的等级、卡包、星票、保底与已收集角色，绝不影响你的题库、代码与做题进度。"
+                : "Archive actions only affect Humanity Cards progress (level, packs, tickets, pity, collection). Your coding problems and submissions are never touched."}
+            </p>
+
+            <div className="archive-action-row">
+              <div>
+                <strong>{locale === "zh-CN" ? "导出当前存档" : "Export Save File"}</strong>
+                <p className="muted" style={{ margin: "4px 0 0", fontSize: "0.82rem" }}>
+                  {locale === "zh-CN"
+                    ? `保存当前 Lv.${state.profile.level} · ${state.collection.length} 张角色与保底进度为 JSON 文件。`
+                    : `Download Lv.${state.profile.level} · ${state.collection.length} cards and pity counters as JSON.`}
+                </p>
+              </div>
+              <button type="button" className="cards-btn-primary" disabled={busy} onClick={() => void handleExportArchive()}>
+                <Download size={15} /> {locale === "zh-CN" ? "导出 JSON" : "Export JSON"}
+              </button>
+            </div>
+
+            <div className="archive-action-row">
+              <div>
+                <strong>{locale === "zh-CN" ? "读取本地存档" : "Load Save File"}</strong>
+                <p className="muted" style={{ margin: "4px 0 0", fontSize: "0.82rem" }}>
+                  {locale === "zh-CN"
+                    ? "选择之前导出的 JSON 存档，立即恢复该档的收集进度。"
+                    : "Select a previously exported JSON save file to restore it."}
+                </p>
+              </div>
+              <input
+                ref={archiveInputRef}
+                type="file"
+                accept="application/json,.json"
+                style={{ display: "none" }}
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  if (file) void handleImportArchiveFile(file);
+                }}
+              />
+              <button
+                type="button"
+                className="cards-btn-secondary"
+                disabled={busy}
+                onClick={() => archiveInputRef.current?.click()}
+              >
+                <Upload size={15} /> {locale === "zh-CN" ? "选择存档文件" : "Load JSON"}
+              </button>
+            </div>
+
+            <div className="archive-action-row is-danger">
+              <div>
+                <strong>{locale === "zh-CN" ? "重置图鉴进度" : "Reset Cards Game"}</strong>
+                <p className="muted" style={{ margin: "4px 0 0", fontSize: "0.82rem" }}>
+                  {locale === "zh-CN"
+                    ? "清空已抽卡片与保底，回到 Lv.1 新手状态（3 个基础包 + 15 张星票）。建议重置前先导出备份。"
+                    : "Clear collection & pity back to a fresh Lv.1 start (3 Base Packs + 15 Tickets). Export first to keep a backup."}
+                </p>
+              </div>
+              {!confirmReset ? (
+                <button
+                  type="button"
+                  className="cards-btn-danger"
+                  disabled={busy}
+                  onClick={() => setConfirmReset(true)}
+                >
+                  <RotateCcw size={15} /> {locale === "zh-CN" ? "重置图鉴" : "Reset"}
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className="cards-btn-danger is-armed"
+                  disabled={busy}
+                  onClick={() => void handleResetArchive()}
+                >
+                  <RotateCcw size={15} /> {locale === "zh-CN" ? "再次点击确认重置" : "Confirm Reset"}
+                </button>
+              )}
+            </div>
+          </div>
         </Modal>
       )}
     </main>

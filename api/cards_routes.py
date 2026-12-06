@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from functools import lru_cache
 from pathlib import Path
-from typing import Callable, Literal
+from typing import Any, Callable, Literal
 
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
@@ -43,6 +43,10 @@ class CollectionCardPatchRequest(BaseModel):
 
 class StardustExchangeRequest(BaseModel):
     tickets: int = Field(default=1, ge=1, le=50)
+
+
+class ArchiveImportRequest(BaseModel):
+    archive: dict[str, Any]
 
 
 def create_cards_router(workspace_getter: Callable) -> APIRouter:
@@ -117,5 +121,20 @@ def create_cards_router(workspace_getter: Callable) -> APIRouter:
             return cards_store().exchange_stardust(request.tickets)
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    @router.get("/archive/export")
+    def export_archive():
+        return cards_store().export_archive()
+
+    @router.post("/archive/import")
+    def import_archive(request: ArchiveImportRequest):
+        try:
+            return cards_store().import_archive(request.archive)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    @router.post("/archive/reset")
+    def reset_archive():
+        return cards_store().reset_archive()
 
     return router

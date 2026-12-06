@@ -19,14 +19,18 @@ from api.cards_seed import (
     STAR_UP_COSTS,
     STARDUST_PER_TICKET,
     build_historical_entity,
+    craft_historical_persona_text,
     generate_procedural_human,
     load_historical_seed_rows,
 )
 
 UTC8 = timezone(timedelta(hours=8))
 
-SHELF_INTERVAL_SECONDS = 30 * 60      # 30-minute market shelf refresh
-BASE_GIFT_INTERVAL_SECONDS = 10 * 60  # 10-minute free starter packs
+SHELF_INTERVAL_SECONDS = 60 * 60            # 1-hour free market shelf refresh
+BASE_GIFT_INTERVAL_SECONDS = 60 * 60        # 1-hour free normal pack
+LIMITED_TICKET_INTERVAL_SECONDS = 8 * 3600  # 8-hour free limited Star Ticket supply
+SOLVE_SPEEDUP_MIN_SECONDS = 60 * 60         # >= 1 hour random speedup on problem AC
+SOLVE_SPEEDUP_MAX_SECONDS = 3 * 60 * 60     # up to 3 hours random speedup on problem AC
 SOFT_PITY_START = 75
 HARD_PITY = 100
 RERUN_ROTATION_COUNT = 6
@@ -39,7 +43,7 @@ PACK_DEFS: dict[str, dict[str, Any]] = {
         "name": "基础人类包",
         "name_en": "Humanity Base Pack",
         "shelf": "normal",
-        "cards": 3,
+        "cards": 1,
         "weights": [58, 26, 11, 4.2, 0.8],
         "desc": "跨越全人类历史与地域的随机人类",
         "desc_en": "Random humans across all eras and regions",
@@ -48,7 +52,7 @@ PACK_DEFS: dict[str, dict[str, Any]] = {
         "name": "东亚人文包",
         "name_en": "East Asia Pack",
         "shelf": "normal",
-        "cards": 3,
+        "cards": 1,
         "weights": [52, 28, 13, 5.8, 1.2],
         "region": "东亚",
         "desc": "聚焦东亚古今人物与历史坐标",
@@ -58,7 +62,7 @@ PACK_DEFS: dict[str, dict[str, Any]] = {
         "name": "欧洲文明包",
         "name_en": "Europe Pack",
         "shelf": "normal",
-        "cards": 3,
+        "cards": 1,
         "weights": [52, 28, 13, 5.8, 1.2],
         "region": "欧洲",
         "desc": "聚焦地中海与欧洲各时代人物",
@@ -68,7 +72,7 @@ PACK_DEFS: dict[str, dict[str, Any]] = {
         "name": "美洲开拓包",
         "name_en": "Americas Pack",
         "shelf": "normal",
-        "cards": 3,
+        "cards": 1,
         "weights": [52, 28, 13, 5.8, 1.2],
         "region": "美洲",
         "desc": "聚焦美洲历史与近现代探索者",
@@ -78,7 +82,7 @@ PACK_DEFS: dict[str, dict[str, Any]] = {
         "name": "远古与古典包",
         "name_en": "Antiquity Pack",
         "shelf": "normal",
-        "cards": 3,
+        "cards": 1,
         "weights": [50, 29, 14, 5.8, 1.2],
         "year_range": (-3000, 500),
         "desc": "公元 500 年之前的古老灵魂",
@@ -88,7 +92,7 @@ PACK_DEFS: dict[str, dict[str, Any]] = {
         "name": "中世纪包",
         "name_en": "Medieval Pack",
         "shelf": "normal",
-        "cards": 3,
+        "cards": 1,
         "weights": [50, 29, 14, 5.8, 1.2],
         "year_range": (501, 1500),
         "desc": "公元 501–1500 年的匠人、诗人与行者",
@@ -98,7 +102,7 @@ PACK_DEFS: dict[str, dict[str, Any]] = {
         "name": "近现代包",
         "name_en": "Modern Era Pack",
         "shelf": "blue",
-        "cards": 3,
+        "cards": 1,
         "weights": [36, 34, 19, 9.0, 2.0],
         "year_range": (1501, 2026),
         "desc": "近现代科学、艺术与当代人物概率提升",
@@ -108,7 +112,7 @@ PACK_DEFS: dict[str, dict[str, Any]] = {
         "name": "星蓝精选包",
         "name_en": "Azure Rare Pack",
         "shelf": "blue",
-        "cards": 3,
+        "cards": 1,
         "weights": [24, 38, 24, 11.5, 2.5],
         "desc": "R/SR/SSR 爆率显著提升",
         "desc_en": "Elevated R / SR / SSR drop rates",
@@ -117,7 +121,7 @@ PACK_DEFS: dict[str, dict[str, Any]] = {
         "name": "曜紫名人包",
         "name_en": "Violet Luminary Pack",
         "shelf": "purple",
-        "cards": 2,
+        "cards": 1,
         "weights": [0, 35, 38, 22, 5.0],
         "historical_only": True,
         "desc": "必出历史留名人物，高概率 SR / SSR",
@@ -127,11 +131,11 @@ PACK_DEFS: dict[str, dict[str, Any]] = {
         "name": "星渊超稀有包",
         "name_en": "Abyssal Super Pack",
         "shelf": "purple",
-        "cards": 3,
+        "cards": 1,
         "weights": [0, 20, 44, 29, 7.0],
         "historical_only": True,
-        "desc": "3 张全史册人物，高额 SSR/UR 概率",
-        "desc_en": "Three historical figures with strong SSR/UR odds",
+        "desc": "必出史册名人，高额 SSR/UR 概率",
+        "desc_en": "Historical luminary with strong SSR/UR odds",
     },
     "gold_famous": {
         "name": "暗金传奇名人包",
@@ -227,6 +231,26 @@ def _biweekly_window(ts: float) -> dict[str, Any]:
 
 def _exp_for_level(level: int) -> int:
     return 10 + max(0, level - 1) * 4
+
+
+def _level_rank_info(level: int) -> dict[str, Any]:
+    lv = max(1, int(level))
+    if lv >= 35:
+        title, title_en = "千亿纪元馆长", "Curator of 100 Billion"
+    elif lv >= 20:
+        title, title_en = "群星见证者", "Witness of Stars"
+    elif lv >= 10:
+        title, title_en = "文明典藏家", "Civilization Archivist"
+    elif lv >= 5:
+        title, title_en = "星海拾遗者", "Starlight Chronicler"
+    else:
+        title, title_en = "见习史官", "Apprentice Historian"
+    lv_mult = min(1.8, 1.0 + max(0, lv - 1) * 0.012)
+    return {
+        "rank_title": title,
+        "rank_title_en": title_en,
+        "luck_bonus_pct": round((lv_mult - 1.0) * 100.0, 1),
+    }
 
 
 def _max_copies_needed(rarity: str, current_stars: int) -> int:
@@ -465,6 +489,54 @@ class CardsStore:
                 (json.dumps({"base": 3, "rare": 1}, ensure_ascii=False), now),
             )
 
+            # 4. Idempotently upgrade legacy generic wishes on SR/SSR/UR historical figures.
+            legacy_rows = conn.execute(
+                """
+                SELECT id, name, name_en, role, place, era_year, rarity, stages_json, lore_json
+                FROM card_entities
+                WHERE source = 'pantheon_seed' AND rarity IN ('SR', 'SSR', 'UR')
+                  AND lore_json LIKE '%留下独特坐标%'
+                """
+            ).fetchall()
+            if legacy_rows:
+                entity_updates = []
+                collection_updates: dict[str, tuple[list[dict[str, Any]], dict[str, Any]]] = {}
+                for lr in legacy_rows:
+                    seed_num = int(hashlib.sha256(lr["id"].encode("utf-8")).hexdigest()[:12], 16)
+                    rng = random.Random(seed_num)
+                    (w1, w2, w3), sec_zh, sec_en = craft_historical_persona_text(
+                        lr["name"], lr["name_en"], lr["role"], lr["place"], int(lr["era_year"]), lr["rarity"], rng
+                    )
+                    old_stages = json.loads(lr["stages_json"] or "[]")
+                    wishes = [w1, w2, w3]
+                    new_stages = []
+                    for idx_s, st in enumerate(old_stages[:3]):
+                        w_pair = wishes[idx_s % len(wishes)]
+                        new_stages.append({**st, "wish": w_pair[0], "wish_en": w_pair[1]})
+                    old_lore = json.loads(lr["lore_json"] or "{}")
+                    new_lore = {**old_lore, "secret": sec_zh, "secret_en": sec_en, "quote": w2[0], "quote_en": w2[1]}
+                    entity_updates.append(
+                        (json.dumps(new_stages, ensure_ascii=False), json.dumps(new_lore, ensure_ascii=False), lr["id"])
+                    )
+                    collection_updates[lr["id"]] = (new_stages, new_lore)
+                conn.executemany(
+                    "UPDATE card_entities SET stages_json = ?, lore_json = ? WHERE id = ?",
+                    entity_updates,
+                )
+                owned_rows = conn.execute(
+                    "SELECT card_key, entity_id, snapshot_json FROM card_collection WHERE is_procedural = 0"
+                ).fetchall()
+                for oc in owned_rows:
+                    if oc["entity_id"] in collection_updates:
+                        snap = json.loads(oc["snapshot_json"] or "{}")
+                        st_new, lore_new = collection_updates[oc["entity_id"]]
+                        snap["stages"] = st_new
+                        snap["lore"] = lore_new
+                        conn.execute(
+                            "UPDATE card_collection SET snapshot_json = ? WHERE card_key = ?",
+                            (json.dumps(snap, ensure_ascii=False), oc["card_key"]),
+                        )
+
     def upsert_living_entity(
         self,
         *,
@@ -652,14 +724,16 @@ class CardsStore:
             qty = 2 if shelf == "normal" and rng.random() < 0.45 else 1
             offers.append({"index": idx, "pack_key": pack_key, "qty": qty, "shelf": shelf})
 
-        ticket_bonus = 3 if rng.random() < 0.25 else 2
+        ticket_bonus = 3
         return {
             "slot": slot,
             "offers": offers,
             "claimed_offers": [],
             "ticket_amount": ticket_bonus,
             "ticket_claimed": False,
+            "ticket_claimed_at": 0.0,
             "base_claimed_at": 0.0,
+            "last_speedup": None,
         }
 
     def _ensure_market(self, profile: dict[str, Any], now: float) -> tuple[dict[str, Any], bool]:
@@ -668,15 +742,23 @@ class CardsStore:
         changed = False
         if market.get("slot") != slot or len(market.get("offers") or []) != 6:
             prev_base = float(market.get("base_claimed_at") or 0.0)
+            prev_ticket_at = float(market.get("ticket_claimed_at") or 0.0)
+            prev_speedup = market.get("last_speedup")
             market = self._roll_market_shelf(slot)
             market["base_claimed_at"] = prev_base
+            market["ticket_claimed_at"] = prev_ticket_at
+            market["last_speedup"] = prev_speedup
+            changed = True
+        if "ticket_claimed_at" not in market:
+            # Migrate old per-slot ticket_claimed boolean cleanly
+            market["ticket_claimed_at"] = now if market.get("ticket_claimed") else 0.0
             changed = True
         return market, changed
 
     def _compute_unclaimed_count(self, profile: dict[str, Any], market: dict[str, Any], now: float) -> int:
         claimed_set = set(market.get("claimed_offers") or [])
         unclaimed = sum(1 for o in market.get("offers", []) if o["index"] not in claimed_set)
-        if not market.get("ticket_claimed"):
+        if now - float(market.get("ticket_claimed_at") or 0.0) >= LIMITED_TICKET_INTERVAL_SECONDS:
             unclaimed += 1
         if now - float(market.get("base_claimed_at") or 0.0) >= BASE_GIFT_INTERVAL_SECONDS:
             unclaimed += 1
@@ -728,8 +810,12 @@ class CardsStore:
 
         slot_end = (market["slot"] + 1) * SHELF_INTERVAL_SECONDS
         base_left = max(0, int((float(market.get("base_claimed_at") or 0.0) + BASE_GIFT_INTERVAL_SECONDS) - ts))
+        ticket_left = max(
+            0, int((float(market.get("ticket_claimed_at") or 0.0) + LIMITED_TICKET_INTERVAL_SECONDS) - ts)
+        )
         next_milestone = ((int(profile["milestone_claimed_level"]) // 5) + 1) * 5
         wk = banners["rerun"]
+        rank_info = _level_rank_info(int(profile["level"]))
 
         packs = json.loads(profile["packs_json"] or "{}")
         packs = {k: int(v) for k, v in packs.items() if int(v) > 0}
@@ -740,6 +826,10 @@ class CardsStore:
                 "level": int(profile["level"]),
                 "exp": int(profile["exp"]),
                 "exp_needed": _exp_for_level(int(profile["level"])),
+                "rank_title": rank_info["rank_title"],
+                "rank_title_en": rank_info["rank_title_en"],
+                "luck_bonus_pct": rank_info["luck_bonus_pct"],
+                "next_milestone_level": next_milestone,
                 "total_draws": int(profile["total_draws"]),
                 "tickets": int(profile["tickets"]),
                 "stardust": int(profile["stardust"]),
@@ -753,6 +843,7 @@ class CardsStore:
                 "slot": market["slot"],
                 "reset_in_seconds": max(0, int(slot_end - ts)),
                 "interval_seconds": SHELF_INTERVAL_SECONDS,
+                "last_speedup": market.get("last_speedup"),
                 "offers": [
                     {
                         **offer,
@@ -762,13 +853,17 @@ class CardsStore:
                     for offer in market.get("offers", [])
                 ],
                 "ticket_gift": {
-                    "amount": int(market.get("ticket_amount") or 2),
-                    "claimed": bool(market.get("ticket_claimed")),
+                    "amount": int(market.get("ticket_amount") or 3),
+                    "cooldown_seconds": ticket_left,
+                    "interval_seconds": LIMITED_TICKET_INTERVAL_SECONDS,
+                    "ready": ticket_left == 0,
+                    "claimed": ticket_left > 0,
                 },
                 "base_gift": {
                     "pack_key": "base",
-                    "qty": 3,
+                    "qty": 1,
                     "cooldown_seconds": base_left,
+                    "interval_seconds": BASE_GIFT_INTERVAL_SECONDS,
                     "ready": base_left == 0,
                 },
                 "milestone_gift": {
@@ -836,18 +931,19 @@ class CardsStore:
                 packs[match["pack_key"]] = int(packs.get(match["pack_key"], 0)) + int(match["qty"])
                 reward = {"pack_key": match["pack_key"], "qty": int(match["qty"])}
             elif kind == "ticket":
-                if market.get("ticket_claimed"):
-                    raise ValueError("30-minute star tickets already claimed")
-                amount = int(market.get("ticket_amount") or 2)
+                if ts - float(market.get("ticket_claimed_at") or 0.0) < LIMITED_TICKET_INTERVAL_SECONDS:
+                    raise ValueError("8-hour star ticket supply is cooling down")
+                amount = int(market.get("ticket_amount") or 3)
                 market["ticket_claimed"] = True
+                market["ticket_claimed_at"] = ts
                 tickets += amount
                 reward = {"tickets": amount}
             elif kind == "base":
                 if ts - float(market.get("base_claimed_at") or 0.0) < BASE_GIFT_INTERVAL_SECONDS:
-                    raise ValueError("Base pack gift is cooling down")
+                    raise ValueError("1-hour normal pack is cooling down")
                 market["base_claimed_at"] = ts
-                packs["base"] = int(packs.get("base", 0)) + 3
-                reward = {"pack_key": "base", "qty": 3}
+                packs["base"] = int(packs.get("base", 0)) + 1
+                reward = {"pack_key": "base", "qty": 1}
             elif kind == "milestone":
                 next_lvl = ((milestone_lvl // 5) + 1) * 5
                 if int(profile["level"]) < next_lvl:
@@ -882,15 +978,16 @@ class CardsStore:
                         packs[o["pack_key"]] = int(packs.get(o["pack_key"], 0)) + int(o["qty"])
                         got_packs[o["pack_key"]] = got_packs.get(o["pack_key"], 0) + int(o["qty"])
                 market["claimed_offers"] = sorted(claimed_set)
-                if not market.get("ticket_claimed"):
-                    amt = int(market.get("ticket_amount") or 2)
+                if ts - float(market.get("ticket_claimed_at") or 0.0) >= LIMITED_TICKET_INTERVAL_SECONDS:
+                    amt = int(market.get("ticket_amount") or 3)
                     market["ticket_claimed"] = True
+                    market["ticket_claimed_at"] = ts
                     tickets += amt
                     got_tickets += amt
                 if ts - float(market.get("base_claimed_at") or 0.0) >= BASE_GIFT_INTERVAL_SECONDS:
                     market["base_claimed_at"] = ts
-                    packs["base"] = int(packs.get("base", 0)) + 3
-                    got_packs["base"] = got_packs.get("base", 0) + 3
+                    packs["base"] = int(packs.get("base", 0)) + 1
+                    got_packs["base"] = got_packs.get("base", 0) + 1
                 today = _day_key(ts)
                 if daily_date != today:
                     daily_date = today
@@ -1365,6 +1462,192 @@ class CardsStore:
             "obtained_at": row["obtained_at"],
         }
 
+    def accelerate_timers_on_solve(
+        self,
+        task_id: str,
+        now: float | None = None,
+        rng: random.Random | None = None,
+    ) -> dict[str, Any]:
+        """Randomly accelerate both the 1h normal pack & 8h limited ticket timers by >= 1h (1h–3h) upon solving a problem."""
+        ts = _now_ts(now)
+        rng = rng or random.Random()
+        boost_seconds = rng.randint(SOLVE_SPEEDUP_MIN_SECONDS, SOLVE_SPEEDUP_MAX_SECONDS)
+        with self._connect() as conn:
+            row = conn.execute("SELECT * FROM card_profile WHERE profile_id = 'default'").fetchone()
+            profile = dict(row)
+            market, _ = self._ensure_market(profile, ts)
+
+            base_claimed_at = float(market.get("base_claimed_at") or 0.0)
+            ticket_claimed_at = float(market.get("ticket_claimed_at") or 0.0)
+            if base_claimed_at > 0:
+                market["base_claimed_at"] = max(0.0, base_claimed_at - boost_seconds)
+            if ticket_claimed_at > 0:
+                market["ticket_claimed_at"] = max(0.0, ticket_claimed_at - boost_seconds)
+
+            normal_left = max(0, int((float(market.get("base_claimed_at") or 0.0) + BASE_GIFT_INTERVAL_SECONDS) - ts))
+            limited_left = max(
+                0, int((float(market.get("ticket_claimed_at") or 0.0) + LIMITED_TICKET_INTERVAL_SECONDS) - ts)
+            )
+            speedup_info = {
+                "seconds": boost_seconds,
+                "minutes": boost_seconds // 60,
+                "task_id": str(task_id or ""),
+                "normal_ready": normal_left == 0,
+                "limited_ready": limited_left == 0,
+                "at": int(ts),
+            }
+            market["last_speedup"] = speedup_info
+            conn.execute(
+                "UPDATE card_profile SET market_json = ?, updated_at = ? WHERE profile_id = 'default'",
+                (json.dumps(market, ensure_ascii=False), ts),
+            )
+        return speedup_info
+
+    def export_archive(self, now: float | None = None) -> dict[str, Any]:
+        """Export portable JSON snapshot of the user's card progress & collection."""
+        ts = _now_ts(now)
+        with self._connect() as conn:
+            profile_row = conn.execute("SELECT * FROM card_profile WHERE profile_id = 'default'").fetchone()
+            collection_rows = conn.execute("SELECT * FROM card_collection ORDER BY obtained_at ASC").fetchall()
+        profile = dict(profile_row)
+        return {
+            "format": "torchcode-cards-save-v1",
+            "exported_at": int(ts),
+            "profile": {
+                "level": int(profile["level"]),
+                "exp": int(profile["exp"]),
+                "total_draws": int(profile["total_draws"]),
+                "tickets": int(profile["tickets"]),
+                "stardust": int(profile["stardust"]),
+                "limited_pity": int(profile["limited_pity"]),
+                "rerun_pity": int(profile["rerun_pity"]),
+                "rerun_target_id": profile["rerun_target_id"] or "",
+                "milestone_claimed_level": int(profile["milestone_claimed_level"]),
+                "packs": json.loads(profile["packs_json"] or "{}"),
+                "market": json.loads(profile["market_json"] or "{}"),
+                "daily_claim_date": profile["daily_claim_date"] or "",
+                "weekend_claim_key": profile["weekend_claim_key"] or "",
+            },
+            "collection": [
+                {
+                    "card_key": r["card_key"],
+                    "entity_id": r["entity_id"],
+                    "is_procedural": bool(r["is_procedural"]),
+                    "rarity": r["rarity"],
+                    "is_limited": bool(r["is_limited"]),
+                    "stars": int(r["stars"]),
+                    "copies": int(r["copies"]),
+                    "favorite": bool(r["favorite"]),
+                    "active_skin": r["active_skin"] or "classic",
+                    "active_stage": int(r["active_stage"]),
+                    "snapshot": json.loads(r["snapshot_json"] or "{}"),
+                    "obtained_at": float(r["obtained_at"]),
+                }
+                for r in collection_rows
+            ],
+        }
+
+    def import_archive(self, payload: dict[str, Any], now: float | None = None) -> dict[str, Any]:
+        """Restore card progress & collection from a previously exported JSON archive."""
+        ts = _now_ts(now)
+        if not isinstance(payload, dict) or payload.get("format") != "torchcode-cards-save-v1":
+            raise ValueError("Invalid archive format (expected torchcode-cards-save-v1)")
+        prof = payload.get("profile")
+        coll = payload.get("collection")
+        if not isinstance(prof, dict) or not isinstance(coll, list):
+            raise ValueError("Archive is missing profile or collection")
+
+        packs_raw = prof.get("packs") if isinstance(prof.get("packs"), dict) else {}
+        packs_clean = {str(k): max(0, int(v)) for k, v in packs_raw.items() if str(k) in PACK_DEFS and int(v) > 0}
+        market_raw = prof.get("market") if isinstance(prof.get("market"), dict) else {}
+
+        with self._connect() as conn:
+            conn.execute(
+                """
+                UPDATE card_profile
+                SET level = ?, exp = ?, total_draws = ?, tickets = ?, stardust = ?,
+                    limited_pity = ?, rerun_pity = ?, rerun_target_id = ?, milestone_claimed_level = ?,
+                    packs_json = ?, market_json = ?, daily_claim_date = ?, weekend_claim_key = ?, updated_at = ?
+                WHERE profile_id = 'default'
+                """,
+                (
+                    max(1, int(prof.get("level", 1))),
+                    max(0, int(prof.get("exp", 0))),
+                    max(0, int(prof.get("total_draws", 0))),
+                    max(0, int(prof.get("tickets", 0))),
+                    max(0, int(prof.get("stardust", 0))),
+                    max(0, min(HARD_PITY, int(prof.get("limited_pity", 0)))),
+                    max(0, min(HARD_PITY, int(prof.get("rerun_pity", 0)))),
+                    str(prof.get("rerun_target_id") or "")[:80],
+                    max(0, int(prof.get("milestone_claimed_level", 0))),
+                    json.dumps(packs_clean, ensure_ascii=False),
+                    json.dumps(market_raw, ensure_ascii=False),
+                    str(prof.get("daily_claim_date") or "")[:20],
+                    str(prof.get("weekend_claim_key") or "")[:30],
+                    ts,
+                ),
+            )
+            conn.execute("DELETE FROM card_collection")
+            conn.execute("DELETE FROM card_draw_log")
+            rows_to_insert = []
+            for item in coll:
+                if not isinstance(item, dict) or not item.get("card_key") or not item.get("entity_id"):
+                    continue
+                rarity = str(item.get("rarity") or "N")
+                if rarity not in RARITY_ORDER:
+                    rarity = "N"
+                cap = RARITY_STAR_CAPS.get(rarity, 2)
+                stars = max(0, min(cap, int(item.get("stars", 0))))
+                skin = "relic" if item.get("active_skin") == "relic" and stars >= 2 else "classic"
+                snap = item.get("snapshot") if isinstance(item.get("snapshot"), dict) else {}
+                rows_to_insert.append(
+                    (
+                        str(item["card_key"])[:120],
+                        str(item["entity_id"])[:120],
+                        1 if item.get("is_procedural") else 0,
+                        rarity,
+                        1 if item.get("is_limited") else 0,
+                        stars,
+                        max(0, int(item.get("copies", 0))),
+                        1 if item.get("favorite") else 0,
+                        skin,
+                        max(0, min(2, int(item.get("active_stage", 0)))),
+                        json.dumps(snap, ensure_ascii=False),
+                        float(item.get("obtained_at") or ts),
+                        ts,
+                    )
+                )
+            if rows_to_insert:
+                conn.executemany(
+                    """
+                    INSERT OR REPLACE INTO card_collection (
+                        card_key, entity_id, is_procedural, rarity, is_limited,
+                        stars, copies, favorite, active_skin, active_stage,
+                        snapshot_json, obtained_at, updated_at
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    rows_to_insert,
+                )
+        return {"imported_cards": len(rows_to_insert), "state": self.get_state(ts)}
+
+    def reset_archive(self, now: float | None = None) -> dict[str, Any]:
+        """Reset only the card game progress back to a fresh Lv.1 starter state (never touches coding problems)."""
+        ts = _now_ts(now)
+        with self._connect() as conn:
+            conn.execute("DELETE FROM card_collection")
+            conn.execute("DELETE FROM card_draw_log")
+            conn.execute(
+                """
+                UPDATE card_profile
+                SET level = 1, exp = 0, total_draws = 0, tickets = 15, stardust = 0,
+                    limited_pity = 0, rerun_pity = 0, rerun_target_id = '', milestone_claimed_level = 0,
+                    packs_json = ?, market_json = '{}', daily_claim_date = '', weekend_claim_key = '', updated_at = ?
+                WHERE profile_id = 'default'
+                """,
+                (json.dumps({"base": 3, "rare": 1}, ensure_ascii=False), ts),
+            )
+        return {"reset": True, "state": self.get_state(ts)}
+
 
 def seed_humans_from_daily_articles(db_path: Path, issue_date: str, articles: list[dict[str, Any]]) -> int:
     """Silently inject real human authors/figures from published Daily Brief articles into the standard pool."""
@@ -1413,3 +1696,87 @@ def seed_humans_from_daily_articles(db_path: Path, issue_date: str, articles: li
         if ok:
             inserted += 1
     return inserted
+
+
+_PROBLEM_HUMAN_ARCHETYPES: list[tuple[tuple[str, ...], str, str, list[str]]] = [
+    (("attention", "transformer", "llm", "语言", "nlp", "bert", "gpt"), "计算语言学家", "Computational Linguist", ["语义直觉", "序列建模", "长程专注", "表达力"]),
+    (("vision", "conv", "cnn", "image", "视觉", "图像", "diffusion"), "视觉感知学者", "Visual Perception Scholar", ["空间直觉", "光影敏锐", "结构拆解", "审美力"]),
+    (("optim", "adam", "sgd", "grad", "loss", "优化", "梯度"), "应用数学家", "Applied Mathematician", ["收敛直觉", "严谨证明", "极值洞察", "耐心"]),
+    (("rl", "policy", "ppo", "reward", "强化学习", "博弈"), "决策理论学者", "Decision Theorist", ["策略推演", "长远视角", "冷静", "适应力"]),
+    (("graph", "tree", "dp", "算法", "数据结构", "search", "sort"), "离散数学研究员", "Discrete Mathematics Fellow", ["结构抽象", "逻辑链条", "剪枝直觉", "专注力"]),
+    (("cuda", "kernel", "system", "gpu", "分布式", "并发", "内存", "工程"), "系统架构工程师", "Systems Architect", ["底层洞察", "吞吐直觉", "抗压力", "条理性"]),
+    (("prob", "bayes", "stat", "分布", "概率", "统计", "采样"), "数理统计学家", "Mathematical Statistician", ["概率直觉", "反直觉洞察", "细心", "冷静"]),
+]
+
+_PROBLEM_SURNAMES = [
+    ("林", "Lin", "中国", "CN", "东亚"),
+    ("陈", "Chen", "中国", "CN", "东亚"),
+    ("沈", "Shen", "中国", "CN", "东亚"),
+    ("高桥", "Takahashi", "日本", "JP", "东亚"),
+    ("哈珀", "Harper", "英国", "GB", "欧洲"),
+    ("韦伯", "Weber", "德国", "DE", "欧洲"),
+    ("洛朗", "Laurent", "法国", "FR", "欧洲"),
+    ("莫雷蒂", "Moretti", "意大利", "IT", "欧洲"),
+    ("里维拉", "Rivera", "美国", "US", "美洲"),
+    ("帕特尔", "Patel", "印度", "IN", "南亚"),
+]
+_PROBLEM_GIVENS = [
+    ("知微", "Zhiwei", 0), ("清晏", "Qingyan", 1), ("明远", "Mingyuan", 0), ("思宁", "Sining", 1),
+    ("卢卡", "Luka", 0), ("克拉拉", "Clara", 1), ("西奥", "Theo", 0), ("伊里斯", "Iris", 1),
+    ("玛雅", "Maya", 1), ("诺亚", "Noah", 0),
+]
+
+
+def seed_human_from_problem(
+    db_path: Path,
+    title: str,
+    categories: list[str] | None = None,
+    problem_key: str = "",
+) -> bool:
+    """Silently add a realistic human researcher/scholar inspired by a newly created problem into the gacha pool."""
+    clean_title = (title or "").strip()
+    if not clean_title:
+        return False
+    digest = hashlib.sha256(f"prob|{problem_key}|{clean_title}".encode("utf-8")).hexdigest()
+    rng = random.Random(int(digest[:12], 16))
+    hay = f"{clean_title} {' '.join(categories or [])}".lower()
+
+    role, role_en, talents = "当代科研学者", "Contemporary Scholar", ["洞察力", "抽象思维", "专注力", "好奇心"]
+    for keywords, r_zh, r_en, t_list in _PROBLEM_HUMAN_ARCHETYPES:
+        if any(kw in hay for kw in keywords):
+            role, role_en, talents = r_zh, r_en, t_list
+            break
+
+    sur_zh, sur_en, place, country, region = rng.choice(_PROBLEM_SURNAMES)
+    if region == "东亚":
+        giv_zh, giv_en, gender = rng.choice(_PROBLEM_GIVENS[:4])
+        name = f"{sur_zh}{giv_zh}"
+        name_en = f"{giv_en} {sur_en}"
+    else:
+        giv_zh, giv_en, gender = rng.choice(_PROBLEM_GIVENS[4:])
+        name = f"{giv_zh}·{sur_zh}"
+        name_en = f"{giv_en} {sur_en}"
+
+    era_year = rng.randint(1968, 2002)
+    rarity = "SSR" if rng.random() < 0.35 else "SR"
+    short_topic = clean_title[:24]
+    store = CardsStore(db_path)
+    return store.upsert_living_entity(
+        name=name,
+        name_en=name_en,
+        role=role,
+        role_en=role_en,
+        era_year=era_year,
+        place=place,
+        region=region,
+        country=country,
+        gender=gender,
+        rarity=rarity,
+        talents=talents,
+        wish=f"想把「{short_topic}」里最关键的直觉写进讲义，让初学者不再绕远路",
+        wish_en=f"Capture the core intuition behind '{short_topic}' clearly for future learners",
+        secret=f"在探索「{short_topic}」相关研究时走入图鉴宇宙的一位{role}，只可通过抽卡偶遇。",
+        secret_en=f"A {role_en} drawn into the archive while studying '{short_topic}', discoverable only by gacha.",
+        source="problem_library",
+        source_ref=f"problem:{problem_key or digest[:10]}",
+    )

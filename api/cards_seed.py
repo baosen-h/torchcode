@@ -597,6 +597,245 @@ _WISHES: list[tuple[str, str]] = [
     ("想在晴天早起半小时，看看整座城市刚醒来的样子", "Wake half an hour early on a clear day to watch the city stir"),
 ]
 
+# Archetype-specific wishes for historical SR / SSR / UR figures so different people speak in distinct voices.
+_ARCHETYPE_WISHES: dict[str, list[tuple[str, str]]] = {
+    "ruler": [
+        ("要让车同轨、书同文，使万里山河不再因割据而彼此隔绝", "Unite roads, script, and measures so distant lands no longer fracture"),
+        ("想在史官落下最后一笔前，替这片疆土守住数代人的安稳", "Secure generations of peace before the chronicler lays down the brush"),
+        ("深夜独览舆图时，总想看清百年之后谁还会走过这条大道", "Studying the map at midnight, wondering who will walk these roads a century hence"),
+        ("愿法度明晰如尺，不因权贵喜怒而轻易偏斜", "Let the law stand clear as a ruler, unbent by favor or wrath"),
+    ],
+    "science": [
+        ("想把实验台上的那丝微小偏差追到底，它往往藏着新定律的入口", "Chase that tiny anomaly on the bench—new laws always hide inside it"),
+        ("愿黑板上的推导足够简明，让后来的年轻人一眼看清自然的秩序", "Keep the derivation clear enough that future students glimpse nature's order at once"),
+        ("盼着下一次观测窗口放晴，亲手验证这套计算与天空是否吻合", "Hope for clear skies next observation window to test these equations against the heavens"),
+        ("与其争辩谁对谁错，不如设计一个谁都无法反驳的干净实验", "Rather than argue, design one clean experiment nature itself must answer"),
+    ],
+    "math_cs": [
+        ("想把这页繁复的证明再压缩三行，直到每个符号都像水晶般必然", "Trim this proof down until every symbol clicks with crystalline necessity"),
+        ("总觉得看似毫无关联的两个结构之间，藏着一座尚未命名的桥", "Sense an unnamed bridge waiting between two seemingly unrelated structures"),
+        ("希望能造出一台足够诚实的机器，替人承担枯燥的推演", "Build an honest machine to shoulder tedious calculation for humanity"),
+        ("在草稿纸堆满桌面之前，找到那个让整个问题豁然开朗的不变量", "Find the invariant that makes the whole puzzle fall open before the desk overflows"),
+    ],
+    "literature": [
+        ("想趁油灯还没燃尽，把今晚人群里掠过的那张面孔写进书页", "Catch that passing face from tonight's crowd in ink before the lamp burns low"),
+        ("愿写下的句子经得起漫长岁月，百年后仍有人读到心头一震", "Write lines sturdy enough to still jolt a reader's heart a century later"),
+        ("想把时代里那些没人替他们说话的普通人，认真留在纸上", "Keep ordinary people no chronicle mentions alive upon the page"),
+        ("好句子从不是编出来的，只是在漫长沉默后终于听清了它的声音", "True sentences are not invented—they are overheard after long silence"),
+    ],
+    "music": [
+        ("想把雨点敲在窗棂上的节拍，写成下一首乐章里最轻的过门", "Turn tonight's rain on the windowpane into the gentlest bridge of the next movement"),
+        ("排练厅熄灯之后，脑海里还有一段和声不肯散去", "Long after the hall lights dim, one unresolved harmony keeps echoing"),
+        ("愿这首曲子不必靠言语翻译，在任何国度都能让人安静片刻", "Compose a melody needing no translation to quiet a room anywhere on earth"),
+        ("想把悲伤与欢喜编进同一条旋律里，让听者自己决定落泪还是微笑", "Weave grief and joy into one phrase and let the listener choose tears or a smile"),
+    ],
+    "art": [
+        ("天光每过十分钟就变一次色温，想抢在日落前抓住这层阴影", "Daylight shifts every ten minutes—capture that shadow before sunset"),
+        ("想把石头里原本就沉睡着的姿态，一凿一凿温柔地请出来", "Free the figure already sleeping inside the marble, one careful chisel stroke at a time"),
+        ("愿这座建筑在风雨里站立数百年，仍能让走过的人抬头驻足", "Shape stone and light so passersby still pause and look up centuries from now"),
+        ("不想只画眼睛看到的轮廓，更想画出空气在光线里颤动的样子", "Paint not merely outlines, but the way air trembles inside living light"),
+    ],
+    "philosophy": [
+        ("想在集市和书院里多问几个看似天真的问题，把习以为常敲出裂纹", "Ask simple questions in the square until unexamined habits crack open"),
+        ("愿人们学会独立思辨，不再盲从任何宏大却空洞的口号", "Hope people learn to think for themselves rather than echo loud slogans"),
+        ("比起给出标准答案，更想教会学生如何提出真正值得追问的问题", "Rather than hand out answers, teach students which questions deserve a lifetime"),
+        ("在众声喧哗的年代，替理性与良知留一盏不灭的案头灯", "Keep one steady desk lamp burning for reason and conscience in noisy times"),
+    ],
+    "sport": [
+        ("想把每一次起跑、转身和触球练到肌肉比大脑更快做出反应", "Drill every stride and touch until muscle memory outruns hesitation"),
+        ("终场哨响之前，哪怕只剩最后三秒也要全力冲向那个落点", "Until the final whistle, sprint for every last ball as if three seconds remain"),
+        ("胜负终会翻篇，但把人类身体极限再往前推一厘米的感觉无可替代", "Scores fade, yet pushing human limits one centimeter further stays forever"),
+        ("希望看台上某个第一次看比赛的孩子，今天也能爱上这份纯粹的奔跑", "Hope some child watching in the stands today falls in love with pure motion"),
+    ],
+    "explorer": [
+        ("海图边缘画着未知怪兽的地方，恰恰是最想去亲眼看看的海岸", "The blank margin where old maps draw monsters is the coast I most want to see"),
+        ("想记下每一股季风与洋流的脾气，让后来者的船少走弯路", "Chart every trade wind and current so later ships sail home safely"),
+        ("越过前面那道山脊之后，不知道会遇见怎样的语言与炊烟", "Wonder what languages and hearth-smoke await beyond that next ridge"),
+        ("指南针偶尔会摇摆，但只要抬头认得星辰，就不会真正迷路", "Compasses wobble, yet anyone who knows the stars is never truly lost"),
+    ],
+    "medicine": [
+        ("想搞清这场疫病究竟藏在哪一滴水、哪一缕风里，把无名恐惧变成可治之症", "Trace this fever to its hidden root and turn nameless dread into a cure"),
+        ("显微镜下最微小的细胞，往往握着拯救成千上万人生命的钥匙", "The tiniest cell beneath the lens can hold the key to saving thousands"),
+        ("愿医术不只服务宫廷与富室，也能照亮最偏远村落的病榻", "Let medicine reach distant village bedsides, not only palace halls"),
+        ("认真记录每一株草木与每一份病例，时间会把零散线索连成答案", "Record every specimen and patient patiently; time connects scattered clues"),
+    ],
+    "cinema": [
+        ("想把摄影机对准一闪而过的眼神，那里比整页台词都诚实", "Point the lens at one fleeting glance—it speaks truer than a page of dialogue"),
+        ("灯光暗下、银幕亮起的那两小时里，愿观众得以短暂活过另一段人生", "In two dark hours of cinema, let strangers briefly live another human life"),
+        ("反复排练同一场戏十遍，只为等那一瞬真正忘记镜头的自然流露", "Rehearse a scene ten times just to catch the moment everyone forgets the camera"),
+        ("好故事像一面温柔的镜子，让人在笑声里认出自己", "A good story is a gentle mirror where laughter lets us recognize ourselves"),
+    ],
+    "military": [
+        ("兵法最难的从来不是奇谋险招，而是算清粮草、地形与人心", "Strategy is less about daring tricks than honestly weighing terrain, supply, and morale"),
+        ("愿每一次出征都能更快换来长久和平，让士兵早日解甲归田", "May every campaign end swiftly enough for soldiers to return to their fields"),
+        ("在风雪压境的夜晚巡营，比任何战功更重要的是让全军知道主帅未眠", "Walking the camp in snow matters more than glory—showing the ranks you stand awake"),
+        ("真正的胜算往往在交锋之前就已决定，冷静比勇猛更稀缺", "Victories are decided before steel meets steel; calm judgment is rarer than courage"),
+    ],
+    "history_econ": [
+        ("想拂去尘封卷宗上的灰土，听清几百年前普通账本里藏着的风云", "Brush dust off old ledgers to hear the storms hidden inside ordinary numbers"),
+        ("历史从不简单重复，却总在相似的路口押着相似的韵脚", "History never repeats verbatim, yet rhymes at familiar crossroads"),
+        ("愿这套制度设计能兼顾效率与公平，让劳动者不必在动荡里失去尊严", "Design institutions balancing efficiency and dignity when markets turn turbulent"),
+        ("写史者当秉笔直书，既记盛世华章，也不隐讳暗夜里的教训", "A chronicler must write straight—recording bright eras without hiding the shadows"),
+    ],
+}
+
+# Bespoke lines for iconic historical legends in the standard pool
+_BESPOKE_HISTORICAL_TEXT: dict[str, tuple[list[tuple[str, str]], str, str]] = {
+    "嬴政": (
+        [
+            ("既已扫平六合，当统一度量衡与文字，让天下不再四分五裂", "Having united the realm, standardize script and weights so the land endures as one"),
+            ("站在咸阳宫高台望向关东，想知道千年之后后人如何评说大秦", "Looking east from Xianyang Palace, wondering how a thousand years hence will judge Qin"),
+            ("驰道直通四海，愿这条由无数石砖铺就的路，能把南北烟火连成一体", "May these imperial highways bind distant provinces into one living realm"),
+        ],
+        "中国首位称皇帝的统一王朝缔造者，推行郡县制、书同文、车同轨，奠定两千余年大一统格局。",
+        "First Emperor of a unified China, standardizing script, currency, roads, and governance across the empire.",
+    ),
+    "利昂内尔·梅西": (
+        [
+            ("脚下碰到皮球的那一刻，世界就安静下来，只剩草皮与队友跑动的节奏", "The instant the ball meets my boot, the stadium hushes to grass and passing lanes"),
+            ("从罗萨里奥的街头一路踢到世界之巅，始终只想把下一脚传球做到完美", "From Rosario's streets to the world summit, still chasing the next clean pass"),
+            ("奖杯会留在陈列室，而绿茵场上和队友并肩冲刺的夜晚会记一辈子", "Trophies sit in cabinets; sprinting alongside teammates under floodlights lasts forever"),
+        ],
+        "以极致的低重心盘带、视野与组织创造力闻名足坛，完成俱乐部与国家队全满贯的传奇球员。",
+        "Legendary footballer celebrated for peerless dribbling, vision, and playmaking from Rosario to World Cup glory.",
+    ),
+    "欧内斯特·海明威": (
+        [
+            ("清晨站着写完五百个绝不掺水的词，把最深的情感藏在水面以下的冰山里", "Write five hundred true words standing at dawn, leaving seven-eighths beneath the water"),
+            ("想去墨西哥湾的深蓝洋流里再等一条大鱼，看看人究竟能坚持到哪一步", "Drift back into the Gulf Stream to test how far human endurance truly reaches"),
+            ("战争、风暴与孤独都会留下伤痕，但人可以被毁灭，却不能被打败", "Storms leave scars, yet a human being can be destroyed and still not defeated"),
+        ],
+        "以克制凌厉的“冰山理论”文风重塑现代小说，凭借《老人与海》获诺贝尔文学奖。",
+        "Reshaped modern prose with his stark iceberg style and won the Nobel Prize for The Old Man and the Sea.",
+    ),
+    "尼尔斯·玻尔": (
+        [
+            ("如果量子跃迁听起来违背直觉，那说明大自然比我们的日常想象更奇妙", "If quantum leaps offend intuition, nature is simply richer than everyday habit"),
+            ("想在哥本哈根的研究所里留一张永远欢迎争论的圆桌，真理在碰撞里越辩越明", "Keep a Copenhagen table open for fearless debate—clarity arrives through collision"),
+            ("互补性不只属于波与粒子，也是人类理解复杂世界的一面明镜", "Complementarity belongs not only to waves and particles, but to how minds grasp reality"),
+        ],
+        "量子力学哥本哈根学派灵魂人物，提出原子跃迁模型，并与爱因斯坦展开影响深远的世纪论战。",
+        "Architect of the atomic quantum model and heart of the Copenhagen school's legendary physics debates.",
+    ),
+    "卡尔·林奈": (
+        [
+            ("想给地球上每一株草木、每一只飞虫都安上一个全世界通用的清晰名字", "Give every plant and insect on earth one clear, universal Latin name"),
+            ("在乌普萨拉的植物园里细数花蕊，秩序就藏在最不起眼的叶片脉络中", "Counting stamens in Uppsala's garden—order hides inside the humblest leaf vein"),
+            ("如果不先学会辨认万物的名字，人类对自然的认知就终究是一团迷雾", "Without naming the living world clearly, our knowledge of nature stays lost in fog"),
+        ],
+        "创立现代生物双名法分类体系，让全球博物学者第一次拥有了共同的生命词典。",
+        "Founded modern binomial nomenclature, giving naturalists worldwide a shared dictionary of life.",
+    ),
+    "孔子": (
+        [
+            ("有教无类，只要带着一颗真心想学，不论出身贫富都可入我门下", "Teach without class barriers—anyone who comes eager to learn is welcome"),
+            ("周游列国虽屡屡碰壁，仍愿守住礼乐与仁心，待后世知音", "Though turned away across states, keep benevolence and learning lit for future ears"),
+            ("三人行必有我师，把每天的细微自省当作一生的修行", "Among any three companions lies a teacher; make daily reflection a lifelong craft"),
+        ],
+        "春秋时期思想家与教育家，开创私学传统，其仁礼思想深刻塑造东亚文明。",
+        "Spring and Autumn philosopher and educator whose ethics of benevolence shaped East Asian civilization.",
+    ),
+    "亚里士多德": (
+        [
+            ("在吕克昂的林荫廊下边散步边发问，把逻辑、伦理与自然万物逐一归类", "Walk the Lyceum colonnade asking how logic, ethics, and nature fit together"),
+            ("吾爱吾师，吾更爱真理——一切学问都从敢于独立追问开始", "Plato is dear, yet truth is dearer still—all inquiry begins with honest questioning"),
+            ("幸福不是转瞬即逝的情绪，而是把理性与美德活成一种长久习惯", "Flourishing is not a fleeting mood, but excellence practiced as a steady habit"),
+        ],
+        "古希腊百科全书式哲学家，奠基形式逻辑、政治学与自然哲学传统。",
+        "Encyclopedic Greek philosopher who laid foundations for formal logic, biology, ethics, and politics.",
+    ),
+    "威廉·莎士比亚": (
+        [
+            ("想在泰晤士河畔的木质剧场里，把人性的野心、爱恋与荒诞演给满堂观众看", "Stage human ambition, folly, and love in a wooden theater beside the Thames"),
+            ("全世界的舞台都在日夜开演，每个普通人都有属于自己的独白时刻", "All the world is a stage, and every soul holds a soliloquy worth hearing"),
+            ("趁台下掌声未落，把下一幕悲喜交织的台词再打磨得更锋利些", "Before the applause fades, sharpen the next scene's wit and heartbreak"),
+        ],
+        "文艺复兴时期剧作家与诗人，以三十余部戏剧与十四行诗塑造了英语文学的巅峰。",
+        "Renaissance playwright and poet whose plays and sonnets became a cornerstone of world literature.",
+    ),
+    "路德维希·范·贝多芬": (
+        [
+            ("即便世界渐渐失去声音，我仍要在心中听见最磅礴的雷鸣与欢呼", "Even as the outer world grows silent, hear thunder and joy surging within"),
+            ("想把命运叩门的重音，写成穿过长夜、最终奔向星海的交响曲", "Turn fate's heavy knock into a symphony breaking from dark night into starlight"),
+            ("痛苦会迫使人弯腰，但音乐能替灵魂重新挺直脊梁", "Suffering bends the body, yet music lifts the human spirit upright again"),
+        ],
+        "在失聪困境中创作出《第九交响曲》等不朽杰作，架起古典与浪漫主义音乐的桥梁。",
+        "Composed immortal symphonies even after losing his hearing, bridging Classical form and Romantic fire.",
+    ),
+}
+
+
+def _classify_role_archetype(role: str) -> str:
+    r = role.lower()
+    if any(k in r for k in ("皇帝", "国王", "君主", "女王", "法老", "执政", "总统", "首相", "政治", "领袖", "大帝", "天皇", "苏丹", "政治家", "外交")):
+        return "ruler"
+    if any(k in r for k in ("物理", "天文", "宇宙", "化学", "科学", "地质", "气象")):
+        return "science"
+    if any(k in r for k in ("数学", "计算", "编程", "逻辑", "密码", "统计", "工程", "发明", "科技")):
+        return "math_cs"
+    if any(k in r for k in ("诗", "作家", "小说", "文学", "剧作", "编剧", "记者", "散文")):
+        return "literature"
+    if any(k in r for k in ("音乐", "作曲", "歌手", "钢琴", "小提琴", "指挥", "乐手", "歌剧")):
+        return "music"
+    if any(k in r for k in ("画", "艺术", "雕塑", "建筑", "摄影", "设计", "书法")):
+        return "art"
+    if any(k in r for k in ("哲学", "思想", "教育", "学者", "神学", "宗教", "伦理", "心理")):
+        return "philosophy"
+    if any(k in r for k in ("运动", "足球", "篮球", "网球", "田径", "短跑", "拳击", "体操", "赛车", "棋手", "游泳")):
+        return "sport"
+    if any(k in r for k in ("航海", "探险", "宇航", "飞行", "旅行", "地理")):
+        return "explorer"
+    if any(k in r for k in ("医", "生物", "植物", "博物", "解剖", "遗传", "药")):
+        return "medicine"
+    if any(k in r for k in ("演员", "导演", "电影", "戏剧", "舞者", "喜剧")):
+        return "cinema"
+    if any(k in r for k in ("将军", "军事", "统帅", "将领", "骑士", "武士", "海军")):
+        return "military"
+    if any(k in r for k in ("历史", "经济", "法律", "律师", "法官", "社会", "商业", "企业")):
+        return "history_econ"
+    return "philosophy"
+
+
+def craft_historical_persona_text(
+    name: str,
+    name_en: str,
+    role: str,
+    place: str,
+    era_year: int,
+    rarity: str,
+    rng: random.Random,
+) -> tuple[list[tuple[str, str]], str, str]:
+    """Return (3 stage wishes, secret_zh, secret_en) tailored to the person's rarity, role, era, and identity."""
+    if name in _BESPOKE_HISTORICAL_TEXT:
+        wishes, sec_zh, sec_en = _BESPOKE_HISTORICAL_TEXT[name]
+        return wishes, sec_zh, sec_en
+
+    if rarity in ("N", "R"):
+        wishes = rng.sample(_WISHES, 3)
+        era_str = f"公元前 {abs(era_year)} 年" if era_year < 0 else f"公元 {era_year} 年"
+        sec_zh = f"活跃于{era_str}前后的{place}{role}，在普通而真实的岁月中留下自己的坐标。"
+        sec_en = f"A {role} born around {era_year} in {place or 'history'}, leaving a quiet human mark."
+        return wishes, sec_zh, sec_en
+
+    archetype = _classify_role_archetype(role)
+    bank = _ARCHETYPE_WISHES.get(archetype, _ARCHETYPE_WISHES["philosophy"])
+    picked = rng.sample(bank, min(3, len(bank)))
+    while len(picked) < 3:
+        picked.append(rng.choice(_WISHES))
+
+    era_str = f"公元前 {abs(era_year)} 年" if era_year < 0 else f"公元 {era_year} 年"
+    place_tag = f"{place}的" if place else ""
+    if rarity == "UR":
+        sec_zh = f"生于{era_str}、来自{place or '历史深处'}的传奇{role}，其思想与作品跨越数个世代，至今仍在回响。"
+        sec_en = f"A legendary {role} born around {era_year} in {place or 'history'}, whose legacy still echoes across generations."
+    elif rarity == "SSR":
+        sec_zh = f"活跃于{era_str}的{place_tag}杰出{role}，在所处领域开辟了极具辨识度的新坐标。"
+        sec_en = f"A celebrated {role} of {era_year} from {place or 'world history'}, remembered for shaping their craft."
+    else:
+        sec_zh = f"生于{era_str}的{place_tag}{role}，以独特视角与执着在历史卷轴中刻下姓名。"
+        sec_en = f"A noted {role} from {place or 'history'} around {era_year}, remembered for dedication to their craft."
+    return picked, sec_zh, sec_en
+
 _TALENT_POOL: list[str] = [
     "耐心", "细心", "空间记忆", "节奏感", "好奇心", "手稳", "观察力",
     "讲故事", "方向感", "冷静", "同理心", "色彩辨识", "毅力", "专注力",
@@ -680,7 +919,10 @@ def build_historical_entity(row: dict[str, Any]) -> dict[str, Any]:
     age1 = max(16, min(lifespan - 2, int(lifespan * 0.38)))
     age2 = max(age1 + 4, min(lifespan - 1, int(lifespan * 0.68)))
     age3 = max(age2 + 2, min(lifespan, int(lifespan * 0.88)))
-    w1, w2, w3 = rng.sample(_WISHES, 3)
+    place = str(row.get("p") or "地球")
+    (w1, w2, w3), secret_zh, secret_en = craft_historical_persona_text(
+        name, name_en, role, place, by, rarity, rng
+    )
 
     stages = [
         {"age": age1, "year": by + age1, "wish": w1[0], "wish_en": w1[1], "mood": "orchard"},
@@ -699,7 +941,7 @@ def build_historical_entity(row: dict[str, Any]) -> dict[str, Any]:
         "era_year": by,
         "death_year": dy_int,
         "country": str(row.get("c") or ""),
-        "place": str(row.get("p") or "地球"),
+        "place": place,
         "region": str(row.get("rg") or "其他"),
         "gender": int(row.get("f") or 0),
         "qid": str(row.get("q") or ""),
@@ -719,8 +961,8 @@ def build_historical_entity(row: dict[str, Any]) -> dict[str, Any]:
         },
         "stages": stages,
         "lore": {
-            "secret": f"活跃于公元 {by} 年前后的{row.get('p') or ''}{role}，在人类历史长河中留下独特坐标。",
-            "secret_en": f"A {role} born around {by} in {row.get('p') or 'history'}, leaving a distinct mark in human memory.",
+            "secret": secret_zh,
+            "secret_en": secret_en,
             "quote": w2[0],
             "quote_en": w2[1],
         },

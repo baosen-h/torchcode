@@ -10,7 +10,15 @@ import unittest
 
 from fastapi.testclient import TestClient
 
-from api.cards import CardsStore, HARD_PITY, SHELF_INTERVAL_SECONDS
+from api.cards import (
+    BASE_GIFT_INTERVAL_SECONDS,
+    CardsStore,
+    HARD_PITY,
+    LIMITED_TICKET_INTERVAL_SECONDS,
+    SHELF_INTERVAL_SECONDS,
+    seed_human_from_problem,
+)
+from api.cards_seed import _WISHES
 from api.main import create_app
 
 UTC8 = timezone(timedelta(hours=8))
@@ -57,11 +65,62 @@ class CardsEngineTests(unittest.TestCase):
         self.assertGreater(claimed["reward"]["tickets"], 0)
         self.assertEqual(claimed["state"]["market"]["unclaimed_count"], 0)
 
-        # Advance 30 minutes -> shelf slot refreshes automatically!
+        # Advance 1 hour -> shelf slot & 1h normal pack refresh; 8h limited ticket still cools down
         t1 = t0 + SHELF_INTERVAL_SECONDS
         s1 = self.store.get_state(now=t1)
         self.assertNotEqual(s1["market"]["slot"], s0["market"]["slot"])
         self.assertGreaterEqual(s1["market"]["unclaimed_count"], 7)
+        self.assertTrue(s1["market"]["base_gift"]["ready"])
+        self.assertFalse(s1["market"]["ticket_gift"]["ready"])
+
+        # Solving a problem randomly speeds up timers by >= 1 hour (1h–3h)
+        boost = self.store.accelerate_timers_on_solve("demo-task", now=t1, rng=random.Random(99))
+        self.assertGreaterEqual(boost["seconds"], 3600)
+        s2 = self.store.get_state(now=t1)
+        self.assertLess(
+            s2["market"]["ticket_gift"]["cooldown_seconds"],
+            s1["market"]["ticket_gift"]["cooldown_seconds"],
+        )
+        self.assertEqual(BASE_GIFT_INTERVAL_SECONDS, 3600)
+        self.assertEqual(LIMITED_TICKET_INTERVAL_SECONDS, 8 * 3600)
+
+    def test_distinct_persona_words_archive_roundtrip_and_problem_pool_growth(self):
+        # Historical UR/SSR figures must have distinct archetype/bespoke wishes (not generic N/R wishes)
+        generic_set = {w[0] for w in _WISHES}
+        with self.store._connect() as conn:
+            rows = conn.execute(
+                "SELECT name, stages_json FROM card_entities WHERE source = 'pantheon_seed' AND rarity IN ('SSR', 'UR') LIMIT 30"
+            ).fetchall()
+        self.assertGreater(len(rows), 10)
+        for r in rows:
+            stages = __import__("json").loads(r["stages_json"])
+            self.assertNotIn(stages[0]["wish"], generic_set, f"{r['name']} still had generic wish")
+
+        # Silent problem-born human enters standard pool (gacha-only)
+        before_total = self.store.get_state()["pool_stats"]["standard_total"]
+        added = seed_human_from_problem(
+            self.db_path,
+            "Multi-Head FlashAttention Implementation",
+            ["深度学习基础/注意力机制"],
+            "flash-attn-test",
+        )
+        self.assertTrue(added)
+        after_total = self.store.get_state()["pool_stats"]["standard_total"]
+        self.assertEqual(after_total, before_total + 1)
+
+        # Open a pack, export archive, reset back to Lv.1 empty, then re-import to restore!
+        self.store.open_pack("base", count=1)
+        self.assertEqual(len(self.store.get_state()["collection"]), 1)
+        exported = self.store.export_archive()
+        self.assertEqual(exported["format"], "torchcode-cards-save-v1")
+
+        reset_res = self.store.reset_archive()
+        self.assertEqual(len(reset_res["state"]["collection"]), 0)
+        self.assertEqual(reset_res["state"]["profile"]["level"], 1)
+
+        imported = self.store.import_archive(exported)
+        self.assertEqual(imported["imported_cards"], 1)
+        self.assertEqual(len(imported["state"]["collection"]), 1)
 
     def test_biweekly_limited_100_hard_pity_and_pity_persistence(self):
         t_sat = datetime(2026, 12, 5, 20, 0, 0, tzinfo=UTC8).timestamp()
@@ -169,7 +228,16 @@ class CardsApiTests(unittest.TestCase):
 
                 op = client.post("/api/cards/open-pack", json={"pack_key": "base", "count": 1})
                 self.assertEqual(op.status_code, 200, op.text)
-                self.assertEqual(len(op.json()["pulls"]), 3)
+                self.assertEqual(len(op.json()["pulls"]), 1)
+
+                exp = client.get("/api/cards/archive/export")
+                self.assertEqual(exp.status_code, 200)
+                rst = client.post("/api/cards/archive/reset")
+                self.assertEqual(rst.status_code, 200)
+                self.assertEqual(len(rst.json()["state"]["collection"]), 0)
+                imp = client.post("/api/cards/archive/import", json={"archive": exp.json()})
+                self.assertEqual(imp.status_code, 200)
+                self.assertEqual(len(imp.json()["state"]["collection"]), 1)
 
 
 if __name__ == "__main__":

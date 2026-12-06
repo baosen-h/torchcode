@@ -102,7 +102,8 @@
         "api/cards.py",
         "api/cards_seed.py",
         "api/cards_routes.py",
-        "api/seeds/human_seed.json.gz"
+        "api/seeds/human_seed.json.gz",
+        "api/tests/test_cards.py"
       ]
     }
   ],
@@ -194,6 +195,20 @@
     }
   ],
   "changes": [
+    {
+      "id": "cards-distinct-words-1card-ac-speedup-archive-and-scroll",
+      "date": "2026-12-07",
+      "title": {
+        "zh-CN": "人类图鉴八项全面升级：千人千面台词、单张高光拆包、1h/8h 冷却与解题随机加速、存档/重置、加题长卡池、图鉴滚动与复刻完整卡面",
+        "en": "Humanity Cards 8-Point Overhaul: Distinct Historical Persona Words, 1-Card Spotlight Reveal, 1h/8h Timers with Solve AC Speedup, Archive Save/Load/Reset, Problem-Fed Pool, Scroll Fix & Rerun Card UI"
+      },
+      "summary": {
+        "zh-CN": "一次性落地图鉴 8 项核心反馈：1) 为 SR/SSR/UR 历史人物构建 13 大职业原典语库及嬴政、梅西、海明威、玻尔、林奈、孔子、莎士比亚、贝多芬等专属台词，并自动刷新已有历史人物文案（N/R 普通人保留日常温暖语库）；2) 所有卡包改为「单包单卡」，彻底移除生硬扇形光束，重构为「柔光爆裂 → 居中 3D 全息单卡逐张高光展示（支持空格翻页与十连总览）」；3) 定时补给调整为常驻 1 小时、限定星票 8 小时，且每次提交解题 AC 自动为双倒计时随机加速 1–3 小时（不少于 1 小时，零强制压力），并在测试结果栏展示轻量加速提示；4) 顶栏 Lv 等级改为可点击弹窗，清晰展示等级头衔、常驻 SSR/UR 幸运加成百分比与每 5 级里程碑金包；5) 新增「存档」管理（导出 JSON、导入读档、二次确认一键重置图鉴且不影响题库）；6) 新建或导入题目时在后台静默向常驻卡池注入对应研究领域的人类学者（仅通过抽卡偶遇）；7) 用 `page-shell` 包裹 `/cards` 路由彻底修复图鉴无法上下滚动的问题；8) 周末复刻 6 位往期限定全部升级为完整雕花全息 `.char-card` 卡面。",
+        "en": "Ship an 8-point Humanity Cards upgrade: 1) add 13 role archetypes plus bespoke lines for iconic SR/SSR/UR figures while keeping everyday wishes for N/R humans, with automatic backfill for existing collections; 2) switch packs to 1 card per pack and replace stiff fan-cone rays with a soft radial bloom and centered 3D holographic 1-card-at-a-time spotlight reveal (with Space advance and multi-pull recap); 3) tune passive timers to 1h normal / 8h limited tickets and add zero-pressure random 1–3h (>=1h) cooldown speedup whenever a coding submission passes AC; 4) make the Lv badge interactive with a clear Collector Level guide (rank title, SSR/UR luck bonus, every-5-levels golden pack milestone); 5) add Save/Load JSON archive export/import and two-step Cards Reset (coding library untouched); 6) silently grow the background gacha pool with domain-inspired human scholars whenever new problems are created or imported; 7) wrap `/cards` in `.page-shell` to restore scrolling and quiet scrollbar; 8) upgrade Weekend Rerun's 6 heroes to full sculpted holographic card tiles."
+      },
+      "problemKey": "torchcode-build.gacha-timer-ac-speedup-and-luck-bonus",
+      "problemId": "custom_31101ec51c985ddd9dddad2b75637910"
+    },
     {
       "id": "section-sfx-grand-limited-and-spacious-cards",
       "date": "2026-12-07",

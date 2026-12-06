@@ -88,7 +88,8 @@
           "torchcode-build.gacha-soft-hard-pity-and-star-overflow",
           "torchcode-build.isometric-projection-and-culture-resolver",
           "torchcode-build.voice-budget-and-rarity-ceremony-tier",
-          "torchcode-build.section-sfx-dedup-and-reveal-layout"
+          "torchcode-build.section-sfx-dedup-and-reveal-layout",
+          "torchcode-build.gacha-timer-ac-speedup-and-luck-bonus"
         ]
       },
       {
@@ -2587,6 +2588,49 @@
           "id": "reveal-grid-breakpoints",
           "name": "验证不同抽卡张数的居中布局映射",
           "code": "assert [reveal_grid_layout(n) for n in (1, 2, 3, 4, 5, 6, 10)] == ['layout-single', 'layout-few', 'layout-few', 'layout-four', 'layout-six', 'layout-six', 'layout-ten']",
+          "enabled": true
+        }
+      ]
+    },
+    {
+      "key": "torchcode-build.gacha-timer-ac-speedup-and-luck-bonus",
+      "title": "实现抽卡冷却解题随机加速与收藏家等级幸运倍率计算",
+      "title_en": "Implement Gacha Cooldown Solve-AC Speedup and Collector Level Luck Bonus",
+      "difficulty": "Easy",
+      "categories": [
+        "Web 开发与数据工程/后端、数据库与部署"
+      ],
+      "description": "实现 TorchCode 人类图鉴（`api/cards.py`）中的两个核心计算函数：`apply_solve_speedup`（解题 AC 后为 1 小时常驻冷却与 8 小时限定冷却扣减不少于 1 小时的加速时长）与 `collector_luck_bonus_pct`（根据收藏家等级计算常驻卡包 SSR/UR 幸运加成百分比）。\n\n### Signature\n```python\ndef apply_solve_speedup(normal_left_s: int, limited_left_s: int, boost_s: int) -> tuple[int, int]:\n    # Enforces minimum speedup of 3600s (1 hour), clamps remaining cooldowns at 0\n\ndef collector_luck_bonus_pct(level: int) -> float:\n    # Formula: round((min(1.8, 1.0 + max(0, level - 1) * 0.012) - 1.0) * 100, 1)\n```\n\n### Requirements\n1. `apply_solve_speedup(normal_left_s, limited_left_s, boost_s)`：\n   - 实际生效的加速时长 `effective = max(3600, int(boost_s))`（不少于 1 小时）；\n   - 返回 `(max(0, normal_left_s - effective), max(0, limited_left_s - effective))`。\n2. `collector_luck_bonus_pct(level)`：\n   - 等级 `lv = max(1, int(level))`，倍率 `mult = min(1.8, 1.0 + (lv - 1) * 0.012)`；\n   - 返回 `round((mult - 1.0) * 100.0, 1)`（Lv.1 返回 `0.0`，上限 `80.0`）。\n\n### Steps\n- 对加速秒数施加 3600s 下限并归零截断两个冷却 → 按等级线性计算幸运加成并施加 80% 封顶\n\n> **提示**\n> 解题加速采用「减冷却而非强制门禁」的设计：不做题也能按 1h / 8h 自然领包，做完题立刻把倒计时狠狠往前推至少 1 小时，正反馈强且毫无打卡压力。",
+      "description_en": "Implement two helpers from TorchCode's Humanity Cards engine (`api/cards.py`): `apply_solve_speedup` (subtracting an AC speedup of at least 1 hour from both 1h normal and 8h limited cooldowns) and `collector_luck_bonus_pct` (computing the capped SSR/UR luck bonus percentage from collector level).\n\n### Signature\n```python\ndef apply_solve_speedup(normal_left_s: int, limited_left_s: int, boost_s: int) -> tuple[int, int]:\n    # Enforces minimum speedup of 3600s (1 hour), clamps remaining cooldowns at 0\n\ndef collector_luck_bonus_pct(level: int) -> float:\n    # Formula: round((min(1.8, 1.0 + max(0, level - 1) * 0.012) - 1.0) * 100, 1)\n```\n\n### Requirements\n1. `apply_solve_speedup(normal_left_s, limited_left_s, boost_s)`:\n   - Use `effective = max(3600, int(boost_s))` so every solve guarantees at least 1 hour of speedup.\n   - Return `(max(0, normal_left_s - effective), max(0, limited_left_s - effective))`.\n2. `collector_luck_bonus_pct(level)`:\n   - Compute `mult = min(1.8, 1.0 + max(0, int(level) - 1) * 0.012)` and return `round((mult - 1.0) * 100.0, 1)`.\n\n### Steps\n- Floor speedup at 3600s and clamp remaining timers to 0 -> compute capped linear luck bonus percentage\n\n> **Hint**\n> Accelerating passive timers on AC keeps the game zero-pressure while making every solved problem feel tangibly rewarding.",
+      "examples": [
+        {
+          "input": "apply_solve_speedup(2400, 28800, 1800), apply_solve_speedup(3600, 28800, 7200)",
+          "output": "((0, 25200), (0, 21600))",
+          "explanation": "传入 1800s 时自动保底按 3600s（1 小时）加速；传入 7200s（2 小时）时常驻清零、8 小时限定变为 6 小时。",
+          "explanation_en": "A 1800s input floors to 3600s (1h); a 7200s (2h) boost readies the normal pack and lowers the 8h limited timer to 6h."
+        },
+        {
+          "input": "[collector_luck_bonus_pct(lv) for lv in (1, 10, 100)]",
+          "output": "[0.0, 10.8, 80.0]",
+          "explanation": "Lv.1 无加成，Lv.10 获得 +10.8% 加成，高等级在 +80.0% 封顶。",
+          "explanation_en": "Lv.1 gives 0.0%, Lv.10 gives +10.8%, and high levels cap cleanly at +80.0%."
+        }
+      ],
+      "images": [],
+      "initial_code": "# ✏️ YOUR IMPLEMENTATION HERE\n\ndef apply_solve_speedup(normal_left_s: int, limited_left_s: int, boost_s: int) -> tuple[int, int]:\n    pass\n\ndef collector_luck_bonus_pct(level: int) -> float:\n    pass\n",
+      "solution": "```python\ndef apply_solve_speedup(normal_left_s: int, limited_left_s: int, boost_s: int) -> tuple[int, int]:\n    effective = max(3600, int(boost_s))\n    return max(0, int(normal_left_s) - effective), max(0, int(limited_left_s) - effective)\n\ndef collector_luck_bonus_pct(level: int) -> float:\n    lv = max(1, int(level))\n    mult = min(1.8, 1.0 + (lv - 1) * 0.012)\n    return round((mult - 1.0) * 100.0, 1)\n```",
+      "solution_en": "```python\ndef apply_solve_speedup(normal_left_s: int, limited_left_s: int, boost_s: int) -> tuple[int, int]:\n    effective = max(3600, int(boost_s))\n    return max(0, int(normal_left_s) - effective), max(0, int(limited_left_s) - effective)\n\ndef collector_luck_bonus_pct(level: int) -> float:\n    lv = max(1, int(level))\n    mult = min(1.8, 1.0 + (lv - 1) * 0.012)\n    return round((mult - 1.0) * 100.0, 1)\n```",
+      "test_cases": [
+        {
+          "id": "solve-speedup-floor",
+          "name": "验证解题加速 1 小时保底与归零截断",
+          "code": "assert apply_solve_speedup(3600, 28800, 900) == (0, 25200)\nassert apply_solve_speedup(1200, 5000, 7200) == (0, 0)\nassert apply_solve_speedup(0, 14400, 5400) == (0, 9000)",
+          "enabled": true
+        },
+        {
+          "id": "collector-luck-curve",
+          "name": "验证收藏家等级幸运加成曲线与 80% 封顶",
+          "code": "assert collector_luck_bonus_pct(1) == 0.0\nassert collector_luck_bonus_pct(9) == 9.6\nassert collector_luck_bonus_pct(10) == 10.8\nassert collector_luck_bonus_pct(120) == 80.0",
           "enabled": true
         }
       ]

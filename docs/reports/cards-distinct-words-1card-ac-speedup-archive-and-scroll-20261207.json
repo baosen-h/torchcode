@@ -1,0 +1,51 @@
+{
+  "protocol": 1,
+  "date": "2026-12-07",
+  "previous_release": "section-sfx-grand-limited-and-spacious-cards",
+  "current_release": "cards-distinct-words-1card-ac-speedup-archive-and-scroll",
+  "comparison_id": "universe-vibe-redesign-20261203",
+  "profile": "windows-local-v2",
+  "runs": 9,
+  "dataset_sha256": "9940cfac68f8d6a88e25541e015c3f5cf57e9b065a60d71c32993d025c10918e",
+  "course_sha256": "4fd12235eced54f5d79362eb76aa262f1b4f8752b489884a09e0ec1320b514c8",
+  "metrics": {
+    "library-desktop": {
+      "before_ms": 141,
+      "after_ms": 141,
+      "delta_pct": 0.0
+    },
+    "problem-desktop": {
+      "before_ms": 158,
+      "after_ms": 134,
+      "delta_pct": -15.2
+    },
+    "library-mobile": {
+      "before_ms": 1169,
+      "after_ms": 1177,
+      "delta_pct": 0.7
+    },
+    "problem-mobile": {
+      "before_ms": 1164,
+      "after_ms": 1124,
+      "delta_pct": -3.4
+    }
+  },
+  "changed_files": [
+    "api/cards.py",
+    "api/cards_routes.py",
+    "api/cards_seed.py",
+    "api/main.py",
+    "api/tests/test_cards.py",
+    "docs/changes/cards-distinct-words-1card-ac-speedup-archive-and-scroll.json",
+    "docs/reports/cards-distinct-words-1card-ac-speedup-archive-and-scroll-20261207.json",
+    "problem-packs/torchcode-from-zero.json",
+    "web/src/app/(workspace)/cards/page.tsx",
+    "web/src/app/cards.css",
+    "web/src/components/cards-studio.tsx",
+    "web/src/components/gacha-ceremony.tsx",
+    "web/src/components/test-results.tsx",
+    "web/src/lib/architecture-map.json",
+    "web/src/lib/quality-reports.json"
+  ],
+  "notes": "Delivered all 8 Humanity Cards improvements: distinct persona wishes/quotes across 13 role archetypes plus bespoke legendary entries for SR/SSR/UR historical figures (with automatic backfill on existing collections), 1-card packs paired with a clean soft-bloom 1-card-at-a-time 3D holographic spotlight ceremony (removing harsh fan-cone rays), 1h normal / 8h limited passive timers with zero-pressure random 1-3h (>=1h) cooldown acceleration on problem AC, clickable Collector Level explainer modal (rank title, luck bonus, 5-level golden milestones), portable Save/Load JSON archive and safe Cards Reset, silent background pool growth when adding/importing new problems, restored /cards scrolling via .page-shell wrapper, and full sculpted holographic card tiles for the Weekend Rerun 6-hero lineup. All 8 unit tests and Chrome 9-round workflows passed with 0 failures (problem-desktop 134ms -15.2%)."
+}

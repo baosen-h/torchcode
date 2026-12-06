@@ -734,7 +734,7 @@ def create_app(database_path=None, environment_manager=None):
                 key, target_id = pair.split(":", 1)
                 if key.strip() and target_id.strip():
                     parsed_replace_targets[key.strip()] = target_id.strip()
-        return await run_in_threadpool(
+        import_result = await run_in_threadpool(
             workspace().import_problem_pack,
             pack.model_dump(),
             apply,
@@ -742,10 +742,32 @@ def create_app(database_path=None, environment_manager=None):
             replace_keys=parsed_replace_keys,
             replace_targets=parsed_replace_targets,
         )
+        if apply and pack.problems:
+            try:
+                from api.cards import seed_human_from_problem
+
+                active_db = workspace().path
+                for prob in pack.problems[:5]:
+                    seed_human_from_problem(active_db, prob.title, prob.categories, prob.key or "")
+            except Exception:
+                pass
+        return import_result
 
     @application.post("/api/tasks", status_code=201)
     def create_task(request: TaskInput):
-        return task_details(workspace().create_task(request.model_dump()))
+        created = task_details(workspace().create_task(request.model_dump()))
+        try:
+            from api.cards import seed_human_from_problem
+
+            seed_human_from_problem(
+                workspace().path,
+                str(created.get("title") or ""),
+                list(created.get("categories") or []),
+                str(created.get("id") or ""),
+            )
+        except Exception:
+            pass
+        return created
 
     @application.get("/api/tasks/{task_id}")
     def get_task(task_id: str, request: Request, record_open: bool = True):
@@ -842,12 +864,25 @@ def create_app(database_path=None, environment_manager=None):
                     result["progress"] = store.update_progress(task_id, {"status": status}, "tests", task["tests_revision"])
                 except TestCasesConflictError:
                     result["warning"] = "运行期间测试用例已修改。本次结果对应旧用例，未更新完成状态，请重新运行。"
+            if status == "solved":
+                try:
+                    from api.cards import CardsStore
+
+                    result["card_speedup"] = CardsStore(workspace().path).accelerate_timers_on_solve(task_id)
+                except Exception:
+                    pass
             return result
         with environments.lease() as (environment, command):
             result = execute_code(task_id, request.code, **({"command_prefix": command} if command else {}))
         result["environment"] = {"id": environment["id"], "name": environment["name"]}
         if result.get("success"):
             result["progress"] = store.update_progress(task_id, {"status": "solved"}, "tests")
+            try:
+                from api.cards import CardsStore
+
+                result["card_speedup"] = CardsStore(workspace().path).accelerate_timers_on_solve(task_id)
+            except Exception:
+                pass
         if not result.get("success") and task["progress"]["status"] != "solved":
             result["progress"] = store.update_progress(task_id, {"status": "attempted"}, "tests")
         return result

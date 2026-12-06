@@ -65,6 +65,17 @@
 .cards-pill.ticket strong { color: #f5c451; }
 .cards-pill.dust strong { color: #c084fc; }
 
+.cards-pill-btn {
+  cursor: pointer;
+  transition: border-color 140ms ease, background 140ms ease, transform 120ms ease;
+}
+
+.cards-pill-btn:hover {
+  border-color: rgba(245, 196, 81, 0.55);
+  background: #2b2b32;
+  transform: translateY(-1px);
+}
+
 .cards-tabs {
   display: flex;
   align-items: center;
@@ -1636,6 +1647,208 @@
 .gacha-ceremony-hint {
   font-size: 0.82rem;
   color: rgba(228, 228, 231, 0.56);
+}
+
+.rerun-card-wrap {
+  display: flex;
+}
+
+.rerun-card-wrap > .char-card {
+  width: 100%;
+  height: 100%;
+}
+
+.rerun-card-wrap.is-targeted > .char-card {
+  border-color: #f5c451;
+  box-shadow: 0 0 0 1.5px rgba(245, 196, 81, 0.65), 0 14px 32px rgba(245, 196, 81, 0.22);
+}
+
+.cards-btn-danger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 9px 18px;
+  border-radius: 10px;
+  border: 1px solid rgba(248, 113, 113, 0.45);
+  background: rgba(239, 68, 68, 0.14);
+  color: #fca5a5;
+  font-size: 0.88rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 140ms ease, border-color 140ms ease;
+}
+
+.cards-btn-danger:hover:not(:disabled) {
+  background: rgba(239, 68, 68, 0.24);
+  border-color: rgba(248, 113, 113, 0.75);
+}
+
+.cards-btn-danger.is-armed {
+  background: #dc2626;
+  border-color: #f87171;
+  color: #fff;
+}
+
+/* Single-Card Spotlight Reveal Stage */
+.gacha-spotlight-stage {
+  position: relative;
+  z-index: 2;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 22px;
+  padding: 12px 0 24px;
+  animation: spotlightRise 380ms cubic-bezier(0.18, 0.88, 0.28, 1.05) both;
+}
+
+@keyframes spotlightRise {
+  0% { opacity: 0; transform: translateY(28px) scale(0.88); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.gacha-spotlight-card-wrap {
+  width: min(372px, 92vw);
+}
+
+.gacha-spotlight-frame {
+  padding: 12px;
+  border-radius: 18px;
+  gap: 12px;
+}
+
+.gacha-spotlight-body {
+  padding: 6px 8px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.gacha-spotlight-head-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.gacha-spotlight-head-row h2 {
+  margin: 0;
+  font-size: 1.4rem;
+  letter-spacing: -0.02em;
+  color: #fafafa;
+}
+
+.gacha-spotlight-era {
+  font-size: 0.82rem;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.gacha-spotlight-sub {
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+
+.gacha-spotlight-stars {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.gacha-spotlight-wish {
+  margin: 4px 0 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border-left: 2.5px solid #f5c451;
+  background: rgba(255, 255, 255, 0.045);
+  font-size: 0.88rem;
+  line-height: 1.55;
+  color: #ececf1;
+}
+
+.gacha-spotlight-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+}
+
+/* Collector Level Guide & Archive Modals */
+.level-guide-modal,
+.archive-modal-body {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.level-guide-hero {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.level-guide-kicker {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: #f5c451;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.level-guide-hero h3 {
+  margin: 4px 0 0;
+  font-size: 1.25rem;
+  color: var(--text);
+}
+
+.level-guide-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 10px;
+}
+
+.level-guide-card {
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+}
+
+.level-guide-card strong {
+  display: block;
+  font-size: 0.9rem;
+  color: var(--text);
+  margin-bottom: 4px;
+}
+
+.level-guide-card p {
+  margin: 0;
+  font-size: 0.84rem;
+  line-height: 1.55;
+  color: var(--muted);
+}
+
+.archive-action-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  flex-wrap: wrap;
+}
+
+.archive-action-row.is-danger {
+  border-color: rgba(248, 113, 113, 0.35);
+  background: rgba(239, 68, 68, 0.06);
 }
 
 @media (max-width: 1020px) {
