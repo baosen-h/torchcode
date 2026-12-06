@@ -6,7 +6,7 @@
 
 | Area | Hard Rule |
 | --- | --- |
-| **Stack & UI** | Dark + warm amber palette (`#ed8939` / `#3c3027` / `#ffb476`), clean spacing, fast SSR-first rendering. |
+| **Stack & UI** | Dark + warm amber (`#ed8939` / `#3c3027` / `#ffb476`), SSR-first, and **Short & Clear UI** (`docs/ui-and-speed-standard.md` §3): top nav `<= 6`, tables `<= 5` cols, zero duplicate CTAs, zero >70%-blank/repeated-delete cols, lists over narrow card soup, selects `<= 15` items. |
 | **i18n** | Mirror every new Chinese UI string in `web/src/lib/translations.ts` with zero duplicate keys (`TS1117`). |
 | **Categories** | 2-level taxonomy (`domain` / `#topic` / `track`); ProblemPack `categories` use `"Domain/Topic"` and never assign `track` (`每日见闻` / `技术回顾`). |
 | **Problem Style** | Follow [docs/prompt-and-learnability-standard.md](docs/prompt-and-learnability-standard.md), [web/public/problem-import/format.md](web/public/problem-import/format.md), and [web/public/problem-import/example.json](web/public/problem-import/example.json) — native concise style, `# ✏️ YOUR IMPLEMENTATION HERE` + `pass`, stable `key`, zero `viz` animations or Toolbox blocks. |

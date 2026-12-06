@@ -1,49 +1,54 @@
 {
   "protocol": 1,
   "date": "2026-12-06",
-  "previous_release": "mobile-hydration-and-split-bundle-speed",
-  "current_release": "study-plan-project-export-and-batch-editor",
+  "previous_release": "study-plan-project-export-and-batch-editor",
+  "current_release": "short-clear-ui-and-project-data-clip",
   "comparison_id": "universe-vibe-redesign-20261203",
   "profile": "windows-local-v2",
   "runs": 9,
   "dataset_sha256": "9940cfac68f8d6a88e25541e015c3f5cf57e9b065a60d71c32993d025c10918e",
-  "course_sha256": "4c658230abb1bcd7e88d9e762be61319c2de342da6a6710a17b8137731572468",
+  "course_sha256": "8422503d07662c129f1e8c8f9a2648c3ce3801c2d2d750341156a021f7ccb3c8",
   "metrics": {
     "library-desktop": {
-      "before_ms": 141,
-      "after_ms": 161,
-      "delta_pct": 14.2
+      "before_ms": 161,
+      "after_ms": 175,
+      "delta_pct": 8.7
     },
     "problem-desktop": {
-      "before_ms": 130,
-      "after_ms": 167,
-      "delta_pct": 28.5
+      "before_ms": 167,
+      "after_ms": 150,
+      "delta_pct": -10.2
     },
     "library-mobile": {
-      "before_ms": 1137,
-      "after_ms": 1141,
-      "delta_pct": 0.4
+      "before_ms": 1141,
+      "after_ms": 1184,
+      "delta_pct": 3.8
     },
     "problem-mobile": {
-      "before_ms": 1117,
-      "after_ms": 1140,
-      "delta_pct": 2.1
+      "before_ms": 1140,
+      "after_ms": 1191,
+      "delta_pct": 4.5
     }
   },
   "changed_files": [
-    "api/library.py",
+    "AGENTS.md",
     "api/main.py",
     "api/project_export.py",
     "api/tests/test_project_export.py",
-    "docs/changes/study-plan-project-export-and-batch-editor.json",
-    "docs/reports/study-plan-project-export-and-batch-editor-20261206.json",
+    "docs/changes/short-clear-ui-and-project-data-clip.json",
+    "docs/reports/short-clear-ui-and-project-data-clip-20261206.json",
+    "docs/ui-and-speed-standard.md",
     "problem-packs/torchcode-from-zero.json",
-    "web/src/app/study-plans.css",
+    "web/src/app/library.css",
+    "web/src/app/projects.css",
+    "web/src/components/problem-library.tsx",
     "web/src/components/project-export-modal.tsx",
-    "web/src/components/study-plans.tsx",
+    "web/src/components/projects-library.tsx",
+    "web/src/components/random-problem.tsx",
+    "web/src/components/ui.tsx",
     "web/src/lib/architecture-map.json",
     "web/src/lib/quality-reports.json",
     "web/src/lib/translations.ts"
   ],
-  "notes": "Shipped POST /api/library/export-project (stdlib zipfile exporter bundling learner drafts/reference solutions, check_env.py, PowerShell/POSIX-safe run.py, manifest.json, README.md, and COMPOSE_PROMPT.md), upgraded /study-plans detail UI with progress bars/draft badges, upgraded StudyPlanEditor with 2-level category filter + multi-select batch add, and added dynamic-loaded ProjectExportModal for both study plans and free-composed normal problems. Mobile load stayed steady (~1.14s) and all workflows and course exercises passed with 0 failures."
+  "notes": "Codified the Short & Clear UI Gate in docs/ui-and-speed-standard.md and AGENTS.md; trimmed top nav to 6 links; slimmed /problems table from 8 to 5 columns with a single-line discovery bar and zero duplicate buttons; redesigned /projects from narrow snake_case pill cards into a wide structured workbench with human-readable module links, expandable script code viewer, localStorage Python/data path strip, and a 3-mode 4 KB browser file.slice Data Picker; fixed check_env.py local-module false positives and generated CUDA-safe requirements.txt plus zero-activation Windows run.cmd. All Chrome frozen workflows passed with 0 failures and problem-desktop improved -10.2% (167ms -> 150ms)."
 }

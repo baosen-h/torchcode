@@ -1,8 +1,27 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { Check, ClipboardCheck, Copy, Download, FileCode2, FolderKanban, Plus, RefreshCw, Search, Sparkles, Terminal, Trash2 } from "lucide-react";
+import { ChangeEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  Check,
+  ChevronDown,
+  ChevronUp,
+  ClipboardCheck,
+  Copy,
+  Database,
+  Download,
+  FileCode2,
+  FolderKanban,
+  Plus,
+  RefreshCw,
+  Search,
+  Settings2,
+  Sparkles,
+  Terminal,
+  Trash2,
+  Upload,
+  X,
+} from "lucide-react";
 import { api, apiResponse, errorMessage, problemTitle, type Category, type StudyPlan, type Task } from "@/lib/api";
 import { matchingCategoryIds } from "@/lib/categories";
 import { useLanguage } from "@/lib/i18n";
@@ -10,6 +29,19 @@ import { CompactCategoryFilter } from "./compact-category-filter";
 import { useLibrary } from "./library-provider";
 import { LoadingState } from "./loading-state";
 import { DifficultyBadge, ErrorNotice, Modal } from "./ui";
+
+export const LOCAL_PYTHON_KEY = "torchcode:local_python";
+export const LOCAL_DATA_PATH_KEY = "torchcode:local_data_path";
+const MAX_DATA_CLIP_BYTES = 4096;
+
+type DataMode = "none" | "synthetic" | "real";
+
+type DataClipDraft = {
+  filename: string;
+  total_bytes: number;
+  preview_text: string;
+  local_path: string;
+};
 
 type ProjectModuleView = {
   task_id: string;
@@ -63,6 +95,49 @@ type ProjectPreview = {
   has_experiment_entry: boolean;
 };
 
+function formatFileSize(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  if (bytes < 1024 * 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  return `${(bytes / (1024 * 1024 * 1024)).toFixed(2)} GB`;
+}
+
+function readLocalPref(key: string): string {
+  try {
+    return window.localStorage.getItem(key) || "";
+  } catch {
+    return "";
+  }
+}
+
+function writeLocalPref(key: string, value: string) {
+  try {
+    if (value.trim()) window.localStorage.setItem(key, value.trim());
+    else window.localStorage.removeItem(key);
+  } catch {
+    /* ignore storage failures */
+  }
+}
+
+async function readBrowserClip(file: File): Promise<string> {
+  const slice = file.slice(0, MAX_DATA_CLIP_BYTES);
+  const buffer = await slice.arrayBuffer();
+  const bytes = new Uint8Array(buffer);
+  let nonPrintable = 0;
+  for (let i = 0; i < Math.min(bytes.length, 512); i++) {
+    const b = bytes[i];
+    if (b === 0 || (b < 9) || (b > 13 && b < 32)) nonPrintable++;
+  }
+  if (bytes.length > 0 && nonPrintable / Math.min(bytes.length, 512) > 0.15) {
+    const hexHead = Array.from(bytes.slice(0, 64))
+      .map((b) => b.toString(16).padStart(2, "0"))
+      .join(" ");
+    return `[binary file preview, first ${Math.min(bytes.length, 64)} bytes hex]\n${hexHead}`;
+  }
+  const text = new TextDecoder("utf-8", { fatal: false }).decode(bytes);
+  return text.replace(/\u0000/g, "").slice(0, 4000);
+}
+
 export function ProjectAssemblerModal({
   initialProject,
   initialPlan,
@@ -93,6 +168,11 @@ export function ProjectAssemblerModal({
     initialProject?.code_source || "draft_or_solution",
   );
   const [envMode, setEnvMode] = useState<"reuse" | "venv">(initialProject?.env_mode || "reuse");
+  const [dataMode, setDataMode] = useState<DataMode>("synthetic");
+  const [dataClip, setDataClip] = useState<DataClipDraft | null>(null);
+  const [dataLocalPath, setDataLocalPath] = useState(() => readLocalPref(LOCAL_DATA_PATH_KEY));
+  const clipInputRef = useRef<HTMLInputElement>(null);
+
   const [selectedIds, setSelectedIds] = useState<string[]>(() => {
     if (initialProject?.modules?.length) return initialProject.modules.map((m) => m.task_id).slice(0, 40);
     if (initialPlan?.items?.length) return initialPlan.items.map((i) => i.task_id).slice(0, 40);
@@ -137,12 +217,40 @@ export function ProjectAssemblerModal({
     );
   }
 
+  async function handleSelectDataFile(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+    setError("");
+    try {
+      const previewText = await readBrowserClip(file);
+      setDataClip({
+        filename: file.name,
+        total_bytes: file.size,
+        preview_text: previewText,
+        local_path: dataLocalPath.trim(),
+      });
+    } catch (failure) {
+      setError(errorMessage(failure));
+    }
+  }
+
   async function requestPromptBundle(action: "copy" | "download") {
     if (!selectedIds.length || isBundling) return;
     setIsBundling(true);
     setError("");
     setBundleNotice("");
     try {
+      const localPython = readLocalPref(LOCAL_PYTHON_KEY);
+      const clipPayload =
+        dataMode === "real" && (dataClip || dataLocalPath.trim())
+          ? {
+              filename: dataClip?.filename || dataLocalPath.trim().split(/[\\/]/).pop() || "dataset",
+              total_bytes: dataClip?.total_bytes || 0,
+              preview_text: dataClip?.preview_text || "",
+              local_path: dataLocalPath.trim(),
+            }
+          : null;
       const result = await api<{ filename: string; module_count: number; draft_count: number; bundle_markdown: string }>(
         "/projects/prompt-bundle",
         {
@@ -154,6 +262,9 @@ export function ProjectAssemblerModal({
             goal: goal.trim(),
             code_source: codeSource,
             env_mode: envMode,
+            data_mode: dataMode,
+            data_clip: clipPayload,
+            local_python: localPython,
           }),
         },
       );
@@ -276,6 +387,61 @@ export function ProjectAssemblerModal({
               </select>
             </div>
 
+            <div className="project-data-box">
+              <div className="project-env-row">
+                <span className="project-env-label"><Database size={13} aria-hidden="true" />{t("数据模式")}</span>
+                <button type="button" className={`project-pill ${dataMode === "none" ? "is-active" : ""}`} onClick={() => setDataMode("none")}>
+                  {t("无数据")}
+                </button>
+                <button type="button" className={`project-pill ${dataMode === "synthetic" ? "is-active" : ""}`} onClick={() => setDataMode("synthetic")}>
+                  {t("模拟数据")}
+                </button>
+                <button type="button" className={`project-pill ${dataMode === "real" ? "is-active" : ""}`} onClick={() => setDataMode("real")}>
+                  {t("真实数据（仅读 4 KB 切片）")}
+                </button>
+              </div>
+              {dataMode === "real" && (
+                <div className="project-data-real">
+                  <div className="project-data-real-row">
+                    <input
+                      ref={clipInputRef}
+                      type="file"
+                      className="visually-hidden"
+                      onChange={(event) => void handleSelectDataFile(event)}
+                    />
+                    <button type="button" className="button" onClick={() => clipInputRef.current?.click()}>
+                      <Upload size={14} />{dataClip ? t("更换样本文件") : t("选择本地数据文件")}
+                    </button>
+                    <input
+                      className="field project-data-path-input"
+                      value={dataLocalPath}
+                      placeholder={t("本地完整路径（可选，如 F:\\data\\tinystories.txt）")}
+                      onChange={(event) => {
+                        setDataLocalPath(event.target.value);
+                        writeLocalPref(LOCAL_DATA_PATH_KEY, event.target.value);
+                      }}
+                      maxLength={400}
+                    />
+                  </div>
+                  {dataClip ? (
+                    <div className="project-data-clip-chip">
+                      <span>
+                        <strong>{dataClip.filename}</strong> · {formatFileSize(dataClip.total_bytes)} ·{" "}
+                        {t("浏览器仅本地截取前 {0} 字节（未上传完整文件）", Math.min(dataClip.total_bytes, MAX_DATA_CLIP_BYTES))}
+                      </span>
+                      <button type="button" className="icon-button" aria-label={t("移除样本")} onClick={() => setDataClip(null)}>
+                        <X size={13} />
+                      </button>
+                    </div>
+                  ) : (
+                    <p className="muted project-data-hint">
+                      {t("再大的数据集也只读取开头 4 KB 让 Web AI 识别字段和格式，本地运行时通过 --data 传入完整文件。")}
+                    </p>
+                  )}
+                </div>
+              )}
+            </div>
+
             <div className="project-picker-stack">
               <div className="project-picker-header">
                 <label className="search-field project-picker-search">
@@ -378,7 +544,17 @@ export function ProjectsLibrary() {
   const [assemblerTarget, setAssemblerTarget] = useState<SavedProject | null | undefined>(undefined);
   const [deletingProject, setDeletingProject] = useState<SavedProject | null>(null);
   const [busyId, setBusyId] = useState("");
+  const [localPython, setLocalPython] = useState("");
+  const [localDataPath, setLocalDataPath] = useState("");
+  const [envOpen, setEnvOpen] = useState(false);
+  const [activeFileByProject, setActiveFileByProject] = useState<Record<string, string>>({});
+  const [copiedCmdId, setCopiedCmdId] = useState("");
   const canEdit = account?.role !== "guest";
+
+  useEffect(() => {
+    setLocalPython(readLocalPref(LOCAL_PYTHON_KEY));
+    setLocalDataPath(readLocalPref(LOCAL_DATA_PATH_KEY));
+  }, []);
 
   const loadProjects = useCallback(async () => {
     setIsLoading(true);
@@ -397,6 +573,26 @@ export function ProjectsLibrary() {
     void loadProjects();
   }, [loadProjects]);
 
+  function updateLocalPython(value: string) {
+    setLocalPython(value);
+    writeLocalPref(LOCAL_PYTHON_KEY, value);
+  }
+
+  function updateLocalDataPath(value: string) {
+    setLocalDataPath(value);
+    writeLocalPref(LOCAL_DATA_PATH_KEY, value);
+  }
+
+  async function copyCommand(projectId: string, command: string) {
+    try {
+      await navigator.clipboard.writeText(command);
+      setCopiedCmdId(projectId);
+      window.setTimeout(() => setCopiedCmdId((prev) => (prev === projectId ? "" : prev)), 2000);
+    } catch {
+      /* clipboard optional */
+    }
+  }
+
   async function exportProject(project: SavedProject) {
     setBusyId(project.id);
     setError("");
@@ -404,7 +600,10 @@ export function ProjectsLibrary() {
       const response = await apiResponse(`/projects/${encodeURIComponent(project.id)}/export`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({}),
+        body: JSON.stringify({
+          local_python: localPython.trim(),
+          data_path: localDataPath.trim(),
+        }),
       });
       const blob = await response.blob();
       const disposition = response.headers.get("content-disposition") || "";
@@ -439,12 +638,19 @@ export function ProjectsLibrary() {
     }
   }
 
+  function toggleFilePreview(projectId: string, filePath: string) {
+    setActiveFileByProject((prev) => ({
+      ...prev,
+      [projectId]: prev[projectId] === filePath ? "" : filePath,
+    }));
+  }
+
   return (
     <main className="projects-workspace workspace-scroll" tabIndex={0}>
-      <header className="study-heading">
+      <header className="study-heading projects-heading">
         <div>
           <h1>{t("项目库")}</h1>
-          <p>{t("把题集或任意普通题交由 Web AI 组装成蓝图沉淀在此，实时同步你的最新草稿并随时导出即跑。")}</p>
+          <p>{t("用 Web AI 将题集或单题拼成可运行项目，导出即跑。")}</p>
         </div>
         {canEdit && (
           <div className="study-heading-actions">
@@ -455,6 +661,50 @@ export function ProjectsLibrary() {
         )}
       </header>
 
+      <section className="projects-env-strip" aria-label={t("本机运行环境")}>
+        <button
+          type="button"
+          className="projects-env-toggle"
+          aria-expanded={envOpen}
+          onClick={() => setEnvOpen((open) => !open)}
+        >
+          <span className="projects-env-toggle-left">
+            <Settings2 size={14} aria-hidden="true" />
+            <span>{t("本机 Python 与数据路径")}</span>
+            {localPython.trim() ? (
+              <span className="projects-env-badge is-ready">{t("run.cmd 免激活已就绪")}</span>
+            ) : (
+              <span className="muted">{t("可选：记住 python.exe，导出后免 Activate.ps1 直接跑")}</span>
+            )}
+          </span>
+          {envOpen ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
+        </button>
+        {envOpen && (
+          <div className="projects-env-fields">
+            <label className="form-label">
+              {t("本机 Python 路径（仅保存在当前浏览器）")}
+              <input
+                className="field"
+                value={localPython}
+                placeholder="F:\Desktop\job\agent\assignment1-basics\.venv\Scripts\python.exe"
+                onChange={(event) => updateLocalPython(event.target.value)}
+                maxLength={400}
+              />
+            </label>
+            <label className="form-label">
+              {t("默认本地数据路径（可选，写入 run.cmd）")}
+              <input
+                className="field"
+                value={localDataPath}
+                placeholder="F:\data\tinystories.txt"
+                onChange={(event) => updateLocalDataPath(event.target.value)}
+                maxLength={400}
+              />
+            </label>
+          </div>
+        )}
+      </section>
+
       <ErrorNotice message={error} onRetry={() => void loadProjects()} />
       {isLoading && <LoadingState />}
 
@@ -462,7 +712,7 @@ export function ProjectsLibrary() {
         <section className="projects-empty-card">
           <span className="study-emblem"><FolderKanban size={24} /></span>
           <h2>{t("还没有沉淀的实战项目")}</h2>
-          <p>{t("选一套题集（例如 7.2 TinyStories）或任意几道普通题 → 一键复制给 Web AI → 把返回的 JSON 贴回保存，以后随时导出即跑。")}</p>
+          <p>{t("选题集或单题 → 一键复制给 Web AI → 贴回 JSON 入库，随时导出本地运行。")}</p>
           {canEdit && (
             <button type="button" className="button button-primary" onClick={() => setAssemblerTarget(null)}>
               <Sparkles size={15} />{t("开始组装第一个项目")}
@@ -472,85 +722,128 @@ export function ProjectsLibrary() {
       )}
 
       {!isLoading && projects.length > 0 && (
-        <div className="projects-grid">
+        <div className="projects-list">
           {projects.map((project) => {
             const pct = project.module_count ? Math.round((project.solved_count / project.module_count) * 100) : 0;
+            const smokeCmd = localPython.trim() ? ".\\run smoke" : (project.commands?.smoke || "python run.py smoke");
+            const activePath = activeFileByProject[project.id] || "";
+            const activeFile = project.files.find((f) => f.path === activePath) || null;
             return (
-              <article className="project-card" key={project.id}>
-                <div className="project-card-top">
-                  <div className="project-card-title-group">
-                    <span className="project-card-icon"><FolderKanban size={18} /></span>
-                    <div>
-                      <h2>{project.title}</h2>
-                      <div className="project-card-meta">
-                        <code>{project.slug}/</code>
+              <article className="project-row" key={project.id}>
+                <div className="project-row-head">
+                  <div className="project-row-title-block">
+                    <span className="project-row-icon"><FolderKanban size={17} /></span>
+                    <div className="project-row-title-meta">
+                      <div className="project-row-title-line">
+                        <h2>{project.title}</h2>
+                        <code className="project-row-slug">{project.slug}/</code>
+                      </div>
+                      <div className="project-row-stats">
+                        <span>{t("{0} / {1} 模块已通过", project.solved_count, project.module_count)}</span>
                         <span>·</span>
-                        <span>{project.env_mode === "venv" ? ".venv" : t("复用本机环境")}</span>
+                        <span>{t("{0} 份实时草稿", project.draft_count)}</span>
+                        <span className="project-inline-bar" aria-hidden="true">
+                          <span className={`project-inline-bar-fill${pct === 100 && project.module_count > 0 ? " is-complete" : ""}`} style={{ width: `${pct}%` }} />
+                        </span>
                       </div>
                     </div>
                   </div>
-                  {canEdit && (
+                  <div className="project-row-actions">
                     <button
                       type="button"
-                      className="icon-button danger"
-                      aria-label={t("删除项目")}
-                      title={t("删除项目")}
-                      onClick={() => setDeletingProject(project)}
+                      className="button button-primary"
+                      disabled={busyId === project.id}
+                      onClick={() => void exportProject(project)}
                     >
-                      <Trash2 size={15} />
+                      <Download size={14} />{busyId === project.id ? t("正在打包…") : t("导出即跑 (.zip)")}
                     </button>
-                  )}
-                </div>
-
-                {project.description && <p className="project-card-desc">{project.description}</p>}
-
-                <div className="study-summary-progress">
-                  <div className="study-summary-stats">
-                    <span>{t("{0} / {1} 模块已通过", project.solved_count, project.module_count)}</span>
-                    <span>{t("{0} 份实时草稿", project.draft_count)}</span>
+                    {canEdit && (
+                      <>
+                        <button type="button" className="button" onClick={() => setAssemblerTarget(project)}>
+                          <RefreshCw size={14} />{t("Web AI 迭代")}
+                        </button>
+                        <button
+                          type="button"
+                          className="icon-button danger"
+                          aria-label={t("删除项目")}
+                          title={t("删除项目")}
+                          onClick={() => setDeletingProject(project)}
+                        >
+                          <Trash2 size={15} />
+                        </button>
+                      </>
+                    )}
                   </div>
-                  <div className="study-card-bar" aria-hidden="true">
-                    <div className={`study-card-bar-fill${project.solved_count === project.module_count && project.module_count > 0 ? " is-complete" : ""}`} style={{ width: `${pct}%` }} />
+                </div>
+
+                {project.description && <p className="project-row-desc">{project.description}</p>}
+
+                <div className="project-row-body">
+                  <div className="project-section">
+                    <span className="project-section-label">{t("包含模块 ({0})", project.modules.length)}</span>
+                    <ul className="project-module-list">
+                      {project.modules.map((m) => {
+                        const label = (locale === "en" && m.title_en) || m.title || m.role || m.module;
+                        const dotClass = m.status === "solved" ? "is-solved" : m.has_draft ? "is-draft" : "is-todo";
+                        return (
+                          <li key={m.task_id}>
+                            <Link href={`/problems/${encodeURIComponent(m.task_id)}`} className="project-module-link">
+                              <span className={`project-module-dot ${dotClass}`} aria-hidden="true" />
+                              <span className="project-module-name">{label}</span>
+                              {m.has_draft && <span className="project-module-draft">{t("草稿")}</span>}
+                            </Link>
+                          </li>
+                        );
+                      })}
+                    </ul>
                   </div>
-                </div>
 
-                <div className="project-card-chips">
-                  {project.files.map((f) => (
-                    <span key={f.path} className="study-code-pill is-draft">
-                      <FileCode2 size={11} />{f.path}
-                    </span>
-                  ))}
-                  {project.modules.slice(0, 4).map((m) => (
-                    <Link key={m.task_id} href={`/problems/${encodeURIComponent(m.task_id)}`} className={`study-code-pill ${m.status === "solved" ? "is-solved" : "is-neutral"}`}>
-                      {m.module}
-                    </Link>
-                  ))}
-                  {project.modules.length > 4 && <span className="study-code-pill is-neutral">+{project.modules.length - 4}</span>}
-                </div>
-
-                <div className="project-card-cmd">
-                  <Terminal size={13} aria-hidden="true" />
-                  <code>{project.commands?.smoke || "python run.py smoke"}</code>
-                </div>
-
-                <div className="project-card-actions">
-                  <button
-                    type="button"
-                    className="button button-primary"
-                    disabled={busyId === project.id}
-                    onClick={() => void exportProject(project)}
-                  >
-                    <Download size={15} />{busyId === project.id ? t("正在打包…") : t("导出即跑 (.zip)")}
-                  </button>
-                  {canEdit && (
-                    <button
-                      type="button"
-                      className="button"
-                      onClick={() => setAssemblerTarget(project)}
-                    >
-                      <RefreshCw size={14} />{t("Web AI 迭代")}
-                    </button>
-                  )}
+                  <div className="project-section">
+                    <span className="project-section-label">{t("生成脚本与运行命令")}</span>
+                    {project.files.length > 0 && (
+                      <div className="project-file-tabs" role="tablist" aria-label={t("预览生成脚本")}>
+                        {project.files.map((f) => {
+                          const isOpen = activePath === f.path;
+                          return (
+                            <button
+                              key={f.path}
+                              type="button"
+                              role="tab"
+                              aria-selected={isOpen}
+                              className={`project-file-tab ${isOpen ? "is-active" : ""}`}
+                              onClick={() => toggleFilePreview(project.id, f.path)}
+                            >
+                              <FileCode2 size={12} aria-hidden="true" />
+                              <span>{f.path}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+                    {activeFile && (
+                      <div className="project-code-viewer">
+                        <div className="project-code-viewer-head">
+                          <code>{activeFile.path}</code>
+                          <button type="button" className="icon-button" aria-label={t("关闭预览")} onClick={() => toggleFilePreview(project.id, activeFile.path)}>
+                            <X size={13} />
+                          </button>
+                        </div>
+                        <pre><code>{activeFile.content || t("(空文件)")}</code></pre>
+                      </div>
+                    )}
+                    <div className="project-cmd-bar">
+                      <Terminal size={13} aria-hidden="true" />
+                      <code>{smokeCmd}</code>
+                      <button
+                        type="button"
+                        className="text-button project-cmd-copy"
+                        onClick={() => void copyCommand(project.id, smokeCmd)}
+                      >
+                        {copiedCmdId === project.id ? <Check size={12} /> : <Copy size={12} />}
+                        {copiedCmdId === project.id ? t("已复制") : t("复制")}
+                      </button>
+                    </div>
+                  </div>
                 </div>
               </article>
             );

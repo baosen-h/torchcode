@@ -47,7 +47,10 @@
         "web/src/components/workspace-split.tsx",
         "web/src/components/project-export-modal.tsx",
         "web/src/components/projects-library.tsx",
-        "web/src/components/compact-category-filter.tsx"
+        "web/src/components/compact-category-filter.tsx",
+        "web/src/components/problem-library.tsx",
+        "web/src/components/random-problem.tsx",
+        "web/src/components/ui.tsx"
       ]
     },
     {
@@ -157,6 +160,20 @@
     }
   ],
   "changes": [
+    {
+      "id": "short-clear-ui-and-project-data-clip",
+      "date": "2026-12-06",
+      "title": {
+        "zh-CN": "简短清晰 UI 规范落地、/problems 与 /projects 减负重构、4 KB 数据切片与免激活 run.cmd",
+        "en": "Short & Clear UI Standard, /problems & /projects Declutter, 4 KB Data Clip & Zero-Activation run.cmd"
+      },
+      "summary": {
+        "zh-CN": "将「简短清晰 UI 硬规范（Short & Clear UI Gate）」正式写入 docs/ui-and-speed-standard.md 与 AGENTS.md 并立即落地全站减负：顶栏压至 6 项（分类管理收进账号菜单与侧栏齿轮），/problems 移除重复入口、表格从 8 列减至 5 列、随机探索条压为单行、0 题未分类自动隐藏、备份收进「AI 与导入」菜单；/projects 告别窄卡片与长蛇形文件名胶囊，升级为全宽 Linear 风格列表（可读模块名 + 状态圆点 + 可展开脚本代码预览 + 一键复制命令 + 浏览器记住本机 Python/数据路径）；Web AI 组装新增「无数据 / 模拟数据 / 真实数据 4 KB 切片」三模式（file.slice 仅本地读前 4 KB 绝不上传大文件）；导出包修复 check_env.py 误报本地 adapters/experiment 依赖、自动生成安全 requirements.txt（注释 torch 防止覆盖 CUDA）及 Windows 免激活 run.cmd。",
+        "en": "Codify the Short & Clear UI Gate in docs/ui-and-speed-standard.md and AGENTS.md and apply it across TorchCode: trim top nav to 6 items, declutter /problems from 8 to 5 table columns with single-line discovery bar and zero duplicate buttons; replace narrow /projects cards and snake_case pill soup with a wide Linear-style workbench (readable module list, expandable script viewer, copyable run command, localStorage Python/data path bar); add 3-mode Data Picker (none / synthetic / 4 KB local file.slice clip with zero large uploads) to Web AI assembly; fix check_env.py local-module false positives and generate safe requirements.txt plus zero-activation Windows run.cmd."
+      },
+      "problemKey": "torchcode-build.data-clip-and-clean-requirements",
+      "problemId": "custom_86f3b9aec047558987950246ae40681b"
+    },
     {
       "id": "study-plan-project-export-and-batch-editor",
       "date": "2026-12-06",

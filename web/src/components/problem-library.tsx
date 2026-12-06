@@ -6,13 +6,13 @@ import { ChangeEvent, useDeferredValue, useEffect, useMemo, useRef, useState } f
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ArrowDownToLine, ArrowUpFromLine, Check, ChevronDown, ChevronRight, Circle, Clock3, ExternalLink, FolderTree, Orbit, Plus, Search, Sparkles, Trash2, Type, X } from "lucide-react";
-import { api, type Category, clearTaskCache, COMPLETION_LABELS, deleteCustomProblem, errorMessage, type Library, problemTitle, STATUS_LABELS, Task, TaskDetails } from "@/lib/api";
+import { ArrowDownToLine, ArrowUpFromLine, Check, ChevronDown, ChevronRight, Circle, Clock3, ExternalLink, FolderTree, Plus, Search, Sparkles, Type, X } from "lucide-react";
+import { api, type Category, clearTaskCache, COMPLETION_LABELS, errorMessage, type Library, problemTitle, STATUS_LABELS, Task, TaskDetails } from "@/lib/api";
 import { categoryKind, categoryTagClass, countCategoryProblems, findCategories, groupCategoriesByLayer, matchingCategoryIds, sortCategoriesByLayer } from "@/lib/categories";
 import { CategorySearch } from "./category-search";
 import { useLibrary } from "./library-provider";
 import { ListPagination } from "./list-pagination";
-import { DifficultyBadge, ErrorNotice, Modal } from "./ui";
+import { DifficultyBadge, ErrorNotice } from "./ui";
 import type { ProblemImportReport } from "./problem-import";
 import type { BackupPayload, BackupRestoreResult } from "./backup-dialogs";
 import { DialogLoading, LoadingState } from "./loading-state";
@@ -67,9 +67,6 @@ export function ProblemLibrary({ initialLibrary = null }: { initialLibrary?: Lib
   const [isCategoryAgentOpen, setIsCategoryAgentOpen] = useState(false);
   const [isToolsOpen, setIsToolsOpen] = useState(false);
   const toolsMenuRef = useRef<HTMLDivElement>(null);
-  const [pendingDeletion, setPendingDeletion] = useState<Task | null>(null);
-  const [isDeleting, setIsDeleting] = useState(false);
-  const [deletionError, setDeletionError] = useState("");
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [busyId, setBusyId] = useState("");
@@ -208,22 +205,6 @@ export function ProblemLibrary({ initialLibrary = null }: { initialLibrary?: Lib
     if (result.added || replacedCount || result.study_plan?.added) void refresh().catch(() => undefined);
   }
 
-  async function confirmDeletion() {
-    if (!pendingDeletion || isDeleting) return;
-    setIsDeleting(true);
-    setDeletionError("");
-    try {
-      await deleteCustomProblem(pendingDeletion.id);
-      setPendingDeletion(null);
-      setMessage(t("已删除题目“{0}”。", pendingDeletion.title));
-      await refresh().catch(() => undefined);
-    } catch (error) {
-      setDeletionError(errorMessage(error));
-    } finally {
-      setIsDeleting(false);
-    }
-  }
-
   const categoryById = useMemo(() => new Map(categories.map((category) => [category.id, category])), [categories]);
   const activeCategoryIds = useMemo(
     () => (categoryId && categoryId !== "uncategorized" ? matchingCategoryIds(categories, categoryId) : null),
@@ -287,13 +268,11 @@ export function ProblemLibrary({ initialLibrary = null }: { initialLibrary?: Lib
       return next;
     });
   }
-  const dateFormatter = useMemo(() => new Intl.DateTimeFormat(locale, { year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" }), [locale]);
 
   return <main className="library-scroll" ref={scrollContainer}>
     <div className="library-content">
       <div className="page-heading"><h1>{t("题库")}</h1>
         <div className="library-heading-actions">
-          <Link className="button" href="/universe"><Orbit size={16} />{locale === "zh-CN" ? "题目宇宙" : "Problem Universe"}</Link>
           {!isGuest && <div className="library-tools-menu" ref={toolsMenuRef}>
             <button type="button" className="button" aria-haspopup="menu" aria-expanded={isToolsOpen} onClick={() => setIsToolsOpen((open) => !open)}>
               <Sparkles size={16} />{locale === "zh-CN" ? "AI 与导入" : "AI & Import"}
@@ -315,9 +294,16 @@ export function ProblemLibrary({ initialLibrary = null }: { initialLibrary?: Lib
               <button type="button" role="menuitem" onClick={() => { setIsToolsOpen(false); setIsImporting(true); }}>
                 <ArrowUpFromLine size={15} /><span>{t("批量导入题目")}</span>
               </button>
+              <button type="button" role="menuitem" disabled={!tasks.length} onClick={() => { setIsToolsOpen(false); setIsExportOpen(true); }}>
+                <ArrowDownToLine size={15} /><span>{t("导出备份")}</span>
+              </button>
+              <button type="button" role="menuitem" onClick={() => { setIsToolsOpen(false); fileInput.current?.click(); }}>
+                <ArrowUpFromLine size={15} /><span>{t("导入备份")}</span>
+              </button>
             </div>}
           </div>}
           {!isGuest && <button className="button button-primary" disabled={isLoading || !!libraryError} onClick={() => setIsCreating(true)}><Plus size={18} />{t("新增问题")}</button>}
+          {!isGuest && <input ref={fileInput} type="file" accept="application/json,.json" className="visually-hidden" aria-label={t("选择备份文件")} onChange={(event) => void selectBackup(event)} />}
         </div></div>
       <ErrorNotice message={error || libraryError} onRetry={() => void refresh().catch(() => undefined)} />
       {!isLoading && !libraryError && tasks.length > 0 && <RandomProblem tasks={tasks} categories={categories} isHidden={hasFilters} />}
@@ -332,7 +318,9 @@ export function ProblemLibrary({ initialLibrary = null }: { initialLibrary?: Lib
           <CategorySearch query={categoryQuery} onChange={setCategoryQuery} />
           <div className="category-shortcuts">
             <button className={`category-link ${!categoryId ? "active" : ""}`} aria-pressed={!categoryId} onClick={() => filter("category", "")}><span>{t("全部问题")}</span><span>{tasks.length}</span></button>
-            <button className={`category-link ${categoryId === "uncategorized" ? "active" : ""}`} aria-pressed={categoryId === "uncategorized"} onClick={() => filter("category", "uncategorized")}><span>{t("未分类")}</span><span>{uncategorizedCount}</span></button>
+            {(uncategorizedCount > 0 || categoryId === "uncategorized") && (
+              <button className={`category-link ${categoryId === "uncategorized" ? "active" : ""}`} aria-pressed={categoryId === "uncategorized"} onClick={() => filter("category", "uncategorized")}><span>{t("未分类")}</span><span>{uncategorizedCount}</span></button>
+            )}
           </div>
           <div className="sidebar-category-list">
             {categoryQuery.trim() ? <>
@@ -451,12 +439,17 @@ export function ProblemLibrary({ initialLibrary = null }: { initialLibrary?: Lib
               </button>
             ))}
           </div>}
-          {isLoading ? <LoadingState /> : <div className="table-scroll"><table className="problem-table" role="table"><thead role="rowgroup"><tr role="row"><th className="number-column">#</th><th className="status-column">{t("状态")}</th><th>{t("题目")}</th><th>{t("分类")}</th><th>{t("难度")}</th><th>{t("最近打开")}</th><th>{t("来源")}</th><th>{t("题目操作")}</th></tr></thead><tbody role="rowgroup">
+          {isLoading ? <LoadingState /> : <div className="table-scroll"><table className="problem-table" role="table"><thead role="rowgroup"><tr role="row"><th className="number-column">#</th><th className="status-column">{t("状态")}</th><th>{t("题目")}</th><th>{t("分类")}</th><th>{t("难度")}</th></tr></thead><tbody role="rowgroup">
             {pageTasks.map((task) => <tr role="row" key={task.id}>
               <td className="number-column">{Number.isInteger(task.problem_number) ? String(task.problem_number).padStart(2, "0") : "—"}</td>
               <td className="status-column">{task.source === "custom" ? <button className={`status-button status-${task.progress.status}`} aria-label={t("{0}：{1}", task.progress.status === "solved" ? t("撤销完成") : t("标记已解决"), task.title)} disabled={!!busyId} onClick={() => void toggleSolved(task)}>{task.progress.status === "solved" ? <Check size={19} /> : task.progress.status === "attempted" ? <Clock3 size={17} /> : <Circle size={17} />}</button> : <span className={`status-button status-${task.progress.status}`} title={t(STATUS_LABELS[task.progress.status])} aria-label={t(STATUS_LABELS[task.progress.status])}>{task.progress.status === "solved" ? <Check size={19} /> : task.progress.status === "attempted" ? <Clock3 size={17} /> : <Circle size={17} />}</span>}</td>
-              <td className="problem-title-cell"><Link href={`/problems/${task.id}?returnTo=${encodeURIComponent(returnPath)}`} onClick={rememberPosition} className={`problem-title ${task.progress.status === "solved" ? "solved" : ""}`}>{problemTitle(task, locale)}</Link>
-                {task.progress.completion_source && <div className="completion-note">{t(COMPLETION_LABELS[task.progress.completion_source])}</div>}</td>
+              <td className="problem-title-cell">
+                <span className="problem-title-inline">
+                  <Link href={`/problems/${task.id}?returnTo=${encodeURIComponent(returnPath)}`} onClick={rememberPosition} className={`problem-title ${task.progress.status === "solved" ? "solved" : ""}`}>{problemTitle(task, locale)}</Link>
+                  {task.source_url && <a className="problem-inline-source" href={task.source_url} title={sourceHost(task.source_url)} target="_blank" rel="noopener noreferrer" aria-label={t("打开来源链接")}><ExternalLink size={12} /></a>}
+                </span>
+                {task.progress.completion_source && <div className="completion-note">{t(COMPLETION_LABELS[task.progress.completion_source])}</div>}
+              </td>
               <td><div className="table-categories">{(() => {
                 const matched = sortCategoriesByLayer(
                   task.category_ids
@@ -471,12 +464,7 @@ export function ProblemLibrary({ initialLibrary = null }: { initialLibrary?: Lib
                   {extra.length > 0 && <span className="tag tag-overflow" title={extra.map((category) => categoryLabel(category)).join(" · ")}>+{extra.length}</span>}
                 </>;
               })()}</div></td>
-              <td><DifficultyBadge difficulty={task.difficulty} /></td><td className="last-opened-column">{task.progress.last_opened_at ? <time dateTime={task.progress.last_opened_at}>{dateFormatter.format(new Date(task.progress.last_opened_at))}</time> : <span className="muted">{t("尚未打开")}</span>}</td><td>{task.source_url ? <a className="source-link source-url" href={task.source_url} title={task.source_url} target="_blank" rel="noopener noreferrer" aria-label={t("打开来源链接")}><span>{sourceHost(task.source_url)}</span><ExternalLink size={12} /></a> : null}</td>
-              <td>{task.source === "custom" && <button className="text-button danger" type="button"
-                aria-label={t("删除题目 {0}", task.title)}
-                onClick={() => { setDeletionError(""); setPendingDeletion(task); }}>
-                <Trash2 size={14} aria-hidden="true" />{t("删除")}
-              </button>}</td>
+              <td><DifficultyBadge difficulty={task.difficulty} /></td>
             </tr>)}
           </tbody></table>{!filteredTasks.length && <div className="empty-state"><Search size={30} /><h3>{tasks.length ? t("没有找到匹配的问题") : t("从第一个问题开始")}</h3><p>{tasks.length ? t("试试其他关键词，或清除筛选条件。") : t("点击右上角新增问题，记录你的学习与实践。")}</p>{hasFilters && <button className="button" onClick={() => window.history.replaceState(null, "", "/problems")}>{t("清除筛选")}</button>}</div>}</div>}
           {!isLoading && <ListPagination
@@ -486,7 +474,7 @@ export function ProblemLibrary({ initialLibrary = null }: { initialLibrary?: Lib
             pageCount={pageCount}
             onChange={turnPage}
           />}
-          <div className="library-footer"><span className="muted">{t(isGuest ? "测试用户只能浏览内置练习，数据不会保存。" : "完成的问题会划线显示，仍可点击查看解法。")}</span>{!isGuest && <div><button className="text-button" disabled={!tasks.length} onClick={() => setIsExportOpen(true)}><ArrowDownToLine size={15} />{t("导出备份")}</button><button className="text-button" onClick={() => fileInput.current?.click()}><ArrowUpFromLine size={15} />{t("导入备份")}</button><input ref={fileInput} type="file" accept="application/json,.json" className="visually-hidden" aria-label={t("选择备份文件")} onChange={(event) => void selectBackup(event)} /></div>}</div>
+          {isGuest && <div className="library-footer"><span className="muted">{t("测试用户只能浏览内置练习，数据不会保存。")}</span></div>}
         </section>
       </div>
     </div>
@@ -507,14 +495,6 @@ export function ProblemLibrary({ initialLibrary = null }: { initialLibrary?: Lib
       setIsAgentOpen(false);
       finishProblemImport(report);
     }} />}
-    {pendingDeletion && <Modal title={t("删除这个问题？")} onClose={() => setPendingDeletion(null)} isBusy={isDeleting}>
-      <p className="muted">{t("“{0}”及其个人解法、代码草稿和完成记录将被删除。建议先在题库页导出备份。", pendingDeletion.title)}</p>
-      <ErrorNotice message={deletionError} />
-      <div className="modal-actions">
-        <button className="button" type="button" autoFocus disabled={isDeleting} onClick={() => setPendingDeletion(null)}>{t("取消")}</button>
-        <button className="button button-danger" type="button" disabled={isDeleting} onClick={() => void confirmDeletion()}>{t(isDeleting ? "处理中…" : "确认删除")}</button>
-      </div>
-    </Modal>}
     {isExportOpen && <BackupExportModal
       tasks={tasks}
       categories={categories}

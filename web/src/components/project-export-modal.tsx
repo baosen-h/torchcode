@@ -6,6 +6,7 @@ import { apiResponse, errorMessage, problemTitle, type Category, type StudyPlan,
 import { matchingCategoryIds } from "@/lib/categories";
 import { useLanguage } from "@/lib/i18n";
 import { CompactCategoryFilter } from "./compact-category-filter";
+import { LOCAL_PYTHON_KEY } from "./projects-library";
 import { DifficultyBadge, ErrorNotice, Modal } from "./ui";
 
 type CodeSourceMode = "draft_or_solution" | "solution" | "draft_only";
@@ -92,6 +93,8 @@ export function ProjectExportModal({
     setIsExporting(true);
     setError("");
     try {
+      let localPython = "";
+      try { localPython = window.localStorage.getItem(LOCAL_PYTHON_KEY) || ""; } catch { /* optional */ }
       const response = await apiResponse("/library/export-project", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -102,6 +105,7 @@ export function ProjectExportModal({
           goal: goal.trim(),
           code_source: codeSource,
           env_mode: envMode,
+          local_python: localPython,
         }),
       });
       const blob = await response.blob();

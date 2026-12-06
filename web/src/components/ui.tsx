@@ -55,7 +55,6 @@ export function SiteHeader() {
         <Link href="/study-plans" className={pathname.startsWith("/study-plans") ? "active" : ""}><Layers size={16} />{t("题集")}</Link>
         <Link href="/projects" prefetch className={pathname.startsWith("/projects") ? "active" : ""}><FolderKanban size={16} />{t("项目库")}</Link>
         <Link href="/daily" className={pathname.startsWith("/daily") ? "active" : ""}><Newspaper size={16} />{t("每日见闻")}</Link>
-        <Link href="/categories" prefetch className={pathname === "/categories" ? "active" : ""}><FolderTree size={16} />{t("分类管理")}</Link>
         <Link href="/documents" prefetch className={pathname === "/documents" ? "active" : ""}><Files size={16} />{t("文档")}</Link>
       </nav>
       <div className="site-account-controls">
@@ -70,6 +69,7 @@ export function SiteHeader() {
           <div className="account-menu-panel">
             <div className="account-menu-identity"><AccountAvatar revision={account.avatar_revision} size={38} /><strong>{account.email}</strong></div>
             <Link href="/me" prefetch onClick={closeAccountMenu}><UserRound size={16} />{t("我的")}</Link>
+            <Link href="/categories" prefetch onClick={closeAccountMenu}><FolderTree size={16} />{t("分类管理")}</Link>
             {account.role !== "member" && <Link href="/environments" onClick={closeAccountMenu}><Settings2 size={16} />{t("运行环境")}</Link>}
             <button type="button" disabled={isSigningOut} onClick={() => void signOut()}><LogOut size={16} />{t("退出登录")}</button>
           </div>

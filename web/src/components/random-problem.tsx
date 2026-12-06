@@ -46,19 +46,17 @@ export function RandomProblem({ tasks, categories = [], isHidden }: { tasks: Tas
 
   return <section className="random-problem" aria-label={zh ? "发现一个新主题" : "Discover something new"}>
     <div className="random-problem-pick">
-      <div className="random-problem-meta">
-        <span><Compass size={15} aria-hidden="true" />{zh ? "发现新内容" : "Discover something new"}</span>
-        {isFresh && <em className="discovery-fresh-tag">{zh ? "未探索" : "Fresh"}</em>}
-        {firstCategory && <em className="discovery-topic-tag">{categoryLabel(firstCategory)}</em>}
-      </div>
+      <span className="random-problem-label"><Compass size={14} aria-hidden="true" />{zh ? "随机推荐" : "Pick"}</span>
       <h2 aria-live="polite">{problemTitle(task, locale)}</h2>
+      {firstCategory && <em className="discovery-topic-tag">{categoryLabel(firstCategory)}</em>}
+      {isFresh && <em className="discovery-fresh-tag">{zh ? "未探索" : "Fresh"}</em>}
     </div>
     <div className="random-problem-actions">
-      <button type="button" className="button" disabled={tasks.length < 2} onClick={draw}>
-        <Shuffle size={15} aria-hidden="true" />{zh ? "换一个" : "Another spark"}
+      <button type="button" className="text-button" disabled={tasks.length < 2} onClick={draw}>
+        <Shuffle size={14} aria-hidden="true" />{zh ? "换一个" : "Next"}
       </button>
-      <Link className="button button-primary" href={"/problems/" + encodeURIComponent(task.id)}>
-        {zh ? "进去看看" : "Explore"}<ArrowRight size={16} />
+      <Link className="button button-small" href={"/problems/" + encodeURIComponent(task.id)}>
+        {zh ? "去做" : "Open"}<ArrowRight size={14} />
       </Link>
     </div>
   </section>;

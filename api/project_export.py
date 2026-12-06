@@ -22,11 +22,26 @@ SAFE_REL_PATH_RE = re.compile(r"^[a-zA-Z0-9._/-]{1,140}$")
 FENCED_PYTHON_RE = re.compile(r"```python\s*\n(.*?)```", re.DOTALL | re.IGNORECASE)
 FENCED_JSON_RE = re.compile(r"```(?:json)?\s*\n(.*?)```", re.DOTALL | re.IGNORECASE)
 STDLIB_HINT = {
-    "abc", "argparse", "collections", "contextlib", "copy", "dataclasses", "datetime",
-    "functools", "hashlib", "heapq", "inspect", "io", "itertools", "json", "math",
-    "os", "pathlib", "random", "re", "shutil", "sqlite3", "statistics", "string",
-    "subprocess", "sys", "tempfile", "time", "typing", "unittest", "urllib", "uuid", "zipfile",
+    "abc", "argparse", "ast", "collections", "contextlib", "copy", "csv", "dataclasses", "datetime",
+    "functools", "glob", "gzip", "hashlib", "heapq", "inspect", "io", "itertools", "json", "logging",
+    "math", "os", "pathlib", "pickle", "platform", "random", "re", "shutil", "sqlite3", "statistics",
+    "string", "struct", "subprocess", "sys", "tempfile", "time", "typing", "unittest", "urllib", "uuid", "zipfile",
 }
+PIP_PACKAGE_ALIASES = {
+    "PIL": "pillow",
+    "yaml": "pyyaml",
+    "sklearn": "scikit-learn",
+    "cv2": "opencv-python",
+    "bs4": "beautifulsoup4",
+    "dotenv": "python-dotenv",
+}
+
+
+class DataClipInput(BaseModel):
+    filename: str = Field(default="", max_length=200)
+    total_bytes: int = Field(default=0, ge=0)
+    preview_text: str = Field(default="", max_length=4200)
+    local_path: str = Field(default="", max_length=400)
 
 
 class ProjectExportRequest(BaseModel):
@@ -36,6 +51,9 @@ class ProjectExportRequest(BaseModel):
     goal: str = Field(default="", max_length=1000)
     code_source: Literal["draft_or_solution", "solution", "draft_only"] = "draft_or_solution"
     env_mode: Literal["reuse", "venv"] = "reuse"
+    data_mode: Literal["none", "synthetic", "real"] = "synthetic"
+    data_clip: DataClipInput | None = None
+    local_python: str = Field(default="", max_length=400)
 
 
 class ProjectPlanModule(BaseModel):
@@ -72,6 +90,8 @@ class ProjectPlanRawRequest(BaseModel):
 class SavedProjectExportRequest(BaseModel):
     code_source: Literal["draft_or_solution", "solution", "draft_only"] | None = None
     env_mode: Literal["reuse", "venv"] | None = None
+    local_python: str = Field(default="", max_length=400)
+    data_path: str = Field(default="", max_length=400)
 
 
 def slugify_name(text: str, fallback: str = "torchcode-project") -> str:
@@ -183,21 +203,58 @@ def _render_module_file(task: dict[str, Any], code: str, source_label: str) -> s
     return "\n".join(header) + "\n\n" + code.rstrip() + "\n"
 
 
+def _render_requirements_txt(third_party: list[str]) -> str:
+    lines = [
+        "# Auto-generated external dependencies for TorchCode exported project.",
+        "# Install lightweight packages without overwriting an existing GPU PyTorch:",
+        "#   pip install -r requirements.txt",
+        "",
+    ]
+    has_torch = "torch" in third_party
+    if has_torch:
+        lines.append("# torch is intentionally commented out so pip won't replace your CUDA/CPU build.")
+        lines.append("# Install manually if missing: https://pytorch.org/get-started/locally/")
+        lines.append("# torch")
+    others = sorted({PIP_PACKAGE_ALIASES.get(pkg, pkg) for pkg in third_party if pkg != "torch"})
+    lines.extend(others)
+    if not others and not has_torch:
+        lines.append("# No third-party packages required (Python standard library only).")
+    return "\n".join(lines) + "\n"
+
+
+def _render_run_cmd(local_python: str = "") -> str:
+    cleaned = (local_python or "").strip().strip('"').replace("\r", "").replace("\n", "")
+    py_expr = f'"{cleaned}"' if cleaned else "python"
+    return (
+        "@echo off\r\n"
+        "setlocal\r\n"
+        f'{py_expr} "%~dp0run.py" %*\r\n'
+        "exit /b %ERRORLEVEL%\r\n"
+    )
+
+
 def _render_check_env_py(third_party: list[str]) -> str:
     pkgs_literal = json.dumps(third_party, ensure_ascii=False)
+    alias_literal = json.dumps(PIP_PACKAGE_ALIASES, ensure_ascii=False)
     return f'''"""Zero-dependency pre-flight environment checker for TorchCode exported projects."""
 
 from __future__ import annotations
 
 import importlib
+import os
+from pathlib import Path
 import platform
 import sys
 
+ROOT = Path(__file__).resolve().parent
 REQUIRED_HINT = {pkgs_literal}
+PIP_ALIASES = {alias_literal}
 
 
 def main() -> int:
+    env_label = os.environ.get("VIRTUAL_ENV") or os.environ.get("CONDA_DEFAULT_ENV") or "system/default"
     print(f"Python : {{sys.version.split()[0]}} ({{sys.executable}})")
+    print(f"Env    : {{env_label}}")
     print(f"OS     : {{platform.platform()}}")
     missing = []
     for pkg in REQUIRED_HINT:
@@ -218,12 +275,16 @@ def main() -> int:
     except Exception:
         print("Device : cpu (PyTorch not detected in this interpreter)")
 
+    data_dir = ROOT / "data"
+    data_files = [p.name for p in sorted(data_dir.iterdir()) if p.is_file() and not p.name.startswith(".")] if data_dir.is_dir() else []
+    print(f"Data   : {{', '.join(data_files) if data_files else '(none in data/ — pass --data <path> or use smoke mode)'}}")
+
     if missing:
-        non_torch = [p for p in missing if p != "torch"]
+        non_torch = [PIP_ALIASES.get(p, p) for p in missing if p != "torch"]
         if "torch" in missing:
-            print("\\nTip: Activate your existing PyTorch Conda/venv environment instead of reinstalling torch.")
+            print("\\nTip: Run via your existing PyTorch interpreter (or `.\\\\run check`) instead of reinstalling torch.")
         if non_torch:
-            print("Install lightweight missing packages: pip install " + " ".join(non_torch))
+            print("Install missing packages: pip install " + " ".join(non_torch))
         return 1
     print("\\nEnvironment looks ready!")
     return 0
@@ -234,8 +295,9 @@ if __name__ == "__main__":
 '''
 
 
-def _render_run_py(project_name: str, module_names: list[str]) -> str:
+def _render_run_py(project_name: str, module_names: list[str], default_data_path: str = "") -> str:
     mods_literal = json.dumps(module_names, ensure_ascii=False)
+    data_literal = json.dumps((default_data_path or "").strip(), ensure_ascii=False)
     return f'''"""Cross-platform single-command launcher for {project_name} (PowerShell & POSIX safe)."""
 
 from __future__ import annotations
@@ -251,6 +313,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 MODULES = {mods_literal}
+DEFAULT_DATA = {data_literal}
 
 
 def cmd_check() -> int:
@@ -269,14 +332,17 @@ def cmd_test() -> int:
     return 1 if failed else 0
 
 
-def cmd_experiment(preset: str, device: str) -> int:
+def cmd_experiment(preset: str, device: str, data_path: str) -> int:
     entry = ROOT / "experiment.py"
     if not entry.is_file():
         print("No experiment.py assembled yet.")
-        print("Next step: hand this folder + COMPOSE_PROMPT.md to your coding AI to generate experiment.py,")
-        print("then re-run `python run.py smoke` (CPU <= 30s) or `python run.py full` (GPU/full scale).")
+        print("Next step: hand this folder + COMPOSE_PROMPT.md to your AI to generate experiment.py.")
         return 0
-    return subprocess.call([sys.executable, str(entry), "--preset", preset, "--device", device])
+    cmd = [sys.executable, str(entry), "--preset", preset, "--device", device]
+    resolved_data = (data_path or DEFAULT_DATA).strip()
+    if resolved_data:
+        cmd.extend(["--data", resolved_data])
+    return subprocess.call(cmd)
 
 
 def main() -> int:
@@ -285,13 +351,15 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="{project_name} runner")
     parser.add_argument("command", choices=["check", "test", "smoke", "full"], help="Stage to run")
     parser.add_argument("--device", default="auto", choices=["auto", "cpu", "cuda", "mps"])
+    parser.add_argument("--data", default="", help="Optional local dataset file or directory path")
     args = parser.parse_args()
     (ROOT / "outputs").mkdir(exist_ok=True)
+    (ROOT / "data").mkdir(exist_ok=True)
     if args.command == "check":
         return cmd_check()
     if args.command == "test":
         return cmd_test()
-    return cmd_experiment(args.command, args.device)
+    return cmd_experiment(args.command, args.device, args.data)
 
 
 if __name__ == "__main__":
@@ -469,10 +537,13 @@ def build_project_zip(
         for rel_path, content in module_files:
             add_text(rel_path, content)
         add_text("check_env.py", _render_check_env_py(sorted(all_third_party)))
-        add_text("run.py", _render_run_py(project_name, [row["module"] for row in module_rows]))
+        add_text("requirements.txt", _render_requirements_txt(sorted(all_third_party)))
+        add_text("run.py", _render_run_py(project_name, [row["module"] for row in module_rows], request.data_clip.local_path if request.data_clip else ""))
+        add_text("run.cmd", _render_run_cmd(request.local_python))
         add_text("manifest.json", json.dumps(manifest, ensure_ascii=False, indent=2) + "\n")
         add_text("COMPOSE_PROMPT.md", _render_compose_prompt(project_name, goal, request.env_mode, module_rows))
         add_text("README.md", _render_readme(project_name, slug, goal, request.env_mode, len(module_rows)))
+        add_text("data/.gitkeep", "")
         add_text("outputs/.gitkeep", "")
 
     return f"{slug}.zip", buffer.getvalue()
@@ -601,6 +672,33 @@ def build_web_ai_prompt_bundle(
         indent=2,
     )
 
+    data_section: list[str] = []
+    if request.data_mode == "none":
+        data_section = [
+            "## 数据策略：无外部数据集 (`none`)",
+            "- 仅验证算法/模型前向与反向数值逻辑，不要求加载外部数据集文件。",
+            "",
+        ]
+    elif request.data_mode == "real" and request.data_clip and request.data_clip.preview_text.strip():
+        clip = request.data_clip
+        size_kb = round(clip.total_bytes / 1024.0, 1) if clip.total_bytes else 0
+        data_section = [
+            "## 数据策略：真实本地数据集（以下为浏览器截取的前 <=4 KB 真实样本切片）",
+            f"- 文件名：`{clip.filename or 'local_dataset'}`（原始大小约 `{size_kb} KB`）",
+            *([f"- 本地默认路径提示：`{clip.local_path}`"] if clip.local_path.strip() else []),
+            "- `experiment.py` 必须接受可选 `--data <path>` 参数（无 `--data` 时尝试读取 `data/`，再回退迷你合成数据保证 `smoke` 30 秒必通）；请严格按下方真实样本的格式/分隔符/编码编写加载器：",
+            "```text",
+            clip.preview_text[:4096].rstrip(),
+            "```",
+            "",
+        ]
+    else:
+        data_section = [
+            "## 数据策略：模拟/合成数据 (`synthetic`)",
+            "- 在 `experiment.py` 中内置可复现的合成数据生成（支持可选 `--data <path>` 覆盖为本地真实文件），确保 `smoke` 30 秒内零外网依赖直接跑通。",
+            "",
+        ]
+
     bundle_md = "\n".join(
         [
             f"# TorchCode Web AI 项目组装任务：{project_name}",
@@ -611,13 +709,14 @@ def build_web_ai_prompt_bundle(
             "",
             "## 硬性要求",
             "1. **绝不重写 `modules/` 中的核心算法**：在 `experiment.py`（及可选 `adapters.py`）中直接 `from modules.<module> import ...` 导入下方模块；若签名略有差异，只写薄适配层。",
-            "2. **`experiment.py` 必须支持 `argparse` 参数 `--preset {smoke,full}` 与 `--device {auto,cpu,cuda,mps}`**：",
-            "   - `--preset smoke`：纯 CPU **30 秒内**跑通完整流水线（迷你维度 + 合成/迷你语料），验证全部模块串联无误；",
-            "   - `--preset full`：`auto` 自动选 `cuda`/`mps`/`cpu`，跑完整实验规模。",
+            "2. **`experiment.py` 必须支持 `argparse` 参数 `--preset {smoke,full}`、`--device {auto,cpu,cuda,mps}` 与可选 `--data <path>`**：",
+            "   - `--preset smoke`：纯 CPU **30 秒内**跑通完整流水线（迷你维度 + 迷你/合成数据），验证全部模块串联无误；",
+            "   - `--preset full`：`auto` 自动选 `cuda`/`mps`/`cpu`，优先读 `--data` 跑完整实验规模。",
             f"3. **本地环境**：{env_note} 所有输出写入 `outputs/`（`outputs/metrics.json`、`outputs/samples.txt`、`outputs/checkpoints/`）。",
             "4. **保留原始 `task_id` 与 `module` 名称**，不要编造不存在的 `task_id`，也不要写入 `run.py` / `check_env.py` / `manifest.json` / `modules/*`（这些由 TorchCode 导出时实时自动生成并挂载用户最新草稿）。",
             "5. 所有 `.py` 文件内容必须通过 Python 3.10+ 语法检查（无未闭合引号/转义错误）。",
             "",
+            *data_section,
             "## 输出 JSON 模板",
             "```json",
             schema_example,
@@ -759,12 +858,22 @@ def build_saved_project_zip(
     task_reader: Callable[[str], dict[str, Any]],
     code_source: str | None = None,
     env_mode: str | None = None,
+    local_python: str = "",
+    data_path: str = "",
 ) -> tuple[str, bytes]:
     resolved_code_source = code_source or project.get("code_source") or "draft_or_solution"
     resolved_env_mode = env_mode or project.get("env_mode") or "reuse"
     project_name = str(project.get("title") or "TorchCode Project")
     slug = slugify_name(str(project.get("slug") or project_name))
     goal = str(project.get("description") or "")
+
+    custom_files: list[dict[str, str]] = project.get("files", [])
+    local_top_names = {"modules", "run", "check_env"}
+    for file_item in custom_files:
+        clean_p = str(file_item.get("path") or "").strip().replace("\\", "/").lstrip("/")
+        if clean_p:
+            first_part = clean_p.split("/", 1)[0]
+            local_top_names.add(first_part.removesuffix(".py"))
 
     module_rows: list[dict[str, Any]] = []
     module_files: list[tuple[str, str]] = []
@@ -776,7 +885,7 @@ def build_saved_project_zip(
         mod_name = _clean_module_stem(str(entry.get("module") or ""), module_slug(task, idx))
         rel_path = f"modules/{mod_name}.py"
         imports = detect_top_level_imports(code)
-        third_party = [pkg for pkg in imports if pkg not in STDLIB_HINT and not pkg.startswith("_")]
+        third_party = [pkg for pkg in imports if pkg not in STDLIB_HINT and pkg not in local_top_names and not pkg.startswith("_")]
         all_third_party.update(third_party)
         module_files.append((rel_path, _render_module_file(task, code, source_label)))
         module_rows.append(
@@ -792,12 +901,12 @@ def build_saved_project_zip(
             }
         )
 
-    custom_files: list[dict[str, str]] = project.get("files", [])
     for file_item in custom_files:
         if str(file_item.get("path", "")).endswith(".py"):
             imports = detect_top_level_imports(str(file_item.get("content") or ""))
             all_third_party.update(
-                pkg for pkg in imports if pkg not in STDLIB_HINT and pkg != "modules" and not pkg.startswith("_")
+                pkg for pkg in imports
+                if pkg not in STDLIB_HINT and pkg not in local_top_names and not pkg.startswith("_")
             )
 
     manifest = {
@@ -826,9 +935,12 @@ def build_saved_project_zip(
         for file_item in custom_files:
             add_text(_validate_project_file_path(file_item["path"]), str(file_item.get("content") or ""))
         add_text("check_env.py", _render_check_env_py(sorted(all_third_party)))
-        add_text("run.py", _render_run_py(project_name, [row["module"] for row in module_rows]))
+        add_text("requirements.txt", _render_requirements_txt(sorted(all_third_party)))
+        add_text("run.py", _render_run_py(project_name, [row["module"] for row in module_rows], data_path))
+        add_text("run.cmd", _render_run_cmd(local_python))
         add_text("manifest.json", json.dumps(manifest, ensure_ascii=False, indent=2) + "\n")
         add_text("README.md", _render_readme(project_name, slug, goal, resolved_env_mode, len(module_rows)))
+        add_text("data/.gitkeep", "")
         add_text("outputs/.gitkeep", "")
 
     return f"{slug}.zip", buffer.getvalue()

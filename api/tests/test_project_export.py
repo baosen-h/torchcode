@@ -79,16 +79,28 @@ class ProjectExportTests(unittest.TestCase):
             db_path = Path(directory) / "library.db"
             app = create_app(db_path)
             with TestClient(app) as client:
-                # 1. Generate Web AI prompt bundle for arbitrary normal tasks.
+                # 1. Generate Web AI prompt bundle with a 4KB real data clip.
                 bundle_resp = client.post(
                     "/api/projects/prompt-bundle",
-                    json={"project_name": "Mini Activations Lab", "task_ids": ["relu", "softmax"], "goal": "Benchmark ReLU+Softmax"},
+                    json={
+                        "project_name": "Mini Activations Lab",
+                        "task_ids": ["relu", "softmax"],
+                        "goal": "Benchmark ReLU+Softmax",
+                        "data_mode": "real",
+                        "data_clip": {
+                            "filename": "TinyStories-train.txt",
+                            "total_bytes": 524288000,
+                            "preview_text": "Once upon a time there was a little cat.<|endoftext|>",
+                            "local_path": r"F:\data\TinyStories-train.txt",
+                        },
+                    },
                 )
                 self.assertEqual(bundle_resp.status_code, 200, bundle_resp.text)
                 bundle = bundle_resp.json()
                 self.assertEqual(bundle["module_count"], 2)
                 self.assertIn("torchcode-project-plan/v1", bundle["bundle_markdown"])
                 self.assertIn("from modules.m01_", bundle["bundle_markdown"])
+                self.assertIn("Once upon a time", bundle["bundle_markdown"])
 
                 # 2. Invalid syntax in Web AI JSON must be rejected with 422.
                 bad_plan = {
@@ -118,7 +130,8 @@ class ProjectExportTests(unittest.TestCase):
                         {"task_id": "softmax", "module": "m02_softmax", "role": "Softmax"},
                     ],
                     "files": [
-                        {"path": "experiment.py", "content": "import argparse\nfrom modules.m01_relu import *\nprint('ok')\n"},
+                        {"path": "adapters.py", "content": "def wrap(x):\n    return x\n"},
+                        {"path": "experiment.py", "content": "import argparse\nimport adapters\nfrom modules.m01_relu import *\nprint('ok')\n"},
                     ],
                     "commands": {"smoke": "python run.py smoke"},
                 }
@@ -138,14 +151,23 @@ class ProjectExportTests(unittest.TestCase):
                 self.assertEqual(len(listed), 1)
                 self.assertEqual(listed[0]["draft_count"], 1)
 
-                # Export saved project -> MUST contain BOTH experiment.py AND the newly updated relu draft!
-                zip_resp = client.post(f"/api/projects/{project_id}/export", json={})
+                # Export saved project with local_python -> MUST exclude local 'adapters' from check_env/requirements, and emit run.cmd!
+                zip_resp = client.post(
+                    f"/api/projects/{project_id}/export",
+                    json={"local_python": r"F:\venv\Scripts\python.exe", "data_path": r"F:\data\TinyStories.txt"},
+                )
                 self.assertEqual(zip_resp.status_code, 200, zip_resp.text)
                 with zipfile.ZipFile(io.BytesIO(zip_resp.content), "r") as zf:
                     names = set(zf.namelist())
                     self.assertIn("mini-activations-lab/experiment.py", names)
+                    self.assertIn("mini-activations-lab/requirements.txt", names)
+                    self.assertIn("mini-activations-lab/run.cmd", names)
                     self.assertIn("mini-activations-lab/modules/m01_relu.py", names)
                     self.assertIn("custom_relu_v2", zf.read("mini-activations-lab/modules/m01_relu.py").decode("utf-8"))
+                    check_env_src = zf.read("mini-activations-lab/check_env.py").decode("utf-8")
+                    self.assertNotIn('"adapters"', check_env_src)
+                    self.assertNotIn('"experiment"', check_env_src)
+                    self.assertIn(r'F:\venv\Scripts\python.exe', zf.read("mini-activations-lab/run.cmd").decode("utf-8"))
 
                 # Delete saved project cleanly.
                 del_resp = client.delete(f"/api/projects/{project_id}")

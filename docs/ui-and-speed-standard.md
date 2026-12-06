@@ -24,3 +24,13 @@
 | **`ui-document-ergonomics`** | `1280px` 可折叠边栏（展开阅读宽度 `+20%+`）；正文选区悬浮快捷操作；`/documents` 支持 SSR；`390px` 横向溢出 `== 0px` | `audit_ui_and_ux.py` |
 | **`speed-flash-feel`** | `library-desktop <= 200ms`、`problem-desktop <= 220ms`、`library-mobile <= 1250ms`、`problem-mobile <= 1350ms`；`/api/library?view=search` gzip 比 `<= 0.35`；支持 `Ctrl+Enter` 运行 | `measure_quality.py` |
 | **`env-rationality`** | `/api/environments*` 暴露 `has_torch`/`has_numpy`；`/api/environments/current` 内存缓存且 P95 `<= 15ms`；云端 Linux 隐藏 Windows 路径占位 | `audit_live_standards.py` |
+
+## 3. 简短清晰 UI 硬规范（Short & Clear UI Gate）
+
+| 规则 | 硬性约束 | 反例（禁止） |
+| --- | --- | --- |
+| **零重复入口** | 同一页面/功能在同屏只出现 1 次；顶栏已有入口不在页头重复放按钮 | 顶栏已有「题目宇宙」，题库页头又放一个「题目宇宙」按钮 |
+| **列表优先于窄卡片** | 数据集合默认用宽幅清爽列表/表格（`<= 5` 列）；窄卡片只用于 2–4 列视觉总览 | 1 个 340px 窄卡片孤零零飘在黑屏左边，塞满蛇形文件名胶囊 |
+| **删空列与低频噪点** | >70% 空白列与每行重复的破坏性操作列移入详情页；计数为 0 的辅助项默认隐藏 | 表格放整列空白「来源」、15 个重复「删除」按钮、侧边栏显示「未分类 0」 |
+| **单屏 1 个主动作** | 每屏最多 1 个暖橙主按钮（`button-primary`），其余降为幽灵/次级按钮 | 同一视口出现两个以上亮橙 CTA 互相抢焦点 |
+| **零残句截断** | 宁删 2 个低价值列，也保证标题与主分类完整可读；下拉列表项 `<= 15`（超量改两级筛选） | 60 项原生 `<select>` 冲出屏幕，或表格标题/分类全变成 `…` |

@@ -1031,6 +1031,8 @@ def create_app(database_path=None, environment_manager=None):
                 task_reader=lambda task_id: task_details(task_id, record_open=False),
                 code_source=request.code_source if request else None,
                 env_mode=request.env_mode if request else None,
+                local_python=request.local_python if request else "",
+                data_path=request.data_path if request else "",
             )
         except ValueError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc

@@ -1,0 +1,68 @@
+{
+  "change": {
+    "id": "short-clear-ui-and-project-data-clip",
+    "date": "2026-12-06",
+    "title": {
+      "zh-CN": "简短清晰 UI 规范落地、/problems 与 /projects 减负重构、4 KB 数据切片与免激活 run.cmd",
+      "en": "Short & Clear UI Standard, /problems & /projects Declutter, 4 KB Data Clip & Zero-Activation run.cmd"
+    },
+    "summary": {
+      "zh-CN": "将「简短清晰 UI 硬规范（Short & Clear UI Gate）」正式写入 docs/ui-and-speed-standard.md 与 AGENTS.md 并立即落地全站减负：顶栏压至 6 项（分类管理收进账号菜单与侧栏齿轮），/problems 移除重复入口、表格从 8 列减至 5 列、随机探索条压为单行、0 题未分类自动隐藏、备份收进「AI 与导入」菜单；/projects 告别窄卡片与长蛇形文件名胶囊，升级为全宽 Linear 风格列表（可读模块名 + 状态圆点 + 可展开脚本代码预览 + 一键复制命令 + 浏览器记住本机 Python/数据路径）；Web AI 组装新增「无数据 / 模拟数据 / 真实数据 4 KB 切片」三模式（file.slice 仅本地读前 4 KB 绝不上传大文件）；导出包修复 check_env.py 误报本地 adapters/experiment 依赖、自动生成安全 requirements.txt（注释 torch 防止覆盖 CUDA）及 Windows 免激活 run.cmd。",
+      "en": "Codify the Short & Clear UI Gate in docs/ui-and-speed-standard.md and AGENTS.md and apply it across TorchCode: trim top nav to 6 items, declutter /problems from 8 to 5 table columns with single-line discovery bar and zero duplicate buttons; replace narrow /projects cards and snake_case pill soup with a wide Linear-style workbench (readable module list, expandable script viewer, copyable run command, localStorage Python/data path bar); add 3-mode Data Picker (none / synthetic / 4 KB local file.slice clip with zero large uploads) to Web AI assembly; fix check_env.py local-module false positives and generate safe requirements.txt plus zero-activation Windows run.cmd."
+    }
+  },
+  "section": "六、实现练习",
+  "paths": {
+    "api": [
+      "api/project_export.py",
+      "api/main.py"
+    ],
+    "web": [
+      "web/src/components/projects-library.tsx",
+      "web/src/components/problem-library.tsx",
+      "web/src/components/random-problem.tsx",
+      "web/src/components/ui.tsx"
+    ]
+  },
+  "problem": {
+    "key": "torchcode-build.data-clip-and-clean-requirements",
+    "title": "实现本地项目导出器的 4 KB 数据切片格式化与安全依赖过滤",
+    "title_en": "Implement 4 KB Data Clip Preview & Clean Requirements Filtering",
+    "difficulty": "Easy",
+    "categories": ["Web 开发与数据工程/数据管线、备份与发布"],
+    "description": "实现 TorchCode 项目导出器（`api/project_export.py`）的两项关键能力：为超大本地数据集生成安全的前 4 KB 预览片段（`slice_data_preview`），以及从导入包列表中剔除项目本地模块并生成不会覆盖 CUDA PyTorch 的 `requirements.txt` 文本（`build_safe_requirements`）。\n\n### Signature\n```python\ndef slice_data_preview(raw: bytes, max_bytes: int = 4096) -> tuple[str, bool]:\n    # Returns: (preview_text, is_binary)\n\ndef build_safe_requirements(\n    imports: list[str],\n    local_modules: set[str],\n    aliases: dict[str, str],\n) -> str:\n    # Returns: requirements.txt lines joined by '\\n', commenting out torch\n```\n\n### Requirements\n- `slice_data_preview(raw, max_bytes=4096)` 仅读取 `head = raw[:max_bytes]`：\n  - 检查前 `min(len(head), 512)` 字节中控制字符（`b == 0` 或 `b < 9` 或 `13 < b < 32`）比例；若超过 `15%` 视为二进制文件，返回 `(前 64 字节小写十六进制空格分隔字符串, True)`\n  - 否则按 UTF-8（`errors='replace'`）解码并移除 `\\x00`，返回 `(text, False)`\n- `build_safe_requirements(imports, local_modules, aliases)`：\n  - 过滤掉在 `local_modules` 中的本地文件（如 `adapters`、`experiment`）\n  - 用 `aliases.get(pkg, pkg)` 映射导入名到 pip 包名（如 `PIL -> pillow`），去重并按字母序排序\n  - 若包含 `torch`，以 `# torch  # install matching CUDA/CPU build separately` 形式输出注释行，其余包每行一个包名\n\n### Steps\n- `slice_data_preview`: 切片 `raw[:max_bytes]` → 统计前 512 字节控制字节比例 → 二进制走 hex 摘要，文本走 UTF-8 解码\n- `build_safe_requirements`: 剔除本地模块 → 映射 pip 别名并去重排序 → 单独注释 `torch` 后拼接\n\n> **提示**\n> 浏览器只切片读取前 4 KB 既保护隐私又秒开 GB 级文件；把 `torch` 注释掉可避免 `pip install -r` 把用户的 CUDA 版本 PyTorch 覆盖成 CPU 版。",
+    "description_en": "Implement two safeguards from TorchCode's local project exporter (`api/project_export.py`): generating a safe 4 KB preview clip for arbitrarily large local datasets (`slice_data_preview`), and filtering out project-local modules while rendering a CUDA-safe `requirements.txt` (`build_safe_requirements`).\n\n### Signature\n```python\ndef slice_data_preview(raw: bytes, max_bytes: int = 4096) -> tuple[str, bool]:\n    # Returns: (preview_text, is_binary)\n\ndef build_safe_requirements(\n    imports: list[str],\n    local_modules: set[str],\n    aliases: dict[str, str],\n) -> str:\n    # Returns: requirements.txt lines joined by '\\n', commenting out torch\n```\n\n### Requirements\n- `slice_data_preview(raw, max_bytes=4096)` inspects only `head = raw[:max_bytes]`:\n  - Count control bytes (`b == 0` or `b < 9` or `13 < b < 32`) in the first `min(len(head), 512)` bytes; if ratio `> 0.15`, treat as binary and return `(space-separated lowercase hex of first 64 bytes, True)`\n  - Otherwise decode as UTF-8 (`errors='replace'`), strip `\\x00`, and return `(text, False)`\n- `build_safe_requirements(imports, local_modules, aliases)`:\n  - Exclude names in `local_modules` (e.g. `adapters`, `experiment`)\n  - Map import names via `aliases.get(pkg, pkg)` (e.g. `PIL -> pillow`), deduplicate, and sort alphabetically\n  - Emit `torch` as `# torch  # install matching CUDA/CPU build separately` and every other package on its own line\n\n### Steps\n- `slice_data_preview`: slice `raw[:max_bytes]` -> check control-byte ratio in first 512 bytes -> hex summary or UTF-8 decode\n- `build_safe_requirements`: filter local modules -> map aliases & sort unique -> comment out `torch` and join lines\n\n> **Hint**\n> Reading only the first 4 KB keeps multi-GB datasets instant and private, while commenting out `torch` prevents `pip install -r` from overwriting a CUDA PyTorch install with a CPU wheel.",
+    "examples": [
+      {
+        "input": "slice_data_preview(b'hello\\nworld', 5)",
+        "output": "('hello', False)",
+        "explanation": "文本数据按 max_bytes 截断并解码返回。",
+        "explanation_en": "Text data is truncated to max_bytes and decoded as UTF-8."
+      },
+      {
+        "input": "build_safe_requirements(['adapters', 'PIL', 'torch', 'numpy'], {'adapters', 'experiment'}, {'PIL': 'pillow'})",
+        "output": "'numpy\\npillow\\n# torch  # install matching CUDA/CPU build separately'",
+        "explanation": "剔除本地模块 adapters，映射 PIL 为 pillow，并将 torch 输出为安全注释行。",
+        "explanation_en": "Drops local module adapters, maps PIL to pillow, and comments out torch."
+      }
+    ],
+    "images": [],
+    "initial_code": "# ✏️ YOUR IMPLEMENTATION HERE\n\ndef slice_data_preview(raw: bytes, max_bytes: int = 4096) -> tuple[str, bool]:\n    pass  # Inspect raw[:max_bytes]; detect binary via >15% control bytes in first 512 bytes\n\ndef build_safe_requirements(imports: list[str], local_modules: set[str], aliases: dict[str, str]) -> str:\n    pass  # Filter local_modules, map aliases, sort unique, and comment out torch\n",
+    "solution": "```python\ndef slice_data_preview(raw: bytes, max_bytes: int = 4096) -> tuple[str, bool]:\n    head = raw[:max_bytes]\n    sample = head[:512]\n    if sample:\n        ctrl = sum(1 for b in sample if b == 0 or b < 9 or (13 < b < 32))\n        if ctrl / len(sample) > 0.15:\n            return ' '.join(f'{b:02x}' for b in head[:64]), True\n    return head.decode('utf-8', errors='replace').replace('\\x00', ''), False\n\ndef build_safe_requirements(imports: list[str], local_modules: set[str], aliases: dict[str, str]) -> str:\n    mapped = sorted({aliases.get(pkg, pkg) for pkg in imports if pkg not in local_modules})\n    lines = []\n    for pkg in mapped:\n        if pkg == 'torch':\n            lines.append('# torch  # install matching CUDA/CPU build separately')\n        else:\n            lines.append(pkg)\n    return '\\n'.join(lines)\n```",
+    "solution_en": "```python\ndef slice_data_preview(raw: bytes, max_bytes: int = 4096) -> tuple[str, bool]:\n    head = raw[:max_bytes]\n    sample = head[:512]\n    if sample:\n        ctrl = sum(1 for b in sample if b == 0 or b < 9 or (13 < b < 32))\n        if ctrl / len(sample) > 0.15:\n            return ' '.join(f'{b:02x}' for b in head[:64]), True\n    return head.decode('utf-8', errors='replace').replace('\\x00', ''), False\n\ndef build_safe_requirements(imports: list[str], local_modules: set[str], aliases: dict[str, str]) -> str:\n    mapped = sorted({aliases.get(pkg, pkg) for pkg in imports if pkg not in local_modules})\n    lines = []\n    for pkg in mapped:\n        if pkg == 'torch':\n            lines.append('# torch  # install matching CUDA/CPU build separately')\n        else:\n            lines.append(pkg)\n    return '\\n'.join(lines)\n```",
+    "test_cases": [
+      {
+        "id": "text-and-binary-clip",
+        "name": "文本切片与二进制控制字节检测",
+        "code": "assert slice_data_preview(b'hello\\nworld', 5) == ('hello', False)\nassert slice_data_preview(b'', 16) == ('', False)\nhex_out, is_bin = slice_data_preview(bytes([0, 1, 2, 255] * 20), 4096)\nassert is_bin is True and hex_out.startswith('00 01 02 ff') and len(hex_out.split()) == 64",
+        "enabled": true
+      },
+      {
+        "id": "clean-requirements-filter",
+        "name": "剔除本地模块、别名映射与安全注释 torch",
+        "code": "out = build_safe_requirements(['adapters', 'experiment', 'PIL', 'torch', 'numpy', 'PIL'], {'adapters', 'experiment'}, {'PIL': 'pillow'})\nassert out == 'numpy\\npillow\\n# torch  # install matching CUDA/CPU build separately'",
+        "enabled": true
+      }
+    ]
+  }
+}
