@@ -1,12 +1,20 @@
 /* TorchCode Dark 3D Humanity Cards Gacha (/cards) */
 
 .cards-page {
-  width: min(1180px, 100%);
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 1360px;
   margin: 0 auto;
-  padding: 20px 20px 56px;
+  padding: 26px 28px 68px;
   display: flex;
   flex-direction: column;
-  gap: 18px;
+  gap: 24px;
+}
+
+.cards-page *,
+.cards-page *::before,
+.cards-page *::after {
+  box-sizing: border-box;
 }
 
 .cards-top-bar {
@@ -160,19 +168,68 @@
 
 /* 100bcards-style Centered 3D Foil Pack Stage (Dark Theme) */
 .pack3d-stage {
-  padding: 26px 24px 24px;
-  border-radius: 16px;
+  min-height: 490px;
+  padding: 32px 36px 28px;
+  border-radius: 20px;
   background:
-    radial-gradient(circle at 50% 42%, rgba(92, 118, 224, 0.12), transparent 56%),
-    linear-gradient(rgba(255, 255, 255, 0.02) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(255, 255, 255, 0.02) 1px, transparent 1px),
-    #1b1b1f;
-  background-size: 100% 100%, 28px 28px, 28px 28px, 100% 100%;
+    radial-gradient(circle at 50% 45%, rgba(92, 118, 224, 0.16), transparent 54%),
+    linear-gradient(rgba(255, 255, 255, 0.018) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.018) 1px, transparent 1px),
+    #191a20;
+  background-size: 100% 100%, 30px 30px, 30px 30px, 100% 100%;
   border: 1px solid var(--border);
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.34);
   display: flex;
   flex-direction: column;
   align-items: center;
+  justify-content: space-between;
+  gap: 22px;
+}
+
+.pack3d-stage-header {
+  width: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
   gap: 16px;
+}
+
+.pack3d-stage-info {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.pack3d-stage-title-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.pack3d-stage-title-row h2 {
+  margin: 0;
+  font-size: 1.5rem;
+  letter-spacing: -0.02em;
+  color: var(--text);
+}
+
+.pack3d-cards-pill {
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: rgba(96, 165, 250, 0.14);
+  border: 1px solid rgba(96, 165, 250, 0.35);
+  color: #93c5fd;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.pack3d-stage-desc {
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--muted);
+  max-width: 560px;
 }
 
 .pack3d-level-row {
@@ -180,7 +237,11 @@
   align-items: center;
   gap: 10px;
   flex-wrap: wrap;
-  justify-content: center;
+  justify-content: flex-end;
+  padding: 8px 14px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.07);
 }
 
 .pack3d-lv-label {
@@ -212,13 +273,25 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  padding: 4px 56px;
+  padding: 8px 64px;
+}
+
+.pack3d-pedestal-glow {
+  position: absolute;
+  bottom: 10px;
+  width: 240px;
+  height: 44px;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at center, rgba(114, 152, 255, 0.34) 0%, rgba(245, 196, 81, 0.14) 45%, transparent 72%);
+  filter: blur(10px);
+  pointer-events: none;
 }
 
 .pack3d-hero-button {
   position: relative;
-  width: 248px;
-  height: 332px;
+  z-index: 1;
+  width: 268px;
+  height: 356px;
   padding: 0;
   border: none;
   background: transparent;
@@ -227,7 +300,7 @@
 }
 
 .pack3d-hero-button:hover {
-  transform: scale(1.03);
+  transform: scale(1.035);
 }
 
 .pack3d-hero-button.is-empty {
@@ -242,57 +315,95 @@
 
 .pack3d-count-badge {
   position: absolute;
-  right: 6px;
-  bottom: 42px;
-  padding: 6px 14px;
+  right: 8px;
+  bottom: 46px;
+  z-index: 2;
+  padding: 7px 16px;
   border-radius: 999px;
   background: #272536;
-  border: 1px solid rgba(255, 255, 255, 0.14);
+  border: 1px solid rgba(255, 255, 255, 0.16);
   color: #f4f4f5;
-  font-size: 0.92rem;
+  font-size: 0.96rem;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
-  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.4);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.45);
+}
+
+.pack3d-count-badge.has-qty {
+  border-color: rgba(245, 196, 81, 0.55);
+  color: #fde68a;
 }
 
 .pack-actions-row {
   display: flex;
-  gap: 10px;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+}
+
+.pack-open-cta {
+  padding: 12px 26px;
+  font-size: 0.98rem;
+  border-radius: 12px;
 }
 
 .pack3d-groove-tray {
   display: flex;
-  align-items: center;
+  align-items: stretch;
   justify-content: center;
   flex-wrap: wrap;
-  gap: 10px;
-  padding: 10px 16px;
+  gap: 12px;
+  padding: 12px 18px;
   border-radius: 16px;
-  background: rgba(12, 12, 16, 0.55);
+  background: rgba(12, 12, 16, 0.58);
   border: 1px solid rgba(255, 255, 255, 0.08);
   box-shadow: inset 0 2px 10px rgba(0, 0, 0, 0.45);
-  min-width: min(460px, 100%);
+  min-width: min(520px, 100%);
 }
 
 .pack3d-tray-slot {
   position: relative;
-  width: 72px;
-  height: 94px;
-  padding: 2px;
-  border-radius: 10px;
+  width: 90px;
+  padding: 6px 6px 8px;
+  border-radius: 12px;
   border: 1px solid transparent;
-  background: transparent;
+  background: rgba(255, 255, 255, 0.02);
   cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
   transition: transform 150ms ease, border-color 150ms ease, background 150ms ease;
+}
+
+.pack3d-tray-canvas-wrap {
+  width: 64px;
+  height: 84px;
+}
+
+.pack3d-tray-name {
+  width: 100%;
+  font-size: 0.72rem;
+  color: var(--muted);
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .pack3d-tray-slot:hover {
   transform: translateY(-4px);
+  background: rgba(255, 255, 255, 0.04);
 }
 
 .pack3d-tray-slot.active {
   border-color: rgba(245, 196, 81, 0.65);
-  background: rgba(245, 196, 81, 0.08);
+  background: rgba(245, 196, 81, 0.1);
+}
+
+.pack3d-tray-slot.active .pack3d-tray-name {
+  color: #fde68a;
+  font-weight: 600;
 }
 
 .pack3d-tray-qty {
@@ -535,19 +646,29 @@
 
 /* Limited & Weekend Rerun Banner Showcase */
 .banner-stage {
-  padding: 24px;
-  border-radius: 14px;
-  background: linear-gradient(135deg, #1d1e24 0%, #19191d 60%, #231e19 100%);
-  border: 1px solid rgba(245, 196, 81, 0.25);
+  padding: 38px 44px;
+  border-radius: 22px;
+  background:
+    radial-gradient(circle at 80% 46%, rgba(245, 196, 81, 0.16), transparent 50%),
+    radial-gradient(circle at 18% 12%, rgba(192, 132, 252, 0.08), transparent 46%),
+    linear-gradient(135deg, #1d1e25 0%, #18181d 55%, #282016 100%);
+  border: 1px solid rgba(245, 196, 81, 0.34);
+  box-shadow: 0 22px 54px rgba(0, 0, 0, 0.42);
   display: flex;
   flex-direction: column;
-  gap: 20px;
+  gap: 28px;
+}
+
+.banner-limited {
+  min-height: 500px;
+  padding: 46px 50px;
+  justify-content: center;
 }
 
 .banner-hero-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 310px;
-  gap: 24px;
+  grid-template-columns: minmax(0, 1.05fr) minmax(460px, 536px);
+  gap: 44px;
   align-items: center;
 }
 
@@ -555,57 +676,96 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  font-size: 0.78rem;
-  font-weight: 600;
+  padding: 7px 15px;
+  border-radius: 999px;
+  background: rgba(245, 196, 81, 0.14);
+  border: 1px solid rgba(245, 196, 81, 0.36);
+  font-size: 0.9rem;
+  font-weight: 700;
   color: #f5c451;
   letter-spacing: 0.04em;
   text-transform: uppercase;
 }
 
 .banner-hero-info h2 {
-  margin: 8px 0 4px;
-  font-size: 1.75rem;
+  margin: 18px 0 8px;
+  font-size: 2.75rem;
+  line-height: 1.12;
+  letter-spacing: -0.025em;
   color: var(--text);
 }
 
 .banner-hero-sub {
-  margin: 0 0 12px;
+  margin: 0 0 18px;
   color: var(--muted);
-  font-size: 0.92rem;
+  font-size: 1.1rem;
 }
 
 .banner-hero-wish {
-  margin: 0 0 16px;
-  padding: 10px 14px;
-  border-left: 2px solid #f5c451;
-  background: rgba(255, 255, 255, 0.03);
-  border-radius: 0 8px 8px 0;
+  margin: 0 0 18px;
+  padding: 15px 20px;
+  border-left: 3px solid #f5c451;
+  background: rgba(255, 255, 255, 0.038);
+  border-radius: 0 12px 12px 0;
+  font-size: 1.02rem;
+  line-height: 1.62;
+  color: #ececf1;
+}
+
+.banner-relic-teaser {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  padding: 7px 14px;
+  margin-bottom: 22px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid color-mix(in srgb, var(--relic-accent, #f5c451) 42%, transparent);
+  color: #f4f4f5;
   font-size: 0.88rem;
-  color: #e4e4e7;
+}
+
+.banner-relic-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--relic-accent, #f5c451);
+  box-shadow: 0 0 10px var(--relic-accent, #f5c451);
+  flex-shrink: 0;
 }
 
 .pity-box {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  margin-bottom: 16px;
-  max-width: 440px;
+  gap: 10px;
+  margin-bottom: 28px;
+  max-width: 560px;
 }
 
 .pity-head {
   display: flex;
   justify-content: space-between;
-  font-size: 0.82rem;
+  font-size: 0.94rem;
   color: var(--muted);
 }
 
 .pity-head strong { color: #f5c451; }
 
 .level-bar-track {
-  height: 6px;
+  position: relative;
+  height: 10px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.09);
   overflow: hidden;
+}
+
+.soft-pity-tick {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: rgba(255, 255, 255, 0.45);
+  pointer-events: none;
 }
 
 .level-bar-fill {
@@ -618,26 +778,44 @@
 .banner-pull-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 10px;
+  gap: 14px;
   align-items: center;
+}
+
+.banner-limited .banner-pull-actions .cards-btn-primary,
+.banner-limited .banner-pull-actions .cards-btn-secondary {
+  padding: 14px 30px;
+  font-size: 1.04rem;
+  border-radius: 12px;
 }
 
 .rerun-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 14px;
+  gap: 18px;
 }
 
 .banner-showcase-pair {
   display: flex;
   align-items: center;
-  gap: 14px;
+  justify-content: flex-end;
+  gap: 24px;
 }
 
 .banner-pack-preview {
-  width: 112px;
-  height: 150px;
+  width: 186px;
+  height: 250px;
   flex-shrink: 0;
+  filter: drop-shadow(0 18px 30px rgba(0, 0, 0, 0.58));
+}
+
+.banner-featured-card {
+  width: 318px;
+  flex-shrink: 0;
+}
+
+.banner-featured-card .char-card {
+  box-shadow: 0 22px 48px rgba(245, 196, 81, 0.24), 0 0 32px rgba(245, 196, 81, 0.16);
 }
 
 /* Styled Action Buttons (self-contained in cards.css) */
@@ -739,52 +917,88 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: 14px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.02);
+  border: 1px solid var(--border);
 }
 
 .collection-pills {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 8px;
+}
+
+.collection-search-bar {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.collection-search-input-wrap {
+  position: relative;
+}
+
+.collection-search-icon {
+  position: absolute;
+  left: 11px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--muted);
+  pointer-events: none;
+}
+
+.collection-search-input-wrap input {
+  padding-left: 34px;
+  min-width: 210px;
 }
 
 .filter-chip {
-  padding: 5px 11px;
+  padding: 7px 14px;
   border-radius: 999px;
   border: 1px solid var(--border);
   background: var(--surface-2);
   color: var(--muted);
-  font-size: 0.8rem;
+  font-size: 0.84rem;
+  font-weight: 500;
   cursor: pointer;
+  transition: border-color 140ms ease, color 140ms ease, background 140ms ease;
+}
+
+.filter-chip:hover {
+  color: var(--text);
+  border-color: rgba(255, 255, 255, 0.22);
 }
 
 .filter-chip.active {
   border-color: var(--accent);
   color: var(--text);
-  background: rgba(240, 166, 66, 0.14);
+  background: rgba(240, 166, 66, 0.16);
 }
 
 .collection-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(194px, 1fr));
-  gap: 14px;
+  grid-template-columns: repeat(auto-fill, minmax(276px, 1fr));
+  gap: 24px;
 }
 
 /* Ornate Double-Beveled Sculpted Card Frame (100bcards holo + Slay-the-Spire collectible feel) */
 .char-card {
   position: relative;
-  border-radius: 14px;
-  padding: 6px;
+  border-radius: 16px;
+  padding: 10px;
   overflow: hidden;
   border: 1.5px solid #383842;
   background: linear-gradient(160deg, #22232b 0%, #17171c 60%, #1d1c24 100%);
-  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.08);
   color: var(--text);
   text-align: left;
   cursor: pointer;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 10px;
   transition: transform 180ms cubic-bezier(0.2, 0.8, 0.2, 1), border-color 180ms ease, box-shadow 180ms ease;
 }
 
@@ -869,14 +1083,6 @@
   box-shadow: 0 0 22px color-mix(in srgb, var(--relic-accent, #f0a642) 20%, transparent);
 }
 
-.char-card-scene-wrap {
-  position: relative;
-  width: 100%;
-  aspect-ratio: 84 / 44;
-  background: #12151f;
-  overflow: hidden;
-}
-
 .card-pixel-canvas {
   width: 100%;
   height: 100%;
@@ -886,14 +1092,14 @@
 
 .rarity-pill {
   position: absolute;
-  top: 7px;
-  left: 7px;
-  padding: 2px 7px;
-  border-radius: 5px;
-  font-size: 0.68rem;
+  top: 9px;
+  left: 9px;
+  padding: 3px 9px;
+  border-radius: 6px;
+  font-size: 0.74rem;
   font-weight: 700;
   letter-spacing: 0.04em;
-  background: rgba(16, 16, 20, 0.84);
+  background: rgba(16, 16, 20, 0.86);
   border: 1px solid rgba(255, 255, 255, 0.14);
 }
 .rarity-pill.rarity-n { color: #a1a1aa; }
@@ -904,30 +1110,30 @@
 
 .char-card-top-tag {
   position: absolute;
-  top: 7px;
-  right: 7px;
-  padding: 2px 6px;
-  border-radius: 5px;
+  top: 9px;
+  right: 9px;
+  padding: 3px 8px;
+  border-radius: 6px;
   background: #f5c451;
   color: #141414;
-  font-size: 0.68rem;
+  font-size: 0.72rem;
   font-weight: 700;
 }
 
 .char-card-fav {
   position: absolute;
-  bottom: 6px;
-  right: 7px;
+  bottom: 8px;
+  right: 9px;
   color: #fb7185;
   filter: drop-shadow(0 1px 4px rgba(0, 0, 0, 0.8));
 }
 
 .char-card-starup-dot {
   position: absolute;
-  bottom: 6px;
-  left: 7px;
-  width: 20px;
-  height: 20px;
+  bottom: 8px;
+  left: 9px;
+  width: 22px;
+  height: 22px;
   border-radius: 999px;
   background: #f5c451;
   color: #141414;
@@ -937,14 +1143,16 @@
 }
 
 .char-card-body {
-  padding: 10px 11px 11px;
+  padding: 8px 10px 10px;
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 6px;
 }
 
 .char-card-name {
-  font-size: 0.92rem;
+  font-size: 1.04rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
   color: var(--text);
   white-space: nowrap;
   overflow: hidden;
@@ -953,7 +1161,7 @@
 
 .char-card-meta {
   margin: 0;
-  font-size: 0.76rem;
+  font-size: 0.84rem;
   color: var(--muted);
   white-space: nowrap;
   overflow: hidden;
@@ -961,14 +1169,16 @@
 }
 
 .char-card-foot {
-  margin-top: 4px;
+  margin-top: 6px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 6px;
+  gap: 8px;
 }
 
-.char-card-year { font-size: 0.72rem; color: var(--muted); }
+.char-card-year { font-size: 0.78rem; color: var(--muted); }
 
 .char-card-skin-pill {
   font-size: 0.68rem;
@@ -1232,6 +1442,18 @@
   gap: 18px;
 }
 
+.gacha-ceremony-pack-wrap .pack3d-hero-button {
+  width: 280px;
+  height: 372px;
+}
+
+.gacha-ceremony-pack-caption {
+  font-size: 1rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: rgba(244, 244, 245, 0.85);
+}
+
 .gacha-ceremony-flash-tag {
   padding: 6px 18px;
   border-radius: 999px;
@@ -1263,27 +1485,97 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 22px;
-  max-width: 1100px;
+  gap: 28px;
+  max-width: 1240px;
   width: 100%;
   margin: 0 auto;
+  padding: 12px 0 20px;
 }
+
+.gacha-ceremony-reveal-head {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  text-align: center;
+}
+
+.gacha-ceremony-reveal-head h2 {
+  margin: 0;
+  font-size: 1.55rem;
+  letter-spacing: -0.02em;
+  color: #fafafa;
+}
+
+.gacha-ceremony-summary-pills {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+
+.ceremony-summary-pill {
+  padding: 4px 12px;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: #d4d4d8;
+}
+
+.ceremony-summary-pill.rarity-r { color: #60a5fa; border-color: rgba(96, 165, 250, 0.4); background: rgba(96, 165, 250, 0.1); }
+.ceremony-summary-pill.rarity-sr { color: #c084fc; border-color: rgba(192, 132, 252, 0.45); background: rgba(192, 132, 252, 0.12); }
+.ceremony-summary-pill.rarity-ssr { color: #f5c451; border-color: rgba(245, 196, 81, 0.5); background: rgba(245, 196, 81, 0.14); }
+.ceremony-summary-pill.rarity-ur { color: #ff9c7a; border-color: rgba(255, 140, 105, 0.6); background: rgba(255, 110, 150, 0.16); }
+.ceremony-summary-pill.is-new { color: #181408; background: #f5c451; border-color: transparent; }
 
 .gacha-ceremony-grid {
   width: 100%;
-  display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 14px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: stretch;
+  gap: 20px;
 }
 
-.gacha-ceremony-grid.compact {
-  grid-template-columns: repeat(auto-fit, minmax(210px, 240px));
-  justify-content: center;
+.gacha-ceremony-grid.layout-single .ceremony-flip-slot {
+  width: min(320px, 90vw);
+}
+
+.gacha-ceremony-grid.layout-few .ceremony-flip-slot {
+  width: min(286px, calc(33.333% - 14px));
+  min-width: 240px;
+}
+
+.gacha-ceremony-grid.layout-four .ceremony-flip-slot {
+  width: min(268px, calc(25% - 15px));
+  min-width: 224px;
+}
+
+.gacha-ceremony-grid.layout-six {
+  max-width: 940px;
+}
+
+.gacha-ceremony-grid.layout-six .ceremony-flip-slot {
+  width: min(286px, calc(33.333% - 14px));
+  min-width: 236px;
+}
+
+.gacha-ceremony-grid.layout-ten .ceremony-flip-slot {
+  width: min(228px, calc(20% - 16px));
+  min-width: 196px;
 }
 
 .ceremony-flip-slot {
   animation: cardDropIn 320ms cubic-bezier(0.2, 0.9, 0.25, 1) both;
   animation-delay: var(--delay, 0ms);
+}
+
+.ceremony-flip-slot > .char-card {
+  width: 100%;
+  height: 100%;
 }
 
 .ceremony-flip-slot.is-flipped > * {
@@ -1303,8 +1595,8 @@
 
 .ceremony-card-back {
   width: 100%;
-  min-height: 196px;
-  border-radius: 14px;
+  min-height: 248px;
+  border-radius: 16px;
   border: 1.5px solid #444452;
   background: radial-gradient(circle at 50% 45%, #2b2942 0%, #151520 75%);
   display: flex;
@@ -1314,12 +1606,12 @@
   color: #f5c451;
 }
 
-.ceremony-card-back.rarity-ssr { border-color: #f5c451; box-shadow: 0 0 22px rgba(245, 196, 81, 0.35); }
-.ceremony-card-back.rarity-ur { border-color: #ff9fd6; box-shadow: 0 0 28px rgba(255, 120, 210, 0.45); }
+.ceremony-card-back.rarity-ssr { border-color: #f5c451; box-shadow: 0 0 24px rgba(245, 196, 81, 0.35); }
+.ceremony-card-back.rarity-ur { border-color: #ff9fd6; box-shadow: 0 0 30px rgba(255, 120, 210, 0.45); }
 
 .ceremony-card-back-crest {
-  width: 56px;
-  height: 56px;
+  width: 60px;
+  height: 60px;
   border-radius: 50%;
   border: 1.5px solid rgba(245, 196, 81, 0.55);
   display: flex;
@@ -1330,19 +1622,75 @@
 
 .gacha-ceremony-actions {
   display: flex;
-  justify-content: center;
-  gap: 12px;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+.ceremony-confirm-btn {
+  padding: 12px 34px;
+  font-size: 1rem;
+  border-radius: 12px;
+}
+
+.gacha-ceremony-hint {
+  font-size: 0.82rem;
+  color: rgba(228, 228, 231, 0.56);
+}
+
+@media (max-width: 1020px) {
+  .banner-hero-grid {
+    grid-template-columns: 1fr;
+    gap: 28px;
+  }
+  .banner-showcase-pair {
+    justify-content: flex-start;
+  }
 }
 
 @media (max-width: 860px) {
+  .cards-page {
+    padding: 18px 16px 48px;
+  }
+  .banner-stage,
+  .banner-limited,
+  .pack3d-stage {
+    padding: 24px 18px;
+    min-height: 0;
+  }
+  .pack3d-center-wrap {
+    padding: 4px 28px;
+  }
+  .pack3d-hero-button,
+  .gacha-ceremony-pack-wrap .pack3d-hero-button {
+    width: 210px;
+    height: 280px;
+  }
+  .banner-hero-info h2 {
+    font-size: 2rem;
+  }
+  .banner-pack-preview {
+    width: 126px;
+    height: 170px;
+  }
+  .banner-featured-card {
+    width: min(260px, 100%);
+  }
   .market-visual-grid,
   .rerun-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .gacha-ceremony-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+  .collection-grid {
+    grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+    gap: 16px;
   }
-  .banner-hero-grid,
+  .gacha-ceremony-grid.layout-few .ceremony-flip-slot,
+  .gacha-ceremony-grid.layout-four .ceremony-flip-slot,
+  .gacha-ceremony-grid.layout-six .ceremony-flip-slot,
+  .gacha-ceremony-grid.layout-ten .ceremony-flip-slot {
+    width: calc(50% - 10px);
+    min-width: 150px;
+  }
   .dossier-layout,
   .dossier-radar-row {
     grid-template-columns: 1fr;

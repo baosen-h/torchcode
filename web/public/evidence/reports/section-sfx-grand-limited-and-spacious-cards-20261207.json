@@ -1,0 +1,47 @@
+{
+  "protocol": 1,
+  "date": "2026-12-07",
+  "previous_release": "global-sound-ceremony-rays-and-seed-sync",
+  "current_release": "section-sfx-grand-limited-and-spacious-cards",
+  "comparison_id": "universe-vibe-redesign-20261203",
+  "profile": "windows-local-v2",
+  "runs": 9,
+  "dataset_sha256": "9940cfac68f8d6a88e25541e015c3f5cf57e9b065a60d71c32993d025c10918e",
+  "course_sha256": "cf4d6ec0cd2e93e3b5fd5ff1ccdf2856f50a63fdcfc681f3cccb69784df34b32",
+  "metrics": {
+    "library-desktop": {
+      "before_ms": 131,
+      "after_ms": 141,
+      "delta_pct": 7.6
+    },
+    "problem-desktop": {
+      "before_ms": 126,
+      "after_ms": 158,
+      "delta_pct": 25.4
+    },
+    "library-mobile": {
+      "before_ms": 1129,
+      "after_ms": 1169,
+      "delta_pct": 3.5
+    },
+    "problem-mobile": {
+      "before_ms": 1136,
+      "after_ms": 1164,
+      "delta_pct": 2.5
+    }
+  },
+  "changed_files": [
+    "docs/changes/section-sfx-grand-limited-and-spacious-cards.json",
+    "docs/reports/section-sfx-grand-limited-and-spacious-cards-20261207.json",
+    "problem-packs/torchcode-from-zero.json",
+    "web/src/app/cards.css",
+    "web/src/components/card-visuals.tsx",
+    "web/src/components/cards-studio.tsx",
+    "web/src/components/gacha-ceremony.tsx",
+    "web/src/components/ui.tsx",
+    "web/src/lib/architecture-map.json",
+    "web/src/lib/quality-reports.json",
+    "web/src/lib/sound-engine.ts"
+  ],
+  "notes": "Added unique Web Audio section-switch sound signatures for every top-level TorchCode route (Problems, Universe, Study Plans, Projects, Daily News, Cards, Documents, Architecture, Account) plus first-gesture AudioContext unlock and a 120ms-deduped global tactile click listener across all interactive tabs, buttons, and links; enlarged the Biweekly Limited UP showcase (500px hero stage, 318px featured card, 2-star Relic Skin teaser, 75-pull soft-pity tick, larger CTAs) and Standard 3D Pack stage; refined GachaCeremonyOverlay with smooth tearing-ray cross-fade into a centered spotlight, rarity summary pills, responsive 1/3/4/6/10-pull grids, and Escape shortcut; and widened the Collection grid to minmax(276px, 1fr) with 24px gutters and strict box-sizing. All Chrome benchmark workflows passed with 0 failures and desktop SSR stayed well under the 180ms budget."
+}

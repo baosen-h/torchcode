@@ -87,7 +87,8 @@
           "torchcode-build.inspect-assert-compare-diff",
           "torchcode-build.gacha-soft-hard-pity-and-star-overflow",
           "torchcode-build.isometric-projection-and-culture-resolver",
-          "torchcode-build.voice-budget-and-rarity-ceremony-tier"
+          "torchcode-build.voice-budget-and-rarity-ceremony-tier",
+          "torchcode-build.section-sfx-dedup-and-reveal-layout"
         ]
       },
       {
@@ -2543,6 +2544,49 @@
           "id": "ceremony-highest-tier",
           "name": "验证抽卡最高稀有度光柱等级",
           "code": "assert ceremony_tier([]) == 0\nassert ceremony_tier(['N', 'R', 'SR']) == 2\nassert ceremony_tier(['R', 'UR', 'SSR']) == 4\nassert ceremony_tier(['UNKNOWN']) == 0",
+          "enabled": true
+        }
+      ]
+    },
+    {
+      "key": "torchcode-build.section-sfx-dedup-and-reveal-layout",
+      "title": "实现路由分区音效防重调度器与抽卡揭晓网格布局选择",
+      "title_en": "Implement Route Section SFX Deduplicator and Gacha Reveal Grid Layout",
+      "difficulty": "Easy",
+      "categories": [
+        "Web 开发与数据工程/前端、可视化与安全"
+      ],
+      "description": "实现 TorchCode 全站音效与抽卡仪式（`web/src/lib/sound-engine.ts`、`web/src/components/gacha-ceremony.tsx`）中的两个纯函数：`section_key_for_path`（从路径提取一级分区键并按冷却时间过滤重复触发）与 `reveal_grid_layout`（根据本次抽卡张数选择最优居中排布样式）。\n\n### Signature\n```python\ndef filter_section_sfx_events(events: list[tuple[str, int]], cooldown_ms: int = 260) -> list[str]:\n    # events: list of (pathname, timestamp_ms) in non-decreasing timestamp order\n    # Returns list of section keys that actually play sound after deduplication\n\ndef reveal_grid_layout(pull_count: int) -> str:\n    # Returns one of: 'layout-single', 'layout-few', 'layout-four', 'layout-six', 'layout-ten'\n```\n\n### Requirements\n1. `filter_section_sfx_events(events, cooldown_ms=260)`：\n   - 每个路径 `pathname` 取首个非空段作为分区键（例如 `'/daily/2026-12-07' -> 'daily'`，`'/problems/12' -> 'problems'`，空路径或 `'/'` 默认 `'problems'`）；\n   - 若当前分区键与**上一次实际播放的分区键**相同且 `ts - last_ts < cooldown_ms`，则跳过该事件（防止点击导航链接 + 路由监听双触发）；否则记录并输出该分区键。\n2. `reveal_grid_layout(pull_count)`：\n   - `pull_count <= 1` -> `'layout-single'`\n   - `2 <= pull_count <= 3` -> `'layout-few'`\n   - `pull_count == 4` -> `'layout-four'`\n   - `5 <= pull_count <= 6` -> `'layout-six'`\n   - `pull_count >= 7` -> `'layout-ten'`\n\n### Steps\n- 解析一级路由分区键并做同分区冷却去重 → 按抽卡张数映射居中网格类名\n\n> **提示**\n> 点击导航栏时 `onClick` 会在用户手势内立刻触发音效（满足浏览器自动播放策略），随后路由 `useEffect` 再次触发时依靠 260ms 冷却窗口优雅去重。",
+      "description_en": "Implement two helpers from TorchCode's global audio engine (`web/src/lib/sound-engine.ts`) and gacha reveal overlay (`web/src/components/gacha-ceremony.tsx`): `filter_section_sfx_events` (route section extraction + cooldown deduplication) and `reveal_grid_layout` (responsive centered grid selection by pull count).\n\n### Signature\n```python\ndef filter_section_sfx_events(events: list[tuple[str, int]], cooldown_ms: int = 260) -> list[str]:\n    # events: list of (pathname, timestamp_ms) in non-decreasing timestamp order\n    # Returns list of section keys that actually play sound after deduplication\n\ndef reveal_grid_layout(pull_count: int) -> str:\n    # Returns one of: 'layout-single', 'layout-few', 'layout-four', 'layout-six', 'layout-ten'\n```\n\n### Requirements\n1. `filter_section_sfx_events(events, cooldown_ms=260)`:\n   - Extract the first non-empty path segment as the section key (`'/'` or `''` defaults to `'problems'`).\n   - Skip an event if its section key equals the last played section key and `timestamp_ms - last_played_ms < cooldown_ms`; otherwise emit it and update last played state.\n2. `reveal_grid_layout(pull_count)`:\n   - `<= 1` -> `'layout-single'`, `2..3` -> `'layout-few'`, `4` -> `'layout-four'`, `5..6` -> `'layout-six'`, `>= 7` -> `'layout-ten'`.\n\n### Steps\n- Extract top-level route segment and deduplicate within cooldown -> map pull count to grid layout class\n\n> **Hint**\n> Firing section SFX on link click guarantees instant Web Audio unlock inside the user gesture, while the 260ms dedup window prevents double-playing when `usePathname()` settles.",
+      "examples": [
+        {
+          "input": "filter_section_sfx_events([('/daily', 100), ('/daily/today', 140), ('/cards', 180), ('/cards', 500)])",
+          "output": "['daily', 'cards', 'cards']",
+          "explanation": "140ms 时的同分区 '/daily/today' 在 260ms 冷却内被去重；180ms 切换至 '/cards' 立即播放；500ms 超出冷却后再次触发。",
+          "explanation_en": "'/daily/today' at 140ms is deduped within 260ms; switching to '/cards' at 180ms plays immediately; '/cards' at 500ms exceeds cooldown."
+        },
+        {
+          "input": "[reveal_grid_layout(n) for n in (1, 3, 4, 6, 10)]",
+          "output": "['layout-single', 'layout-few', 'layout-four', 'layout-six', 'layout-ten']",
+          "explanation": "按单抽、小包、4 张、6 张与十连自动选择对应的居中画廊布局。",
+          "explanation_en": "Selects centered gallery layouts for single, small pack, 4-pull, 6-pull, and 10-pull reveals."
+        }
+      ],
+      "images": [],
+      "initial_code": "# ✏️ YOUR IMPLEMENTATION HERE\n\ndef filter_section_sfx_events(events: list[tuple[str, int]], cooldown_ms: int = 260) -> list[str]:\n    pass\n\ndef reveal_grid_layout(pull_count: int) -> str:\n    pass\n",
+      "solution": "```python\ndef filter_section_sfx_events(events: list[tuple[str, int]], cooldown_ms: int = 260) -> list[str]:\n    played: list[str] = []\n    last_key = ''\n    last_ts = -10**18\n    for path, ts in events:\n        parts = [p for p in (path or '/').split('/') if p]\n        key = parts[0] if parts else 'problems'\n        if key == last_key and (ts - last_ts) < cooldown_ms:\n            continue\n        played.append(key)\n        last_key = key\n        last_ts = ts\n    return played\n\ndef reveal_grid_layout(pull_count: int) -> str:\n    if pull_count <= 1:\n        return 'layout-single'\n    if pull_count <= 3:\n        return 'layout-few'\n    if pull_count == 4:\n        return 'layout-four'\n    if pull_count <= 6:\n        return 'layout-six'\n    return 'layout-ten'\n```",
+      "solution_en": "```python\ndef filter_section_sfx_events(events: list[tuple[str, int]], cooldown_ms: int = 260) -> list[str]:\n    played: list[str] = []\n    last_key = ''\n    last_ts = -10**18\n    for path, ts in events:\n        parts = [p for p in (path or '/').split('/') if p]\n        key = parts[0] if parts else 'problems'\n        if key == last_key and (ts - last_ts) < cooldown_ms:\n            continue\n        played.append(key)\n        last_key = key\n        last_ts = ts\n    return played\n\ndef reveal_grid_layout(pull_count: int) -> str:\n    if pull_count <= 1:\n        return 'layout-single'\n    if pull_count <= 3:\n        return 'layout-few'\n    if pull_count == 4:\n        return 'layout-four'\n    if pull_count <= 6:\n        return 'layout-six'\n    return 'layout-ten'\n```",
+      "test_cases": [
+        {
+          "id": "section-sfx-dedup",
+          "name": "验证一级路由提取与冷却去重",
+          "code": "assert filter_section_sfx_events([('/', 0), ('/problems/1', 100), ('/daily', 150), ('/daily/2026', 350), ('/daily', 410)]) == ['problems', 'daily', 'daily']\nassert filter_section_sfx_events([]) == []",
+          "enabled": true
+        },
+        {
+          "id": "reveal-grid-breakpoints",
+          "name": "验证不同抽卡张数的居中布局映射",
+          "code": "assert [reveal_grid_layout(n) for n in (1, 2, 3, 4, 5, 6, 10)] == ['layout-single', 'layout-few', 'layout-few', 'layout-four', 'layout-six', 'layout-six', 'layout-ten']",
           "enabled": true
         }
       ]

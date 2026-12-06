@@ -195,6 +195,20 @@
   ],
   "changes": [
     {
+      "id": "section-sfx-grand-limited-and-spacious-cards",
+      "date": "2026-12-07",
+      "title": {
+        "zh-CN": "全站分区专属切换音效与去重触感交互、双周限定大舞台重构、3D 开包与翻牌仪式优化及宽敞图鉴网格",
+        "en": "Per-Section Signature Switch SFX & Deduped Tactile Audio, Grand Biweekly Limited Stage, Refined Open-Card Ceremony & Spacious Collection Grid"
+      },
+      "summary": {
+        "zh-CN": "围绕全站听觉体验与图鉴视觉舒展度完成 4 项全面优化：1) 在 `web/src/lib/sound-engine.ts` 与 `web/src/components/ui.tsx` 中为每个一级栏目（题库、题目宇宙、题集、项目库、每日见闻、图鉴、文档、网站架构、个人设置）定制差异化 Web Audio 切换和弦，同时在全局 `ensureGlobalAudioGestures` 中自动解锁音频上下文并为全站标签页、按钮与跳转链接提供 120ms 防重触感音效；2) 放大「双周限定 UP」与「常驻卡包」主舞台（500px 级高对比主舞台、更大 3D 金属箔卡包与 318px 主推卡片、2★ 信物皮肤预告、75 抽软保底刻度线与加大抽卡按钮）；3) 优化开包与翻牌揭晓界面（撕包后平滑淡出刺眼光束改为居中柔和聚光、新增稀有度汇总胶囊、按 1/3/4/6/10 抽自适应居中排布、支持 Escape 快捷跳过/关闭）；4) 将人物图鉴放宽至 `minmax(276px, 1fr)` 与 24px 间距，统一 `box-sizing` 消除右侧裁切，让卡面文字与星级更清晰易读。",
+        "en": "Deliver four targeted audio and UI polish upgrades: 1) add distinct Web Audio section-switch signatures for every top-level TorchCode route (Problems, Universe, Study Plans, Projects, Daily Brief, Cards, Documents, Architecture, Account) plus first-gesture AudioContext unlock and a 120ms-deduped global tactile click listener for tabs, filters, buttons, and links; 2) enlarge both the Biweekly Limited UP banner and Standard 3D Pack Opening stage (tall 500px showcase, larger 3D foil packs & 318px featured card, 2★ Relic Skin teaser, 75-pull soft-pity tick, and larger CTAs); 3) redesign the Gacha Ceremony reveal overlay so tearing rays smoothly cross-fade into a centered spotlight with rarity summary pills, responsive 1/3/4/6/10-pull layouts, and Escape shortcut support; 4) widen the Collection gallery to `minmax(276px, 1fr)` with 24px gutters and enforce `box-sizing: border-box` to eliminate right-edge clipping."
+      },
+      "problemKey": "torchcode-build.section-sfx-dedup-and-reveal-layout",
+      "problemId": "custom_84457c5e6cb354c882004e55b6cbcb64"
+    },
+    {
       "id": "global-sound-ceremony-rays-and-seed-sync",
       "date": "2026-12-07",
       "title": {

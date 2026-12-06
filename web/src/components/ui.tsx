@@ -8,7 +8,7 @@ import { usePathname } from "next/navigation";
 import { AlertCircle, BookOpen, ChevronDown, Files, FolderKanban, FolderTree, Layers, LogOut, Music, Newspaper, Orbit, Settings2, Sparkles, UserRound, Volume2, VolumeX, X } from "lucide-react";
 import { api, errorMessage, Difficulty } from "@/lib/api";
 import { categoryKind, categoryTagClass, findCategories, groupCategoriesByLayer, sortCategoriesByLayer } from "@/lib/categories";
-import { ensureGlobalAudioGestures, getAudioPrefs, playSfx, subscribeAudioPrefs, toggleBgm, toggleSfx } from "@/lib/sound-engine";
+import { ensureGlobalAudioGestures, getAudioPrefs, playSectionSfx, playSfx, sectionKeyForPath, subscribeAudioPrefs, toggleBgm, toggleSfx } from "@/lib/sound-engine";
 import { CategorySearch } from "./category-search";
 import { AccountAvatar } from "./account-avatar";
 import { CommandPalette } from "./command-palette";
@@ -23,6 +23,15 @@ export function SiteHeader() {
   const [cardsBadge, setCardsBadge] = useState(0);
   const [audioPrefs, setAudioPrefs] = useState<{ sfx: boolean; bgm: boolean }>({ sfx: true, bgm: false });
   const accountMenu = useRef<HTMLDetailsElement>(null);
+  const prevSectionRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    const currentSection = sectionKeyForPath(pathname);
+    if (prevSectionRef.current !== null && prevSectionRef.current !== currentSection) {
+      playSectionSfx(pathname);
+    }
+    prevSectionRef.current = currentSection;
+  }, [pathname]);
 
   useEffect(() => {
     ensureGlobalAudioGestures();
@@ -80,17 +89,17 @@ export function SiteHeader() {
   }
   return <>
     <header className="site-header">
-      <Link href="/architecture" className="brand" aria-current={pathname.startsWith("/architecture") ? "page" : undefined}>TorchCode<span>{t("网站架构")}</span></Link>
-      <nav aria-label={t("主导航")} onClick={() => playSfx("nav")}>
-        <Link href="/problems" prefetch className={pathname.startsWith("/problems") ? "active" : ""}><BookOpen size={16} />{t("题库")}</Link>
-        <Link href="/universe" prefetch className={pathname.startsWith("/universe") ? "active" : ""}><Orbit size={16} />{locale === "zh-CN" ? "题目宇宙" : "Universe"}</Link>
-        <Link href="/study-plans" className={pathname.startsWith("/study-plans") ? "active" : ""}><Layers size={16} />{t("题集")}</Link>
-        <Link href="/projects" prefetch className={pathname.startsWith("/projects") ? "active" : ""}><FolderKanban size={16} />{t("项目库")}</Link>
-        <Link href="/daily" className={pathname.startsWith("/daily") ? "active" : ""}><Newspaper size={16} />{t("每日见闻")}</Link>
-        <Link href="/cards" className={`nav-cards-link ${pathname.startsWith("/cards") ? "active" : ""}`}>
+      <Link href="/architecture" className="brand" aria-current={pathname.startsWith("/architecture") ? "page" : undefined} onClick={() => playSectionSfx("/architecture")}>TorchCode<span>{t("网站架构")}</span></Link>
+      <nav aria-label={t("主导航")}>
+        <Link href="/problems" prefetch className={pathname.startsWith("/problems") ? "active" : ""} onClick={() => playSectionSfx("/problems")}><BookOpen size={16} />{t("题库")}</Link>
+        <Link href="/universe" prefetch className={pathname.startsWith("/universe") ? "active" : ""} onClick={() => playSectionSfx("/universe")}><Orbit size={16} />{locale === "zh-CN" ? "题目宇宙" : "Universe"}</Link>
+        <Link href="/study-plans" className={pathname.startsWith("/study-plans") ? "active" : ""} onClick={() => playSectionSfx("/study-plans")}><Layers size={16} />{t("题集")}</Link>
+        <Link href="/projects" prefetch className={pathname.startsWith("/projects") ? "active" : ""} onClick={() => playSectionSfx("/projects")}><FolderKanban size={16} />{t("项目库")}</Link>
+        <Link href="/daily" className={pathname.startsWith("/daily") ? "active" : ""} onClick={() => playSectionSfx("/daily")}><Newspaper size={16} />{t("每日见闻")}</Link>
+        <Link href="/cards" className={`nav-cards-link ${pathname.startsWith("/cards") ? "active" : ""}`} onClick={() => playSectionSfx("/cards")}>
           <Sparkles size={16} />{t("图鉴")}{cardsBadge > 0 && !pathname.startsWith("/cards") && <span className="nav-cards-dot" aria-hidden="true" />}
         </Link>
-        <Link href="/documents" prefetch className={pathname === "/documents" ? "active" : ""}><Files size={16} />{t("文档")}</Link>
+        <Link href="/documents" prefetch className={pathname === "/documents" ? "active" : ""} onClick={() => playSectionSfx("/documents")}><Files size={16} />{t("文档")}</Link>
       </nav>
       <div className="site-account-controls">
         <CommandPalette />
@@ -112,18 +121,18 @@ export function SiteHeader() {
         >
           {audioPrefs.sfx ? <Volume2 size={15} /> : <VolumeX size={15} />}
         </button>
-        <label className="language-picker"><span className="visually-hidden">{t("切换界面语言")}</span><select aria-label={t("切换界面语言")} value={locale} onChange={(event) => setLocale(event.target.value as "en" | "zh-CN")}><option value="zh-CN">中文</option><option value="en">English</option></select></label>
+        <label className="language-picker"><span className="visually-hidden">{t("切换界面语言")}</span><select aria-label={t("切换界面语言")} value={locale} onChange={(event) => { playSfx("tick"); setLocale(event.target.value as "en" | "zh-CN"); }}><option value="zh-CN">中文</option><option value="en">English</option></select></label>
         {account && account.role !== "guest" && <details className="account-menu" ref={accountMenu} onKeyDown={(event) => {
           if (event.key !== "Escape" || !accountMenu.current?.open) return;
           closeAccountMenu();
           accountMenu.current.querySelector("summary")?.focus();
         }}>
-          <summary aria-label={t("账号菜单")}><AccountAvatar revision={account.avatar_revision} size={34} /></summary>
+          <summary aria-label={t("账号菜单")} onClick={() => playSfx("tick")}><AccountAvatar revision={account.avatar_revision} size={34} /></summary>
           <div className="account-menu-panel">
             <div className="account-menu-identity"><AccountAvatar revision={account.avatar_revision} size={38} /><strong>{account.email}</strong></div>
-            <Link href="/me" prefetch onClick={closeAccountMenu}><UserRound size={16} />{t("我的")}</Link>
-            <Link href="/categories" prefetch onClick={closeAccountMenu}><FolderTree size={16} />{t("分类管理")}</Link>
-            {account.role !== "member" && <Link href="/environments" onClick={closeAccountMenu}><Settings2 size={16} />{t("运行环境")}</Link>}
+            <Link href="/me" prefetch onClick={() => { playSectionSfx("/me"); closeAccountMenu(); }}><UserRound size={16} />{t("我的")}</Link>
+            <Link href="/categories" prefetch onClick={() => { playSectionSfx("/categories"); closeAccountMenu(); }}><FolderTree size={16} />{t("分类管理")}</Link>
+            {account.role !== "member" && <Link href="/environments" onClick={() => { playSectionSfx("/environments"); closeAccountMenu(); }}><Settings2 size={16} />{t("运行环境")}</Link>}
             <button type="button" disabled={isSigningOut} onClick={() => void signOut()}><LogOut size={16} />{t("退出登录")}</button>
           </div>
         </details>}
@@ -144,13 +153,18 @@ export function Modal({ title, children, onClose, isBusy = false, wide = false, 
   useEffect(() => {
     const dialog = reference.current;
     dialog?.showModal();
+    playSfx("modalOpen");
     return () => dialog?.close();
   }, []);
+  function handleClose() {
+    playSfx("modalClose");
+    onClose();
+  }
   return <dialog ref={reference} aria-labelledby={titleId} className={["modal", wide && "modal-wide", className].filter(Boolean).join(" ")}
-    onCancel={(event) => { event.preventDefault(); if (!isBusy) onClose(); }}
-    onClick={closeOnBackdrop ? (event) => { if (event.target === event.currentTarget && !isBusy) onClose(); } : undefined}>
+    onCancel={(event) => { event.preventDefault(); if (!isBusy) handleClose(); }}
+    onClick={closeOnBackdrop ? (event) => { if (event.target === event.currentTarget && !isBusy) handleClose(); } : undefined}>
     <div className="modal-content">
-      <div className="modal-heading"><h2 id={titleId}>{title}</h2><button className="icon-button" aria-label={t("关闭")} onClick={onClose} disabled={isBusy}><X size={20} /></button></div>
+      <div className="modal-heading"><h2 id={titleId}>{title}</h2><button className="icon-button" aria-label={t("关闭")} onClick={handleClose} disabled={isBusy}><X size={20} /></button></div>
       {children}
     </div>
   </dialog>;

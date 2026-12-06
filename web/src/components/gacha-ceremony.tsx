@@ -123,45 +123,72 @@ export function GachaCeremonyOverlay({
       ctx.clearRect(0, 0, cw, ch);
 
       const cx = cw / 2;
-      const cy = phase === "tearing" ? ch * 0.41 : ch * 0.28;
+      const cy = phase === "tearing" ? ch * 0.44 : ch * 0.52;
       const progress = Math.min(1, elapsed / 0.55);
-      const fadeOut = phase === "reveal" ? Math.max(0.18, 1 - Math.max(0, elapsed - 1.1) * 0.5) : 1;
+      // Dissolve harsh tearing rays cleanly once cards are revealed, leaving a soft centered spotlight
+      const rayFadeOut = phase === "reveal" ? Math.max(0, 1 - Math.max(0, elapsed - 0.92) * 1.9) : 1;
 
-      // Volumetric light rays shooting upward from torn mouth
-      if (progress > 0.05 && fadeOut > 0.02) {
+      // Volumetric light rays shooting upward from torn mouth (active during tear, smooth fade into reveal)
+      if (progress > 0.05 && rayFadeOut > 0.01) {
         const rays = bestTier >= 4 ? 16 : 11;
-        const span = Math.min(260, cw * 0.35) * progress;
+        const span = Math.min(280, cw * 0.36) * progress;
         const x0 = cx - span / 2;
+        const rayCy = ch * 0.44;
         for (let i = 0; i < rays; i++) {
           const f = (i + 0.5) / rays;
           const bx = x0 + span * f;
           const color = colors[i % colors.length];
-          const angle = -Math.PI / 2 + (f - 0.5) * (phase === "tearing" ? 1.5 : 2.2) + Math.sin(now * 0.002 + i * 1.9) * 0.08;
+          const angle = -Math.PI / 2 + (f - 0.5) * 1.45 + Math.sin(now * 0.002 + i * 1.9) * 0.07;
           const len = ch * (0.38 + 0.45 * progress) * (0.85 + 0.2 * Math.sin(now * 0.004 + i));
           const dx = Math.cos(angle);
           const dy = Math.sin(angle);
           const near = (span / rays) * 0.65;
           const far = near + len * 0.09;
-          const g = ctx.createLinearGradient(bx, cy, bx + dx * len, cy + dy * len);
-          g.addColorStop(0, hexToRgba(color, 0.58 * fadeOut));
-          g.addColorStop(0.38, hexToRgba(color, 0.24 * fadeOut));
+          const g = ctx.createLinearGradient(bx, rayCy, bx + dx * len, rayCy + dy * len);
+          g.addColorStop(0, hexToRgba(color, 0.55 * rayFadeOut));
+          g.addColorStop(0.38, hexToRgba(color, 0.22 * rayFadeOut));
           g.addColorStop(1, hexToRgba(color, 0));
           ctx.fillStyle = g;
           ctx.beginPath();
-          ctx.moveTo(bx + dy * near, cy - dx * near);
-          ctx.lineTo(bx + dx * len + dy * far, cy + dy * len - dx * far);
-          ctx.lineTo(bx + dx * len - dy * far, cy + dy * len + dx * far);
-          ctx.lineTo(bx - dy * near, cy + dx * near);
+          ctx.moveTo(bx + dy * near, rayCy - dx * near);
+          ctx.lineTo(bx + dx * len + dy * far, rayCy + dy * len - dx * far);
+          ctx.lineTo(bx + dx * len - dy * far, rayCy + dy * len + dx * far);
+          ctx.lineTo(bx - dy * near, rayCy + dx * near);
           ctx.closePath();
           ctx.fill();
         }
 
-        const glow = ctx.createRadialGradient(cx, cy, 0, cx, cy, Math.max(120, span * 1.2));
-        glow.addColorStop(0, `rgba(255,255,255,${0.82 * fadeOut})`);
-        glow.addColorStop(0.35, hexToRgba(colors[0], 0.42 * fadeOut));
+        const glow = ctx.createRadialGradient(cx, rayCy, 0, cx, rayCy, Math.max(130, span * 1.25));
+        glow.addColorStop(0, `rgba(255,255,255,${0.78 * rayFadeOut})`);
+        glow.addColorStop(0.35, hexToRgba(colors[0], 0.4 * rayFadeOut));
         glow.addColorStop(1, hexToRgba(colors[0], 0));
         ctx.fillStyle = glow;
         ctx.fillRect(0, 0, cw, ch);
+      }
+
+      // Soft ambient spotlight halo behind the revealed cards (replaces stiff top rays)
+      if (phase === "reveal") {
+        const auraR = Math.min(cw, ch) * 0.62;
+        const aura = ctx.createRadialGradient(cx, cy, 0, cx, cy, auraR);
+        aura.addColorStop(0, hexToRgba(colors[0], bestTier >= 3 ? 0.16 : 0.1));
+        aura.addColorStop(0.55, hexToRgba(colors[1] || colors[0], bestTier >= 3 ? 0.06 : 0.035));
+        aura.addColorStop(1, hexToRgba(colors[0], 0));
+        ctx.fillStyle = aura;
+        ctx.fillRect(0, 0, cw, ch);
+
+        if (motes.length < 28 && Math.random() < 0.22) {
+          motes.push({
+            x: cx + (Math.random() - 0.5) * Math.min(cw * 0.78, 920),
+            y: ch * (0.28 + Math.random() * 0.56),
+            vx: (Math.random() - 0.5) * 14,
+            vy: -(16 + Math.random() * 28),
+            age: 0,
+            life: 1.6 + Math.random() * 1.4,
+            size: 1.2 + Math.random() * 2.1,
+            color: colors[Math.floor(Math.random() * colors.length)],
+            star: Math.random() < 0.4,
+          });
+        }
       }
 
       // Burst motes at foil tear climax
@@ -255,7 +282,44 @@ export function GachaCeremonyOverlay({
     return () => timers.forEach((id) => window.clearTimeout(id));
   }, [phase, pulls]);
 
+  // Allow Escape key to skip tearing or close once cards are revealed
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      if (phase === "tearing") {
+        setPhase("reveal");
+        setFlippedCount(pulls.length);
+        playSfx("reveal", bestTier);
+      } else {
+        playSfx("modalClose");
+        onClose();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [bestTier, onClose, phase, pulls.length]);
+
   const tierClass = `ceremony-tier-${bestTier}`;
+  const gridLayoutClass =
+    pulls.length === 1
+      ? "layout-single"
+      : pulls.length <= 3
+        ? "layout-few"
+        : pulls.length === 4
+          ? "layout-four"
+          : pulls.length <= 6
+            ? "layout-six"
+            : "layout-ten";
+
+  const raritySummary = useMemo(() => {
+    const counts: Partial<Record<Rarity, number>> = {};
+    let newCount = 0;
+    for (const p of pulls) {
+      counts[p.rarity] = (counts[p.rarity] || 0) + 1;
+      if (p.is_new) newCount++;
+    }
+    return { counts, newCount };
+  }, [pulls]);
 
   return (
     <div className={`gacha-ceremony-backdrop ${tierClass}`} role="dialog" aria-modal="true">
@@ -296,7 +360,15 @@ export function GachaCeremonyOverlay({
               {t("全部翻开")}
             </button>
           )}
-          <button type="button" className="icon-button" aria-label={t("关闭")} onClick={onClose}>
+          <button
+            type="button"
+            className="icon-button"
+            aria-label={t("关闭")}
+            onClick={() => {
+              playSfx("modalClose");
+              onClose();
+            }}
+          >
             <X size={20} />
           </button>
         </div>
@@ -304,7 +376,10 @@ export function GachaCeremonyOverlay({
 
       {phase === "tearing" ? (
         <div className="gacha-ceremony-tear-stage">
-          <Pack3DHero spec={packSpec} tearRef={tearRef} disabled />
+          <div className="gacha-ceremony-pack-wrap">
+            <Pack3DHero spec={packSpec} tearRef={tearRef} disabled />
+          </div>
+          <div className="gacha-ceremony-pack-caption">{packSpec.title}</div>
           {bestTier >= 3 && (
             <div className={`gacha-ceremony-flash-tag tier-${bestTier}`}>
               {bestTier >= 4 ? "✦ UR LEGENDARY ARRIVAL ✦" : "✦ SSR RARE SIGNAL ✦"}
@@ -313,7 +388,27 @@ export function GachaCeremonyOverlay({
         </div>
       ) : (
         <div className="gacha-ceremony-reveal-body">
-          <div className={`gacha-ceremony-grid ${pulls.length <= 3 ? "compact" : ""}`}>
+          <div className="gacha-ceremony-reveal-head">
+            <h2>
+              {locale === "zh-CN"
+                ? `获得 ${pulls.length} 位人类角色`
+                : `Obtained ${pulls.length} Human Card(s)`}
+            </h2>
+            <div className="gacha-ceremony-summary-pills">
+              {(["UR", "SSR", "SR", "R", "N"] as Rarity[]).map((r) =>
+                raritySummary.counts[r] ? (
+                  <span key={r} className={`ceremony-summary-pill rarity-${r.toLowerCase()}`}>
+                    {r} ×{raritySummary.counts[r]}
+                  </span>
+                ) : null,
+              )}
+              {raritySummary.newCount > 0 && (
+                <span className="ceremony-summary-pill is-new">NEW ×{raritySummary.newCount}</span>
+              )}
+            </div>
+          </div>
+
+          <div className={`gacha-ceremony-grid ${gridLayoutClass}`}>
             {pulls.map((item, idx) => {
               const flipped = idx < flippedCount;
               return (
@@ -352,7 +447,7 @@ export function GachaCeremonyOverlay({
                       }}
                     >
                       <div className="ceremony-card-back-crest">
-                        <Sparkles size={24} />
+                        <Sparkles size={26} />
                       </div>
                     </button>
                   )}
@@ -364,7 +459,7 @@ export function GachaCeremonyOverlay({
           <div className="gacha-ceremony-actions">
             <button
               type="button"
-              className="cards-btn-primary"
+              className="cards-btn-primary ceremony-confirm-btn"
               onClick={() => {
                 playSfx("claim");
                 onClose();
@@ -372,6 +467,9 @@ export function GachaCeremonyOverlay({
             >
               {t("收入图鉴")}
             </button>
+            <span className="gacha-ceremony-hint">
+              {locale === "zh-CN" ? "点击任意卡片可查看完整人物档案" : "Click any card to inspect its full dossier"}
+            </span>
           </div>
         </div>
       )}

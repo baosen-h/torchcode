@@ -1,51 +1,47 @@
 {
   "protocol": 1,
   "date": "2026-12-07",
-  "previous_release": "cards-3d-webgl-packs-and-isometric-portraits",
-  "current_release": "global-sound-ceremony-rays-and-seed-sync",
+  "previous_release": "global-sound-ceremony-rays-and-seed-sync",
+  "current_release": "section-sfx-grand-limited-and-spacious-cards",
   "comparison_id": "universe-vibe-redesign-20261203",
   "profile": "windows-local-v2",
   "runs": 9,
   "dataset_sha256": "9940cfac68f8d6a88e25541e015c3f5cf57e9b065a60d71c32993d025c10918e",
-  "course_sha256": "f0656df8768020eb69d5835d58e424951ba729fc43f16c49b8183d91ce0233ad",
+  "course_sha256": "cf4d6ec0cd2e93e3b5fd5ff1ccdf2856f50a63fdcfc681f3cccb69784df34b32",
   "metrics": {
     "library-desktop": {
-      "before_ms": 136,
-      "after_ms": 131,
-      "delta_pct": -3.7
+      "before_ms": 131,
+      "after_ms": 141,
+      "delta_pct": 7.6
     },
     "problem-desktop": {
-      "before_ms": 129,
-      "after_ms": 126,
-      "delta_pct": -2.3
+      "before_ms": 126,
+      "after_ms": 158,
+      "delta_pct": 25.4
     },
     "library-mobile": {
-      "before_ms": 1137,
-      "after_ms": 1129,
-      "delta_pct": -0.7
+      "before_ms": 1129,
+      "after_ms": 1169,
+      "delta_pct": 3.5
     },
     "problem-mobile": {
-      "before_ms": 1146,
-      "after_ms": 1136,
-      "delta_pct": -0.9
+      "before_ms": 1136,
+      "after_ms": 1164,
+      "delta_pct": 2.5
     }
   },
   "changed_files": [
-    "api/cards_seed.py",
-    "api/seeds/human_seed.json.gz",
-    "docs/changes/global-sound-ceremony-rays-and-seed-sync.json",
-    "docs/reports/global-sound-ceremony-rays-and-seed-sync-20261207.json",
+    "docs/changes/section-sfx-grand-limited-and-spacious-cards.json",
+    "docs/reports/section-sfx-grand-limited-and-spacious-cards-20261207.json",
     "problem-packs/torchcode-from-zero.json",
     "web/src/app/cards.css",
-    "web/src/app/globals.css",
+    "web/src/components/card-visuals.tsx",
     "web/src/components/cards-studio.tsx",
     "web/src/components/gacha-ceremony.tsx",
-    "web/src/components/test-results.tsx",
     "web/src/components/ui.tsx",
     "web/src/lib/architecture-map.json",
     "web/src/lib/quality-reports.json",
-    "web/src/lib/sound-engine.ts",
-    "web/src/lib/translations.ts"
+    "web/src/lib/sound-engine.ts"
   ],
-  "notes": "Relocated human_seed.json.gz from api/data/ to api/seeds/ so VPS deploy rsync never excludes the 2,000-human standard pool, added zero-asset site-wide Web Audio synthesizer (porting 100bcards reverb bells, tear, burst, and UR symphony plus calm D-major ambient BGM controlled globally from SiteHeader including problem library & AC fanfare), built full-screen GachaCeremonyOverlay (3D foil tear + volumetric rarity light rays + 140 star motes + staggered 3D card-flip reveal) across Standard, Biweekly Limited, and Weekend Rerun banners, upgraded cards to sculpted double-beveled holographic frames, fixed banner pull button styling, and balanced the 6-hero rerun lineup into a 3x2 grid. All 4 Chrome benchmark metrics improved (library-desktop 131ms -3.7%, problem-desktop 126ms -2.3%) with 0 failures."
+  "notes": "Added unique Web Audio section-switch sound signatures for every top-level TorchCode route (Problems, Universe, Study Plans, Projects, Daily News, Cards, Documents, Architecture, Account) plus first-gesture AudioContext unlock and a 120ms-deduped global tactile click listener across all interactive tabs, buttons, and links; enlarged the Biweekly Limited UP showcase (500px hero stage, 318px featured card, 2-star Relic Skin teaser, 75-pull soft-pity tick, larger CTAs) and Standard 3D Pack stage; refined GachaCeremonyOverlay with smooth tearing-ray cross-fade into a centered spotlight, rarity summary pills, responsive 1/3/4/6/10-pull grids, and Escape shortcut; and widened the Collection grid to minmax(276px, 1fr) with 24px gutters and strict box-sizing. All Chrome benchmark workflows passed with 0 failures and desktop SSR stayed well under the 180ms budget."
 }

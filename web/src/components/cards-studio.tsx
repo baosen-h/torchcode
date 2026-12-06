@@ -534,84 +534,121 @@ export function CardsStudio() {
             </span>
           </div>
 
-          {gachaMode === "standard" && (
-            <section className="pack3d-stage">
-              <div className="pack3d-level-row">
-                <strong className="pack3d-lv-label">Lv {state.profile.level}</strong>
-                <div className="pack3d-cells" aria-label={`EXP ${state.profile.exp}/${state.profile.exp_needed}`}>
-                  {Array.from({ length: 10 }, (_, i) => (
-                    <span key={i} className={`pack3d-cell ${i < filledCells ? "lit" : ""}`} />
-                  ))}
+          {gachaMode === "standard" && (() => {
+            const activeDef = state.pack_defs[effectivePackKey];
+            const packTitle = activeDef
+              ? (locale === "en" ? activeDef.name_en : activeDef.name)
+              : effectivePackKey;
+            const packDesc = activeDef
+              ? (locale === "en" ? activeDef.desc_en : activeDef.desc)
+              : "";
+            const packCardCount = activeDef?.cards ?? 3;
+            return (
+              <section className="pack3d-stage">
+                <div className="pack3d-stage-header">
+                  <div className="pack3d-stage-info">
+                    <div className="pack3d-stage-title-row">
+                      <h2>{packTitle}</h2>
+                      <span className="pack3d-cards-pill">
+                        {locale === "zh-CN" ? `每包含 ${packCardCount} 张` : `${packCardCount} cards / pack`}
+                      </span>
+                    </div>
+                    {packDesc && <p className="pack3d-stage-desc">{packDesc}</p>}
+                  </div>
+
+                  <div className="pack3d-level-row">
+                    <strong className="pack3d-lv-label">Lv.{state.profile.level}</strong>
+                    <div className="pack3d-cells" aria-label={`EXP ${state.profile.exp}/${state.profile.exp_needed}`}>
+                      {Array.from({ length: 10 }, (_, i) => (
+                        <span key={i} className={`pack3d-cell ${i < filledCells ? "lit" : ""}`} />
+                      ))}
+                    </div>
+                    <span className="muted" style={{ fontSize: "0.82rem" }}>
+                      {t("累计抽卡")} {state.profile.total_draws}
+                    </span>
+                  </div>
                 </div>
-                <span className="muted" style={{ fontSize: "0.78rem" }}>
-                  {t("累计抽卡")} {state.profile.total_draws}
-                </span>
-              </div>
 
-              <div className="pack3d-center-wrap">
-                <Pack3DHero
-                  spec={heroPackSpec}
-                  disabled={busy}
-                  empty={effectivePackQty === 0}
-                  tearRef={heroTearRef}
-                  onOpen={() => void handleOpenPack(1)}
-                />
-                <span className="pack3d-count-badge">×{effectivePackQty}</span>
-              </div>
+                <div className="pack3d-center-wrap">
+                  <div className="pack3d-pedestal-glow" aria-hidden="true" />
+                  <Pack3DHero
+                    spec={heroPackSpec}
+                    disabled={busy}
+                    empty={effectivePackQty === 0}
+                    tearRef={heroTearRef}
+                    onOpen={() => void handleOpenPack(1)}
+                  />
+                  <span className={`pack3d-count-badge ${effectivePackQty > 0 ? "has-qty" : ""}`}>
+                    ×{effectivePackQty}
+                  </span>
+                </div>
 
-              <div className="pack-actions-row">
-                <button
-                  type="button"
-                  className="cards-btn-primary"
-                  disabled={busy}
-                  onClick={() => void handleOpenPack(1)}
-                >
-                  <Sparkles size={15} /> {effectivePackQty > 0 ? t("拆 1 包") : t("去货架领免费包 →")}
-                </button>
-                {effectivePackQty >= 2 && (
+                <div className="pack-actions-row">
                   <button
                     type="button"
-                    className="cards-btn-secondary"
+                    className="cards-btn-primary pack-open-cta"
                     disabled={busy}
-                    onClick={() => void handleOpenPack(Math.min(5, effectivePackQty))}
+                    onClick={() => void handleOpenPack(1)}
                   >
-                    {locale === "zh-CN" ? `连拆 ${Math.min(5, effectivePackQty)} 包` : `Open ×${Math.min(5, effectivePackQty)}`}
+                    <Sparkles size={16} />
+                    {effectivePackQty > 0
+                      ? t("拆 1 包")
+                      : state.market.unclaimed_count > 0
+                        ? `${t("去货架领免费包 →")} (${state.market.unclaimed_count})`
+                        : t("去货架领免费包 →")}
                   </button>
-                )}
-              </div>
-
-              <div className="pack3d-groove-tray">
-                {packEntries.length === 0 ? (
-                  <span className="muted" style={{ fontSize: "0.84rem", padding: "12px 6px" }}>
-                    {t("当前背包没有卡包了，去「30分钟货架」一键领取免费卡包吧。")}
-                  </span>
-                ) : (
-                  packEntries.map(([key, qty], idx) => (
+                  {effectivePackQty >= 2 && (
                     <button
-                      key={key}
                       type="button"
-                      className={`pack3d-tray-slot ${effectivePackKey === key ? "active" : ""}`}
-                      onClick={() => {
-                        setSelectedPackKey(key);
-                        playSfx("tick");
-                      }}
-                      title={locale === "en" ? state.pack_defs[key]?.name_en : state.pack_defs[key]?.name}
+                      className="cards-btn-secondary pack-open-cta"
+                      disabled={busy}
+                      onClick={() => void handleOpenPack(Math.min(5, effectivePackQty))}
                     >
-                      <Pack3DMini spec={makePackSpec(key)} phase={idx * 1.1} roll={idx % 2 ? 0.04 : -0.04} />
-                      <span className="pack3d-tray-qty">×{qty}</span>
+                      {locale === "zh-CN" ? `连拆 ${Math.min(5, effectivePackQty)} 包` : `Open ×${Math.min(5, effectivePackQty)}`}
                     </button>
-                  ))
-                )}
-              </div>
-            </section>
-          )}
+                  )}
+                </div>
+
+                <div className="pack3d-groove-tray">
+                  {packEntries.length === 0 ? (
+                    <span className="muted" style={{ fontSize: "0.88rem", padding: "14px 10px" }}>
+                      {t("当前背包没有卡包了，去「30分钟货架」一键领取免费卡包吧。")}
+                    </span>
+                  ) : (
+                    packEntries.map(([key, qty], idx) => {
+                      const def = state.pack_defs[key];
+                      const shortName = def ? (locale === "en" ? def.name_en : def.name) : key;
+                      return (
+                        <button
+                          key={key}
+                          type="button"
+                          className={`pack3d-tray-slot ${effectivePackKey === key ? "active" : ""}`}
+                          onClick={() => {
+                            setSelectedPackKey(key);
+                            playSfx("tick");
+                          }}
+                          title={shortName}
+                        >
+                          <div className="pack3d-tray-canvas-wrap">
+                            <Pack3DMini spec={makePackSpec(key)} phase={idx * 1.1} roll={idx % 2 ? 0.04 : -0.04} />
+                          </div>
+                          <span className="pack3d-tray-name">{shortName}</span>
+                          <span className="pack3d-tray-qty">×{qty}</span>
+                        </button>
+                      );
+                    })
+                  )}
+                </div>
+              </section>
+            );
+          })()}
 
           {gachaMode === "limited" && featuredHero && (
             <section className="banner-stage banner-limited">
               <div className="banner-hero-grid">
                 <div className="banner-hero-info">
                   <span className="banner-kicker">
-                    <Crown size={14} />
+                    <Crown size={15} />
                     {t("双周限定 UP")} · {t("剩余")} {formatCountdown(limitedLeft)}
                   </span>
                   <h2>{locale === "en" && featuredHero.name_en ? featuredHero.name_en : featuredHero.name}</h2>
@@ -625,6 +662,20 @@ export function CardsStudio() {
                       : featuredHero.stages?.[0]?.wish}”
                   </p>
 
+                  {featuredHero.relic && (
+                    <div
+                      className="banner-relic-teaser"
+                      style={{ "--relic-accent": featuredHero.relic.accent || "#f5c451" } as React.CSSProperties}
+                    >
+                      <span className="banner-relic-dot" aria-hidden="true" />
+                      <span>
+                        {locale === "zh-CN"
+                          ? `2★ 解锁专属信物皮肤：${featuredHero.relic.name}`
+                          : `2★ Exclusive Relic Skin: ${featuredHero.relic.name_en || featuredHero.relic.name}`}
+                      </span>
+                    </div>
+                  )}
+
                   <div className="pity-box">
                     <div className="pity-head">
                       <span>{t("保底进度（75 抽软保底 · 100 抽必出 · 跨期继承）")}</span>
@@ -632,11 +683,12 @@ export function CardsStudio() {
                         {state.profile.limited_pity} / {state.banners.limited.hard_pity}
                       </strong>
                     </div>
-                    <div className="level-bar-track">
+                    <div className="level-bar-track has-soft-pity">
                       <div
                         className="level-bar-fill"
                         style={{ width: `${Math.min(100, state.profile.limited_pity)}%` }}
                       />
+                      <span className="soft-pity-tick" style={{ left: "75%" }} title="75 Soft Pity" />
                     </div>
                   </div>
 
@@ -647,7 +699,7 @@ export function CardsStudio() {
                       disabled={busy || state.profile.tickets < 1}
                       onClick={() => void handlePullBanner("limited", 1)}
                     >
-                      <Ticket size={15} /> {t("单抽")} (1)
+                      <Ticket size={16} /> {t("单抽")} (1)
                     </button>
                     <button
                       type="button"
@@ -655,10 +707,17 @@ export function CardsStudio() {
                       disabled={busy || state.profile.tickets < 10}
                       onClick={() => void handlePullBanner("limited", 10)}
                     >
-                      <Sparkles size={15} /> {t("十连抽")} (10)
+                      <Sparkles size={16} /> {t("十连抽")} (10)
                     </button>
                     {state.profile.tickets < 1 && (
-                      <button type="button" className="cards-btn-link" onClick={() => setTab("market")}>
+                      <button
+                        type="button"
+                        className="cards-btn-link"
+                        onClick={() => {
+                          playSfx("tab");
+                          setTab("market");
+                        }}
+                      >
                         {t("去 30 分钟货架领免费星票 →")}
                       </button>
                     )}
@@ -673,7 +732,7 @@ export function CardsStudio() {
                       roll={-0.06}
                     />
                   </div>
-                  <div style={{ flex: 1, minWidth: 210 }}>
+                  <div className="banner-featured-card">
                     <CharacterCardTile
                       entity={featuredHero}
                       stars={0}
@@ -979,20 +1038,22 @@ export function CardsStudio() {
               ))}
             </div>
 
-            <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
-              <div style={{ position: "relative" }}>
-                <Search size={14} style={{ position: "absolute", left: 10, top: 10, color: "var(--muted)" }} />
+            <div className="collection-search-bar">
+              <div className="collection-search-input-wrap">
+                <Search size={14} className="collection-search-icon" />
                 <input
                   type="search"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder={t("搜索姓名或职业...")}
-                  style={{ paddingLeft: 30, minWidth: 180 }}
                 />
               </div>
               <select
                 value={sortBy}
-                onChange={(e) => setSortBy(e.target.value as "newest" | "rarity" | "stars")}
+                onChange={(e) => {
+                  playSfx("tick");
+                  setSortBy(e.target.value as "newest" | "rarity" | "stars");
+                }}
                 aria-label={t("排序方式")}
               >
                 <option value="newest">{t("最新收录")}</option>

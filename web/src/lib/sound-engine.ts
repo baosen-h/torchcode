@@ -13,7 +13,10 @@ const NOTE: Record<string, number> = {
 export type SfxKind =
   | "tick"
   | "nav"
+  | "tab"
   | "sheet"
+  | "modalOpen"
+  | "modalClose"
   | "fav"
   | "unfav"
   | "claim"
@@ -268,11 +271,21 @@ function tone(
   osc.stop(t + duration + 0.08);
 }
 
+let lastSectionKey = "";
+let lastSectionAt = 0;
+let lastSoundAt = 0;
+let globalListenersAttached = false;
+
+function markSoundPlayed() {
+  lastSoundAt = typeof performance !== "undefined" ? performance.now() : Date.now();
+}
+
 export function playSfx(kind: SfxKind, tier = 0) {
   loadPrefs();
   if (!sfxEnabled) return;
   const ctx = ensureContext();
   if (!ctx) return;
+  markSoundPlayed();
 
   try {
     const t = ctx.currentTime + 0.012;
@@ -283,10 +296,19 @@ export function playSfx(kind: SfxKind, tier = 0) {
       bell(1568, t, 0.07, 0.045, 0.2);
       hiss(t, 0.03, 0.025, { type: "highpass", f0: 5000 });
     } else if (kind === "nav") {
-      hiss(t, 0.11, 0.035, { f0: 700, f1: 1700, q: 0.7 });
-    } else if (kind === "sheet") {
-      hiss(t, 0.14, 0.045, { type: "lowpass", f0: 900, f1: 300 });
-      bell(NOTE.A5, t, 0.2, 0.03);
+      hiss(t, 0.12, 0.045, { f0: 800, f1: 2100, q: 0.75 });
+      bell(NOTE.A5, t, 0.16, 0.045, 0.32);
+      bell(NOTE.D6, t + 0.045, 0.22, 0.04, 0.35);
+    } else if (kind === "tab") {
+      hiss(t, 0.055, 0.03, { type: "bandpass", f0: 1400, f1: 2400, q: 1.1 });
+      bell(NOTE.D6, t, 0.11, 0.042, 0.22);
+    } else if (kind === "sheet" || kind === "modalOpen") {
+      hiss(t, 0.13, 0.045, { type: "lowpass", f0: 1100, f1: 420 });
+      bell(NOTE.A5, t, 0.18, 0.04, 0.35);
+      bell(NOTE.D6, t + 0.04, 0.24, 0.036, 0.38);
+    } else if (kind === "modalClose") {
+      hiss(t, 0.1, 0.035, { type: "lowpass", f0: 850, f1: 280 });
+      bell(NOTE.A5, t, 0.14, 0.032, 0.25);
     } else if (kind === "fav") {
       bell(NOTE.D6, t, 0.28, 0.07);
       bell(NOTE.A6, t + 0.09, 0.42, 0.07);
@@ -462,20 +484,168 @@ export function toggleBgm(): boolean {
     playSfx("fav");
   } else {
     stopBgmLoop();
+    playSfx("unfav");
   }
   notify();
   return bgmEnabled;
 }
 
-/** Resume saved BGM preference gently on the first user gesture anywhere in the app. */
-export function ensureGlobalAudioGestures() {
-  if (typeof window === "undefined") return;
+export function sectionKeyForPath(pathname: string): string {
+  const seg = (pathname || "/").split("/").filter(Boolean)[0] || "problems";
+  return seg;
+}
+
+/**
+ * Play a distinct, tasteful signature sound effect for each top-level section of TorchCode
+ * (Problem Library, Universe, Study Plans, Projects, Daily News, Cards, Documents, Architecture, Account).
+ */
+export function playSectionSfx(pathname: string) {
   loadPrefs();
-  const unlock = () => {
-    if (bgmEnabled && !bgmTimer) {
+  if (!sfxEnabled) return;
+  const key = sectionKeyForPath(pathname);
+  const nowMs = typeof performance !== "undefined" ? performance.now() : Date.now();
+  if (key === lastSectionKey && nowMs - lastSectionAt < 260) return;
+  lastSectionKey = key;
+  lastSectionAt = nowMs;
+
+  const ctx = ensureContext();
+  if (!ctx) return;
+  markSoundPlayed();
+
+  try {
+    const t = ctx.currentTime + 0.01;
+    switch (key) {
+      case "problems":
+        // Crisp focused studio fifth (D5 -> A5)
+        hiss(t, 0.07, 0.028, { f0: 1200, f1: 2400, q: 0.9 });
+        bell(NOTE.D5, t, 0.18, 0.052, 0.28);
+        bell(NOTE.A5, t + 0.055, 0.26, 0.048, 0.34);
+        break;
+      case "universe":
+        // Ethereal cosmic shimmer (E5 -> B5 -> Fs6)
+        hiss(t, 0.16, 0.032, { type: "highpass", f0: 1600, f1: 4200, wet: 0.45 });
+        bell(NOTE.E5, t, 0.32, 0.042, 0.62);
+        bell(NOTE.B4 * 2, t + 0.06, 0.36, 0.038, 0.68);
+        bell(NOTE.Fs6, t + 0.12, 0.45, 0.032, 0.72);
+        break;
+      case "study-plans":
+        // Warm layered stack chord (D5 + Fs5 + A5)
+        hiss(t, 0.09, 0.03, { type: "lowpass", f0: 1100, f1: 500 });
+        bell(NOTE.D5, t, 0.22, 0.042, 0.36);
+        bell(NOTE.Fs5, t + 0.04, 0.24, 0.042, 0.38);
+        bell(NOTE.A5, t + 0.08, 0.3, 0.04, 0.42);
+        break;
+      case "projects":
+        // Grounded blueprint tap + warm fifth (A4 -> E5)
+        thump(t, 135, 65, 0.11, 0.11);
+        bell(NOTE.A4, t + 0.01, 0.2, 0.05, 0.28);
+        bell(NOTE.E5, t + 0.065, 0.26, 0.046, 0.34);
+        break;
+      case "daily":
+        // Newspaper page turn + bright morning chime (Fs5 -> A5 -> D6)
+        hiss(t, 0.12, 0.048, { type: "bandpass", f0: 1000, f1: 2800, q: 0.75 });
+        bell(NOTE.Fs5, t + 0.015, 0.2, 0.046, 0.35);
+        bell(NOTE.A5, t + 0.065, 0.24, 0.044, 0.4);
+        bell(NOTE.D6, t + 0.115, 0.32, 0.042, 0.45);
+        break;
+      case "cards":
+        // Collectible sparkle arpeggio (A5 -> Cs6 -> Fs6)
+        hiss(t, 0.11, 0.034, { type: "highpass", f0: 2400, f1: 6200, wet: 0.4 });
+        bell(NOTE.A5, t, 0.24, 0.048, 0.45);
+        bell(NOTE.Cs6, t + 0.05, 0.28, 0.046, 0.5);
+        bell(NOTE.Fs6, t + 0.1, 0.38, 0.044, 0.58);
+        break;
+      case "documents":
+        // Soft paper turn + calm reading tone (E5 -> A5)
+        hiss(t, 0.14, 0.052, { type: "lowpass", f0: 1300, f1: 380, wet: 0.2 });
+        bell(NOTE.E5, t + 0.02, 0.22, 0.04, 0.3);
+        bell(NOTE.A5, t + 0.08, 0.26, 0.036, 0.34);
+        break;
+      case "architecture":
+        // Clean studio synth ping (D5 -> Fs5 -> D6)
+        bell(NOTE.D5, t, 0.2, 0.044, 0.34);
+        bell(NOTE.Fs5, t + 0.045, 0.22, 0.042, 0.38);
+        bell(NOTE.D6, t + 0.09, 0.32, 0.04, 0.44);
+        break;
+      case "me":
+      case "categories":
+      case "environments":
+        // Warm account / settings chime (G5 -> D6)
+        bell(NOTE.G5, t, 0.18, 0.042, 0.32);
+        bell(NOTE.D6, t + 0.055, 0.24, 0.038, 0.36);
+        break;
+      default:
+        playSfx("nav");
+        break;
+    }
+  } catch {
+    // ignore audio interruption
+  }
+}
+
+/**
+ * Unlock Web Audio cleanly on first user gesture and provide gentle, deduplicated
+ * tactile SFX across every section of TorchCode (tabs, buttons, filters, links)
+ * whenever a component has not already triggered a custom sound for that click.
+ */
+export function ensureGlobalAudioGestures() {
+  if (typeof window === "undefined" || globalListenersAttached) return;
+  globalListenersAttached = true;
+  loadPrefs();
+
+  const unlockAudio = () => {
+    if (sfxEnabled || bgmEnabled) {
       ensureContext();
+    }
+    if (bgmEnabled && !bgmTimer) {
       startBgmLoop();
     }
   };
-  window.addEventListener("pointerdown", unlock, { once: true, passive: true });
+
+  const handleGlobalClick = (event: MouseEvent) => {
+    loadPrefs();
+    if (!sfxEnabled) return;
+    const nowMs = typeof performance !== "undefined" ? performance.now() : Date.now();
+    // Skip if React's onClick already fired a specific SFX (nav, section, claim, fav, tear, toggle...)
+    if (nowMs - lastSoundAt < 120) return;
+
+    const target = event.target instanceof Element ? event.target : null;
+    if (!target) return;
+
+    const interactive = target.closest(
+      'button, a[href], summary, [role="tab"], [role="button"], .filter-chip',
+    );
+    if (!interactive) return;
+    if (interactive.matches(":disabled, [aria-disabled='true'], [data-silent='true']")) return;
+
+    // Skip top header nav links (already handled with unique section SFX by SiteHeader)
+    if (interactive.closest(".site-header nav, .site-header .brand")) return;
+
+    if (
+      interactive.matches('[role="tab"], .cards-tab, .gacha-mode-pill, .workspace-tab, .tab-button, [data-sfx="tab"]')
+    ) {
+      playSfx("tab");
+      return;
+    }
+
+    if (interactive.tagName === "A") {
+      const href = interactive.getAttribute("href") || "";
+      if (href.startsWith("/")) {
+        const nextSec = sectionKeyForPath(href);
+        const curSec = sectionKeyForPath(window.location.pathname);
+        if (nextSec !== curSec) {
+          playSectionSfx(href);
+          return;
+        }
+      }
+      playSfx("sheet");
+      return;
+    }
+
+    playSfx("tick");
+  };
+
+  window.addEventListener("pointerdown", unlockAudio, { capture: true, passive: true });
+  window.addEventListener("keydown", unlockAudio, { capture: true, passive: true });
+  window.addEventListener("click", handleGlobalClick, false);
 }

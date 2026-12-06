@@ -461,7 +461,7 @@ export function CharacterCardTile({
           {entity.place || entity.region} · {displayRole}
         </p>
         <div className="char-card-foot">
-          <StarRow stars={stars} maxStars={maxStars} size={11} />
+          <StarRow stars={stars} maxStars={maxStars} size={13} />
           {isRelic && entity.relic?.name ? (
             <span className="char-card-skin-pill">
               {locale === "en" && entity.relic.name_en ? entity.relic.name_en : entity.relic.name}
