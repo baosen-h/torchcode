@@ -1,45 +1,50 @@
 {
   "protocol": 1,
   "date": "2026-12-07",
-  "previous_release": "cards-slay-the-spire-endless-spire",
-  "current_release": "spire-vfx-svg-monsters-and-card-fan",
+  "previous_release": "spire-vfx-svg-monsters-and-card-fan",
+  "current_release": "spire-standing-pixel-heroes-gate-lobby-and-pagination",
   "comparison_id": "universe-vibe-redesign-20261203",
   "profile": "windows-local-v2",
   "runs": 9,
   "dataset_sha256": "9940cfac68f8d6a88e25541e015c3f5cf57e9b065a60d71c32993d025c10918e",
-  "course_sha256": "3081ec1eeba8167c4ea9bf5291791a60e5ce5f06c2be0096a56c14d6f376bff1",
+  "course_sha256": "21a19483a3da5587893736784e551c4ba27de86df0c49ba51de8648b3ec0f60d",
   "metrics": {
     "library-desktop": {
-      "before_ms": 159,
-      "after_ms": 165,
-      "delta_pct": 3.8
+      "before_ms": 165,
+      "after_ms": 168,
+      "delta_pct": 1.8
     },
     "problem-desktop": {
-      "before_ms": 153,
-      "after_ms": 156,
-      "delta_pct": 2.0
+      "before_ms": 156,
+      "after_ms": 152,
+      "delta_pct": -2.6
     },
     "library-mobile": {
-      "before_ms": 1194,
-      "after_ms": 1232,
-      "delta_pct": 3.2
+      "before_ms": 1232,
+      "after_ms": 1185,
+      "delta_pct": -3.8
     },
     "problem-mobile": {
-      "before_ms": 1216,
-      "after_ms": 1251,
-      "delta_pct": 2.9
+      "before_ms": 1251,
+      "after_ms": 1126,
+      "delta_pct": -10.0
     }
   },
   "changed_files": [
-    "docs/changes/spire-vfx-svg-monsters-and-card-fan.json",
-    "docs/reports/spire-vfx-svg-monsters-and-card-fan-20261207.json",
+    "docs/changes/spire-standing-pixel-heroes-gate-lobby-and-pagination.json",
+    "docs/reports/spire-standing-pixel-heroes-gate-lobby-and-pagination-20261207.json",
     "problem-packs/torchcode-from-zero.json",
+    "quality-report.json",
+    "web/public/evidence/architecture-map.json",
+    "web/public/evidence/release-comparison.json",
+    "web/public/evidence/reports/spire-standing-pixel-heroes-gate-lobby-and-pagination-20261207.json",
     "web/src/app/cards.css",
-    "web/src/components/spire-monsters.tsx",
+    "web/src/components/card-visuals.tsx",
+    "web/src/components/cards-studio.tsx",
     "web/src/components/spire-tower.tsx",
     "web/src/lib/architecture-map.json",
-    "web/src/lib/quality-reports.json",
-    "web/src/lib/spire-vfx.ts"
+    "web/src/lib/pixel-portrait-engine.ts",
+    "web/src/lib/quality-reports.json"
   ],
-  "notes": "Upgraded Endless Spire combat visuals and animations in /cards based on Slay the Spire 2's VfxCmd taxonomy and dynamic card hand glow: added 60fps HTML5 Canvas VFX engine (spire-vfx.ts) for curved slashes, heavy starry impacts, jagged lightning, fire bursts, shield domes, heals, buff pillars, enemy claws, and arcing floating damage numbers; replaced emoji enemies with custom animated dark-fantasy SVG monsters, bosses, and card art emblems (spire-monsters.tsx); rebuilt the combat stage (spire-tower.tsx + cards.css) with an arched dungeon backdrop, staggered 3-hero RPG pedestals with forcefield shield aura, hero/enemy lunges, hit-flash & camera shake, animated SVG Bezier targeting arrow, glowing Turn Sweep Banner, rotating Energy Crystal Orb, and arched Slay-the-Spire card fan with STS2 cyan/gold outline glow. All 9 API tests, ESLint, TypeScript, Next.js build, and 9-round Chrome quality workflows passed with 0 failures (desktop 165ms/156ms, well within 180ms budget)."
+  "notes": "Triple UI overhaul for /cards and Endless Spire: added transparent standing PixelHeroSpriteCanvas (mountHeroSpriteCanvas) so the combat left stage renders 3 large animated pixel heroes in a triangular RPG formation on rarity rune circles with cast-preview spotlight beams, curved cyan energy shield walls, floating monster target floor runes, and a circular Energy Crystal Orb; redesigned the Spire Lobby into a dark-fantasy Expedition Gate with a 5-node Ascension Milestone Ladder and 3 sculpted standing Hero Altars; and added full pagination (Prev / smart ellipsis page window / Next / selectable 12-24-48 page size) to both the Collection Handbook and the Spire Hero Roster. All 9 API tests, lint, tsc, next build, and 9-round Chrome benchmarks passed with 0 failures (desktop 168ms/152ms, mobile 1185ms/1126ms)."
 }

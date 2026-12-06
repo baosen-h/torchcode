@@ -200,6 +200,20 @@
   ],
   "changes": [
     {
+      "id": "spire-standing-pixel-heroes-gate-lobby-and-pagination",
+      "date": "2026-12-07",
+      "title": {
+        "zh-CN": "人类图鉴与无尽尖塔 UI 三重升级：透明像素英雄站场阵型、尖塔远征圣殿入场祭坛、人物图鉴与备战池分页翻页",
+        "en": "Spire & Handbook Triple UI Upgrade: Transparent Standing Pixel Hero Formation, Spire Expedition Gate Lobby Altars & Collection/Roster Pagination"
+      },
+      "summary": {
+        "zh-CN": "针对战斗左侧、入塔备战界面与图鉴翻页体验进行全面重塑：1) 在 `web/src/lib/pixel-portrait-engine.ts` 与 `web/src/components/card-visuals.tsx` 新增 `mountHeroSpriteCanvas` / `PixelHeroSpriteCanvas`，直接从 100bcards 像素人像引擎提取 100% 透明背景的站立动画像素英雄（保留呼吸与眨眼），彻底移除战斗左侧呆板的横向列表框，改为三角 RPG 阵型直接立于稀有度发光符文阵之上；悬停某英雄手牌时对应英雄亮起金色聚光柱、出招前冲，队伍持盾时前方展开弧形青色力场护盾，同时去除怪物外围红框改为脚底血红锁定法阵，并将左下能量槽修为正圆发光水晶球；2) 全面升级 `web/src/components/spire-tower.tsx`「踏入无尽尖塔」入口为暗黑奇幻远征圣殿：新增 5 节点攀登里程碑轨（F5 营火 → F10/F20/F30 首领 → F31+ 无尽轮回）、3 座独立立体英雄站立祭坛（展示透明像素英雄、星级生命加成、2★ 信物状态与普攻/大招技能预览）与熔金传送门启动栏；3) 为 `web/src/components/cards-studio.tsx`「人物图鉴」与无尽尖塔备战英雄池统一加入完整分页器（上一页 / 智能省略页码 / 下一页 / 每页 `12/24/48` 切换、筛选自动归零与平滑滚动翻页音效）。",
+        "en": "Triple UI overhaul across Endless Spire combat, Spire entrance lobby, and the Collection handbook: 1) add `mountHeroSpriteCanvas` / `PixelHeroSpriteCanvas` in `pixel-portrait-engine.ts` and `card-visuals.tsx` to extract transparent-background animated pixel heroes (with idle breathing & blinking) so the combat left side renders 3 large standing RPG heroes in a triangular formation on rarity-colored rune rings instead of flat list rows — complete with cast-preview spotlight beams, curved cyan energy shield walls, floating monster floor target rings, and a true circular Energy Crystal Orb; 2) redesign the Enter-the-Tower lobby (`spire-tower.tsx`) into a dark-fantasy Expedition Gate featuring a 5-node Ascension Milestone Ladder (F5 Campfire through F31+ Endless Loop), 3 sculpted standing Hero Altars showing live pixel sprites and Normal/Special skills, and a molten-gold portal launch bar; 3) add crisp pagination controls (`Prev / smart page window / Next`, selectable `12/24/48` page size, filter auto-reset, smooth scroll & flip SFX) to both the Collection Handbook (`cards-studio.tsx`) and the Spire Hero Roster."
+      },
+      "problemKey": "torchcode-build.cards-pagination-window-and-sprite-crop",
+      "problemId": "custom_7732c42bf6f85c45b8ef892e8b5f5e65"
+    },
+    {
       "id": "spire-vfx-svg-monsters-and-card-fan",
       "date": "2026-12-07",
       "title": {

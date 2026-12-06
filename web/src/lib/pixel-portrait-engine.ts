@@ -981,6 +981,7 @@ function pxGroundKind(S: { g: string; mods?: string[] }, cx: number, cy: number)
 export interface BuiltPortraitScene {
   base: Uint8ClampedArray;
   anim: AnimStep[];
+  heroDraw: AnimStep;
   phase: number;
 }
 
@@ -1389,7 +1390,7 @@ export function buildPortraitScene(
   const hairTinted = ft(hair);
   const phase = (seed % 977) / 97;
 
-  anim.push((B, t0) => {
+  const heroDraw: AnimStep = (B, t0) => {
     const t = t0 + phase;
     const bob = Math.floor(t * 1.5) % 2;
     const blink = t % 3.7 < 0.16;
@@ -1404,14 +1405,23 @@ export function buildPortraitScene(
     }
     if (hatDef && hatPal) B.stamp(hatDef[0], xPos + hatDef[1], y + bob + hatDef[2], hatPal);
     if (itemDef && itemPal) B.stamp(itemDef[0], xPos + itemDef[1], ground - 13 + itemDef[2] + bob, itemPal);
-  });
+  };
+  anim.push(heroDraw);
 
-  return { base: d, anim: [...pre, ...anim], phase: (seed % 613) / 61 };
+  return { base: d, anim: [...pre, ...anim], heroDraw, phase: (seed % 613) / 61 };
 }
+
+export const HERO_SPRITE_W = 26;
+export const HERO_SPRITE_H = 26;
+const HERO_CROP_X = 29;
+const HERO_CROP_Y = 10;
 
 // Shared animation clock + IntersectionObserver so offscreen cards use 0 CPU
 const sceneCache = new Map<string, BuiltPortraitScene>();
-const liveCanvases = new Map<HTMLCanvasElement, { scene: BuiltPortraitScene; visible: boolean; img?: ImageData }>();
+const liveCanvases = new Map<
+  HTMLCanvasElement,
+  { scene: BuiltPortraitScene; visible: boolean; spriteOnly: boolean; img?: ImageData }
+>();
 const scratchFrame = new Uint8ClampedArray(PX_W * PX_H * 4);
 const scratchBuf = pxBuffer(scratchFrame);
 let clockTimer = 0;
@@ -1427,16 +1437,41 @@ function ensureObserver() {
   });
 }
 
-function paintFrame(canvas: HTMLCanvasElement, entry: { scene: BuiltPortraitScene; img?: ImageData }, t: number) {
+function paintFrame(
+  canvas: HTMLCanvasElement,
+  entry: { scene: BuiltPortraitScene; spriteOnly: boolean; img?: ImageData },
+  t: number,
+) {
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return;
+
+  if (entry.spriteOnly) {
+    if (canvas.width !== HERO_SPRITE_W || canvas.height !== HERO_SPRITE_H) {
+      canvas.width = HERO_SPRITE_W;
+      canvas.height = HERO_SPRITE_H;
+    }
+    scratchFrame.fill(0);
+    entry.scene.heroDraw(scratchBuf, t + entry.scene.phase);
+    if (!entry.img || entry.img.width !== HERO_SPRITE_W) {
+      entry.img = ctx.createImageData(HERO_SPRITE_W, HERO_SPRITE_H);
+    }
+    const dst = entry.img.data;
+    for (let y = 0; y < HERO_SPRITE_H; y++) {
+      const srcRow = (HERO_CROP_Y + y) * PX_W + HERO_CROP_X;
+      const dstRow = y * HERO_SPRITE_W;
+      dst.set(scratchFrame.subarray(srcRow * 4, (srcRow + HERO_SPRITE_W) * 4), dstRow * 4);
+    }
+    ctx.putImageData(entry.img, 0, 0);
+    return;
+  }
+
   if (canvas.width !== PX_W || canvas.height !== PX_H) {
     canvas.width = PX_W;
     canvas.height = PX_H;
   }
   scratchFrame.set(entry.scene.base);
   for (const step of entry.scene.anim) step(scratchBuf, t + entry.scene.phase);
-  const ctx = canvas.getContext("2d");
-  if (!ctx) return;
-  if (!entry.img) entry.img = ctx.createImageData(PX_W, PX_H);
+  if (!entry.img || entry.img.width !== PX_W) entry.img = ctx.createImageData(PX_W, PX_H);
   entry.img.data.set(scratchFrame);
   ctx.putImageData(entry.img, 0, 0);
 }
@@ -1459,11 +1494,12 @@ function tickAll() {
   }
 }
 
-export function mountPortraitCanvas(
+function mountCanvasInternal(
   canvas: HTMLCanvasElement,
   entity: CardEntity,
   skin: "classic" | "relic",
   stageIndex: number,
+  spriteOnly: boolean,
 ): () => void {
   const key = `${entity.id}:${skin}:${stageIndex}`;
   let scene = sceneCache.get(key);
@@ -1475,7 +1511,7 @@ export function mountPortraitCanvas(
     }
     sceneCache.set(key, scene);
   }
-  const entry = { scene, visible: true };
+  const entry = { scene, visible: true, spriteOnly };
   paintFrame(canvas, entry, performance.now() / 1000);
   liveCanvases.set(canvas, entry);
   ensureObserver();
@@ -1487,4 +1523,26 @@ export function mountPortraitCanvas(
     liveCanvases.delete(canvas);
     observer?.unobserve(canvas);
   };
+}
+
+export function mountPortraitCanvas(
+  canvas: HTMLCanvasElement,
+  entity: CardEntity,
+  skin: "classic" | "relic",
+  stageIndex: number,
+): () => void {
+  return mountCanvasInternal(canvas, entity, skin, stageIndex, false);
+}
+
+/**
+ * Mounts ONLY the transparent-background standing pixel human sprite (no landscape box)
+ * for RPG combat stages and Spire expedition pedestals.
+ */
+export function mountHeroSpriteCanvas(
+  canvas: HTMLCanvasElement,
+  entity: CardEntity,
+  skin: "classic" | "relic",
+  stageIndex: number,
+): () => void {
+  return mountCanvasInternal(canvas, entity, skin, stageIndex, true);
 }

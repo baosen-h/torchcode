@@ -2,7 +2,14 @@
 
 import { useEffect, useImperativeHandle, useRef, useState } from "react";
 import { Heart, Sparkles, Star } from "lucide-react";
-import { mountPortraitCanvas, PX_H, PX_W } from "@/lib/pixel-portrait-engine";
+import {
+  HERO_SPRITE_H,
+  HERO_SPRITE_W,
+  mountHeroSpriteCanvas,
+  mountPortraitCanvas,
+  PX_H,
+  PX_W,
+} from "@/lib/pixel-portrait-engine";
 import {
   HeroPackHandle,
   mountHeroPack3D,
@@ -190,6 +197,39 @@ export function PixelSceneCanvas({
       width={PX_W}
       height={PX_H}
       className={`card-pixel-canvas ${className}`}
+      aria-hidden="true"
+    />
+  );
+}
+
+/**
+ * Transparent-background standing pixel hero sprite (crisp pixelated scaling) for RPG combat stages & pedestals.
+ */
+export function PixelHeroSpriteCanvas({
+  entity,
+  skin = "classic",
+  stageIndex = 0,
+  className = "",
+}: {
+  entity: CardEntity;
+  skin?: "classic" | "relic";
+  stageIndex?: number;
+  className?: string;
+}) {
+  const ref = useRef<HTMLCanvasElement>(null);
+
+  useEffect(() => {
+    const canvas = ref.current;
+    if (!canvas) return;
+    return mountHeroSpriteCanvas(canvas, entity, skin, stageIndex);
+  }, [entity, skin, stageIndex]);
+
+  return (
+    <canvas
+      ref={ref}
+      width={HERO_SPRITE_W}
+      height={HERO_SPRITE_H}
+      className={`hero-sprite-canvas ${className}`}
       aria-hidden="true"
     />
   );

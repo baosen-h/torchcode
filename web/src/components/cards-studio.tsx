@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
+  ChevronLeft,
+  ChevronRight,
   Clock,
   Crown,
   Download,
@@ -26,7 +28,7 @@ import type { PackVisualSpec } from "@/lib/pack3d-engine";
 import { playSfx } from "@/lib/sound-engine";
 import { ErrorNotice, Modal } from "./ui";
 import { GachaCeremonyOverlay } from "./gacha-ceremony";
-import { SpireTowerPanel, TowerSummary } from "./spire-tower";
+import { buildPageWindow, SpireTowerPanel, TowerSummary } from "./spire-tower";
 import {
   CardEntity,
   CardSkillEffects,
@@ -171,6 +173,9 @@ export function CardsStudio() {
   const [filterRarity, setFilterRarity] = useState<"ALL" | Rarity>("ALL");
   const [searchQuery, setSearchQuery] = useState("");
   const [sortBy, setSortBy] = useState<"newest" | "rarity" | "stars">("newest");
+  const [collectionPage, setCollectionPage] = useState(1);
+  const [collectionPageSize, setCollectionPageSize] = useState(12);
+  const collectionTopRef = useRef<HTMLDivElement>(null);
 
   const applyState = useCallback((next: CardsState) => {
     setState(next);
@@ -1195,93 +1200,177 @@ export function CardsStudio() {
       )}
 
       {/* TAB 3: COLLECTION GALLERY */}
-      {tab === "collection" && (
-        <>
-          <div className="collection-controls">
-            <div className="collection-pills">
-              {(["all", "limited", "favorite"] as const).map((sc) => (
-                <button
-                  key={sc}
-                  type="button"
-                  className={`filter-chip ${filterScope === sc ? "active" : ""}`}
-                  onClick={() => setFilterScope(sc)}
-                >
-                  {sc === "all" ? t("全部") : sc === "limited" ? t("限定") : t("收藏")}
-                </button>
-              ))}
-              {(["ALL", "UR", "SSR", "SR", "R", "N"] as const).map((r) => (
-                <button
-                  key={r}
-                  type="button"
-                  className={`filter-chip ${filterRarity === r ? "active" : ""}`}
-                  onClick={() => setFilterRarity(r)}
-                >
-                  {r === "ALL" ? t("全稀有度") : r}
-                </button>
-              ))}
-            </div>
+      {tab === "collection" && (() => {
+        const totalPages = Math.max(1, Math.ceil(filteredCollection.length / collectionPageSize));
+        const safePage = Math.min(collectionPage, totalPages);
+        const pageItems = filteredCollection.slice(
+          (safePage - 1) * collectionPageSize,
+          safePage * collectionPageSize,
+        );
+        const pageWindow = buildPageWindow(safePage, totalPages);
+        const goToPage = (nextPage: number) => {
+          const clamped = Math.max(1, Math.min(totalPages, nextPage));
+          setCollectionPage(clamped);
+          playSfx("flip");
+          collectionTopRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+        };
 
-            <div className="collection-search-bar">
-              <div className="collection-search-input-wrap">
-                <Search size={14} className="collection-search-icon" />
-                <input
-                  type="search"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder={t("搜索姓名或职业...")}
-                />
+        return (
+          <>
+            <div ref={collectionTopRef} className="collection-controls">
+              <div className="collection-pills">
+                {(["all", "limited", "favorite"] as const).map((sc) => (
+                  <button
+                    key={sc}
+                    type="button"
+                    className={`filter-chip ${filterScope === sc ? "active" : ""}`}
+                    onClick={() => {
+                      playSfx("tick");
+                      setFilterScope(sc);
+                      setCollectionPage(1);
+                    }}
+                  >
+                    {sc === "all" ? t("全部") : sc === "limited" ? t("限定") : t("收藏")}
+                  </button>
+                ))}
+                {(["ALL", "UR", "SSR", "SR", "R", "N"] as const).map((r) => (
+                  <button
+                    key={r}
+                    type="button"
+                    className={`filter-chip ${filterRarity === r ? "active" : ""}`}
+                    onClick={() => {
+                      playSfx("tick");
+                      setFilterRarity(r);
+                      setCollectionPage(1);
+                    }}
+                  >
+                    {r === "ALL" ? t("全稀有度") : r}
+                  </button>
+                ))}
               </div>
-              <select
-                value={sortBy}
-                onChange={(e) => {
-                  playSfx("tick");
-                  setSortBy(e.target.value as "newest" | "rarity" | "stars");
-                }}
-                aria-label={t("排序方式")}
-              >
-                <option value="newest">{t("最新收录")}</option>
-                <option value="rarity">{t("按稀有度")}</option>
-                <option value="stars">{t("按星级")}</option>
-              </select>
-            </div>
-          </div>
 
-          {filteredCollection.length === 0 ? (
-            <div className="market-header-card">
-              <span className="muted">
-                {state.collection.length === 0
-                  ? t("图鉴还是空的，去「开包与卡池」拆开你的第一包人类卡片吧。")
-                  : t("没有符合当前筛选条件的角色。")}
-              </span>
-              {state.collection.length === 0 && (
-                <button type="button" className="cards-btn-primary" onClick={() => setTab("gacha")}>
-                  {t("去拆包 →")}
-                </button>
-              )}
-            </div>
-          ) : (
-            <div className="collection-grid">
-              {filteredCollection.map((card) => (
-                <CharacterCardTile
-                  key={card.card_key}
-                  entity={card.entity}
-                  stars={card.stars}
-                  maxStars={card.max_stars}
-                  activeSkin={card.active_skin}
-                  activeStage={card.active_stage}
-                  favorite={card.favorite}
-                  canStarUp={card.can_star_up}
-                  locale={locale}
-                  onClick={() => {
-                    playSfx("sheet");
-                    setActiveCardKey(card.card_key);
+              <div className="collection-search-bar">
+                <div className="collection-search-input-wrap">
+                  <Search size={14} className="collection-search-icon" />
+                  <input
+                    type="search"
+                    value={searchQuery}
+                    onChange={(e) => {
+                      setSearchQuery(e.target.value);
+                      setCollectionPage(1);
+                    }}
+                    placeholder={t("搜索姓名或职业...")}
+                  />
+                </div>
+                <select
+                  value={sortBy}
+                  onChange={(e) => {
+                    playSfx("tick");
+                    setSortBy(e.target.value as "newest" | "rarity" | "stars");
+                    setCollectionPage(1);
                   }}
-                />
-              ))}
+                  aria-label={t("排序方式")}
+                >
+                  <option value="newest">{t("最新收录")}</option>
+                  <option value="rarity">{t("按稀有度")}</option>
+                  <option value="stars">{t("按星级")}</option>
+                </select>
+                <select
+                  value={collectionPageSize}
+                  onChange={(e) => {
+                    playSfx("tick");
+                    setCollectionPageSize(Number(e.target.value));
+                    setCollectionPage(1);
+                  }}
+                  aria-label={locale === "zh-CN" ? "每页数量" : "Items per page"}
+                >
+                  <option value={12}>{locale === "zh-CN" ? "12 / 页" : "12 / page"}</option>
+                  <option value={24}>{locale === "zh-CN" ? "24 / 页" : "24 / page"}</option>
+                  <option value={48}>{locale === "zh-CN" ? "48 / 页" : "48 / page"}</option>
+                </select>
+              </div>
             </div>
-          )}
-        </>
-      )}
+
+            {filteredCollection.length === 0 ? (
+              <div className="market-header-card">
+                <span className="muted">
+                  {state.collection.length === 0
+                    ? t("图鉴还是空的，去「开包与卡池」拆开你的第一包人类卡片吧。")
+                    : t("没有符合当前筛选条件的角色。")}
+                </span>
+                {state.collection.length === 0 && (
+                  <button type="button" className="cards-btn-primary" onClick={() => setTab("gacha")}>
+                    {t("去拆包 →")}
+                  </button>
+                )}
+              </div>
+            ) : (
+              <>
+                <div className="collection-grid">
+                  {pageItems.map((card) => (
+                    <CharacterCardTile
+                      key={card.card_key}
+                      entity={card.entity}
+                      stars={card.stars}
+                      maxStars={card.max_stars}
+                      activeSkin={card.active_skin}
+                      activeStage={card.active_stage}
+                      favorite={card.favorite}
+                      canStarUp={card.can_star_up}
+                      locale={locale}
+                      onClick={() => {
+                        playSfx("sheet");
+                        setActiveCardKey(card.card_key);
+                      }}
+                    />
+                  ))}
+                </div>
+
+                {/* Pagination Bar (always visible when collection has cards) */}
+                <div className="cards-pagination-bar">
+                  <span className="cards-pagination-meta">
+                    {locale === "zh-CN"
+                      ? `第 ${safePage} / ${totalPages} 页 · 共 ${filteredCollection.length} 位角色`
+                      : `Page ${safePage} / ${totalPages} · ${filteredCollection.length} characters`}
+                  </span>
+                  <div className="cards-pagination-controls">
+                    <button
+                      type="button"
+                      className="cards-page-btn"
+                      disabled={safePage <= 1}
+                      onClick={() => goToPage(safePage - 1)}
+                    >
+                      <ChevronLeft size={15} /> {locale === "zh-CN" ? "上一页" : "Prev"}
+                    </button>
+                    {pageWindow.map((item, idx) =>
+                      item === "..." ? (
+                        <span key={`e-${idx}`} className="cards-page-ellipsis">…</span>
+                      ) : (
+                        <button
+                          key={item}
+                          type="button"
+                          className={`cards-page-num ${safePage === item ? "active" : ""}`}
+                          onClick={() => goToPage(item)}
+                        >
+                          {item}
+                        </button>
+                      ),
+                    )}
+                    <button
+                      type="button"
+                      className="cards-page-btn"
+                      disabled={safePage >= totalPages}
+                      onClick={() => goToPage(safePage + 1)}
+                    >
+                      {locale === "zh-CN" ? "下一页" : "Next"} <ChevronRight size={15} />
+                    </button>
+                  </div>
+                </div>
+              </>
+            )}
+          </>
+        );
+      })()}
 
       {/* TAB 4: SLAY-THE-SPIRE ENDLESS SPIRE */}
       {tab === "spire" && (

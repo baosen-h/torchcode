@@ -1,7 +1,20 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Flame, Heart, RotateCcw, Shield, Sparkles, Swords, Trophy, Zap } from "lucide-react";
+import {
+  ChevronLeft,
+  ChevronRight,
+  Flame,
+  Heart,
+  RotateCcw,
+  Search,
+  Shield,
+  Sparkles,
+  Swords,
+  Trophy,
+  X,
+  Zap,
+} from "lucide-react";
 import { api } from "@/lib/api";
 import { useLanguage } from "@/lib/i18n";
 import { playSfx } from "@/lib/sound-engine";
@@ -17,7 +30,7 @@ import {
   startSpireRun,
 } from "@/lib/spire-engine";
 import { mountSpireVfxCanvas, SpireVfxHandle, SpireVfxType } from "@/lib/spire-vfx";
-import { CollectionCard, PixelSceneCanvas, Rarity, StarRow } from "./card-visuals";
+import { CollectionCard, PixelHeroSpriteCanvas, PixelSceneCanvas, Rarity, StarRow } from "./card-visuals";
 import { SpireCardArtSvg, SpireMonsterSvg } from "./spire-monsters";
 
 export interface TowerSummary {
@@ -37,12 +50,35 @@ export interface TowerSummary {
 }
 
 const RARITY_SORT: Record<Rarity, number> = { UR: 5, SSR: 4, SR: 3, R: 2, N: 1 };
+const ROSTER_PAGE_SIZE = 12;
+
+const TOWER_MILESTONES = [
+  { floor: 5, icon: "🔥", zh: "营火锻造", en: "Campfire" },
+  { floor: 10, icon: "👑", zh: "首领战", en: "Act 1 Boss" },
+  { floor: 20, icon: "👁️", zh: "深渊双子", en: "Act 2 Boss" },
+  { floor: 30, icon: "⏳", zh: "终极守门", en: "Spire Heart" },
+  { floor: 31, icon: "∞", zh: "无尽轮回", en: "Endless Loop" },
+];
+
+export function buildPageWindow(current: number, total: number): (number | "...")[] {
+  if (total <= 7) {
+    return Array.from({ length: total }, (_, i) => i + 1);
+  }
+  const pages: (number | "...")[] = [1];
+  const left = Math.max(2, current - 1);
+  const right = Math.min(total - 1, current + 1);
+  if (left > 2) pages.push("...");
+  for (let p = left; p <= right; p++) pages.push(p);
+  if (right < total - 1) pages.push("...");
+  pages.push(total);
+  return pages;
+}
 
 function pickCardVfx(card: SpireDeckCard): SpireVfxType {
   const eff = card.effects || {};
   if (eff.burn) return "fire";
   if (eff.aoe_damage || eff.pierce) return "lightning";
-  if (card.kind === "burst" || card.cost >= 2 && (eff.damage || card.specialRule === "body_slam")) return "heavy";
+  if (card.kind === "burst" || (card.cost >= 2 && (eff.damage || card.specialRule === "body_slam"))) return "heavy";
   if (eff.damage || card.specialRule === "body_slam") return "slash";
   if (eff.heal) return "heal";
   if (eff.block) return "block";
@@ -70,6 +106,30 @@ export function SpireTowerPanel({
           (b.obtained_at - a.obtained_at),
       ),
     [collection],
+  );
+
+  // Lobby roster filter + pagination
+  const [rosterRarity, setRosterRarity] = useState<"ALL" | Rarity>("ALL");
+  const [rosterQuery, setRosterQuery] = useState("");
+  const [rosterPage, setRosterPage] = useState(1);
+
+  const filteredRoster = useMemo(() => {
+    const q = rosterQuery.trim().toLowerCase();
+    return sortedCollection.filter((card) => {
+      if (rosterRarity !== "ALL" && card.rarity !== rosterRarity) return false;
+      if (q) {
+        const hay = `${card.entity.name} ${card.entity.name_en || ""} ${card.entity.role || ""}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  }, [sortedCollection, rosterRarity, rosterQuery]);
+
+  const rosterTotalPages = Math.max(1, Math.ceil(filteredRoster.length / ROSTER_PAGE_SIZE));
+  const safeRosterPage = Math.min(rosterPage, rosterTotalPages);
+  const pagedRoster = useMemo(
+    () => filteredRoster.slice((safeRosterPage - 1) * ROSTER_PAGE_SIZE, safeRosterPage * ROSTER_PAGE_SIZE),
+    [filteredRoster, safeRosterPage],
   );
 
   const [selectedKeys, setSelectedKeys] = useState<string[]>(() =>
@@ -205,7 +265,7 @@ export function SpireTowerPanel({
     const actorKey = card.ownerKey || run.squad[0]?.card_key || null;
     if (actorKey) {
       setHeroLungeKey(actorKey);
-      window.setTimeout(() => setHeroLungeKey(null), 260);
+      window.setTimeout(() => setHeroLungeKey(null), 280);
     }
 
     // Play rich Canvas VFX + floating damage / block / heal numbers
@@ -226,7 +286,7 @@ export function SpireTowerPanel({
         if (totalDmg > 0) {
           hitIds.push(before.id);
           biggestHit = Math.max(biggestHit, totalDmg);
-          vfx?.play(cardVfx, ex, ey, 0.24, 0.5);
+          vfx?.play(cardVfx, ex, ey, 0.28, 0.52);
           vfx?.floatText(
             `-${totalDmg}`,
             ex,
@@ -255,18 +315,18 @@ export function SpireTowerPanel({
     }
 
     if (next.block > prevBlock) {
-      vfx?.play("block", 0.24, 0.52);
-      vfx?.floatText(`🛡️ +${next.block - prevBlock}`, 0.25, 0.36, "#7dd3fc", 1.0);
+      vfx?.play("block", 0.26, 0.52);
+      vfx?.floatText(`🛡️ +${next.block - prevBlock}`, 0.27, 0.34, "#7dd3fc", 1.0);
     }
     if (next.hp > prevHp) {
-      vfx?.play("heal", 0.24, 0.52);
-      vfx?.floatText(`+${next.hp - prevHp} HP`, 0.25, 0.28, "#4ade80", 1.05);
+      vfx?.play("heal", 0.26, 0.52);
+      vfx?.floatText(`+${next.hp - prevHp} HP`, 0.27, 0.28, "#4ade80", 1.05);
     }
     if (card.specialRule === "gain_strength" || card.specialRule === "echo_next") {
-      vfx?.play("buff", 0.24, 0.52);
+      vfx?.play("buff", 0.26, 0.52);
       vfx?.floatText(
         card.specialRule === "gain_strength" ? (zh ? "力量提升!" : "+STR!") : (zh ? "双倍回响!" : "ECHO ×2!"),
-        0.25,
+        0.27,
         0.34,
         "#e879f9",
         1.05,
@@ -285,22 +345,24 @@ export function SpireTowerPanel({
     setHoveredCardIdx(null);
     const prevHp = run.hp;
     const prevBlock = run.block;
-    const attackingEnemy = run.enemies.find((e) => e.hp > 0 && (e.intent.type === "attack" || e.intent.type === "multi" || e.intent.type === "debuff"));
+    const attackingEnemy = run.enemies.find(
+      (e) => e.hp > 0 && (e.intent.type === "attack" || e.intent.type === "multi" || e.intent.type === "debuff"),
+    );
     const next = endSpireTurn(run);
 
     if (attackingEnemy) {
       setEnemyLungeId(attackingEnemy.id);
       window.setTimeout(() => setEnemyLungeId(null), 280);
       const hpLoss = prevHp - next.hp;
-      vfxHandleRef.current?.play("claw", 0.24, 0.52);
+      vfxHandleRef.current?.play("claw", 0.26, 0.52);
       if (hpLoss > 0) {
         setPlayerHitFlash(true);
         window.setTimeout(() => setPlayerHitFlash(false), 320);
         triggerShake(hpLoss >= 12 ? "heavy" : "light");
-        vfxHandleRef.current?.floatText(`-${hpLoss}`, 0.24, 0.36, "#ef4444", 1.25);
+        vfxHandleRef.current?.floatText(`-${hpLoss}`, 0.26, 0.36, "#ef4444", 1.25);
       } else if (prevBlock > 0) {
-        vfxHandleRef.current?.play("block", 0.24, 0.52);
-        vfxHandleRef.current?.floatText(zh ? "格挡!" : "BLOCKED!", 0.24, 0.36, "#7dd3fc", 1.0);
+        vfxHandleRef.current?.play("block", 0.26, 0.52);
+        vfxHandleRef.current?.floatText(zh ? "格挡!" : "BLOCKED!", 0.26, 0.36, "#7dd3fc", 1.0);
       }
     }
 
@@ -325,45 +387,67 @@ export function SpireTowerPanel({
     void saveRunRecord(finished, reached);
   }
 
-  // 1. LOBBY VIEW (Squad Selection + Personal Best)
+  // ============================================================
+  // 1. EXPEDITION GATE LOBBY (Dark-Fantasy Sanctum + Hero Altars + Paginated Roster)
+  // ============================================================
   if (!run) {
     const previewHp = squadCards.reduce((s, c) => s + heroMaxHpContribution(c), 0);
     const activeRelicCount = squadCards.filter((c) => c.stars >= 2).length;
+    const rosterPages = buildPageWindow(safeRosterPage, rosterTotalPages);
 
     return (
       <section className="spire-lobby">
-        <div className="spire-record-banner">
-          <div>
-            <span className="banner-kicker">
-              <Swords size={14} />
-              {zh ? "无尽尖塔 · 杀戮尖塔风 Roguelike 爬塔" : "Endless Spire · Slay-the-Spire Roguelike"}
-            </span>
-            <h2>
-              {tower.best_floor > 0
-                ? zh
-                  ? `历史最高纪录：第 ${tower.best_floor} 层${tower.best_loop > 0 ? `（Loop +${tower.best_loop}）` : ""}`
-                  : `Personal Best: Floor ${tower.best_floor}${tower.best_loop > 0 ? ` (Loop +${tower.best_loop})` : ""}`
-                : zh
-                  ? "选择 1–3 位人类角色，挑战永无止境的文明尖塔"
-                  : "Draft 1–3 human heroes and climb the Endless Spire"}
-            </h2>
-            <p className="muted" style={{ margin: "6px 0 0", fontSize: "0.88rem" }}>
-              {zh
-                ? "零体力消耗 · 60fps 斩击/雷电/护盾特效 · 每 5 层营火锻造 · 每 10 层大 Boss · 30 层后进入无尽指数轮回"
-                : "Zero stamina · 60fps Canvas slash/lightning/shield VFX · Campfire every 5F · Boss every 10F · Endless loops past 30F"}
-            </p>
+        {/* Grand Dark-Fantasy Spire Gate Banner */}
+        <div className="spire-gate-hero">
+          <div className="spire-gate-backdrop" aria-hidden="true" />
+          <div className="spire-gate-top">
+            <div className="spire-gate-copy">
+              <span className="banner-kicker">
+                <Swords size={14} />
+                {zh ? "无尽尖塔 · 杀戮尖塔风 ROGUELIKE 远征圣殿" : "Endless Spire · Slay-the-Spire Expedition Gate"}
+              </span>
+              <h2>
+                {tower.best_floor > 0
+                  ? zh
+                    ? `尖塔最高纪录：第 ${tower.best_floor} 层${tower.best_loop > 0 ? ` · Loop +${tower.best_loop}` : ""}`
+                    : `Spire Record: Floor ${tower.best_floor}${tower.best_loop > 0 ? ` · Loop +${tower.best_loop}` : ""}`
+                  : zh
+                    ? "集结 1–3 位文明英雄，踏入永无止境的星穹尖塔"
+                    : "Assemble 1–3 Heroes & Ascend the Endless Spire"}
+              </h2>
+              <p className="spire-gate-sub">
+                {zh
+                  ? "零体力随时开局 · 60fps 斩击/雷电/火焰特效 · 每 5 层营火锻造 · 每 10 层史诗 Boss · 30 层后进入无尽轮回"
+                  : "Zero stamina · 60fps Canvas slash/lightning/fire VFX · Campfire every 5F · Epic Boss every 10F · Infinite Loops past 30F"}
+              </p>
+            </div>
+
+            <div className="spire-record-stats">
+              <div className="spire-stat-box is-gold">
+                <Trophy size={18} />
+                <span>{zh ? "历史最高" : "Best"}</span>
+                <strong>{tower.best_floor > 0 ? `F${tower.best_floor}` : "—"}</strong>
+              </div>
+              <div className="spire-stat-box">
+                <Flame size={18} />
+                <span>{zh ? "远征次数" : "Runs"}</span>
+                <strong>{tower.total_runs}</strong>
+              </div>
+            </div>
           </div>
-          <div className="spire-record-stats">
-            <div className="spire-stat-box">
-              <Trophy size={16} />
-              <span>{zh ? "最高层" : "Best"}</span>
-              <strong>{tower.best_floor || "—"}</strong>
-            </div>
-            <div className="spire-stat-box">
-              <Flame size={16} />
-              <span>{zh ? "挑战次数" : "Runs"}</span>
-              <strong>{tower.total_runs}</strong>
-            </div>
+
+          {/* 5-Node Ascension Milestone Ladder */}
+          <div className="spire-milestone-track" aria-label="Tower Milestones">
+            {TOWER_MILESTONES.map((ms) => {
+              const cleared = tower.best_floor >= ms.floor;
+              return (
+                <div key={ms.floor} className={`spire-milestone-node ${cleared ? "is-cleared" : ""}`}>
+                  <span className="spire-milestone-dot">{ms.icon}</span>
+                  <strong>{ms.floor === 31 ? "F31+" : `F${ms.floor}`}</strong>
+                  <span>{zh ? ms.zh : ms.en}</span>
+                </div>
+              );
+            })}
           </div>
         </div>
 
@@ -377,99 +461,248 @@ export function SpireTowerPanel({
           </div>
         ) : (
           <>
-            <div className="spire-squad-bar">
-              <div className="spire-squad-slots">
+            {/* 3 Sculpted Hero Altar Pedestals + Launch Portal */}
+            <div className="spire-altar-stage">
+              <div className="spire-altar-grid">
                 {[0, 1, 2].map((slotIdx) => {
                   const hero = squadCards[slotIdx];
+                  const normalName = hero?.entity.skills?.normal
+                    ? zh
+                      ? hero.entity.skills.normal.name
+                      : hero.entity.skills.normal.name_en || hero.entity.skills.normal.name
+                    : null;
+                  const specialName = hero?.entity.skills?.special
+                    ? zh
+                      ? hero.entity.skills.special.name
+                      : hero.entity.skills.special.name_en || hero.entity.skills.special.name
+                    : null;
+
                   return (
-                    <div key={slotIdx} className={`spire-squad-slot ${hero ? `rarity-${hero.rarity.toLowerCase()}` : "is-empty"}`}>
+                    <div
+                      key={slotIdx}
+                      className={`spire-altar-pedestal ${hero ? `rarity-${hero.rarity.toLowerCase()}` : "is-empty"}`}
+                    >
                       {hero ? (
                         <>
-                          <div className="spire-slot-canvas">
-                            <PixelSceneCanvas entity={hero.entity} skin={hero.active_skin} />
+                          {squadCards.length > 1 && (
+                            <button
+                              type="button"
+                              className="spire-altar-remove"
+                              aria-label={zh ? "移出小队" : "Remove hero"}
+                              onClick={() => toggleSquadHero(hero.card_key)}
+                            >
+                              <X size={13} />
+                            </button>
+                          )}
+                          <span className="spire-altar-pos">
+                            {slotIdx === 0 ? (zh ? "前锋" : "Vanguard") : slotIdx === 1 ? (zh ? "中军" : "Core") : (zh ? "策应" : "Support")}
+                          </span>
+                          <div className="spire-altar-sprite-stage">
+                            <div className="spire-altar-beam" aria-hidden="true" />
+                            <PixelHeroSpriteCanvas
+                              entity={hero.entity}
+                              skin={hero.active_skin}
+                              stageIndex={hero.active_stage}
+                              className="spire-altar-sprite"
+                            />
+                            <div className="spire-rune-disc" aria-hidden="true" />
                           </div>
-                          <div className="spire-slot-meta">
-                            <strong>{zh ? hero.entity.name : hero.entity.name_en || hero.entity.name}</strong>
-                            <span>
-                              {hero.rarity} · {hero.stars}★ · HP +{heroMaxHpContribution(hero)}
-                            </span>
-                            {hero.stars >= 2 && (
-                              <span className="spire-relic-active-tag">
-                                ★ {zh ? "2★ 信物被动已激活" : "2★ Relic Active"}
-                              </span>
+
+                          <div className="spire-altar-info">
+                            <div className="spire-altar-title-row">
+                              <span className={`rarity-pill rarity-${hero.rarity.toLowerCase()}`}>{hero.rarity}</span>
+                              <strong>{zh ? hero.entity.name : hero.entity.name_en || hero.entity.name}</strong>
+                            </div>
+                            <div className="spire-altar-stats-row">
+                              <StarRow stars={hero.stars} maxStars={hero.max_stars} size={11} />
+                              <span className="spire-altar-hp">❤️ +{heroMaxHpContribution(hero)}</span>
+                            </div>
+                            {hero.stars >= 2 ? (
+                              <span className="spire-relic-active-tag">★ {zh ? "2★ 信物被动已激活" : "2★ Relic Active"}</span>
+                            ) : (
+                              <span className="spire-altar-hint">{zh ? "2★ 解锁开局信物被动" : "2★ unlocks starting Relic"}</span>
+                            )}
+                            {(normalName || specialName) && (
+                              <div className="spire-altar-skills">
+                                {normalName && <span>⚔️ {normalName}</span>}
+                                {specialName && <span className="is-special">✨ {specialName}</span>}
+                              </div>
                             )}
                           </div>
                         </>
                       ) : (
-                        <span className="muted" style={{ fontSize: "0.82rem" }}>
-                          {zh ? `小队空位 ${slotIdx + 1}` : `Empty Slot ${slotIdx + 1}`}
-                        </span>
+                        <div className="spire-altar-empty-body">
+                          <div className="spire-rune-disc is-dim" aria-hidden="true" />
+                          <strong>{zh ? `出战空位 ${slotIdx + 1}` : `Squad Slot ${slotIdx + 1}`}</strong>
+                          <span>{zh ? "点击下方英雄加入阵型" : "Select a hero below"}</span>
+                        </div>
                       )}
                     </div>
                   );
                 })}
               </div>
 
-              <div className="spire-launch-box">
-                <div className="spire-launch-summary">
-                  <span><Heart size={14} /> HP <strong>{previewHp}</strong></span>
-                  <span><Zap size={14} /> {zh ? "初始牌库" : "Deck"} <strong>{squadCards.length * 3}</strong></span>
-                  <span><Sparkles size={14} /> {zh ? "信物被动" : "Relics"} <strong>{activeRelicCount}</strong></span>
+              <div className="spire-launch-bar">
+                <div className="spire-launch-metrics">
+                  <div className="spire-launch-metric">
+                    <Heart size={16} className="spire-hp-icon" />
+                    <span>{zh ? "小队总生命" : "Squad HP"}</span>
+                    <strong>{previewHp}</strong>
+                  </div>
+                  <div className="spire-launch-metric">
+                    <Zap size={16} style={{ color: "#f5c451" }} />
+                    <span>{zh ? "初始牌库" : "Starting Deck"}</span>
+                    <strong>{squadCards.length * 3} {zh ? "张" : "cards"}</strong>
+                  </div>
+                  <div className="spire-launch-metric">
+                    <Sparkles size={16} style={{ color: "#c084fc" }} />
+                    <span>{zh ? "开局信物" : "Active Relics"}</span>
+                    <strong>{activeRelicCount}</strong>
+                  </div>
                 </div>
                 <button
                   type="button"
-                  className="cards-btn-primary spire-start-btn"
+                  className="cards-btn-primary spire-portal-btn"
                   disabled={squadCards.length === 0}
                   onClick={handleBeginRun}
                 >
-                  <Swords size={16} />
+                  <Swords size={18} />
                   {zh ? "踏入无尽尖塔" : "Enter Endless Spire"}
                 </button>
               </div>
             </div>
 
-            <div className="spire-picker-head">
-              <strong>{zh ? "点击下方图鉴角色编入 / 移出小队（最多 3 人）" : "Click owned heroes to toggle your 3-hero squad"}</strong>
-              <span className="muted" style={{ fontSize: "0.82rem" }}>
-                {zh ? "高稀有度与高星级提供更高生命与技能倍率，2★ 解锁开局信物被动" : "Higher rarity & stars boost HP and skill values; 2★ activates starting Relic"}
-              </span>
+            {/* Filterable & Paginated Hero Roster Picker */}
+            <div className="spire-roster-toolbar">
+              <div className="spire-roster-title-group">
+                <strong>{zh ? `备战英雄池（${filteredRoster.length} 位）` : `Hero Roster (${filteredRoster.length})`}</strong>
+                <div className="collection-pills">
+                  {(["ALL", "UR", "SSR", "SR", "R", "N"] as const).map((r) => (
+                    <button
+                      key={r}
+                      type="button"
+                      className={`filter-chip ${rosterRarity === r ? "active" : ""}`}
+                      onClick={() => {
+                        playSfx("tick");
+                        setRosterRarity(r);
+                        setRosterPage(1);
+                      }}
+                    >
+                      {r === "ALL" ? (zh ? "全部" : "All") : r}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div className="collection-search-input-wrap" style={{ minWidth: 200 }}>
+                <Search size={14} className="collection-search-icon" />
+                <input
+                  type="search"
+                  value={rosterQuery}
+                  onChange={(e) => {
+                    setRosterQuery(e.target.value);
+                    setRosterPage(1);
+                  }}
+                  placeholder={zh ? "搜索备战英雄..." : "Search heroes..."}
+                />
+              </div>
             </div>
 
-            <div className="spire-picker-grid">
-              {sortedCollection.slice(0, 48).map((card) => {
-                const picked = effectiveSelectedKeys.includes(card.card_key);
-                return (
-                  <button
-                    key={card.card_key}
-                    type="button"
-                    className={`spire-pick-tile rarity-${card.rarity.toLowerCase()} ${picked ? "is-picked" : ""}`}
-                    onClick={() => toggleSquadHero(card.card_key)}
-                  >
-                    <div className="spire-pick-scene">
-                      <PixelSceneCanvas entity={card.entity} skin={card.active_skin} />
-                      <span className={`rarity-pill rarity-${card.rarity.toLowerCase()}`}>{card.rarity}</span>
-                      {picked && <span className="spire-picked-tag">{zh ? "出战" : "IN"}</span>}
+            {pagedRoster.length === 0 ? (
+              <div className="market-header-card">
+                <span className="muted">{zh ? "没有符合当前筛选的英雄。" : "No heroes match this filter."}</span>
+              </div>
+            ) : (
+              <>
+                <div className="spire-picker-grid">
+                  {pagedRoster.map((card) => {
+                    const picked = effectiveSelectedKeys.includes(card.card_key);
+                    return (
+                      <button
+                        key={card.card_key}
+                        type="button"
+                        className={`spire-pick-tile rarity-${card.rarity.toLowerCase()} ${picked ? "is-picked" : ""}`}
+                        onClick={() => toggleSquadHero(card.card_key)}
+                      >
+                        <div className="spire-pick-scene">
+                          <PixelSceneCanvas entity={card.entity} skin={card.active_skin} />
+                          <span className={`rarity-pill rarity-${card.rarity.toLowerCase()}`}>{card.rarity}</span>
+                          {picked && <span className="spire-picked-tag">{zh ? "出战" : "IN"}</span>}
+                        </div>
+                        <strong className="char-card-name">
+                          {zh ? card.entity.name : card.entity.name_en || card.entity.name}
+                        </strong>
+                        <div className="spire-pick-foot">
+                          <StarRow stars={card.stars} maxStars={card.max_stars} size={11} />
+                          <span className="muted" style={{ fontSize: "0.74rem" }}>
+                            HP +{heroMaxHpContribution(card)}
+                          </span>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {rosterTotalPages > 1 && (
+                  <div className="cards-pagination-bar">
+                    <span className="cards-pagination-meta">
+                      {zh
+                        ? `第 ${safeRosterPage} / ${rosterTotalPages} 页 · 共 ${filteredRoster.length} 位英雄`
+                        : `Page ${safeRosterPage} / ${rosterTotalPages} · ${filteredRoster.length} heroes`}
+                    </span>
+                    <div className="cards-pagination-controls">
+                      <button
+                        type="button"
+                        className="cards-page-btn"
+                        disabled={safeRosterPage <= 1}
+                        onClick={() => {
+                          playSfx("flip");
+                          setRosterPage((p) => Math.max(1, p - 1));
+                        }}
+                      >
+                        <ChevronLeft size={15} /> {zh ? "上一页" : "Prev"}
+                      </button>
+                      {rosterPages.map((item, idx) =>
+                        item === "..." ? (
+                          <span key={`e-${idx}`} className="cards-page-ellipsis">…</span>
+                        ) : (
+                          <button
+                            key={item}
+                            type="button"
+                            className={`cards-page-num ${safeRosterPage === item ? "active" : ""}`}
+                            onClick={() => {
+                              playSfx("tick");
+                              setRosterPage(item);
+                            }}
+                          >
+                            {item}
+                          </button>
+                        ),
+                      )}
+                      <button
+                        type="button"
+                        className="cards-page-btn"
+                        disabled={safeRosterPage >= rosterTotalPages}
+                        onClick={() => {
+                          playSfx("flip");
+                          setRosterPage((p) => Math.min(rosterTotalPages, p + 1));
+                        }}
+                      >
+                        {zh ? "下一页" : "Next"} <ChevronRight size={15} />
+                      </button>
                     </div>
-                    <strong className="char-card-name">
-                      {zh ? card.entity.name : card.entity.name_en || card.entity.name}
-                    </strong>
-                    <div className="spire-pick-foot">
-                      <StarRow stars={card.stars} maxStars={card.max_stars} size={11} />
-                      <span className="muted" style={{ fontSize: "0.74rem" }}>
-                        HP +{heroMaxHpContribution(card)}
-                      </span>
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
+                  </div>
+                )}
+              </>
+            )}
           </>
         )}
       </section>
     );
   }
 
-  // 2. ACTIVE RUN ARENA
+  // ============================================================
+  // 2. ACTIVE COMBAT ARENA (Transparent Standing RPG Pixel Heroes + SVG Bosses + Card Fan)
+  // ============================================================
   const selectedEnemyIdx = Math.max(
     0,
     run.enemies.findIndex((e) => e.id === run.selectedEnemyId && e.hp > 0),
@@ -479,8 +712,8 @@ export function SpireTowerPanel({
     run.enemies.find((e) => e.hp > 0);
   const floorTier = run.floor % 10 === 0 ? "BOSS" : run.floor % 5 === 0 ? "ELITE" : "BATTLE";
 
-  // Targeting arrow active when hovering a playable attack/targeted card
   const hoveredCard = hoveredCardIdx !== null ? run.hand[hoveredCardIdx] : null;
+  const castingHeroKey = hoveredCard && hoveredCard.cost <= run.energy ? hoveredCard.ownerKey || null : null;
   const showTargetingArrow = Boolean(
     run.phase === "combat" &&
       hoveredCard &&
@@ -562,10 +795,10 @@ export function SpireTowerPanel({
             {/* Atmospheric Dungeon Archway & Floor Spotlight */}
             <div className="spire-stage-backdrop" aria-hidden="true" />
 
-            {/* 60fps Canvas VFX Layer (Slashes, Lightning, Fire, Shields, Floating Damage Numbers) */}
+            {/* 60fps Canvas VFX Layer */}
             <canvas ref={vfxCanvasRef} className="spire-vfx-canvas" aria-hidden="true" />
 
-            {/* Curved Bezier Targeting Arrow SVG (Slay the Spire signature!) */}
+            {/* Curved Bezier Targeting Arrow SVG */}
             {showTargetingArrow && (
               <svg viewBox="0 0 1000 380" preserveAspectRatio="none" className="spire-targeting-svg" aria-hidden="true">
                 <defs>
@@ -595,32 +828,77 @@ export function SpireTowerPanel({
             )}
 
             <div className="spire-battlefield">
-              {/* Left: Staggered 3-Hero RPG Formation with Forcefield Shield */}
-              <div className={`spire-heroes-formation ${run.block > 0 ? "has-shield" : ""}`}>
+              {/* Left: True Standing RPG Pixel Heroes on Illuminated Rune Pedestals (ZERO boxy list bars!) */}
+              <div className={`spire-party-stage count-${run.squad.length} ${run.block > 0 ? "has-shield" : ""}`}>
+                {run.squad.map((hero, idx) => {
+                  const isLunging = heroLungeKey === hero.card_key;
+                  const isCasting = castingHeroKey === hero.card_key;
+                  return (
+                    <div
+                      key={hero.card_key}
+                      className={[
+                        "spire-hero-actor",
+                        `pos-${idx}`,
+                        `rarity-${hero.rarity.toLowerCase()}`,
+                        isLunging ? "is-lunging" : "",
+                        isCasting ? "is-casting" : "",
+                      ]
+                        .filter(Boolean)
+                        .join(" ")}
+                    >
+                      <div className="spire-actor-spotlight" aria-hidden="true" />
+                      <div className="spire-actor-sprite-wrap">
+                        <PixelHeroSpriteCanvas
+                          entity={hero.entity}
+                          skin={hero.active_skin}
+                          stageIndex={hero.active_stage}
+                          className="spire-combat-sprite"
+                        />
+                        <div className="spire-actor-rune-ring" aria-hidden="true" />
+                      </div>
+                      <div className="spire-actor-plate">
+                        <span className={`spire-actor-rarity rarity-${hero.rarity.toLowerCase()}`}>{hero.rarity}</span>
+                        <strong>{zh ? hero.entity.name : hero.entity.name_en || hero.entity.name}</strong>
+                        <span className="spire-actor-stars">{hero.stars}★</span>
+                      </div>
+                    </div>
+                  );
+                })}
+
+                {/* Curved Arcane Energy Shield Barrier standing in front of squad when Block > 0 */}
                 {run.block > 0 && (
-                  <div className="spire-squad-shield-aura" aria-hidden="true">
-                    <span>🛡️ {run.block}</span>
+                  <div className="spire-party-shield-wall" aria-hidden="true">
+                    <svg viewBox="0 0 64 240" className="spire-shield-arc-svg">
+                      <defs>
+                        <linearGradient id="shieldArcGrad" x1="0" y1="0" x2="0" y2="1">
+                          <stop offset="0%" stopColor="#38bdf8" stopOpacity="0" />
+                          <stop offset="30%" stopColor="#7dd3fc" stopOpacity="0.9" />
+                          <stop offset="70%" stopColor="#38bdf8" stopOpacity="0.9" />
+                          <stop offset="100%" stopColor="#38bdf8" stopOpacity="0" />
+                        </linearGradient>
+                      </defs>
+                      <path
+                        d="M 10 14 Q 58 120 10 226"
+                        fill="none"
+                        stroke="url(#shieldArcGrad)"
+                        strokeWidth="6"
+                        strokeLinecap="round"
+                      />
+                      <path
+                        d="M 10 14 Q 58 120 10 226"
+                        fill="none"
+                        stroke="rgba(186,230,253,0.45)"
+                        strokeWidth="16"
+                        strokeLinecap="round"
+                        style={{ filter: "blur(5px)" }}
+                      />
+                    </svg>
+                    <span className="spire-shield-wall-badge">🛡️ {run.block}</span>
                   </div>
                 )}
-                {run.squad.map((hero, idx) => (
-                  <div
-                    key={hero.card_key}
-                    className={`spire-hero-pedestal slot-${idx} rarity-${hero.rarity.toLowerCase()} ${heroLungeKey === hero.card_key ? "is-lunging" : ""}`}
-                  >
-                    <div className="spire-hero-portrait-frame">
-                      <PixelSceneCanvas entity={hero.entity} skin={hero.active_skin} />
-                      <span className={`rarity-pill rarity-${hero.rarity.toLowerCase()}`}>{hero.rarity}</span>
-                    </div>
-                    <div className="spire-hero-nameplate">
-                      <strong>{zh ? hero.entity.name : hero.entity.name_en || hero.entity.name}</strong>
-                      <span>{hero.stars}★</span>
-                    </div>
-                    <div className="spire-floor-shadow" aria-hidden="true" />
-                  </div>
-                ))}
               </div>
 
-              {/* Right: Animated Custom SVG Dark-Fantasy Enemies */}
+              {/* Right: Animated Custom SVG Dark-Fantasy Enemies floating cleanly on arena floor */}
               <div className="spire-enemies-side">
                 {run.enemies.map((enemy) => {
                   const dead = enemy.hp <= 0;
@@ -646,7 +924,7 @@ export function SpireTowerPanel({
                       )}
                       <div className="spire-monster-stage-wrap">
                         <SpireMonsterSvg enemy={enemy} />
-                        <div className="spire-floor-shadow is-enemy" aria-hidden="true" />
+                        <div className={`spire-enemy-rune-base ${targeted ? "is-targeted" : ""}`} aria-hidden="true" />
                       </div>
                       <strong className="spire-enemy-name">{zh ? enemy.name : enemy.name_en}</strong>
                       <div className="spire-enemy-hp-track">
@@ -677,7 +955,6 @@ export function SpireTowerPanel({
             <div className="spire-turn-bar">
               <div className="spire-crystal-orb" aria-label="Energy">
                 <div className="spire-crystal-ring" aria-hidden="true" />
-                <Zap size={17} />
                 <strong>{run.energy}/{run.maxEnergy}</strong>
               </div>
               <div className="spire-log-line">
@@ -707,7 +984,6 @@ export function SpireTowerPanel({
                   ? previewCardDamage(card.effects.aoe_damage, run, selectedEnemy)
                   : null;
 
-                // STS2-inspired dynamic Hand Outline Glow: Gold on Echo / 0-cost / special burst / lethal
                 const totalPotential =
                   (dmgPreview ? dmgPreview.value * (card.effects.hits || 1) : 0) +
                   (aoePreview ? aoePreview.value * (card.effects.hits || 1) : 0);

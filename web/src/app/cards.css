@@ -1954,13 +1954,119 @@
   gap: 20px;
 }
 
-.spire-record-banner {
-  padding: 28px 32px;
-  border-radius: 18px;
+/* Transparent Standing Pixel Hero Sprites */
+.hero-sprite-canvas {
+  display: block;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+/* Reusable Crisp Pagination Bar (Collection Handbook & Spire Roster) */
+.cards-pagination-bar {
+  margin-top: 22px;
+  padding: 14px 18px;
+  border-radius: 14px;
+  background: linear-gradient(180deg, rgba(28, 28, 38, 0.92), rgba(20, 20, 28, 0.92));
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.cards-pagination-meta {
+  font-size: 0.84rem;
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.cards-pagination-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.cards-page-btn,
+.cards-page-num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  height: 34px;
+  padding: 0 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  background: rgba(255, 255, 255, 0.04);
+  color: #e4e4ec;
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 140ms ease, border-color 140ms ease, color 140ms ease, transform 120ms ease;
+}
+
+.cards-page-num {
+  min-width: 34px;
+  padding: 0 8px;
+}
+
+.cards-page-btn:hover:not(:disabled),
+.cards-page-num:hover:not(.active) {
+  background: rgba(245, 196, 81, 0.12);
+  border-color: rgba(245, 196, 81, 0.45);
+  color: #fef08a;
+  transform: translateY(-1px);
+}
+
+.cards-page-num.active {
+  background: linear-gradient(135deg, #d97706, #f5c451);
+  border-color: #fde68a;
+  color: #1a1103;
+  box-shadow: 0 0 14px rgba(245, 196, 81, 0.35);
+}
+
+.cards-page-btn:disabled {
+  opacity: 0.36;
+  cursor: not-allowed;
+}
+
+.cards-page-ellipsis {
+  padding: 0 4px;
+  color: var(--muted);
+  font-weight: 700;
+}
+
+/* Spire Expedition Gate Lobby (Dark-Fantasy Sanctum + Hero Altars) */
+.spire-gate-hero {
+  position: relative;
+  overflow: hidden;
+  padding: 30px 32px 24px;
+  border-radius: 22px;
+  border: 1.5px solid rgba(245, 196, 81, 0.34);
+  background: #12111a;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.06),
+    0 20px 44px rgba(0, 0, 0, 0.42);
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+
+.spire-gate-backdrop {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
   background:
-    radial-gradient(circle at 86% 32%, rgba(245, 196, 81, 0.14), transparent 48%),
-    linear-gradient(135deg, #1d1e25 0%, #17171d 60%, #241d18 100%);
-  border: 1px solid rgba(245, 196, 81, 0.3);
+    radial-gradient(ellipse 52% 80% at 86% 24%, rgba(245, 158, 11, 0.18), transparent 62%),
+    radial-gradient(ellipse 46% 70% at 14% 78%, rgba(168, 85, 247, 0.14), transparent 65%),
+    repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.018) 0 1px, transparent 1px 88px),
+    linear-gradient(145deg, #1b1726 0%, #12111a 55%, #221916 100%);
+}
+
+.spire-gate-top {
+  position: relative;
+  z-index: 1;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -1968,10 +2074,22 @@
   gap: 20px;
 }
 
-.spire-record-banner h2 {
-  margin: 12px 0 0;
-  font-size: 1.7rem;
-  color: var(--text);
+.spire-gate-copy h2 {
+  margin: 10px 0 0;
+  font-size: 1.78rem;
+  font-weight: 900;
+  letter-spacing: -0.01em;
+  background: linear-gradient(90deg, #fffbeb, #fde68a 60%, #fbbf24);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.spire-gate-sub {
+  margin: 8px 0 0;
+  font-size: 0.88rem;
+  color: #b4b4c6;
+  line-height: 1.5;
 }
 
 .spire-record-stats {
@@ -1980,16 +2098,21 @@
 }
 
 .spire-stat-box {
-  min-width: 96px;
+  min-width: 102px;
   padding: 12px 16px;
-  border-radius: 14px;
-  background: rgba(255, 255, 255, 0.04);
-  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.045);
+  border: 1px solid rgba(255, 255, 255, 0.1);
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 4px;
   color: #f5c451;
+}
+
+.spire-stat-box.is-gold {
+  border-color: rgba(245, 196, 81, 0.45);
+  background: linear-gradient(160deg, rgba(245, 196, 81, 0.14), rgba(245, 158, 11, 0.03));
 }
 
 .spire-stat-box span {
@@ -1998,110 +2121,353 @@
 }
 
 .spire-stat-box strong {
-  font-size: 1.35rem;
-  color: var(--text);
+  font-size: 1.4rem;
+  color: #fafafa;
 }
 
-.spire-squad-bar {
+/* 5-Node Ascension Milestone Ladder */
+.spire-milestone-track {
+  position: relative;
+  z-index: 1;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 260px;
-  gap: 18px;
-  padding: 18px;
-  border-radius: 16px;
-  background: #1b1c22;
-  border: 1px solid var(--border);
-  align-items: center;
-}
-
-.spire-squad-slots {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 12px;
-}
-
-.spire-squad-slot {
-  display: flex;
-  align-items: center;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 10px;
-  padding: 10px;
-  border-radius: 12px;
-  background: #15161b;
-  border: 1px solid #2e2e36;
-  min-height: 76px;
+  padding-top: 14px;
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
 }
 
-.spire-squad-slot.rarity-ur { border-color: rgba(255, 178, 107, 0.65); }
-.spire-squad-slot.rarity-ssr { border-color: rgba(245, 196, 81, 0.6); }
-.spire-squad-slot.rarity-sr { border-color: rgba(192, 132, 252, 0.5); }
-.spire-squad-slot.is-empty { justify-content: center; border-style: dashed; }
-
-.spire-slot-canvas {
-  width: 78px;
-  aspect-ratio: 84 / 44;
-  border-radius: 7px;
-  overflow: hidden;
-  flex-shrink: 0;
-}
-
-.spire-slot-meta {
-  min-width: 0;
+.spire-milestone-node {
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  align-items: center;
+  gap: 4px;
+  padding: 10px 8px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.025);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  text-align: center;
 }
 
-.spire-slot-meta strong {
-  font-size: 0.9rem;
-  color: var(--text);
+.spire-milestone-node.is-cleared {
+  background: rgba(245, 196, 81, 0.11);
+  border-color: rgba(245, 196, 81, 0.48);
+  box-shadow: 0 0 18px rgba(245, 196, 81, 0.12);
+}
+
+.spire-milestone-dot {
+  font-size: 1.15rem;
+  line-height: 1;
+}
+
+.spire-milestone-node strong {
+  font-size: 0.82rem;
+  color: #fde68a;
+}
+
+.spire-milestone-node span:last-child {
+  font-size: 0.72rem;
+  color: #a1a1b5;
+}
+
+/* 3-Hero Sculpted Expedition Altar Pedestals */
+.spire-altar-stage {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: 22px;
+  border-radius: 22px;
+  background:
+    radial-gradient(ellipse 70% 50% at 50% 0%, rgba(245, 196, 81, 0.07), transparent 70%),
+    linear-gradient(180deg, #171622 0%, #12111a 100%);
+  border: 1px solid #2e2d40;
+}
+
+.spire-altar-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.spire-altar-pedestal {
+  position: relative;
+  min-height: 256px;
+  padding: 16px 16px 14px;
+  border-radius: 18px;
+  background: linear-gradient(180deg, rgba(30, 29, 44, 0.9), rgba(16, 15, 24, 0.94));
+  border: 1.5px solid #323146;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  overflow: hidden;
+  transition: transform 160ms ease, border-color 160ms ease, box-shadow 160ms ease;
+}
+
+.spire-altar-pedestal.rarity-ur {
+  border-color: rgba(255, 178, 107, 0.68);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.4), inset 0 0 28px rgba(255, 178, 107, 0.09);
+}
+
+.spire-altar-pedestal.rarity-ssr {
+  border-color: rgba(245, 196, 81, 0.62);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.4), inset 0 0 26px rgba(245, 196, 81, 0.08);
+}
+
+.spire-altar-pedestal.rarity-sr {
+  border-color: rgba(192, 132, 252, 0.55);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.4), inset 0 0 24px rgba(192, 132, 252, 0.08);
+}
+
+.spire-altar-pedestal.rarity-r {
+  border-color: rgba(96, 165, 250, 0.48);
+}
+
+.spire-altar-pedestal.is-empty {
+  border-style: dashed;
+  border-color: #363648;
+  justify-content: center;
+}
+
+.spire-altar-pos {
+  position: absolute;
+  top: 12px;
+  left: 14px;
+  font-size: 0.7rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #a1a1b5;
+}
+
+.spire-altar-remove {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(0, 0, 0, 0.35);
+  color: #a1a1b5;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  z-index: 3;
+}
+
+.spire-altar-remove:hover {
+  border-color: #f87171;
+  color: #fecaca;
+}
+
+.spire-altar-sprite-stage {
+  position: relative;
+  width: 120px;
+  height: 112px;
+  margin-top: 8px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+}
+
+.spire-altar-beam {
+  position: absolute;
+  inset: -12px 12px 10px;
+  background: radial-gradient(ellipse 60% 80% at 50% 60%, rgba(245, 196, 81, 0.16), transparent 72%);
+  pointer-events: none;
+}
+
+.spire-altar-pedestal.rarity-sr .spire-altar-beam {
+  background: radial-gradient(ellipse 60% 80% at 50% 60%, rgba(192, 132, 252, 0.22), transparent 72%);
+}
+
+.spire-altar-pedestal.rarity-r .spire-altar-beam {
+  background: radial-gradient(ellipse 60% 80% at 50% 60%, rgba(56, 189, 248, 0.2), transparent 72%);
+}
+
+.spire-altar-sprite {
+  position: relative;
+  z-index: 2;
+  width: 96px;
+  height: 96px;
+  filter: drop-shadow(0 8px 14px rgba(0, 0, 0, 0.72));
+  animation: spireHeroIdle 3.2s ease-in-out infinite;
+}
+
+.spire-rune-disc {
+  width: 96px;
+  height: 22px;
+  margin-top: -12px;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at center, rgba(245, 196, 81, 0.34), rgba(245, 196, 81, 0.05) 62%, transparent 74%);
+  border: 1.5px solid rgba(245, 196, 81, 0.45);
+  box-shadow: 0 0 18px rgba(245, 196, 81, 0.24);
+}
+
+.spire-altar-pedestal.rarity-sr .spire-rune-disc {
+  background: radial-gradient(ellipse at center, rgba(192, 132, 252, 0.34), rgba(192, 132, 252, 0.05) 62%, transparent 74%);
+  border-color: rgba(192, 132, 252, 0.52);
+  box-shadow: 0 0 18px rgba(192, 132, 252, 0.25);
+}
+
+.spire-altar-pedestal.rarity-r .spire-rune-disc {
+  background: radial-gradient(ellipse at center, rgba(56, 189, 248, 0.3), rgba(56, 189, 248, 0.04) 62%, transparent 74%);
+  border-color: rgba(56, 189, 248, 0.48);
+}
+
+.spire-rune-disc.is-dim {
+  opacity: 0.42;
+  margin-top: 0;
+}
+
+.spire-altar-info {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  text-align: center;
+}
+
+.spire-altar-title-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  max-width: 100%;
+}
+
+.spire-altar-title-row .rarity-pill {
+  position: static;
+  padding: 1px 6px;
+  font-size: 0.68rem;
+}
+
+.spire-altar-title-row strong {
+  font-size: 0.96rem;
+  color: #fafafa;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
-.spire-slot-meta span {
-  font-size: 0.74rem;
-  color: var(--muted);
+.spire-altar-stats-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+
+.spire-altar-hp {
+  font-size: 0.76rem;
+  font-weight: 800;
+  color: #fca5a5;
 }
 
 .spire-relic-active-tag {
-  color: #f5c451 !important;
-  font-weight: 600;
+  font-size: 0.72rem;
+  color: #fde68a !important;
+  font-weight: 700;
 }
 
-.spire-launch-box {
+.spire-altar-hint {
+  font-size: 0.7rem;
+  color: #717184;
+}
+
+.spire-altar-skills {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 5px;
+  margin-top: 2px;
+}
+
+.spire-altar-skills span {
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  font-size: 0.69rem;
+  color: #d4d4df;
+}
+
+.spire-altar-skills span.is-special {
+  background: rgba(245, 196, 81, 0.12);
+  border-color: rgba(245, 196, 81, 0.35);
+  color: #fde68a;
+}
+
+.spire-altar-empty-body {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+  text-align: center;
 }
 
-.spire-launch-summary {
+.spire-altar-empty-body strong { color: #d4d4df; font-size: 0.9rem; }
+.spire-altar-empty-body span { font-size: 0.76rem; }
+
+/* Expedition Launch Altar Bar */
+.spire-launch-bar {
   display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   justify-content: space-between;
-  font-size: 0.82rem;
+  gap: 16px;
+  padding: 14px 18px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.spire-launch-metrics {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 22px;
+}
+
+.spire-launch-metric {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 0.84rem;
   color: var(--muted);
 }
 
-.spire-launch-summary span {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-}
-
-.spire-launch-summary strong { color: var(--text); }
-
-.spire-start-btn {
-  width: 100%;
-  padding: 13px 20px;
+.spire-launch-metric strong {
   font-size: 1rem;
-  border-radius: 12px;
+  color: #fafafa;
 }
 
-.spire-picker-head {
+.spire-portal-btn {
+  min-width: 220px;
+  padding: 13px 26px;
+  font-size: 1.02rem;
+  font-weight: 900;
+  border-radius: 14px;
+  box-shadow: 0 0 26px rgba(245, 196, 81, 0.34);
+}
+
+.spire-roster-toolbar {
   display: flex;
   flex-wrap: wrap;
-  justify-content: space-between;
   align-items: center;
-  gap: 8px;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.spire-roster-title-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
 }
 
 .spire-picker-grid {
@@ -2469,171 +2835,263 @@
   align-items: center;
 }
 
-/* Left: Staggered 3-Hero RPG Pedestal Formation */
-.spire-heroes-formation {
+/* Left: True Standing RPG Pixel Heroes on Glowing Rune Circles (ZERO boxy list bars!) */
+.spire-party-stage {
   position: relative;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  gap: 14px;
-  padding: 14px 12px;
-  border-radius: 20px;
-  transition: box-shadow 220ms ease;
-}
-
-.spire-heroes-formation.has-shield {
-  box-shadow:
-    inset 0 0 38px rgba(56, 189, 248, 0.18),
-    0 0 28px rgba(56, 189, 248, 0.22);
-  border: 1.5px solid rgba(56, 189, 248, 0.48);
-  background: radial-gradient(circle at 50% 50%, rgba(56, 189, 248, 0.08), transparent 70%);
-}
-
-.spire-squad-shield-aura {
-  position: absolute;
-  top: -12px;
-  right: 16px;
-  padding: 3px 12px;
-  border-radius: 999px;
-  background: linear-gradient(135deg, #0369a1, #38bdf8);
-  color: #f0f9ff;
-  font-size: 0.78rem;
-  font-weight: 800;
-  box-shadow: 0 0 18px rgba(56, 189, 248, 0.55);
-  z-index: 3;
-}
-
-.spire-hero-pedestal {
-  position: relative;
+  min-height: 280px;
   display: flex;
   align-items: center;
-  gap: 14px;
-  max-width: 310px;
-  padding: 8px 14px 8px 10px;
-  border-radius: 14px;
-  background: linear-gradient(135deg, rgba(28, 28, 42, 0.88), rgba(16, 16, 26, 0.72));
-  border: 1px solid rgba(255, 255, 255, 0.11);
-  backdrop-filter: blur(6px);
-  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.45);
-  animation: spireHeroIdle 3.4s ease-in-out infinite;
+  justify-content: center;
+  gap: 18px;
+  padding: 12px 26px 12px 8px;
 }
 
-.spire-hero-pedestal.slot-0 { margin-left: 16px; animation-delay: 0s; }
-.spire-hero-pedestal.slot-1 { margin-left: 48px; animation-delay: 0.55s; }
-.spire-hero-pedestal.slot-2 { margin-left: 8px; animation-delay: 1.1s; }
-
-.spire-hero-pedestal.rarity-ur {
-  border-color: rgba(255, 178, 107, 0.65);
-  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.45), 0 0 18px rgba(255, 178, 107, 0.16);
+.spire-party-stage.count-3 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  grid-template-rows: 1fr 1fr;
+  align-items: center;
+  justify-items: center;
+  row-gap: 4px;
+  column-gap: 6px;
 }
 
-.spire-hero-pedestal.rarity-ssr {
-  border-color: rgba(245, 196, 81, 0.58);
-  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.45), 0 0 16px rgba(245, 196, 81, 0.14);
+.spire-party-stage.count-3 .spire-hero-actor.pos-0 {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  transform: translateY(10px);
 }
 
-.spire-hero-pedestal.rarity-sr {
-  border-color: rgba(192, 132, 252, 0.48);
+.spire-party-stage.count-3 .spire-hero-actor.pos-1 {
+  grid-column: 1;
+  grid-row: 1;
+  transform: translateY(-6px);
 }
 
-.spire-hero-pedestal.is-lunging {
-  animation: spireHeroLunge 260ms cubic-bezier(0.22, 1, 0.36, 1) !important;
-  z-index: 4;
+.spire-party-stage.count-3 .spire-hero-actor.pos-2 {
+  grid-column: 1;
+  grid-row: 2;
+  transform: translateY(8px);
 }
 
-.spire-hero-portrait-frame {
+.spire-hero-actor {
   position: relative;
-  width: 102px;
-  aspect-ratio: 84 / 44;
-  border-radius: 9px;
-  overflow: hidden;
-  flex-shrink: 0;
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  box-shadow: inset 0 0 12px rgba(0, 0, 0, 0.45);
-}
-
-.spire-hero-nameplate {
-  min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  align-items: center;
+  gap: 4px;
+  transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1), filter 200ms ease;
 }
 
-.spire-hero-nameplate strong {
-  font-size: 0.94rem;
+.spire-actor-spotlight {
+  position: absolute;
+  inset: -18px -12px 18px;
+  border-radius: 50%;
+  background: radial-gradient(ellipse 60% 70% at 50% 60%, rgba(245, 196, 81, 0.12), transparent 72%);
+  opacity: 0.65;
+  pointer-events: none;
+  transition: opacity 180ms ease, transform 180ms ease;
+}
+
+.spire-hero-actor.rarity-sr .spire-actor-spotlight {
+  background: radial-gradient(ellipse 60% 70% at 50% 60%, rgba(192, 132, 252, 0.2), transparent 72%);
+}
+
+.spire-hero-actor.rarity-r .spire-actor-spotlight {
+  background: radial-gradient(ellipse 60% 70% at 50% 60%, rgba(56, 189, 248, 0.18), transparent 72%);
+}
+
+.spire-hero-actor.is-casting .spire-actor-spotlight {
+  opacity: 1;
+  transform: scale(1.24);
+  background: radial-gradient(ellipse 65% 78% at 50% 55%, rgba(253, 224, 71, 0.38), rgba(245, 158, 11, 0.1) 55%, transparent 76%);
+}
+
+.spire-hero-actor.is-casting .spire-combat-sprite {
+  transform: translateY(-6px) scale(1.09);
+  filter: drop-shadow(0 0 18px rgba(253, 224, 71, 0.72)) drop-shadow(0 12px 14px rgba(0, 0, 0, 0.8));
+}
+
+.spire-hero-actor.is-lunging {
+  animation: spireHeroLunge 280ms cubic-bezier(0.22, 1, 0.36, 1) !important;
+  z-index: 5;
+}
+
+.spire-actor-sprite-wrap {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+}
+
+.spire-combat-sprite {
+  position: relative;
+  z-index: 2;
+  width: 94px;
+  height: 94px;
+  filter: drop-shadow(0 10px 14px rgba(0, 0, 0, 0.78));
+  animation: spireHeroIdle 3.1s ease-in-out infinite;
+  transition: transform 180ms ease, filter 180ms ease;
+}
+
+.spire-hero-actor.pos-0 .spire-combat-sprite { width: 106px; height: 106px; animation-delay: 0s; }
+.spire-hero-actor.pos-1 .spire-combat-sprite { animation-delay: 0.5s; }
+.spire-hero-actor.pos-2 .spire-combat-sprite { animation-delay: 1.05s; }
+
+.spire-actor-rune-ring {
+  width: 96px;
+  height: 22px;
+  margin-top: -13px;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at center, rgba(148, 163, 184, 0.25), rgba(0, 0, 0, 0.55) 68%, transparent 80%);
+  border: 1.5px solid rgba(148, 163, 184, 0.45);
+  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.65);
+  transition: border-color 180ms ease, box-shadow 180ms ease;
+}
+
+.spire-hero-actor.rarity-ur .spire-actor-rune-ring {
+  border-color: rgba(255, 178, 107, 0.75);
+  background: radial-gradient(ellipse at center, rgba(255, 178, 107, 0.34), rgba(0, 0, 0, 0.5) 68%, transparent 80%);
+  box-shadow: 0 0 18px rgba(255, 178, 107, 0.34);
+}
+
+.spire-hero-actor.rarity-ssr .spire-actor-rune-ring {
+  border-color: rgba(245, 196, 81, 0.72);
+  background: radial-gradient(ellipse at center, rgba(245, 196, 81, 0.32), rgba(0, 0, 0, 0.5) 68%, transparent 80%);
+  box-shadow: 0 0 18px rgba(245, 196, 81, 0.3);
+}
+
+.spire-hero-actor.rarity-sr .spire-actor-rune-ring {
+  border-color: rgba(192, 132, 252, 0.65);
+  background: radial-gradient(ellipse at center, rgba(192, 132, 252, 0.28), rgba(0, 0, 0, 0.5) 68%, transparent 80%);
+  box-shadow: 0 0 16px rgba(192, 132, 252, 0.28);
+}
+
+.spire-hero-actor.rarity-r .spire-actor-rune-ring {
+  border-color: rgba(56, 189, 248, 0.6);
+  background: radial-gradient(ellipse at center, rgba(56, 189, 248, 0.24), rgba(0, 0, 0, 0.5) 68%, transparent 80%);
+}
+
+.spire-hero-actor.is-casting .spire-actor-rune-ring {
+  border-color: #fef08a;
+  box-shadow: 0 0 24px rgba(253, 224, 71, 0.68);
+}
+
+.spire-actor-plate {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: rgba(12, 12, 20, 0.78);
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  backdrop-filter: blur(4px);
+  max-width: 170px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.55);
+}
+
+.spire-actor-plate strong {
+  font-size: 0.76rem;
+  font-weight: 800;
   color: #f4f4f8;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
-.spire-hero-nameplate span {
-  font-size: 0.76rem;
+.spire-actor-rarity {
+  font-size: 0.64rem;
+  font-weight: 900;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.1);
+  color: #e4e4e7;
+}
+
+.spire-actor-rarity.rarity-ur { background: rgba(255, 178, 107, 0.25); color: #fed7aa; }
+.spire-actor-rarity.rarity-ssr { background: rgba(245, 196, 81, 0.25); color: #fde68a; }
+.spire-actor-rarity.rarity-sr { background: rgba(192, 132, 252, 0.25); color: #e9d5ff; }
+.spire-actor-rarity.rarity-r { background: rgba(56, 189, 248, 0.25); color: #bae6fd; }
+
+.spire-actor-stars {
+  font-size: 0.7rem;
+  font-weight: 800;
   color: #f5c451;
-  font-weight: 700;
 }
 
-.spire-floor-shadow {
+/* Curved Arcane Forcefield Barrier in front of Party when Block > 0 */
+.spire-party-shield-wall {
   position: absolute;
-  bottom: -6px;
-  left: 14%;
-  right: 14%;
-  height: 10px;
-  border-radius: 50%;
-  background: radial-gradient(ellipse at center, rgba(0, 0, 0, 0.65), transparent 72%);
+  top: 50%;
+  right: -4px;
+  transform: translateY(-50%);
+  width: 58px;
+  height: 230px;
   pointer-events: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 4;
 }
 
-.spire-floor-shadow.is-enemy {
-  position: relative;
-  bottom: 0;
-  left: 0;
-  right: 0;
-  width: 112px;
-  height: 16px;
-  margin-top: -10px;
-  background: radial-gradient(ellipse at center, rgba(0, 0, 0, 0.72), transparent 70%);
+.spire-shield-arc-svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
 }
 
-/* Right: Animated Custom SVG Monsters & Bosses (No clunky flat box!) */
+.spire-shield-wall-badge {
+  position: absolute;
+  right: -8px;
+  top: 50%;
+  transform: translateY(-50%);
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #0369a1, #38bdf8);
+  color: #f0f9ff;
+  font-size: 0.76rem;
+  font-weight: 900;
+  white-space: nowrap;
+  box-shadow: 0 0 18px rgba(56, 189, 248, 0.65);
+}
+
+/* Right: Animated Custom SVG Monsters & Bosses floating cleanly on Arena Floor (NO rectangular box!) */
 .spire-enemies-side {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
   align-items: flex-end;
-  gap: 22px;
+  gap: 24px;
 }
 
 .spire-enemy-unit {
   position: relative;
-  min-width: 205px;
-  max-width: 260px;
-  padding: 12px 14px 14px;
+  min-width: 196px;
+  max-width: 246px;
+  padding: 10px 12px 12px;
   border-radius: 20px;
-  background: radial-gradient(circle at 50% 45%, rgba(255, 255, 255, 0.03), transparent 70%);
-  border: 1.5px solid transparent;
+  background: transparent;
+  border: none;
   color: var(--text);
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 7px;
   cursor: pointer;
-  transition: transform 160ms ease, border-color 160ms ease, background 160ms ease, box-shadow 160ms ease;
+  transition: transform 160ms ease, filter 160ms ease;
 }
 
 .spire-enemy-unit:hover:not(:disabled) {
-  background: radial-gradient(circle at 50% 45%, rgba(248, 113, 113, 0.09), transparent 72%);
+  transform: translateY(-3px);
 }
 
 .spire-enemy-unit.is-targeted {
-  border-color: rgba(251, 113, 133, 0.52);
-  background: radial-gradient(circle at 50% 48%, rgba(239, 68, 68, 0.14), rgba(16, 15, 24, 0.12) 72%);
-  box-shadow: 0 0 28px rgba(239, 68, 68, 0.18);
+  filter: drop-shadow(0 0 18px rgba(248, 113, 113, 0.25));
 }
 
 .spire-enemy-unit.tier-boss.is-targeted {
-  border-color: rgba(245, 196, 81, 0.65);
-  box-shadow: 0 0 36px rgba(245, 196, 81, 0.22);
+  filter: drop-shadow(0 0 24px rgba(245, 196, 81, 0.3));
 }
 
 .spire-enemy-unit.is-hit {
@@ -2656,21 +3114,37 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  min-height: 142px;
+  min-height: 152px;
+}
+
+.spire-enemy-rune-base {
+  width: 124px;
+  height: 24px;
+  margin-top: -12px;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at center, rgba(0, 0, 0, 0.75), transparent 72%);
+  border: 1.5px solid rgba(255, 255, 255, 0.08);
+  transition: border-color 180ms ease, box-shadow 180ms ease, background 180ms ease;
+}
+
+.spire-enemy-rune-base.is-targeted {
+  background: radial-gradient(ellipse at center, rgba(239, 68, 68, 0.32), rgba(0, 0, 0, 0.6) 64%, transparent 78%);
+  border-color: rgba(251, 113, 133, 0.78);
+  box-shadow: 0 0 24px rgba(239, 68, 68, 0.45);
 }
 
 .spire-monster-svg {
-  width: 136px;
-  height: 126px;
+  width: 138px;
+  height: 128px;
   overflow: visible;
   animation: spireMonsterFloat 3.1s ease-in-out infinite;
   filter: drop-shadow(0 12px 18px rgba(0, 0, 0, 0.62));
 }
 
 .spire-monster-svg.is-boss {
-  width: 164px;
-  height: 152px;
-  filter: drop-shadow(0 14px 24px rgba(245, 158, 11, 0.32));
+  width: 168px;
+  height: 156px;
+  filter: drop-shadow(0 14px 24px rgba(245, 158, 11, 0.34));
 }
 
 .spire-enemy-unit.is-dead .spire-monster-svg {
@@ -2757,7 +3231,7 @@
   min-height: 22px;
 }
 
-/* Bottom Command Bar, Energy Crystal Orb & Arched Slay-the-Spire Card Fan */
+/* Bottom Command Bar, True Circular Energy Crystal Orb & Arched Slay-the-Spire Card Fan */
 .spire-hand-dock {
   display: flex;
   flex-direction: column;
@@ -2770,7 +3244,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 14px;
-  padding: 12px 20px;
+  padding: 10px 20px;
   border-radius: 16px;
   background: linear-gradient(180deg, #1d1d27, #15151d);
   border: 1px solid #303042;
@@ -2781,25 +3255,24 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 5px;
-  min-width: 82px;
-  height: 44px;
-  padding: 0 16px;
-  border-radius: 999px;
-  background: radial-gradient(circle at 32% 28%, #fef08a 0%, #f59e0b 48%, #b45309 100%);
+  width: 54px;
+  height: 54px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 34% 28%, #fef9c3 0%, #f59e0b 48%, #92400e 100%);
   color: #1c1003;
-  font-size: 1rem;
+  font-size: 0.96rem;
   font-weight: 900;
   box-shadow:
-    inset 0 2px 6px rgba(255, 255, 255, 0.55),
-    0 0 22px rgba(245, 196, 81, 0.45);
+    inset 0 2px 7px rgba(255, 255, 255, 0.65),
+    0 0 24px rgba(245, 196, 81, 0.48);
+  flex-shrink: 0;
 }
 
 .spire-crystal-ring {
   position: absolute;
-  inset: -4px;
-  border-radius: 999px;
-  border: 1.5px dashed rgba(253, 224, 71, 0.62);
+  inset: -5px;
+  border-radius: 50%;
+  border: 1.5px dashed rgba(253, 224, 71, 0.72);
   pointer-events: none;
   animation: spireSpinSlow 14s linear infinite;
 }
@@ -3130,12 +3603,12 @@
 .spire-reward-card p { margin: 0; font-size: 0.82rem; color: var(--muted); line-height: 1.5; }
 
 @media (max-width: 1020px) {
-  .spire-squad-bar,
-  .spire-battlefield {
+  .spire-battlefield,
+  .spire-altar-grid {
     grid-template-columns: 1fr;
   }
-  .spire-squad-slots {
-    grid-template-columns: 1fr;
+  .spire-milestone-track {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 
   .banner-hero-grid {
@@ -3194,15 +3667,29 @@
   .dossier-radar-row {
     grid-template-columns: 1fr;
   }
+  .spire-gate-hero {
+    padding: 20px 18px;
+  }
+  .spire-gate-copy h2 {
+    font-size: 1.35rem;
+  }
+  .spire-milestone-track {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
   .spire-battlefield {
-    padding: 18px 14px;
+    padding: 18px 12px;
     min-height: 0;
   }
-  .spire-hero-pedestal.slot-0,
-  .spire-hero-pedestal.slot-1,
-  .spire-hero-pedestal.slot-2 {
-    margin-left: 0;
-    max-width: none;
+  .spire-party-stage.count-3 {
+    display: flex;
+    flex-wrap: wrap;
+    min-height: 0;
+    padding: 8px 4px;
+  }
+  .spire-party-stage.count-3 .spire-hero-actor.pos-0,
+  .spire-party-stage.count-3 .spire-hero-actor.pos-1,
+  .spire-party-stage.count-3 .spire-hero-actor.pos-2 {
+    transform: none;
   }
   .spire-targeting-svg {
     display: none;

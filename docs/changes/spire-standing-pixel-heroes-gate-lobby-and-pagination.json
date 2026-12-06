@@ -1,0 +1,66 @@
+{
+  "change": {
+    "id": "spire-standing-pixel-heroes-gate-lobby-and-pagination",
+    "date": "2026-12-07",
+    "title": {
+      "zh-CN": "人类图鉴与无尽尖塔 UI 三重升级：透明像素英雄站场阵型、尖塔远征圣殿入场祭坛、人物图鉴与备战池分页翻页",
+      "en": "Spire & Handbook Triple UI Upgrade: Transparent Standing Pixel Hero Formation, Spire Expedition Gate Lobby Altars & Collection/Roster Pagination"
+    },
+    "summary": {
+      "zh-CN": "针对战斗左侧、入塔备战界面与图鉴翻页体验进行全面重塑：1) 在 `web/src/lib/pixel-portrait-engine.ts` 与 `web/src/components/card-visuals.tsx` 新增 `mountHeroSpriteCanvas` / `PixelHeroSpriteCanvas`，直接从 100bcards 像素人像引擎提取 100% 透明背景的站立动画像素英雄（保留呼吸与眨眼），彻底移除战斗左侧呆板的横向列表框，改为三角 RPG 阵型直接立于稀有度发光符文阵之上；悬停某英雄手牌时对应英雄亮起金色聚光柱、出招前冲，队伍持盾时前方展开弧形青色力场护盾，同时去除怪物外围红框改为脚底血红锁定法阵，并将左下能量槽修为正圆发光水晶球；2) 全面升级 `web/src/components/spire-tower.tsx`「踏入无尽尖塔」入口为暗黑奇幻远征圣殿：新增 5 节点攀登里程碑轨（F5 营火 → F10/F20/F30 首领 → F31+ 无尽轮回）、3 座独立立体英雄站立祭坛（展示透明像素英雄、星级生命加成、2★ 信物状态与普攻/大招技能预览）与熔金传送门启动栏；3) 为 `web/src/components/cards-studio.tsx`「人物图鉴」与无尽尖塔备战英雄池统一加入完整分页器（上一页 / 智能省略页码 / 下一页 / 每页 `12/24/48` 切换、筛选自动归零与平滑滚动翻页音效）。",
+      "en": "Triple UI overhaul across Endless Spire combat, Spire entrance lobby, and the Collection handbook: 1) add `mountHeroSpriteCanvas` / `PixelHeroSpriteCanvas` in `pixel-portrait-engine.ts` and `card-visuals.tsx` to extract transparent-background animated pixel heroes (with idle breathing & blinking) so the combat left side renders 3 large standing RPG heroes in a triangular formation on rarity-colored rune rings instead of flat list rows — complete with cast-preview spotlight beams, curved cyan energy shield walls, floating monster floor target rings, and a true circular Energy Crystal Orb; 2) redesign the Enter-the-Tower lobby (`spire-tower.tsx`) into a dark-fantasy Expedition Gate featuring a 5-node Ascension Milestone Ladder (F5 Campfire through F31+ Endless Loop), 3 sculpted standing Hero Altars showing live pixel sprites and Normal/Special skills, and a molten-gold portal launch bar; 3) add crisp pagination controls (`Prev / smart page window / Next`, selectable `12/24/48` page size, filter auto-reset, smooth scroll & flip SFX) to both the Collection Handbook (`cards-studio.tsx`) and the Spire Hero Roster."
+    }
+  },
+  "section": "六、实现练习",
+  "paths": {
+    "api": [],
+    "web": [
+      "web/src/lib/pixel-portrait-engine.ts",
+      "web/src/components/card-visuals.tsx",
+      "web/src/components/spire-tower.tsx",
+      "web/src/components/cards-studio.tsx",
+      "web/src/app/cards.css"
+    ]
+  },
+  "problem": {
+    "key": "torchcode-build.cards-pagination-window-and-sprite-crop",
+    "title": "实现图鉴智能省略分页窗口与 RGBA 透明像素英雄裁剪",
+    "title_en": "Implement Smart Ellipsis Pagination Window and RGBA Pixel Hero Sprite Cropper",
+    "difficulty": "Easy",
+    "categories": ["Web 开发与数据工程/前端、可视化与安全"],
+    "description": "实现 TorchCode 人类图鉴分页器与透明像素站场引擎（`web/src/components/spire-tower.tsx`、`web/src/lib/pixel-portrait-engine.ts`）中的两个核心工具函数：`build_page_window`（生成带 `\"...\"` 省略号的紧凑页码列表）与 `crop_rgba_region`（从一维 RGBA 帧缓冲中精准裁剪子矩形像素缓冲）。\n\n### Signature\n```python\ndef build_page_window(current: int, total: int) -> list[int | str]:\n    # Compact pagination window: <=7 pages returns 1..total; otherwise [1, ('...'), left..right, ('...'), total]\n\ndef crop_rgba_region(src: list[int], src_w: int, sx: int, sy: int, sw: int, sh: int) -> list[int]:\n    # Extract sw*sh*4 RGBA bytes starting at (sx, sy) from row-major src buffer of width src_w\n```\n\n### Requirements\n1. `build_page_window(current, total)`：\n   - 若 `total <= 0` 返回 `[]`；\n   - 若 `total <= 7` 返回 `[1, 2, ..., total]`；\n   - 否则先将 `current` 钳位至 `[1, total]`，取 `left = max(2, current - 1)`、`right = min(total - 1, current + 1)`；\n   - 构造结果：以 `1` 开头；若 `left > 2` 追加 `\"...\"`；依次追加 `left..right`；若 `right < total - 1` 追加 `\"...\"`；以 `total` 结尾。\n2. `crop_rgba_region(src, src_w, sx, sy, sw, sh)`：\n   - 输入 `src` 为行优先存储的扁平 RGBA 数组（每像素 4 字节）；\n   - 对 `y in range(sh)`，取源行 `(sy + y) * src_w + sx` 起始的 `sw * 4` 个值依次拼入输出列表并返回。\n\n### Steps\n- 计算中心页码邻域并按边界插入省略号 → 按行偏移切片提取子矩形 RGBA 像素缓冲\n\n> **提示**\n> 直接复用主引擎的像素人物渲染回调并在空帧上按子矩形切片，既保证了战斗立绘与图鉴人物 100% 外观一致，又免去了重复维护第二套像素素材。",
+    "description_en": "Implement two utilities from TorchCode's Collection/Spire pagination bar (`web/src/components/spire-tower.tsx`) and transparent standing pixel hero renderer (`web/src/lib/pixel-portrait-engine.ts`): `build_page_window` (compact ellipsis page buttons) and `crop_rgba_region` (sub-rectangle RGBA pixel buffer extraction).\n\n### Signature\n```python\ndef build_page_window(current: int, total: int) -> list[int | str]:\n    # Compact pagination window: <=7 pages returns 1..total; otherwise [1, ('...'), left..right, ('...'), total]\n\ndef crop_rgba_region(src: list[int], src_w: int, sx: int, sy: int, sw: int, sh: int) -> list[int]:\n    # Extract sw*sh*4 RGBA bytes starting at (sx, sy) from row-major src buffer of width src_w\n```\n\n### Requirements\n1. `build_page_window(current, total)`:\n   - Return `[]` if `total <= 0`.\n   - Return `list(range(1, total + 1))` if `total <= 7`.\n   - Otherwise clamp `current` to `[1, total]`, compute `left = max(2, current - 1)` and `right = min(total - 1, current + 1)`, and assemble `[1]`, optional `\"...\"` if `left > 2`, `left..right`, optional `\"...\"` if `right < total - 1`, and `[total]`.\n2. `crop_rgba_region(src, src_w, sx, sy, sw, sh)`:\n   - Extract `sw * sh * 4` values row-by-row from flat row-major RGBA buffer `src` (4 channels per pixel, width `src_w`) starting at `(sx, sy)`.\n\n### Steps\n- Compute compact page neighbors with boundary ellipses -> slice sub-rectangle rows from flat RGBA frame buffer\n\n> **Hint**\n> Cropping the standing character directly from the portrait engine's character pass keeps combat sprites 100% consistent with every hero's procedural hair, hat, robe, and relic prop.",
+    "examples": [
+      {
+        "input": "build_page_window(5, 10)",
+        "output": "[1, '...', 4, 5, 6, '...', 10]",
+        "explanation": "总页数大于 7 且当前在中间第 5 页时，两端保留首页与末页并折叠省略号。",
+        "explanation_en": "With 10 total pages and current page 5, first/last pages stay pinned while both gaps collapse to ellipses."
+      },
+      {
+        "input": "len(crop_rgba_region([0] * (4 * 4 * 4), 4, 1, 1, 2, 2))",
+        "output": "16",
+        "explanation": "从 4×4 图像中裁剪 2×2 区域，包含 2×2×4 = 16 个 RGBA 通道值。",
+        "explanation_en": "Cropping a 2x2 patch from a 4x4 RGBA buffer returns 2*2*4 = 16 channel values."
+      }
+    ],
+    "images": [],
+    "initial_code": "# ✏️ YOUR IMPLEMENTATION HERE\n\ndef build_page_window(current: int, total: int) -> list[int | str]:\n    pass\n\ndef crop_rgba_region(src: list[int], src_w: int, sx: int, sy: int, sw: int, sh: int) -> list[int]:\n    pass\n",
+    "solution": "```python\ndef build_page_window(current: int, total: int) -> list[int | str]:\n    if total <= 0:\n        return []\n    if total <= 7:\n        return list(range(1, total + 1))\n    cur = max(1, min(total, current))\n    pages: list[int | str] = [1]\n    left = max(2, cur - 1)\n    right = min(total - 1, cur + 1)\n    if left > 2:\n        pages.append(\"...\")\n    pages.extend(range(left, right + 1))\n    if right < total - 1:\n        pages.append(\"...\")\n    pages.append(total)\n    return pages\n\ndef crop_rgba_region(src: list[int], src_w: int, sx: int, sy: int, sw: int, sh: int) -> list[int]:\n    out: list[int] = []\n    for y in range(sh):\n        start = ((sy + y) * src_w + sx) * 4\n        out.extend(src[start : start + sw * 4])\n    return out\n```",
+    "solution_en": "```python\ndef build_page_window(current: int, total: int) -> list[int | str]:\n    if total <= 0:\n        return []\n    if total <= 7:\n        return list(range(1, total + 1))\n    cur = max(1, min(total, current))\n    pages: list[int | str] = [1]\n    left = max(2, cur - 1)\n    right = min(total - 1, cur + 1)\n    if left > 2:\n        pages.append(\"...\")\n    pages.extend(range(left, right + 1))\n    if right < total - 1:\n        pages.append(\"...\")\n    pages.append(total)\n    return pages\n\ndef crop_rgba_region(src: list[int], src_w: int, sx: int, sy: int, sw: int, sh: int) -> list[int]:\n    out: list[int] = []\n    for y in range(sh):\n        start = ((sy + y) * src_w + sx) * 4\n        out.extend(src[start : start + sw * 4])\n    return out\n```",
+    "test_cases": [
+      {
+        "id": "cards-pagination-window",
+        "name": "验证智能省略分页窗口边界与中段",
+        "code": "assert build_page_window(1, 5) == [1, 2, 3, 4, 5]\nassert build_page_window(1, 10) == [1, 2, '...', 10]\nassert build_page_window(5, 10) == [1, '...', 4, 5, 6, '...', 10]\nassert build_page_window(10, 10) == [1, '...', 9, 10]\nassert build_page_window(1, 0) == []",
+        "enabled": true
+      },
+      {
+        "id": "cards-rgba-sprite-crop",
+        "name": "验证透明像素英雄 RGBA 子矩形裁剪",
+        "code": "img = [i for i in range(4 * 4 * 4)]\npatch = crop_rgba_region(img, 4, 1, 2, 2, 2)\nassert len(patch) == 16\nassert patch[:8] == img[(2 * 4 + 1) * 4 : (2 * 4 + 3) * 4]\nassert patch[8:] == img[(3 * 4 + 1) * 4 : (3 * 4 + 3) * 4]",
+        "enabled": true
+      }
+    ]
+  }
+}
