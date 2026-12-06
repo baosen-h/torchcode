@@ -1,6 +1,6 @@
 # TorchCode
 
-When collaborating across Antigravity and Web AI (e.g., Gemini via GitHub Remote MCP), always read [the shared handoff log](docs/HANDOFF.md) first before making changes, and update it before handing off.
+When collaborating across Antigravity and Web AI (e.g., Gemini via GitHub Remote MCP), always follow [the collaboration & release standard](docs/COLLABORATION_STANDARD.md) and read [the shared handoff log](docs/HANDOFF.md) first before making changes. Before finishing any production release, you MUST update the web update log (`web/src/lib/architecture-map.json` + linked course exercise + measured release report + `publish_transparency.py`), update `docs/HANDOFF.md`, and push to GitHub.
 
 To generate questions for import, read [the problem format guide](web/public/problem-import/format.md) and [the example pack](web/public/problem-import/example.json). Use stable keys so repeated imports identify the same questions.
 

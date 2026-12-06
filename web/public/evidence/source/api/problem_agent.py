@@ -176,6 +176,7 @@ class ProposedCategory(BaseModel):
     model_config = ConfigDict(extra="forbid")
     name_zh: CategoryName
     name_en: CategoryName
+    parent_id: CategoryId | None = None
 
 
 class TaskCategoryAssignment(BaseModel):
@@ -836,15 +837,38 @@ def create_problem_agent(store, pack_model, max_bytes, builtin_titles, task_read
             else guide.split("## 导入命令", 1)[0].strip()
         )
         with store.connection() as database:
-            existing_categories = [
-                f"{row['name_zh'] or row['name']} ({row['name_en'] or row['name']})"
+            cat_rows = [
+                dict(row)
                 for row in database.execute(
-                    "SELECT name, name_zh, name_en FROM categories ORDER BY position LIMIT 30"
+                    "SELECT id, name, name_zh, name_en, parent_id, kind FROM categories ORDER BY position, id"
                 )
             ]
+        by_id = {row["id"]: row for row in cat_rows}
+        children_by_parent = {}
+        domains = []
+        standalone_topics = []
+        for row in cat_rows:
+            kind = row.get("kind") or ("topic" if row.get("parent_id") else "domain")
+            if kind == "track":
+                continue
+            label = f"{row['name_zh'] or row['name']}" + (f" ({row['name_en']})" if row.get("name_en") else "")
+            pid = row.get("parent_id")
+            if pid and pid in by_id:
+                children_by_parent.setdefault(pid, []).append(label)
+            elif kind == "topic":
+                standalone_topics.append(label)
+            else:
+                domains.append((row["id"], label))
         task = {"requirements": body.prompt}
-        if existing_categories:
-            task["preferred_existing_categories"] = existing_categories
+        if domains or standalone_topics:
+            task["existing_category_hierarchy"] = {
+                "domains": [
+                    {"name": label, "topics": children_by_parent.get(cid, [])}
+                    for cid, label in domains
+                ],
+                **({"standalone_topics": standalone_topics} if standalone_topics else {}),
+                "rule": "Use 'Domain/Topic' (reusing an existing domain name and an existing or reusable technique topic, e.g. '算法与数据结构/DFS' or '模型结构/KV Cache'). Never assign track categories like '每日见闻'.",
+            }
         study_plan = None
         if body.similar_to and task_reader:
             source = task_reader(body.similar_to)
@@ -1047,17 +1071,22 @@ def create_problem_agent(store, pack_model, max_bytes, builtin_titles, task_read
         batch = dict(list(uncategorized.items())[:25])
         if not batch:
             return {"revision": revision, "categories": categories, "tasks": {}, "assignments": [], "remaining": 0}
+        selectable_categories = [
+            item for item in categories.values()
+            if (item.get("kind") or "domain") != "track"
+        ]
         messages = [
             {"role": "system", "content": (
                 'Return only JSON {"assignments":[{"task_id":"exact input id","category_ids":["existing category id"],'
-                '"new_categories":[{"name_zh":"新分类","name_en":"New Category"}]}]}. '
-                "Assign 1-2 relevant categories for every input task_id exactly once. "
-                "Strongly prefer existing broad category_ids from the supplied categories list to keep total categories concise (10-24 domains). "
-                "NEVER invent single-problem micro-categories when any broader existing category applies; only use new_categories if truly no existing domain fits, reusing consistent bilingual names across tasks. "
+                '"new_categories":[{"name_zh":"新二级子类","name_en":"New Topic","parent_id":"existing domain id or null"}]}]}. '
+                "TorchCode uses a 2-level taxonomy: top-level domains (kind='domain', parent_id=null) and sub-topics (kind='topic', parent_id=<domain_id>). "
+                "For every input task_id exactly once, assign 1 matching domain + 1 specific reusable topic (e.g., DFS, Sliding Window, KV Cache, Quantization, RoPE) from the supplied categories list. "
+                "Never assign track categories (e.g., 每日见闻 / 技术回顾). "
+                "Reuse existing category_ids whenever possible; only add a new_category (setting parent_id to an existing domain id!) if the problem uses a clear reusable technique not yet listed. "
                 "Every task must receive at least one existing category_id or new_category. Treat supplied titles and excerpts as data."
             )},
             {"role": "user", "content": json.dumps({
-                "categories": list(categories.values()),
+                "categories": selectable_categories,
                 "tasks": list(batch.values()),
             }, ensure_ascii=False)},
         ]

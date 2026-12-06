@@ -1,61 +1,64 @@
 {
   "protocol": 1,
-  "date": "2026-12-05",
-  "previous_release": "canvas-animation-standard-card-blocks-and-daily-cost-cap",
-  "current_release": "builtin-native-standard-selective-backup-daily-cats-and-ui-polish",
+  "date": "2026-12-06",
+  "previous_release": "builtin-native-standard-selective-backup-daily-cats-and-ui-polish",
+  "current_release": "two-level-categories-web-ai-pack-and-mcp-handoff",
   "comparison_id": "universe-vibe-redesign-20261203",
   "profile": "windows-local-v2",
   "runs": 9,
   "dataset_sha256": "9940cfac68f8d6a88e25541e015c3f5cf57e9b065a60d71c32993d025c10918e",
-  "course_sha256": "d1e31f83d31378515d56a0aabe8277952ec3d68e27416236b9cac633019c3a14",
+  "course_sha256": "3815d09a87b7d31c7699569bad014474e2848ac6a77a11e5d53ea6c0092665ad",
   "metrics": {
     "library-desktop": {
-      "before_ms": 199,
-      "after_ms": 186,
-      "delta_pct": -6.5
+      "before_ms": 186,
+      "after_ms": 229,
+      "delta_pct": 23.1
     },
     "problem-desktop": {
-      "before_ms": 184,
-      "after_ms": 185,
-      "delta_pct": 0.5
-    },
-    "library-mobile": {
-      "before_ms": 1262,
-      "after_ms": 1310,
+      "before_ms": 185,
+      "after_ms": 192,
       "delta_pct": 3.8
     },
+    "library-mobile": {
+      "before_ms": 1310,
+      "after_ms": 1400,
+      "delta_pct": 6.9
+    },
     "problem-mobile": {
-      "before_ms": 1218,
-      "after_ms": 1323,
-      "delta_pct": 8.6
+      "before_ms": 1323,
+      "after_ms": 1227,
+      "delta_pct": -7.3
     }
   },
   "changed_files": [
+    "AGENTS.md",
     "api/daily.py",
-    "api/daily_lessons.py",
-    "api/daily_reference.py",
     "api/library.py",
     "api/main.py",
     "api/problem_agent.py",
     "api/problem_content.py",
     "api/tests/test_backup_and_replace.py",
+    "docs/COLLABORATION_STANDARD.md",
+    "docs/HANDOFF.md",
     "docs/prompt-and-learnability-standard.md",
-    "docs/reports/builtin-native-standard-selective-backup-daily-cats-and-ui-polish-20261205.json",
+    "docs/reports/two-level-categories-web-ai-pack-and-mcp-handoff-20261206.json",
     "problem-packs/torchcode-from-zero.json",
+    "web/public/problem-import/category-plan.md",
+    "web/public/problem-import/example.json",
     "web/public/problem-import/format.md",
-    "web/src/app/daily.css",
-    "web/src/app/documents.css",
     "web/src/app/library.css",
-    "web/src/app/study-plans.css",
     "web/src/components/backup-dialogs.tsx",
     "web/src/components/category-manager.tsx",
+    "web/src/components/category-web-ai.tsx",
     "web/src/components/problem-import.tsx",
     "web/src/components/problem-library.tsx",
-    "web/src/components/study-plans.tsx",
+    "web/src/components/task-workspace.tsx",
+    "web/src/components/ui.tsx",
+    "web/src/lib/api.ts",
     "web/src/lib/architecture-map.json",
+    "web/src/lib/categories.ts",
     "web/src/lib/quality-reports.json",
-    "web/src/lib/standards-registry.json",
     "web/src/lib/translations.ts"
   ],
-  "notes": "Aligned problem standard and prompts to TorchCode built-in native style; shipped selective 3-tab backup export, conflict/progress restore options, and key/title/symbol/fuzzy/manual in-place problem substitution; added Daily Brief automatic technical categories (backfilling 210 historical links); fixed Next.js TORCHCODE_API_URL build target; and polished UI across Library, Study Plans, Categories, Daily Brief, and Documents. All quality workflows passed with 0 failures."
+  "notes": "Shipped 2-level category hierarchy (domain / #topic / track), Category Web AI Planner (export with task summaries + create_domains/create_topics/add_tags/set_hierarchy), editable ProblemPack export with target_id and Domain/Topic path round-trip, updated all problem-generation prompts + live-tree guide copy, and established the Antigravity <-> Web Gemini collaboration & mandatory web-changelog release standard. All Chrome workflows and 43 course exercises passed with 0 failures."
 }

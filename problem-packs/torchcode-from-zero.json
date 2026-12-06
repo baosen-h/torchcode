@@ -74,7 +74,8 @@
           "torchcode-build.directed-topic-neighbors",
           "torchcode-build.extract-fenced-json",
           "torchcode-build.fresh-discovery-picker",
-          "torchcode-build.learnability-prompt-audit"
+          "torchcode-build.learnability-prompt-audit",
+          "torchcode-build.two-level-category-plan-and-pack"
         ]
       },
       {
@@ -1959,6 +1960,55 @@
           "id": "no-match",
           "name": "不相关标题返回 None",
           "code": "res = slice_backup_and_match({\"tasks\": [{\"id\": \"t1\", \"title\": \"RMSNorm 实现\"}], \"study_plans\": []}, set(), [{\"key\": \"k2\", \"title\": \"SQLite WAL 备份\"}])\nassert res[\"matches\"][\"k2\"] is None",
+          "enabled": true
+        }
+      ]
+    },
+    {
+      "key": "torchcode-build.two-level-category-plan-and-pack",
+      "title": "校验两级分类层级计划并解析 Domain/Topic 路径",
+      "title_en": "Validate 2-Level Category Plan & Parse Domain/Topic Paths",
+      "difficulty": "Medium",
+      "categories": [
+        "Web 开发"
+      ],
+      "description": "实现 TorchCode 两级分类计划校验与题包 `\"一级领域/二级子类\"` 路径解析器，保证最多两级嵌套、来源专栏不可挂子类且空分类删除绝不丢失题目。\n\n### Signature\n```python\ndef apply_two_level_plan(\n    categories: dict[str, dict],\n    task_counts: dict[str, int],\n    plan: dict,\n) -> dict[str, dict]:\n    # categories: {id: {'kind': 'domain'|'topic'|'track', 'parent_id': str|None}}\n    # task_counts: {category_id: int}\n    # plan: {'set_hierarchy': [{'id', 'parent_id', 'kind'}], 'delete_empty': [id, ...]}\n    # Returns: updated {id: {'kind', 'parent_id'}}\n\ndef parse_category_path(raw: str, existing: set[str]) -> tuple[str | None, str]:\n    # Returns: (parent_domain_or_None, leaf_name)\n```\n\n### Requirements\n- `delete_empty`: 若目标分类 `task_counts.get(cid, 0) > 0` → `ValueError`；已删分类移除出结果\n- `set_hierarchy`: `if parent_id is not None`: 强制 `kind = 'topic'`；`if parent_id == cid` 或父分类不存在 → `ValueError`\n- **最多两级约束**：最终状态中任何父分类本身不得有 `parent_id`，且 `kind` 不得为 `'track'`，否则 → `ValueError`\n- `parse_category_path`: `if raw.strip().casefold() in {e.casefold() for e in existing}`: 返回 `(None, raw.strip())`（保护已有含 `/` 名称如 `CI/CD`）\n- `else if '/' in raw`: 按第一个 `/` 拆成 `(left.strip(), right.strip())`；仅当两侧非空时返回 `(left, right)`，否则返回 `(None, raw.strip())`\n\n### Steps\n- `apply_two_level_plan`: 深拷贝状态 → 校验并执行 `delete_empty` → 应用 `set_hierarchy` → 全局遍历校验两级与非 `track` 父节点不变式 → 返回结果\n- `parse_category_path`: 去首尾空格 → 精确匹配已有集合 → 否则拆分首次 `/` 返回 `(parent, child)`\n\n> **提示**\n> 先把所有 `set_hierarchy` 更新写入临时字典，再统一检查每条记录的 `parent_id` 是否满足 `state[pid]['parent_id'] is None and state[pid]['kind'] != 'track'`，即可一次拦截三层套娃与循环依赖。",
+      "description_en": "Implement TorchCode's 2-level category plan validator and `\"Domain/Topic\"` path parser, enforcing max depth 2, disallowing children under `track` categories, and rejecting non-empty deletions.\n\n### Signature\n```python\ndef apply_two_level_plan(\n    categories: dict[str, dict],\n    task_counts: dict[str, int],\n    plan: dict,\n) -> dict[str, dict]:\n    # categories: {id: {'kind': 'domain'|'topic'|'track', 'parent_id': str|None}}\n    # task_counts: {category_id: int}\n    # plan: {'set_hierarchy': [{'id', 'parent_id', 'kind'}], 'delete_empty': [id, ...]}\n    # Returns: updated {id: {'kind', 'parent_id'}}\n\ndef parse_category_path(raw: str, existing: set[str]) -> tuple[str | None, str]:\n    # Returns: (parent_domain_or_None, leaf_name)\n```\n\n### Requirements\n- `delete_empty`: `if task_counts.get(cid, 0) > 0` -> `ValueError`; remove deleted IDs from result\n- `set_hierarchy`: `if parent_id is not None`: force `kind = 'topic'`; `if parent_id == cid` or parent missing -> `ValueError`\n- **Max depth 2**: in final state, no parent may itself have a `parent_id` or `kind == 'track'`, else -> `ValueError`\n- `parse_category_path`: `if raw.strip().casefold()` matches `existing`: return `(None, raw.strip())` (preserves names like `CI/CD`)\n- `else if '/' in raw`: split on first `/` -> `(left.strip(), right.strip())` if both non-empty, else `(None, raw.strip())`\n\n### Steps\n- `apply_two_level_plan`: copy state -> validate & apply `delete_empty` -> apply `set_hierarchy` -> verify 2-level & non-`track` parent invariants across all surviving nodes -> return state\n- `parse_category_path`: strip -> check exact case-insensitive match in `existing` -> else split on first `/`\n\n> **Hint**\n> Apply all `set_hierarchy` edits into a new dict first, then validate every node with a non-null `parent_id` against `state[pid]['parent_id'] is None and state[pid]['kind'] != 'track'` to catch 3-level nesting and cycles in one pass.",
+      "examples": [
+        {
+          "input": "parse_category_path('算法与数据结构 / DFS', {'CI/CD'})",
+          "output": "('算法与数据结构', 'DFS')",
+          "explanation": "非已有全名且含斜杠，拆分为一级领域与二级子类。",
+          "explanation_en": "Not in existing verbatim set; splits into domain and topic."
+        },
+        {
+          "input": "parse_category_path('CI/CD', {'CI/CD'})",
+          "output": "(None, 'CI/CD')",
+          "explanation": "优先精确命中已有分类名，避免误拆。",
+          "explanation_en": "Exact existing match is preserved verbatim without splitting."
+        }
+      ],
+      "images": [],
+      "initial_code": "# ✏️ YOUR IMPLEMENTATION HERE\n\ndef apply_two_level_plan(categories, task_counts, plan):\n    pass  # Apply delete_empty & set_hierarchy and enforce max-depth-2 + non-track parent invariants\n\ndef parse_category_path(raw, existing):\n    pass  # Preserve exact existing names; otherwise split first '/' into (parent, child)",
+      "solution": "```python\ndef apply_two_level_plan(categories, task_counts, plan):\n    state = {cid: {'kind': info['kind'], 'parent_id': info.get('parent_id')} for cid, info in categories.items()}\n    for cid in plan.get('delete_empty', []):\n        if cid not in state:\n            raise ValueError(f'Unknown category: {cid}')\n        if task_counts.get(cid, 0) > 0:\n            raise ValueError(f'Non-empty category: {cid}')\n        del state[cid]\n    for cid, info in state.items():\n        if info['parent_id'] not in state:\n            info['parent_id'] = None\n    for entry in plan.get('set_hierarchy', []):\n        cid = entry['id']\n        if cid not in state:\n            raise ValueError(f'Unknown category: {cid}')\n        pid = entry.get('parent_id')\n        if pid is not None:\n            if pid == cid or pid not in state:\n                raise ValueError(f'Invalid parent: {pid}')\n            state[cid] = {'kind': 'topic', 'parent_id': pid}\n        else:\n            state[cid] = {'kind': entry.get('kind') or 'domain', 'parent_id': None}\n    for cid, info in state.items():\n        pid = info['parent_id']\n        if pid is not None:\n            if state[pid]['parent_id'] is not None or state[pid]['kind'] == 'track':\n                raise ValueError(f'Invalid 2-level hierarchy: {cid} -> {pid}')\n    return state\n\ndef parse_category_path(raw, existing):\n    cleaned = raw.strip()\n    existing_cf = {name.strip().casefold() for name in existing}\n    if cleaned.casefold() in existing_cf:\n        return None, cleaned\n    if '/' in cleaned:\n        left, right = (part.strip() for part in cleaned.split('/', 1))\n        if left and right:\n            return left, right\n    return None, cleaned\n```",
+      "solution_en": "```python\ndef apply_two_level_plan(categories, task_counts, plan):\n    state = {cid: {'kind': info['kind'], 'parent_id': info.get('parent_id')} for cid, info in categories.items()}\n    for cid in plan.get('delete_empty', []):\n        if cid not in state:\n            raise ValueError(f'Unknown category: {cid}')\n        if task_counts.get(cid, 0) > 0:\n            raise ValueError(f'Non-empty category: {cid}')\n        del state[cid]\n    for cid, info in state.items():\n        if info['parent_id'] not in state:\n            info['parent_id'] = None\n    for entry in plan.get('set_hierarchy', []):\n        cid = entry['id']\n        if cid not in state:\n            raise ValueError(f'Unknown category: {cid}')\n        pid = entry.get('parent_id')\n        if pid is not None:\n            if pid == cid or pid not in state:\n                raise ValueError(f'Invalid parent: {pid}')\n            state[cid] = {'kind': 'topic', 'parent_id': pid}\n        else:\n            state[cid] = {'kind': entry.get('kind') or 'domain', 'parent_id': None}\n    for cid, info in state.items():\n        pid = info['parent_id']\n        if pid is not None:\n            if state[pid]['parent_id'] is not None or state[pid]['kind'] == 'track':\n                raise ValueError(f'Invalid 2-level hierarchy: {cid} -> {pid}')\n    return state\n\ndef parse_category_path(raw, existing):\n    cleaned = raw.strip()\n    existing_cf = {name.strip().casefold() for name in existing}\n    if cleaned.casefold() in existing_cf:\n        return None, cleaned\n    if '/' in cleaned:\n        left, right = (part.strip() for part in cleaned.split('/', 1))\n        if left and right:\n            return left, right\n    return None, cleaned\n```",
+      "test_cases": [
+        {
+          "id": "valid-plan",
+          "name": "两级挂载与删空类",
+          "code": "cats = {'algo': {'kind': 'domain', 'parent_id': None}, 'dfs': {'kind': 'domain', 'parent_id': None}, 'empty': {'kind': 'domain', 'parent_id': None}}\nres = apply_two_level_plan(cats, {'algo': 2, 'dfs': 1, 'empty': 0}, {'delete_empty': ['empty'], 'set_hierarchy': [{'id': 'dfs', 'parent_id': 'algo', 'kind': 'topic'}]})\nassert 'empty' not in res and res['dfs'] == {'kind': 'topic', 'parent_id': 'algo'}",
+          "enabled": true
+        },
+        {
+          "id": "reject-depth3-and-track",
+          "name": "拦截三层嵌套与来源专栏挂子类",
+          "code": "cats = {'a': {'kind': 'domain', 'parent_id': None}, 'b': {'kind': 'topic', 'parent_id': 'a'}, 'c': {'kind': 'domain', 'parent_id': None}, 'tr': {'kind': 'track', 'parent_id': None}}\nfor bad in [{'set_hierarchy': [{'id': 'c', 'parent_id': 'b'}]}, {'set_hierarchy': [{'id': 'c', 'parent_id': 'tr'}]}, {'delete_empty': ['a']}]:\n    try:\n        apply_two_level_plan(cats, {'a': 1}, bad)\n        assert False, f'expected ValueError for {bad}'\n    except ValueError:\n        pass",
+          "enabled": true
+        },
+        {
+          "id": "parse-paths",
+          "name": "解析 Domain/Topic 并保护已有斜杠名",
+          "code": "assert parse_category_path('算法与数据结构 / DFS', {'CI/CD'}) == ('算法与数据结构', 'DFS')\nassert parse_category_path('CI/CD', {'CI/CD'}) == (None, 'CI/CD')\nassert parse_category_path('模型结构', set()) == (None, '模型结构')",
           "enabled": true
         }
       ]

@@ -302,6 +302,7 @@ def article_categories(article):
 
 
 def _ensure_category_id(store, database, zh, en):
+    expected_kind = "track" if zh in DAILY_ONLY_CATEGORY_NAMES else "domain"
     existing = database.execute(
         "SELECT id FROM categories WHERE name = ? OR name_zh = ? OR lower(name_en) = lower(?)",
         (zh, zh, en),
@@ -310,13 +311,12 @@ def _ensure_category_id(store, database, zh, en):
         cat_id = existing["id"]
         database.execute(
             "UPDATE categories SET name_zh = CASE WHEN coalesce(name_zh,'')='' THEN ? ELSE name_zh END, "
-            "name_en = CASE WHEN coalesce(name_en,'')='' THEN ? ELSE name_en END WHERE id = ?",
-            (zh, en, cat_id),
+            "name_en = CASE WHEN coalesce(name_en,'')='' THEN ? ELSE name_en END, "
+            "kind = CASE WHEN ? = 'track' THEN 'track' ELSE kind END WHERE id = ?",
+            (zh, en, expected_kind, cat_id),
         )
         return cat_id
-    cat_id = store._insert_category(database, zh)
-    database.execute("UPDATE categories SET name_zh = ?, name_en = ? WHERE id = ?", (zh, en, cat_id))
-    return cat_id
+    return store._insert_category(database, zh, parent_id=None, kind=expected_kind, name_zh=zh, name_en=en)
 
 
 def ensure_daily_category_names(database):

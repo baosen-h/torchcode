@@ -42,7 +42,11 @@
         "scripts/publish_transparency.py",
         "docs/canvas-animation-standard.md",
         "web/src/lib/markdown-section-cards.ts",
-        "web/src/components/backup-dialogs.tsx"
+        "web/src/components/backup-dialogs.tsx",
+        "web/src/components/category-web-ai.tsx",
+        "web/public/problem-import/category-plan.md",
+        "docs/COLLABORATION_STANDARD.md",
+        "docs/HANDOFF.md"
       ]
     },
     {
@@ -150,6 +154,20 @@
     }
   ],
   "changes": [
+    {
+      "id": "two-level-categories-web-ai-pack-and-mcp-handoff",
+      "date": "2026-12-06",
+      "title": {
+        "zh-CN": "两级分类体系、Web AI 分类整理与题包导出、出题提示词层级对齐及双端协作发布标准",
+        "en": "2-level category hierarchy, Web AI category planner & ProblemPack export, hierarchical prompts, and cross-agent release standard"
+      },
+      "summary": {
+        "zh-CN": "将扁平分类升级为「一级领域 domain + 二级子类 #topic + 来源专栏 track」两级结构（SQLite 新增 parent_id/kind 平滑迁移与两级约束、左侧可折叠分类树、二级子类快捷筛选条、父级去重汇总与三层独立胶囊样式）；上线分类页「Web AI 整理」（GET /api/categories/export 附带每题 summary + POST /api/categories/plan 支持 create_domains/create_topics/增量 add_tags/set_hierarchy/merges/renames/delete_empty/order 原子预览应用）；在导出备份中新增可编辑 ProblemPack 导出（POST /api/library/export-pack，内置 target_id、干净还原 examples、支持 \"一级领域/二级子类\" 往返，批量导入自动勾选替换与 __skip__ 取消）；全面对齐 format.md、example.json、QUALITY_RULES、站内出题助手与复制指南（自动附带实时两级分类树）；同时建立 docs/COLLABORATION_STANDARD.md 与 docs/HANDOFF.md，打通 Antigravity ↔ Web Gemini（GitHub 远程 MCP）分支/PR 接力并将更新 /architecture 网站更新日志写入上线硬性门禁。",
+        "en": "Upgrade flat tags to a 2-level taxonomy (domain / #topic / track) with SQLite parent_id+kind migration, max-depth-2 validation, collapsible sidebar tree, sub-topic quick filter strip, deduplicated parent counts, and 3-layer visual styles; ship Category Web AI Planner (GET /api/categories/export with per-task summaries + transactional POST /api/categories/plan supporting create_domains, create_topics, additive add_tags, set_hierarchy, merges, renames, delete_empty, and order); add editable ProblemPack export (POST /api/library/export-pack with target_id, clean examples extraction, and Domain/Topic round-trip) plus auto-checked target_id substitution and __skip__ opt-out in ProblemImport; align format.md, example.json, QUALITY_RULES, Problem Agent, and live-tree guide copying to 2-level categories; and establish docs/COLLABORATION_STANDARD.md + docs/HANDOFF.md for Antigravity <-> Web Gemini (GitHub Remote MCP) with mandatory web changelog release gates."
+      },
+      "problemKey": "torchcode-build.two-level-category-plan-and-pack",
+      "problemId": "custom_d3e94921c7015ace910b12454ae84d32"
+    },
     {
       "id": "builtin-native-standard-selective-backup-daily-cats-and-ui-polish",
       "date": "2026-12-05",
