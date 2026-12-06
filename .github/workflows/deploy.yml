@@ -4,11 +4,11 @@ on:
   workflow_run:
     workflows: ["Checks"]
     types: [completed]
-    branches: [main]
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
+  pull-requests: write
 
 concurrency:
   group: deploy-production
@@ -16,16 +16,45 @@ concurrency:
 
 jobs:
   deploy:
-    name: Backup, sync, build, and restart VPS
+    name: Auto-merge green gemini/* PR, backup, build, and restart VPS
     runs-on: ubuntu-latest
     timeout-minutes: 15
     if: >-
       github.event_name == 'workflow_dispatch' ||
-      (github.event.workflow_run.event == 'push' &&
-       github.event.workflow_run.conclusion == 'success')
+      (github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.head_repository.full_name == github.repository &&
+       ((github.event.workflow_run.event == 'push' &&
+         github.event.workflow_run.head_branch == 'main') ||
+        (github.event.workflow_run.event == 'pull_request' &&
+         startsWith(github.event.workflow_run.head_branch, 'gemini/'))))
     steps:
+      - name: Auto-merge verified gemini/* Pull Request into main
+        id: auto_merge
+        if: >-
+          github.event_name == 'workflow_run' &&
+          github.event.workflow_run.event == 'pull_request' &&
+          startsWith(github.event.workflow_run.head_branch, 'gemini/')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
+          REPO: ${{ github.repository }}
+        run: |
+          PR_NUMBER="$(gh pr list --repo "$REPO" --head "$HEAD_BRANCH" --base main --state open --json number --jq '.[0].number // empty')"
+          if [ -z "$PR_NUMBER" ]; then
+            echo "merged=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::No open PR found for $HEAD_BRANCH targeting main; skipping."
+            exit 0
+          fi
+          gh pr merge "$PR_NUMBER" --repo "$REPO" --squash --delete-branch
+          echo "merged=true" >> "$GITHUB_OUTPUT"
+          echo "Auto-merged PR #$PR_NUMBER ($HEAD_BRANCH -> main)."
+
       - name: Check deployment secrets
         id: check_secrets
+        if: >-
+          github.event_name != 'workflow_run' ||
+          github.event.workflow_run.event != 'pull_request' ||
+          steps.auto_merge.outputs.merged == 'true'
         env:
           VPS_HOST: ${{ secrets.VPS_HOST }}
           VPS_USER: ${{ secrets.VPS_USER }}
@@ -38,11 +67,12 @@ jobs:
             echo "ready=true" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Checkout verified commit
+      - name: Checkout verified commit on main
         if: steps.check_secrets.outputs.ready == 'true'
         uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+          ref: >-
+            ${{ (github.event_name == 'workflow_run' && github.event.workflow_run.event == 'push' && github.event.workflow_run.head_sha) || 'main' }}
 
       - name: Configure SSH client
         if: steps.check_secrets.outputs.ready == 'true'

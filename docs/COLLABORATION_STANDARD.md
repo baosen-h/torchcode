@@ -43,8 +43,9 @@
 3. **补齐同口径实测与透明度产物**
    - 运行真实浏览器实测（`scripts/measure_quality.py`）写入 `web/src/lib/quality-reports.json` 与 `docs/reports/<release>-YYYYMMDD.json`。
    - 运行 `python scripts/check_release_evidence.py` 与 `python scripts/publish_transparency.py` 全部通过。
-4. **安全部署至 VPS（已接入 `.github/workflows/deploy.yml` 自动部署）**
-   - `main` 分支通过 GitHub Actions `Checks` 全部 3 项检查后，`.github/workflows/deploy.yml` 会自动完成：滚动 SQLite 备份 → `rsync` 同步代码 → 依赖增量更新 → 同步课程包 → `TORCHCODE_API_URL=http://127.0.0.1:8002 npm run build` → 重启 `torchcode-account-api` 与 `torchcode-account-web` → 验证 `/api/health`。
+4. **全自动合入与安全部署至 VPS（已接入 `.github/workflows/deploy.yml`）**
+   - Web Gemini 在 `gemini/<topic>` 分支提 PR 后，只要 GitHub Actions `Checks` 全部 3 项检查绿灯，`.github/workflows/deploy.yml` 会**无人值守自动 Squash Merge 该 PR 进 `main` 并删掉源分支**，紧接着直接完成：滚动 SQLite 备份 → `rsync` 同步代码 → 依赖增量更新 → 同步课程包 → `TORCHCODE_API_URL=http://127.0.0.1:8002 npm run build` → 重启 `torchcode-account-api` 与 `torchcode-account-web` → 验证 `/api/health`。
+   - 若 `Checks` 任意一项失败，自动合并与部署均不会触发，保障 `main` 与线上零损坏。
    - 亦可在 GitHub Actions 页面手动点击 `Run workflow` 触发部署，或由 Antigravity 本地 SSH 执行同等流程。
 5. **同步线上课程包（如有新增课程练习）**
    - 自动部署脚本已内置幂等导入 `problem-packs/torchcode-from-zero.json`，确保 `/architecture` 变更条目的「练习这道题」链接可直接打开。
