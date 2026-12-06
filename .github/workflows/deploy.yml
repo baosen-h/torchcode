@@ -74,6 +74,10 @@ jobs:
           ref: >-
             ${{ (github.event_name == 'workflow_run' && github.event.workflow_run.event == 'push' && github.event.workflow_run.head_sha) || 'main' }}
 
+      - name: Fold docs/changes/*.json drops into architecture map & course pack
+        if: steps.check_secrets.outputs.ready == 'true'
+        run: python3 scripts/apply_change_drops.py --write
+
       - name: Configure SSH client
         if: steps.check_secrets.outputs.ready == 'true'
         env:

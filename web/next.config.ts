@@ -10,10 +10,11 @@ const nextConfig: NextConfig = {
     typescript: { tsconfigPath: `${localBuildDirectory}.tsconfig.json` },
   }),
   async rewrites() {
-    return [{
-      source: "/api/:path*",
-      destination: `${process.env.TORCHCODE_API_URL || "http://127.0.0.1:8000"}/api/:path*`,
-    }];
+    const apiTarget = process.env.TORCHCODE_API_URL || "http://127.0.0.1:8000";
+    return [
+      { source: "/.well-known/:path*", destination: `${apiTarget}/.well-known/:path*` },
+      { source: "/api/:path*", destination: `${apiTarget}/api/:path*` },
+    ];
   },
 };
 

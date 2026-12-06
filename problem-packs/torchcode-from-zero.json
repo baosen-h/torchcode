@@ -75,7 +75,8 @@
           "torchcode-build.extract-fenced-json",
           "torchcode-build.fresh-discovery-picker",
           "torchcode-build.learnability-prompt-audit",
-          "torchcode-build.two-level-category-plan-and-pack"
+          "torchcode-build.two-level-category-plan-and-pack",
+          "torchcode-build.surgical-edit-and-pkce-s256"
         ]
       },
       {
@@ -2009,6 +2010,55 @@
           "id": "parse-paths",
           "name": "解析 Domain/Topic 并保护已有斜杠名",
           "code": "assert parse_category_path('算法与数据结构 / DFS', {'CI/CD'}) == ('算法与数据结构', 'DFS')\nassert parse_category_path('CI/CD', {'CI/CD'}) == (None, 'CI/CD')\nassert parse_category_path('模型结构', set()) == (None, '模型结构')",
+          "enabled": true
+        }
+      ]
+    },
+    {
+      "key": "torchcode-build.surgical-edit-and-pkce-s256",
+      "title": "实现 OAuth 2.1 PKCE S256 校验与唯一局部文本替换",
+      "title_en": "Implement OAuth 2.1 PKCE S256 Verification & Unique Surgical Edit",
+      "difficulty": "Medium",
+      "categories": [
+        "Web 开发"
+      ],
+      "description": "实现 TorchCode Repo MCP 的两项核心原语：OAuth 2.1 `PKCE S256` 验证码比对与 `gemini/*` 分支上的唯一局部文本替换。\n\n### Signature\n```python\ndef verify_pkce_s256(code_verifier: str, expected_challenge: str) -> bool:\n    # Returns: True iff base64url(sha256(code_verifier)) without '=' matches expected_challenge\n\ndef apply_surgical_edit(content: str, target: str, replacement: str, replace_all: bool = False) -> tuple[str, int]:\n    # Returns: (updated_content, occurrences_replaced)\n```\n\n### Requirements\n- `verify_pkce_s256`: `if not code_verifier or not expected_challenge`: 返回 `False`\n- 使用 `hashlib.sha256` + `base64.urlsafe_b64encode` 去尾部 `=`，并用 `hmac.compare_digest` 常量时间比对\n- `apply_surgical_edit`: `if not target` → `ValueError`\n- `if content.count(target) == 0` → `ValueError`\n- `if content.count(target) > 1 and not replace_all` → `ValueError`（防止歧义替换破坏源码）\n- 返回 `(updated_content, occurrences_replaced)`\n\n### Steps\n- `verify_pkce_s256`: 判空 → ASCII 编码计算 SHA-256 → URL-safe Base64 去 `=` → `compare_digest`\n- `apply_surgical_edit`: 校验 `target` 与命中次数 → 按 `replace_all` 执行替换 → 返回新文本与替换次数\n\n> **提示**\n> `base64.urlsafe_b64encode(sha256(v.encode('ascii')).digest()).decode('ascii').rstrip('=')` 即可得到标准 RFC 7636 S256 challenge。",
+      "description_en": "Implement two core primitives of TorchCode's Repo MCP: OAuth 2.1 `PKCE S256` verification and unique surgical text replacement.\n\n### Signature\n```python\ndef verify_pkce_s256(code_verifier: str, expected_challenge: str) -> bool:\n    # Returns: True iff base64url(sha256(code_verifier)) without '=' matches expected_challenge\n\ndef apply_surgical_edit(content: str, target: str, replacement: str, replace_all: bool = False) -> tuple[str, int]:\n    # Returns: (updated_content, occurrences_replaced)\n```\n\n### Requirements\n- `verify_pkce_s256`: `if not code_verifier or not expected_challenge`: return `False`\n- Compute `sha256` -> `base64.urlsafe_b64encode` stripped of trailing `=` -> constant-time `hmac.compare_digest`\n- `apply_surgical_edit`: `if not target` -> `ValueError`\n- `if content.count(target) == 0` -> `ValueError`\n- `if content.count(target) > 1 and not replace_all` -> `ValueError` (prevents ambiguous edits)\n- Return `(updated_content, occurrences_replaced)`\n\n### Steps\n- `verify_pkce_s256`: guard empty inputs -> hash ASCII bytes -> base64url without `=` -> `compare_digest`\n- `apply_surgical_edit`: validate target & count -> apply replacement -> return `(updated, count)`\n\n> **Hint**\n> Standard RFC 7636 S256 challenge is `base64.urlsafe_b64encode(sha256(v.encode('ascii')).digest()).decode('ascii').rstrip('=')`.",
+      "examples": [
+        {
+          "input": "apply_surgical_edit('a = 1\\nb = 2\\n', 'a = 1', 'a = 42')",
+          "output": "('a = 42\\nb = 2\\n', 1)",
+          "explanation": "唯一命中 1 处，精准替换并返回替换计数。",
+          "explanation_en": "Matches uniquely once and returns updated text with count 1."
+        },
+        {
+          "input": "apply_surgical_edit('x\\nx\\n', 'x', 'y', replace_all=True)",
+          "output": "('y\\ny\\n', 2)",
+          "explanation": "显式开启 replace_all 后替换全部 2 处。",
+          "explanation_en": "Replaces both occurrences when replace_all=True."
+        }
+      ],
+      "images": [],
+      "initial_code": "import base64\nfrom hashlib import sha256\nfrom hmac import compare_digest\n\n# ✏️ YOUR IMPLEMENTATION HERE\n\ndef verify_pkce_s256(code_verifier, expected_challenge):\n    pass  # Compute RFC 7636 S256 challenge and compare with compare_digest\n\ndef apply_surgical_edit(content, target, replacement, replace_all=False):\n    pass  # Validate target uniqueness unless replace_all -> (updated_content, count)",
+      "solution": "```python\nimport base64\nfrom hashlib import sha256\nfrom hmac import compare_digest\n\ndef verify_pkce_s256(code_verifier: str, expected_challenge: str) -> bool:\n    if not code_verifier or not expected_challenge:\n        return False\n    digest = sha256(code_verifier.encode('ascii')).digest()\n    computed = base64.urlsafe_b64encode(digest).decode('ascii').rstrip('=')\n    return compare_digest(computed, expected_challenge)\n\ndef apply_surgical_edit(content: str, target: str, replacement: str, replace_all: bool = False):\n    if not target:\n        raise ValueError('target cannot be empty')\n    count = content.count(target)\n    if count == 0:\n        raise ValueError('target not found')\n    if count > 1 and not replace_all:\n        raise ValueError('ambiguous target')\n    updated = content.replace(target, replacement) if replace_all else content.replace(target, replacement, 1)\n    return updated, (count if replace_all else 1)\n```",
+      "solution_en": "```python\nimport base64\nfrom hashlib import sha256\nfrom hmac import compare_digest\n\ndef verify_pkce_s256(code_verifier: str, expected_challenge: str) -> bool:\n    if not code_verifier or not expected_challenge:\n        return False\n    digest = sha256(code_verifier.encode('ascii')).digest()\n    computed = base64.urlsafe_b64encode(digest).decode('ascii').rstrip('=')\n    return compare_digest(computed, expected_challenge)\n\ndef apply_surgical_edit(content: str, target: str, replacement: str, replace_all: bool = False):\n    if not target:\n        raise ValueError('target cannot be empty')\n    count = content.count(target)\n    if count == 0:\n        raise ValueError('target not found')\n    if count > 1 and not replace_all:\n        raise ValueError('ambiguous target')\n    updated = content.replace(target, replacement) if replace_all else content.replace(target, replacement, 1)\n    return updated, (count if replace_all else 1)\n```",
+      "test_cases": [
+        {
+          "id": "pkce-rfc7636",
+          "name": "RFC 7636 PKCE S256 测试向量",
+          "code": "v = 'dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk'\nc = 'E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM'\nassert verify_pkce_s256(v, c) is True\nassert verify_pkce_s256(v, 'wrong') is False\nassert verify_pkce_s256('', c) is False",
+          "enabled": true
+        },
+        {
+          "id": "surgical-unique",
+          "name": "唯一精准替换与批量替换",
+          "code": "assert apply_surgical_edit('a = 1\\nb = 2\\n', 'a = 1', 'a = 42') == ('a = 42\\nb = 2\\n', 1)\nassert apply_surgical_edit('x\\nx\\n', 'x', 'y', replace_all=True) == ('y\\ny\\n', 2)",
+          "enabled": true
+        },
+        {
+          "id": "surgical-errors",
+          "name": "拦截空串、未命中与歧义多处命中",
+          "code": "for args in [('abc', '', 'x'), ('abc', 'zzz', 'x'), ('a a', 'a', 'b')]:\n    try:\n        apply_surgical_edit(*args)\n        assert False\n    except ValueError:\n        pass",
           "enabled": true
         }
       ]

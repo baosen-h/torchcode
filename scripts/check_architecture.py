@@ -6,6 +6,8 @@ from pathlib import Path
 import subprocess
 from uuid import NAMESPACE_URL, uuid5
 
+from apply_change_drops import fold_change_drops, load_change_drops
+
 ROOT = Path(__file__).resolve().parents[1]
 ARCHITECTURE = "web/src/lib/architecture-map.json"
 COURSE = "problem-packs/torchcode-from-zero.json"
@@ -72,6 +74,7 @@ def main():
     arguments = parser.parse_args()
     architecture = json.loads((ROOT / ARCHITECTURE).read_text(encoding="utf-8"))
     course = json.loads((ROOT / COURSE).read_text(encoding="utf-8"))
+    fold_change_drops(architecture, course, load_change_drops())
     check_map(architecture, course)
     if arguments.base and set(arguments.base) != {"0"}:
         check_revision(arguments.base, arguments.head, architecture)

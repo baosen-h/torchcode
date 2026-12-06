@@ -93,8 +93,8 @@ export function LibraryProvider({ account, children }: { account: Account | null
   useEffect(() => {
     if (!isLibraryNeeded) return;
     if (pathname === "/problems" || pathname.startsWith("/problems/")) {
-      const frame = requestAnimationFrame(() => { void refresh().catch(() => undefined); });
-      return () => cancelAnimationFrame(frame);
+      const timer = window.setTimeout(() => { void refresh().catch(() => undefined); }, 350);
+      return () => window.clearTimeout(timer);
     }
     void refresh().catch(() => undefined);
   }, [isLibraryNeeded, pathname, refresh]);

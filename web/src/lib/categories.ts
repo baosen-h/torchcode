@@ -91,7 +91,8 @@ export function countCategoryProblems(tasks: Task[], categories?: Category[]) {
   const counts = new Map<string, { total: number; solved: number }>();
   const parentByChild = new Map<string, string>();
   if (categories) {
-    const validIds = new Set(categories.map((category) => category.id));
+    const validIds = new Set<string>();
+    for (const category of categories) validIds.add(category.id);
     for (const category of categories) {
       if (category.parent_id && validIds.has(category.parent_id)) {
         parentByChild.set(category.id, category.parent_id);
@@ -99,18 +100,61 @@ export function countCategoryProblems(tasks: Task[], categories?: Category[]) {
     }
   }
 
+  const hasHierarchy = parentByChild.size > 0;
   for (const task of tasks) {
+    const ids = task.category_ids;
+    const len = ids.length;
+    if (len === 0) continue;
+    const isSolved = task.progress.status === "solved";
+    if (!hasHierarchy) {
+      for (let index = 0; index < len; index++) {
+        const id = ids[index];
+        const count = counts.get(id);
+        if (count) {
+          count.total++;
+          if (isSolved) count.solved++;
+        } else {
+          counts.set(id, { total: 1, solved: isSolved ? 1 : 0 });
+        }
+      }
+      continue;
+    }
+    if (len === 1) {
+      const id = ids[0];
+      const count = counts.get(id);
+      if (count) {
+        count.total++;
+        if (isSolved) count.solved++;
+      } else {
+        counts.set(id, { total: 1, solved: isSolved ? 1 : 0 });
+      }
+      const parentId = parentByChild.get(id);
+      if (parentId && parentId !== id) {
+        const parentCount = counts.get(parentId);
+        if (parentCount) {
+          parentCount.total++;
+          if (isSolved) parentCount.solved++;
+        } else {
+          counts.set(parentId, { total: 1, solved: isSolved ? 1 : 0 });
+        }
+      }
+      continue;
+    }
     const effectiveIds = new Set<string>();
-    for (const id of task.category_ids) {
+    for (let index = 0; index < len; index++) {
+      const id = ids[index];
       effectiveIds.add(id);
       const parentId = parentByChild.get(id);
       if (parentId) effectiveIds.add(parentId);
     }
     for (const id of effectiveIds) {
-      const count = counts.get(id) ?? { total: 0, solved: 0 };
-      count.total++;
-      if (task.progress.status === "solved") count.solved++;
-      counts.set(id, count);
+      const count = counts.get(id);
+      if (count) {
+        count.total++;
+        if (isSolved) count.solved++;
+      } else {
+        counts.set(id, { total: 1, solved: isSolved ? 1 : 0 });
+      }
     }
   }
   return counts;

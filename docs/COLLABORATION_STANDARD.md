@@ -37,9 +37,8 @@
    - 后端：`python -m pytest api/tests/test_backup_and_replace.py api/tests/test_study_content.py`（或服务端 `python -m unittest`）全绿。
    - 前端：`tsc --noEmit` 0 错误。
 2. **同步网站更新日志（强制，禁止遗漏！）**
-   - 在 `web/src/lib/architecture-map.json` 的 `changes` 顶部新增双语发布条目（`zh-CN` + `en`），并更新受影响节点的 `paths`。
-   - 在 `problem-packs/torchcode-from-zero.json` 添加对应的双语实现练习并关联 `problemKey` 与稳定 `problemId`。
-   - 运行 `python scripts/check_architecture.py` 通过。
+   - **推荐云端轻量写法（Web Gemini 专用，永不重写 100 KB 大 JSON）**：只需新建一个约 2 KB 的 `docs/changes/<release-id>.json`（包含 `change` 双语标题/摘要与配套 `problem` 练习，详见现有样例 `docs/changes/library-speed-and-autonomous-repo-mcp.json`），`scripts/check_architecture.py` 会自动校验，`.github/workflows/deploy.yml` 会在部署前自动用 `scripts/apply_change_drops.py --write` 合入 `architecture-map.json` 和 `problem-packs/torchcode-from-zero.json`。
+   - **或本地直接合入**：运行 `python scripts/apply_change_drops.py --write` 后执行 `python scripts/check_architecture.py` 通过。
 3. **补齐同口径实测与透明度产物**
    - 运行真实浏览器实测（`scripts/measure_quality.py`）写入 `web/src/lib/quality-reports.json` 与 `docs/reports/<release>-YYYYMMDD.json`。
    - 运行 `python scripts/check_release_evidence.py` 与 `python scripts/publish_transparency.py` 全部通过。

@@ -7,7 +7,7 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowDownToLine, ArrowUpFromLine, Check, ChevronDown, ChevronRight, Circle, Clock3, ExternalLink, FolderTree, Orbit, Plus, Search, Sparkles, Trash2, Type, X } from "lucide-react";
-import { api, clearTaskCache, COMPLETION_LABELS, deleteCustomProblem, errorMessage, type Library, problemTitle, STATUS_LABELS, Task, TaskDetails } from "@/lib/api";
+import { api, type Category, clearTaskCache, COMPLETION_LABELS, deleteCustomProblem, errorMessage, type Library, problemTitle, STATUS_LABELS, Task, TaskDetails } from "@/lib/api";
 import { categoryKind, categoryTagClass, countCategoryProblems, findCategories, groupCategoriesByLayer, matchingCategoryIds, sortCategoriesByLayer } from "@/lib/categories";
 import { CategorySearch } from "./category-search";
 import { useLibrary } from "./library-provider";
@@ -249,8 +249,15 @@ export function ProblemLibrary({ initialLibrary = null }: { initialLibrary?: Lib
   const currentPage = Number.isSafeInteger(requestedPage) ? Math.min(pageCount, Math.max(1, requestedPage)) : 1;
   const firstTaskIndex = (currentPage - 1) * PROBLEMS_PER_PAGE;
   const pageTasks = filteredTasks.slice(firstTaskIndex, firstTaskIndex + PROBLEMS_PER_PAGE);
-  const customCount = tasks.filter((task) => task.source === "custom").length;
-  const uncategorizedCount = tasks.filter((task) => !task.category_ids.length).length;
+  const { customCount, uncategorizedCount } = useMemo(() => {
+    let custom = 0;
+    let uncategorized = 0;
+    for (const task of tasks) {
+      if (task.source === "custom") custom++;
+      if (!task.category_ids.length) uncategorized++;
+    }
+    return { customCount: custom, uncategorizedCount: uncategorized };
+  }, [tasks]);
   const selectedCategory = categoryById.get(categoryId);
   const activeDomainId = selectedCategory
     ? (selectedCategory.parent_id && categoryById.has(selectedCategory.parent_id) ? selectedCategory.parent_id : selectedCategory.id)
@@ -260,7 +267,10 @@ export function ProblemLibrary({ initialLibrary = null }: { initialLibrary?: Lib
     () => groupedCategories.domains.find(({ category }) => category.id === activeDomainId) ?? null,
     [groupedCategories, activeDomainId],
   );
-  const matchingCategories = findCategories(categories, categoryQuery, categoryLabel);
+  const matchingCategories = useMemo(
+    () => (categoryQuery.trim() ? findCategories(categories, categoryQuery, categoryLabel) : []),
+    [categories, categoryQuery, categoryLabel],
+  );
   const categoryCounts = useMemo(() => countCategoryProblems(tasks, categories), [tasks, categories]);
 
   function toggleDomainExpanded(domainId: string) {
@@ -316,7 +326,7 @@ export function ProblemLibrary({ initialLibrary = null }: { initialLibrary?: Lib
           <CategorySearch query={categoryQuery} onChange={setCategoryQuery} />
           <div className="category-shortcuts">
             <button className={`category-link ${!categoryId ? "active" : ""}`} aria-pressed={!categoryId} onClick={() => filter("category", "")}><span>{t("全部问题")}</span><span>{tasks.length}</span></button>
-            <button className={`category-link ${categoryId === "uncategorized" ? "active" : ""}`} aria-pressed={categoryId === "uncategorized"} onClick={() => filter("category", "uncategorized")}><span>{t("未分类")}</span><span>{tasks.filter((task) => !task.category_ids.length).length}</span></button>
+            <button className={`category-link ${categoryId === "uncategorized" ? "active" : ""}`} aria-pressed={categoryId === "uncategorized"} onClick={() => filter("category", "uncategorized")}><span>{t("未分类")}</span><span>{uncategorizedCount}</span></button>
           </div>
           <div className="sidebar-category-list">
             {categoryQuery.trim() ? <>
@@ -442,7 +452,11 @@ export function ProblemLibrary({ initialLibrary = null }: { initialLibrary?: Lib
               <td className="problem-title-cell"><Link href={`/problems/${task.id}?returnTo=${encodeURIComponent(returnPath)}`} onClick={rememberPosition} className={`problem-title ${task.progress.status === "solved" ? "solved" : ""}`}>{problemTitle(task, locale)}</Link>
                 {task.progress.completion_source && <div className="completion-note">{t(COMPLETION_LABELS[task.progress.completion_source])}</div>}</td>
               <td><div className="table-categories">{(() => {
-                const matched = sortCategoriesByLayer(categories.filter((category) => task.category_ids.includes(category.id)));
+                const matched = sortCategoriesByLayer(
+                  task.category_ids
+                    .map((id) => categoryById.get(id))
+                    .filter((category): category is Category => Boolean(category)),
+                );
                 if (!matched.length) return <span className="muted">—</span>;
                 const shown = matched.slice(0, 2);
                 const extra = matched.slice(2);
