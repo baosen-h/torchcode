@@ -43,9 +43,7 @@
         "web/src/lib/markdown-section-cards.ts",
         "web/src/components/backup-dialogs.tsx",
         "web/src/components/category-web-ai.tsx",
-        "web/public/problem-import/category-plan.md",
-        "docs/COLLABORATION_STANDARD.md",
-        "docs/HANDOFF.md"
+        "web/public/problem-import/category-plan.md"
       ]
     },
     {
@@ -62,7 +60,6 @@
       "paths": [
         "api/main.py",
         "api/auth.py",
-        "api/repo_mcp.py",
         "scripts/apply_change_drops.py"
       ]
     }
@@ -159,12 +156,12 @@
       "id": "library-speed-and-autonomous-repo-mcp",
       "date": "2026-12-06",
       "title": {
-        "zh-CN": "题库加载 5 项性能优化、小文件增量更新日志与 OAuth 2.1 纯文本精准编辑 Repo MCP",
-        "en": "5 library load optimizations, drop-in changelog files, and OAuth 2.1 plain-text surgical Repo MCP"
+        "zh-CN": "题库加载 5 项性能优化、小文件增量更新日志、CI 自动部署与全站标准精简统一",
+        "en": "5 library load optimizations, drop-in changelog files, CI auto-deploy, and unified concise standards"
       },
       "summary": {
-        "zh-CN": "落地 5 项题库首屏与渲染优化（延迟首屏后重复 search 视图拉取、行内分类改用 categoryById O(k) 查找、findCategories 按需 memo 跳过空搜索、单遍扫描合并 custom/uncategorized 计数并复用、countCategoryProblems 对 0–1 分类及无层级分支跳过 Set 分配）；新增 docs/changes/*.json 小文件增量变更日志与 scripts/apply_change_drops.py 自动合入机制，使云端 Agent 无需重写 100 KB 大 JSON；上线自托管 OAuth 2.1（RFC 9728/8414/7591 动态注册 + PKCE S256 + 站长登录授权）与纯文本外科手术 Repo MCP（/api/repo-mcp，含 1 次加载上下文的 get_project_context、批量读 read_files_batch 与原子单提交多文件编辑 apply_edits_on_branch）；按统一精简表格+硬门禁规范重写全部 8 份在用标准文档并同步至 /architecture/standards。",
-        "en": "Ship 5 library load & render optimizations (defer post-SSR search view refetch, replace per-row category scan with O(k) categoryById lookup, skip findCategories on empty query via useMemo, merge custom/uncategorized counts into a single pass, and avoid per-task Set allocations in countCategoryProblems fast paths); add lightweight docs/changes/*.json drop-in release files + scripts/apply_change_drops.py integrated into check_architecture.py and deploy.yml; ship self-hosted OAuth 2.1 (RFC 9728/8414/7591 DCR + PKCE S256 + owner consent) with a plain-text surgical Repo MCP (/api/repo-mcp) featuring 1-call get_project_context(), primitive-schema read_files_batch(), and atomic single-commit apply_edits_on_branch(); and unify all 8 active standard docs into a concise table-and-gate style."
+        "zh-CN": "落地 5 项题库首屏与渲染优化（延迟首屏后重复 search 视图拉取、行内分类改用 categoryById O(k) 查找、findCategories 按需 memo 跳过空搜索、单遍扫描合并 custom/uncategorized 计数并复用、countCategoryProblems 对 0–1 分类及无层级分支跳过 Set 分配）；新增 docs/changes/*.json 小文件增量变更日志与 scripts/apply_change_drops.py 自动合入机制，以及推送 main 绿灯自动部署 VPS 流水线（.github/workflows/deploy.yml）；移除高维护成本的外部 Web AI Repo MCP / OAuth 2.1 中间层，按统一精简表格+硬门禁规范重写全部 7 份在用标准文档并同步至 /architecture/standards。",
+        "en": "Ship 5 library load & render optimizations (defer post-SSR search view refetch, replace per-row category scan with O(k) categoryById lookup, skip findCategories on empty query via useMemo, merge custom/uncategorized counts into a single pass, and avoid per-task Set allocations in countCategoryProblems fast paths); add lightweight docs/changes/*.json drop-in release files + scripts/apply_change_drops.py and automated main-branch VPS deployment (.github/workflows/deploy.yml); remove the unused Web AI Repo MCP / OAuth 2.1 layer; and unify all 7 active standard docs into a concise table-and-gate style synced to /architecture/standards."
       },
       "problemKey": "torchcode-build.surgical-edit-and-pkce-s256",
       "problemId": "custom_4d883af8094c5a468d7f28285d87abe9"

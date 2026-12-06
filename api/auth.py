@@ -397,12 +397,9 @@ def add_authentication(app, accounts, origin, guest_origin, current_workspace, w
             request.headers.get("x-torchcode-guest") == "1"
             or request_origin == guest_origin or request.url.netloc == guest_host or forwarded_host == guest_host
         ))
-        if is_guest_request and (path.startswith("/api/mcp") or path.startswith("/api/repo-mcp") or path.startswith("/api/oauth") or path.startswith("/.well-known/")):
+        if is_guest_request and path.startswith("/api/mcp"):
             return JSONResponse({"detail": "测试用户不能使用 MCP。"}, status_code=403)
-        if not is_guest_request and (
-            path in {"/api/mcp", "/api/repo-mcp", "/.well-known/oauth-protected-resource", "/.well-known/oauth-protected-resource/api/repo-mcp", "/.well-known/oauth-authorization-server", "/.well-known/openid-configuration"}
-            or path.startswith("/api/oauth/")
-        ):
+        if not is_guest_request and path == "/api/mcp":
             return await call_next(request)
         changes_state = request.method not in {"GET", "HEAD", "OPTIONS"}
         if is_guest_request and changes_state:

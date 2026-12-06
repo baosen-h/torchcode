@@ -34,7 +34,6 @@ from api.library_view import library_summaries
 from api.learning_review import LearningReview, ReviewInput, ReviewConflictError, record_review
 from api.parser import get_all_templates
 from api.problem_agent import create_problem_agent, initialize_problem_agent
-from api.repo_mcp import create_repo_mcp, initialize_repo_mcp
 from api.study_plans import StudyPlanBackup, StudyPlanInput, StudyPlanPack
 from api.topic_graph import TopicGraph
 from api.images import IMAGE_ID, MAX_IMAGE_BYTES
@@ -421,7 +420,6 @@ def create_app(database_path=None, environment_manager=None):
         store, ProblemPack, MAX_IMPORT_BYTES, {task_id: task["title"] for task_id, task in TASKS.items()},
         task_reader=lambda task_id: task_details(task_id), environment_manager=environments, topic_graph=topic_graph,
     )
-    repo_oauth_router, repo_mcp_sessions, repo_mcp_app = create_repo_mcp(store, accounts, origin)
 
     @lru_cache(maxsize=128)
     def member_workspace(account_id):
@@ -459,11 +457,10 @@ def create_app(database_path=None, environment_manager=None):
         except Exception:
             pass
         initialize_problem_agent(store)
-        initialize_repo_mcp(store)
         if accounts is not None:
             accounts.initialize()
         try:
-            async with mcp_sessions.run(), repo_mcp_sessions.run():
+            async with mcp_sessions.run():
                 yield
         finally:
             topic_graph.close()
@@ -476,9 +473,7 @@ def create_app(database_path=None, environment_manager=None):
     application.include_router(create_document_router(workspace))
     application.include_router(create_daily_router(store, workspace))
     application.include_router(agent_router)
-    application.include_router(repo_oauth_router)
     application.mount("/api/mcp", mcp_app)
-    application.mount("/api/repo-mcp", repo_mcp_app)
 
     @application.exception_handler(EnvironmentBusyError)
     async def environment_busy(request, exception):
