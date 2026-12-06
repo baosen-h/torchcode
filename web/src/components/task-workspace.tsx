@@ -99,6 +99,7 @@ function LoadedWorkspace({ task, onTaskChange }: { task: TaskDetails; onTaskChan
   const universePath = "/universe?star=" + encodeURIComponent(task.id);
   const isReturningToUniverse = returnPath.startsWith("/universe?");
   const isReturningToArticle = returnPath.startsWith('/daily/');
+  const isReturningToProjects = returnPath === "/projects";
   const currentPlan = plans?.find((plan) => studyPlanPath(plan.id) === returnPath);
   const currentPosition = currentPlan?.items.findIndex((item) => item.task_id === task.id) ?? -1;
   const nextProblem = currentPosition >= 0 ? currentPlan?.items[currentPosition + 1] : undefined;
@@ -273,7 +274,7 @@ function LoadedWorkspace({ task, onTaskChange }: { task: TaskDetails; onTaskChan
   );
 
   return <main className="workspace">
-    <div className="workspace-toolbar"><div className="workspace-breadcrumb"><button className="text-button" disabled={isBusy || isSubmitting} onClick={() => void navigateAfterSave(returnPath)}><ArrowLeft size={16} />{isReturningToArticle ? (locale === 'zh-CN' ? '返回文章' : 'Back to article') : isReturningToUniverse ? (locale === "zh-CN" ? "返回宇宙" : "Back to universe") : t(currentPlan ? "返回题集" : returnPath === "/architecture#changes" ? "返回架构变更" : "返回题库")}</button><span className="toolbar-divider" /><span className="truncate">{localizedTitle}</span></div>
+    <div className="workspace-toolbar"><div className="workspace-breadcrumb"><button className="text-button" disabled={isBusy || isSubmitting} onClick={() => void navigateAfterSave(returnPath)}><ArrowLeft size={16} />{isReturningToArticle ? (locale === 'zh-CN' ? '返回文章' : 'Back to article') : isReturningToUniverse ? (locale === "zh-CN" ? "返回宇宙" : "Back to universe") : isReturningToProjects ? t("返回项目库") : t(currentPlan ? "返回题集" : returnPath === "/architecture#changes" ? "返回架构变更" : "返回题库")}</button><span className="toolbar-divider" /><span className="truncate">{localizedTitle}</span></div>
       <div className="toolbar-actions">{!isGuest && <button className="button button-small" disabled={isBusy || isSubmitting} onClick={() => { setError(""); setConfirmation("reset"); }}><RotateCcw size={15} />{t("重置代码")}</button>}
         {(isCustom || account?.role === "member") && <button className={`button ${hasSolved ? "button-solved" : ""}`} disabled={isBusy || isSubmitting || testSuite.isSaving} onClick={() => void updateStatus(hasSolved ? "todo" : "solved")}><Check size={16} />{hasSolved ? t("已解决 · 撤销") : t("标记已解决")}</button>}
         {canRunCode && <button className="button button-run" disabled={isSubmitting || isBusy || testSuite.isSaving} onClick={() => void runTests()}><Play size={16} />{isSubmitting ? t("运行中…") : isCustom && !enabledTestCount ? t("运行代码") : t("运行测试")}</button>}</div>

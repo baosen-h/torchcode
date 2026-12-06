@@ -87,6 +87,17 @@ class ProjectPlanRawRequest(BaseModel):
     raw_text: str = Field(min_length=2, max_length=600_000)
     project_id: str | None = Field(default=None, max_length=80)
     study_plan_id: str | None = Field(default=None, max_length=80)
+    data_mode: Literal["none", "synthetic", "real"] | None = None
+    data_dir: str | None = Field(default=None, max_length=400)
+    data_clips: list[DataClipInput] | None = Field(default=None, max_length=8)
+    local_python: str | None = Field(default=None, max_length=400)
+
+
+class ProjectSettingsPatchRequest(BaseModel):
+    local_python: str | None = Field(default=None, max_length=400)
+    data_mode: Literal["none", "synthetic", "real"] | None = None
+    data_dir: str | None = Field(default=None, max_length=400)
+    data_clips: list[DataClipInput] | None = Field(default=None, max_length=8)
 
 
 class SavedProjectExportRequest(BaseModel):
@@ -960,6 +971,9 @@ def build_saved_project_zip(
         "commands": project.get("commands") or {},
     }
 
+    effective_local_python = local_python.strip() or str(project.get("local_python") or "").strip()
+    effective_data_path = data_path.strip() or str(project.get("data_dir") or "").strip()
+
     buffer = io.BytesIO()
     with zipfile.ZipFile(buffer, "w", compression=zipfile.ZIP_DEFLATED) as archive:
         def add_text(rel: str, content: str) -> None:
@@ -972,8 +986,8 @@ def build_saved_project_zip(
             add_text(_validate_project_file_path(file_item["path"]), str(file_item.get("content") or ""))
         add_text("check_env.py", _render_check_env_py(sorted(all_third_party)))
         add_text("requirements.txt", _render_requirements_txt(sorted(all_third_party)))
-        add_text("run.py", _render_run_py(project_name, [row["module"] for row in module_rows], data_path))
-        add_text("run.cmd", _render_run_cmd(local_python))
+        add_text("run.py", _render_run_py(project_name, [row["module"] for row in module_rows], effective_data_path))
+        add_text("run.cmd", _render_run_cmd(effective_local_python))
         add_text("manifest.json", json.dumps(manifest, ensure_ascii=False, indent=2) + "\n")
         add_text("README.md", _render_readme(project_name, slug, goal, resolved_env_mode, len(module_rows)))
         add_text("data/.gitkeep", "")

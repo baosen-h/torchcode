@@ -81,7 +81,8 @@
           "torchcode-build.project-bundle-code-selector",
           "torchcode-build.data-clip-and-clean-requirements",
           "torchcode-build.multi-file-data-clip-manifest",
-          "torchcode-build.short-clear-ui-budget-checker"
+          "torchcode-build.short-clear-ui-budget-checker",
+          "torchcode-build.tree-toggle-and-return-path-guard"
         ]
       },
       {
@@ -2279,6 +2280,49 @@
           "id": "cluttered-page-flags-all",
           "name": "超标页面按顺序报告全部违规项且空白列只报一次",
           "code": "assert audit_ui_budget({'nav_items': 7, 'table_cols': 8, 'primary_ctas': 2, 'max_select_options': 60, 'blank_col_ratios': [0.85, 0.92]}) == ['nav_overflow', 'table_too_wide', 'too_many_primary_ctas', 'select_too_tall', 'blank_column_noise']",
+          "enabled": true
+        }
+      ]
+    },
+    {
+      "key": "torchcode-build.tree-toggle-and-return-path-guard",
+      "title": "实现分类树显式折叠覆盖状态与安全返回路径白名单",
+      "title_en": "Implement Explicit Tree Collapse Override & Safe Return-Path Guard",
+      "difficulty": "Easy",
+      "categories": [
+        "Web 开发与数据工程/前端、可视化与 HTTP"
+      ],
+      "description": "实现 TorchCode 前端交互的两项实用函数：`is_domain_expanded`（解决选中一级分类后点击折叠箭头无法收起的经典状态覆盖问题）与 `safe_return_path`（防止开放重定向的安全返回路径校验）。\n\n### Signature\n```python\ndef is_domain_expanded(\n    domain_id: str,\n    has_children: bool,\n    is_active_or_child_active: bool,\n    overrides: dict[str, bool],\n) -> bool:\n    # Returns True iff the domain has children and should be shown expanded\n\ndef safe_return_path(value: str | None) -> str:\n    # Returns whitelisted internal return path or '/problems' fallback\n```\n\n### Requirements\n- `is_domain_expanded`：\n  - 若 `has_children` 为 `False`，恒返回 `False`\n  - 否则若 `domain_id in overrides`，严格以 `bool(overrides[domain_id])` 为准（显式点击折叠可覆盖选中态）\n  - 否则返回 `bool(is_active_or_child_active)`\n- `safe_return_path(value)` 仅允许以下站内路径，其余（含 `None`、空串、外链、`//evil.com`、`..`）一律回退 `'/problems'`：\n  - `'/projects'`、`'/architecture#changes'`、`'/problems'`\n  - 以 `'/problems?'` 开头的路径（不含换行或空白）\n  - 匹配 `^/universe\\?star=[A-Za-z0-9_-]+$` 或 `^/study-plans/plan_[a-f0-9]{32}$`\n\n### Steps\n- `is_domain_expanded`: 先判 `has_children` → 再查 `overrides` 字典 → 回退 `is_active_or_child_active`\n- `safe_return_path`: 判空与前缀/正则白名单 → 不匹配返回 `'/problems'`\n\n> **提示**\n> 把默认展开逻辑写成 `expanded.has(id) || isActive` 会让激活节点永远无法折叠；改用 `overrides[id] ?? defaultOpen` 即可让用户手动点击始终拥有最高优先级。",
+      "description_en": "Implement two frontend UX & security helpers from TorchCode: `is_domain_expanded` (fixing the classic bug where an active tree node cannot be collapsed) and `safe_return_path` (strict internal return-URL whitelist preventing open redirects).\n\n### Signature\n```python\ndef is_domain_expanded(\n    domain_id: str,\n    has_children: bool,\n    is_active_or_child_active: bool,\n    overrides: dict[str, bool],\n) -> bool:\n    # Returns True iff the domain has children and should be shown expanded\n\ndef safe_return_path(value: str | None) -> str:\n    # Returns whitelisted internal return path or '/problems' fallback\n```\n\n### Requirements\n- `is_domain_expanded`:\n  - Return `False` immediately if `not has_children`\n  - If `domain_id in overrides`, return `bool(overrides[domain_id])` (explicit user toggle overrides active state)\n  - Otherwise return `bool(is_active_or_child_active)`\n- `safe_return_path(value)` allows ONLY these internal routes; all others (including `None`, external URLs, `//host`, or whitespace) fall back to `'/problems'`:\n  - `'/projects'`, `'/architecture#changes'`, `'/problems'`\n  - Paths starting with `'/problems?'` containing no whitespace\n  - Exact regex matches for `^/universe\\?star=[A-Za-z0-9_-]+$` or `^/study-plans/plan_[a-f0-9]{32}$`\n\n### Steps\n- `is_domain_expanded`: check `has_children` -> check `overrides` -> fallback to `is_active_or_child_active`\n- `safe_return_path`: validate against exact strings, prefix, and regex patterns -> fallback `'/problems'`\n\n> **Hint**\n> Computing `expanded.has(id) || isActive` traps active nodes open forever; `overrides[id] ?? defaultOpen` ensures explicit user toggles always win.",
+      "examples": [
+        {
+          "input": "is_domain_expanded('ai', True, True, {'ai': False})",
+          "output": "False",
+          "explanation": "即使该分类处于选中状态，用户显式折叠覆盖为 False 时仍应折叠。",
+          "explanation_en": "Even when active, an explicit False override collapses the node."
+        },
+        {
+          "input": "safe_return_path('/projects'), safe_return_path('https://evil.com')",
+          "output": "('/projects', '/problems')",
+          "explanation": "/projects 在白名单内原样保留，外链回退默认 /problems。",
+          "explanation_en": "/projects is whitelisted; external URLs fall back to /problems."
+        }
+      ],
+      "images": [],
+      "initial_code": "import re\n\n# ✏️ YOUR IMPLEMENTATION HERE\n\ndef is_domain_expanded(domain_id: str, has_children: bool, is_active_or_child_active: bool, overrides: dict[str, bool]) -> bool:\n    pass  # Return False if no children; else overrides[domain_id] if present, else is_active_or_child_active\n\ndef safe_return_path(value: str | None) -> str:\n    pass  # Allow whitelisted internal routes (/projects, /problems, /problems?..., /universe?star=..., /study-plans/plan_<32hex>, /architecture#changes); else '/problems'\n",
+      "solution": "```python\nimport re\n\ndef is_domain_expanded(domain_id: str, has_children: bool, is_active_or_child_active: bool, overrides: dict[str, bool]) -> bool:\n    if not has_children:\n        return False\n    if domain_id in overrides:\n        return bool(overrides[domain_id])\n    return bool(is_active_or_child_active)\n\ndef safe_return_path(value: str | None) -> str:\n    if not value or not isinstance(value, str):\n        return '/problems'\n    if value in {'/projects', '/architecture#changes', '/problems'}:\n        return value\n    if value.startswith('/problems?') and not any(ch.isspace() for ch in value):\n        return value\n    if re.fullmatch(r'/universe\\?star=[A-Za-z0-9_-]+', value):\n        return value\n    if re.fullmatch(r'/study-plans/plan_[a-f0-9]{32}', value):\n        return value\n    return '/problems'\n```",
+      "solution_en": "```python\nimport re\n\ndef is_domain_expanded(domain_id: str, has_children: bool, is_active_or_child_active: bool, overrides: dict[str, bool]) -> bool:\n    if not has_children:\n        return False\n    if domain_id in overrides:\n        return bool(overrides[domain_id])\n    return bool(is_active_or_child_active)\n\ndef safe_return_path(value: str | None) -> str:\n    if not value or not isinstance(value, str):\n        return '/problems'\n    if value in {'/projects', '/architecture#changes', '/problems'}:\n        return value\n    if value.startswith('/problems?') and not any(ch.isspace() for ch in value):\n        return value\n    if re.fullmatch(r'/universe\\?star=[A-Za-z0-9_-]+', value):\n        return value\n    if re.fullmatch(r'/study-plans/plan_[a-f0-9]{32}', value):\n        return value\n    return '/problems'\n```",
+      "test_cases": [
+        {
+          "id": "tree-collapse-override",
+          "name": "激活分类支持显式收起且无子类恒为 False",
+          "code": "assert is_domain_expanded('ai', False, True, {'ai': True}) is False\nassert is_domain_expanded('ai', True, True, {}) is True\nassert is_domain_expanded('ai', True, True, {'ai': False}) is False\nassert is_domain_expanded('ai', True, False, {'ai': True}) is True",
+          "enabled": true
+        },
+        {
+          "id": "safe-return-whitelist",
+          "name": "放行 /projects 等合法站内路径并拦截外链与伪造路径",
+          "code": "assert safe_return_path('/projects') == '/projects'\nassert safe_return_path('/problems?category=ai') == '/problems?category=ai'\nassert safe_return_path('/universe?star=relu') == '/universe?star=relu'\nassert safe_return_path('/study-plans/plan_' + 'a' * 32) == '/study-plans/plan_' + 'a' * 32\nassert safe_return_path('https://evil.com') == '/problems'\nassert safe_return_path('//evil.com') == '/problems'\nassert safe_return_path(None) == '/problems'",
           "enabled": true
         }
       ]

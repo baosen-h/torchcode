@@ -82,8 +82,8 @@ export function SiteHeader() {
   </>;
 }
 
-export function Modal({ title, children, onClose, isBusy = false, wide = false, className = "" }: {
-  title: string; children: React.ReactNode; onClose: () => void; isBusy?: boolean; wide?: boolean; className?: string;
+export function Modal({ title, children, onClose, isBusy = false, wide = false, closeOnBackdrop = false, className = "" }: {
+  title: string; children: React.ReactNode; onClose: () => void; isBusy?: boolean; wide?: boolean; closeOnBackdrop?: boolean; className?: string;
 }) {
   const { t } = useLanguage();
   const reference = useRef<HTMLDialogElement>(null);
@@ -95,7 +95,7 @@ export function Modal({ title, children, onClose, isBusy = false, wide = false, 
   }, []);
   return <dialog ref={reference} aria-labelledby={titleId} className={["modal", wide && "modal-wide", className].filter(Boolean).join(" ")}
     onCancel={(event) => { event.preventDefault(); if (!isBusy) onClose(); }}
-    onClick={(event) => { if (event.target === event.currentTarget && !isBusy) onClose(); }}>
+    onClick={closeOnBackdrop ? (event) => { if (event.target === event.currentTarget && !isBusy) onClose(); } : undefined}>
     <div className="modal-content">
       <div className="modal-heading"><h2 id={titleId}>{title}</h2><button className="icon-button" aria-label={t("关闭")} onClick={onClose} disabled={isBusy}><X size={20} /></button></div>
       {children}

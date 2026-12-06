@@ -38,6 +38,7 @@ from api.project_export import (
     ProjectExportRequest,
     ProjectPlanInput,
     ProjectPlanRawRequest,
+    ProjectSettingsPatchRequest,
     SavedProjectExportRequest,
     build_project_zip,
     build_saved_project_zip,
@@ -1017,8 +1018,30 @@ def create_app(database_path=None, environment_manager=None):
             raise HTTPException(status_code=422, detail=str(exc)) from exc
         if not apply:
             return {"applied": False, "preview": validated["preview"]}
-        saved = workspace().save_project(validated["values"], identifier=plan.project_id)
+        values = dict(validated["values"])
+        if request.data_mode is not None:
+            values["data_mode"] = request.data_mode
+        if request.data_dir is not None:
+            values["data_dir"] = request.data_dir.strip()
+        if request.data_clips is not None:
+            values["data_clips"] = [c.model_dump() for c in request.data_clips]
+        if request.local_python is not None:
+            values["local_python"] = request.local_python.strip()
+        saved = workspace().save_project(values, identifier=plan.project_id)
         return {"applied": True, "project": saved, "preview": validated["preview"]}
+
+    @application.patch("/api/projects/{project_id}")
+    def patch_saved_project(project_id: str, request: ProjectSettingsPatchRequest):
+        updated = workspace().update_project_settings(
+            project_id,
+            local_python=request.local_python.strip() if request.local_python is not None else None,
+            data_mode=request.data_mode,
+            data_dir=request.data_dir.strip() if request.data_dir is not None else None,
+            data_clips=[c.model_dump() for c in request.data_clips] if request.data_clips is not None else None,
+        )
+        if updated is None:
+            raise HTTPException(status_code=404, detail="项目不存在")
+        return {"project": updated}
 
     @application.post("/api/projects/{project_id}/export")
     def export_saved_project(project_id: str, request: SavedProjectExportRequest | None = None):

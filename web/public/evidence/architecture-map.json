@@ -56,7 +56,9 @@
         "web/src/components/daily-brief.tsx",
         "web/src/components/category-manager.tsx",
         "web/src/app/documents.css",
-        "web/src/app/architecture.css"
+        "web/src/app/architecture.css",
+        "web/src/components/task-workspace.tsx",
+        "web/src/lib/api.ts"
       ]
     },
     {
@@ -74,7 +76,8 @@
         "api/main.py",
         "api/auth.py",
         "scripts/apply_change_drops.py",
-        "api/project_export.py"
+        "api/project_export.py",
+        "api/library.py"
       ]
     }
   ],
@@ -166,6 +169,20 @@
     }
   ],
   "changes": [
+    {
+      "id": "project-persistence-modal-safety-and-nav-fixes",
+      "date": "2026-12-06",
+      "title": {
+        "zh-CN": "项目级数据切片与本机环境持久化、切片在线预览、全站弹窗防误关、侧栏折叠与项目返回修复",
+        "en": "Per-Project Data Clip & Env Persistence, Clip Viewer, Modal Backdrop Safety, Sidebar Collapse & Project Return Fix"
+      },
+      "summary": {
+        "zh-CN": "一口气修复 6 项高频交互缺陷：1) 全局 Modal 禁止点击外部遮罩误关，避免填表或拖拽选字时内容瞬间丢失；2) SQLite projects 表自动增量迁移新增 data_mode / data_dir / data_clips_json / local_python 并上线 PATCH /api/projects/{id}，真实数据多文件切片与本机环境随项目持久化，二次迭代不再退回模拟数据；3) 取消 /projects 顶部冗余全局配置条，改为每个项目独立配置 Python 与数据目录（导出自动生效）；4) 上传的多文件 4 KB 切片支持在弹窗和项目行中点击展开预览原文/hex；5) 修复 /problems 左侧分类树在当前选中状态下无法点箭头收起的 bug；6) safeReturnPath 支持 /projects，从项目页点模块进做题页后可一键「返回项目库」。",
+        "en": "Fix six high-frequency UX bugs in one release: 1) disable accidental backdrop-click dismissal on Modal across the app so typing or drag-selecting never wipes unsaved forms; 2) add additive SQLite migration on projects (data_mode, data_dir, data_clips_json, local_python) plus PATCH /api/projects/{id} so real multi-file clips and env persist across iterations; 3) move local Python & data directory from a redundant global strip into per-project inline settings; 4) make 4 KB data clips clickable to preview text/hex inline; 5) fix /problems sidebar domain chevron failing to collapse while selected; 6) allow /projects in safeReturnPath so opening a module from /projects shows 'Back to Projects'."
+      },
+      "problemKey": "torchcode-build.tree-toggle-and-return-path-guard",
+      "problemId": "custom_cca8638b98a552d4aa093631922fd2cd"
+    },
     {
       "id": "style-north-star-and-full-site-unification",
       "date": "2026-12-06",

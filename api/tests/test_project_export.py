@@ -151,20 +151,50 @@ class ProjectExportTests(unittest.TestCase):
                 self.assertFalse(preview_resp.json()["applied"])
                 self.assertTrue(preview_resp.json()["preview"]["has_experiment_entry"])
 
-                saved_resp = client.post("/api/projects/plan?apply=true", json={"raw_text": fenced})
+                saved_resp = client.post(
+                    "/api/projects/plan?apply=true",
+                    json={
+                        "raw_text": fenced,
+                        "data_mode": "real",
+                        "data_dir": r"F:\Desktop\job\agent\assignment1-basics\data",
+                        "data_clips": [
+                            {
+                                "filename": "TinyStoriesV2-GPT4-train.txt",
+                                "total_bytes": 524288000,
+                                "preview_text": "Once upon a time there was a little cat.<|endoftext|>",
+                            }
+                        ],
+                        "local_python": r"F:\venv\Scripts\python.exe",
+                    },
+                )
                 self.assertEqual(saved_resp.status_code, 200, saved_resp.text)
-                project_id = saved_resp.json()["project"]["id"]
+                saved_proj = saved_resp.json()["project"]
+                project_id = saved_proj["id"]
+                self.assertEqual(saved_proj["data_mode"], "real")
+                self.assertEqual(saved_proj["data_dir"], r"F:\Desktop\job\agent\assignment1-basics\data")
+                self.assertEqual(len(saved_proj["data_clips"]), 1)
+                self.assertEqual(saved_proj["local_python"], r"F:\venv\Scripts\python.exe")
+
+                # Update per-project settings via PATCH and confirm persistence.
+                patch_resp = client.patch(
+                    f"/api/projects/{project_id}",
+                    json={"local_python": r"F:\venv2\Scripts\python.exe"},
+                )
+                self.assertEqual(patch_resp.status_code, 200, patch_resp.text)
+                self.assertEqual(patch_resp.json()["project"]["local_python"], r"F:\venv2\Scripts\python.exe")
 
                 # User now writes a real draft for relu AFTER saving the project!
                 client.patch("/api/tasks/relu/progress", json={"code": "def custom_relu_v2(x):\n    return max(0, x)\n"})
                 listed = client.get("/api/projects").json()["projects"]
                 self.assertEqual(len(listed), 1)
                 self.assertEqual(listed[0]["draft_count"], 1)
+                self.assertEqual(listed[0]["data_mode"], "real")
+                self.assertEqual(listed[0]["local_python"], r"F:\venv2\Scripts\python.exe")
 
-                # Export saved project with local_python -> MUST exclude local 'adapters' from check_env/requirements, and emit run.cmd!
+                # Export saved project with empty body -> automatically uses saved per-project local_python & data_dir!
                 zip_resp = client.post(
                     f"/api/projects/{project_id}/export",
-                    json={"local_python": r"F:\venv\Scripts\python.exe", "data_path": r"F:\data\TinyStories.txt"},
+                    json={},
                 )
                 self.assertEqual(zip_resp.status_code, 200, zip_resp.text)
                 with zipfile.ZipFile(io.BytesIO(zip_resp.content), "r") as zf:
@@ -177,7 +207,8 @@ class ProjectExportTests(unittest.TestCase):
                     check_env_src = zf.read("mini-activations-lab/check_env.py").decode("utf-8")
                     self.assertNotIn('"adapters"', check_env_src)
                     self.assertNotIn('"experiment"', check_env_src)
-                    self.assertIn(r'F:\venv\Scripts\python.exe', zf.read("mini-activations-lab/run.cmd").decode("utf-8"))
+                    self.assertIn(r'F:\venv2\Scripts\python.exe', zf.read("mini-activations-lab/run.cmd").decode("utf-8"))
+                    self.assertIn(json.dumps(r'F:\Desktop\job\agent\assignment1-basics\data'), zf.read("mini-activations-lab/run.py").decode("utf-8"))
 
                 # Delete saved project cleanly.
                 del_resp = client.delete(f"/api/projects/{project_id}")

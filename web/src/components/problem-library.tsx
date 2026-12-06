@@ -90,7 +90,7 @@ export function ProblemLibrary({ initialLibrary = null }: { initialLibrary?: Lib
   const [backup, setBackup] = useState<BackupPayload | null>(null);
   const [categoryQuery, setCategoryQuery] = useState("");
   const [showCategories, setShowCategories] = useState(false);
-  const [expandedDomains, setExpandedDomains] = useState<Set<string>>(() => new Set());
+  const [domainExpanded, setDomainExpanded] = useState<Record<string, boolean>>({});
   const fileInput = useRef<HTMLInputElement>(null);
   const scrollContainer = useRef<HTMLElement>(null);
   const problemPanel = useRef<HTMLElement>(null);
@@ -276,13 +276,11 @@ export function ProblemLibrary({ initialLibrary = null }: { initialLibrary?: Lib
   );
   const categoryCounts = useMemo(() => countCategoryProblems(tasks, categories), [tasks, categories]);
 
-  function toggleDomainExpanded(domainId: string) {
-    setExpandedDomains((previous) => {
-      const next = new Set(previous);
-      if (next.has(domainId)) next.delete(domainId);
-      else next.add(domainId);
-      return next;
-    });
+  function toggleDomainExpanded(domainId: string, currentlyExpanded: boolean) {
+    setDomainExpanded((previous) => ({
+      ...previous,
+      [domainId]: !currentlyExpanded,
+    }));
   }
 
   return <main className="library-scroll" ref={scrollContainer}>
@@ -360,7 +358,7 @@ export function ProblemLibrary({ initialLibrary = null }: { initialLibrary?: Lib
                 const count = categoryCounts.get(category.id);
                 const isActive = categoryId === category.id;
                 const hasActiveChild = children.some((child) => child.id === categoryId);
-                const isExpanded = children.length > 0 && (expandedDomains.has(category.id) || isActive || hasActiveChild);
+                const isExpanded = children.length > 0 && (domainExpanded[category.id] ?? (isActive || hasActiveChild));
                 return <div key={category.id} className="category-tree-group">
                   <div className={`category-tree-parent-row ${isActive ? "active" : ""}`}>
                     {children.length > 0 && <button
@@ -368,7 +366,7 @@ export function ProblemLibrary({ initialLibrary = null }: { initialLibrary?: Lib
                       className="category-expand-btn"
                       aria-label={t(isExpanded ? "收起子类" : "展开子类")}
                       aria-expanded={isExpanded}
-                      onClick={() => toggleDomainExpanded(category.id)}
+                      onClick={() => toggleDomainExpanded(category.id, isExpanded)}
                     >
                       {isExpanded ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
                     </button>}

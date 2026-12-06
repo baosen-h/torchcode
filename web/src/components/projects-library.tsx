@@ -10,6 +10,7 @@ import {
   Copy,
   Database,
   Download,
+  Eye,
   FileCode2,
   FolderKanban,
   Plus,
@@ -31,7 +32,6 @@ import { LoadingState } from "./loading-state";
 import { DifficultyBadge, ErrorNotice, Modal } from "./ui";
 
 export const LOCAL_PYTHON_KEY = "torchcode:local_python";
-export const LOCAL_DATA_PATH_KEY = "torchcode:local_data_path";
 const MAX_DATA_CLIP_BYTES = 4096;
 
 type DataMode = "none" | "synthetic" | "real";
@@ -68,6 +68,10 @@ export type SavedProject = {
   study_plan_id?: string | null;
   env_mode: "reuse" | "venv";
   code_source: "draft_or_solution" | "solution" | "draft_only";
+  data_mode?: DataMode;
+  data_dir?: string;
+  data_clips?: DataClipDraft[];
+  local_python?: string;
   modules: ProjectModuleView[];
   files: ProjectFileView[];
   commands: Record<string, string>;
@@ -110,15 +114,6 @@ function readLocalPref(key: string): string {
   }
 }
 
-function writeLocalPref(key: string, value: string) {
-  try {
-    if (value.trim()) window.localStorage.setItem(key, value.trim());
-    else window.localStorage.removeItem(key);
-  } catch {
-    /* ignore storage failures */
-  }
-}
-
 async function readBrowserClip(file: File): Promise<string> {
   const slice = file.slice(0, MAX_DATA_CLIP_BYTES);
   const buffer = await slice.arrayBuffer();
@@ -126,7 +121,7 @@ async function readBrowserClip(file: File): Promise<string> {
   let nonPrintable = 0;
   for (let i = 0; i < Math.min(bytes.length, 512); i++) {
     const b = bytes[i];
-    if (b === 0 || (b < 9) || (b > 13 && b < 32)) nonPrintable++;
+    if (b === 0 || b < 9 || (b > 13 && b < 32)) nonPrintable++;
   }
   if (bytes.length > 0 && nonPrintable / Math.min(bytes.length, 512) > 0.15) {
     const hexHead = Array.from(bytes.slice(0, 64))
@@ -168,9 +163,11 @@ export function ProjectAssemblerModal({
     initialProject?.code_source || "draft_or_solution",
   );
   const [envMode, setEnvMode] = useState<"reuse" | "venv">(initialProject?.env_mode || "reuse");
-  const [dataMode, setDataMode] = useState<DataMode>("synthetic");
-  const [dataClips, setDataClips] = useState<DataClipDraft[]>([]);
-  const [dataLocalPath, setDataLocalPath] = useState(() => readLocalPref(LOCAL_DATA_PATH_KEY));
+  const [localPython, setLocalPython] = useState(initialProject?.local_python || "");
+  const [dataMode, setDataMode] = useState<DataMode>(initialProject?.data_mode || "synthetic");
+  const [dataClips, setDataClips] = useState<DataClipDraft[]>(() => initialProject?.data_clips || []);
+  const [dataLocalPath, setDataLocalPath] = useState(initialProject?.data_dir || "");
+  const [expandedClipName, setExpandedClipName] = useState("");
   const clipInputRef = useRef<HTMLInputElement>(null);
 
   const [selectedIds, setSelectedIds] = useState<string[]>(() => {
@@ -236,6 +233,7 @@ export function ProjectAssemblerModal({
         for (const clip of readList) byName.set(clip.filename, clip);
         return Array.from(byName.values()).slice(0, 8);
       });
+      if (readList.length > 0) setExpandedClipName(readList[0].filename);
     } catch (failure) {
       setError(errorMessage(failure));
     }
@@ -247,7 +245,6 @@ export function ProjectAssemblerModal({
     setError("");
     setBundleNotice("");
     try {
-      const localPython = readLocalPref(LOCAL_PYTHON_KEY);
       const dirClean = dataLocalPath.trim();
       const clipsPayload =
         dataMode === "real"
@@ -272,10 +269,21 @@ export function ProjectAssemblerModal({
             data_mode: dataMode,
             data_dir: dataMode === "real" ? dirClean : "",
             data_clips: clipsPayload,
-            local_python: localPython,
+            local_python: localPython.trim(),
           }),
         },
       );
+      if (initialProject?.id) {
+        void api(`/projects/${encodeURIComponent(initialProject.id)}`, {
+          method: "PATCH",
+          body: JSON.stringify({
+            data_mode: dataMode,
+            data_dir: dataMode === "real" ? dirClean : "",
+            data_clips: clipsPayload,
+            local_python: localPython.trim(),
+          }),
+        }).catch(() => undefined);
+      }
       if (action === "copy") {
         await navigator.clipboard.writeText(result.bundle_markdown);
         setCopiedBundle(true);
@@ -327,12 +335,26 @@ export function ProjectAssemblerModal({
     setIsSaving(true);
     setError("");
     try {
+      const dirClean = dataLocalPath.trim();
+      const clipsPayload =
+        dataMode === "real"
+          ? dataClips.map((clip) => ({
+              filename: clip.filename,
+              total_bytes: clip.total_bytes,
+              preview_text: clip.preview_text,
+              local_path: clip.local_path.trim(),
+            }))
+          : [];
       const result = await api<{ project: SavedProject }>("/projects/plan?apply=true", {
         method: "POST",
         body: JSON.stringify({
           raw_text: rawJson,
           project_id: initialProject?.id ?? null,
           study_plan_id: studyPlanId || null,
+          data_mode: dataMode,
+          data_dir: dataMode === "real" ? dirClean : "",
+          data_clips: clipsPayload,
+          local_python: localPython.trim(),
         }),
       });
       onSaved(result.project);
@@ -395,6 +417,17 @@ export function ProjectAssemblerModal({
               </select>
             </div>
 
+            <label className="form-label">
+              {t("本项目 Python 路径（可选，写入 run.cmd 免 Activate.ps1）")}
+              <input
+                className="field project-mono-input"
+                value={localPython}
+                placeholder="F:\Desktop\job\agent\assignment1-basics\.venv\Scripts\python.exe"
+                onChange={(event) => setLocalPython(event.target.value)}
+                maxLength={400}
+              />
+            </label>
+
             <div className="project-data-box">
               <div className="project-env-row">
                 <span className="project-env-label"><Database size={13} aria-hidden="true" />{t("数据模式")}</span>
@@ -425,35 +458,52 @@ export function ProjectAssemblerModal({
                       className="field project-data-path-input"
                       value={dataLocalPath}
                       placeholder={t("本地数据目录（可选，如 F:\\...\\assignment1-basics\\data）")}
-                      onChange={(event) => {
-                        setDataLocalPath(event.target.value);
-                        writeLocalPref(LOCAL_DATA_PATH_KEY, event.target.value);
-                      }}
+                      onChange={(event) => setDataLocalPath(event.target.value)}
                       maxLength={400}
                     />
                   </div>
                   {dataClips.length > 0 ? (
                     <div className="project-data-clip-list">
-                      {dataClips.map((clip) => (
-                        <div className="project-data-clip-chip" key={clip.filename}>
-                          <span>
-                            <strong>{clip.filename}</strong> · {formatFileSize(clip.total_bytes)} ·{" "}
-                            {t("本地仅读前 {0} B", Math.min(clip.total_bytes, MAX_DATA_CLIP_BYTES))}
-                          </span>
-                          <button
-                            type="button"
-                            className="icon-button"
-                            aria-label={t("移除样本")}
-                            onClick={() => setDataClips((prev) => prev.filter((item) => item.filename !== clip.filename))}
-                          >
-                            <X size={13} />
-                          </button>
-                        </div>
-                      ))}
+                      {dataClips.map((clip) => {
+                        const isPreviewOpen = expandedClipName === clip.filename;
+                        return (
+                          <div className="project-data-clip-card" key={clip.filename}>
+                            <div className="project-data-clip-chip">
+                              <button
+                                type="button"
+                                className="project-data-clip-toggle"
+                                aria-expanded={isPreviewOpen}
+                                onClick={() => setExpandedClipName(isPreviewOpen ? "" : clip.filename)}
+                              >
+                                <Eye size={13} aria-hidden="true" />
+                                <span>
+                                  <strong>{clip.filename}</strong> · {formatFileSize(clip.total_bytes)} ·{" "}
+                                  {t("本地仅读前 {0} B", Math.min(clip.total_bytes, MAX_DATA_CLIP_BYTES))}
+                                </span>
+                                {isPreviewOpen ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
+                              </button>
+                              <button
+                                type="button"
+                                className="icon-button"
+                                aria-label={t("移除样本")}
+                                onClick={() => {
+                                  setDataClips((prev) => prev.filter((item) => item.filename !== clip.filename));
+                                  if (isPreviewOpen) setExpandedClipName("");
+                                }}
+                              >
+                                <X size={13} />
+                              </button>
+                            </div>
+                            {isPreviewOpen && (
+                              <pre className="project-data-clip-preview"><code>{clip.preview_text || t("(空切片)")}</code></pre>
+                            )}
+                          </div>
+                        );
+                      })}
                     </div>
                   ) : (
                     <p className="muted project-data-hint">
-                      {t("支持同时多选 train / valid / vocab 等最多 8 个文件，每个文件在浏览器本地只截取前 4 KB（0 上传）。")}
+                      {t("支持同时多选 train / valid / vocab 等最多 8 个文件，每个文件在浏览器本地只截取前 4 KB（0 上传）；点击文件名可查看切片内容。")}
                     </p>
                   )}
                 </div>
@@ -562,17 +612,13 @@ export function ProjectsLibrary() {
   const [assemblerTarget, setAssemblerTarget] = useState<SavedProject | null | undefined>(undefined);
   const [deletingProject, setDeletingProject] = useState<SavedProject | null>(null);
   const [busyId, setBusyId] = useState("");
-  const [localPython, setLocalPython] = useState("");
-  const [localDataPath, setLocalDataPath] = useState("");
-  const [envOpen, setEnvOpen] = useState(false);
   const [activeFileByProject, setActiveFileByProject] = useState<Record<string, string>>({});
+  const [activeClipByProject, setActiveClipByProject] = useState<Record<string, string>>({});
+  const [envOpenProjectId, setEnvOpenProjectId] = useState("");
+  const [envDrafts, setEnvDrafts] = useState<Record<string, { local_python: string; data_dir: string }>>({});
+  const [savedEnvId, setSavedEnvId] = useState("");
   const [copiedCmdId, setCopiedCmdId] = useState("");
   const canEdit = account?.role !== "guest";
-
-  useEffect(() => {
-    setLocalPython(readLocalPref(LOCAL_PYTHON_KEY));
-    setLocalDataPath(readLocalPref(LOCAL_DATA_PATH_KEY));
-  }, []);
 
   const loadProjects = useCallback(async () => {
     setIsLoading(true);
@@ -591,14 +637,42 @@ export function ProjectsLibrary() {
     void loadProjects();
   }, [loadProjects]);
 
-  function updateLocalPython(value: string) {
-    setLocalPython(value);
-    writeLocalPref(LOCAL_PYTHON_KEY, value);
+  function openProjectEnv(project: SavedProject) {
+    if (envOpenProjectId === project.id) {
+      setEnvOpenProjectId("");
+      return;
+    }
+    setEnvDrafts((prev) => ({
+      ...prev,
+      [project.id]: {
+        local_python: project.local_python || readLocalPref(LOCAL_PYTHON_KEY),
+        data_dir: project.data_dir || "",
+      },
+    }));
+    setEnvOpenProjectId(project.id);
   }
 
-  function updateLocalDataPath(value: string) {
-    setLocalDataPath(value);
-    writeLocalPref(LOCAL_DATA_PATH_KEY, value);
+  async function saveProjectEnv(project: SavedProject) {
+    const draft = envDrafts[project.id];
+    if (!draft) return;
+    setBusyId(project.id);
+    setError("");
+    try {
+      const result = await api<{ project: SavedProject }>(`/projects/${encodeURIComponent(project.id)}`, {
+        method: "PATCH",
+        body: JSON.stringify({
+          local_python: draft.local_python.trim(),
+          data_dir: draft.data_dir.trim(),
+        }),
+      });
+      setProjects((prev) => prev.map((item) => (item.id === project.id ? { ...item, ...result.project } : item)));
+      setSavedEnvId(project.id);
+      window.setTimeout(() => setSavedEnvId((prev) => (prev === project.id ? "" : prev)), 2000);
+    } catch (failure) {
+      setError(errorMessage(failure));
+    } finally {
+      setBusyId("");
+    }
   }
 
   async function copyCommand(projectId: string, command: string) {
@@ -619,8 +693,8 @@ export function ProjectsLibrary() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          local_python: localPython.trim(),
-          data_path: localDataPath.trim(),
+          local_python: (project.local_python || "").trim(),
+          data_path: (project.data_dir || "").trim(),
         }),
       });
       const blob = await response.blob();
@@ -657,9 +731,18 @@ export function ProjectsLibrary() {
   }
 
   function toggleFilePreview(projectId: string, filePath: string) {
+    setActiveClipByProject((prev) => ({ ...prev, [projectId]: "" }));
     setActiveFileByProject((prev) => ({
       ...prev,
       [projectId]: prev[projectId] === filePath ? "" : filePath,
+    }));
+  }
+
+  function toggleClipPreview(projectId: string, filename: string) {
+    setActiveFileByProject((prev) => ({ ...prev, [projectId]: "" }));
+    setActiveClipByProject((prev) => ({
+      ...prev,
+      [projectId]: prev[projectId] === filename ? "" : filename,
     }));
   }
 
@@ -678,50 +761,6 @@ export function ProjectsLibrary() {
           </div>
         )}
       </header>
-
-      <section className="projects-env-strip" aria-label={t("本机运行环境")}>
-        <button
-          type="button"
-          className="projects-env-toggle"
-          aria-expanded={envOpen}
-          onClick={() => setEnvOpen((open) => !open)}
-        >
-          <span className="projects-env-toggle-left">
-            <Settings2 size={14} aria-hidden="true" />
-            <span>{t("本机 Python 与数据路径")}</span>
-            {localPython.trim() ? (
-              <span className="projects-env-badge is-ready">{t("run.cmd 免激活已就绪")}</span>
-            ) : (
-              <span className="muted">{t("可选：记住 python.exe，导出后免 Activate.ps1 直接跑")}</span>
-            )}
-          </span>
-          {envOpen ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
-        </button>
-        {envOpen && (
-          <div className="projects-env-fields">
-            <label className="form-label">
-              {t("本机 Python 路径（仅保存在当前浏览器）")}
-              <input
-                className="field"
-                value={localPython}
-                placeholder="F:\Desktop\job\agent\assignment1-basics\.venv\Scripts\python.exe"
-                onChange={(event) => updateLocalPython(event.target.value)}
-                maxLength={400}
-              />
-            </label>
-            <label className="form-label">
-              {t("默认本地数据路径（可选，写入 run.cmd）")}
-              <input
-                className="field"
-                value={localDataPath}
-                placeholder="F:\data\tinystories.txt"
-                onChange={(event) => updateLocalDataPath(event.target.value)}
-                maxLength={400}
-              />
-            </label>
-          </div>
-        )}
-      </section>
 
       <ErrorNotice message={error} onRetry={() => void loadProjects()} />
       {isLoading && <LoadingState />}
@@ -743,9 +782,18 @@ export function ProjectsLibrary() {
         <div className="projects-list">
           {projects.map((project) => {
             const pct = project.module_count ? Math.round((project.solved_count / project.module_count) * 100) : 0;
-            const smokeCmd = localPython.trim() ? ".\\run smoke" : (project.commands?.smoke || "python run.py smoke");
+            const hasLocalPython = Boolean(project.local_python?.trim());
+            const smokeCmd = hasLocalPython ? ".\\run smoke" : (project.commands?.smoke || "python run.py smoke");
             const activePath = activeFileByProject[project.id] || "";
             const activeFile = project.files.find((f) => f.path === activePath) || null;
+            const clips = project.data_clips || [];
+            const activeClipName = activeClipByProject[project.id] || "";
+            const activeClip = clips.find((c) => c.filename === activeClipName) || null;
+            const isEnvOpen = envOpenProjectId === project.id;
+            const envDraft = envDrafts[project.id] || {
+              local_python: project.local_python || "",
+              data_dir: project.data_dir || "",
+            };
             return (
               <article className="project-row" key={project.id}>
                 <div className="project-row-head">
@@ -755,6 +803,11 @@ export function ProjectsLibrary() {
                       <div className="project-row-title-line">
                         <h2>{project.title}</h2>
                         <code className="project-row-slug">{project.slug}/</code>
+                        {project.data_mode === "real" && (
+                          <span className="projects-env-badge is-ready">
+                            {t("真实数据 ({0})", clips.length)}
+                          </span>
+                        )}
                       </div>
                       <div className="project-row-stats">
                         <span>{t("{0} / {1} 模块已通过", project.solved_count, project.module_count)}</span>
@@ -782,6 +835,16 @@ export function ProjectsLibrary() {
                         </button>
                         <button
                           type="button"
+                          className={`icon-button ${isEnvOpen || hasLocalPython ? "is-env-active" : ""}`}
+                          aria-label={t("配置本项目 Python 与数据路径")}
+                          title={t("配置本项目 Python 与数据路径")}
+                          aria-expanded={isEnvOpen}
+                          onClick={() => openProjectEnv(project)}
+                        >
+                          <Settings2 size={15} />
+                        </button>
+                        <button
+                          type="button"
                           className="icon-button danger"
                           aria-label={t("删除项目")}
                           title={t("删除项目")}
@@ -796,6 +859,50 @@ export function ProjectsLibrary() {
 
                 {project.description && <p className="project-row-desc">{project.description}</p>}
 
+                {isEnvOpen && (
+                  <div className="project-inline-env">
+                    <div className="projects-env-fields">
+                      <label className="form-label">
+                        {t("本项目 Python 路径（写入 run.cmd 免激活）")}
+                        <input
+                          className="field"
+                          value={envDraft.local_python}
+                          placeholder="F:\Desktop\job\agent\assignment1-basics\.venv\Scripts\python.exe"
+                          onChange={(event) =>
+                            setEnvDrafts((prev) => ({
+                              ...prev,
+                              [project.id]: { ...envDraft, local_python: event.target.value },
+                            }))
+                          }
+                          maxLength={400}
+                        />
+                      </label>
+                      <label className="form-label">
+                        {t("本项目本地数据目录（可选）")}
+                        <input
+                          className="field"
+                          value={envDraft.data_dir}
+                          placeholder="F:\Desktop\job\agent\assignment1-basics\data"
+                          onChange={(event) =>
+                            setEnvDrafts((prev) => ({
+                              ...prev,
+                              [project.id]: { ...envDraft, data_dir: event.target.value },
+                            }))
+                          }
+                          maxLength={400}
+                        />
+                      </label>
+                    </div>
+                    <div className="project-inline-env-actions">
+                      {savedEnvId === project.id && <span className="projects-env-badge is-ready">{t("已保存到项目")}</span>}
+                      <button type="button" className="button button-small" onClick={() => setEnvOpenProjectId("")}>{t("收起")}</button>
+                      <button type="button" className="button button-small button-primary" disabled={busyId === project.id} onClick={() => void saveProjectEnv(project)}>
+                        {t("保存环境")}
+                      </button>
+                    </div>
+                  </div>
+                )}
+
                 <div className="project-row-body">
                   <div className="project-section">
                     <span className="project-section-label">{t("包含模块 ({0})", project.modules.length)}</span>
@@ -805,7 +912,10 @@ export function ProjectsLibrary() {
                         const dotClass = m.status === "solved" ? "is-solved" : m.has_draft ? "is-draft" : "is-todo";
                         return (
                           <li key={m.task_id}>
-                            <Link href={`/problems/${encodeURIComponent(m.task_id)}`} className="project-module-link">
+                            <Link
+                              href={`/problems/${encodeURIComponent(m.task_id)}?returnTo=${encodeURIComponent("/projects")}`}
+                              className="project-module-link"
+                            >
                               <span className={`project-module-dot ${dotClass}`} aria-hidden="true" />
                               <span className="project-module-name">{label}</span>
                               {m.has_draft && <span className="project-module-draft">{t("草稿")}</span>}
@@ -817,8 +927,8 @@ export function ProjectsLibrary() {
                   </div>
 
                   <div className="project-section">
-                    <span className="project-section-label">{t("生成脚本与运行命令")}</span>
-                    {project.files.length > 0 && (
+                    <span className="project-section-label">{t("生成脚本、数据切片与运行命令")}</span>
+                    {(project.files.length > 0 || clips.length > 0) && (
                       <div className="project-file-tabs" role="tablist" aria-label={t("预览生成脚本")}>
                         {project.files.map((f) => {
                           const isOpen = activePath === f.path;
@@ -836,6 +946,22 @@ export function ProjectsLibrary() {
                             </button>
                           );
                         })}
+                        {clips.map((c) => {
+                          const isOpen = activeClipName === c.filename;
+                          return (
+                            <button
+                              key={`clip:${c.filename}`}
+                              type="button"
+                              role="tab"
+                              aria-selected={isOpen}
+                              className={`project-file-tab is-clip ${isOpen ? "is-active" : ""}`}
+                              onClick={() => toggleClipPreview(project.id, c.filename)}
+                            >
+                              <Database size={12} aria-hidden="true" />
+                              <span>{c.filename}</span>
+                            </button>
+                          );
+                        })}
                       </div>
                     )}
                     {activeFile && (
@@ -847,6 +973,17 @@ export function ProjectsLibrary() {
                           </button>
                         </div>
                         <pre><code>{activeFile.content || t("(空文件)")}</code></pre>
+                      </div>
+                    )}
+                    {activeClip && (
+                      <div className="project-code-viewer">
+                        <div className="project-code-viewer-head">
+                          <code>{activeClip.filename} ({formatFileSize(activeClip.total_bytes)})</code>
+                          <button type="button" className="icon-button" aria-label={t("关闭预览")} onClick={() => toggleClipPreview(project.id, activeClip.filename)}>
+                            <X size={13} />
+                          </button>
+                        </div>
+                        <pre><code>{activeClip.preview_text || t("(空切片)")}</code></pre>
                       </div>
                     )}
                     <div className="project-cmd-bar">

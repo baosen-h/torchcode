@@ -78,6 +78,7 @@ def decode_study_plan(row):
 
 
 def decode_project(row):
+    keys = set(row.keys())
     return {
         "id": row["id"],
         "slug": row["slug"],
@@ -86,6 +87,10 @@ def decode_project(row):
         "study_plan_id": row["study_plan_id"],
         "env_mode": row["env_mode"] or "reuse",
         "code_source": row["code_source"] or "draft_or_solution",
+        "data_mode": (row["data_mode"] if "data_mode" in keys else None) or "synthetic",
+        "data_dir": (row["data_dir"] if "data_dir" in keys else None) or "",
+        "data_clips": json.loads((row["data_clips_json"] if "data_clips_json" in keys else None) or "[]"),
+        "local_python": (row["local_python"] if "local_python" in keys else None) or "",
         "modules": json.loads(row["modules_json"] or "[]"),
         "files": json.loads(row["files_json"] or "[]"),
         "commands": json.loads(row["commands_json"] or "{}"),
@@ -179,6 +184,10 @@ class LibraryStore:
                     study_plan_id TEXT,
                     env_mode TEXT NOT NULL DEFAULT 'reuse',
                     code_source TEXT NOT NULL DEFAULT 'draft_or_solution',
+                    data_mode TEXT NOT NULL DEFAULT 'synthetic',
+                    data_dir TEXT NOT NULL DEFAULT '',
+                    data_clips_json TEXT NOT NULL DEFAULT '[]',
+                    local_python TEXT NOT NULL DEFAULT '',
                     modules_json TEXT NOT NULL DEFAULT '[]',
                     files_json TEXT NOT NULL DEFAULT '[]',
                     commands_json TEXT NOT NULL DEFAULT '{}',
@@ -256,6 +265,15 @@ class LibraryStore:
                 connection.execute("ALTER TABLE custom_tasks ADD COLUMN problem_number INTEGER")
             if "solution" not in columns:
                 connection.execute("ALTER TABLE custom_tasks ADD COLUMN solution TEXT NOT NULL DEFAULT ''")
+            project_columns = {row["name"] for row in connection.execute("PRAGMA table_info(projects)")}
+            if "data_mode" not in project_columns:
+                connection.execute("ALTER TABLE projects ADD COLUMN data_mode TEXT NOT NULL DEFAULT 'synthetic'")
+            if "data_dir" not in project_columns:
+                connection.execute("ALTER TABLE projects ADD COLUMN data_dir TEXT NOT NULL DEFAULT ''")
+            if "data_clips_json" not in project_columns:
+                connection.execute("ALTER TABLE projects ADD COLUMN data_clips_json TEXT NOT NULL DEFAULT '[]'")
+            if "local_python" not in project_columns:
+                connection.execute("ALTER TABLE projects ADD COLUMN local_python TEXT NOT NULL DEFAULT ''")
             progress_columns = {row["name"] for row in connection.execute("PRAGMA table_info(progress)")}
             if "last_opened_at" not in progress_columns:
                 connection.execute("ALTER TABLE progress ADD COLUMN last_opened_at TEXT")
@@ -623,17 +641,23 @@ class LibraryStore:
         now = timestamp()
         with self.connection() as connection:
             existing = (
-                connection.execute("SELECT created_at FROM projects WHERE id = ?", (identifier,)).fetchone()
+                connection.execute("SELECT * FROM projects WHERE id = ?", (identifier,)).fetchone()
                 if identifier else None
             )
             project_id = identifier if existing else (identifier or f"project_{uuid4().hex}")
             created_at = existing["created_at"] if existing else now
+            existing_decoded = decode_project(existing) if existing else {}
+            data_mode = values.get("data_mode") or existing_decoded.get("data_mode") or "synthetic"
+            data_dir = values["data_dir"] if "data_dir" in values and values["data_dir"] is not None else existing_decoded.get("data_dir", "")
+            data_clips = values["data_clips"] if "data_clips" in values and values["data_clips"] is not None else existing_decoded.get("data_clips", [])
+            local_python = values["local_python"] if "local_python" in values and values["local_python"] is not None else existing_decoded.get("local_python", "")
             connection.execute(
                 """
                 INSERT INTO projects (
                     id, slug, title, description, study_plan_id, env_mode, code_source,
+                    data_mode, data_dir, data_clips_json, local_python,
                     modules_json, files_json, commands_json, created_at, updated_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT(id) DO UPDATE SET
                     slug = excluded.slug,
                     title = excluded.title,
@@ -641,6 +665,10 @@ class LibraryStore:
                     study_plan_id = excluded.study_plan_id,
                     env_mode = excluded.env_mode,
                     code_source = excluded.code_source,
+                    data_mode = excluded.data_mode,
+                    data_dir = excluded.data_dir,
+                    data_clips_json = excluded.data_clips_json,
+                    local_python = excluded.local_python,
                     modules_json = excluded.modules_json,
                     files_json = excluded.files_json,
                     commands_json = excluded.commands_json,
@@ -654,6 +682,10 @@ class LibraryStore:
                     values.get("study_plan_id"),
                     values.get("env_mode", "reuse"),
                     values.get("code_source", "draft_or_solution"),
+                    data_mode,
+                    data_dir,
+                    json.dumps(data_clips, ensure_ascii=False),
+                    local_python,
                     json.dumps(values.get("modules", []), ensure_ascii=False),
                     json.dumps(values.get("files", []), ensure_ascii=False),
                     json.dumps(values.get("commands", {}), ensure_ascii=False),
@@ -662,6 +694,28 @@ class LibraryStore:
                 ),
             )
             row = connection.execute("SELECT * FROM projects WHERE id = ?", (project_id,)).fetchone()
+            return decode_project(row)
+
+    def update_project_settings(self, identifier, *, local_python=None, data_mode=None, data_dir=None, data_clips=None):
+        now = timestamp()
+        with self.connection() as connection:
+            existing = connection.execute("SELECT * FROM projects WHERE id = ?", (identifier,)).fetchone()
+            if not existing:
+                return None
+            current = decode_project(existing)
+            next_python = current["local_python"] if local_python is None else local_python
+            next_mode = current["data_mode"] if data_mode is None else data_mode
+            next_dir = current["data_dir"] if data_dir is None else data_dir
+            next_clips = current["data_clips"] if data_clips is None else data_clips
+            connection.execute(
+                """
+                UPDATE projects
+                SET local_python = ?, data_mode = ?, data_dir = ?, data_clips_json = ?, updated_at = ?
+                WHERE id = ?
+                """,
+                (next_python, next_mode, next_dir, json.dumps(next_clips, ensure_ascii=False), now, identifier),
+            )
+            row = connection.execute("SELECT * FROM projects WHERE id = ?", (identifier,)).fetchone()
             return decode_project(row)
 
     def delete_project(self, identifier):

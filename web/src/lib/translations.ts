@@ -873,5 +873,17 @@ export const ENGLISH: Record<string, string> = {
   "本地数据目录（可选，如 F:\\...\\assignment1-basics\\data）": "Local data folder (optional, e.g. F:\\...\\assignment1-basics\\data)",
   "本地仅读前 {0} B": "Read first {0} B locally only",
   "支持同时多选 train / valid / vocab 等最多 8 个文件，每个文件在浏览器本地只截取前 4 KB（0 上传）。": "Multi-select up to 8 files (train/valid/vocab); browser reads only the first 4 KB per file locally (0 upload).",
-  "AI 整理": "AI organize"
+  "AI 整理": "AI organize",
+  "返回项目库": "Back to Projects",
+  "本项目 Python 路径（可选，写入 run.cmd 免 Activate.ps1）": "Project Python path (optional, written to run.cmd to skip Activate.ps1)",
+  "(空切片)": "(empty clip)",
+  "支持同时多选 train / valid / vocab 等最多 8 个文件，每个文件在浏览器本地只截取前 4 KB（0 上传）；点击文件名可查看切片内容。": "Multi-select up to 8 files (train/valid/vocab); browser reads only the first 4 KB per file locally (0 upload). Click any file to preview its clip.",
+  "真实数据 ({0})": "Real data ({0})",
+  "配置本项目 Python 与数据路径": "Configure project Python & data path",
+  "本项目 Python 路径（写入 run.cmd 免激活）": "Project Python path (embedded in run.cmd)",
+  "本项目本地数据目录（可选）": "Project local data folder (optional)",
+  "已保存到项目": "Saved to project",
+  "收起": "Collapse",
+  "保存环境": "Save env",
+  "生成脚本、数据切片与运行命令": "Generated scripts, data clips & run command"
 };

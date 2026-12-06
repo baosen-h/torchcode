@@ -1,50 +1,52 @@
 {
   "protocol": 1,
   "date": "2026-12-06",
-  "previous_release": "unified-page-frame-and-multi-file-data-clip",
-  "current_release": "style-north-star-and-full-site-unification",
+  "previous_release": "style-north-star-and-full-site-unification",
+  "current_release": "project-persistence-modal-safety-and-nav-fixes",
   "comparison_id": "universe-vibe-redesign-20261203",
   "profile": "windows-local-v2",
   "runs": 9,
   "dataset_sha256": "9940cfac68f8d6a88e25541e015c3f5cf57e9b065a60d71c32993d025c10918e",
-  "course_sha256": "e04c4ef8c779d3b7ec5fbe2ab21a228857be6e4946ea3a9457b31c3c37471d9a",
+  "course_sha256": "ebfc4455aac95a803f82d80b3a166bf89de2bee8bacecb755e19897788ef4031",
   "metrics": {
     "library-desktop": {
-      "before_ms": 136,
-      "after_ms": 145,
-      "delta_pct": 6.6
+      "before_ms": 145,
+      "after_ms": 137,
+      "delta_pct": -5.5
     },
     "problem-desktop": {
-      "before_ms": 128,
-      "after_ms": 131,
-      "delta_pct": 2.3
+      "before_ms": 131,
+      "after_ms": 127,
+      "delta_pct": -3.1
     },
     "library-mobile": {
-      "before_ms": 1166,
-      "after_ms": 1187,
-      "delta_pct": 1.8
+      "before_ms": 1187,
+      "after_ms": 1171,
+      "delta_pct": -1.3
     },
     "problem-mobile": {
-      "before_ms": 1142,
-      "after_ms": 1162,
-      "delta_pct": 1.8
+      "before_ms": 1162,
+      "after_ms": 1120,
+      "delta_pct": -3.6
     }
   },
   "changed_files": [
-    "AGENTS.md",
-    "README.md",
-    "README.zh-CN.md",
-    "docs/changes/style-north-star-and-full-site-unification.json",
-    "docs/changes/unified-page-frame-and-multi-file-data-clip.json",
-    "docs/reports/style-north-star-and-full-site-unification-20261206.json",
+    "api/library.py",
+    "api/main.py",
+    "api/project_export.py",
+    "api/tests/test_project_export.py",
+    "docs/changes/project-persistence-modal-safety-and-nav-fixes.json",
+    "docs/reports/project-persistence-modal-safety-and-nav-fixes-20261206.json",
     "problem-packs/torchcode-from-zero.json",
-    "web/src/app/architecture.css",
-    "web/src/app/documents.css",
-    "web/src/components/category-manager.tsx",
-    "web/src/components/standards-overview.tsx",
+    "web/src/app/projects.css",
+    "web/src/components/problem-library.tsx",
+    "web/src/components/projects-library.tsx",
+    "web/src/components/task-workspace.tsx",
+    "web/src/components/ui.tsx",
+    "web/src/lib/api.ts",
     "web/src/lib/architecture-map.json",
     "web/src/lib/quality-reports.json",
     "web/src/lib/translations.ts"
   ],
-  "notes": "Placed TorchCode's Short & Clear Style North Star prominently at the top of AGENTS.md, README.md, README.zh-CN.md, torchcode-ops skill, and the live /architecture/standards page; collapsed /categories' 4 side-by-side AI buttons into a single 'AI organize' dropdown menu; harmonized /documents and /architecture onto the unified flat dark surface system. All 49 course exercises and Chrome frozen workflows passed with 0 failures (desktop 145ms / 131ms)."
+  "notes": "Fixed 6 UX bugs: disabled accidental backdrop-click dismissal on Modal across the app; persisted per-project data_mode, data_dir, data_clips_json, and local_python via additive SQLite migration and PATCH /api/projects/{id}; replaced redundant global env bar on /projects with per-project inline settings; added inline clickable 4 KB data clip viewer in both ProjectAssemblerModal and /projects rows; fixed /problems sidebar domain chevron failing to collapse when selected; whitelisted /projects in safeReturnPath so opening a module from /projects returns cleanly to /projects. All 4 Chrome benchmark metrics improved (137ms / 127ms / 1171ms / 1120ms) with 0 failures."
 }

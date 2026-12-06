@@ -184,6 +184,7 @@ export const COMPLETION_LABELS = { manual: "自行确认", tests: "测试通过"
 
 export function safeReturnPath(value: string | null) {
   if (value === "/architecture#changes") return value;
+  if (value === "/projects") return value;
   if (value && /^\/universe\?star=[A-Za-z0-9_-]+$/.test(value)) return value;
   if (value === "/problems" || value?.startsWith("/problems?")) return value;
   if (value && /^\/study-plans\/plan_[a-f0-9]{32}$/.test(value)) return value;
