@@ -219,6 +219,20 @@ class RepoMcpTests(unittest.TestCase):
         self.assertEqual(refreshed.status_code, 200, refreshed.text)
         token = refreshed.json()["access_token"]
 
+        # 3b. Verify every MCP tool schema uses Gemini-safe primitive types (no empty items, additionalProperties, or $defs).
+        list_resp = self.client.post(
+            "/api/repo-mcp/",
+            headers={"Authorization": f"Bearer {token}", "Accept": "application/json, text/event-stream"},
+            json={"jsonrpc": "2.0", "id": 10, "method": "tools/list", "params": {}},
+        )
+        self.assertEqual(list_resp.status_code, 200)
+        tools_list = list_resp.json()["result"]["tools"]
+        for tool in tools_list:
+            schema_text = json.dumps(tool["inputSchema"])
+            self.assertNotIn('"items": {}', schema_text, f"Empty array items in {tool['name']}")
+            self.assertNotIn('"additionalProperties": true', schema_text, f"Untyped object in {tool['name']}")
+            self.assertNotIn('"$defs"', schema_text, f"Nested $defs in {tool['name']}")
+
         # 4. Single-call project context bootstrap + plain-text line-range read.
         ctx_res = self._mcp_call(token, "get_project_context", {})
         self.assertIn("AGENTS.md", ctx_res["files"])
@@ -256,7 +270,7 @@ class RepoMcpTests(unittest.TestCase):
         batch_read = self._mcp_call(
             token,
             "read_files_batch",
-            {"files": [{"path": "README.md", "start_line": 1, "end_line": 2}, "web/demo.ts", "missing.txt"]},
+            {"paths": ["README.md:1-2", "web/demo.ts", "missing.txt"]},
         )
         self.assertEqual(batch_read["count"], 3)
         self.assertIn("1: line1", batch_read["results"][0]["content"])
@@ -276,10 +290,10 @@ class RepoMcpTests(unittest.TestCase):
                     "arguments": {
                         "branch": "gemini/should-rollback",
                         "commit_message": "Atomic fail test",
-                        "edits": [
+                        "edits_json": json.dumps([
                             {"path": "web/demo.ts", "target": "const x = 1;", "replacement": "const x = 9;"},
                             {"path": "web/demo.ts", "target": "NO_SUCH_TEXT", "replacement": "boom"},
-                        ],
+                        ]),
                     },
                 },
             },
@@ -293,11 +307,11 @@ class RepoMcpTests(unittest.TestCase):
             {
                 "branch": "gemini/atomic-batch",
                 "commit_message": "Batch optimize",
-                "edits": [
+                "edits_json": json.dumps([
                     {"path": "web/demo.ts", "target": "const x = 1;", "replacement": "const x = 7;"},
                     {"path": "web/demo.ts", "target": "const y = 2;", "replacement": "const y = 8;"},
                     {"path": "docs/changes/atomic.json", "content": "{\"ok\": true}\n"},
-                ],
+                ]),
             },
         )
         self.assertTrue(batch_edit["branch_created"])

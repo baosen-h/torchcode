@@ -714,23 +714,21 @@ def create_repo_mcp(store, accounts=None, public_origin: str | None = None, gith
         }
 
     @mcp.tool(annotations=ToolAnnotations(readOnlyHint=True, openWorldHint=False))
-    def read_files_batch(files: list[Any], ref: str = "main") -> dict[str, Any]:
-        """Read up to 8 repository files in ONE tool call. Each entry is {path, start_line?, end_line?} or a path string."""
-        if not isinstance(files, list) or not files:
-            raise ValueError("files must be a non-empty list.")
-        if len(files) > MAX_BATCH_READ_FILES:
+    def read_files_batch(paths: list[str], ref: str = "main") -> dict[str, Any]:
+        """Read up to 8 repository files in ONE call. Each item is 'path' or 'path:start-end' (e.g. 'web/src/lib/i18n.tsx:1-250')."""
+        if not isinstance(paths, list) or not paths:
+            raise ValueError("paths must be a non-empty list of file path strings.")
+        if len(paths) > MAX_BATCH_READ_FILES:
             raise ValueError(f"At most {MAX_BATCH_READ_FILES} files can be read per batch call.")
         results: list[dict[str, Any]] = []
-        for entry in files:
-            if isinstance(entry, str):
-                path, start_line, end_line = entry, 1, 250
-            elif isinstance(entry, dict):
-                path = str(entry.get("path") or "")
-                start_line = int(entry.get("start_line") or 1)
-                end_line = int(entry.get("end_line") or 250)
-            else:
-                results.append({"error": f"Unsupported file request entry: {entry!r}"})
-                continue
+        for raw_entry in paths:
+            spec = str(raw_entry or "").strip()
+            path, start_line, end_line = spec, 1, 250
+            range_match = re.match(r"^(.*):(\d+)-(\d+)$", spec)
+            if range_match:
+                path = range_match.group(1).strip()
+                start_line = int(range_match.group(2))
+                end_line = int(range_match.group(3))
             try:
                 results.append(read_file_lines(path, start_line=start_line, end_line=end_line, ref=ref))
             except Exception as exc:
@@ -781,20 +779,24 @@ def create_repo_mcp(store, accounts=None, public_origin: str | None = None, gith
     @mcp.tool(annotations=ToolAnnotations(destructiveHint=False, idempotentHint=False, openWorldHint=False))
     def apply_edits_on_branch(
         branch: str,
-        edits: list[dict[str, Any]],
+        edits_json: str,
         commit_message: str,
         from_ref: str = "main",
     ) -> dict[str, Any]:
         """Atomically apply up to 20 surgical edits or full-file writes in ONE commit on a gemini/* branch (auto-creates branch).
 
-        Each item in `edits` must include `path` and either:
+        `edits_json` must be a JSON array string where each object has `path` and either:
         - `content`: full UTF-8 file text to create or overwrite, OR
-        - `target` + `replacement` (optional `replace_all: bool`): exact surgical replacement.
-        Multiple edits to the same file are applied in order; if any target fails to match, nothing is committed.
+        - `target` + `replacement` (optional `replace_all: true`): exact surgical replacement.
+        Multiple edits to the same file apply in order; if any target fails to match, nothing is committed.
         """
         clean_branch = _validate_branch_name(branch)
+        try:
+            edits = json.loads(edits_json)
+        except json.JSONDecodeError as exc:
+            raise ValueError(f"edits_json must be valid JSON array string: {exc}") from exc
         if not isinstance(edits, list) or not edits:
-            raise ValueError("edits must be a non-empty list.")
+            raise ValueError("edits_json must decode to a non-empty JSON array.")
         if len(edits) > MAX_BATCH_EDITS:
             raise ValueError(f"At most {MAX_BATCH_EDITS} edits can be applied per batch call.")
         read_ref = clean_branch if gh.branch_exists(clean_branch) else from_ref
