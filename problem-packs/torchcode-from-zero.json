@@ -92,7 +92,8 @@
           "torchcode-build.gacha-timer-ac-speedup-and-luck-bonus",
           "torchcode-build.strict-half-percent-cap-and-nextday-ac-gate",
           "torchcode-build.skill-effect-sanitizer-and-star-scaler",
-          "torchcode-build.spire-dynamic-damage-and-endless-scaling"
+          "torchcode-build.spire-dynamic-damage-and-endless-scaling",
+          "torchcode-build.spire-card-fan-and-sts2-glow"
         ]
       },
       {
@@ -2763,6 +2764,49 @@
           "id": "spire-endless-loop-hp",
           "name": "验证无尽轮回 30 层指数血量缩放",
           "code": "assert endless_enemy_hp(100, 1) == 100\nassert endless_enemy_hp(100, 11) == 210\nassert endless_enemy_hp(100, 31) == 158\nassert endless_enemy_hp(100, 61) == 250",
+          "enabled": true
+        }
+      ]
+    },
+    {
+      "key": "torchcode-build.spire-card-fan-and-sts2-glow",
+      "title": "实现杀戮尖塔扇形手牌弧度几何与动态描边高亮判定",
+      "title_en": "Implement Slay-the-Spire Arched Card Fan Geometry and Dynamic Glow Classifier",
+      "difficulty": "Easy",
+      "categories": [
+        "Web 开发与数据工程/前端、可视化与安全"
+      ],
+      "description": "实现 TorchCode 无尽尖塔战斗舞台（`web/src/components/spire-tower.tsx`）中的两个核心 UI 视觉计算函数：`compute_fan_transforms`（计算扇形手牌中每张牌的旋转角与弧度下沉量）与 `classify_hand_card_glow`（参考《杀戮尖塔 2》动态描边规则判定手牌应显示 `\"gold\"`、`\"cyan\"` 还是 `\"none\"`）。\n\n### Signature\n```python\ndef compute_fan_transforms(n: int) -> list[tuple[float, float]]:\n    # Returns [(rot_deg, drop_px), ...] for idx in 0..n-1\n\ndef classify_hand_card_glow(\n    cost: int,\n    energy: int,\n    kind: str,\n    echo_active: bool,\n    potential_dmg: int,\n    target_effective_hp: int,\n) -> str:\n    # Returns 'none', 'gold', or 'cyan'\n```\n\n### Requirements\n1. `compute_fan_transforms(n)`：\n   - 若 `n <= 0` 返回 `[]`；\n   - `center = (n - 1) / 2.0`，单张步进角度 `step = min(5.2, 22.0 / max(3, n))`；\n   - 对每个下标 `idx in range(n)`，令 `offset = idx - center`，计算：\n     - `rot_deg = round(offset * step, 2)`\n     - `drop_px = round((offset * offset) * 5.2, 1)`\n   - 返回 `[(rot_deg, drop_px), ...]`。\n2. `classify_hand_card_glow(cost, energy, kind, echo_active, potential_dmg, target_effective_hp)`：\n   - 若 `cost > energy`（费用不足）返回 `\"none\"`；\n   - 否则若满足以下任一高光条件，返回 `\"gold\"`：\n     - `echo_active` 为真（下牌双发激活），或\n     - `cost == 0`（零费瞬发牌），或\n     - `kind == \"burst\"`（专属爆发牌），或\n     - `target_effective_hp > 0` 且 `potential_dmg >= target_effective_hp`（可斩杀当前锁定目标）；\n   - 其余可打出手牌返回 `\"cyan\"`。\n\n### Steps\n- 计算对称中心偏移与二次抛物线下沉 → 按可打出性与斩杀/联动状态映射 STS2 描边色\n\n> **提示**\n> 利用 `offset^2 * 5.2` 的二次下沉曲线即可用极少的 CSS 变量还原经典的扇形弧度手牌，而金色斩杀高亮能极大提升出牌决策爽感。",
+      "description_en": "Implement two visual layout & combat feedback helpers from TorchCode's Endless Spire combat stage (`web/src/components/spire-tower.tsx`): `compute_fan_transforms` (arched card fan rotation & parabolic drop) and `classify_hand_card_glow` (Slay-the-Spire-2-inspired dynamic hand outline glow).\n\n### Signature\n```python\ndef compute_fan_transforms(n: int) -> list[tuple[float, float]]:\n    # Returns [(rot_deg, drop_px), ...] for idx in 0..n-1\n\ndef classify_hand_card_glow(\n    cost: int,\n    energy: int,\n    kind: str,\n    echo_active: bool,\n    potential_dmg: int,\n    target_effective_hp: int,\n) -> str:\n    # Returns 'none', 'gold', or 'cyan'\n```\n\n### Requirements\n1. `compute_fan_transforms(n)`:\n   - Return `[]` if `n <= 0`.\n   - Let `center = (n - 1) / 2.0` and `step = min(5.2, 22.0 / max(3, n))`.\n   - For each `idx in range(n)`, set `offset = idx - center` and append `(round(offset * step, 2), round((offset * offset) * 5.2, 1))`.\n2. `classify_hand_card_glow(cost, energy, kind, echo_active, potential_dmg, target_effective_hp)`:\n   - Return `\"none\"` if `cost > energy`.\n   - Return `\"gold\"` if playable and (`echo_active` or `cost == 0` or `kind == \"burst\"` or (`target_effective_hp > 0` and `potential_dmg >= target_effective_hp`)).\n   - Otherwise return `\"cyan\"`.\n\n### Steps\n- Compute symmetric fan angles and parabolic vertical drop -> classify STS2 cyan/gold outline glow\n\n> **Hint**\n> A quadratic drop (`offset^2 * 5.2`) gives an organic arched fan with just two CSS custom properties, while golden lethal/combo outlines make optimal plays pop immediately.",
+      "examples": [
+        {
+          "input": "compute_fan_transforms(3)",
+          "output": "[(-5.2, 5.2), (0.0, 0.0), (5.2, 5.2)]",
+          "explanation": "3 张牌对称展开，中心牌零倾斜零下沉，左右各倾斜 ±5.2° 并下沉 5.2px。",
+          "explanation_en": "3 cards fan symmetrically around the center card (0 deg, 0 px drop) with ±5.2 deg and 5.2 px drop on the sides."
+        },
+        {
+          "input": "classify_hand_card_glow(1, 3, 'attack', False, 14, 12), classify_hand_card_glow(2, 1, 'burst', True, 20, 10)",
+          "output": "('gold', 'none')",
+          "explanation": "第 1 张牌 14 >= 12 可斩杀目标亮金光；第 2 张牌费用不足返回 none。",
+          "explanation_en": "First card is lethal (14 >= 12) so it glows gold; second card exceeds current energy so it returns none."
+        }
+      ],
+      "images": [],
+      "initial_code": "# ✏️ YOUR IMPLEMENTATION HERE\n\ndef compute_fan_transforms(n: int) -> list[tuple[float, float]]:\n    pass\n\ndef classify_hand_card_glow(\n    cost: int,\n    energy: int,\n    kind: str,\n    echo_active: bool,\n    potential_dmg: int,\n    target_effective_hp: int,\n) -> str:\n    pass\n",
+      "solution": "```python\ndef compute_fan_transforms(n: int) -> list[tuple[float, float]]:\n    if n <= 0:\n        return []\n    center = (n - 1) / 2.0\n    step = min(5.2, 22.0 / max(3, n))\n    out = []\n    for idx in range(n):\n        offset = idx - center\n        out.append((round(offset * step, 2), round((offset * offset) * 5.2, 1)))\n    return out\n\ndef classify_hand_card_glow(\n    cost: int,\n    energy: int,\n    kind: str,\n    echo_active: bool,\n    potential_dmg: int,\n    target_effective_hp: int,\n) -> str:\n    if cost > energy:\n        return \"none\"\n    if echo_active or cost == 0 or kind == \"burst\" or (target_effective_hp > 0 and potential_dmg >= target_effective_hp):\n        return \"gold\"\n    return \"cyan\"\n```",
+      "solution_en": "```python\ndef compute_fan_transforms(n: int) -> list[tuple[float, float]]:\n    if n <= 0:\n        return []\n    center = (n - 1) / 2.0\n    step = min(5.2, 22.0 / max(3, n))\n    out = []\n    for idx in range(n):\n        offset = idx - center\n        out.append((round(offset * step, 2), round((offset * offset) * 5.2, 1)))\n    return out\n\ndef classify_hand_card_glow(\n    cost: int,\n    energy: int,\n    kind: str,\n    echo_active: bool,\n    potential_dmg: int,\n    target_effective_hp: int,\n) -> str:\n    if cost > energy:\n        return \"none\"\n    if echo_active or cost == 0 or kind == \"burst\" or (target_effective_hp > 0 and potential_dmg >= target_effective_hp):\n        return \"gold\"\n    return \"cyan\"\n```",
+      "test_cases": [
+        {
+          "id": "spire-fan-geometry",
+          "name": "验证扇形手牌旋转角与抛物线下沉",
+          "code": "assert compute_fan_transforms(0) == []\nassert compute_fan_transforms(1) == [(0.0, 0.0)]\nassert compute_fan_transforms(3) == [(-5.2, 5.2), (0.0, 0.0), (5.2, 5.2)]\nfive = compute_fan_transforms(5)\nassert len(five) == 5 and five[2] == (0.0, 0.0) and five[0] == (-8.8, 20.8) and five[4] == (8.8, 20.8)",
+          "enabled": true
+        },
+        {
+          "id": "spire-sts2-glow-classifier",
+          "name": "验证 STS2 动态描边金/青/无状态判定",
+          "code": "assert classify_hand_card_glow(1, 3, 'attack', False, 14, 12) == 'gold'\nassert classify_hand_card_glow(1, 3, 'attack', False, 8, 20) == 'cyan'\nassert classify_hand_card_glow(0, 0, 'utility', False, 0, 30) == 'gold'\nassert classify_hand_card_glow(1, 3, 'utility', True, 0, 30) == 'gold'\nassert classify_hand_card_glow(2, 1, 'burst', True, 20, 10) == 'none'",
           "enabled": true
         }
       ]
