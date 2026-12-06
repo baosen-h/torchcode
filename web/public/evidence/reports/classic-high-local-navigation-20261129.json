@@ -1,0 +1,24 @@
+{
+  "scope": "Isolated database seeded with public revised edition only; no real account data modified.",
+  "results": [
+    {
+      "viewport": "1360x900",
+      "first_import": "passed",
+      "existing_import": "passed",
+      "flush_before_return": "passed",
+      "plan_return": "passed",
+      "unsafe_return": "passed",
+      "horizontal_overflow": false
+    },
+    {
+      "viewport": "390x844",
+      "first_import": "passed",
+      "existing_import": "passed",
+      "flush_before_return": "passed",
+      "plan_return": "passed",
+      "unsafe_return": "passed",
+      "horizontal_overflow": false
+    }
+  ],
+  "model_calls": 0
+}

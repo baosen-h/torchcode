@@ -1,0 +1,16 @@
+{
+  "scope": "One final independent high review after human clarifications and added identity/invalid-space cases. No regeneration.",
+  "calls": 1,
+  "tokens": 34868,
+  "tests": 6,
+  "stages": [
+    {
+      "stage": "review",
+      "reasoning_effort": "high",
+      "total_tokens": 34868,
+      "reasoning_tokens": 30681,
+      "validation": "accepted",
+      "error_type": ""
+    }
+  ]
+}

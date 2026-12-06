@@ -3,6 +3,7 @@
 from contextlib import contextmanager
 from copy import deepcopy
 from importlib.metadata import distributions
+from importlib.util import find_spec
 import json
 import os
 from pathlib import Path
@@ -54,6 +55,26 @@ def find_conda():
         if candidate and Path(candidate).is_file() and Path(candidate).suffix.lower() not in {".bat", ".cmd"}:
             return str(Path(candidate).resolve())
     return None
+
+
+def environment_capabilities(environment):
+    if environment.get("is_backend"):
+        return {
+            **environment,
+            "has_torch": find_spec("torch") is not None,
+            "has_numpy": find_spec("numpy") is not None,
+        }
+    prefix = environment.get("prefix")
+    if not prefix or not environment.get("has_python"):
+        return {**environment, "has_torch": False, "has_numpy": False}
+    root = Path(prefix)
+    site_dirs = [root / "Lib" / "site-packages"]
+    lib_dir = root / "lib"
+    if lib_dir.is_dir():
+        site_dirs.extend(path / "site-packages" for path in lib_dir.glob("python*") if path.is_dir())
+    has_torch = any((site / "torch").exists() for site in site_dirs)
+    has_numpy = any((site / "numpy").exists() for site in site_dirs)
+    return {**environment, "has_torch": has_torch, "has_numpy": has_numpy}
 
 
 def is_plain_path(path):
@@ -250,7 +271,7 @@ class EnvironmentManager:
             environments = []
             self.discovery_error = ""
             if not self.conda:
-                self.discovery_error = "未找到 Conda，可继续使用默认 Python。请从 Anaconda Prompt 启动，或设置 TORCHCODE_CONDA_EXE。"
+                self.discovery_error = "未找到 Conda，仍可创建独立 Python 虚拟环境。环境位于运行后端的服务器。"
                 self.catalog = environments
                 self.catalog_at = time.monotonic()
                 return deepcopy(environments)
@@ -294,15 +315,15 @@ class EnvironmentManager:
         with self.lock:
             identifier = self.selected_id
         try:
-            return {"selected": self.resolve(identifier), "error": ""}
+            return {"selected": environment_capabilities(self.resolve(identifier)), "error": ""}
         except ValueError as error:
-            return {"selected": {"id": identifier, "name": "所选环境不可用", "has_python": False}, "error": str(error)}
+            return {"selected": {"id": identifier, "name": "所选环境不可用", "has_python": False, "has_torch": False, "has_numpy": False}, "error": str(error)}
 
     def snapshot(self, refresh=False):
         with self.lock:
             job = deepcopy(self.job)
             active_runs = self.active_runs
-        environments = self.discover(refresh)
+        environments = [environment_capabilities(env) for env in self.discover(refresh)]
         if job:
             try:
                 with Path(job.pop("log_path")).open("rb") as log:
@@ -312,6 +333,9 @@ class EnvironmentManager:
             except OSError:
                 job["log"] = "正在准备…"
         return {"environments": environments, **self.current(), "conda_available": bool(self.conda),
+                "creation_kinds": ["venv", *(["conda"] if self.conda else [])],
+                "venv_python_version": f"{sys.version_info.major}.{sys.version_info.minor}",
+                "host_os": "windows" if os.name == "nt" else "linux",
                 "discovery_error": self.discovery_error, "job": job, "active_runs": active_runs}
 
     def ensure_idle(self):
@@ -384,7 +408,7 @@ class EnvironmentManager:
             with self.lock:
                 self.active_runs -= 1
 
-    def start_job(self, title, commands, *, creation_prefix=None, removal_target=None, kind="install", preflight=None):
+    def start_job(self, title, commands, *, creation_prefix=None, removal_target=None, kind="install", preflight=None, register_prefix=None):
         with self.lock:
             self.ensure_idle()
             if removal_target is not None:
@@ -401,11 +425,11 @@ class EnvironmentManager:
             self.job = {"id": job_id, "title": title, "status": "running", "log_path": str(directory / f"{job_id}.log"),
                         "kind": kind,
                         "message": "正在执行，请等待…", "started_at": time.time(), "finished_at": None}
-            threading.Thread(target=self.run_job, args=(job_id, commands, creation_prefix, removal_target, kind, preflight),
+            threading.Thread(target=self.run_job, args=(job_id, commands, creation_prefix, removal_target, kind, preflight, register_prefix),
                              daemon=True).start()
             return job_id
 
-    def run_job(self, job_id, commands, creation_prefix, removal_target, kind, preflight):
+    def run_job(self, job_id, commands, creation_prefix, removal_target, kind, preflight, register_prefix=None):
         is_removal = removal_target is not None
         message = {"delete": "环境已删除。", "uninstall": "包已卸载。",
                    "install": "安装完成。刷新环境列表后即可使用。"}[kind]
@@ -414,6 +438,10 @@ class EnvironmentManager:
             with Path(self.job["log_path"]).open("wb") as log:
                 if preflight:
                     preflight()
+                if creation_prefix is not None:
+                    if new_environment_prefix(str(creation_prefix)) != creation_prefix:
+                        raise RuntimeError("环境路径已变化，请刷新环境列表后重新确认")
+                    creation_prefix.mkdir()
                 for command in commands:
                     with self.lock:
                         if self.is_closing:
@@ -426,11 +454,6 @@ class EnvironmentManager:
                             removal_prefix, identity = removal_target
                             if not is_removable_prefix(removal_prefix, (), ()) or directory_identity(removal_prefix) != identity:
                                 raise RuntimeError("无法验证目标仍是原来的 Conda 环境，请刷新后重试")
-                        if creation_prefix is not None:
-                            # Reserve the unused directory before Conda's --yes can confirm an overwrite.
-                            if new_environment_prefix(str(creation_prefix)) != creation_prefix:
-                                raise RuntimeError("环境路径已变化，请刷新环境列表后重新确认")
-                            creation_prefix.mkdir()
                         log.write(("> " + subprocess.list2cmdline(command) + "\n\n").encode("utf-8"))
                         log.flush()
                         self.job_process = subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=log, stderr=log,
@@ -458,21 +481,36 @@ class EnvironmentManager:
             status, message = "failed", str(error)
         finally:
             with self.lock:
+                if register_prefix is not None and project_metadata(register_prefix) and project_python_path(register_prefix).is_file():
+                    try:
+                        metadata = project_metadata(register_prefix)
+                        self.save_settings(self.selected_id, {**self.registered, register_prefix: metadata["kind"]})
+                        self.job["environment_id"] = project_environment_id(register_prefix)
+                    except (OSError, ValueError) as error:
+                        status, message = "failed", f"环境已创建，但保存环境列表失败：{error}。可用添加已有环境重新添加：{register_prefix}"
                 self.job_process = None
                 if self.job and self.job["id"] == job_id:
                     self.job.update(status=status, message=message, finished_at=time.time())
                 with self.catalog_lock:
                     self.catalog_at = 0
 
-    def create(self, name, version, prefix=None):
+    def create(self, name, version, prefix=None, kind="conda", packages=None):
+        if kind == "auto":
+            kind = "conda" if self.conda else "venv"
+        version = version or (f"{sys.version_info.major}.{sys.version_info.minor}" if kind == "venv" else "3.11")
+        dependencies = validate_packages(packages) if packages else []
+        if kind == "venv":
+            return self.create_virtual(name, version, prefix, dependencies)
+        if kind != "conda":
+            raise ValueError("请选择独立 Python 或 Conda 环境")
         if not self.conda:
             raise ValueError("未找到 Conda，不能创建环境")
         if version not in PYTHON_VERSIONS:
             raise ValueError("请选择有效的环境名及 Python 版本")
         if prefix is not None and name is None:
             path = new_environment_prefix(prefix)
-            command = [self.conda, "create", "--prefix", str(path), f"python={version}", "pip", "--yes"]
-            return self.start_job(f"创建环境 {path.name}", [command], creation_prefix=path)
+            commands = self.conda_creation_commands(["--prefix", str(path)], str(python_path(path)), version, dependencies)
+            return self.start_job(f"创建环境 {path.name}", commands, creation_prefix=path)
         if prefix is not None or name is None:
             raise ValueError("请填写环境名称或自定义路径，两者只选一项")
         if not re.fullmatch(r"[A-Za-z][A-Za-z0-9_-]{0,39}", name):
@@ -481,7 +519,38 @@ class EnvironmentManager:
             raise ValueError("请选择有效的环境名及 Python 版本")
         if any(item["name"].lower() == name.lower() for item in self.discover(refresh=True)):
             raise ValueError("同名环境已存在，请使用其他名称，或为已有环境安装 Python")
-        return self.start_job(f"创建环境 {name}", [[self.conda, "create", "--name", name, f"python={version}", "pip", "--yes"]])
+        commands = self.conda_creation_commands(["--name", name], "python", version, dependencies)
+        return self.start_job(f"创建环境 {name}", commands)
+
+    def conda_creation_commands(self, target, python, version, dependencies):
+        commands = [[self.conda, "create", *target, f"python={version}", "pip", "--yes"]]
+        if dependencies:
+            commands.append([self.conda, "run", "--no-capture-output", *target, python, "-m", "pip", "install", *dependencies])
+        return commands
+
+    def create_virtual(self, name, version, prefix, packages):
+        current_version = f"{sys.version_info.major}.{sys.version_info.minor}"
+        if version != current_version:
+            raise ValueError(f"独立 Python 环境使用服务器已安装的 Python {current_version}；其他版本请使用 Conda")
+        if prefix is not None and name is not None:
+            raise ValueError("请填写环境名称或自定义路径，两者只选一项")
+        if prefix is None:
+            if not name or not re.fullmatch(r"[A-Za-z][A-Za-z0-9_-]{0,39}", name) or name.lower() in {"base", "root"}:
+                raise ValueError("环境名需以英文字母开头，仅支持字母、数字、下划线和短横线，最长 40 字符")
+            if any(item["name"].lower() == name.lower() for item in self.discover(refresh=True)):
+                raise ValueError("同名环境已存在，请使用其他名称")
+            directory = self.path.parent / "environments"
+            directory.mkdir(parents=True, exist_ok=True)
+            prefix = str(directory.resolve() / name)
+        path = new_environment_prefix(prefix)
+        python = str(project_python_path(path))
+        uv = shutil.which("uv")
+        commands = [[sys.executable, "-I", "-m", "venv", str(path)]]
+        if uv:
+            commands = [[uv, "--no-config", "venv", "--seed", "--python", sys.executable, str(path)]]
+        if packages:
+            commands.append([python, "-I", "-m", "pip", "install", "--disable-pip-version-check", "--no-input", *packages])
+        return self.start_job(f"创建环境 {path.name}", commands, creation_prefix=path, register_prefix=path)
 
     def remove(self, identifier, expected_prefix):
         with self.lock:

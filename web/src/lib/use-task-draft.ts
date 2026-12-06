@@ -64,7 +64,6 @@ export function useTaskDraft(task: TaskDetails) {
     setSaveState("pending");
     try {
       localStorage.setItem(taskCacheKey("draft", task.id), JSON.stringify(next));
-      localStorage.setItem(taskCacheKey("code", task.id), next.code);
       setStorageWarning("");
     } catch { setStorageWarning(t("浏览器本地备份不可用，请确认数据库保存成功后再离开。")); }
   }

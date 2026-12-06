@@ -30,3 +30,24 @@ export async function requireAccount() {
   if (process.env.TORCHCODE_AUTH_ORIGIN && !account) redirect("/login");
   return account;
 }
+
+export async function serverApi<T>(path: string): Promise<T | null> {
+  try {
+    await connection();
+    const backend = process.env.TORCHCODE_API_URL || "http://127.0.0.1:8000";
+    const incomingHeaders = await headers();
+    const cookieHeader = incomingHeaders.get("cookie");
+    const hostHeader = incomingHeaders.get("host");
+    const requestHeaders: Record<string, string> = {};
+    if (cookieHeader) requestHeaders.Cookie = cookieHeader;
+    if (hostHeader) requestHeaders["X-Forwarded-Host"] = hostHeader;
+    const response = await fetch(`${backend}/api${path}`, {
+      cache: "no-store",
+      headers: requestHeaders,
+    });
+    if (!response.ok) return null;
+    return (await response.json()) as T;
+  } catch {
+    return null;
+  }
+}

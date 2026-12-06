@@ -6,24 +6,25 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import Editor, { loader } from "@monaco-editor/react";
 import { Allotment } from "allotment";
-import { ArrowLeft, BookOpen, Check, ChevronDown, Code2, ExternalLink, FolderTree, Pencil, Play, RotateCcw, Trash2 } from "lucide-react";
+import { ArrowLeft, BookOpen, Check, ChevronDown, Code2, ExternalLink, FolderTree, Orbit, Pencil, Play, RotateCcw, Trash2 } from "lucide-react";
 import "allotment/dist/style.css";
-import "katex/dist/katex.min.css";
 import { api, COMPLETION_LABELS, deleteCustomProblem, errorMessage, problemTitle, safeReturnPath, STATUS_LABELS, TaskDetails, TaskStatus, TestCase } from "@/lib/api";
+import { studyPlanPath, studyProblemPath } from "@/lib/study-plans";
 import { useTaskDraft } from "@/lib/use-task-draft";
 import { useTestCases } from "@/lib/use-test-cases";
-import { useLibrary } from "./library-provider";
+import { useLibraryActions, useLibraryIdentity, useLibraryStructure } from "./library-provider";
+import { categoryTagClass, sortCategoriesByLayer } from "@/lib/categories";
 import { CategoryPicker, DifficultyBadge, ErrorNotice, Modal } from "./ui";
 import { DialogLoading, LoadingState } from "./loading-state";
-import { SubmissionResponse, TestResults } from "./test-results";
-import { TestCasesEditor } from "./test-cases-editor";
-import { EnvironmentPicker } from "./environment-picker";
-import { MarkdownEditor } from "./markdown-editor";
+import type { SubmissionResponse } from "./test-results";
 import { MarkdownContent as Markdown } from "./markdown-content";
 
-loader.config({ paths: { vs: "/editor-assets/vs" } });
+const Editor = dynamic(() => import("./workspace-code-editor"), { ssr: false, loading: LoadingState });
+const EnvironmentPicker = dynamic(() => import("./environment-picker").then((module) => module.EnvironmentPicker), { ssr: false });
+const TestResults = dynamic(() => import("./test-results").then((module) => module.TestResults), { loading: LoadingState });
+const MarkdownEditor = dynamic(() => import("./markdown-editor").then((module) => module.MarkdownEditor), { loading: LoadingState });
+const TestCasesEditor = dynamic(() => import("./test-cases-editor").then((module) => module.TestCasesEditor), { loading: LoadingState });
 const TaskForm = dynamic(() => import("./task-form").then((module) => module.TaskForm), { loading: DialogLoading });
 const COMPACT_WORKSPACE_QUERY = "(max-width: 760px)";
 
@@ -46,18 +47,30 @@ function mightNeedLegacyMigration(taskId: string) {
   }
 }
 
-export function TaskWorkspace({ taskId }: { taskId: string }) {
+export function TaskWorkspace({ taskId, initialTask = null }: { taskId: string; initialTask?: TaskDetails | null }) {
   const { t } = useLanguage();
-  const { account, isLoading, markTaskOpened } = useLibrary();
+  const { account } = useLibraryIdentity();
+  const { isLoading } = useLibraryStructure();
+  const { markTaskOpened } = useLibraryActions();
   const accountId = account?.id;
   const canMigrate = account?.role !== "member" && account?.role !== "guest";
   const [hasLegacyProgress] = useState(() => canMigrate && typeof window !== "undefined" && mightNeedLegacyMigration(taskId));
-  const [task, setTask] = useState<TaskDetails | null>(null);
+  const [task, setTask] = useState<TaskDetails | null>(() => (initialTask?.id === taskId ? initialTask : null));
   const [error, setError] = useState("");
   const [retry, setRetry] = useState(0);
   const isWaitingForLegacyMigration = hasLegacyProgress && isLoading;
   useEffect(() => {
     if (isWaitingForLegacyMigration) return;
+    if (retry === 0 && initialTask?.id === taskId) {
+      if (initialTask.progress.last_opened_at) markTaskOpened(initialTask.id, initialTask.progress.last_opened_at);
+      if (account?.role === "guest") return;
+      const timer = window.setTimeout(() => {
+        void api<{ last_opened_at?: string | null }>(`/tasks/${encodeURIComponent(taskId)}/opened`, { method: "POST" })
+          .then((result) => { if (result.last_opened_at) markTaskOpened(taskId, result.last_opened_at); })
+          .catch(() => undefined);
+      }, 250);
+      return () => window.clearTimeout(timer);
+    }
     const controller = new AbortController();
     api<TaskDetails>(`/tasks/${encodeURIComponent(taskId)}`, { signal: controller.signal })
       .then((task) => {
@@ -68,19 +81,30 @@ export function TaskWorkspace({ taskId }: { taskId: string }) {
       })
       .catch((error) => { if (!controller.signal.aborted) setError(errorMessage(error)); });
     return () => controller.abort();
-  }, [accountId, taskId, retry, markTaskOpened, isWaitingForLegacyMigration]);
+  }, [account?.role, accountId, taskId, initialTask, retry, markTaskOpened, isWaitingForLegacyMigration]);
 
-  if (!task) return <div className="workspace-loading"><Link className="text-button" href="/problems"><ArrowLeft size={15} />{t("返回题库")}</Link><ErrorNotice message={error} onRetry={() => setRetry((value) => value + 1)} />{!error && <LoadingState />}</div>;
-  return <LoadedWorkspace task={task} onTaskChange={setTask} />;
+  if (!task || task.id !== taskId) return <div className="workspace-loading"><Link className="text-button" href="/problems"><ArrowLeft size={15} />{t("返回题库")}</Link><ErrorNotice message={error} onRetry={() => setRetry((value) => value + 1)} />{!error && <LoadingState />}</div>;
+  return <LoadedWorkspace key={`${accountId ?? "local"}:${task.id}`} task={task} onTaskChange={setTask} />;
 }
 
 function LoadedWorkspace({ task, onTaskChange }: { task: TaskDetails; onTaskChange: (task: TaskDetails) => void }) {
   const { t, locale, categoryLabel } = useLanguage();
   const localizedTitle = problemTitle(task, locale);
-  const { account, categories, refresh } = useLibrary();
+  const description = (locale === "en" && task.description_en) || task.description;
+  const solution = (locale === "en" && task.solution_en) || task.solution;
+  const { account } = useLibraryIdentity();
+  const { categories, study_plans: plans } = useLibraryStructure();
+  const { refresh, updateTaskProgress } = useLibraryActions();
   const router = useRouter();
   const searchParams = useSearchParams();
   const returnPath = safeReturnPath(searchParams.get("returnTo"));
+  const universePath = "/universe?star=" + encodeURIComponent(task.id);
+  const isReturningToUniverse = returnPath.startsWith("/universe?");
+  const isReturningToArticle = returnPath.startsWith('/daily/');
+  const currentPlan = plans?.find((plan) => studyPlanPath(plan.id) === returnPath);
+  const currentPosition = currentPlan?.items.findIndex((item) => item.task_id === task.id) ?? -1;
+  const nextProblem = currentPosition >= 0 ? currentPlan?.items[currentPosition + 1] : undefined;
+  const previousProblem = currentPosition > 0 ? currentPlan?.items[currentPosition - 1] : undefined;
   const { draft, updateDraft, flush, saveState, saveError, storageWarning } = useTaskDraft(task);
   const [activeTab, setActiveTab] = useState<"problem" | "solution" | "notes" | "tests" | "results">("problem");
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -106,12 +130,17 @@ function LoadedWorkspace({ task, onTaskChange }: { task: TaskDetails; onTaskChan
   const hasSolved = task.progress.status === "solved";
   const saveLabels = { saved: t("已保存到数据库"), pending: t("待保存…"), saving: t("正在保存…"), error: t("保存失败 · 点击重试") };
 
-  async function returnToLibrary() {
+  async function navigateAfterSave(path: string) {
     setIsBusy(true);
     setError("");
     try {
       await flush();
-      router.push(returnPath, { scroll: false });
+      if (path.startsWith("/daily/")) {
+        // Cached client navigation can duplicate an article's fragment on repeated returns.
+        window.location.assign(path);
+        return;
+      }
+      router.push(path, { scroll: false });
       if (draft.draft_updated_at !== task.progress.draft_updated_at) void refresh().catch(() => undefined);
     }
     catch (error) { setError(errorMessage(error)); setIsBusy(false); }
@@ -123,7 +152,7 @@ function LoadedWorkspace({ task, onTaskChange }: { task: TaskDetails; onTaskChan
     try {
       const progress = await api<TaskDetails["progress"]>(`/tasks/${task.id}/progress`, { method: "PATCH", body: JSON.stringify({ status }) });
       onTaskChange({ ...task, progress });
-      void refresh().catch(() => undefined);
+      updateTaskProgress(task.id, progress);
     } catch (error) { setError(errorMessage(error)); }
     finally { setIsBusy(false); }
   }
@@ -145,8 +174,10 @@ function LoadedWorkspace({ task, onTaskChange }: { task: TaskDetails; onTaskChan
         method: "POST", body: JSON.stringify({ code: draft.code, ...(isCustom ? { tests_revision: submissionTask.tests_revision } : {}) }),
       });
       setResults(result);
-      if (result.progress) onTaskChange({ ...submissionTask, progress: { ...submissionTask.progress, ...result.progress } });
-      void refresh().catch(() => undefined);
+      if (result.progress) {
+        onTaskChange({ ...submissionTask, progress: { ...submissionTask.progress, ...result.progress } });
+        updateTaskProgress(task.id, result.progress);
+      }
     } catch (error) { setError(errorMessage(error)); }
     finally { setIsSubmitting(false); }
   }
@@ -179,12 +210,33 @@ function LoadedWorkspace({ task, onTaskChange }: { task: TaskDetails; onTaskChan
     } catch (error) { setError(errorMessage(error)); setIsBusy(false); }
   }
 
+  useEffect(() => {
+    if (!canRunCode) return;
+    function onKeyDown(event: KeyboardEvent) {
+      if ((event.ctrlKey || event.metaKey) && event.key === "Enter") {
+        event.preventDefault();
+        if (!isSubmitting && !isBusy && !testSuite.isSaving) void runTests();
+      }
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  });
+
   return <main className="workspace">
-    <div className="workspace-toolbar"><div className="workspace-breadcrumb"><button className="text-button" disabled={isBusy || isSubmitting} onClick={() => void returnToLibrary()}><ArrowLeft size={16} />{t("返回题库")}</button><span className="toolbar-divider" /><span className="truncate">{localizedTitle}</span></div>
+    <div className="workspace-toolbar"><div className="workspace-breadcrumb"><button className="text-button" disabled={isBusy || isSubmitting} onClick={() => void navigateAfterSave(returnPath)}><ArrowLeft size={16} />{isReturningToArticle ? (locale === 'zh-CN' ? '返回文章' : 'Back to article') : isReturningToUniverse ? (locale === "zh-CN" ? "返回宇宙" : "Back to universe") : t(currentPlan ? "返回题集" : returnPath === "/architecture#changes" ? "返回架构变更" : "返回题库")}</button><span className="toolbar-divider" /><span className="truncate">{localizedTitle}</span></div>
       <div className="toolbar-actions">{!isGuest && <button className="button button-small" disabled={isBusy || isSubmitting} onClick={() => { setError(""); setConfirmation("reset"); }}><RotateCcw size={15} />{t("重置代码")}</button>}
         {(isCustom || account?.role === "member") && <button className={`button ${hasSolved ? "button-solved" : ""}`} disabled={isBusy || isSubmitting || testSuite.isSaving} onClick={() => void updateStatus(hasSolved ? "todo" : "solved")}><Check size={16} />{hasSolved ? t("已解决 · 撤销") : t("标记已解决")}</button>}
         {canRunCode && <button className="button button-run" disabled={isSubmitting || isBusy || testSuite.isSaving} onClick={() => void runTests()}><Play size={16} />{isSubmitting ? t("运行中…") : isCustom && !enabledTestCount ? t("运行代码") : t("运行测试")}</button>}</div>
     </div>
+    {currentPlan && currentPosition >= 0 && <nav className="workspace-toolbar" aria-label={t("题集导航")}>
+      <span className="muted">{t("第 {0} / {1} 题", currentPosition + 1, currentPlan.items.length)}</span>
+      <div className="toolbar-actions">
+        <button type="button" className="button button-small" disabled={isBusy || isSubmitting || !previousProblem}
+          onClick={() => previousProblem && void navigateAfterSave(studyProblemPath(previousProblem.task_id, returnPath))}>{t("上一题")}</button>
+        <button type="button" className="button button-small" disabled={isBusy || isSubmitting || !nextProblem}
+          onClick={() => nextProblem && void navigateAfterSave(studyProblemPath(nextProblem.task_id, returnPath))}>{t("下一题")}</button>
+      </div>
+    </nav>}
     <ErrorNotice message={error || saveError || storageWarning} onRetry={saveError ? () => void flush().catch(() => undefined) : undefined} />
     {isCompact && <nav className="workspace-switch" aria-label={t("做题面板")}>
       <button type="button" className="button" aria-pressed={compactPanel === "details"} onClick={() => setCompactPanel("details")}><BookOpen size={16} />{t("题目与结果")}</button>
@@ -198,17 +250,27 @@ function LoadedWorkspace({ task, onTaskChange }: { task: TaskDetails; onTaskChan
             <div className="task-title-row"><h1><span className="task-number">#{Number.isInteger(task.problem_number) ? String(task.problem_number).padStart(2, "0") : "—"}</span>{localizedTitle}</h1><div>{isCustom && <button className="icon-button" aria-label={t("编辑问题")} title={t("编辑问题")} disabled={isBusy || isSubmitting} onClick={() => setIsEditing(true)}><Pencil size={17} /></button>}{isCustom && <button className="text-button danger task-delete-button" type="button" disabled={isBusy || isSubmitting} onClick={() => { setError(""); setConfirmation("delete"); }}><Trash2 size={15} aria-hidden="true" />{t("删除问题")}</button>}</div></div>
             <div className="task-metadata"><DifficultyBadge difficulty={task.difficulty} /><span className={`source-label ${isCustom ? "custom" : ""}`}>{isCustom ? t("自建问题") : t("内置练习")}</span>{hasSolved && <span className="solved-label"><Check size={16} />{t("已解决 ·")} {task.progress.completion_source ? t(COMPLETION_LABELS[task.progress.completion_source]) : t("自行确认")}</span>}
               {isCustom && !hasSolved && <select className="status-select" aria-label={t("问题状态")} value={task.progress.status} disabled={isBusy} onChange={(event) => void updateStatus(event.target.value as TaskStatus)}><option value="todo">{t("未开始")}</option><option value="attempted">{t("进行中")}</option></select>}</div>
-            <div className="task-categories">{categories.filter((category) => task.category_ids.includes(category.id)).map((category) => <span className="tag" key={category.id}>{categoryLabel(category)}</span>)}{!isGuest && <button className="text-button" onClick={() => { setSelectedCategories(task.category_ids); setError(""); setIsEditingCategories(true); }}><FolderTree size={14} />{t("调整分类")}</button>}</div>
+            <div className="task-categories">{sortCategoriesByLayer(categories.filter((category) => task.category_ids.includes(category.id))).map((category) => <span className={categoryTagClass(category)} key={category.id}>{categoryLabel(category)}</span>)}{!isGuest && <button className="text-button" onClick={() => { setSelectedCategories(task.category_ids); setError(""); setIsEditingCategories(true); }}><FolderTree size={14} />{t("调整分类")}</button>}</div>
             {task.source_url && <a className="source-link" href={task.source_url} target="_blank" rel="noopener noreferrer"><ExternalLink size={14} />{t("查看问题来源")}</a>}
-            {task.description ? <Markdown preserveHeading={isCustom}>{task.description}</Markdown> : <p className="muted">{t("还没有问题描述，点击编辑补充背景和细节。")}</p>}
+            <div className="task-categories"><button className="text-button" type="button" disabled={isBusy || isSubmitting}
+              onClick={() => void navigateAfterSave(universePath)}><Orbit size={16} />{locale === "zh-CN" ? "在宇宙中找相近题" : "Find related problems in the universe"}</button></div>
+            {description ? <Markdown preserveHeading={isCustom}>{description}</Markdown> : <p className="muted">{t("还没有问题描述，点击编辑补充背景和细节。")}</p>}
             {task.hint && <details className="task-hint"><summary><ChevronDown size={16} />{t("提示")}</summary><Markdown>{task.hint}</Markdown></details>}
             {isCustom && <div className="personal-task-note">{enabledTestCount ? t("已启用 {0} 个自定义用例。点击“运行测试”检查代码，全部通过后自动标记完成。", enabledTestCount) : <>{t("可以直接运行右侧代码查看输出，或在")}<button className="text-button" onClick={() => setActiveTab("tests")}>{t("测试用例")}</button>{t("中添加断言来验证结果。")}</>}{t("你也可以手动标记“已解决”。")}</div>}
             {task.progress.solved_at && <p className="solved-date">{t("解决于 {0}", new Date(task.progress.solved_at).toLocaleString(locale))}</p>}
             {task.progress.last_opened_at && <p className="solved-date">{t("最近打开：{0}", new Date(task.progress.last_opened_at).toLocaleString(locale))}</p>}
           </>}
-          {activeTab === "solution" && task.solution && <Markdown preserveHeading>{task.solution}</Markdown>}
+          {activeTab === "solution" && solution && <Markdown preserveHeading>{solution}</Markdown>}
           {!isGuest && activeTab === "notes" && <><div className="notes-heading"><div><h2>{t("我的解法")}</h2><p className="muted">{t("记录思路、关键代码与踩过的坑，支持 Markdown。")}</p></div><button className="button button-small" onClick={() => setNotesPreview(!notesPreview)}>{notesPreview ? t("继续编辑") : t("预览")}</button></div>{notesPreview ? draft.notes ? <Markdown>{draft.notes}</Markdown> : <div className="empty-state">{t("还没有解法记录。")}</div> : <MarkdownEditor className="notes-editor" rows={12} ariaLabel={t("我的解法")} value={draft.notes} onChange={(notes) => updateDraft({ notes })} placeholder={t("## 解决思路\n\n这次问题的原因是什么？\n\n## 关键实现\n\n## 下次遇到时要注意")} disabled={isBusy} />}</>}
-          {activeTab === "results" && <TestResults results={results} isSubmitting={isSubmitting} />}
+          {activeTab === "results" && <><TestResults results={results} isSubmitting={isSubmitting} />
+            {results?.success && results.mode !== "run" && results.total > 0 && <aside className="learning-reflection">
+              <strong>{t("这一步完成了")}</strong><p>{t("试着用自己的话写下：关键思路是什么，哪个边界最容易出错？")}</p>
+              <div className="toolbar-actions"><button type="button" className="button button-small" onClick={() => setActiveTab("notes")}>{t("记录两句思路")}</button>
+                {nextProblem && <button type="button" className="button button-small" disabled={isBusy || isSubmitting}
+                  onClick={() => void navigateAfterSave(studyProblemPath(nextProblem.task_id, returnPath))}>{t("继续下一题")}</button>}
+              </div>
+            </aside>}
+          </>}
           {activeTab === "tests" && isCustom && <TestCasesEditor cases={testSuite.cases} onChange={changeTestCases} onSave={() => void testSuite.save().catch(() => undefined)} onDiscard={() => { testSuite.discard(); setResults(null); }} isDirty={testSuite.isDirty} isSaving={testSuite.isSaving} disabled={isBusy || isSubmitting} error={testSuite.error} />}
         </div>
       </div>

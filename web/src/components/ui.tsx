@@ -5,17 +5,18 @@ import { useLanguage } from "@/lib/i18n";
 import { useEffect, useId, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { AlertCircle, BookOpen, ChevronDown, FolderTree, LogOut, Settings2, UserRound, X } from "lucide-react";
+import { AlertCircle, BookOpen, ChevronDown, Files, FolderTree, Layers, LogOut, Newspaper, Orbit, Settings2, UserRound, X } from "lucide-react";
 import { api, errorMessage, Difficulty } from "@/lib/api";
-import { findCategories } from "@/lib/categories";
+import { categoryKind, categoryTagClass, findCategories, groupCategoriesByLayer, sortCategoriesByLayer } from "@/lib/categories";
 import { CategorySearch } from "./category-search";
 import { AccountAvatar } from "./account-avatar";
-import { useLibrary } from "./library-provider";
+import { CommandPalette } from "./command-palette";
+import { useLibrary, useLibraryIdentity } from "./library-provider";
 
 export function SiteHeader() {
   const { t, locale, setLocale } = useLanguage();
   const pathname = usePathname();
-  const { account, warning } = useLibrary();
+  const { account, warning } = useLibraryIdentity();
   const [isSigningOut, setIsSigningOut] = useState(false);
   const [signOutError, setSignOutError] = useState("");
   const accountMenu = useRef<HTMLDetailsElement>(null);
@@ -47,13 +48,17 @@ export function SiteHeader() {
   }
   return <>
     <header className="site-header">
-      <Link href="/problems" className="brand">TorchCode<span>{t("个人题库")}</span></Link>
+      <Link href="/architecture" className="brand" aria-current={pathname.startsWith("/architecture") ? "page" : undefined}>TorchCode<span>{t("网站架构")}</span></Link>
       <nav aria-label={t("主导航")}>
         <Link href="/problems" prefetch className={pathname.startsWith("/problems") ? "active" : ""}><BookOpen size={16} />{t("题库")}</Link>
+        <Link href="/universe" prefetch className={pathname.startsWith("/universe") ? "active" : ""}><Orbit size={16} />{locale === "zh-CN" ? "题目宇宙" : "Universe"}</Link>
+        <Link href="/study-plans" className={pathname.startsWith("/study-plans") ? "active" : ""}><Layers size={16} />{t("题集")}</Link>
+        <Link href="/daily" className={pathname.startsWith("/daily") ? "active" : ""}><Newspaper size={16} />{t("每日见闻")}</Link>
         <Link href="/categories" prefetch className={pathname === "/categories" ? "active" : ""}><FolderTree size={16} />{t("分类管理")}</Link>
-        {account?.role !== "member" && account?.role !== "guest" && <Link href="/environments" className={pathname === "/environments" ? "active" : ""}><Settings2 size={16} />{t("运行环境")}</Link>}
+        <Link href="/documents" prefetch className={pathname === "/documents" ? "active" : ""}><Files size={16} />{t("文档")}</Link>
       </nav>
       <div className="site-account-controls">
+        <CommandPalette />
         <label className="language-picker"><span className="visually-hidden">{t("切换界面语言")}</span><select aria-label={t("切换界面语言")} value={locale} onChange={(event) => setLocale(event.target.value as "en" | "zh-CN")}><option value="zh-CN">中文</option><option value="en">English</option></select></label>
         {account && account.role !== "guest" && <details className="account-menu" ref={accountMenu} onKeyDown={(event) => {
           if (event.key !== "Escape" || !accountMenu.current?.open) return;
@@ -64,6 +69,7 @@ export function SiteHeader() {
           <div className="account-menu-panel">
             <div className="account-menu-identity"><AccountAvatar revision={account.avatar_revision} size={38} /><strong>{account.email}</strong></div>
             <Link href="/me" prefetch onClick={closeAccountMenu}><UserRound size={16} />{t("我的")}</Link>
+            {account.role !== "member" && <Link href="/environments" onClick={closeAccountMenu}><Settings2 size={16} />{t("运行环境")}</Link>}
             <button type="button" disabled={isSigningOut} onClick={() => void signOut()}><LogOut size={16} />{t("退出登录")}</button>
           </div>
         </details>}
@@ -115,9 +121,19 @@ export function CategoryPicker({ selected, onChange }: { selected: string[]; onC
   const disclosure = useRef<HTMLDetailsElement>(null);
   const trigger = useRef<HTMLElement>(null);
   const selectedIds = new Set(selected);
-  const selectedCategories = categories.filter(({ id }) => selectedIds.has(id));
+  const selectedCategories = sortCategoriesByLayer(categories.filter(({ id }) => selectedIds.has(id)));
   const candidates = onlySelected ? selectedCategories : categories;
   const matches = findCategories(candidates, query, categoryLabel);
+  const orderedMatches = query.trim() || onlySelected
+    ? matches
+    : (() => {
+        const grouped = groupCategoriesByLayer(matches);
+        return [
+          ...grouped.domains.flatMap(({ category, children }) => [category, ...children]),
+          ...grouped.orphanTopics,
+          ...grouped.tracks,
+        ];
+      })();
 
   if (!categories.length) return <p className="muted">{t("还没有分类，可以先新增一个。")}</p>;
   return (
@@ -141,17 +157,19 @@ export function CategoryPicker({ selected, onChange }: { selected: string[]; onC
             </label>
           </div>
           <div className="category-options">
-            {matches.map((category) => {
+            {orderedMatches.map((category) => {
               const isSelected = selectedIds.has(category.id);
+              const kind = categoryKind(category);
+              const isChild = Boolean(category.parent_id);
               return (
-                <label key={category.id} className={`category-choice ${isSelected ? "selected" : ""}`}>
+                <label key={category.id} className={`category-choice category-choice-${kind} ${isChild ? "is-child" : ""} ${isSelected ? "selected" : ""}`}>
                   <input type="checkbox" checked={isSelected} onChange={() => onChange(isSelected
                     ? selected.filter((id) => id !== category.id) : [...selected, category.id])} />
-                  <span>{categoryLabel(category)}</span>
+                  <span>{kind === "topic" ? `# ${categoryLabel(category)}` : categoryLabel(category)}</span>
                 </label>
               );
             })}
-            {!matches.length && <p className="category-no-results muted" role="status">
+            {!orderedMatches.length && <p className="category-no-results muted" role="status">
               {t(onlySelected && !selected.length ? "尚未选择分类" : "没有匹配的分类")}
             </p>}
           </div>
@@ -159,7 +177,7 @@ export function CategoryPicker({ selected, onChange }: { selected: string[]; onC
       </details>
       {!!selectedCategories.length && (
         <div className="category-selection-summary">
-          {selectedCategories.map((category) => <span key={category.id} className="tag">{categoryLabel(category)}</span>)}
+          {selectedCategories.map((category) => <span key={category.id} className={categoryTagClass(category)}>{categoryLabel(category)}</span>)}
         </div>
       )}
     </div>

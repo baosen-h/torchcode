@@ -1,0 +1,560 @@
+{
+  "coursePlanId": "plan_6b74d8bec22d5c3cb74c61239d006b0e",
+  "requestPath": [
+    {
+      "id": "gateway",
+      "name": "Caddy",
+      "role": {
+        "zh-CN": "网站入口",
+        "en": "Web gateway"
+      },
+      "description": {
+        "zh-CN": "接收 HTTPS 请求并转发到站点。账户站和访客站使用各自的入口。",
+        "en": "Terminates HTTPS and forwards requests to the site. Signed-in and guest access use separate origins."
+      },
+      "paths": [
+        "web/next.config.ts"
+      ]
+    },
+    {
+      "id": "web",
+      "name": "Next.js + React",
+      "role": {
+        "zh-CN": "网站界面",
+        "en": "Web interface"
+      },
+      "description": {
+        "zh-CN": "题库、题集、每日见闻、文档阅读与代码编辑器。页面通过同源 /api 请求后端。 架构页展示版本质量实测，题库星图提供主题导航与相似题。",
+        "en": "Renders the problem library, collections, daily reading, documents, and editor. Pages call the API through same-origin requests. The architecture shows release measurements, and the star map connects related problems."
+      },
+      "paths": [
+        "web/src/app",
+        "web/src/components",
+        "web/next.config.ts",
+        "scripts/measure_quality.py",
+        "web/src/lib/problem-universe.ts",
+        "api/capability_evidence.py",
+        "docs/ability-frontier-standard.md",
+        "web/src/lib/standards-registry.json",
+        "web/src/components/standards-overview.tsx",
+        "docs/ai-engineering-priority-standard.md",
+        "scripts/audit_live_standards.py",
+        "scripts/publish_transparency.py",
+        "docs/canvas-animation-standard.md",
+        "web/src/lib/markdown-section-cards.ts",
+        "web/src/components/backup-dialogs.tsx"
+      ]
+    },
+    {
+      "id": "api",
+      "name": "FastAPI",
+      "role": {
+        "zh-CN": "应用服务",
+        "en": "Application API"
+      },
+      "description": {
+        "zh-CN": "识别访问者身份，选择对应的学习工作区，处理题库、文档、运行与模型请求。",
+        "en": "Identifies the visitor, selects their workspace, and handles problems, documents, execution, and model requests."
+      },
+      "paths": [
+        "api/main.py",
+        "api/auth.py"
+      ]
+    }
+  ],
+  "services": [
+    {
+      "id": "database",
+      "name": "SQLite + LadybugDB",
+      "role": {
+        "zh-CN": "账户与学习数据",
+        "en": "Accounts and learning data"
+      },
+      "description": {
+        "zh-CN": "账户会话在独立数据库中。题目、进度、题集和私人文档使用各自工作区；双语分类由多份文档共享。 知识图谱用嵌入式 LadybugDB 存储主题边和探索路线。",
+        "en": "Account sessions live in a separate database. Problems, progress, collections, and private documents live in workspaces. Bilingual categories are shared within each workspace. Embedded LadybugDB stores topic edges and the exploration route."
+      },
+      "paths": [
+        "api/library.py",
+        "api/document_organization.py",
+        "api/documents.py",
+        "api/topic_graph.py",
+        "docs/database-evaluation.md",
+        "scripts/benchmark_database.py"
+      ]
+    },
+    {
+      "id": "runner",
+      "name": "Python + PyTorch",
+      "role": {
+        "zh-CN": "代码执行与判题",
+        "en": "Code execution and judging"
+      },
+      "description": {
+        "zh-CN": "运行用户代码及测试，返回标准输出、异常和测试结果；每题可以选择运行环境。",
+        "en": "Runs code and tests, returning output, exceptions, and test results. Each problem can use a selected runtime environment."
+      },
+      "paths": [
+        "api/custom_runner.py",
+        "api/execution_worker.py",
+        "api/environments.py",
+        "torch_judge"
+      ]
+    },
+    {
+      "id": "agents",
+      "name": "AI Agent + MCP",
+      "role": {
+        "zh-CN": "模型与工具",
+        "en": "Models and tools"
+      },
+      "description": {
+        "zh-CN": "站内 Agent 复用已连接的模型，生成题目或整理文档。外部 MCP 客户端通过独立接口预览和导入题包。 能力边界评估仅读取按主题汇总的学习证据。",
+        "en": "Site agents reuse configured models to generate problems and organize documents. External MCP clients preview and import packs through a separate endpoint. Frontier assessment uses learning evidence aggregated by topic."
+      },
+      "paths": [
+        "api/problem_agent.py",
+        "docs/torchcode-mcp.md",
+        "api/universe_coach.py",
+        "api/universe_paths.py"
+      ]
+    },
+    {
+      "id": "daily",
+      "name": "systemd timer",
+      "role": {
+        "zh-CN": "每日见闻发布",
+        "en": "Daily publication"
+      },
+      "description": {
+        "zh-CN": "加州每日早上 8 点发布每日见闻，每栏至少 5 篇且合格即发布。每十分钟检查并补充缺稿，保留失败证据和已发布内容。",
+        "en": "Publish at 8 a.m. California time, with at least five verified articles per column. Check and replenish missing content every ten minutes, preserving failure evidence and published work."
+      },
+      "paths": [
+        "deploy/torchcode-daily.timer",
+        "deploy/torchcode-daily.service",
+        "deploy/torchcode-daily-recovery.service",
+        "scripts/publish_daily.py",
+        "api/daily.py",
+        "api/daily_lessons.py",
+        "api/daily_pipeline.py",
+        "deploy/torchcode-daily-supplement.service",
+        "deploy/torchcode-daily-supplement.timer",
+        "api/model_usage.py",
+        "docs/generation-cost-standard.md",
+        "web/src/components/generation-usage.tsx",
+        "api/daily_classic_topics.py",
+        "api/daily_revision.py",
+        "docs/classic-focus-standard.md"
+      ]
+    }
+  ],
+  "changes": [
+    {
+      "id": "builtin-native-standard-selective-backup-daily-cats-and-ui-polish",
+      "date": "2026-12-05",
+      "title": {
+        "zh-CN": "内置题原生出题标准、选择性备份与原地替换导入、每日见闻自动技术分类与全站 UI 精修",
+        "en": "Built-in native problem standard, selective backup & in-place replace import, Daily Brief technical categories, and site-wide UI polish"
+      },
+      "summary": {
+        "zh-CN": "将出题标准与全站提示词精简重构为 TorchCode 内置题原生风格（去掉动画与工具箱要求，确立 5 种同类归组代码式句式、Components/Steps 零跳步逻辑闭合、无边框折叠提示，以及 # ✏️ YOUR IMPLEMENTATION HERE + pass 骨架）；上线选择性备份导出（按题集/按分类/按单题三视图弹窗 + POST /api/library/backup）、导入备份冲突与进度开关，以及批量导入原地替换（支持 key/同名/函数签名/相似标题自动匹配与手动指定目标，保留原题号与做题记录）；修复 Next.js 代理构建端口配置，为每日见闻增加自动技术分类并回填 210 条历史关联，同时统一打磨题库、题集、分类管理、每日见闻与文档阅读页 UI。",
+        "en": "Streamline the authoring standard and prompts to TorchCode's built-in native style (removing animation/toolbox requirements, unifying 5 grouped code-first patterns, zero-skip Components/Steps, borderless collapsible hints, and # ✏️ YOUR IMPLEMENTATION HERE + pass stubs); ship selective backup export (3-tab study-plan/category/problem picker + POST /api/library/backup), restore conflict/progress toggles, and in-place problem-pack substitution (matching by key, title, code symbol, fuzzy title, or manual target picker while preserving problem number and progress); fix Next.js TORCHCODE_API_URL build targeting, add automatic technical categories to Daily Brief (backfilling 210 historical links), and polish UI across Library, Study Plans, Categories, Daily Brief, and Documents."
+      },
+      "problemKey": "torchcode-build.selective-backup-and-replace-match",
+      "problemId": "custom_c27cd6b3bf7c52b6865966af68ea237c"
+    },
+    {
+      "id": "canvas-animation-standard-card-blocks-and-daily-cost-cap",
+      "date": "2026-12-05",
+      "title": {
+        "zh-CN": "Canvas 动画五项质量标准、工具箱与契约逐条卡片化、自动聚焦画布与每日见闻成本封顶",
+        "en": "Canvas 5-gate animation standard, per-item Toolbox/Contract cards, auto-focus Canvas, and Daily Brief cost cap"
+      },
+      "summary": {
+        "zh-CN": "新增可计算的 canvas-animation-quality 五项门禁标准（≥3帧叙事弧、帧间真实演进、显式视觉焦点、字幕数据一致、状态条/标签齐全）并接入 /api/standards/live 实时巡检，同步按标准重写 format.md / problem_content.py / daily_lessons.py 全部 Canvas 与出题提示词；Canvas 渲染器升级支持无级缩放/平移/全屏放大、自由任意画布类型自适应（永不空白）、散落标量自动升级 state 胶囊以及缺高亮帧自动差异聚焦；Markdown 渲染器新增 rehypeSectionCards 将「可用工具箱」（暖橙条）与「契约」（冷蓝条）渲染为每条解释一张独立卡片并拆分术语徽章与底部示例条；同时归档上线每日见闻 1.5 元硬预算封顶与 low 推理优化、LaTeX 定界符全自动兼容、折叠提示空行拆分修复以及技术回顾论文配图与封面兜底。",
+        "en": "Establish the measurable 5-gate canvas-animation-quality standard (3+ frame arc, true frame-to-frame progression, explicit visual focus, caption-data alignment, and context state/labels) wired into /api/standards/live, and align all prompts in format.md, problem_content.py, and daily_lessons.py; upgrade CanvasVisualizer with zoom/pan/expand, universal non-blank type adaptation, automatic loose-scalar state pills, and frame-diff auto-focus highlighting; add rehypeSectionCards to render Toolbox (warm amber) and Contract (cool sky) entries as individual structured cards with term badges and inset examples; and log the deployed Daily Brief <= 1.5 RMB cost cap with low-effort drafting, LaTeX delimiter normalization, hint separation fixes, and Technology Revisited paper figures with stock cover fallbacks."
+      },
+      "problemKey": "torchcode-build.canvas-frame-diff-audit",
+      "problemId": "custom_e120a57284ad58fa98ea57ea7385dfe6"
+    },
+    {
+      "id": "canvas-viz-deep-solutions-personal-redesign",
+      "date": "2026-12-04",
+      "title": {
+        "zh-CN": "60fps Canvas 领域交互图解、深透题解标准、提示防重防吞修复与全量个人题库重设计",
+        "en": "60fps Canvas domain visualizers, deep solution standard, hint deduplication fixes, and personal library redesign"
+      },
+      "summary": {
+        "zh-CN": "升级 content-learnability-and-prompt 至 v2 八项可计算门禁：用 60fps HiDPI HTML5 Canvas 声明式图解引擎（```viz，内置节点树 tree / 链表 linked_list / 数组滑窗 array / 柱状分布 bars / 矩阵 matrix / 图 graph / 实数流 steps 七大领域可视化器，支持播放/暂停/单步/重播/倍速与每帧解说）取代空洞三框 SVG；修复 HintBlock 展开后「提示 N」重复出现与 content_section 误匹配行内示例注释导致吞掉「提示 1」的结构缺陷；代码块禁用连字确保 <=、<!-- 等符号原样呈现；强制 6 模块深透题解标准（背景直觉、核心推演、完整代码、复杂度、常见误区、一句话记住），并按新标准全量重设计线上个人题包与个人自建题（保留做题进度、笔记与测试契约）。",
+        "en": "Upgrade content-learnability-and-prompt to v2 with 8 calculable gates: replace bland 3-box SVGs with a 60fps HiDPI HTML5 Canvas declarative visualizer (```viz supporting tree, linked_list, array, bars, matrix, graph, and live steps with Play/Pause/Prev/Next/Speed and per-frame captions); fix HintBlock duplicate 'Hint N' labels and standalone-line marker matching in content_section so inline references never swallow Hint 1; disable code font ligatures so operators like <= and <!-- render literally; enforce a 6-section deep solution standard (Background, Step-by-Step Trace, Code, Complexity, Pitfalls, Key Takeaway); and redesign the live personal problem packages and standalone custom problems to the new standard while preserving progress, notes, and test contracts."
+      },
+      "problemKey": "torchcode-build.canvas-viz-and-hint-cleanup",
+      "problemId": "custom_98ea3a77e088552a8aa56192bdff723f"
+    },
+    {
+      "id": "whole-site-standards-ux-flash-speed",
+      "date": "2026-12-04",
+      "title": {
+        "zh-CN": "整站七大设计标准、防背诵+SVG动画出题规范、字体/Ctrl+K/文档工效、gzip 提速与环境合理化",
+        "en": "7-pillar whole-site standards, toolbox+SVG-anime prompts, typography, Ctrl+K, doc ergonomics, gzip, and rational envs"
+      },
+      "summary": {
+        "zh-CN": "严格按「先立标准、先测基线、再优化、同口径复测」补齐整站 7 大设计支柱，新增 content-learnability-and-prompt（总公式+工具箱+安全 SVG 机制动画+带路标骨架+越来越简单的三级提示）、taxonomy-health（10-24 大类与防碎片护栏）、ui-typography-readability（Inter+JetBrains Mono、15.5px 正文、全站 ≥12px）、ui-design-consistency（语义变量、主导航含题目宇宙、Ctrl+K 闪电跳转，保留完整顶栏不做 Zen Mode）、ui-document-ergonomics（可折叠文档侧栏、选区悬浮操作、SSR 预取）、speed-flash-feel（gzip 压缩、题面懒加载、Ctrl+Enter 运行）与 env-rationality（has_torch/has_numpy 能力标签、移除 focus 重复拉取、云端平台占位合理化）。",
+        "en": "Complete the 7-pillar whole-site standard architecture following strict Standard-First baseline measurement: add content-learnability-and-prompt (overall formula, API toolbox, safe inline SVG mechanism animations, annotated starter skeletons, progressively easier hints), taxonomy-health (10-24 broad domains and anti-fragmentation prompt guardrails), ui-typography-readability (Inter + JetBrains Mono, 15.5px prose, >=12px controls), ui-design-consistency (semantic dark tokens, Universe in top nav, Ctrl+K quick-jump palette, full top bar preserved without Zen Mode), ui-document-ergonomics (collapsible sidebar, floating selection toolbar, SSR prefetch), speed-flash-feel (GZip compression, lazy workspace modules, Ctrl+Enter run), and env-rationality (has_torch/has_numpy capability flags, cached picker without focus churn, Linux-appropriate placeholders)."
+      },
+      "problemKey": "torchcode-build.learnability-prompt-audit",
+      "problemId": "custom_dc07e6136b465ebdaeb070b3c0703466"
+    },
+    {
+      "id": "zero-pressure-discovery-and-live-standards",
+      "date": "2026-12-04",
+      "title": {
+        "zh-CN": "无压新主题发现、实时标准算分看板、15分钟滚动灾备验收与路由级 CSS 瘦身",
+        "en": "Zero-pressure fresh discovery, live standards scorecard, 15-min RPO/RTO backup, and route-scoped CSS"
+      },
+      "summary": {
+        "zh-CN": "以「探索新知识、零数字压迫感」替代过期复习压迫指标，将 learning-retention-loop 正式归档并由 learning-discovery-flow 承接，题库发现卡优先推荐从未打开的新主题；新增 /api/standards/live 并在标准页实时呈现各标准 PASS/WARN/FAIL 与优先级分；上线每 15 分钟滚动在线 SQLite 备份定时器与 verify_backup_rto.py 还原启动计时验收（覆盖 db-rpo/db-rto）；为每日审稿增加零成本静态前置自检与拒绝原因细分分类，按路由拆分 documents.css 与 architecture.css 减轻首屏样式，并补充交互式 AI 502/503/504 单次静默重试与 7 路由自动化无障碍巡检脚本。",
+        "en": "Replace overdue-review pressure metrics with learning-discovery-flow (zero quotas, prioritizing unseen fresh topics in the discovery card); add GET /api/standards/live and a live PASS/WARN/FAIL scorecard on /architecture/standards; ship a 15-minute rolling SQLite backup systemd timer and timed API restore verification (verify_backup_rto.py) to measure db-rpo and db-rto; add deterministic pre-review linting and rejection sub-categorization to daily lessons, scope documents.css and architecture.css to their routes, add single transient 502/503/504 retry for interactive AI calls, and add automated 7-route accessibility checks."
+      },
+      "problemKey": "torchcode-build.fresh-discovery-picker",
+      "problemId": "custom_3c0215d22d0a5b218050c5e93c0344f8"
+    },
+    {
+      "id": "standards-runway-clarity-speed",
+      "date": "2026-12-04",
+      "title": {
+        "zh-CN": "建立 AI 优先级评分标准、扩充经典题源续航、审稿降耗、收敛主栏与接口缓存提速",
+        "en": "AI priority scoring standard, 30+ day classic runway, low-effort review, header clarity, and API caching"
+      },
+      "summary": {
+        "zh-CN": "制定可计算的 AI 自主构建优先级评分标准（process-priority-score）与 7 项运营/质量标准，归档冲突的 cost-quality 并补全 10 项交互 P75 上限，新增 scripts/audit_live_standards.py 自动算分。将每日见闻技术回顾经典库由 40 篇扩至 90 篇、重访专题扩至 210+ 槽位（30+ 天续航），明确区分 pool_exhausted 与 generation_budget；审稿步骤改用 low 推理并在拒绝时定向传入 issues 与参考解片段。收敛题库页顶部至 ≤3 个主按钮（统一「AI 与导入」菜单），为 /api/library 与 SSR 题面读取增加版本戳内存缓存与非阻塞打开记录，兼顾桌面与移动端首屏速度。",
+        "en": "Establish the calculable AI priority scoring standard (process-priority-score) and 7 live operational/quality standards, archive the conflicting cost-quality entry, add concrete P75 ceilings to all 10 interactive latency metrics, and ship scripts/audit_live_standards.py. Expand the Daily Brief classic catalog from 40 to 90 landmarks and 210+ total slots (30+ days runway), distinguish pool_exhausted from generation_budget, switch ExerciseReview to low reasoning effort with targeted issue repair, consolidate /problems header tools into one AI & Import menu (<=3 primary buttons), and add write-version-stamped API response caching with non-blocking open tracking for faster desktop and mobile loads."
+      },
+      "problemKey": "torchcode-build.classic-source-runway",
+      "problemId": "custom_8b080e8ec70b558d8455030b4b287ee1"
+    },
+    {
+      "id": "ai-reliability-ssr-speed",
+      "date": "2026-12-04",
+      "title": {
+        "zh-CN": "解除非每日见闻 AI 限额、补齐见闻分类、题集搜索与首屏 SSR 提速",
+        "en": "Remove non-daily AI caps, add daily & AI categorization, plan search, and SSR speedups"
+      },
+      "summary": {
+        "zh-CN": "移除除每日见闻外全部交互式 AI 功能的输出 token 上限与模型拦截，延长超时并增强 JSON 围栏解析；为每日见闻及历史文章自动归类「每日见闻/技术回顾」，新增 AI 自动归类未分类题目与题集搜索筛选；题库与题面改用服务端首屏预取并按需加载 KaTeX 样式，显著缩短冷加载耗时。",
+        "en": "Remove artificial output caps and model blocks on all interactive AI tools while preserving daily publishing budgets, extend proxy/socket timeouts, and harden JSON extraction. Automatically categorize daily brief exercises with historical backfill, add batch AI categorization for uncategorized problems and study-plan search, and server-render initial library/problem data with deferred KaTeX CSS for faster cold loads."
+      },
+      "problemKey": "torchcode-build.extract-fenced-json",
+      "problemId": "custom_d2336be71fee5460bfdea844ef5246b9"
+    },
+    {
+      "id": "universe-pathway-and-vibe-coach",
+      "date": "2026-12-03",
+      "title": {
+        "zh-CN": "重构题目宇宙动态路线 API、分类联动与直觉式 AI 向导",
+        "en": "Dynamic Universe path API, Category sync, and vibe-first AI guide"
+      },
+      "summary": {
+        "zh-CN": "将题目宇宙重构为可自然延伸的有向多轨道图谱，移除固定阶段列头并支持横向平滑滚动；新增星图组织与路线生成 API，可直接读取「分类管理」的真实分类并支持预览应用与拓扑顺序回写；AI 向导升级为六种直觉式学习手感卡片与可保存多路线切换。",
+        "en": "Replace scattered universe links with a variable-length, horizontally scrollable directed track atlas without rigid stage columns. Add preview/apply universe organization and path-generation APIs driven by real workspace Categories with optional topological order sync back to Categories, paired with a vibe-first AI path guide."
+      },
+      "problemKey": "torchcode-build.directed-topic-neighbors",
+      "problemId": "custom_8ad8cdc8824c5be292b0d4acb1362bd8"
+    },
+    {
+      "id": "daily-pipeline-recovery-guard",
+      "date": "2026-11-30",
+      "title": {
+        "zh-CN": "修复每日选稿崩溃、恢复未入队续补与异常落盘",
+        "en": "Fix daily selection crash, resume unqueued dates, and record unexpected errors"
+      },
+      "summary": {
+        "zh-CN": "移除 RSS 选稿阶段对不存在 section 字段的读取，拆分双栏交替逻辑至逐篇入刊队列并补足不足来源；续补任务同时扫描 daily_editorial_jobs 与 daily.attempt.* 元数据以找回初始化前崩溃的日期；发布脚本补充兜底异常捕获，避免任务状态滞留在 running。",
+        "en": "Remove the missing section lookup during RSS candidate selection, move alternating column ordering into pending article processing with publisher backfill, scan both daily_editorial_jobs and daily.attempt.* records so initialization crashes are recovered by the supplement timer, and catch unexpected publish errors so runs never stay stuck in running."
+      },
+      "problemKey": "torchcode-build.resume-unqueued-editions",
+      "problemId": "custom_b3578f3a6c6c5b9bbc81f27b0b7d4f92"
+    },
+    {
+      "id": "classic-high-article-return",
+      "date": "2026-11-29",
+      "title": {
+        "zh-CN": "技术回顾按专题去重、恢复 high 思考与随文往返",
+        "en": "Distinct classic focuses, high reasoning and article return navigation"
+      },
+      "summary": {
+        "zh-CN": "初选、补选与发布共同检查历史技术和切入点；重访必须明确差异并交给独立审稿。Flash 恢复 high，记录相同材料 low/high 的真实消耗。文章进入练习后返回原文；修订练习另建稳定标识，保留旧学习记录。",
+        "en": "History constrains initial selection, replenishment and publication. Revisits require an explicit distinct focus checked by an independent reviewer. Flash defaults to high with a measured paired low/high example. Practice returns to its source article; revised exercises use new stable identifiers to preserve old learning data."
+      },
+      "problemKey": "torchcode-build.classic-coverage-contract",
+      "problemId": "custom_5eb88cac2b3e5f63a1b7103ddeb428e7"
+    },
+    {
+      "id": "efficient-call-generation",
+      "date": "2026-11-29",
+      "title": {
+        "zh-CN": "以首过率和合格产出降低调用成本",
+        "en": "Reduce calls through first-pass quality and accepted output"
+      },
+      "summary": {
+        "zh-CN": "教程和练习合并生成，保留独立审稿和机械校验。给思考与正文留足输出空间，复用检查点并用指纹绑定审稿；区分截断、接口错误和内容拒绝，正常十篇由32次降为22次调用。旧低额度截断可一次恢复，完整预算历史不重置。",
+        "en": "Generate each tutorial and exercise together while retaining independent review and execution checks. Give reasoning and final text adequate output headroom, reuse checkpoints, bind reviews by fingerprint, and distinguish truncation from content defects. The normal ten-article path drops from 32 to 22 calls. One recovery is permitted for legacy low-cap truncation without resetting history."
+      },
+      "problemKey": "torchcode-build.calls-per-accepted-article",
+      "problemId": "custom_c0c52e4e111d57a19ec650e4ce838752"
+    },
+    {
+      "id": "daily-review-output-cap",
+      "date": "2026-11-29",
+      "title": {
+        "zh-CN": "按实测调整每日独立审稿输出上限",
+        "en": "Set review output caps from measured truncation"
+      },
+      "summary": {
+        "zh-CN": "线上审计发现 12 次独立审稿中 10 次达到输出上限，造成重复调用。把首次上限调整为 8k、仅截断重试上限 12k；内容门槛不变。用量面板同步列出各阶段上限及一次截断重试上限。",
+        "en": "Production accounting found 10 of 12 independent reviews hit the output ceiling and caused repeat calls. Raise the initial cap to 8k and the one truncation retry to 12k without changing review criteria. Expose stage and retry caps in the usage panel."
+      },
+      "problemKey": "torchcode-build.daily-review-budget",
+      "problemId": "custom_185eb1f724dc504e8eff979b1c62e2f8"
+    },
+    {
+      "id": "daily-budget-quality-balance",
+      "date": "2026-11-29",
+      "title": {
+        "zh-CN": "按质量证据调整每日预算",
+        "en": "Tune daily budgets from quality evidence"
+      },
+      "summary": {
+        "zh-CN": "香港服务器使用明确的加州时区日历；每日预算从固定省钱目标改为硬熔断。只有输出截断才提高一次上限，普通校验失败不盲目重试；耗尽来源退出候选池并补入新来源。",
+        "en": "The Hong Kong host uses an explicit California calendar. Daily limits are hard fuses rather than spending targets: only truncation gets one higher-cap retry, ordinary validation failures do not trigger blind retries, and exhausted sources leave the candidate pool for replacement sources."
+      },
+      "problemKey": "torchcode-build.daily-budget-policy",
+      "problemId": "custom_d177696d548e5966b534d6de06c75f24"
+    },
+    {
+      "id": "transparent-standards-and-thinking",
+      "date": "2026-11-28",
+      "title": {
+        "zh-CN": "标准全透明、封存满分项并恢复思考",
+        "en": "Transparent standards, archived saturated metrics and thinking"
+      },
+      "summary": {
+        "zh-CN": "逐项展示标准和证据，记录满分项封存与替代方向；每版保存固定前版对照。Flash 开启low思考、单独记录推理用量，能力分析最多一次定向修复且公开校验记录。",
+        "en": "List standards and evidence with explicit retirement and successor criteria, preserve previous-release comparisons, enable Flash low thinking with reasoning accounting, and trace one targeted assessment repair."
+      },
+      "problemKey": "torchcode-build.retire-saturated-metrics",
+      "problemId": "custom_395dcbbe0de15faea39b069691e312d9"
+    },
+    {
+      "id": "flash-five-and-usage-budgets",
+      "date": "2026-11-28",
+      "title": {
+        "zh-CN": "Flash 每栏五篇，按步骤记账并限制重试",
+        "en": "Five articles per column with Flash, stage accounting and bounded retries"
+      },
+      "summary": {
+        "zh-CN": "每日生成只用 Flash，关闭思考，分步骤保存稿件。记录输入、输出、缓存、未知用量及校验拒绝；跨重试保留预算上限，不再重做合格教程。 每篇过程日志验证参数化 token 账本、服务商用量和失败保守预算。",
+        "en": "Use Flash without thinking for daily publishing, persist stage checkpoints, and record provider input/output/cache tokens, unknown usage and validation rejection. Keep budgets across retries and reuse valid tutorials. Record parameterized token reservations, provider usage and conservative failed-request budgets."
+      },
+      "problemKey": "torchcode-build.budget-known-and-unknown",
+      "problemId": "custom_435d51a1c370569693cffdac0a173d7c"
+    },
+    {
+      "id": "evidence-frontier-and-load-protocol",
+      "date": "2026-11-28",
+      "title": {
+        "zh-CN": "按证据分析能力，按目标扩展待探索星图",
+        "en": "Analyze learning evidence and expand goal-based frontiers"
+      },
+      "summary": {
+        "zh-CN": "服务端读取具体题目证据，区分优势线索、待加强与未知，结合发展目标保存深挖与拓展方向。空白区域以虚线表示；性能固定题库与正文可见口径，编辑器和公式按需加载。 增补一万题、五连接的混合 SQL 首轮报告，公开测试边界。",
+        "en": "Read per-problem evidence on the server, distinguish supported strengths, practice needs and unknowns, and save goal-based depth/breadth proposals as dashed regions. Freeze performance fixtures, measure visible body content, and defer editors and math rendering. Publish the initial 10,000-row, five-connection mixed SQL report with explicit scope."
+      },
+      "problemKey": "torchcode-build.evidence-not-mastery",
+      "problemId": "custom_edcc327d0a0857ca95e5ceaa2faa341a"
+    },
+    {
+      "id": "ten-minute-column-quotas",
+      "date": "2026-11-28",
+      "title": {
+        "zh-CN": "十分钟检查续补，两栏各十篇才算完整",
+        "en": "Check pending work every ten minutes with per-column quotas"
+      },
+      "summary": {
+        "zh-CN": "合格稿即时发布，缺栏补选来源并优先处理缺口。每栏至少十篇才记完整；不再让总数或完成批次掩盖缺稿。 发布前检查服务可用性，不可用时切换已配置服务，并公开续补受阻与最近检查时间。",
+        "en": "Publish verified lessons immediately, replenish sources, and prioritize short columns. Require ten articles in each column rather than an aggregate count or completed batch. Check provider availability, fall back to a configured service, and expose blocked supplements and the last check time."
+      },
+      "problemKey": "torchcode-build.column-quotas",
+      "problemId": "custom_3bd2e4fda0945e9a9992898a4c47b3e5"
+    },
+    {
+      "id": "progressive-daily-and-bounded-releases",
+      "date": "2026-11-28",
+      "title": {
+        "zh-CN": "合格稿件先发布，缺失内容持续补齐",
+        "en": "Publish verified articles and resume missing work"
+      },
+      "summary": {
+        "zh-CN": "版本列表限高、滚动与搜索。选稿批次和生成队列持久保存，每篇通过校验即原子追加，每小时只重试缺失内容，保留已发布练习与个人进度。",
+        "en": "Bound release lists with scrolling and search. Persist selection batches and generation queues, append each verified lesson atomically, and resume missing work hourly without replacing published exercises or progress."
+      },
+      "problemKey": "torchcode-build.append-verified",
+      "problemId": "custom_cc053273911e5df284d8b0e4d8118d9b"
+    },
+    {
+      "id": "database-evaluation-v1",
+      "date": "2026-11-28",
+      "title": {
+        "zh-CN": "建立数据库客观标准，记录首轮副本实测",
+        "en": "Define database evidence gates and record snapshot measurements"
+      },
+      "summary": {
+        "zh-CN": "查阅 SQLite、YCSB、TPC 与 LDBC，区分完整性门槛、实际负载和官方基准。主库与账户库副本通过完整性、外键和恢复摘要校验；未测项目明确保留。",
+        "en": "Consult SQLite, YCSB, TPC, and LDBC; separate correctness gates, application workloads, and official benchmarks. Main and account copies pass integrity, foreign-key, and restore-digest checks while unmeasured areas stay explicit."
+      },
+      "problemKey": "torchcode-build.database-evidence-gates",
+      "problemId": "custom_5238962514aa5feaaa44c3e41be7c5de"
+    },
+    {
+      "id": "dark-workspaces-and-daily-recovery",
+      "date": "2026-11-28",
+      "title": {
+        "zh-CN": "恢复深色界面，让每日见闻可以自动补发",
+        "en": "Restore dark pages and recover daily editions"
+      },
+      "summary": {
+        "zh-CN": "质量实测与星图回归深色。补发任务只读取当期通过校验的草稿，将见闻与题集作为一次事务提交。",
+        "en": "The quality dashboard and star map return to dark styling. A recovery job reads the date's verified drafts and commits the edition and exercise collection together."
+      },
+      "problemKey": "torchcode-build.recover-daily-edition",
+      "problemId": "custom_b9e6927771f25c66a3311b75087d8e02"
+    },
+    {
+      "id": "frontier-graph-and-automation-measurements",
+      "date": "2026-11-28",
+      "title": {
+        "zh-CN": "开拓星图边界，测量点击与自动化",
+        "en": "Extend the topic graph and measure automation"
+      },
+      "summary": {
+        "zh-CN": "LadybugDB 持久化主题关系和探索路线，质量页新增点击到结果与无人介入的回放实测。",
+        "en": "LadybugDB persists topic edges and exploration routes. Quality reports time interactions and verify unattended replays."
+      },
+      "problemKey": "torchcode-build.reliable-replay",
+      "problemId": "custom_3698dfe6d5965b328dd7f6b9dc0917db"
+    },
+    {
+      "id": "release-comparison-and-topic-graph",
+      "date": "2026-11-28",
+      "title": {
+        "zh-CN": "并排比较版本耗时，按主题探索题目",
+        "en": "Compare release latency and explore topics"
+      },
+      "summary": {
+        "zh-CN": "以基准为 100 的速度指数持续反映原始数据。星图先显示主题，选中主题时展开相关题目。",
+        "en": "Track speed on an open index anchored at 100. Start with topics and reveal problems on selection."
+      },
+      "problemKey": "torchcode-build.compare-latency",
+      "problemId": "custom_c38e51d14d3a5d88803392fbbd081133"
+    },
+    {
+      "id": "quality-and-problem-universe",
+      "date": "2026-11-28",
+      "title": {
+        "zh-CN": "给网站建立评分基线，给题库画一张星图",
+        "en": "Measure site quality and map the problem universe"
+      },
+      "summary": {
+        "zh-CN": "用固定环境和样本测量质量，用带证据的主题关系找相近题。练习如何从冷加载样本得到可比较的分数。",
+        "en": "Measure quality with fixed conditions and find related problems using topic links. Turn cold-load samples into a comparable score."
+      },
+      "problemKey": "torchcode-build.quality-speed-budget",
+      "problemId": "custom_f9a5eb549c2c509a862626c908e84f94"
+    },
+    {
+      "id": "self-contained-exercises",
+      "title": {
+        "zh-CN": "让题面补足先修知识，让题解讲清推导",
+        "en": "Supply prerequisites and explain each derivation"
+      },
+      "summary": {
+        "zh-CN": "出题助手、外部题包指南和每日练习采用新版出题要求。学习目标决定哪些公式是已知条件，哪些留给做题者推导。",
+        "en": "The agent, public pack guide, and daily exercises use the new authoring rules. The learning goal determines which formulas are given and which the learner derives."
+      },
+      "problemKey": "torchcode-build.adamw-batch-threshold",
+      "problemId": "custom_dd3849bdadcd50a79798a740e42b4055",
+      "date": "2026-11-27"
+    },
+    {
+      "id": "sqlite-range-index",
+      "title": {
+        "zh-CN": "按范围读 PDF，按分类索引题目",
+        "en": "Read PDF byte ranges and index category lookups"
+      },
+      "summary": {
+        "zh-CN": "SQLite 增量 BLOB 接口直接读请求区间。覆盖索引按类别找到关联题目。",
+        "en": "SQLite incremental BLOB access reads the requested slice. A covering index looks up problem assignments by category."
+      },
+      "problemKey": "torchcode-build.blob-range-pages",
+      "problemId": "custom_fd56b29ade155c5d8ab78381ee56a50b",
+      "date": "2026-11-27"
+    },
+    {
+      "id": "model-first-text",
+      "date": "2026-11-27",
+      "title": {
+        "zh-CN": "按第一段正文计时，支持长推理出题",
+        "en": "Wait for the first answer text in long generations"
+      },
+      "summary": {
+        "zh-CN": "出题助手流式区分推理与正文，5 分钟仍无正文时返回明确错误。架构变更可搜索且直接链接到课程中的实现练习。",
+        "en": "Streaming distinguishes reasoning from answer text and reports when no answer arrives within five minutes. The architecture history is searchable and links to exercises in the course."
+      },
+      "problemKey": "torchcode-build.generation-first-text",
+      "problemId": "custom_5e6b9f17a8725cbbbcd5ef70282b53a2"
+    },
+    {
+      "id": "sqlite-design-view",
+      "date": "2026-11-27",
+      "title": {
+        "zh-CN": "追踪一条请求，打开 SQLite 表关系",
+        "en": "Trace a request and explore SQLite tables"
+      },
+      "summary": {
+        "zh-CN": "架构节点、数据库模块和数据表都有可分享的链接。数据库视图区分实际外键、应用层关联和 JSON 引用；文档迁移和版本记录在同一事务内提交。",
+        "en": "Architecture nodes, database domains, and tables have shareable links. The database view distinguishes foreign keys, application associations, and JSON references. The document migration and version marker commit in one transaction."
+      },
+      "problemKey": "torchcode-build.sqlite-relation-kind",
+      "problemId": "custom_12008ae0e8fa5a50bb39cddb5c89a9f3"
+    },
+    {
+      "id": "document-metadata",
+      "date": "2026-11-27",
+      "title": {
+        "zh-CN": "把原件、双语标题与主题分类分开",
+        "en": "Separate originals, bilingual titles, and categories"
+      },
+      "summary": {
+        "zh-CN": "文档引用一条共享的双语分类。Agent 分批生成建议，应用时校对各文档的版本，再用 SQLite 事务统一写入。",
+        "en": "Documents reference shared bilingual categories. The agent proposes metadata in batches, then SQLite applies selected changes atomically after checking each document revision."
+      },
+      "problemKey": "torchcode-build.document-display-title",
+      "problemId": "custom_f3ba46f5c3065aa387ee8a7515c4327c"
+    },
+    {
+      "id": "random-entry",
+      "date": "2026-11-27",
+      "title": {
+        "zh-CN": "用随机种子抽一题",
+        "en": "Draw an exercise from a random seed"
+      },
+      "summary": {
+        "zh-CN": "每次进入题库取一个浏览器随机种子。同一标签页会记住上一题，候选超过一道时本次跳过它。抽题与完成状态无关。",
+        "en": "Each library visit obtains a fresh browser seed. The tab remembers the last draw and skips it when alternatives exist. Completion status does not influence the draw."
+      },
+      "problemKey": "torchcode-build.seeded-draw",
+      "problemId": "custom_fd69389368ad550182b6eb86bcc9a8bd"
+    }
+  ]
+}

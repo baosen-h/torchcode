@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { ArrowRight, ClipboardPaste, Copy, FileCode2, FileText, FlaskConical, LoaderCircle, Sparkles } from "lucide-react";
-import { api } from "@/lib/api";
+import { api, apiResponse, ApiResponseError } from "@/lib/api";
+import { MAX_DOCUMENT_TEXT, type DocumentProblemSource } from "@/lib/documents";
 import { useLanguage } from "@/lib/i18n";
 import { GUIDE_PATH, ProblemPackPreview, TEMPLATE_PATH, type ProblemImportReport } from "./problem-import";
 import { Modal } from "./ui";
@@ -24,6 +25,40 @@ type WireApi = "chat_completions" | "responses";
 type SavedConnection = { provider: Provider; base_url: string; models: string[]; wire_api: WireApi };
 const AGENT_PATH = "/problem-agent";
 const IMPORT_PATH = "/problem-import";
+
+async function generatePack(input: object, onReceiving: () => void): Promise<PreviewedPack> {
+  const response = await apiResponse(AGENT_PATH + "/generate?stream=true", {
+    method: "POST", body: JSON.stringify(input),
+  });
+  if (!response.body) throw new Error("模型回复连接中断，请重试。");
+  const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
+  let pending = "";
+  try {
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      pending += value;
+      let boundary = pending.indexOf("\n\n");
+      while (boundary !== -1) {
+        const frame = pending.slice(0, boundary);
+        pending = pending.slice(boundary + 2);
+        boundary = pending.indexOf("\n\n");
+        if (!frame.startsWith("data: ")) continue;
+        const event = JSON.parse(frame.slice(6));
+        if (event.type === "receiving") onReceiving();
+        if (event.type === "result") return event.value;
+        if (event.type === "error") {
+          const detail = event.value;
+          if (typeof detail === "string") throw new Error(detail);
+          throw new ApiResponseError(detail.message, detail.raw_response, detail.truncated);
+        }
+      }
+    }
+  } finally {
+    await reader.cancel().catch(() => undefined);
+  }
+  throw new Error("模型回复连接中断，请重试。");
+}
 
 async function readExample(path: string) {
   const response = await fetch(path);
@@ -62,9 +97,12 @@ function ModelPicker({ models, model, onChange }: {
   </div>;
 }
 
-export function ProblemAgent({ onClose, onImported }: {
+export function ProblemAgent({ onClose, onImported, source, initialPrompt = "", similarTo }: {
   onClose: () => void;
   onImported: (report: ProblemImportReport) => void;
+  source?: DocumentProblemSource;
+  initialPrompt?: string;
+  similarTo?: string;
 }) {
   const { t, locale } = useLanguage();
   const [section, setSection] = useState<Section>("agent");
@@ -75,7 +113,10 @@ export function ProblemAgent({ onClose, onImported }: {
   const [apiKey, setApiKey] = useState("");
   const [connections, setConnections] = useState<Partial<Record<Provider, SavedConnection>>>({});
   const [isLoadingConnections, setIsLoadingConnections] = useState(true);
-  const [prompt, setPrompt] = useState("");
+  const [prompt, setPrompt] = useState(source ? t(source.mode === "whole"
+    ? "根据整篇文档的重点生成练习题，附题解。"
+    : "根据选中的这段材料生成练习题，附题解。") : initialPrompt);
+  const [selection, setSelection] = useState(source?.mode === "selection" ? source.selection : "");
   const [pasted, setPasted] = useState("");
   const [generated, setGenerated] = useState<PreviewedPack | null>(null);
   const [parsed, setParsed] = useState<PreviewedPack | null>(null);
@@ -84,20 +125,26 @@ export function ProblemAgent({ onClose, onImported }: {
   const [tokenName, setTokenName] = useState("");
   const [tokenScope, setTokenScope] = useState<Token["scope"]>("import");
   const [busy, setBusy] = useState("");
+  const [isReceiving, setIsReceiving] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const [feedback, setFeedback] = useState("");
   const currentPack = section === "agent" ? generated : parsed;
+  const canImport = !!(currentPack?.preview.ready || currentPack?.preview.study_plan?.added);
   const problemsByKey = new Map(currentPack?.pack.problems.map((problem) => [problem.key, problem]));
   const isPreviewing = busy === "generate" || busy === "preview";
+  const hasGenerationResponse = section === "agent" && error instanceof ApiResponseError && !!error.rawResponse;
   const savedConnection = connections[provider];
   const wireApi = wireApiDraft ?? savedConnection?.wire_api ?? "chat_completions";
   const baseUrl = baseUrlDraft ?? (provider === "newapi" ? savedConnection?.base_url ?? "" : "");
   const matchesSavedUrl = provider === "deepseek" || baseUrl.trim().replace(/\/+$/, "") === savedConnection?.base_url;
   const hasSavedKey = !!savedConnection && matchesSavedUrl;
   const hasNewKey = !!apiKey.trim();
-  const models = hasSavedKey && !hasNewKey ? savedConnection.models : [];
+  const models = hasSavedKey && !hasNewKey ? savedConnection.models.filter((name) => provider !== "deepseek" || name === "deepseek-flash") : [];
   const selectedModel = models.includes(model) ? model : models.length === 1 ? models[0] : "";
   const canConnect = !isLoadingConnections && (hasNewKey || hasSavedKey) && (provider === "deepseek" || !!baseUrl.trim());
+  const canGenerate = !!selectedModel && !!prompt.trim() && (source?.mode !== "selection" || (
+    !!selection.trim() && Array.from(selection).length <= MAX_DOCUMENT_TEXT
+  ));
 
   useEffect(() => {
     const controller = new AbortController();
@@ -152,13 +199,26 @@ export function ProblemAgent({ onClose, onImported }: {
     });
   }
 
-  function generate() {
-    if (!selectedModel || !prompt.trim()) return;
-    setGenerated(null);
-    void perform("generate", async () => {
-      const response = await api<PreviewedPack>(AGENT_PATH + "/generate", {
-        method: "POST", body: JSON.stringify({ provider, base_url: baseUrl.trim(), model: selectedModel, prompt: prompt.trim(), wire_api: wireApi }),
+  function probeModel() {
+    if (!selectedModel) return;
+    void perform("probe", async () => {
+      const result = await api<{ elapsed_ms: number }>(AGENT_PATH + "/probe", {
+        method: "POST", body: JSON.stringify({ provider, base_url: baseUrl.trim(), model: selectedModel, wire_api: wireApi }),
       });
+      setFeedback(t("生成接口已返回测试回复（{0} 秒）。", (result.elapsed_ms / 1000).toFixed(1)));
+    });
+  }
+
+  function generate() {
+    if (!canGenerate) return;
+    setGenerated(null);
+    setIsReceiving(false);
+    void perform("generate", async () => {
+      const document = source?.mode === "whole" ? { mode: "whole", document_id: source.id }
+        : source?.mode === "selection" ? { mode: "selection", selection: selection.trim() } : undefined;
+      const response = await generatePack({
+        provider, base_url: baseUrl.trim(), model: selectedModel, prompt: prompt.trim(), wire_api: wireApi, document, similar_to: similarTo,
+      }, () => setIsReceiving(true));
       setGenerated(response);
     });
   }
@@ -173,7 +233,7 @@ export function ProblemAgent({ onClose, onImported }: {
   }
 
   function importPack() {
-    if (!currentPack?.preview.ready) return;
+    if (!currentPack || !canImport) return;
     void perform("import", async () => {
       const report = await api<ProblemImportReport>(IMPORT_PATH + "?apply=true", {
         method: "POST", body: JSON.stringify(currentPack.pack),
@@ -261,14 +321,28 @@ export function ProblemAgent({ onClose, onImported }: {
           {savedConnection && <button type="button" className="text-button" onClick={forgetConnection}>{t("清除已保存的 Key")}</button>}
         </div>
         {!!models.length && <ModelPicker key={provider} models={models} model={selectedModel} onChange={setModel} />}
+        {source && <div className="agent-document-source">
+          <FileText size={16} aria-hidden="true" />
+          <div><strong>{t(source.mode === "whole" ? "整篇出题" : "选段出题")}</strong><span>{source.name}</span>
+            {source.mode === "whole" && <small>{t("确认导入时归入题集「{0}」。", source.collection)}</small>}
+          </div>
+        </div>}
+        {source?.mode === "selection" && <label className="form-label">{t("选段内容")}
+          <textarea className="field agent-excerpt" rows={4} value={selection} required
+            placeholder={t("粘贴从文档中复制的文字…")}
+            onChange={(event) => { setSelection(event.target.value); setGenerated(null); setError(null); }} />
+          {selection.length > MAX_DOCUMENT_TEXT && Array.from(selection).length > MAX_DOCUMENT_TEXT
+            && <span className="muted">{t("选段文字超过 12 万字符，请缩短后再试。")}</span>}
+        </label>}
         <label className="form-label"><span className="visually-hidden">{t("出题要求或学习材料")}</span>
-          <textarea className="field agent-input" rows={8} value={prompt} maxLength={30000} required
+          <textarea className={source ? "field agent-excerpt" : "field agent-input"} rows={source ? 4 : 8} value={prompt} maxLength={30000} required
             placeholder={t("例如：出 2 道 NumPy 广播练习，带初始代码、边界测试和题解。")}
             onChange={(event) => { setPrompt(event.target.value); setGenerated(null); setError(null); }} />
         </label>
         <p className="muted runtime-form-note">{t("连接成功后，API Key 会加密保存在服务器。生成题包时会将材料发送给所选模型服务。")}</p>
         <div className="agent-panel-actions">
-          <button type="submit" className="button button-primary" disabled={!selectedModel || !prompt.trim()}>{t("生成题包并预览")}</button>
+          {provider === "newapi" && <button type="button" className="button" disabled={!selectedModel} onClick={probeModel}>{t("测试当前模型")}</button>}
+          <button type="submit" className="button button-primary" disabled={!canGenerate}>{t("生成题包并预览")}</button>
         </div>
       </fieldset>
       {feedback && <p role="status" className="text-success">{feedback}</p>}
@@ -311,14 +385,14 @@ export function ProblemAgent({ onClose, onImported }: {
           <pre className="agent-config">{JSON.stringify(currentPack.pack, null, 2)}</pre>
         </details>}
         <div className="agent-panel-actions agent-import-action">
-          <button type="button" className="button button-primary" disabled={!!busy || !currentPack.preview.ready} onClick={importPack}>
+          <button type="button" className="button button-primary" disabled={!!busy || !canImport} onClick={importPack}>
             {t(busy === "import" ? "处理中…" : "确认导入题目")}
           </button>
         </div>
-      </> : <div className="agent-empty" role="status">
+      </> : hasGenerationResponse ? <ModelError error={error} startsOpen /> : <div className="agent-empty" role="status">
         {isPreviewing ? <LoaderCircle className="agent-spinner" size={26} aria-hidden="true" /> : <FileText size={26} aria-hidden="true" />}
-        <strong>{t(isPreviewing ? (busy === "generate" ? "模型正在生成题目…" : "正在解析题包…") : "题目将在这里显示")}</strong>
-        <p>{t(isPreviewing && busy === "generate" ? "生成含代码和题解的题包可能需要一分钟。" : "检查题目、初始代码、测试和题解后，再确认导入。")}</p>
+        <strong>{t(isPreviewing ? (busy === "generate" ? (isReceiving ? "正在接收题包正文…" : "等待模型输出题包正文…") : "正在解析题包…") : "题目将在这里显示")}</strong>
+        <p>{t(isPreviewing && busy === "generate" ? (isReceiving ? "接收完毕后将校验完整题包。" : "最多等待 5 分钟收到第一段正文。") : "检查题目、初始代码、测试和题解后，再确认导入。")}</p>
       </div>}
     </section>
     </div> : <div className="form-stack agent-mcp">
@@ -348,6 +422,6 @@ export function ProblemAgent({ onClose, onImported }: {
       {busy && <p role="status" className="muted">{t("处理中…")}</p>}
       {feedback && <p role="status" className="text-success">{feedback}</p>}
     </div>}
-    <ModelError error={error} />
+    {!hasGenerationResponse && <ModelError error={error} />}
   </Modal>;
 }

@@ -1,0 +1,65 @@
+{
+  "ok": true,
+  "routes": {
+    "/problems": {
+      "overflow": 0,
+      "hasMain": true,
+      "hasNav": true,
+      "hasH1": true,
+      "keyboardMovedFocus": true,
+      "unlabeled": [],
+      "primary_header_actions": 3,
+      "zero_quota_discovery": true,
+      "pressure_hits": []
+    },
+    "/study-plans": {
+      "overflow": 0,
+      "hasMain": true,
+      "hasNav": true,
+      "hasH1": true,
+      "keyboardMovedFocus": true,
+      "unlabeled": []
+    },
+    "/categories": {
+      "overflow": 0,
+      "hasMain": true,
+      "hasNav": true,
+      "hasH1": true,
+      "keyboardMovedFocus": true,
+      "unlabeled": []
+    },
+    "/universe": {
+      "overflow": 0,
+      "hasMain": true,
+      "hasNav": true,
+      "hasH1": true,
+      "keyboardMovedFocus": true,
+      "unlabeled": []
+    },
+    "/architecture": {
+      "overflow": 0,
+      "hasMain": true,
+      "hasNav": true,
+      "hasH1": true,
+      "keyboardMovedFocus": true,
+      "unlabeled": []
+    },
+    "/architecture/quality": {
+      "overflow": 0,
+      "hasMain": true,
+      "hasNav": true,
+      "hasH1": true,
+      "keyboardMovedFocus": true,
+      "unlabeled": []
+    },
+    "/architecture/standards": {
+      "overflow": 0,
+      "hasMain": true,
+      "hasNav": true,
+      "hasH1": true,
+      "keyboardMovedFocus": true,
+      "unlabeled": [],
+      "live_scorecard_cards": 6
+    }
+  }
+}

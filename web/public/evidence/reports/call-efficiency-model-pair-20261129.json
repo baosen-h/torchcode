@@ -1,0 +1,139 @@
+{
+  "protocol": 1,
+  "results": [
+    {
+      "variant": "previous",
+      "source_id": "cb9c58904170486c",
+      "section": "news",
+      "snapshot_sha256": "d80eb3c955d8180822304bebf750b294608331b96e2674dcd4dd489fc035c372",
+      "state": "rejected",
+      "reason": "tutorial did not pass validation",
+      "calls": 1,
+      "tokens": 2504,
+      "elapsed_seconds": 9.03,
+      "truncated": 0,
+      "rejected_calls": 1,
+      "stages": [
+        {
+          "stage": "tutorial",
+          "maximum": 8192,
+          "tokens": 2504,
+          "reasoning_tokens": 425,
+          "validation": "rejected",
+          "error_type": "validation_schema"
+        }
+      ]
+    },
+    {
+      "variant": "current",
+      "source_id": "cb9c58904170486c",
+      "section": "news",
+      "snapshot_sha256": "d80eb3c955d8180822304bebf750b294608331b96e2674dcd4dd489fc035c372",
+      "state": "accepted",
+      "reason": "",
+      "calls": 2,
+      "tokens": 13621,
+      "elapsed_seconds": 45.24,
+      "truncated": 0,
+      "rejected_calls": 0,
+      "stages": [
+        {
+          "stage": "lesson",
+          "maximum": 49152,
+          "tokens": 7718,
+          "reasoning_tokens": 3846,
+          "validation": "accepted",
+          "error_type": ""
+        },
+        {
+          "stage": "review",
+          "maximum": 32768,
+          "tokens": 5903,
+          "reasoning_tokens": 3578,
+          "validation": "accepted",
+          "error_type": ""
+        }
+      ]
+    },
+    {
+      "variant": "previous",
+      "source_id": "unet",
+      "section": "classic",
+      "snapshot_sha256": "cc8320b7029fec238a67b19bff5d77805ad94760279ad6795e7712d7b21530ec",
+      "state": "accepted",
+      "reason": "",
+      "calls": 4,
+      "tokens": 25150,
+      "elapsed_seconds": 97.6,
+      "truncated": 1,
+      "rejected_calls": 1,
+      "stages": [
+        {
+          "stage": "tutorial",
+          "maximum": 8192,
+          "tokens": 4730,
+          "reasoning_tokens": 2201,
+          "validation": "accepted",
+          "error_type": ""
+        },
+        {
+          "stage": "exercise",
+          "maximum": 8192,
+          "tokens": 5503,
+          "reasoning_tokens": 2694,
+          "validation": "accepted",
+          "error_type": ""
+        },
+        {
+          "stage": "review",
+          "maximum": 8192,
+          "tokens": 10357,
+          "reasoning_tokens": 8192,
+          "validation": "rejected",
+          "error_type": "validation_other"
+        },
+        {
+          "stage": "review",
+          "maximum": 12288,
+          "tokens": 4560,
+          "reasoning_tokens": 2352,
+          "validation": "accepted",
+          "error_type": ""
+        }
+      ]
+    },
+    {
+      "variant": "current",
+      "source_id": "unet",
+      "section": "classic",
+      "snapshot_sha256": "cc8320b7029fec238a67b19bff5d77805ad94760279ad6795e7712d7b21530ec",
+      "state": "accepted",
+      "reason": "",
+      "calls": 2,
+      "tokens": 14620,
+      "elapsed_seconds": 59.35,
+      "truncated": 0,
+      "rejected_calls": 0,
+      "stages": [
+        {
+          "stage": "lesson",
+          "maximum": 49152,
+          "tokens": 9561,
+          "reasoning_tokens": 5202,
+          "validation": "accepted",
+          "error_type": ""
+        },
+        {
+          "stage": "review",
+          "maximum": 32768,
+          "tokens": 5059,
+          "reasoning_tokens": 2467,
+          "validation": "accepted",
+          "error_type": ""
+        }
+      ]
+    }
+  ],
+  "scope": "Two frozen public sources, one news and one classic. Same Flash low model and unchanged quality gates. No live publication or report overwrite.",
+  "limitations": "Two paired sources do not establish long-run success or the 30-article cost distribution."
+}

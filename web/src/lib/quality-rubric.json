@@ -1,0 +1,212 @@
+{
+  "version": 2,
+  "metrics": [
+    [
+      "library-desktop",
+      "桌面打开题库",
+      "Desktop library ready",
+      "ms"
+    ],
+    [
+      "problem-desktop",
+      "桌面打开题面",
+      "Desktop problem ready",
+      "ms"
+    ],
+    [
+      "library-mobile",
+      "手机打开题库",
+      "Mobile library ready",
+      "ms"
+    ],
+    [
+      "problem-mobile",
+      "手机打开题面",
+      "Mobile problem ready",
+      "ms"
+    ],
+    [
+      "random-draw",
+      "随机题可换题",
+      "Random draw changes the problem",
+      "check"
+    ],
+    [
+      "database-link",
+      "架构图可打开数据库设计",
+      "Architecture links to schema",
+      "check"
+    ],
+    [
+      "course-link",
+      "架构变更可打开课程练习",
+      "Architecture links to a course problem",
+      "check"
+    ],
+    [
+      "universe-return",
+      "星图与题面可往返",
+      "Navigate between stars and problems",
+      "check"
+    ],
+    [
+      "mobile-width",
+      "手机页面宽度适配",
+      "Mobile pages fit the viewport",
+      "check"
+    ],
+    [
+      "statement",
+      "双语题面和题解",
+      "Bilingual problem and solution",
+      "ratio"
+    ],
+    [
+      "examples",
+      "至少两组双语示例",
+      "At least two bilingual examples",
+      "ratio"
+    ],
+    [
+      "assertions",
+      "至少三条启用的有效断言",
+      "At least three enabled assertions",
+      "ratio"
+    ],
+    [
+      "reference",
+      "参考解能通过所有启用测试",
+      "Reference passes every enabled test",
+      "ratio"
+    ],
+    [
+      "random-draw-time",
+      "随机换题",
+      "Change random problem",
+      "action"
+    ],
+    [
+      "database-link-time",
+      "架构打开数据库图",
+      "Open data model",
+      "action"
+    ],
+    [
+      "course-link-time",
+      "架构打开课程题",
+      "Open course problem",
+      "action"
+    ],
+    [
+      "universe-return-time",
+      "星图与题面往返",
+      "Problem round trip",
+      "action"
+    ],
+    [
+      "library-search-time",
+      "题库关键词搜索",
+      "Search the library",
+      "action"
+    ],
+    [
+      "topic-focus-time",
+      "星图展开主题",
+      "Expand a topic",
+      "action"
+    ],
+    [
+      "library-search",
+      "题库搜索成功",
+      "Search renders a match",
+      "check"
+    ],
+    [
+      "topic-focus",
+      "主题展开成功",
+      "Topic expands its problems",
+      "check"
+    ],
+    [
+      "auto-preview",
+      "生成可导入预览",
+      "Produce a valid preview",
+      "automation"
+    ],
+    [
+      "auto-apply",
+      "执行导入",
+      "Apply the import",
+      "automation"
+    ],
+    [
+      "auto-retry",
+      "重试不重复创建",
+      "Deduplicate repeated requests",
+      "automation"
+    ],
+    [
+      "auto-reject",
+      "拒绝不合规题包",
+      "Reject an invalid pack",
+      "automation"
+    ],
+    [
+      "auto-end-to-end",
+      "全流程无人介入通过",
+      "End-to-end without intervention",
+      "automation"
+    ],
+    [
+      "auto-time",
+      "导入回放全流程",
+      "Import replay round trip",
+      "automation-time"
+    ],
+    [
+      "draft-save-time",
+      "草稿输入到保存",
+      "Save a draft",
+      "action"
+    ],
+    [
+      "draft-save",
+      "草稿输入到保存",
+      "Save a draft",
+      "check"
+    ],
+    [
+      "run-tests-time",
+      "运行测试到结果",
+      "Run tests",
+      "action"
+    ],
+    [
+      "run-tests",
+      "运行测试到结果",
+      "Run tests",
+      "check"
+    ],
+    [
+      "read-document-time",
+      "打开文档到正文",
+      "Read a document",
+      "action"
+    ],
+    [
+      "read-document",
+      "打开文档到正文",
+      "Read a document",
+      "check"
+    ]
+  ],
+  "measurement": {
+    "dataset": "quality-course-v2",
+    "browser_cache": "disabled",
+    "server_cache": "warmed-per-route",
+    "rounds": 9,
+    "timeout_ms": 20000,
+    "summary": "nearest-rank P75 of successful samples; failures separate",
+    "comparison": "same dataset, hardware, browser, protocol and profile; interleaved versions required for causal claims"
+  }
+}

@@ -1,0 +1,78 @@
+{
+  "standards": {
+    "ui-typography-readability": {
+      "status": "PASS",
+      "measured": {
+        "bodyFontFamily": "Inter, \"Inter Fallback\", Inter, \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", \"Noto Sans SC\", system-ui, sans-serif",
+        "proseFontSizePx": 15.5,
+        "proseLineHeightRatio": 1.75,
+        "minControlFontPx": 12,
+        "minDocControlFontPx": 12
+      }
+    },
+    "ui-design-consistency": {
+      "status": "PASS",
+      "measured": {
+        "tokens": {
+          "required": [
+            "--surface-0",
+            "--surface-1",
+            "--surface-2",
+            "--border-subtle",
+            "--accent-warm"
+          ],
+          "present": [
+            "--surface-0",
+            "--surface-1",
+            "--surface-2",
+            "--border-subtle",
+            "--accent-warm"
+          ],
+          "ok": true
+        },
+        "nav": {
+          "navCount": 6,
+          "hrefs": [
+            "/problems",
+            "/universe",
+            "/study-plans",
+            "/daily",
+            "/categories",
+            "/documents"
+          ],
+          "hasUniverseInNav": true
+        },
+        "command_palette_open": true,
+        "command_palette_ms": 188.7
+      }
+    },
+    "ui-document-ergonomics": {
+      "status": "PASS",
+      "measured": {
+        "hasSidebarCollapseToggle": true,
+        "minDocControlFontPx": 12,
+        "mobile_overflow_px": 0
+      }
+    },
+    "speed-flash-feel": {
+      "status": "PASS",
+      "measured": {
+        "gzip_library_search": {
+          "content_encoding": "gzip",
+          "wire_bytes": 11539,
+          "raw_bytes": 46937,
+          "ratio": 0.246,
+          "ok": true
+        }
+      }
+    },
+    "env-rationality": {
+      "status": "PASS",
+      "measured": {
+        "latency_ms": 44.4,
+        "has_capability_flags": true,
+        "ok": true
+      }
+    }
+  }
+}

@@ -1,0 +1,299 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Check, Circle, FolderOpen, Layers, Newspaper, Pencil, Play, Plus, Search, Trash2, X } from "lucide-react";
+import { api, apiResponse, errorMessage, problemTitle, STATUS_LABELS, type StudyPlan, type StudyPlanCategory, type StudyPlanInput, type Task } from "@/lib/api";
+import { useLanguage } from "@/lib/i18n";
+import { studyPlanPath, studyProblemPath } from "@/lib/study-plans";
+import { useLibrary } from "./library-provider";
+import { LoadingState } from "./loading-state";
+import { DifficultyBadge, ErrorNotice, Modal } from "./ui";
+
+type PlanEntry = { task: Task; section: string; position: number };
+const planGroups = [
+  { category: "daily", label: "每日练习", icon: Newspaper },
+  { category: "course", label: "专题课程", icon: Layers },
+  { category: "personal", label: "个人题集", icon: FolderOpen },
+] as const;
+
+function planEntries(plan: StudyPlan, tasksById: Map<string, Task>, locale: string) {
+  return plan.items.flatMap((item, index) => {
+    const task = tasksById.get(item.task_id);
+    return task ? [{ task, section: (locale === "en" && item.section_en) || item.section, position: index + 1 }] : [];
+  });
+}
+
+function StudyPlanEditor({ plan, tasks, onClose, onSaved }: {
+  plan?: StudyPlan; tasks: Task[]; onClose: () => void; onSaved: (plan: StudyPlan) => void;
+}) {
+  const { t, locale } = useLanguage();
+  const [title, setTitle] = useState(plan?.title ?? "");
+  const [description, setDescription] = useState(plan?.description ?? "");
+  const [category, setCategory] = useState<StudyPlanCategory>(plan?.category ?? "personal");
+  const [items, setItems] = useState<StudyPlanInput["items"]>(plan?.items ?? []);
+  const [query, setQuery] = useState("");
+  const [selected, setSelected] = useState("");
+  const [error, setError] = useState("");
+  const [isSaving, setIsSaving] = useState(false);
+  const tasksById = new Map(tasks.map((task) => [task.id, task]));
+  const included = new Set(items.map((item) => item.task_id));
+  const matchingTasks = tasks.filter((task) => !included.has(task.id) &&
+    `${task.problem_number} ${problemTitle(task, locale)}`.toLowerCase().includes(query.trim().toLowerCase()));
+
+  function moveItem(index: number, step: number) {
+    const order = [...items];
+    const target = index + step;
+    [order[index], order[target]] = [order[target], order[index]];
+    setItems(order);
+  }
+
+  async function save() {
+    if (isSaving) return;
+    setIsSaving(true);
+    setError("");
+    try {
+      const result = await api<StudyPlan>(plan ? studyPlanPath(plan.id) : "/study-plans", {
+        method: plan ? "PUT" : "POST",
+        body: JSON.stringify({ title, description, items, category,
+          title_en: title === plan?.title ? plan.title_en : undefined,
+          description_en: description === plan?.description ? plan.description_en : undefined }),
+      });
+      onSaved(result);
+    } catch (failure) {
+      setError(errorMessage(failure));
+    } finally {
+      setIsSaving(false);
+    }
+  }
+
+  return <Modal title={t(plan ? "编辑题集" : "新建题集")} onClose={onClose} wide isBusy={isSaving}>
+    <form className="form-stack" onSubmit={(event) => { event.preventDefault(); void save(); }}>
+      <fieldset className="form-stack" disabled={isSaving}>
+        <label className="form-label">{t("题集名称")}<input className="field" value={title} onChange={(event) => setTitle(event.target.value)} required maxLength={100} /></label>
+        <label className="form-label">{t("题集简介")}<textarea className="field" rows={2} value={description} onChange={(event) => setDescription(event.target.value)} maxLength={2000} /></label>
+        <label className="form-label">{t("题集分类")}<select className="field" value={category} onChange={(event) => setCategory(event.target.value as StudyPlanCategory)}>
+          {planGroups.map((group) => <option key={group.category} value={group.category}>{t(group.label)}</option>)}
+        </select></label>
+        <div className="study-editor-add">
+          <input className="field" type="search" aria-label={t("搜索题目")} placeholder={t("搜索题目")} value={query}
+            onChange={(event) => { setQuery(event.target.value); setSelected(""); }} />
+          <select className="field" aria-label={t("选择题目")} value={selected} onChange={(event) => setSelected(event.target.value)}>
+            <option value="">{t("选择题目")}</option>
+            {matchingTasks.slice(0, 100).map((task) => <option key={task.id} value={task.id}>#{task.problem_number} {problemTitle(task, locale)}</option>)}
+          </select>
+          <button type="button" className="button" disabled={!selected || items.length >= 500} onClick={() => {
+            setItems([...items, { task_id: selected, section: items.at(-1)?.section ?? "" }]);
+            setSelected("");
+          }}><Plus size={15} />{t("加入题集")}</button>
+        </div>
+        {!!items.length && <ol className="study-editor-items">
+          {items.map((item, index) => {
+            const task = tasksById.get(item.task_id);
+            const name = task ? problemTitle(task, locale) : item.task_id;
+            return <li key={item.task_id}>
+              <strong>{index + 1}. {name}</strong>
+              <input className="field" aria-label={t("第 {0} 题的章节", index + 1)} placeholder={t("章节名（可选）")} value={item.section} maxLength={100}
+                onChange={(event) => setItems(items.map((entry, position) => position === index ? { ...entry, section: event.target.value, section_en: undefined } : entry))} />
+              <div className="study-row-actions">
+                <button type="button" className="icon-button" disabled={!index} aria-label={t("上移 {0}", name)} onClick={() => moveItem(index, -1)}><ArrowUp size={15} /></button>
+                <button type="button" className="icon-button" disabled={index === items.length - 1} aria-label={t("下移 {0}", name)} onClick={() => moveItem(index, 1)}><ArrowDown size={15} /></button>
+                <button type="button" className="icon-button" aria-label={t("移除 {0}", name)} onClick={() => setItems(items.filter((entry) => entry.task_id !== item.task_id))}><X size={15} /></button>
+              </div>
+            </li>;
+          })}
+        </ol>}
+        <ErrorNotice message={error} />
+        <div className="modal-actions">
+          <button type="button" className="button" onClick={onClose}>{t("取消")}</button>
+          <button type="submit" className="button button-primary" disabled={!title.trim()}>{t("保存")}</button>
+        </div>
+      </fieldset>
+    </form>
+  </Modal>;
+}
+
+export function StudyPlans({ id }: { id?: string }) {
+  const { t, locale } = useLanguage();
+  const router = useRouter();
+  const { account, tasks, study_plans: plans = [], error, isLoading, refresh } = useLibrary();
+  const [isEditing, setIsEditing] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
+  const [isBusy, setIsBusy] = useState(false);
+  const [actionError, setActionError] = useState("");
+  const [planQuery, setPlanQuery] = useState("");
+  const [planFilter, setPlanFilter] = useState<"" | StudyPlanCategory>("");
+  const [showAllDaily, setShowAllDaily] = useState(false);
+  const canEdit = account?.role !== "guest";
+  const plan = plans.find((item) => item.id === id);
+  const tasksById = new Map(tasks.map((task) => [task.id, task]));
+  const normalizedPlanQuery = planQuery.trim().toLocaleLowerCase();
+  const filteredPlans = plans.filter((item) => {
+    const category = item.category ?? "personal";
+    if (planFilter && category !== planFilter) return false;
+    if (!normalizedPlanQuery) return true;
+    const itemTaskTitles = item.items.map((entry) => {
+      const matched = tasksById.get(entry.task_id);
+      return matched ? `${matched.title} ${matched.title_zh ?? ""} ${matched.title_en ?? ""}` : "";
+    });
+    const haystack = [item.title, item.title_en, item.description, item.description_en, ...itemTaskTitles]
+      .filter(Boolean)
+      .join(" ")
+      .toLocaleLowerCase();
+    return haystack.includes(normalizedPlanQuery);
+  });
+  const entries = plan ? planEntries(plan, tasksById, locale) : [];
+  const planTitle = (locale === "en" && plan?.title_en) || plan?.title;
+  const planDescription = (locale === "en" && plan?.description_en) || plan?.description;
+  const next = entries.find(({ task }) => task.progress.status !== "solved");
+  const sections: { title: string; entries: PlanEntry[] }[] = [];
+  for (const entry of entries) {
+    const section = sections.at(-1);
+    if (section?.title === entry.section) section.entries.push(entry);
+    else sections.push({ title: entry.section, entries: [entry] });
+  }
+
+  function onSaved(saved: StudyPlan) {
+    setIsEditing(false);
+    void refresh().then(() => router.push(studyPlanPath(saved.id))).catch((failure) => setActionError(errorMessage(failure)));
+  }
+
+  async function remove() {
+    if (!plan) return;
+    setIsBusy(true);
+    setActionError("");
+    try {
+      await apiResponse(studyPlanPath(plan.id), { method: "DELETE" });
+      setIsDeleting(false);
+      router.replace("/study-plans");
+      await refresh();
+    } catch (failure) {
+      setActionError(errorMessage(failure));
+    } finally {
+      setIsBusy(false);
+    }
+  }
+
+  return <main className="study-workspace workspace-scroll" tabIndex={0}>
+    {id && <Link className="text-button study-back" href="/study-plans"><ArrowLeft size={15} />{t("全部题集")}</Link>}
+    <ErrorNotice message={error || (!isDeleting ? actionError : "")} onRetry={error ? () => void refresh().catch(() => undefined) : undefined} />
+    {isLoading && <LoadingState />}
+    {!id && !isLoading && <>
+      <header className="study-heading">
+        <div><h1>{t("题集")}</h1><p>{t("按主题和章节浏览练习。")}</p></div>
+        {canEdit && <button type="button" className="button button-primary" onClick={() => setIsEditing(true)}><Plus size={16} />{t("新建题集")}</button>}
+      </header>
+      {plans.length > 0 && <div className="study-toolbar" role="search">
+        <label className="search-field study-search-field">
+          <Search size={16} aria-hidden="true" />
+          <input
+            type="search"
+            aria-label={locale === "zh-CN" ? "搜索题集名称、日期或包含题目" : "Search study plans, dates, or problems"}
+            placeholder={locale === "zh-CN" ? "搜索题集名称、日期或包含题目…" : "Search plans, dates, or included problems…"}
+            value={planQuery}
+            onChange={(event) => setPlanQuery(event.target.value)}
+          />
+          {planQuery && <button type="button" className="icon-button" aria-label={locale === "zh-CN" ? "清空搜索" : "Clear search"} onClick={() => setPlanQuery("")}><X size={14} /></button>}
+        </label>
+        <div className="study-filter-pills" role="group" aria-label={locale === "zh-CN" ? "按分组筛选题集" : "Filter plan group"}>
+          <button type="button" className={planFilter === "" ? "is-active" : ""} onClick={() => setPlanFilter("")}>
+            {locale === "zh-CN" ? `全部 (${plans.length})` : `All (${plans.length})`}
+          </button>
+          {planGroups.map(({ category, label }) => {
+            const count = plans.filter((item) => (item.category ?? "personal") === category).length;
+            if (!count) return null;
+            return <button key={category} type="button" className={planFilter === category ? "is-active" : ""} onClick={() => setPlanFilter(category)}>
+              {t(label)} ({count})
+            </button>;
+          })}
+        </div>
+      </div>}
+      {planGroups.map(({ category, label, icon: Icon }) => {
+        const groupPlans = filteredPlans.filter((item) => (item.category ?? "personal") === category);
+        if (!groupPlans.length) return null;
+        const shouldCollapseDaily = category === "daily" && !normalizedPlanQuery && !showAllDaily && groupPlans.length > 6;
+        const shownPlans = shouldCollapseDaily ? groupPlans.slice(0, 6) : groupPlans;
+        return <section className="study-group" key={category} aria-labelledby={`study-group-${category}`}>
+          <div className="study-group-header">
+            <h2 id={`study-group-${category}`}>{t(label)} <span>({groupPlans.length})</span></h2>
+            {category === "daily" && !normalizedPlanQuery && groupPlans.length > 6 && (
+              <button type="button" className="text-button" onClick={() => setShowAllDaily((prev) => !prev)}>
+                {showAllDaily
+                  ? (locale === "zh-CN" ? "收起较早期数" : "Show fewer")
+                  : (locale === "zh-CN" ? `展开全部 ${groupPlans.length} 期` : `Show all ${groupPlans.length}`)}
+              </button>
+            )}
+          </div>
+          <div className="study-card-grid">{shownPlans.map((item) => {
+            const totalCount = item.items.length;
+            const solvedCount = item.items.reduce(
+              (count, entry) => count + (tasksById.get(entry.task_id)?.progress.status === "solved" ? 1 : 0),
+              0,
+            );
+            const progressPercent = totalCount ? Math.round((solvedCount / totalCount) * 100) : 0;
+            return <Link className="study-card" key={item.id} href={studyPlanPath(item.id)}>
+              <div className="study-card-top"><span><Icon size={19} /></span><ArrowRight size={16} /></div>
+              <div className="study-card-body"><h3>{(locale === "en" && item.title_en) || item.title}</h3><p>{(locale === "en" && item.description_en) || item.description}</p></div>
+              <div className="study-card-footer">
+                <span className="study-card-progress-text">
+                  {solvedCount === totalCount && totalCount > 0
+                    ? t("{0} / {1} 已完成", solvedCount, totalCount)
+                    : t("{0} / {1} 题", solvedCount, totalCount)}
+                </span>
+                <div className="study-card-bar" aria-hidden="true">
+                  <div className={`study-card-bar-fill${solvedCount === totalCount && totalCount > 0 ? " is-complete" : ""}`} style={{ width: `${progressPercent}%` }} />
+                </div>
+              </div>
+            </Link>;
+          })}</div>
+        </section>;
+      })}
+      {plans.length > 0 && !filteredPlans.length && <p className="study-empty" role="status">{locale === "zh-CN" ? "没有匹配的题集，换个关键词或日期试试。" : "No matching study plans found."}</p>}
+      {!plans.length && !error && <p className="study-empty">{t("这里还没有题集。")}</p>}
+    </>}
+    {id && !isLoading && !plan && !error && <p className="study-empty">{t("题集不存在，可能已被删除")}</p>}
+    {plan && <div className="study-layout">
+      <aside className="study-summary">
+        <span className="study-emblem"><Layers size={26} /></span>
+        <h1>{planTitle}</h1>
+        {planDescription && <p>{planDescription}</p>}
+        {entries.length > 0 && <Link className="button button-primary" href={studyProblemPath((next ?? entries[0]).task.id, studyPlanPath(plan.id))}>
+          <Play size={16} />{t(!next ? "复习题集" : entries.some(({ task }) => task.progress.status !== "todo") ? "继续练习" : "开始练习")}
+        </Link>}
+        {canEdit && <div className="study-row-actions">
+          <button type="button" className="button button-small" onClick={() => setIsEditing(true)}><Pencil size={15} />{t("编辑题集")}</button>
+          <button type="button" className="icon-button danger" aria-label={t("删除题集")} title={t("删除题集")}
+            onClick={() => { setActionError(""); setIsDeleting(true); }}><Trash2 size={15} /></button>
+        </div>}
+      </aside>
+      <div className="study-outline">
+        {!entries.length && <p className="study-empty">{t("这个题集还没有题目。")}</p>}
+        {sections.map((section) => <section className="study-section" key={section.entries[0].task.id}>
+          <h2>{section.title || t(sections.length > 1 ? "其他练习" : "练习题目")} <span>{t("{0} 道题", section.entries.length)}</span></h2>
+          <ol start={section.entries[0].position}>
+            {section.entries.map(({ task, position }) => <li key={task.id}>
+              <Link href={studyProblemPath(task.id, studyPlanPath(plan.id))}>
+                <span className={`study-status study-status-${task.progress.status}`} title={t(STATUS_LABELS[task.progress.status])}>
+                  <span className="visually-hidden">{t(STATUS_LABELS[task.progress.status])}</span>
+                  {task.progress.status === "solved" ? <Check size={15} /> : <Circle size={15} />}
+                </span>
+                <span className="study-task-position">{position}.</span><strong>{problemTitle(task, locale)}</strong>
+                <DifficultyBadge difficulty={task.difficulty} /><ArrowRight className="study-task-arrow" size={16} />
+              </Link>
+            </li>)}
+          </ol>
+        </section>)}
+      </div>
+    </div>}
+    {isEditing && <StudyPlanEditor plan={plan} tasks={tasks} onClose={() => setIsEditing(false)} onSaved={onSaved} />}
+    {isDeleting && plan && <Modal title={t("删除题集")} onClose={() => setIsDeleting(false)} isBusy={isBusy}>
+      <p>{t("确定删除「{0}」？其中的题目和练习进度仍可在题库查看。", planTitle)}</p>
+      <ErrorNotice message={actionError} />
+      <div className="modal-actions">
+        <button type="button" className="button" onClick={() => setIsDeleting(false)} disabled={isBusy}>{t("取消")}</button>
+        <button type="button" className="button button-danger" onClick={() => void remove()} disabled={isBusy}>{t("删除")}</button>
+      </div>
+    </Modal>}
+  </main>;
+}

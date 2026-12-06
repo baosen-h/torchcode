@@ -1,6 +1,7 @@
 
 import { translate as t } from "./i18n";
 export type TaskStatus = "todo" | "attempted" | "solved";
+export type LearningReview = { task_id: string; rating: "again" | "guided" | "independent"; stage: number; reviewed_at: string; due_at: string; reflection?: string };
 export type Difficulty = "" | "Easy" | "Medium" | "Hard";
 
 export type Progress = {
@@ -12,8 +13,15 @@ export type Progress = {
   last_opened_at: string | null;
 };
 
+export type CategoryKind = "domain" | "topic" | "track";
 export type CategoryNames = { name: string; name_zh?: string | null; name_en?: string | null };
-export type Category = CategoryNames & { id: string; position: number; created_at?: string | null };
+export type Category = CategoryNames & {
+  id: string;
+  position: number;
+  created_at?: string | null;
+  parent_id?: string | null;
+  kind?: CategoryKind;
+};
 export type TestCase = { id: string; name: string; code: string; enabled: boolean };
 export type Task = {
   id: string;
@@ -32,9 +40,12 @@ export type Task = {
 };
 
 export type TaskDetails = Omit<Task, "search_text"> & {
+  review?: LearningReview | null;
   hint: string;
   description: string;
+  description_en?: string;
   solution?: string;
+  solution_en?: string;
   initial_code: string;
   test_cases: TestCase[];
   tests_revision: number;
@@ -51,7 +62,11 @@ export type TaskInput = {
   category_ids: string[];
 };
 
-export type Library = { database_id: string; api_version?: number; categories: Category[]; tasks: Task[] };
+export type StudyPlanItem = { task_id: string; section: string; section_en?: string };
+export type StudyPlanCategory = "daily" | "course" | "personal";
+export type StudyPlanInput = { title: string; title_en?: string; description: string; description_en?: string; category?: StudyPlanCategory; items: StudyPlanItem[] };
+export type StudyPlan = StudyPlanInput & { id: string };
+export type Library = { database_id: string; api_version?: number; categories: Category[]; tasks: Task[]; study_plans?: StudyPlan[]; learning_reviews?: LearningReview[] };
 
 export function problemTitle(task: Pick<Task, "title" | "title_zh" | "title_en">, locale: string) {
   return (locale === "en" ? task.title_en : task.title_zh) || task.title;
@@ -81,7 +96,14 @@ export function clearTaskCache(taskId: string) {
   } catch { /* Browser cache is optional. */ }
 }
 
-export async function api<T>(path: string, options: RequestInit = {}): Promise<T> {
+export function apiRequestHeaders(): Record<string, string> {
+  const accountMeta = browserAccount();
+  if (!accountMeta) return {};
+  return { "X-TorchCode-Account": accountMeta.content,
+    ...(accountMeta.dataset.role === "guest" ? { "X-TorchCode-Guest": "1" } : {}) };
+}
+
+export async function apiResponse(path: string, options: RequestInit = {}): Promise<Response> {
   const accountMeta = browserAccount();
   const accountId = accountMeta?.content;
   const response = await fetch(`${API_BASE}${path}`, {
@@ -89,16 +111,15 @@ export async function api<T>(path: string, options: RequestInit = {}): Promise<T
     cache: "no-store",
     headers: {
       ...(options.body && !(options.body instanceof Blob) ? { "Content-Type": "application/json" } : {}),
-      ...(accountId ? { "X-TorchCode-Account": accountId } : {}),
-      ...(accountMeta?.dataset.role === "guest" ? { "X-TorchCode-Guest": "1" } : {}),
+      ...apiRequestHeaders(),
       ...options.headers,
     },
   });
   if (accountId && (response.status === 401 || response.headers.has("X-TorchCode-Account-Changed"))) {
     window.location.replace("/problems");
   }
-  const data = await response.json().catch(() => null);
   if (!response.ok) {
+    const data = await response.json().catch(() => null);
     const detail = data?.detail;
     if (typeof detail === "string") throw new Error(detail);
     if (typeof detail?.message === "string" && typeof detail.raw_response === "string") {
@@ -109,6 +130,12 @@ export async function api<T>(path: string, options: RequestInit = {}): Promise<T
     ).join("\n"));
     throw new Error(t("请求失败（{0}），请检查后端服务是否已启动。", response.status));
   }
+  return response;
+}
+
+export async function api<T>(path: string, options: RequestInit = {}): Promise<T> {
+  const response = await apiResponse(path, options);
+  const data = await response.json().catch(() => null);
   if (data === null) throw new Error(t("后端未返回有效数据，请检查 API 地址。 "));
   return data as T;
 }
@@ -156,6 +183,10 @@ export const STATUS_LABELS: Record<TaskStatus, string> = {
 export const COMPLETION_LABELS = { manual: "自行确认", tests: "测试通过", legacy: "历史完成记录" };
 
 export function safeReturnPath(value: string | null) {
+  if (value === "/architecture#changes") return value;
+  if (value && /^\/universe\?star=[A-Za-z0-9_-]+$/.test(value)) return value;
   if (value === "/problems" || value?.startsWith("/problems?")) return value;
+  if (value && /^\/study-plans\/plan_[a-f0-9]{32}$/.test(value)) return value;
+  if (value && /^\/daily\/\d{4}-\d{2}-\d{2}\/[A-Za-z0-9_-]+(?:#practice)?$/.test(value)) return value;
   return "/problems";
 }

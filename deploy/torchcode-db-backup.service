@@ -1,0 +1,8 @@
+[Unit]
+Description=TorchCode rolling SQLite backup (15-minute RPO)
+After=network.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/torchcode-daily-current
+ExecStart=/opt/torchcode/.venv/bin/python scripts/backup_database.py --source /var/lib/torchcode/library.db --dest /var/backups/torchcode-rolling --keep 48

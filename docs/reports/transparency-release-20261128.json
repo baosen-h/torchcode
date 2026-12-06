@@ -1,0 +1,378 @@
+{
+  "comparison_id": "transparent-standards-thinking-20261128",
+  "previous_release": "flash-five-and-usage-budgets",
+  "current_release": "transparent-standards-and-thinking",
+  "order": [
+    "baseline",
+    "current",
+    "current",
+    "baseline",
+    "baseline",
+    "current"
+  ],
+  "conditions": {
+    "fixture_sha256": "9940cfac68f8d6a88e25541e015c3f5cf57e9b065a60d71c32993d025c10918e",
+    "rubric": 2,
+    "browser": "148.0.7778.96",
+    "profile": "windows-local-v2",
+    "environment": {
+      "platform": "Windows-10-10.0.26300-SP0",
+      "machine": "AMD64",
+      "cpu": "Intel64 Family 6 Model 154 Stepping 3, GenuineIntel",
+      "logical_cpus": 20,
+      "python": "3.11.7",
+      "node": "v24.11.1"
+    },
+    "runs_per_release": 3,
+    "samples_per_metric": 27,
+    "workflow_dataset": "quality-course-v2"
+  },
+  "performance": {
+    "library-desktop": {
+      "baseline_round_p75": [
+        249,
+        248,
+        254
+      ],
+      "current_round_p75": [
+        273,
+        253,
+        256
+      ],
+      "baseline_median": 249,
+      "current_median": 256,
+      "change_percent": 2.81,
+      "direction_consistent": true
+    },
+    "problem-desktop": {
+      "baseline_round_p75": [
+        322,
+        319,
+        356
+      ],
+      "current_round_p75": [
+        342,
+        337,
+        346
+      ],
+      "baseline_median": 322,
+      "current_median": 342,
+      "change_percent": 6.21,
+      "direction_consistent": false
+    },
+    "library-mobile": {
+      "baseline_round_p75": [
+        2272,
+        2276,
+        2336
+      ],
+      "current_round_p75": [
+        2262,
+        2326,
+        2393
+      ],
+      "baseline_median": 2276,
+      "current_median": 2326,
+      "change_percent": 2.2,
+      "direction_consistent": false
+    },
+    "problem-mobile": {
+      "baseline_round_p75": [
+        2847,
+        2805,
+        2798
+      ],
+      "current_round_p75": [
+        2865,
+        2844,
+        2888
+      ],
+      "baseline_median": 2805,
+      "current_median": 2865,
+      "change_percent": 2.14,
+      "direction_consistent": true
+    }
+  },
+  "changed_file_count": 33,
+  "changed_files": [
+    {
+      "path": "AGENTS.md",
+      "state": "changed",
+      "before_sha256": "b46f3a14399e915a2768c8b0ba5a8f9edb1eb23c507c21bc6fdbfc6e06104166",
+      "after_sha256": "64eae856d4c749f2ad3ceb337f619a137ed88621a99f53d7f4ad7e02eb8a3d3e"
+    },
+    {
+      "path": "api/daily.py",
+      "state": "changed",
+      "before_sha256": "7ab28c68ef48583809a358bb623b2347b35138ebc362760fbb5142f7731098b0",
+      "after_sha256": "c477a6b5949b64a6f12342cf1de67723b4f2f743c5610e0d09f9d72c784917e7"
+    },
+    {
+      "path": "api/daily_lessons.py",
+      "state": "changed",
+      "before_sha256": "bf1eafb44a851cad784748b4195d36fb3dc61d61969d847561536d11eb59c7be",
+      "after_sha256": "8da788b0e89e9947fcf6ffa68b1e6182366b5241d45929562531a2c4609badb4"
+    },
+    {
+      "path": "api/library.py",
+      "state": "changed",
+      "before_sha256": "f41878d7ff6544b91c7dbeb2cd916023bf296645d29e8dc18f4d1fad8430f385",
+      "after_sha256": "18814605939633003191a138d36a5d197ae9f5cf5cecd0c6ba425acace1b59e7"
+    },
+    {
+      "path": "api/model_generation.py",
+      "state": "changed",
+      "before_sha256": "1f071ea9da777a1ec66a3e83a9b8cddc67bbbb8388b82ea1c554b037e3cf5fa2",
+      "after_sha256": "467e341f8da397f1d814726618bb99c408546c17146e982dff1ef424aa39796a"
+    },
+    {
+      "path": "api/model_usage.py",
+      "state": "changed",
+      "before_sha256": "11669f9503fdcf6706d6f5a428d84a2874cc581b2fedb60a7710256c1863af18",
+      "after_sha256": "11f9e09afe177e5f668b5c838ff2ceecfb5dd5455e66032368427c72aa513972"
+    },
+    {
+      "path": "api/problem_agent.py",
+      "state": "changed",
+      "before_sha256": "dff92a5d2505110fac92cb20799ebbe3600367ac9679dfe267233c242b924585",
+      "after_sha256": "6bd37558c40cc992a8c1242bc415d0e1d5d4f9e86c55cf9d7e0cfb01d3872bb9"
+    },
+    {
+      "path": "api/tests/test_capability_evidence.py",
+      "state": "changed",
+      "before_sha256": "2495f305d4cf98029eb4043139a4490cf33cf9f0cfea5a1d964bdf4dd09d2f9d",
+      "after_sha256": "52b71fa654e3a0ffcc81e78ecbec78ac6b12b4c48a3f130985b71b9df5aecc65"
+    },
+    {
+      "path": "api/tests/test_generation_usage.py",
+      "state": "changed",
+      "before_sha256": "2f38dc916d0469ca93822591aa777fbfdcb89447b35dfddf387fe5bdb06f83a6",
+      "after_sha256": "5bb5e73c9c061e21631e9079a31140c891ff4891a24fbd836ce39e861311584c"
+    },
+    {
+      "path": "api/tests/test_release_evidence.py",
+      "state": "added",
+      "before_sha256": null,
+      "after_sha256": "753644002dd341af60f6381c7aeb1a81f48b600725edce5e06bdf0c7c1a0bfba"
+    },
+    {
+      "path": "api/universe_coach.py",
+      "state": "changed",
+      "before_sha256": "541439a0c025eb2bacd232a1d50df13f36ef4833d294e341ee8c82513285b9c9",
+      "after_sha256": "6844a2abd35fd06c2ac1cdc4c6314f70ce2a08e311561bc40da1b07ecf7260a3"
+    },
+    {
+      "path": "data/library.runtime.json",
+      "state": "added",
+      "before_sha256": null,
+      "after_sha256": "7cfdc37f95f6451231ad2a8538a3b5706f08fa2690d411e307c7f9e3343469ad"
+    },
+    {
+      "path": "data/startup-backend.json",
+      "state": "added",
+      "before_sha256": null,
+      "after_sha256": "261c8dcd6e174c597c343ec250c6838dffc9857e3bee050104ee35f3b1f5e85d"
+    },
+    {
+      "path": "docs/generation-cost-standard.md",
+      "state": "changed",
+      "before_sha256": "50fa7bc02c38f926863abb138015798586f8fe2cf3acb992530cc82e7ebcbbf4",
+      "after_sha256": "778df6bfda7844b54772b152477ac083bccc13cc74676192cf4d67ed551e8a49"
+    },
+    {
+      "path": "docs/reports/saturated-checks-20261128.json",
+      "state": "added",
+      "before_sha256": null,
+      "after_sha256": "ba186f7b0199008a8fb2ed097a5240f415d54a692a317dd156e5e5580384af4e"
+    },
+    {
+      "path": "docs/reports/standards-registry-20261128.json",
+      "state": "added",
+      "before_sha256": null,
+      "after_sha256": "56442d1cca8886001e4364a08c881242525443411a3a85f16485c92425fd5dc0"
+    },
+    {
+      "path": "docs/reports/transparency-load-rounds-20261128.json",
+      "state": "added",
+      "before_sha256": null,
+      "after_sha256": "9e3ead54a464c10a6e22d54a511779e2f51ba17aa36441076d3652a7aee71142"
+    },
+    {
+      "path": "docs/standards-governance.md",
+      "state": "added",
+      "before_sha256": null,
+      "after_sha256": "774f706943e2ef11eeceb2001a21a7c552b16961a774200be650e3291be55298"
+    },
+    {
+      "path": "problem-packs/torchcode-from-zero.json",
+      "state": "changed",
+      "before_sha256": "4b94c5fddcc82394794cb60a7c1f7de730901375ad8374be4a293ad937878ca2",
+      "after_sha256": "e7990d44c09eebc02ae24911d13249ed7201c85733263ee1e58b5569105db1f9"
+    },
+    {
+      "path": "scripts/audit_saturated_standards.py",
+      "state": "added",
+      "before_sha256": null,
+      "after_sha256": "b2489c7613572a1bbeddc7a36226007d14fdf519d620047ef13553272f1566de"
+    },
+    {
+      "path": "scripts/check_release_evidence.py",
+      "state": "added",
+      "before_sha256": null,
+      "after_sha256": "b9efdaafa33122c2ea3ca8a3a2e26be327e7f25136f6c43b22925257ad83f8f3"
+    },
+    {
+      "path": "scripts/measure_quality.py",
+      "state": "changed",
+      "before_sha256": "e963a17dbd62e527ce6b9cb5c989c960b268a3006c9990f214d1a570bd3e27ed",
+      "after_sha256": "bfbd5395abb4c831bd740166245fd8d21ed66cccc7ae001510f9de94f2f2eaca"
+    },
+    {
+      "path": "scripts/publish_transparency.py",
+      "state": "added",
+      "before_sha256": null,
+      "after_sha256": "321ff2d034bc1a4f4a9f2b44c0bfe2bbd3af224e4184b3e9dacb7220c14e8d53"
+    },
+    {
+      "path": "web/src/app/(workspace)/architecture/standards/page.tsx",
+      "state": "added",
+      "before_sha256": null,
+      "after_sha256": "48f0af0903281e4ad93b0718cfbfdbd777ac9d248f3328f0e0949ab7562404fd"
+    },
+    {
+      "path": "web/src/app/architecture.css",
+      "state": "changed",
+      "before_sha256": "5ad5103a08ab1b02b25e980e948e2a6855e8c16d900dabfce6206421c448e2df",
+      "after_sha256": "25f09dcb304d9d03397ceb46bc4270fa204ea35355fced7237d6fe7d98c05b1f"
+    },
+    {
+      "path": "web/src/components/architecture-overview.tsx",
+      "state": "changed",
+      "before_sha256": "0258bcc5b3f2a6c6cb6fdba71ae6cc254c84c6aee20830244c7b5c1f1396c4d6",
+      "after_sha256": "9c6fa0f558ad052bcfb921c02c2a99d1f5999db0c83e767fb9c82d1c37cbd234"
+    },
+    {
+      "path": "web/src/components/generation-usage.tsx",
+      "state": "changed",
+      "before_sha256": "c5eb23c4e9e05c102d4e1cf6a122376dff8e13789b942e066725a3c4adb542fe",
+      "after_sha256": "538e751e2d836c083303fd91381c5d4b7209645ea20318c443c1149ba32ff290"
+    },
+    {
+      "path": "web/src/components/quality-dashboard.tsx",
+      "state": "changed",
+      "before_sha256": "c5072e2c6d25615c72711195b7baba2f14b45546a486b3ef452bcc31db5a9bf9",
+      "after_sha256": "24527971ffc08591fb1e9469821bc1c8d7a7c2c8983c93a81f56b5c5a0824047"
+    },
+    {
+      "path": "web/src/components/standards-overview.tsx",
+      "state": "added",
+      "before_sha256": null,
+      "after_sha256": "253a52671efdf15f05d586c12ccbc995be0c7aa9e457c307eb13f135d05d1941"
+    },
+    {
+      "path": "web/src/components/universe-coach.tsx",
+      "state": "changed",
+      "before_sha256": "6b9f0a23e363a12f5d4b916e485faec04ed7ad1b97597daee55766e3785f0661",
+      "after_sha256": "2e05d1d51b6ab42f429fdbc40bf05b2f49429a6507da30e961026ab8755346b9"
+    },
+    {
+      "path": "web/src/lib/architecture-map.json",
+      "state": "changed",
+      "before_sha256": "56bdfffffe1d41c25eecb95da404b546b177bb18dff6a4cd63e3f6c8f5480053",
+      "after_sha256": "97544c5034e293be6e28f23e7591f4e14296e81e8075ce011505b308d7331c87"
+    },
+    {
+      "path": "web/src/lib/quality-reports.json",
+      "state": "changed",
+      "before_sha256": "8475ae827c6f0797601fb592eefc1d8f01a539d35d7767c0858046b246f6b974",
+      "after_sha256": "edc2a49c9ca7bd8e0187c35c204ff521be3f32da5cf9dca8a419f8d46a5d2b6a"
+    },
+    {
+      "path": "web/src/lib/standards-registry.json",
+      "state": "added",
+      "before_sha256": null,
+      "after_sha256": "8c056a44c7d64f2bd2f34d551c375d24819dcde1b1bf0865f31eabddbb5f466b"
+    }
+  ],
+  "implementation_decisions": [
+    "Flash thinking enabled with low reasoning effort; reasoning tokens recorded separately.",
+    "Nineteen saturated checks archived only after same-fixture verification: four 25/25 structural checks and fifteen same-workspace workflow replays.",
+    "Historical mismatched course populations were excluded; fresh frozen workflow measurements supply the retirement evidence.",
+    "One targeted validation repair; previous assessment remains untouched on failure.",
+    "Missing comparison conditions cannot match each other: protocol, environment, frozen workload and trial count are mandatory."
+  ],
+  "real_model_validation": {
+    "model": "deepseek-flash",
+    "thinking": "enabled",
+    "reasoning_effort": "low",
+    "records": 64,
+    "state": "schema accepted",
+    "strengths": 0,
+    "evidence_gaps": 1,
+    "directions": [
+      "deepen",
+      "deepen",
+      "explore"
+    ],
+    "report_overwritten": false,
+    "usage_audit_endpoint": "/api/problem-agent/usage"
+  },
+  "unmeasured": [
+    "30-article generation token distribution and first-pass rate",
+    "Core Web Vitals from real users",
+    "full database capacity/concurrency and recovery objectives",
+    "predictive validity of frontier advice"
+  ],
+  "workflow_comparison": {
+    "previous": "/evidence/reports/transparency-baseline-workflows.json",
+    "current": "/evidence/reports/transparency-current-workflows.json",
+    "runs": 5,
+    "mobile_width_runs": 1,
+    "fixture": "quality-course-v2",
+    "result": "all replay checks passed for both versions"
+  },
+  "limitations": [
+    "The first workflow attempt used a fixture task absent from architecture history. That invalid selector was corrected identically in both versions and both workflow measurements were rerun.",
+    "Single five-trial workflow comparisons are descriptive; load comparisons use three interleaved rounds per release.",
+    "One live Flash thinking call establishes structural acceptance once, not long-run quality."
+  ],
+  "load_rounds_evidence": "/evidence/reports/transparency-load-rounds-20261128.json",
+  "verification": {
+    "automated_tests": {
+      "passed": 51
+    },
+    "production_build": "passed locally and on prepared server candidate",
+    "local_browser_qa": {
+      "viewports": [
+        "1360x900",
+        "390x844"
+      ],
+      "standards_active": 45,
+      "standards_archived": 19,
+      "document_expansion": "passed",
+      "horizontal_overflow": "none",
+      "release_comparison": "real previous/current values; no self-baseline score"
+    },
+    "production_browser_qa": {
+      "state": "passed",
+      "viewports": [
+        "1360x900",
+        "390x844"
+      ],
+      "standards_and_archive": "45 active / 19 archived",
+      "source_documents_and_reports": "accessible",
+      "comparison": "actual before/after; 96.8 load speed index; old baseline has no artificial score",
+      "thinking_and_usage": "Flash enabled/low visible and accounted",
+      "assessment_trace": "accepted; original report preserved",
+      "horizontal_overflow": "none",
+      "additional_generation_calls": 0
+    }
+  },
+  "deployment": {
+    "state": "active",
+    "verified_at": "2026-11-28T19:55:18+08:00",
+    "services": "API and web healthy",
+    "timers": "daily and ten-minute supplement active",
+    "existing_data": "preserved and checked against pre-activation backup"
+  }
+}

@@ -1,0 +1,111 @@
+{
+  "comparison_id": "resnet-focus-low-high-20261129",
+  "results": [
+    {
+      "effort": "low",
+      "model": "deepseek-flash",
+      "state": "accepted",
+      "reason": "",
+      "calls": 4,
+      "tokens": 32386,
+      "input_tokens": 11420,
+      "output_tokens": 20966,
+      "reasoning_tokens": 17219,
+      "unknown_usage_calls": 0,
+      "elapsed_seconds": 95.12,
+      "stages": [
+        {
+          "stage": "lesson",
+          "total_tokens": 9589,
+          "reasoning_tokens": 4250,
+          "validation": "accepted",
+          "error_type": "",
+          "reasoning_effort": "low",
+          "max_output_tokens": 49152
+        },
+        {
+          "stage": "review",
+          "total_tokens": 5018,
+          "reasoning_tokens": 2134,
+          "validation": "rejected",
+          "error_type": "validation_review",
+          "reasoning_effort": "low",
+          "max_output_tokens": 32768
+        },
+        {
+          "stage": "exercise",
+          "total_tokens": 9742,
+          "reasoning_tokens": 5925,
+          "validation": "accepted",
+          "error_type": "",
+          "reasoning_effort": "low",
+          "max_output_tokens": 32768
+        },
+        {
+          "stage": "review",
+          "total_tokens": 8037,
+          "reasoning_tokens": 4910,
+          "validation": "accepted",
+          "error_type": "",
+          "reasoning_effort": "low",
+          "max_output_tokens": 32768
+        }
+      ],
+      "snapshot_sha256": "3d750086c99051f79223e500bee821e66416f8b7237873f9dbd12ce90a757a06"
+    },
+    {
+      "effort": "high",
+      "model": "deepseek-flash",
+      "state": "accepted",
+      "reason": "",
+      "calls": 4,
+      "tokens": 55003,
+      "input_tokens": 12484,
+      "output_tokens": 42519,
+      "reasoning_tokens": 37845,
+      "unknown_usage_calls": 0,
+      "elapsed_seconds": 185.72,
+      "stages": [
+        {
+          "stage": "lesson",
+          "total_tokens": 12611,
+          "reasoning_tokens": 7132,
+          "validation": "accepted",
+          "error_type": "",
+          "reasoning_effort": "high",
+          "max_output_tokens": 49152
+        },
+        {
+          "stage": "review",
+          "total_tokens": 4393,
+          "reasoning_tokens": 1368,
+          "validation": "rejected",
+          "error_type": "validation_review",
+          "reasoning_effort": "high",
+          "max_output_tokens": 32768
+        },
+        {
+          "stage": "exercise",
+          "total_tokens": 14860,
+          "reasoning_tokens": 10187,
+          "validation": "accepted",
+          "error_type": "",
+          "reasoning_effort": "high",
+          "max_output_tokens": 32768
+        },
+        {
+          "stage": "review",
+          "total_tokens": 23139,
+          "reasoning_tokens": 19158,
+          "validation": "accepted",
+          "error_type": "",
+          "reasoning_effort": "high",
+          "max_output_tokens": 32768
+        }
+      ],
+      "snapshot_sha256": "3d750086c99051f79223e500bee821e66416f8b7237873f9dbd12ce90a757a06"
+    }
+  ],
+  "scope": "Same frozen projection-shortcut source, prompt, Flash model, output caps and validators; low then high; at most six calls per arm.",
+  "limitations": "One paired topic, no repeated trials or blinded human assessment. Does not establish a general quality advantage or daily spending distribution."
+}

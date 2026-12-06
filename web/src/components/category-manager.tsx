@@ -6,8 +6,8 @@ import { FormEvent, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { ArrowLeft, Check, FolderTree, GripVertical, Merge, Pencil, Plus, Sparkles, Trash2 } from "lucide-react";
-import { api, Category, errorMessage } from "@/lib/api";
-import { countCategoryProblems, findCategories, hasSameCategoryOrder } from "@/lib/categories";
+import { api, Category, type CategoryKind, errorMessage } from "@/lib/api";
+import { categoryKind, countCategoryProblems, findCategories, groupCategoriesByLayer, hasSameCategoryOrder } from "@/lib/categories";
 import { CategoryOrderEditor } from "./category-order-editor";
 import { CategorySearch } from "./category-search";
 import { useLibrary } from "./library-provider";
@@ -17,6 +17,8 @@ import { DialogLoading } from "./loading-state";
 
 const CategoryCleanup = dynamic(() => import("./category-cleanup").then((module) => module.CategoryCleanup), { loading: DialogLoading });
 const CategoryOrderAgent = dynamic(() => import("./category-order-agent").then((module) => module.CategoryOrderAgent), { loading: DialogLoading });
+const ProblemCategoryAgent = dynamic(() => import("./problem-category-agent").then((module) => module.ProblemCategoryAgent), { loading: DialogLoading });
+const CategoryWebAiModal = dynamic(() => import("./category-web-ai").then((module) => module.CategoryWebAiModal), { loading: DialogLoading });
 
 type CategoryAction = { type: "rename" | "merge" | "delete"; category: Category };
 type CategorySort = "manual" | "name" | "name-desc" | "newest" | "oldest";
@@ -32,9 +34,13 @@ export function CategoryManager() {
   const { account, categories, tasks, isLoading, error: libraryError, refresh, saveCategoryOrder } = useLibrary();
   const canManage = account?.role !== "guest";
   const [newName, setNewName] = useState("");
+  const [newKind, setNewKind] = useState<CategoryKind>("domain");
+  const [newParentId, setNewParentId] = useState("");
   const [action, setAction] = useState<CategoryAction | null>(null);
   const [chineseName, setChineseName] = useState("");
   const [englishName, setEnglishName] = useState("");
+  const [editKind, setEditKind] = useState<CategoryKind>("domain");
+  const [editParentId, setEditParentId] = useState("");
   const [targetId, setTargetId] = useState("");
   const [isBusy, setIsBusy] = useState(false);
   const [error, setError] = useState("");
@@ -45,13 +51,27 @@ export function CategoryManager() {
   const [isReordering, setIsReordering] = useState(false);
   const [isCleaning, setIsCleaning] = useState(false);
   const [isAiSorting, setIsAiSorting] = useState(false);
+  const [isAssigningProblems, setIsAssigningProblems] = useState(false);
+  const [isWebAiOpen, setIsWebAiOpen] = useState(false);
   const scrollContainer = useRef<HTMLElement>(null);
   const listHeading = useRef<HTMLDivElement>(null);
   const collator = new Intl.Collator(locale === "zh-CN" ? "zh-CN-u-co-pinyin" : locale, { numeric: true, sensitivity: "base" });
   const dateFormat = new Intl.DateTimeFormat(locale, { dateStyle: "medium" });
-  const categoryCounts = countCategoryProblems(tasks);
+  const categoryById = new Map(categories.map((category) => [category.id, category]));
+  const topDomainOptions = categories.filter((category) => !category.parent_id && categoryKind(category) === "domain");
+  const categoryCounts = countCategoryProblems(tasks, categories);
   const sortedCategories = sortCategories(categories);
-  const matches = findCategories(sortedCategories, query, categoryLabel);
+  const displayOrdered = sort === "manual" && !query.trim()
+    ? (() => {
+        const grouped = groupCategoriesByLayer(sortedCategories);
+        return [
+          ...grouped.domains.flatMap(({ category, children }) => [category, ...children]),
+          ...grouped.orphanTopics,
+          ...grouped.tracks,
+        ];
+      })()
+    : sortedCategories;
+  const matches = findCategories(displayOrdered, query, categoryLabel);
   const pageCount = Math.max(1, Math.ceil(matches.length / CATEGORIES_PER_PAGE));
   const currentPage = Math.min(page, pageCount);
   const firstIndex = (currentPage - 1) * CATEGORIES_PER_PAGE;
@@ -85,7 +105,14 @@ export function CategoryManager() {
     setIsBusy(true);
     setError("");
     try {
-      await api("/categories", { method: "POST", body: JSON.stringify({ name: newName }) });
+      await api("/categories", {
+        method: "POST",
+        body: JSON.stringify({
+          name: newName,
+          kind: newKind,
+          parent_id: newKind === "topic" ? (newParentId || null) : null,
+        }),
+      });
       setNewName("");
       await refresh();
       setMessage(t("分类已添加，可以在新增问题或题目详情中选择。"));
@@ -112,6 +139,8 @@ export function CategoryManager() {
   function openAction(type: CategoryAction["type"], category: Category) {
     setChineseName(category.name_zh || (/\p{Script=Han}/u.test(category.name) ? category.name : ""));
     setEnglishName(category.name_en || (/\p{Script=Han}/u.test(category.name) ? "" : category.name));
+    setEditKind(categoryKind(category));
+    setEditParentId(category.parent_id || "");
     setTargetId(categories.find((item) => item.id !== category.id)?.id || "");
     setError("");
     setAction({ type, category });
@@ -125,30 +154,37 @@ export function CategoryManager() {
     try {
       const path = `/categories/${action.category.id}`;
       if (action.type === "rename") await api(path, { method: "PUT", body: JSON.stringify({
-        name: action.category.name, name_zh: chineseName.trim(), name_en: englishName.trim(),
+        name: chineseName.trim() || englishName.trim() || action.category.name,
+        name_zh: chineseName.trim(),
+        name_en: englishName.trim(),
+        kind: editKind,
+        parent_id: editKind === "topic" ? (editParentId || null) : null,
       }) });
       if (action.type === "delete") await api(path, { method: "DELETE" });
       if (action.type === "merge") await api(`${path}/merge`, { method: "POST", body: JSON.stringify({ target_id: targetId }) });
       setAction(null);
       await refresh();
-      setMessage(action.type === "delete" ? t("分类已删除，其中的问题全部保留。") : action.type === "merge" ? t("分类已合并，题目关联已迁移。") : t("分类名称已更新，题目关联已保留。"));
+      setMessage(action.type === "delete" ? t("分类已删除，其中的问题全部保留。") : action.type === "merge" ? t("分类已合并，题目关联已迁移。") : t("分类信息与层级已更新，题目关联已保留。"));
     } catch (error) { setError(errorMessage(error)); }
     finally { setIsBusy(false); }
   }
 
-  const actionTitle = action ? { rename: t("重命名分类"), merge: t("合并分类"), delete: t("删除分类") }[action.type] : "";
+  const actionTitle = action ? { rename: t("编辑分类"), merge: t("合并分类"), delete: t("删除分类") }[action.type] : "";
+  const hasChildren = action ? categories.some((item) => item.parent_id === action.category.id) : false;
 
   return <main className="library-scroll" ref={scrollContainer}><div className="category-content">
     <Link className="text-button back-link" href="/problems"><ArrowLeft size={16} />{t("返回题库")}</Link>
     <div className="page-heading"><h1>{t("分类管理")}</h1>
-      {canManage && account?.role !== "member" && <>
-        <button className="button" type="button" disabled={isLoading || isBusy || categories.length < 2} onClick={() => setIsAiSorting(true)}><Sparkles size={16} />{t("AI 排序分类")}</button>
-        <button className="button" type="button" disabled={isLoading || isBusy || !categories.length} onClick={() => setIsCleaning(true)}><FolderTree size={16} />{t("AI 整理分类")}</button>
-      </>}
+      {canManage && account?.role !== "member" && <div className="library-heading-actions">
+        <button className="button button-small button-primary" type="button" disabled={isLoading || isBusy} onClick={() => setIsWebAiOpen(true)}><Sparkles size={15} />{t("Web AI 整理")}</button>
+        <button className="button button-small" type="button" disabled={isLoading || isBusy} onClick={() => setIsAssigningProblems(true)}><Sparkles size={15} />{locale === "zh-CN" ? "AI 归类未分类题目" : "AI assign categories"}</button>
+        <button className="button button-small" type="button" disabled={isLoading || isBusy || categories.length < 2} onClick={() => setIsAiSorting(true)}><Sparkles size={15} />{t("AI 排序分类")}</button>
+        <button className="button button-small" type="button" disabled={isLoading || isBusy || !categories.length} onClick={() => setIsCleaning(true)}><FolderTree size={15} />{t("AI 整理分类")}</button>
+      </div>}
     </div>
     <ErrorNotice message={error || libraryError} onRetry={() => void refresh().catch(() => undefined)} />
     {message && <div className="success-notice" role="status"><Check size={16} />{t(message)}</div>}
-    <section className="category-management-panel">{canManage && <form className="category-create-form" onSubmit={(event) => void createCategory(event)}><label htmlFor="category-name" className="form-label">{t("新增分类")}</label><div className="inline-form"><input id="category-name" className="field" value={newName} maxLength={60} required placeholder={t("例如：分布式训练、项目排错")} disabled={isBusy} onChange={(event) => setNewName(event.target.value)} /><button className="button button-primary" disabled={isBusy || !newName.trim() || isLoading || !!libraryError}><Plus size={17} />{t("添加分类")}</button></div></form>}
+    <section className="category-management-panel">{canManage && <form className="category-create-form" onSubmit={(event) => void createCategory(event)}><label htmlFor="category-name" className="form-label">{t("新增分类")}</label><div className="inline-form category-create-controls"><input id="category-name" className="field" value={newName} maxLength={60} required placeholder={t("例如：分布式训练、DFS、KV Cache")} disabled={isBusy} onChange={(event) => setNewName(event.target.value)} /><select className="field category-kind-select" aria-label={t("分类层级")} disabled={isBusy} value={newKind} onChange={(event) => { const next = event.target.value as CategoryKind; setNewKind(next); if (next !== "topic") setNewParentId(""); }}><option value="domain">{t("一级领域")}</option><option value="topic">{t("二级子类")}</option><option value="track">{t("来源专栏")}</option></select>{newKind === "topic" && <select className="field category-parent-select" aria-label={t("所属一级领域")} disabled={isBusy} value={newParentId} onChange={(event) => setNewParentId(event.target.value)}><option value="">{t("暂不挂父领域")}</option>{topDomainOptions.map((domain) => <option key={domain.id} value={domain.id}>{categoryLabel(domain)}</option>)}</select>}<button className="button button-primary" disabled={isBusy || !newName.trim() || isLoading || !!libraryError}><Plus size={17} />{t("添加分类")}</button></div></form>}
       <div className="category-management-toolbar" ref={listHeading} tabIndex={-1}>
         <CategorySearch query={query} onChange={(value) => { setQuery(value); setPage(1); }} />
         <select className="field category-sort" aria-label={t("分类排序")} disabled={isBusy} value={sort} onChange={(event) => { setSort(event.target.value as CategorySort); setPage(1); }}>
@@ -173,10 +209,20 @@ export function CategoryManager() {
       {visibleCategories.map((category) => {
         const count = categoryCounts.get(category.id)?.total ?? 0;
         const time = creationTime(category);
-        const creationDate = time === null ? t("创建日期未知") : t("创建于 {0}", dateFormat.format(time));
-        return <div className="category-management-row" key={category.id}>
-          <div className="category-name"><Link href={`/problems?category=${category.id}`}>{categoryLabel(category)}</Link><span className="muted">{t("{0} 个问题", count)} · {creationDate}</span></div>
-          {canManage && <div className="category-row-actions"><button className="text-button" disabled={isBusy} onClick={() => openAction("rename", category)}><Pencil size={14} />{t("改名")}</button><button className="text-button" disabled={isBusy || categories.length < 2} onClick={() => openAction("merge", category)}><Merge size={14} />{t("合并")}</button><button className="text-button danger" disabled={isBusy} onClick={() => openAction("delete", category)}><Trash2 size={14} />{t("删除")}</button></div>}
+        const kind = categoryKind(category);
+        const parent = category.parent_id ? categoryById.get(category.parent_id) : undefined;
+        const kindText = kind === "topic" ? t("二级子类") : kind === "track" ? t("来源专栏") : t("一级领域");
+        return <div className={`category-management-row category-row-${kind} ${parent ? "is-child" : ""}`} key={category.id}>
+          <div className="category-name">
+            <div className="category-name-line">
+              <span className={`category-layer-badge category-layer-badge-${kind}`}>{kindText}</span>
+              <Link href={`/problems?category=${category.id}`}>{kind === "topic" ? `# ${categoryLabel(category)}` : categoryLabel(category)}</Link>
+              <span className="backup-pill">{t("{0} 题", count)}</span>
+              {parent && <span className="muted category-parent-crumb">↳ {categoryLabel(parent)}</span>}
+            </div>
+            {time !== null && <span className="muted category-date">{t("创建于 {0}", dateFormat.format(time))}</span>}
+          </div>
+          {canManage && <div className="category-row-actions"><button className="text-button" disabled={isBusy} onClick={() => openAction("rename", category)}><Pencil size={14} />{t("编辑")}</button><button className="text-button" disabled={isBusy || categories.length < 2} onClick={() => openAction("merge", category)}><Merge size={14} />{t("合并")}</button><button className="text-button danger" disabled={isBusy} onClick={() => openAction("delete", category)}><Trash2 size={14} />{t("删除")}</button></div>}
         </div>;
       })}
       {!isLoading && !categories.length && <div className="empty-state"><FolderTree size={30} /><h3>{t("建立你的第一个分类")}</h3><p>{t("没有分类的问题仍然会保存在“未分类”中。")}</p></div>}
@@ -190,6 +236,26 @@ export function CategoryManager() {
       />}
     </section>
     <p className="category-help">{t("一个问题可以归入多个分类。删除分类只移除分类关联；失去全部分类的问题会显示在“未分类”。")}</p>
+    {canManage && isWebAiOpen && <CategoryWebAiModal onClose={() => setIsWebAiOpen(false)} onApplied={async (result) => {
+      setIsWebAiOpen(false);
+      setPage(1);
+      if (result.reordered) setSort("manual");
+      await refresh();
+      const createdCount = (result.created_domains?.length ?? 0) + (result.created_topics?.length ?? 0);
+      const hierarchyCount = result.hierarchy_changes?.length ?? 0;
+      const taggedCount = result.tagged_tasks ?? 0;
+      setMessage(t(
+        "分类整理完成：{0} → {1} 个分类（新建 {2}、层级归属 {3}、补充标签 {4} 题、合并 {5}、改名 {6}、删空类 {7}）。",
+        result.before_count,
+        result.after_count,
+        createdCount,
+        hierarchyCount,
+        taggedCount,
+        result.merges.length,
+        result.renames.length,
+        result.deleted_empty.length,
+      ));
+    }} />}
     {canManage && isReordering && <CategoryOrderEditor categories={categories} onClose={() => setIsReordering(false)} onSave={saveOrder} />}
     {canManage && isCleaning && <CategoryCleanup onClose={() => setIsCleaning(false)} onApplied={(result) => {
       setIsCleaning(false);
@@ -205,10 +271,25 @@ export function CategoryManager() {
       setSort("manual");
       setMessage(t("分类顺序已同步到题库和分类选择框。"));
     }} />}
+    {canManage && isAssigningProblems && <ProblemCategoryAgent onClose={() => setIsAssigningProblems(false)} onApplied={async (result) => {
+      await refresh();
+      setMessage(locale === "zh-CN"
+        ? `已为 ${result.updated} 道未分类题目分配分类${result.created_categories ? `（新增 ${result.created_categories} 个分类）` : ""}。`
+        : `Assigned categories to ${result.updated} problem(s)${result.created_categories ? ` (${result.created_categories} new)` : ""}.`);
+    }} />}
     {action && <Modal title={actionTitle} onClose={() => setAction(null)} isBusy={isBusy}><form className="form-stack" onSubmit={(event) => void applyAction(event)}>
       {action.type === "rename" && <>
         <label className="form-label">{t("中文名称")}<input className="field" maxLength={60} value={chineseName} disabled={isBusy} onChange={(event) => setChineseName(event.target.value)} /></label>
         <label className="form-label">{t("英文名称")}<input className="field" maxLength={60} value={englishName} disabled={isBusy} onChange={(event) => setEnglishName(event.target.value)} /></label>
+        <label className="form-label">{t("层级类型")}<select className="field" value={editKind} disabled={isBusy} onChange={(event) => { const next = event.target.value as CategoryKind; setEditKind(next); if (next !== "topic") setEditParentId(""); }}>
+          <option value="domain">{t("一级领域（主分类）")}</option>
+          <option value="topic" disabled={hasChildren}>{t("二级子类（细分技法）")}</option>
+          <option value="track" disabled={hasChildren}>{t("来源专栏（独立维度）")}</option>
+        </select></label>
+        {editKind === "topic" && <label className="form-label">{t("所属一级领域")}<select className="field" value={editParentId} disabled={isBusy} onChange={(event) => setEditParentId(event.target.value)}>
+          <option value="">{t("暂不挂父领域")}</option>
+          {topDomainOptions.filter((domain) => domain.id !== action.category.id).map((domain) => <option key={domain.id} value={domain.id}>{categoryLabel(domain)}</option>)}
+        </select></label>}
       </>}
       {action.type === "merge" && <><p className="muted">{t("把“{0}”中的所有问题归入下方分类，然后移除原分类。题目和解法都会保留。", categoryLabel(action.category))}</p><label className="form-label">{t("合并到")}<select className="field" value={targetId} disabled={isBusy} onChange={(event) => setTargetId(event.target.value)}>{categories.filter((category) => category.id !== action.category.id).map((category) => <option value={category.id} key={category.id}>{categoryLabel(category)}</option>)}</select></label></>}
       {action.type === "delete" && <p className="muted">{t("确定删除“{0}”？其中的 {1} 个问题会保留；没有其他分类的问题将进入“未分类”。", categoryLabel(action.category), tasks.filter((task) => task.category_ids.includes(action.category.id)).length)}</p>}

@@ -14,7 +14,9 @@ class EnvironmentSelection(BaseModel):
 class EnvironmentCreation(BaseModel):
     name: str | None = Field(default=None, min_length=1, max_length=40)
     prefix: str | None = Field(default=None, min_length=1, max_length=1024)
-    python_version: str = "3.11"
+    python_version: str | None = Field(default=None, max_length=10)
+    kind: Literal["auto", "venv", "conda"] = "auto"
+    packages: list[str] = Field(default_factory=list, max_length=30)
 
 
 class PythonInstallation(EnvironmentSelection):
@@ -78,7 +80,7 @@ def create_environment_router(manager):
     @router.post("", status_code=202)
     def create_environment(body: EnvironmentCreation, request: Request):
         require_environment_access(request)
-        return {"job_id": manager.create(body.name, body.python_version, body.prefix)}
+        return {"job_id": manager.create(body.name, body.python_version, body.prefix, body.kind, body.packages)}
 
     @router.post("/delete", status_code=202)
     def delete_environment(body: EnvironmentRemoval, request: Request):

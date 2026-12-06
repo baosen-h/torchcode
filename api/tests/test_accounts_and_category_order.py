@@ -52,6 +52,19 @@ class WorkspaceAccessTests(unittest.TestCase):
         self.assertEqual(reused_code.status_code, 400)
         return {"Origin": ORIGIN, "X-TorchCode-Account": response.json()["id"]}, invitation
 
+    def test_documents_are_isolated_between_accounts(self):
+        owner_headers, _ = self.register(self.owner, "owner", "owner@example.com")
+        member_headers, _ = self.register(self.member, "member", "member@example.com")
+        saved = self.owner.post("/api/documents?name=private.md", headers=owner_headers, content=b"# Private")
+        self.assertEqual(saved.status_code, 201, saved.text)
+        identifier = saved.json()["id"]
+        self.assertEqual(self.member.get("/api/documents").json()["documents"], [])
+        self.assertEqual(self.member.get(f"/api/documents/{identifier}/content").status_code, 404)
+        self.assertEqual(self.member.delete(f"/api/documents/{identifier}", headers=member_headers).status_code, 404)
+        own = self.member.post("/api/documents?name=member.md", headers=member_headers, content=b"# Member")
+        self.assertEqual(own.status_code, 201, own.text)
+        self.assertEqual(len(self.owner.get("/api/documents").json()["documents"]), 1)
+
     def test_invite_and_session_keep_member_workspaces_separate(self):
         self.assertEqual(self.owner.get("/api/library").status_code, 401)
         self.assertEqual(self.owner.get("/api/mcp/").status_code, 401)
@@ -124,7 +137,7 @@ class WorkspaceAccessTests(unittest.TestCase):
             self.assertEqual(self.owner.post("/api/problem-agent/test", headers=headers,
                 json={"provider": "deepseek", "api_key": "test-key"}).status_code, 200)
 
-        def translate_batch(base, key, model, messages, max_tokens, wire_api):
+        def translate_batch(base, key, model, messages, max_tokens, wire_api, **_kwargs):
             tasks = json.loads(messages[-1]["content"])
             return json.dumps({"changes": [{"task_id": task_id, "title_zh": "示例", "title_en": task["title"]}
                                            for task_id, task in tasks.items()]})
@@ -164,6 +177,7 @@ class WorkspaceAccessTests(unittest.TestCase):
         request_args = provider_request.call_args.args
         self.assertEqual(request_args[3], "/responses")
         self.assertFalse(request_args[5]["store"])
+        self.assertEqual(request_args[5]["text"], {"format": {"type": "json_object"}})
         self.assertEqual(response.status_code, 502)
         self.assertEqual(response.json()["detail"]["raw_response"], "Invalid JSON [REDACTED]")
 

@@ -82,7 +82,8 @@ def run_payload(request, mode, enabled_count, timeout_seconds, command_prefix):
                 stop_worker(process)
                 process.communicate(timeout=5)
         elapsed = (time.perf_counter() - started) * 1000
-        log_content = log_path.read_bytes()[:OUTPUT_LIMIT].decode("utf-8", errors="replace")
+        with log_path.open("rb") as worker_log:
+            log_content = worker_log.read(OUTPUT_LIMIT).decode("utf-8", errors="replace")
         if timed_out:
             return failure_result(f"运行超时（{timeout_seconds} 秒），请检查是否存在死循环或减少计算量。", mode, enabled_count, elapsed, stderr=log_content)
         if process.returncode != 0 or not output_path.exists():

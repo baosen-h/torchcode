@@ -1,0 +1,15 @@
+{
+  "scope": "journalctl daily, supplement and temporary quota job since server 2026-11-27, captured 2026-11-28; log counts, not API request or token counts",
+  "counts": {
+    "Retrying exercise": 580,
+    "Unfinished lesson": 219,
+    "Verified lesson": 9,
+    "Published": 2,
+    "content review": 64,
+    "invalid fields": 245,
+    "reference failed": 117,
+    "wrong_reference": 45
+  },
+  "actual_token_usage": null,
+  "reason": "Historical versions discarded provider usage. Do not infer exact tokens or charges from these counts."
+}

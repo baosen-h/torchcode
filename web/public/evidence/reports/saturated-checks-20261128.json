@@ -1,0 +1,254 @@
+{
+  "protocol": 1,
+  "previous_release": "flash-five-and-usage-budgets",
+  "current_release": "transparent-standards-and-thinking",
+  "fixture_sha256": "9940cfac68f8d6a88e25541e015c3f5cf57e9b065a60d71c32993d025c10918e",
+  "checker_sha256": "4c60daa4927f8c7aca5ef1e51064d9ad2399167812c98f0eb40822d8b86c0ae5",
+  "sample_count": 25,
+  "results": {
+    "previous": {
+      "statement": {
+        "passed": 25,
+        "total": 25,
+        "failed": []
+      },
+      "examples": {
+        "passed": 25,
+        "total": 25,
+        "failed": []
+      },
+      "assertions": {
+        "passed": 25,
+        "total": 25,
+        "failed": []
+      },
+      "reference": {
+        "passed": 25,
+        "total": 25,
+        "failed": []
+      }
+    },
+    "current": {
+      "statement": {
+        "passed": 25,
+        "total": 25,
+        "failed": []
+      },
+      "examples": {
+        "passed": 25,
+        "total": 25,
+        "failed": []
+      },
+      "assertions": {
+        "passed": 25,
+        "total": 25,
+        "failed": []
+      },
+      "reference": {
+        "passed": 25,
+        "total": 25,
+        "failed": []
+      }
+    }
+  },
+  "archived_metrics": [
+    "assertions",
+    "auto-apply",
+    "auto-end-to-end",
+    "auto-preview",
+    "auto-reject",
+    "auto-retry",
+    "course-link",
+    "database-link",
+    "draft-save",
+    "examples",
+    "library-search",
+    "mobile-width",
+    "random-draw",
+    "read-document",
+    "reference",
+    "run-tests",
+    "statement",
+    "topic-focus",
+    "universe-return"
+  ],
+  "successor": {
+    "statement": "q-transfer-qc",
+    "examples": "q-transfer-qc",
+    "assertions": "q-transfer-qc",
+    "reference": "q-transfer-qc",
+    "random-draw": "q-real-workflow",
+    "database-link": "q-real-workflow",
+    "course-link": "q-real-workflow",
+    "universe-return": "q-real-workflow",
+    "mobile-width": "q-real-workflow",
+    "library-search": "q-real-workflow",
+    "topic-focus": "q-real-workflow",
+    "auto-preview": "q-real-workflow",
+    "auto-apply": "q-real-workflow",
+    "auto-retry": "q-real-workflow",
+    "auto-reject": "q-real-workflow",
+    "auto-end-to-end": "q-real-workflow",
+    "draft-save": "q-real-workflow",
+    "run-tests": "q-real-workflow",
+    "read-document": "q-real-workflow"
+  },
+  "scope": "Same frozen course fixture and exact checker code. Does not establish live model quality or learner transfer mastery.",
+  "workflow_comparison": {
+    "comparison_id": "transparent-standards-thinking-20261128",
+    "previous": {
+      "random-draw": {
+        "value": 1,
+        "count": 5,
+        "successes": 5
+      },
+      "database-link": {
+        "value": 1,
+        "count": 5,
+        "successes": 5
+      },
+      "course-link": {
+        "value": 1,
+        "count": 5,
+        "successes": 5
+      },
+      "universe-return": {
+        "value": 1,
+        "count": 5,
+        "successes": 5
+      },
+      "mobile-width": {
+        "value": 1,
+        "count": 1,
+        "successes": 1
+      },
+      "library-search": {
+        "value": 1,
+        "count": 5,
+        "successes": 5
+      },
+      "topic-focus": {
+        "value": 1,
+        "count": 5,
+        "successes": 5
+      },
+      "auto-preview": {
+        "value": 1.0,
+        "count": 5,
+        "successes": 5
+      },
+      "auto-apply": {
+        "value": 1.0,
+        "count": 5,
+        "successes": 5
+      },
+      "auto-retry": {
+        "value": 1.0,
+        "count": 5,
+        "successes": 5
+      },
+      "auto-reject": {
+        "value": 1.0,
+        "count": 5,
+        "successes": 5
+      },
+      "auto-end-to-end": {
+        "value": 1.0,
+        "count": 5,
+        "successes": 5
+      },
+      "draft-save": {
+        "value": 1,
+        "count": 5,
+        "successes": 5
+      },
+      "run-tests": {
+        "value": 1,
+        "count": 5,
+        "successes": 5
+      },
+      "read-document": {
+        "value": 1,
+        "count": 5,
+        "successes": 5
+      }
+    },
+    "current": {
+      "random-draw": {
+        "value": 1,
+        "count": 5,
+        "successes": 5
+      },
+      "database-link": {
+        "value": 1,
+        "count": 5,
+        "successes": 5
+      },
+      "course-link": {
+        "value": 1,
+        "count": 5,
+        "successes": 5
+      },
+      "universe-return": {
+        "value": 1,
+        "count": 5,
+        "successes": 5
+      },
+      "mobile-width": {
+        "value": 1,
+        "count": 1,
+        "successes": 1
+      },
+      "library-search": {
+        "value": 1,
+        "count": 5,
+        "successes": 5
+      },
+      "topic-focus": {
+        "value": 1,
+        "count": 5,
+        "successes": 5
+      },
+      "auto-preview": {
+        "value": 1.0,
+        "count": 5,
+        "successes": 5
+      },
+      "auto-apply": {
+        "value": 1.0,
+        "count": 5,
+        "successes": 5
+      },
+      "auto-retry": {
+        "value": 1.0,
+        "count": 5,
+        "successes": 5
+      },
+      "auto-reject": {
+        "value": 1.0,
+        "count": 5,
+        "successes": 5
+      },
+      "auto-end-to-end": {
+        "value": 1.0,
+        "count": 5,
+        "successes": 5
+      },
+      "draft-save": {
+        "value": 1,
+        "count": 5,
+        "successes": 5
+      },
+      "run-tests": {
+        "value": 1,
+        "count": 5,
+        "successes": 5
+      },
+      "read-document": {
+        "value": 1,
+        "count": 5,
+        "successes": 5
+      }
+    }
+  }
+}

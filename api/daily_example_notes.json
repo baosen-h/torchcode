@@ -1,0 +1,402 @@
+{
+  "daily-2026-11-25-news-424247e110803b69": [
+    {
+      "input": "solve({'fix': [], 'review': ['fix']}, [[0, 'claim', 'fix', 'A'], [2, 'claim', 'fix', 'B'], [4, 'complete', 'fix', 'A'], [4, 'claim', 'review', 'B']])",
+      "output": "{'completed': ['fix'], 'claimed': ['review'], 'ready': []}",
+      "explanation": "A 在时刻 0 认领 fix，租约到 5；B 在 2 时认领失败。A 在 4 时完成 fix 后，review 的依赖满足，B 随即认领 review，因此完成列表只有 fix，认领列表只有 review。",
+      "explanation_en": "A claims fix at 0 with expiry 5, so B cannot claim it at 2. A completes fix at 4, satisfying review's dependency; B then claims review. Thus fix is completed and review is claimed."
+    },
+    {
+      "input": "solve({'fix': []}, [[0, 'claim', 'fix', 'A'], [6, 'claim', 'fix', 'B']])",
+      "output": "{'completed': [], 'claimed': ['fix'], 'ready': []}",
+      "explanation": "A 的租约在时刻 5 到期。处理时刻 6 的事件前先释放旧租约，B 因而能重新认领 fix；任务尚未完成，最终在 claimed 中。",
+      "explanation_en": "A's lease expires at 5. It is cleared before the event at 6, allowing B to claim fix. The unfinished task therefore appears in claimed."
+    },
+    {
+      "input": "solve({'fix': [], 'review': ['fix']}, [[0, 'claim', 'review', 'A'], [1, 'claim', 'fix', 'B']])",
+      "output": "{'completed': [], 'claimed': ['fix'], 'ready': []}",
+      "explanation": "时刻 0 时 fix 尚未完成，所以 review 不能被认领。时刻 1 的 fix 没有依赖，B 认领成功；review 仍被依赖阻塞，ready 为空。",
+      "explanation_en": "At 0, review is blocked because fix is unfinished. At 1, B can claim dependency-free fix. Review remains blocked, leaving ready empty."
+    }
+  ],
+  "daily-2026-11-25-news-7758c04a629331bf": [
+    {
+      "input": "solve([10, 7, 6, 10, 6, 6, 10], 7)",
+      "output": "[[2, 4], [2]]",
+      "explanation": "阈值为 7，连续低谷分别位于下标 1–2 和 4–5。第一段最低值在下标 2；第二段的 6 并列，取最早下标 4。中心为 [2, 4]，间隔为 4−2=2。",
+      "explanation_en": "With threshold 7, the dips occupy indices 1–2 and 4–5. The first minimum is at 2; the second ties at 4 and 5, so choose 4. Centers are [2, 4] and their gap is 4−2=2."
+    },
+    {
+      "input": "solve([4, 9, 5, 4, 3], 5)",
+      "output": "[[0, 4], [4]]",
+      "explanation": "下标 0 单独构成第一段低谷；下标 2–4 构成第二段，最低值 3 位于下标 4。第二段一直延伸到输入末尾，也要结算，得到中心 [0, 4] 和间隔 [4]。",
+      "explanation_en": "Index 0 forms one dip, while indices 2–4 form another with minimum 3 at index 4. Flush the final dip at end of input, giving centers [0, 4] and gap [4]."
+    },
+    {
+      "input": "solve([8, 9, 10], 7)",
+      "output": "[[], []]",
+      "explanation": "8、9、10 都大于阈值 7，没有任何低谷，因此中心和间隔都为空列表。",
+      "explanation_en": "All values 8, 9 and 10 exceed threshold 7. There are no dips, so both centers and gaps are empty."
+    }
+  ],
+  "daily-2026-11-25-news-0b260d07579db847": [
+    {
+      "input": "solve([['test_login', True], ['test_pool', False], ['test_retry', True]], [])",
+      "output": "{'action': 'continue', 'failed': ['test_pool'], 'reasons': []}",
+      "explanation": "只有 test_pool 未通过，且没有约束冲突，因此 action 为 continue，failed 只保留 test_pool，reasons 为空。",
+      "explanation_en": "Only test_pool fails and there are no conflicting constraints. Set action to continue, retain test_pool in failed, and leave reasons empty."
+    },
+    {
+      "input": "solve([['test_a', True]], [['never_ask', 'always_ask']])",
+      "output": "{'action': 'escalate', 'failed': [], 'reasons': ['conflict: never_ask vs always_ask']}",
+      "explanation": "test_a 虽然通过，但 never_ask 与 always_ask 冲突；冲突优先触发人工审查，因此返回 escalate，并按约定记录冲突原因。",
+      "explanation_en": "Although test_a passes, never_ask conflicts with always_ask. The conflict takes priority, producing escalate and the specified conflict reason."
+    },
+    {
+      "input": "solve([], [])",
+      "output": "{'action': 'done', 'failed': [], 'reasons': []}",
+      "explanation": "空测试列表视为全部通过，又没有冲突，所以无需继续或升级，返回 done，两个明细列表均为空。",
+      "explanation_en": "An empty test list counts as all tests passing. With no conflicts, return done with empty failed and reasons lists."
+    }
+  ],
+  "daily-2026-11-25-news-23927609dae8cb37": [
+    {
+      "input": "solve({'current_time_min': 40, 'params': {'shuffle_partitions': '200'}}, '3.5', {'config': {'shuffle_partitions': '400'}}, {'status': 'success', 'time_min': 41, 'mismatch_count': 0})",
+      "output": "'promote'",
+      "explanation": "影子运行成功且没有数据差异；41×10=410，不超过 40×11=440，即耗时增长未超过 10%，因此可以 promote。",
+      "explanation_en": "The shadow run succeeds with no mismatches. Since 41×10=410 does not exceed 40×11=440, runtime growth is within 10%, so promote."
+    },
+    {
+      "input": "solve({'current_time_min': 40, 'params': {'shuffle_partitions': '200'}}, '3.5', {}, {'status': 'success', 'time_min': 41, 'mismatch_count': 1})",
+      "output": "'fix_compatibility'",
+      "explanation": "运行成功但 mismatch_count=1，存在数据不一致，按判定顺序先返回 fix_compatibility，无需继续检查性能。",
+      "explanation_en": "The run succeeds but mismatch_count is 1. The data mismatch check takes priority over performance, so return fix_compatibility."
+    },
+    {
+      "input": "solve({'current_time_min': 40, 'params': {'shuffle_partitions': '200'}}, '3.5', {'config': {'shuffle_partitions': '400'}}, {'status': 'failed', 'time_min': 50, 'mismatch_count': 0})",
+      "output": "'rollback'",
+      "explanation": "status 为 failed，第一项检查就失败，应立即 rollback；耗时和数据差异不再影响结果。",
+      "explanation_en": "The status is failed, so the first check immediately returns rollback. Runtime and mismatch counts cannot change that decision."
+    }
+  ],
+  "daily-2026-11-25-news-402324a836379957": [
+    {
+      "input": "solve([{'frame': 1, 'weather': 'misty', 'light': 'night', 'objects': ['tree', 'path'], 'audio': 'wind'}, {'frame': 2, 'weather': 'misty', 'light': 'night', 'objects': ['tree', 'path'], 'audio': 'wind'}])",
+      "output": "[{'from': 1, 'to': 2, 'changes': {}}]",
+      "explanation": "帧 1 到帧 2 的天气、光照、对象集合和音频完全相同，因此 changes 为空；相邻帧的报告仍须保留。",
+      "explanation_en": "Weather, light, object sets and audio are identical between frames 1 and 2. Keep the frame-pair report, but leave changes empty."
+    },
+    {
+      "input": "solve([{'frame': 5, 'weather': 'rain', 'light': 'day', 'objects': ['rock', 'tree'], 'audio': 'rain'}, {'frame': 6, 'weather': 'clear', 'light': 'day', 'objects': ['rock', 'bush'], 'audio': 'birds'}])",
+      "output": "[{'from': 5, 'to': 6, 'changes': {'weather': {'old': 'rain', 'new': 'clear'}, 'audio': {'old': 'rain', 'new': 'birds'}, 'objects': {'added': ['bush'], 'removed': ['tree']}}}]",
+      "explanation": "天气从 rain 变为 clear，音频从 rain 变为 birds；对象集合新增 bush、移除 tree。light 仍为 day，故不列入 changes。",
+      "explanation_en": "Weather changes from rain to clear and audio from rain to birds. Add bush and remove tree from the object set. Light stays day, so omit it from changes."
+    },
+    {
+      "input": "solve([{'frame': 10, 'weather': 'cloudy', 'light': 'day', 'objects': [], 'audio': 'none'}, {'frame': 11, 'weather': 'cloudy', 'light': 'dusk', 'objects': [], 'audio': 'none'}, {'frame': 12, 'weather': 'cloudy', 'light': 'dusk', 'objects': [], 'audio': 'none'}])",
+      "output": "[{'from': 10, 'to': 11, 'changes': {'light': {'old': 'day', 'new': 'dusk'}}}, {'from': 11, 'to': 12, 'changes': {}}]",
+      "explanation": "10→11 只有光照从 day 变为 dusk；11→12 所有字段均不变。故第一条仅记录 light，第二条仍返回但 changes 为空。",
+      "explanation_en": "Only light changes from day to dusk between 10 and 11. Nothing changes between 11 and 12. Return a light change for the first pair and an empty changes object for the second."
+    }
+  ],
+  "daily-2026-11-25-news-2f3ef0ead000ffc6": [
+    {
+      "input": "solve(4, 3, 10, 2)",
+      "output": "{'total_layer_executions': 12, 'effective_depth': 12, 'total_cost': 240, 'parameter_saving_ratio': 0.67}",
+      "explanation": "4 个共享层重复 3 次，总执行次数和等效深度均为 4×3=12；成本为 10×12×2=240。只保留 4 层参数，相比 12 层节省 1−4/12≈0.67。",
+      "explanation_en": "Repeating 4 shared layers 3 times yields 12 executions and depth 12. Cost is 10×12×2=240. Keeping 4 parameter sets instead of 12 saves 1−4/12≈0.67."
+    },
+    {
+      "input": "solve(5, 1, 8, 3)",
+      "output": "{'total_layer_executions': 5, 'effective_depth': 5, 'total_cost': 120, 'parameter_saving_ratio': 0.0}",
+      "explanation": "R=1，没有重复利用：总层数为 5，成本为 8×5×3=120，参数节省比例为 1−5/5=0。",
+      "explanation_en": "With R=1 there is no repeated reuse: depth and executions are 5, cost is 8×5×3=120, and parameter saving is 1−5/5=0."
+    },
+    {
+      "input": "solve(2, 2, 0, 1)",
+      "output": "{'total_layer_executions': 4, 'effective_depth': 4, 'total_cost': 0, 'parameter_saving_ratio': 0.5}",
+      "explanation": "执行次数和等效深度为 2×2=4；此用例的 T=0，因此总成本为 0×4×1=0。参数仍按共享层数计算，节省 1−2/4=0.5。",
+      "explanation_en": "Executions and effective depth are 2×2=4. This case has T=0, making cost 0×4×1=0. Parameter sharing still saves 1−2/4=0.5."
+    }
+  ],
+  "daily-2026-11-25-news-b0689cf87ab570a4": [
+    {
+      "input": "solve('valid', [['max_depth', 5], ['block_size', 1024]], {'max_depth': ['>=', 3], 'block_size': ['<=', 2048]})",
+      "output": "{'loaded': True, 'reason': 'ok'}",
+      "explanation": "签名 valid 通过；max_depth 的 5 满足 ≥3，block_size 的 1024 满足 ≤2048。两条规则都通过，因此 loaded=True，原因是 ok。",
+      "explanation_en": "The valid signature passes. max_depth=5 satisfies ≥3 and block_size=1024 satisfies ≤2048. Both rules pass, yielding loaded=True and reason ok."
+    },
+    {
+      "input": "solve('invalid', [], {})",
+      "output": "{'loaded': False, 'reason': 'invalid signature'}",
+      "explanation": "签名为 invalid，在检查规则前就必须拒绝加载；即使规则和策略为空，也返回 invalid signature。",
+      "explanation_en": "The invalid signature rejects loading before rule checks. Empty rules and policies do not override this, so the reason is invalid signature."
+    },
+    {
+      "input": "solve('valid', [['unknown_rule', 10]], {})",
+      "output": "{'loaded': False, 'reason': 'unknown rule'}",
+      "explanation": "签名有效，但策略中找不到 unknown_rule。无法核验该规则，返回 loaded=False 和 unknown rule。",
+      "explanation_en": "The signature is valid, but unknown_rule is absent from the policy. It cannot be validated, so return loaded=False with reason unknown rule."
+    }
+  ],
+  "daily-2026-11-25-news-a45c88c92cca7243": [
+    {
+      "input": "solve(5, '0..10')",
+      "output": "{'in_branch': True, 'value': 5, 'checked': True}",
+      "explanation": "区间 [0, 10] 有效且包含 5，所以 in_branch=True；abs(5)=5，value 为 5，checked=True。",
+      "explanation_en": "The valid interval [0, 10] contains 5, so in_branch=True. Since abs(5)=5, value is 5 and checked=True."
+    },
+    {
+      "input": "solve(-7, '-10..0')",
+      "output": "{'in_branch': True, 'value': 7, 'checked': True}",
+      "explanation": "−7 位于有效区间 [−10, 0] 内；对分支内的数取绝对值得到 7，因此 value=7，两个状态都为 True。",
+      "explanation_en": "−7 lies in the valid interval [−10, 0]. Its absolute value is 7, so value=7 and both status flags are True."
+    },
+    {
+      "input": "solve(12, '0..10')",
+      "output": "{'in_branch': False, 'value': None, 'checked': True}",
+      "explanation": "12 大于右端点 10，不属于该分支，所以 value=None。区间本身有效且已检查，checked 仍为 True。",
+      "explanation_en": "12 exceeds the upper bound 10 and is outside the branch, so value=None. The interval itself is valid and checked, leaving checked=True."
+    }
+  ],
+  "daily-2026-11-25-news-99a60318eef0360f": [
+    {
+      "input": "solve([['i1', 'Transfer to A', 500], ['i2', 'Transfer to B', 250]], {})",
+      "output": "{'draft': '[i1] Transfer to A (amount=500) [i2] Transfer to B (amount=250)', 'citations': [], 'amounts': [250, 500]}",
+      "explanation": "两条笔记自带金额 500、250，无需从证据补齐，因此 citations 为空。草稿按 i1、i2 的输入顺序拼接，金额列表则升序排列为 [250, 500]。",
+      "explanation_en": "Both notes already contain amounts 500 and 250, so no evidence citations are needed. Build the draft in i1/i2 input order but sort amounts as [250, 500]."
+    },
+    {
+      "input": "solve([['i1', 'Transfer to A', 500], ['i2', 'Transfer to B', None]], {'i2': 250})",
+      "output": "{'draft': '[i1] Transfer to A (amount=500) [i2] Transfer to B (amount=250)', 'citations': ['i2'], 'amounts': [250, 500]}",
+      "explanation": "i2 的金额缺失，证据中有 i2=250，可用于补齐并记录引用 i2。i1 保留自带的 500；草稿按输入顺序，金额排序为 [250, 500]。",
+      "explanation_en": "i2 lacks an amount, but evidence supplies i2=250, so fill it and cite i2. Keep i1's own 500. Draft order follows the input; sorted amounts are [250, 500]."
+    },
+    {
+      "input": "solve([['i1', 'Transfer to A', 500], ['i2', 'Transfer to B', None]], {'i3': 900})",
+      "output": "'insufficient context'",
+      "explanation": "i2 没有金额，证据却只包含无关的 i3，无法补齐 i2。因此整份草稿停止生成，返回 insufficient context。",
+      "explanation_en": "i2 has no amount and the evidence only concerns unrelated i3. Since i2 cannot be completed, reject the whole draft with insufficient context."
+    }
+  ],
+  "daily-2026-11-25-news-c8037afc6e974d9f": [
+    {
+      "input": "solve([{'trusted': True, 'long_running': True, 'needs_os': True, 'strong_isolation': False, 'k8s_manage': False}, {'trusted': False, 'long_running': False, 'needs_os': False, 'strong_isolation': True, 'k8s_manage': False}, {'trusted': True, 'long_running': False, 'needs_os': False, 'strong_isolation': False, 'k8s_manage': True}], True)",
+      "output": "['direct VM', 'MicroVM', 'KubeVirt']",
+      "explanation": "第一个负载可信且需要特定操作系统，选 direct VM；第二个不可信、短期并要求强隔离，选 MicroVM；第三个要求 Kubernetes 管理，选 KubeVirt。输出保持输入顺序。",
+      "explanation_en": "The first trusted workload needs a specific OS, so use direct VM. The second is untrusted, short-lived and strongly isolated, so use MicroVM. Kubernetes management selects KubeVirt for the third. Preserve input order."
+    },
+    {
+      "input": "solve([], False)",
+      "output": "[]",
+      "explanation": "没有工作负载，就没有需要作出的隔离决策，直接返回空列表。",
+      "explanation_en": "With no workloads there are no isolation decisions to make, so return an empty list."
+    },
+    {
+      "input": "solve([{'trusted': True, 'long_running': True, 'needs_os': False, 'strong_isolation': False, 'k8s_manage': False}], True)",
+      "output": "['container-in-VM']",
+      "explanation": "该负载可信、不要求特定操作系统或强隔离，也不要求 Kubernetes 管理；已有虚拟机基础设施，因此选择 container-in-VM。",
+      "explanation_en": "The workload is trusted and needs neither a specific OS, strong isolation nor Kubernetes management. Existing VM infrastructure selects container-in-VM."
+    }
+  ],
+  "daily-2026-11-25-classic-clip": [
+    {
+      "input": "solve([1.0, 0.0], ['cat', 'dog'], [[1.0, 0.0], [0.0, 1.0]])",
+      "output": "{'label': 'cat', 'scores': [1.0, 0.0]}",
+      "explanation": "图像 [1,0] 与 cat 向量同向，余弦相似度为 1；与 dog 向量垂直，相似度为 0。因此 scores=[1.0,0.0]，选择 cat。",
+      "explanation_en": "Image [1,0] aligns with cat, giving cosine 1, and is orthogonal to dog, giving 0. Thus scores=[1.0,0.0] and cat wins."
+    },
+    {
+      "input": "solve([1.0, 0.0], ['a', 'b'], [[1.0, 0.0], [1.0, 0.0]])",
+      "output": "{'label': 'a', 'scores': [1.0, 1.0]}",
+      "explanation": "a、b 的向量都与图像同向，得分均为 1。最高分并列时选类别列表中最早的 a。",
+      "explanation_en": "Both a and b align with the image, giving scores of 1. A tie is resolved by the first class in the list, a."
+    },
+    {
+      "input": "solve([1.0, 0.0], ['x', 'y'], [[-1.0, 0.0], [0.0, 1.0]])",
+      "output": "{'label': 'y', 'scores': [-1.0, 0.0]}",
+      "explanation": "x 向量与图像反向，余弦得分 −1；y 与图像垂直，得分 0。0 大于 −1，因此选择 y，而非按绝对值选择 x。",
+      "explanation_en": "x points opposite the image and scores −1; y is orthogonal and scores 0. Since 0>−1, select y rather than comparing absolute values."
+    }
+  ],
+  "daily-2026-11-25-classic-lora": [
+    {
+      "input": "solve([[1.0, 2.0], [3.0, 4.0]], [[1.0, 0.0], [0.0, 1.0]], [[1.0, 2.0], [3.0, 4.0]], 2.0)",
+      "output": "[[2.0, 4.0], [6.0, 8.0]]",
+      "explanation": "r=2、alpha=2，所以缩放系数为 1。A 是单位矩阵，B@A=B；增量等于原 W，相加得到 [[2,4],[6,8]]。",
+      "explanation_en": "With r=2 and alpha=2 the scale is 1. A is the identity, so B@A=B. The increment equals W; adding it gives [[2,4],[6,8]]."
+    },
+    {
+      "input": "solve([[1.0, 2.0], [3.0, 4.0]], [[1.0, 0.0], [0.0, 1.0]], [[1.0, 2.0], [3.0, 4.0]], 0.0)",
+      "output": "[[1.0, 2.0], [3.0, 4.0]]",
+      "explanation": "alpha=0，所有增量都乘以 0，因此返回 W 的副本，数值保持 [[1,2],[3,4]]。",
+      "explanation_en": "alpha=0 makes every increment zero. Return a copy of W with values [[1,2],[3,4]] unchanged."
+    },
+    {
+      "input": "solve([[1.0, 2.0], [3.0, 4.0]], [], [[1.0], [2.0]], 2.0)",
+      "output": "[[1.0, 2.0], [3.0, 4.0]]",
+      "explanation": "A 没有行，因此 r=0，按边界规则直接返回 W 的副本，不进行 alpha/r 或矩阵乘法。",
+      "explanation_en": "A has no rows, so r=0. The boundary rule returns a copy of W directly, avoiding division by r and matrix multiplication."
+    }
+  ],
+  "daily-2026-11-25-classic-flashattention": [
+    {
+      "input": "solve([[1, 0], [2]])",
+      "output": "[2, 1.75]",
+      "explanation": "第一块 [1,0] 得 m=1、z=1+1/2=1.5；第二块最大值为 2，把旧 z 缩放为 1.5×1/2=0.75，再加新分数贡献 1，得 [2,1.75]。",
+      "explanation_en": "Tile [1,0] gives m=1 and z=1+1/2=1.5. At the next maximum 2, rescale the old sum to 1.5×1/2=0.75 and add 1, producing [2,1.75]."
+    },
+    {
+      "input": "solve([[], []])",
+      "output": "[None, 0]",
+      "explanation": "两块都为空，没有最大分数，也没有归一化贡献，因此按空输入约定返回 [None,0]。",
+      "explanation_en": "Both tiles are empty. There is no maximum and no normalization contribution, so the empty-input result is [None,0]."
+    },
+    {
+      "input": "solve([[-1], [-1, -3]])",
+      "output": "[-1, 2.25]",
+      "explanation": "全局最大值为 −1。两个 −1 各贡献 2^0=1，−3 贡献 2^(−2)=0.25，总和为 2.25，得到 [−1,2.25]。",
+      "explanation_en": "The global maximum is −1. Each of the two −1 scores contributes 2^0=1, while −3 contributes 2^(−2)=0.25. The total is 2.25, giving [−1,2.25]."
+    }
+  ],
+  "daily-2026-11-25-classic-rag": [
+    {
+      "input": "solve([1, 2, 3], [[1, 0, 0], [0, 1, 0], [0, 0, 1]], 2)",
+      "output": "[2, 1]",
+      "explanation": "查询与三篇文档的点积依次为 1、2、3。阈值为 2，保留索引 1 和 2；按得分降序，返回 [2,1]。",
+      "explanation_en": "Dot products with the three documents are 1, 2 and 3. Threshold 2 keeps indices 1 and 2; descending score order returns [2,1]."
+    },
+    {
+      "input": "solve([1, 0], [[1, 0], [2, 0], [3, 0]], 0)",
+      "output": "[2, 1, 0]",
+      "explanation": "三篇文档得分分别为 1、2、3，均达到阈值 0。按 3、2、1 的得分顺序，文档索引为 [2,1,0]。",
+      "explanation_en": "Scores are 1, 2 and 3, all meeting threshold 0. Ordering scores as 3,2,1 gives document indices [2,1,0]."
+    },
+    {
+      "input": "solve([1, 1], [[0, 0], [0, 0]], 1)",
+      "output": "[]",
+      "explanation": "两个点积都是 0，均小于阈值 1，因此没有文档入选，返回空列表。",
+      "explanation_en": "Both dot products are 0, below threshold 1. No document qualifies, so return an empty list."
+    }
+  ],
+  "daily-2026-11-25-classic-lsp": [
+    {
+      "input": "solve({'jsonrpc': '2.0', 'id': 1, 'method': 'initialize', 'params': {}})",
+      "output": "{'jsonrpc': '2.0', 'id': 1, 'result': {'capabilities': {'completionProvider': {}, 'definitionProvider': True}}}",
+      "explanation": "initialize 请求携带 id=1，响应沿用该 id，并返回支持补全和跳转定义的 capabilities；这不是补全请求，不返回候选列表。",
+      "explanation_en": "initialize carries id=1, which is echoed in the response. Return capabilities for completion and definition; this is initialization, not a completion candidate request."
+    },
+    {
+      "input": "solve({'jsonrpc': '2.0', 'id': 2, 'method': 'textDocument/completion', 'params': {'position': {'line': 4, 'character': 2}}})",
+      "output": "{'jsonrpc': '2.0', 'id': 2, 'result': [{'label': 'print'}, {'label': 'printf'}]}",
+      "explanation": "method 为 textDocument/completion，返回约定的固定候选 print、printf；请求 id=2 在响应中保持不变。",
+      "explanation_en": "textDocument/completion returns the specified fixed candidates print and printf. Echo request id=2 unchanged."
+    },
+    {
+      "input": "solve({'jsonrpc': '2.0', 'id': 3, 'method': 'shutdown'})",
+      "output": "{'jsonrpc': '2.0', 'id': 3, 'result': None}",
+      "explanation": "shutdown 是受支持的方法，成功结果按约定为 None；响应仍包含 jsonrpc='2.0' 和原 id=3。",
+      "explanation_en": "shutdown is supported and its successful result is None. The response still includes jsonrpc='2.0' and the original id=3."
+    }
+  ],
+  "daily-2026-11-25-classic-react": [
+    {
+      "input": "solve({'type': 'button', 'props': {'text': '0'}}, {'type': 'button', 'props': {'text': '1'}})",
+      "output": "[['set', 'text', '1']]",
+      "explanation": "新旧类型同为 button，可复用元素；文本由 '0' 变为 '1'，因此只需要一次 set text 操作。",
+      "explanation_en": "Both types are button, so reuse the element. Only text changes from '0' to '1', requiring one set text operation."
+    },
+    {
+      "input": "solve({'type': 'button', 'props': {'text': 'hi'}}, {'type': 'span', 'props': {'text': 'hi'}})",
+      "output": "[['replace', 'span', 'hi']]",
+      "explanation": "类型从 button 变为 span，即使文本仍是 hi，也必须整体替换，因此返回 replace 操作及新类型、新文本。",
+      "explanation_en": "The type changes from button to span. Even though text stays hi, replace the whole element and include the new type and text."
+    },
+    {
+      "input": "solve({'type': 'button', 'props': {'text': '5'}}, {'type': 'button', 'props': {'text': '5'}})",
+      "output": "[]",
+      "explanation": "类型和文本都完全一致，无需修改，因此变更列表为空；不能无条件生成 set 操作。",
+      "explanation_en": "Both type and text are identical. No update is needed, so return an empty change list rather than an unconditional set operation."
+    }
+  ],
+  "daily-2026-11-25-classic-raft": [
+    {
+      "input": "solve([1, 2, 3, 4, 5], 1, [10, 20, 30])",
+      "output": "[10, 20, 30]",
+      "explanation": "5 个节点的多数派门槛是 3。题设中每条日志都得到全部 5 个节点确认，所以 10、20、30 依次提交。",
+      "explanation_en": "A five-node cluster needs 3 acknowledgements. Each entry gets all 5 under the fault-free assumptions, so commit 10,20,30 in order."
+    },
+    {
+      "input": "solve([7], 7, [5, -2, 0])",
+      "output": "[5, -2, 0]",
+      "explanation": "只有节点 7，多数派门槛为 1，领导者自身的确认就足够。故 5、−2、0 都按原顺序提交，命令数值不影响提交判断。",
+      "explanation_en": "Node 7 is alone, so a majority is 1 and the leader's own acknowledgement suffices. Commit 5,−2,0 in order; command values do not affect quorum."
+    },
+    {
+      "input": "solve([1, 2, 3], 2, [])",
+      "output": "[]",
+      "explanation": "entries 为空，没有日志需要复制或提交，因此返回空列表。",
+      "explanation_en": "entries is empty, so there are no log entries to replicate or commit. Return an empty list."
+    }
+  ],
+  "daily-2026-11-25-classic-kubernetes": [
+    {
+      "input": "solve(3, 250, [1000, 1000], [])",
+      "output": "3",
+      "explanation": "当前没有 Pod，目标为 3；每个需要 250 毫核。可用资源足够创建 3 个，因此调和后实际副本数为 3。",
+      "explanation_en": "There are no current Pods and the target is 3, each requiring 250 millicores. Capacity permits all 3, so the reconciled count is 3."
+    },
+    {
+      "input": "solve(1, 100, [500, 500], [0, 1, 0])",
+      "output": "1",
+      "explanation": "当前运行 3 个 Pod，期望只有 1 个。控制器删除多余的 2 个，最终返回实际副本数 1。",
+      "explanation_en": "There are 3 running Pods but the target is 1. Delete the 2 excess Pods and return the final count 1."
+    },
+    {
+      "input": "solve(5, 300, [500, 400], [])",
+      "output": "2",
+      "explanation": "每个 Pod 需要 300 毫核；500 和 400 毫核的节点各只能放 1 个。资源按节点分配，剩余 200 和 100 不能合并，因此最终只能运行 2 个。",
+      "explanation_en": "Each Pod needs 300 millicores. Nodes with 500 and 400 can each host one; leftover capacities 200 and 100 cannot be pooled across nodes. The final count is 2."
+    }
+  ],
+  "daily-2026-11-25-classic-docker": [
+    {
+      "input": "solve(['pull', 'copy deps', 'install deps', 'copy code'], 'python:3.9')",
+      "output": "[{'step': 1, 'command': 'pull', 'is_cached': False}, {'step': 2, 'command': 'copy deps', 'is_cached': False}, {'step': 3, 'command': 'install deps', 'is_cached': False}, {'step': 4, 'command': 'copy code', 'is_cached': False}]",
+      "explanation": "在本题的单次序列模拟中，四条命令都是第一次出现，没有可复用的已记录命令；层编号依次为 1–4，is_cached 都为 False。",
+      "explanation_en": "In this exercise's single-sequence simulation, all four commands appear for the first time. Number the layers 1–4 and mark each is_cached=False."
+    },
+    {
+      "input": "solve([], 'alpine')",
+      "output": "[]",
+      "explanation": "没有构建步骤就不会生成层，因此返回空列表；基础镜像名不会单独产生本题中的步骤记录。",
+      "explanation_en": "No build steps means no generated layer records, so return an empty list. The base image name does not itself create a step record here."
+    },
+    {
+      "input": "solve(['pull', 'copy deps', 'install deps', 'copy code', 'install deps'], 'python:3.9')",
+      "output": "[{'step': 1, 'command': 'pull', 'is_cached': False}, {'step': 2, 'command': 'copy deps', 'is_cached': False}, {'step': 3, 'command': 'install deps', 'is_cached': False}, {'step': 4, 'command': 'copy code', 'is_cached': False}, {'step': 5, 'command': 'install deps', 'is_cached': True}]",
+      "explanation": "前四条命令首次出现，均未命中；第 5 条 install deps 与第 3 条命令重复，当前题目的简化判定将其标为 True。此模拟只按命令判重，真实 Docker 缓存还依赖父层。",
+      "explanation_en": "The first four commands are new. Step 5 repeats install deps from step 3, so this exercise's simplified check marks it True. It compares commands only; real Docker caching also depends on parent layers."
+    }
+  ],
+  "daily-2026-11-25-classic-typescript": [
+    {
+      "input": "solve([2, 1, -3, 0, 6])",
+      "output": "[1, 'error', 9, 0, 9]",
+      "explanation": "按顺序解码：2→1，1 是正奇数，判为 error；−3 保持原值，0→0，6→3。对合法值平方后依次得到 [1,'error',9,0,9]。",
+      "explanation_en": "Decode in order: 2→1; positive odd 1 is invalid; −3 stays −3; 0→0; 6→3. Squaring valid values gives [1,'error',9,0,9]."
+    },
+    {
+      "input": "solve([2, 4, 8])",
+      "output": "[1, 4, 16]",
+      "explanation": "2、4、8 都是正偶数，先除以 2 得到 1、2、4，再平方为 1、4、16；不能直接对编码值平方。",
+      "explanation_en": "2,4,8 are positive even encodings. Divide by 2 to get 1,2,4, then square to obtain 1,4,16; do not square the encodings directly."
+    },
+    {
+      "input": "solve([])",
+      "output": "[]",
+      "explanation": "输入为空，无需解码或验证任何值，返回空列表并保持一一对应关系。",
+      "explanation_en": "An empty input has no values to decode or validate. Return an empty list, preserving the one-to-one correspondence."
+    }
+  ]
+}

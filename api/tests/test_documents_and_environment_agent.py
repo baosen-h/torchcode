@@ -1,0 +1,335 @@
+from io import BytesIO
+import json
+from pathlib import Path
+import subprocess
+import sys
+from tempfile import TemporaryDirectory
+import time
+import unittest
+from unittest.mock import patch
+from zipfile import ZipFile
+
+from fastapi.testclient import TestClient
+
+from api.environments import EnvironmentManager
+from api.main import create_app
+from api.problem_agent import ProviderResponseError
+
+
+class DocumentAndAgentTests(unittest.TestCase):
+    def setUp(self):
+        temporary = TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.root = Path(temporary.name)
+        environment = patch.dict("os.environ", {"TORCHCODE_AUTH_ORIGIN": "", "TORCHCODE_GUEST_ORIGIN": ""})
+        environment.start()
+        self.addCleanup(environment.stop)
+        client = TestClient(create_app(self.root / "library.db"))
+        self.client = client.__enter__()
+        self.addCleanup(client.__exit__, None, None, None)
+
+    def test_document_upload_progress_rename_and_delete(self):
+        content = "# 学习笔记\n\n测试 UTF-8、公式和代码。".encode()
+        result = self.client.post("/api/documents", params={"name": "机器学习.md"}, content=content)
+        self.assertEqual(result.status_code, 201, result.text)
+        document = result.json()
+        identifier = document["id"]
+        self.assertNotIn("content", document)
+        fetched = self.client.get(f"/api/documents/{identifier}/content")
+        self.assertEqual(fetched.content, content)
+        self.assertIn("nosniff", fetched.headers["x-content-type-options"])
+        self.assertIn("filename*=UTF-8", fetched.headers["content-disposition"])
+        self.assertEqual(self.client.patch(f"/api/documents/{identifier}/progress", json={"page": 3, "zoom": 130, "scroll_top": 400}).status_code, 200)
+        saved = self.client.get("/api/documents").json()["documents"][0]
+        self.assertEqual((saved["page"], saved["zoom"]), (3, 130))
+        self.assertEqual(saved["scroll_top"], 400)
+        self.assertTrue(saved["last_opened_at"])
+        self.assertEqual(self.client.patch(f"/api/documents/{identifier}", json={"name": "改名.md"}).status_code, 200)
+        self.assertEqual(self.client.patch(f"/api/documents/{identifier}", json={"name": "改名.html"}).status_code, 400)
+        self.assertEqual(self.client.delete(f"/api/documents/{identifier}").status_code, 200)
+        self.assertEqual(self.client.get(f"/api/documents/{identifier}/content").status_code, 404)
+
+    def test_document_validation_and_quota(self):
+        for name, content in [("../escape.md", b"text"), ("a.html", b"<script>"), ("a.pdf", b"fake"),
+                              ("a.docx", b"not a zip"), ("a.doc", b"not a word document"), ("a.md", b""), ("a.txt", b"\xff")]:
+            with self.subTest(name=name):
+                self.assertEqual(self.client.post("/api/documents", params={"name": name}, content=content).status_code, 400)
+        with patch("api.documents.MAX_DOCUMENT_BYTES", 5):
+            self.assertEqual(self.client.post("/api/documents?name=large.md", content=b"123456").status_code, 413)
+        with patch("api.documents.DOCUMENT_QUOTA_BYTES", 5):
+            self.assertEqual(self.client.post("/api/documents?name=quota.md", content=b"123456").status_code, 413)
+
+    def test_legacy_doc_is_saved_when_converter_is_unavailable(self):
+        with patch("api.documents.shutil.which", return_value=None), patch.dict("os.environ", {"TORCHCODE_LIBREOFFICE": ""}):
+            content = bytes.fromhex("D0CF11E0A1B11AE1") + b"test data"
+            response = self.client.post("/api/documents?name=legacy.doc", content=content)
+        self.assertEqual(response.status_code, 201)
+        identifier = response.json()["id"]
+        self.assertIn("LibreOffice", response.json()["preview_error"])
+        self.assertEqual(self.client.get(f"/api/documents/{identifier}/content").content, content)
+        self.assertEqual(self.client.get(f"/api/documents/{identifier}/content?preview=true").status_code, 422)
+
+    def test_docx_requires_word_document_entry(self):
+        content = BytesIO()
+        with ZipFile(content, "w") as archive:
+            archive.writestr("random.txt", "not a document")
+        self.assertEqual(self.client.post("/api/documents?name=invalid.docx", content=content.getvalue()).status_code, 400)
+
+    def connect_model(self):
+        with patch("api.problem_agent.list_available_models", return_value=["test-model"]):
+            response = self.client.post("/api/problem-agent/test", json={"provider": "deepseek", "api_key": "test-only-key"})
+        self.assertEqual(response.status_code, 200)
+
+
+    def test_document_organization_preview_apply_and_stale_batch(self):
+        self.connect_model()
+        first = self.client.post("/api/documents?name=Python.md", content=b"Python notes").json()
+        second = self.client.post("/api/documents?name=PyTorch.md", content=b"PyTorch notes").json()
+        identifiers = [first["id"], second["id"]]
+        model_changes = [
+            {"id": identifier, "title_zh": "中文 " + str(index), "title_en": "English " + str(index),
+             "category_zh": "编程", "category_en": ("Programming" if index == 0 else "programming")}
+            for index, identifier in enumerate(identifiers)
+        ]
+        payload = {"provider": "deepseek", "model": "test-model", "document_ids": identifiers}
+        with patch("api.problem_agent.complete", return_value=json.dumps({"changes": model_changes})) as model:
+            response = self.client.post("/api/problem-agent/documents/preview", json=payload)
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertIn("Python notes", model.call_args.args[3][1]["content"])
+        changes = response.json()["changes"]
+        self.assertEqual(changes[0]["category_en"], changes[1]["category_en"])
+        self.assertEqual(self.client.get("/api/documents").json()["categories"], [])
+
+        self.client.patch(f"/api/documents/{second['id']}", json={"name": "new-name.md"})
+        apply_url = "/api/problem-agent/documents/apply"
+        self.assertEqual(self.client.post(apply_url, json={"changes": changes}).status_code, 409)
+        self.assertEqual(self.client.get("/api/documents").json()["categories"], [])
+
+        with patch("api.problem_agent.complete", return_value=json.dumps({"changes": model_changes})):
+            changes = self.client.post("/api/problem-agent/documents/preview", json=payload).json()["changes"]
+        self.client.patch(f"/api/documents/{first['id']}/progress", json={"page": 2})
+        self.assertEqual(self.client.post(apply_url, json={"changes": changes}).json(), {"updated": 2})
+        library = self.client.get("/api/documents").json()
+        self.assertEqual(len(library["categories"]), 1)
+        for item in library["documents"]:
+            self.assertEqual(item["category_id"], library["categories"][0]["id"])
+            self.assertTrue(item["title_zh"] and item["title_en"])
+        saved_first = next(item for item in library["documents"] if item["id"] == first["id"])
+        self.assertEqual(saved_first["page"], 2)
+        self.assertEqual(saved_first["name"], first["name"])
+        self.assertEqual(self.client.get(f"/api/documents/{first['id']}/content").content, b"Python notes")
+
+    def test_generation_accepts_embedded_pack_and_applies_document_collection_only_on_import(self):
+        self.connect_model()
+        document = self.client.post("/api/documents?name=Study%20notes.md", content=b"# First topic\n\nLast topic.").json()
+        example = Path(__file__).resolve().parents[2] / "web/public/problem-import/example.json"
+        pack = json.loads(example.read_text(encoding="utf-8"))
+        pack["problems"][0].update(key="study-notes.exercise", title="Study exercise", categories=["Python"])
+        model_result = {"choices": [{"message": {"content": f"Here are the exercises:\n```json\n{json.dumps(pack)}\n```"}}]}
+        payload = {"provider": "deepseek", "model": "test-model", "prompt": "Write an exercise",
+                   "document": {"mode": "whole", "document_id": document["id"]}}
+        with patch("api.problem_agent.provider_request", return_value=model_result) as request_model:
+            response = self.client.post("/api/problem-agent/generate", json=payload)
+        self.assertEqual(response.status_code, 200, response.text)
+        model_payload = request_model.call_args.args[5]
+        self.assertEqual(model_payload["response_format"], {"type": "json_object"})
+        self.assertIn("immediately return exactly one complete", model_payload["messages"][0]["content"])
+        self.assertEqual(json.loads(model_payload["messages"][1]["content"])["document_text"], "# First topic\n\nLast topic.")
+        result = response.json()
+        self.assertEqual(result["preview"]["study_plan"]["title"], "Study notes")
+        self.assertNotIn("Study notes", result["preview"]["new_categories"])
+        self.assertEqual(self.client.get("/api/library").json()["study_plans"], [])
+        applied = self.client.post("/api/problem-import?apply=true", json=result["pack"])
+        self.assertEqual(applied.json()["added"], 1)
+        created = self.client.get("/api/library").json()["study_plans"][0]
+        self.assertEqual(created["title"], "Study notes")
+        self.assertEqual(created["items"], [{"task_id": applied.json()["problems"][0]["id"], "section": ""}])
+        repeated = self.client.post("/api/problem-import?apply=true", json=result["pack"]).json()
+        self.assertEqual(repeated["study_plan"]["added"], 0)
+
+    def test_document_content_supports_head_and_byte_ranges(self):
+        content = b"%PDF-1.7\nfixture data"
+        document = self.client.post("/api/documents?name=Range.pdf", content=content).json()
+        url = f"/api/documents/{document['id']}/content"
+        head = self.client.head(url)
+        self.assertEqual(head.headers["content-length"], str(len(content)))
+        self.assertEqual(head.headers["accept-ranges"], "bytes")
+        self.assertEqual(head.content, b"")
+        for header, start, end in [("bytes=0-4", 0, 4), ("bytes=-4", len(content) - 4, len(content) - 1)]:
+            result = self.client.get(url, headers={"range": header})
+            self.assertEqual(result.status_code, 206)
+            self.assertEqual(result.content, content[start:end + 1])
+            self.assertEqual(result.headers["content-range"], f"bytes {start}-{end}/{len(content)}")
+        self.assertEqual(self.client.get(url, headers={"range": "bytes=999-"}).status_code, 416)
+        self.assertEqual(self.client.get(url, headers={"range": "bytes=1-4", "if-range": '"stale"'}).content, content)
+
+    def test_generation_rejects_missing_examples_but_legacy_import_still_works(self):
+        self.connect_model()
+        pack = json.loads((Path(__file__).resolve().parents[2] / "web/public/problem-import/example.json").read_text(encoding="utf-8"))
+        pack["problems"][0].pop("examples")
+        model_result = {"choices": [{"message": {"content": json.dumps(pack)}}]}
+        with patch("api.problem_agent.provider_request", return_value=model_result):
+            response = self.client.post("/api/problem-agent/generate", json={"provider": "deepseek", "model": "test-model", "prompt": "出一道题"})
+        self.assertEqual(response.status_code, 502, response.text)
+        self.assertIn("examples", response.json()["detail"]["message"])
+        self.assertEqual(self.client.post("/api/problem-import", json=pack).status_code, 200)
+
+    def test_generation_preserves_requested_study_plan(self):
+        self.connect_model()
+        pack = json.loads((Path(__file__).resolve().parents[2] / "web/public/problem-import/example.json").read_text(encoding="utf-8"))
+        pack["study_plan"] = {"key": "python-basics", "title": "Python 基础", "sections": [{"title": "整数", "keys": ["python.sum-two"]}]}
+        model_result = {"choices": [{"message": {"content": json.dumps(pack)}}]}
+        with patch("api.problem_agent.provider_request", return_value=model_result):
+            response = self.client.post("/api/problem-agent/generate", json={"provider": "deepseek", "model": "test-model", "prompt": "按章节出一套题集"})
+        self.assertEqual(response.status_code, 200, response.text)
+        result = response.json()
+        self.assertEqual(result["pack"]["study_plan"]["sections"], [{"title": "整数", "title_en": "", "keys": ["python.sum-two"]}])
+        self.assertEqual(result["preview"]["study_plan"]["title"], "Python 基础")
+
+    def test_study_plan_order_reuses_tasks_and_survives_backup(self):
+        old = self.client.post("/api/tasks", json={"title": "Existing problem"}).json()
+        self.client.patch(f"/api/tasks/{old['id']}/progress", json={"status": "solved"})
+        payload = {"title": "My plan", "items": [{"task_id": "relu", "section": "First"}, {"task_id": old["id"], "section": "Second"}]}
+        created = self.client.post("/api/study-plans", json=payload)
+        self.assertEqual(created.status_code, 201, created.text)
+        plan = created.json()
+        updated = self.client.put(f"/api/study-plans/{plan['id']}", json={**payload, "items": payload["items"][::-1]})
+        self.assertEqual(updated.json()["items"][0]["task_id"], old["id"])
+        backup = self.client.get("/api/library/backup").json()
+        self.assertEqual(backup["study_plans"][0]["items"][0]["task_id"], old["id"])
+        self.assertEqual(self.client.delete(f"/api/study-plans/{plan['id']}").status_code, 204)
+        self.assertEqual(self.client.get(f"/api/tasks/{old['id']}").json()["progress"]["status"], "solved")
+        self.assertEqual(self.client.post("/api/library/restore", json=backup).status_code, 200)
+        self.client.delete(f"/api/tasks/{old['id']}")
+        self.assertEqual(self.client.get("/api/library").json()["study_plans"][0]["items"], [{**payload["items"][0], "section_en": ""}])
+
+    def test_generation_shows_all_received_text_and_retries_only_unsupported_json_mode(self):
+        self.connect_model()
+        payload = {"provider": "deepseek", "model": "test-model", "prompt": "Write an exercise",
+                   "document": {"mode": "selection", "selection": "This passage only."}}
+        output = "## Draft\n" + "content " * 4_000 + "test-only-key\nLast line"
+        rejected = ProviderResponseError(400, "Bad request", "response_format is not supported", "")
+        model_result = {"choices": [{"message": {"content": output}, "finish_reason": "length"}]}
+        with patch("api.problem_agent.provider_request", side_effect=[rejected, model_result]) as request_model:
+            response = self.client.post("/api/problem-agent/generate", json=payload)
+        self.assertEqual(response.status_code, 502, response.text)
+        self.assertEqual(request_model.call_count, 2)
+        fallback_payload = request_model.call_args.args[5]
+        self.assertNotIn("response_format", fallback_payload)
+        self.assertEqual(json.loads(fallback_payload["messages"][1]["content"])["document_excerpt"], "This passage only.")
+        self.assertEqual(response.json()["detail"]["raw_response"], output.replace("test-only-key", "[REDACTED]"))
+        self.assertTrue(response.json()["detail"]["truncated"])
+
+    def test_document_text_and_long_document_limit(self):
+        document = self.client.post("/api/documents?name=Long.txt", content=b"x" * 120_001).json()
+        response = self.client.get(f"/api/documents/{document['id']}/text")
+        self.assertEqual(response.json(), {"text": "x" * 120_000, "truncated": True})
+        with patch("api.problem_agent.provider_request") as request_model:
+            response = self.client.post("/api/problem-agent/generate", json={
+                "provider": "deepseek", "model": "test-model", "prompt": "Write an exercise",
+                "document": {"mode": "whole", "document_id": document["id"]},
+            })
+        self.assertEqual(response.status_code, 413, response.text)
+        request_model.assert_not_called()
+
+    def test_extract_docx_and_report_pdf_without_text(self):
+        word = BytesIO()
+        with ZipFile(word, "w") as archive:
+            archive.writestr("word/document.xml", '''<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+                <w:body><w:p><w:r><w:t>First paragraph</w:t></w:r></w:p>
+                <w:p><w:r><w:t>Last paragraph</w:t></w:r></w:p></w:body></w:document>''')
+        document = self.client.post("/api/documents?name=Notes.docx", content=word.getvalue()).json()
+        self.assertEqual(self.client.get(f"/api/documents/{document['id']}/text").json()["text"],
+                         "First paragraph\n\nLast paragraph")
+        from pypdf import PdfWriter
+        writer = PdfWriter()
+        writer.add_blank_page(width=200, height=200)
+        pdf = BytesIO()
+        writer.write(pdf)
+        document = self.client.post("/api/documents?name=Blank.pdf", content=pdf.getvalue()).json()
+        response = self.client.get(f"/api/documents/{document['id']}/text")
+        self.assertEqual(response.status_code, 422)
+        self.assertIn("没有可提取的文字", response.json()["detail"])
+
+    def test_agent_reads_real_task_and_returns_reviewable_plan_without_installing(self):
+        self.connect_model()
+        plan = {"name": "tensor-study", "python_version": "3.10", "packages": ["torch", "numpy", "numpy"],
+                "summary": "运行题目需要张量库。", "notes": ["GPU 版需核对服务器驱动。"]}
+        with patch("api.problem_agent.complete", return_value=json.dumps(plan)) as complete:
+            response = self.client.post("/api/problem-agent/environments/preview", json={"provider": "deepseek", "model": "test-model", "task_id": "relu"})
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertEqual(response.json()["plan"]["packages"], ["torch", "numpy"])
+        self.assertIn("initial_code", complete.call_args.args[3][1]["content"])
+        self.assertIsNone(self.client.get("/api/environments").json()["job"])
+        self.assertEqual(self.client.post("/api/problem-agent/environments/preview", json={"provider": "deepseek", "model": "test-model"}).status_code, 400)
+
+    def test_agent_rejects_commands_and_reports_raw_invalid_response(self):
+        self.connect_model()
+        plan = {"name": "study", "python_version": "3.10", "packages": ["numpy;whoami"], "summary": "Test", "notes": []}
+        with patch("api.problem_agent.complete", return_value=json.dumps(plan)):
+            response = self.client.post("/api/problem-agent/environments/preview", json={"provider": "deepseek", "model": "test-model", "prompt": "import numpy"})
+        self.assertGreaterEqual(response.status_code, 400)
+        self.assertIn("raw_response", response.json()["detail"])
+        self.assertIsNone(self.client.get("/api/environments").json()["job"])
+
+
+class IndependentEnvironmentTests(unittest.TestCase):
+    def setUp(self):
+        temporary = TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        with patch("api.environments.find_conda", return_value=None):
+            self.manager = EnvironmentManager(Path(temporary.name) / "runtime.json")
+        self.addCleanup(self.manager.close)
+        self.version = f"{sys.version_info.major}.{sys.version_info.minor}"
+
+    def wait_for_job(self):
+        deadline = time.monotonic() + 60
+        while time.monotonic() < deadline:
+            state = self.manager.snapshot()
+            if state["job"]["status"] != "running":
+                return state
+            time.sleep(.1)
+        self.fail("environment creation timed out")
+
+    def test_creates_selects_and_restores_real_environment_without_conda(self):
+        with patch("api.environments.shutil.which", return_value=None):
+            self.manager.create("independent", self.version, kind="venv")
+        state = self.wait_for_job()
+        self.assertEqual(state["job"]["status"], "succeeded", state["job"]["log"])
+        target = next(item for item in state["environments"] if item["name"] == "independent")
+        self.assertTrue(target["can_install"])
+        self.assertEqual(target["kind"], "venv")
+        self.manager.select(target["id"])
+        restored = EnvironmentManager(self.manager.path)
+        self.addCleanup(restored.close)
+        self.assertEqual(restored.current()["selected"]["id"], target["id"])
+        result = subprocess.check_output([target["python"], "-I", "-c", "import sys; print(sys.prefix != sys.base_prefix)"], text=True)
+        self.assertEqual(result.strip(), "True")
+
+    def test_virtual_environment_rejects_existing_directories_and_invalid_packages(self):
+        with self.assertRaises(ValueError):
+            self.manager.create("unsafe", self.version, kind="venv", packages=["--index-url"])
+        self.assertFalse((self.manager.path.parent / "environments" / "unsafe").exists())
+        with self.assertRaises(ValueError):
+            self.manager.create(None, self.version, str(self.manager.path.parent), kind="venv")
+        with self.assertRaisesRegex(ValueError, "其他版本"):
+            self.manager.create("wrong-version", "0.0", kind="venv")
+
+    def test_auto_creation_uses_installed_python_when_version_is_omitted(self):
+        with patch.object(self.manager, "start_job", return_value="new") as start:
+            self.manager.create("auto-study", None, kind="auto")
+        self.assertIn("venv", start.call_args.args[1][0])
+        self.assertIsNotNone(start.call_args.kwargs["register_prefix"])
+
+    def test_creation_and_dependency_commands_share_one_reserved_directory(self):
+        with patch("api.environments.shutil.which", return_value=None), patch("api.environments.subprocess.Popen") as spawn:
+            spawn.return_value.wait.return_value = 0
+            self.manager.create("multi-step", self.version, kind="venv", packages=["numpy"])
+            state = self.wait_for_job()
+        self.assertEqual(state["job"]["status"], "succeeded", state["job"]["log"])
+        self.assertEqual(spawn.call_count, 2)
+        self.assertEqual(spawn.call_args_list[1].args[0][-1], "numpy")
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,0 +1,51 @@
+{
+  "protocol": 1,
+  "date": "2026-12-04",
+  "previous_release": "whole-site-standards-ux-flash-speed",
+  "current_release": "canvas-viz-deep-solutions-personal-redesign",
+  "comparison_id": "universe-vibe-redesign-20261203",
+  "profile": "windows-local-v2",
+  "runs": 9,
+  "dataset_sha256": "9940cfac68f8d6a88e25541e015c3f5cf57e9b065a60d71c32993d025c10918e",
+  "course_sha256": "987db93810f47dfae4e8022a97fc31534b854463dc8ee848d56cbb4ba5af88c0",
+  "metrics": {
+    "library-desktop": {
+      "before_ms": 193,
+      "after_ms": 207,
+      "delta_pct": 7.3
+    },
+    "problem-desktop": {
+      "before_ms": 185,
+      "after_ms": 189,
+      "delta_pct": 2.2
+    },
+    "library-mobile": {
+      "before_ms": 1230,
+      "after_ms": 1306,
+      "delta_pct": 6.2
+    },
+    "problem-mobile": {
+      "before_ms": 1231,
+      "after_ms": 1244,
+      "delta_pct": 1.1
+    }
+  },
+  "changed_files": [
+    "api/daily_lessons.py",
+    "api/problem_content.py",
+    "docs/prompt-and-learnability-standard.md",
+    "docs/reports/canvas-viz-deep-solutions-personal-redesign-20261204.json",
+    "problem-packs/torchcode-from-zero.json",
+    "scripts/audit_live_standards.py",
+    "scripts/upgrade_personal_problems.py",
+    "tests/test_canvas_viz_and_content.py",
+    "web/public/problem-import/format.md",
+    "web/src/app/globals.css",
+    "web/src/components/canvas-visualizer.tsx",
+    "web/src/components/markdown-content.tsx",
+    "web/src/lib/architecture-map.json",
+    "web/src/lib/quality-reports.json",
+    "web/src/lib/standards-registry.json"
+  ],
+  "notes": "Upgraded content-learnability-and-prompt to v2 with 60fps HiDPI Canvas domain visualizers (tree, linked_list, array, bars, matrix, graph, steps), HintBlock duplicate-label stripping, standalone-line example marker parsing (preventing Hint 1 loss), disabled code ligatures, and 6-section deep solutions. All 40 course exercises, 5/5 UI/UX standards, and 7/7 accessibility routes pass while keeping problem-desktop at 189ms and problem-mobile at 1244ms."
+}

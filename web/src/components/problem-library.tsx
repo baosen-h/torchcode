@@ -6,20 +6,25 @@ import { ChangeEvent, useDeferredValue, useEffect, useMemo, useRef, useState } f
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ArrowDownToLine, ArrowUpFromLine, Check, Circle, Clock3, ExternalLink, FolderTree, Plus, Search, Sparkles, Trash2, X } from "lucide-react";
-import { api, clearTaskCache, COMPLETION_LABELS, deleteCustomProblem, errorMessage, problemTitle, STATUS_LABELS, Task, TaskDetails } from "@/lib/api";
-import { countCategoryProblems, findCategories } from "@/lib/categories";
+import { ArrowDownToLine, ArrowUpFromLine, Check, ChevronDown, ChevronRight, Circle, Clock3, ExternalLink, FolderTree, Orbit, Plus, Search, Sparkles, Trash2, Type, X } from "lucide-react";
+import { api, clearTaskCache, COMPLETION_LABELS, deleteCustomProblem, errorMessage, type Library, problemTitle, STATUS_LABELS, Task, TaskDetails } from "@/lib/api";
+import { categoryKind, categoryTagClass, countCategoryProblems, findCategories, groupCategoriesByLayer, matchingCategoryIds, sortCategoriesByLayer } from "@/lib/categories";
 import { CategorySearch } from "./category-search";
 import { useLibrary } from "./library-provider";
 import { ListPagination } from "./list-pagination";
 import { DifficultyBadge, ErrorNotice, Modal } from "./ui";
 import type { ProblemImportReport } from "./problem-import";
+import type { BackupPayload, BackupRestoreResult } from "./backup-dialogs";
 import { DialogLoading, LoadingState } from "./loading-state";
+import { RandomProblem } from "./random-problem";
 
 const TaskForm = dynamic(() => import("./task-form").then((module) => module.TaskForm), { loading: DialogLoading });
 const ProblemImport = dynamic(() => import("./problem-import").then((module) => module.ProblemImport), { loading: DialogLoading });
 const ProblemAgent = dynamic(() => import("./problem-agent").then((module) => module.ProblemAgent), { loading: DialogLoading });
 const ProblemTitleAgent = dynamic(() => import("./problem-title-agent").then((module) => module.ProblemTitleAgent), { loading: DialogLoading });
+const ProblemCategoryAgent = dynamic(() => import("./problem-category-agent").then((module) => module.ProblemCategoryAgent), { loading: DialogLoading });
+const BackupExportModal = dynamic(() => import("./backup-dialogs").then((module) => module.BackupExportModal), { loading: DialogLoading });
+const BackupRestoreModal = dynamic(() => import("./backup-dialogs").then((module) => module.BackupRestoreModal), { loading: DialogLoading });
 
 const SCROLL_KEY = "torchcode_library_scroll";
 const MAX_BACKUP_SIZE = 100 * 1024 * 1024;
@@ -33,9 +38,22 @@ function sourceHost(url: string) {
   return URL.canParse(url) ? new URL(url).hostname : url;
 }
 
-export function ProblemLibrary() {
+export function ProblemLibrary({ initialLibrary = null }: { initialLibrary?: Library | null }) {
   const { t, locale, categoryLabel } = useLanguage();
-  const { account, tasks, categories, isLoading, error: libraryError, refresh } = useLibrary();
+  const { account, tasks: liveTasks, categories: liveCategories, study_plans: liveStudyPlans, isLoading: libraryLoading, error: libraryError, refresh, updateTaskProgress } = useLibrary();
+  const tasks = useMemo(
+    () => (liveTasks.length || !libraryLoading ? liveTasks : (initialLibrary?.tasks ?? [])),
+    [liveTasks, libraryLoading, initialLibrary],
+  );
+  const categories = useMemo(
+    () => (liveCategories.length || !libraryLoading ? liveCategories : (initialLibrary?.categories ?? [])),
+    [liveCategories, libraryLoading, initialLibrary],
+  );
+  const studyPlans = useMemo(
+    () => (liveStudyPlans?.length || !libraryLoading ? (liveStudyPlans ?? []) : (initialLibrary?.study_plans ?? [])),
+    [liveStudyPlans, libraryLoading, initialLibrary],
+  );
+  const isLoading = libraryLoading && !tasks.length;
   const isGuest = account?.role === "guest";
   const searchParams = useSearchParams();
   const router = useRouter();
@@ -43,17 +61,20 @@ export function ProblemLibrary() {
   const [isImporting, setIsImporting] = useState(false);
   const [isAgentOpen, setIsAgentOpen] = useState(false);
   const [isTitleAgentOpen, setIsTitleAgentOpen] = useState(false);
+  const [isCategoryAgentOpen, setIsCategoryAgentOpen] = useState(false);
+  const [isToolsOpen, setIsToolsOpen] = useState(false);
+  const toolsMenuRef = useRef<HTMLDivElement>(null);
   const [pendingDeletion, setPendingDeletion] = useState<Task | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
   const [deletionError, setDeletionError] = useState("");
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [busyId, setBusyId] = useState("");
-  const [isBackingUp, setIsBackingUp] = useState(false);
-  const [isRestoring, setIsRestoring] = useState(false);
-  const [backup, setBackup] = useState<unknown>(null);
+  const [isExportOpen, setIsExportOpen] = useState(false);
+  const [backup, setBackup] = useState<BackupPayload | null>(null);
   const [categoryQuery, setCategoryQuery] = useState("");
   const [showCategories, setShowCategories] = useState(false);
+  const [expandedDomains, setExpandedDomains] = useState<Set<string>>(() => new Set());
   const fileInput = useRef<HTMLInputElement>(null);
   const scrollContainer = useRef<HTMLElement>(null);
   const problemPanel = useRef<HTMLElement>(null);
@@ -67,6 +88,22 @@ export function ProblemLibrary() {
   const sort = searchParams.get("sort") || "default";
   const requestedPage = Number(searchParams.get("page"));
   const returnPath = problemListPath(new URLSearchParams(searchParams));
+
+  useEffect(() => {
+    if (!isToolsOpen) return;
+    const onPointerDown = (event: MouseEvent) => {
+      if (toolsMenuRef.current && !toolsMenuRef.current.contains(event.target as Node)) setIsToolsOpen(false);
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setIsToolsOpen(false);
+    };
+    document.addEventListener("mousedown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [isToolsOpen]);
 
   useEffect(() => {
     if (isLoading || didRestoreScroll.current) return;
@@ -104,26 +141,10 @@ export function ProblemLibrary() {
     setBusyId(task.id);
     setError("");
     try {
-      await api(`/tasks/${task.id}/progress`, { method: "PATCH", body: JSON.stringify({ status: task.progress.status === "solved" ? "todo" : "solved" }) });
-      await refresh();
+      const progress = await api<Task["progress"]>(`/tasks/${task.id}/progress`, { method: "PATCH", body: JSON.stringify({ status: task.progress.status === "solved" ? "todo" : "solved" }) });
+      updateTaskProgress(task.id, progress);
     } catch (error) { setError(errorMessage(error)); }
     finally { setBusyId(""); }
-  }
-
-  async function exportBackup() {
-    setIsBackingUp(true);
-    setError("");
-    try {
-      const data = await api("/library/backup");
-      const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }));
-      const anchor = document.createElement("a");
-      anchor.href = url;
-      anchor.download = `torchcode-backup-${new Date().toISOString().slice(0, 10)}.json`;
-      anchor.click();
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
-      setMessage(t("备份已导出，包含自建问题、分类、完成状态、个人解法和代码草稿。"));
-    } catch (error) { setError(errorMessage(error)); }
-    finally { setIsBackingUp(false); }
   }
 
   async function selectBackup(event: ChangeEvent<HTMLInputElement>) {
@@ -135,22 +156,26 @@ export function ProblemLibrary() {
       if (file.size > MAX_BACKUP_SIZE) throw new Error(t("备份文件不能超过 100 MB。"));
       const data = JSON.parse(await file.text());
       if (data?.version !== 1 || !Array.isArray(data.custom_tasks) || !Array.isArray(data.categories)) throw new Error(t("请选择有效的 TorchCode 备份文件。"));
-      setBackup(data);
+      setBackup(data as BackupPayload);
     } catch (error) { setError(errorMessage(error)); }
   }
 
-  async function restoreBackup() {
-    setIsRestoring(true);
-    setError("");
-    try {
-      const result = await api<{ tasks: number; categories: number; progress: number }>("/library/restore", { method: "POST", body: JSON.stringify(backup) });
-      const restored = backup as { task_ids: string[] };
-      for (const taskId of restored.task_ids) clearTaskCache(taskId);
-      setBackup(null);
-      await refresh();
-      setMessage(t("导入完成：{0} 个自建问题、{1} 个分类、{2} 条学习记录。", result.tasks, result.categories, result.progress));
-    } catch (error) { setError(errorMessage(error)); }
-    finally { setIsRestoring(false); }
+  async function finishRestoreBackup(result: BackupRestoreResult, restoredTaskIds: string[]) {
+    for (const taskId of restoredTaskIds) clearTaskCache(taskId);
+    setBackup(null);
+    await refresh();
+    if ((result.replaced ?? 0) > 0 || (result.skipped ?? 0) > 0) {
+      setMessage(t(
+        "导入完成：新增 {0} 题、替换 {1} 题、跳过 {2} 题，{3} 个分类，{4} 条学习记录。",
+        result.added ?? 0,
+        result.replaced ?? 0,
+        result.skipped ?? 0,
+        result.categories,
+        result.progress,
+      ));
+      return;
+    }
+    setMessage(t("导入完成：{0} 个自建问题、{1} 个分类、{2} 条学习记录。", result.tasks, result.categories, result.progress));
   }
 
   function openCreatedTask(task: TaskDetails) {
@@ -161,12 +186,20 @@ export function ProblemLibrary() {
 
   function finishProblemImport(result: ProblemImportReport) {
     setIsImporting(false);
-    setMessage(t("已导入 {0} 道题，跳过 {1} 道。", result.added, result.skipped));
-    if (result.added) {
+    const replacedCount = result.replaced ?? 0;
+    setMessage(
+      replacedCount > 0
+        ? t("已新增 {0} 道题，替换 {1} 道，跳过 {2} 道。", result.added, replacedCount, result.skipped)
+        : t("已导入 {0} 道题，跳过 {1} 道。", result.added, result.skipped),
+    );
+    if (result.added || replacedCount) {
+      for (const problem of result.problems) {
+        if (problem.status === "replaced") clearTaskCache(problem.id);
+      }
       window.history.replaceState(null, "", "/problems?source=custom");
       scrollContainer.current?.scrollTo({ top: 0 });
-      void refresh().catch(() => undefined);
     }
+    if (result.added || replacedCount || result.study_plan?.added) void refresh().catch(() => undefined);
   }
 
   async function confirmDeletion() {
@@ -185,15 +218,24 @@ export function ProblemLibrary() {
     }
   }
 
+  const categoryById = useMemo(() => new Map(categories.map((category) => [category.id, category])), [categories]);
+  const activeCategoryIds = useMemo(
+    () => (categoryId && categoryId !== "uncategorized" ? matchingCategoryIds(categories, categoryId) : null),
+    [categories, categoryId],
+  );
   const searchableTasks = useMemo(() => tasks.map((task) => ({
     task, text: [task.title, task.title_zh, task.title_en, task.search_text].join("\n").toLocaleLowerCase(),
   })), [tasks]);
   const filteredTasks = useMemo(() => searchableTasks.filter(({ task, text }) => {
-    const matchesCategory = !categoryId || (categoryId === "uncategorized" ? !task.category_ids.length : task.category_ids.includes(categoryId));
+    const matchesCategory = !categoryId || (
+      categoryId === "uncategorized"
+        ? !task.category_ids.length
+        : task.category_ids.some((id) => activeCategoryIds?.has(id))
+    );
     const matchesQuery = text.includes(searchTerm);
     return matchesCategory && matchesQuery && (!source || task.source === source)
       && (!difficulty || (difficulty === "unset" ? !task.difficulty : task.difficulty === difficulty))
-      && (!status || task.progress.status === status);
+      && (!status || (status === "unexplored" ? (task.progress.status === "todo" && !task.progress.last_opened_at) : task.progress.status === status));
   }).map(({ task }) => task).sort((first, second) => {
     if (sort === "title") return problemTitle(first, locale).localeCompare(problemTitle(second, locale), locale);
     if (sort === "opened") return (second.progress.last_opened_at || "").localeCompare(first.progress.last_opened_at || "");
@@ -201,31 +243,68 @@ export function ProblemLibrary() {
     if (first.source !== second.source) return first.source === "custom" ? -1 : 1;
     if (first.source === "custom") return second.created_at.localeCompare(first.created_at);
     return ({ "": 3, Easy: 0, Medium: 1, Hard: 2 }[first.difficulty] - { "": 3, Easy: 0, Medium: 1, Hard: 2 }[second.difficulty]) || first.title.localeCompare(second.title);
-  }), [searchableTasks, searchTerm, categoryId, source, difficulty, status, sort, locale]);
+  }), [searchableTasks, searchTerm, categoryId, activeCategoryIds, source, difficulty, status, sort, locale]);
   const hasFilters = Boolean(query || categoryId || source || difficulty || status);
   const pageCount = Math.max(1, Math.ceil(filteredTasks.length / PROBLEMS_PER_PAGE));
   const currentPage = Number.isSafeInteger(requestedPage) ? Math.min(pageCount, Math.max(1, requestedPage)) : 1;
   const firstTaskIndex = (currentPage - 1) * PROBLEMS_PER_PAGE;
   const pageTasks = filteredTasks.slice(firstTaskIndex, firstTaskIndex + PROBLEMS_PER_PAGE);
-  const solvedCount = tasks.filter((task) => task.progress.status === "solved").length;
-  const attemptedCount = tasks.filter((task) => task.progress.status === "attempted").length;
   const customCount = tasks.filter((task) => task.source === "custom").length;
-  const selectedCategory = categories.find((category) => category.id === categoryId);
+  const uncategorizedCount = tasks.filter((task) => !task.category_ids.length).length;
+  const selectedCategory = categoryById.get(categoryId);
+  const activeDomainId = selectedCategory
+    ? (selectedCategory.parent_id && categoryById.has(selectedCategory.parent_id) ? selectedCategory.parent_id : selectedCategory.id)
+    : "";
+  const groupedCategories = useMemo(() => groupCategoriesByLayer(categories), [categories]);
+  const activeDomainGroup = useMemo(
+    () => groupedCategories.domains.find(({ category }) => category.id === activeDomainId) ?? null,
+    [groupedCategories, activeDomainId],
+  );
   const matchingCategories = findCategories(categories, categoryQuery, categoryLabel);
-  const categoryCounts = useMemo(() => countCategoryProblems(tasks), [tasks]);
+  const categoryCounts = useMemo(() => countCategoryProblems(tasks, categories), [tasks, categories]);
+
+  function toggleDomainExpanded(domainId: string) {
+    setExpandedDomains((previous) => {
+      const next = new Set(previous);
+      if (next.has(domainId)) next.delete(domainId);
+      else next.add(domainId);
+      return next;
+    });
+  }
   const dateFormatter = useMemo(() => new Intl.DateTimeFormat(locale, { year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" }), [locale]);
 
   return <main className="library-scroll" ref={scrollContainer}>
     <div className="library-content">
       <div className="page-heading"><h1>{t("题库")}</h1>
         <div className="library-heading-actions">
-          {!isGuest && account?.role !== "member" && <button className="button" onClick={() => setIsTitleAgentOpen(true)}>{t("AI 整理题目标题")}</button>}
-          {!isGuest && account?.role !== "member" && <button className="button" onClick={() => setIsAgentOpen(true)}><Sparkles size={16} />{t("出题助手与 MCP")}</button>}
-          {!isGuest && <button className="button" onClick={() => setIsImporting(true)}><ArrowUpFromLine size={16} />{t("批量导入题目")}</button>}
+          <Link className="button" href="/universe"><Orbit size={16} />{locale === "zh-CN" ? "题目宇宙" : "Problem Universe"}</Link>
+          {!isGuest && <div className="library-tools-menu" ref={toolsMenuRef}>
+            <button type="button" className="button" aria-haspopup="menu" aria-expanded={isToolsOpen} onClick={() => setIsToolsOpen((open) => !open)}>
+              <Sparkles size={16} />{locale === "zh-CN" ? "AI 与导入" : "AI & Import"}
+              {account?.role !== "member" && uncategorizedCount > 0 && <span className="library-tools-badge">{uncategorizedCount}</span>}
+              <ChevronDown size={15} />
+            </button>
+            {isToolsOpen && <div className="library-tools-dropdown" role="menu">
+              {account?.role !== "member" && <>
+                <button type="button" role="menuitem" onClick={() => { setIsToolsOpen(false); setIsCategoryAgentOpen(true); }}>
+                  <FolderTree size={15} /><span>{locale === "zh-CN" ? "AI 自动归类" : "AI categorize"}{uncategorizedCount > 0 ? ` (${uncategorizedCount})` : ""}</span>
+                </button>
+                <button type="button" role="menuitem" onClick={() => { setIsToolsOpen(false); setIsTitleAgentOpen(true); }}>
+                  <Type size={15} /><span>{t("AI 整理题目标题")}</span>
+                </button>
+                <button type="button" role="menuitem" onClick={() => { setIsToolsOpen(false); setIsAgentOpen(true); }}>
+                  <Sparkles size={15} /><span>{t("出题助手与 MCP")}</span>
+                </button>
+              </>}
+              <button type="button" role="menuitem" onClick={() => { setIsToolsOpen(false); setIsImporting(true); }}>
+                <ArrowUpFromLine size={15} /><span>{t("批量导入题目")}</span>
+              </button>
+            </div>}
+          </div>}
           {!isGuest && <button className="button button-primary" disabled={isLoading || !!libraryError} onClick={() => setIsCreating(true)}><Plus size={18} />{t("新增问题")}</button>}
         </div></div>
-      <div className="library-summary"><span><strong>{tasks.length}</strong>{t("全部问题")}</span><span className="text-success"><strong>{solvedCount}</strong>{t("已解决")}</span><span><strong>{attemptedCount}</strong>{t("进行中")}</span><span><strong>{customCount}</strong>{t("自建问题")}</span><div className="summary-progress" role="progressbar" aria-label={t("已解决比例")} aria-valuenow={solvedCount} aria-valuemin={0} aria-valuemax={tasks.length || 1}><div style={{ width: `${tasks.length ? solvedCount / tasks.length * 100 : 0}%` }} /></div></div>
       <ErrorNotice message={error || libraryError} onRetry={() => void refresh().catch(() => undefined)} />
+      {!isLoading && !libraryError && tasks.length > 0 && <RandomProblem tasks={tasks} categories={categories} isHidden={hasFilters} />}
       {message && <div className="success-notice" role="status"><Check size={16} />{t(message)}<button className="icon-button" aria-label={t("关闭提示")} onClick={() => setMessage("")}><X size={15} /></button></div>}
       <div className="library-grid">
         <aside className={`category-sidebar ${showCategories ? "category-sidebar-open" : ""}`} aria-label={t("主题分类")}>
@@ -240,29 +319,138 @@ export function ProblemLibrary() {
             <button className={`category-link ${categoryId === "uncategorized" ? "active" : ""}`} aria-pressed={categoryId === "uncategorized"} onClick={() => filter("category", "uncategorized")}><span>{t("未分类")}</span><span>{tasks.filter((task) => !task.category_ids.length).length}</span></button>
           </div>
           <div className="sidebar-category-list">
-            {matchingCategories.map((category) => {
-              const count = categoryCounts.get(category.id);
-              const isActive = categoryId === category.id;
-              return <button key={category.id} className={`category-link ${isActive ? "active" : ""}`} aria-pressed={isActive} onClick={() => filter("category", category.id)}><span>{categoryLabel(category)}</span><span>{count?.solved ?? 0}/{count?.total ?? 0}</span></button>;
-            })}
-            {!matchingCategories.length && categoryQuery.trim() && <p className="category-no-results muted" role="status">{t("没有匹配的分类")}</p>}
+            {categoryQuery.trim() ? <>
+              {matchingCategories.map((category) => {
+                const count = categoryCounts.get(category.id);
+                const isActive = categoryId === category.id;
+                const kind = categoryKind(category);
+                const parent = category.parent_id ? categoryById.get(category.parent_id) : undefined;
+                return <button key={category.id} className={`category-link category-link-${kind} ${isActive ? "active" : ""}`} aria-pressed={isActive} onClick={() => filter("category", category.id)}>
+                  <span className="category-link-label">
+                    {kind === "topic" && <span className="category-hash" aria-hidden="true">#</span>}
+                    <span>{categoryLabel(category)}</span>
+                    {parent && <span className="category-parent-hint">{categoryLabel(parent)}</span>}
+                  </span>
+                  <span>{count?.solved ?? 0}/{count?.total ?? 0}</span>
+                </button>;
+              })}
+              {!matchingCategories.length && <p className="category-no-results muted" role="status">{t("没有匹配的分类")}</p>}
+            </> : <>
+              {groupedCategories.domains.map(({ category, children }) => {
+                const count = categoryCounts.get(category.id);
+                const isActive = categoryId === category.id;
+                const hasActiveChild = children.some((child) => child.id === categoryId);
+                const isExpanded = children.length > 0 && (expandedDomains.has(category.id) || isActive || hasActiveChild);
+                return <div key={category.id} className="category-tree-group">
+                  <div className={`category-tree-parent-row ${isActive ? "active" : ""}`}>
+                    {children.length > 0 && <button
+                      type="button"
+                      className="category-expand-btn"
+                      aria-label={t(isExpanded ? "收起子类" : "展开子类")}
+                      aria-expanded={isExpanded}
+                      onClick={() => toggleDomainExpanded(category.id)}
+                    >
+                      {isExpanded ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
+                    </button>}
+                    <button
+                      className={`category-link category-link-domain ${children.length ? "has-children" : ""} ${isActive ? "active" : ""}`}
+                      aria-pressed={isActive}
+                      onClick={() => filter("category", category.id)}
+                    >
+                      <span className="category-link-label">{categoryLabel(category)}</span>
+                      <span>{count?.solved ?? 0}/{count?.total ?? 0}</span>
+                    </button>
+                  </div>
+                  {isExpanded && <div className="category-tree-children">
+                    {children.map((child) => {
+                      const childCount = categoryCounts.get(child.id);
+                      const childActive = categoryId === child.id;
+                      return <button
+                        key={child.id}
+                        className={`category-link category-link-topic ${childActive ? "active" : ""}`}
+                        aria-pressed={childActive}
+                        onClick={() => filter("category", child.id)}
+                      >
+                        <span className="category-link-label">
+                          <span className="category-hash" aria-hidden="true">#</span>
+                          <span>{categoryLabel(child)}</span>
+                        </span>
+                        <span>{childCount?.solved ?? 0}/{childCount?.total ?? 0}</span>
+                      </button>;
+                    })}
+                  </div>}
+                </div>;
+              })}
+              {groupedCategories.orphanTopics.map((category) => {
+                const count = categoryCounts.get(category.id);
+                const isActive = categoryId === category.id;
+                return <button key={category.id} className={`category-link category-link-topic ${isActive ? "active" : ""}`} aria-pressed={isActive} onClick={() => filter("category", category.id)}>
+                  <span className="category-link-label">
+                    <span className="category-hash" aria-hidden="true">#</span>
+                    <span>{categoryLabel(category)}</span>
+                  </span>
+                  <span>{count?.solved ?? 0}/{count?.total ?? 0}</span>
+                </button>;
+              })}
+              {groupedCategories.tracks.length > 0 && <>
+                <div className="sidebar-section-divider">{t("来源专栏")}</div>
+                {groupedCategories.tracks.map((category) => {
+                  const count = categoryCounts.get(category.id);
+                  const isActive = categoryId === category.id;
+                  return <button key={category.id} className={`category-link category-link-track ${isActive ? "active" : ""}`} aria-pressed={isActive} onClick={() => filter("category", category.id)}>
+                    <span className="category-link-label">{categoryLabel(category)}</span>
+                    <span>{count?.solved ?? 0}/{count?.total ?? 0}</span>
+                  </button>;
+                })}
+              </>}
+            </>}
           </div>
           </div>
         </aside>
         <section className="problem-panel" aria-label={t("题目列表")} ref={problemPanel} tabIndex={-1}>
           <div className="source-tabs">{[{ value: "", label: t("全部题目"), count: tasks.length }, { value: "builtin", label: t("内置练习"), count: tasks.length - customCount }, { value: "custom", label: t("我的问题"), count: customCount }].map((tab) => <button key={tab.value} className={source === tab.value ? "active" : ""} onClick={() => filter("source", tab.value)}>{tab.label}<span>{tab.count}</span></button>)}</div>
           <div className="filter-bar"><label className="search-field"><Search size={17} /><input aria-label={t("搜索问题")} placeholder={t("搜索标题、问题描述或个人解法…")} value={query} onChange={(event) => filter("q", event.target.value)} /></label>
-            <select className="field filter-select" aria-label={t("按状态筛选")} value={status} onChange={(event) => filter("status", event.target.value)}><option value="">{t("全部状态")}</option><option value="todo">{t("未开始")}</option><option value="attempted">{t("进行中")}</option><option value="solved">{t("已解决")}</option></select>
+            <select className="field filter-select" aria-label={t("按状态筛选")} value={status} onChange={(event) => filter("status", event.target.value)}><option value="">{t("全部状态")}</option><option value="unexplored">{locale === "zh-CN" ? "未探索（新内容）" : "Unexplored (Fresh)"}</option><option value="todo">{t("未开始")}</option><option value="attempted">{t("进行中")}</option><option value="solved">{t("已解决")}</option></select>
             <select className="field filter-select" aria-label={t("按难度筛选")} value={difficulty} onChange={(event) => filter("difficulty", event.target.value)}><option value="">{t("全部难度")}</option><option>Easy</option><option>Medium</option><option>Hard</option><option value="unset">{t("未设置")}</option></select>
           </div>
-          <div className="list-caption"><span>{(selectedCategory ? categoryLabel(selectedCategory) : "") || (categoryId === "uncategorized" ? t("未分类") : t("全部分类"))}<span className="muted">{t("· {0} 个问题", filteredTasks.length)}</span></span><select aria-label={t("题目排序")} className="sort-select" value={sort} onChange={(event) => filter("sort", event.target.value)}><option value="default">{t("默认排序")}</option><option value="recent">{t("最近更新")}</option><option value="opened">{t("最近打开")}</option><option value="title">{t("标题排序")}</option></select></div>
+          <div className="list-caption"><span>{selectedCategory && selectedCategory.parent_id && categoryById.get(selectedCategory.parent_id) ? `${categoryLabel(categoryById.get(selectedCategory.parent_id)!)} / ${categoryLabel(selectedCategory)}` : ((selectedCategory ? categoryLabel(selectedCategory) : "") || (categoryId === "uncategorized" ? t("未分类") : t("全部分类")))}<span className="muted">{t("· {0} 个问题", filteredTasks.length)}</span></span><select aria-label={t("题目排序")} className="sort-select" value={sort} onChange={(event) => filter("sort", event.target.value)}><option value="default">{t("默认排序")}</option><option value="recent">{t("最近更新")}</option><option value="opened">{t("最近打开")}</option><option value="title">{t("标题排序")}</option></select></div>
+          {activeDomainGroup && activeDomainGroup.children.length > 0 && <div className="subtopic-filter-strip" aria-label={t("二级子类筛选")}>
+            <button
+              type="button"
+              className={`subtopic-chip ${categoryId === activeDomainGroup.category.id ? "is-active" : ""}`}
+              onClick={() => filter("category", activeDomainGroup.category.id)}
+            >
+              {t("全部 {0}", categoryLabel(activeDomainGroup.category))}
+              <span>{categoryCounts.get(activeDomainGroup.category.id)?.total ?? 0}</span>
+            </button>
+            {activeDomainGroup.children.map((child) => (
+              <button
+                key={child.id}
+                type="button"
+                className={`subtopic-chip subtopic-chip-topic ${categoryId === child.id ? "is-active" : ""}`}
+                onClick={() => filter("category", child.id)}
+              >
+                #{categoryLabel(child)}
+                <span>{categoryCounts.get(child.id)?.total ?? 0}</span>
+              </button>
+            ))}
+          </div>}
           {isLoading ? <LoadingState /> : <div className="table-scroll"><table className="problem-table" role="table"><thead role="rowgroup"><tr role="row"><th className="number-column">#</th><th className="status-column">{t("状态")}</th><th>{t("题目")}</th><th>{t("分类")}</th><th>{t("难度")}</th><th>{t("最近打开")}</th><th>{t("来源")}</th><th>{t("题目操作")}</th></tr></thead><tbody role="rowgroup">
             {pageTasks.map((task) => <tr role="row" key={task.id}>
               <td className="number-column">{Number.isInteger(task.problem_number) ? String(task.problem_number).padStart(2, "0") : "—"}</td>
               <td className="status-column">{task.source === "custom" ? <button className={`status-button status-${task.progress.status}`} aria-label={t("{0}：{1}", task.progress.status === "solved" ? t("撤销完成") : t("标记已解决"), task.title)} disabled={!!busyId} onClick={() => void toggleSolved(task)}>{task.progress.status === "solved" ? <Check size={19} /> : task.progress.status === "attempted" ? <Clock3 size={17} /> : <Circle size={17} />}</button> : <span className={`status-button status-${task.progress.status}`} title={t(STATUS_LABELS[task.progress.status])} aria-label={t(STATUS_LABELS[task.progress.status])}>{task.progress.status === "solved" ? <Check size={19} /> : task.progress.status === "attempted" ? <Clock3 size={17} /> : <Circle size={17} />}</span>}</td>
               <td className="problem-title-cell"><Link href={`/problems/${task.id}?returnTo=${encodeURIComponent(returnPath)}`} onClick={rememberPosition} className={`problem-title ${task.progress.status === "solved" ? "solved" : ""}`}>{problemTitle(task, locale)}</Link>
                 {task.progress.completion_source && <div className="completion-note">{t(COMPLETION_LABELS[task.progress.completion_source])}</div>}</td>
-              <td><div className="table-categories">{task.category_ids.length ? categories.filter((category) => task.category_ids.includes(category.id)).map((category) => <button key={category.id} className="tag" onClick={() => filter("category", category.id)}>{categoryLabel(category)}</button>) : <span className="muted">—</span>}</div></td>
+              <td><div className="table-categories">{(() => {
+                const matched = sortCategoriesByLayer(categories.filter((category) => task.category_ids.includes(category.id)));
+                if (!matched.length) return <span className="muted">—</span>;
+                const shown = matched.slice(0, 2);
+                const extra = matched.slice(2);
+                return <>
+                  {shown.map((category) => <button key={category.id} className={categoryTagClass(category)} onClick={() => filter("category", category.id)}>{categoryLabel(category)}</button>)}
+                  {extra.length > 0 && <span className="tag tag-overflow" title={extra.map((category) => categoryLabel(category)).join(" · ")}>+{extra.length}</span>}
+                </>;
+              })()}</div></td>
               <td><DifficultyBadge difficulty={task.difficulty} /></td><td className="last-opened-column">{task.progress.last_opened_at ? <time dateTime={task.progress.last_opened_at}>{dateFormatter.format(new Date(task.progress.last_opened_at))}</time> : <span className="muted">{t("尚未打开")}</span>}</td><td>{task.source_url ? <a className="source-link source-url" href={task.source_url} title={task.source_url} target="_blank" rel="noopener noreferrer" aria-label={t("打开来源链接")}><span>{sourceHost(task.source_url)}</span><ExternalLink size={12} /></a> : null}</td>
               <td>{task.source === "custom" && <button className="text-button danger" type="button"
                 aria-label={t("删除题目 {0}", task.title)}
@@ -278,13 +466,23 @@ export function ProblemLibrary() {
             pageCount={pageCount}
             onChange={turnPage}
           />}
-          <div className="library-footer"><span className="muted">{t(isGuest ? "测试用户只能浏览内置练习，数据不会保存。" : "完成的问题会划线显示，仍可点击查看解法。")}</span>{!isGuest && <div><button className="text-button" disabled={isBackingUp || !tasks.length} onClick={() => void exportBackup()}><ArrowDownToLine size={15} />{isBackingUp ? t("导出中…") : t("导出备份")}</button><button className="text-button" onClick={() => fileInput.current?.click()}><ArrowUpFromLine size={15} />{t("导入备份")}</button><input ref={fileInput} type="file" accept="application/json,.json" className="visually-hidden" aria-label={t("选择备份文件")} onChange={(event) => void selectBackup(event)} /></div>}</div>
+          <div className="library-footer"><span className="muted">{t(isGuest ? "测试用户只能浏览内置练习，数据不会保存。" : "完成的问题会划线显示，仍可点击查看解法。")}</span>{!isGuest && <div><button className="text-button" disabled={!tasks.length} onClick={() => setIsExportOpen(true)}><ArrowDownToLine size={15} />{t("导出备份")}</button><button className="text-button" onClick={() => fileInput.current?.click()}><ArrowUpFromLine size={15} />{t("导入备份")}</button><input ref={fileInput} type="file" accept="application/json,.json" className="visually-hidden" aria-label={t("选择备份文件")} onChange={(event) => void selectBackup(event)} /></div>}</div>
         </section>
       </div>
     </div>
     {isCreating && <TaskForm onClose={() => setIsCreating(false)} onSaved={openCreatedTask} />}
-    {isImporting && <ProblemImport onClose={() => setIsImporting(false)} onImported={finishProblemImport} />}
+    {isImporting && <ProblemImport
+      existingTasks={tasks.filter((task) => task.source === "custom")}
+      onClose={() => setIsImporting(false)}
+      onImported={finishProblemImport}
+    />}
     {isTitleAgentOpen && <ProblemTitleAgent onClose={() => setIsTitleAgentOpen(false)} onApplied={refresh} />}
+    {isCategoryAgentOpen && <ProblemCategoryAgent onClose={() => setIsCategoryAgentOpen(false)} onApplied={async (result) => {
+      await refresh();
+      setMessage(locale === "zh-CN"
+        ? `已为 ${result.updated} 道题目分配分类${result.created_categories ? `（新增 ${result.created_categories} 个分类）` : ""}。`
+        : `Assigned categories to ${result.updated} problem(s)${result.created_categories ? ` (${result.created_categories} new)` : ""}.`);
+    }} />}
     {isAgentOpen && <ProblemAgent onClose={() => setIsAgentOpen(false)} onImported={(report) => {
       setIsAgentOpen(false);
       finishProblemImport(report);
@@ -297,6 +495,21 @@ export function ProblemLibrary() {
         <button className="button button-danger" type="button" disabled={isDeleting} onClick={() => void confirmDeletion()}>{t(isDeleting ? "处理中…" : "确认删除")}</button>
       </div>
     </Modal>}
-    {backup !== null && <Modal title={t("导入备份")} onClose={() => setBackup(null)} isBusy={isRestoring}><p className="muted">{t("备份会合并到当前题库。相同 ID 的问题、分类关联和学习记录会使用备份中的内容更新，其他问题保留。建议先导出当前备份。")}</p><ErrorNotice message={error} /><div className="modal-actions"><button className="button" disabled={isRestoring} onClick={() => setBackup(null)}>{t("取消")}</button><button className="button button-primary" disabled={isRestoring} onClick={() => void restoreBackup()}>{isRestoring ? t("导入中…") : t("确认导入")}</button></div></Modal>}
+    {isExportOpen && <BackupExportModal
+      tasks={tasks}
+      categories={categories}
+      studyPlans={studyPlans}
+      onClose={() => setIsExportOpen(false)}
+      onExported={(notice) => {
+        setIsExportOpen(false);
+        setMessage(notice);
+      }}
+    />}
+    {backup !== null && <BackupRestoreModal
+      backup={backup}
+      existingTasks={tasks}
+      onClose={() => setBackup(null)}
+      onRestored={finishRestoreBackup}
+    />}
   </main>;
 }

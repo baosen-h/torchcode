@@ -1,0 +1,69 @@
+{
+  "protocol": 1,
+  "date": "2026-12-05",
+  "previous_release": "canvas-viz-deep-solutions-personal-redesign",
+  "current_release": "canvas-animation-standard-card-blocks-and-daily-cost-cap",
+  "comparison_id": "universe-vibe-redesign-20261203",
+  "profile": "windows-local-v2",
+  "runs": 9,
+  "dataset_sha256": "9940cfac68f8d6a88e25541e015c3f5cf57e9b065a60d71c32993d025c10918e",
+  "course_sha256": "c618b3b8eefdcf22f7b4c9072061721425136bb5ef764e96a5c00005820a62f2",
+  "metrics": {
+    "library-desktop": {
+      "before_ms": 207,
+      "after_ms": 199,
+      "delta_pct": -3.9
+    },
+    "problem-desktop": {
+      "before_ms": 189,
+      "after_ms": 184,
+      "delta_pct": -2.6
+    },
+    "library-mobile": {
+      "before_ms": 1306,
+      "after_ms": 1262,
+      "delta_pct": -3.4
+    },
+    "problem-mobile": {
+      "before_ms": 1244,
+      "after_ms": 1218,
+      "delta_pct": -2.1
+    }
+  },
+  "canvas_animation_baseline_live_20261205": {
+    "total_custom_tasks": 229,
+    "viz_valid_3plus_frames": 74,
+    "all_gates_passed": 57,
+    "pass_ratio": 0.7703,
+    "frame_progression_ok": 74,
+    "visual_focus_ok": 65,
+    "caption_data_alignment_ok": 66,
+    "context_richness_ok": 65
+  },
+  "changed_files": [
+    "api/daily_classic_images.json",
+    "api/daily_images.py",
+    "api/daily_lessons.py",
+    "api/model_usage.py",
+    "api/problem_content.py",
+    "api/tests/test_daily_classic_topics.py",
+    "api/tests/test_live_standards_and_backup.py",
+    "docs/canvas-animation-standard.md",
+    "docs/prompt-and-learnability-standard.md",
+    "docs/reports/canvas-animation-standard-card-blocks-and-daily-cost-cap-20261205.json",
+    "problem-packs/torchcode-from-zero.json",
+    "scripts/audit_live_standards.py",
+    "web/public/problem-import/format.md",
+    "web/src/app/globals.css",
+    "web/src/components/canvas-visualizer.tsx",
+    "web/src/components/daily-brief.tsx",
+    "web/src/components/markdown-content.tsx",
+    "web/src/components/math-markdown.tsx",
+    "web/src/components/standards-overview.tsx",
+    "web/src/lib/architecture-map.json",
+    "web/src/lib/markdown-section-cards.ts",
+    "web/src/lib/quality-reports.json",
+    "web/src/lib/standards-registry.json"
+  ],
+  "notes": "Established 5-gate canvas-animation-quality standard and updated all prompts (format.md, problem_content.py, daily_lessons.py); upgraded CanvasVisualizer with zoom/pan/expand, universal non-blank type adaptation, auto-diff visual focus, and loose-scalar state pills; added rehypeSectionCards for per-item Toolbox/Contract cards; archived Daily Brief <= 1.5 RMB cost cap, LaTeX normalization, hint separation, and classic covers. All quality workflows passed with 0 failures."
+}

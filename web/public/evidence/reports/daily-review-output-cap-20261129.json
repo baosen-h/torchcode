@@ -1,0 +1,184 @@
+{
+  "comparison_id": "daily-review-output-cap-20261129",
+  "previous_release": "daily-budget-quality-balance",
+  "current_release": "daily-review-output-cap",
+  "measured_at": "2026-11-29T02:42:32+08:00",
+  "conditions": {
+    "protocol": 2,
+    "profile": "windows-local-v2",
+    "fixture_sha256": "9940cfac68f8d6a88e25541e015c3f5cf57e9b065a60d71c32993d025c10918e",
+    "browser": "148.0.7778.96",
+    "environment": {
+      "platform": "Windows-10-10.0.26300-SP0",
+      "machine": "AMD64",
+      "cpu": "Intel64 Family 6 Model 154 Stepping 3, GenuineIntel",
+      "logical_cpus": 20,
+      "python": "3.11.7",
+      "node": "v24.11.1"
+    },
+    "samples_per_metric_per_version": 27,
+    "current_rounds": 3,
+    "previous_release": "same frozen quality-course-v2 measurement from prior release"
+  },
+  "performance": {
+    "library-desktop": {
+      "previous_ms": 254,
+      "current_round_p75_ms": [
+        232,
+        223,
+        220
+      ],
+      "current_median_ms": 223,
+      "change_percent": -12.2,
+      "samples_each": 27,
+      "failures_each": 0
+    },
+    "problem-desktop": {
+      "previous_ms": 339,
+      "current_round_p75_ms": [
+        286,
+        281,
+        282
+      ],
+      "current_median_ms": 282,
+      "change_percent": -16.81,
+      "samples_each": 27,
+      "failures_each": 0
+    },
+    "library-mobile": {
+      "previous_ms": 2302,
+      "current_round_p75_ms": [
+        2434,
+        2406,
+        2426
+      ],
+      "current_median_ms": 2426,
+      "change_percent": 5.39,
+      "samples_each": 27,
+      "failures_each": 0
+    },
+    "problem-mobile": {
+      "previous_ms": 2896,
+      "current_round_p75_ms": [
+        3091,
+        3073,
+        3096
+      ],
+      "current_median_ms": 3091,
+      "change_percent": 6.73,
+      "samples_each": 27,
+      "failures_each": 0
+    }
+  },
+  "operational_baseline": {
+    "edition_date": "2026-11-28",
+    "requests": 41,
+    "confirmed_tokens": 231331,
+    "rejected_requests": 15,
+    "output_cap_hits": 13,
+    "review_requests": 12,
+    "review_rejections_at_cap": 10,
+    "published": {
+      "news": 2,
+      "classic": 0
+    },
+    "fuse": 240000
+  },
+  "change": "Independent review output cap increased from 2048 to 8192; its one confirmed-truncation retry increases to 12288. Review rubric, tutorial length, exercise verification and publication gates are unchanged. Usage UI exposes all initial and retry caps.",
+  "verification": {
+    "architecture_and_release_checks": "passed",
+    "backend_tests": {
+      "local": 58,
+      "candidate_server": 58
+    },
+    "web_lint": "passed",
+    "production_builds": {
+      "local": "passed",
+      "candidate_server": "passed"
+    },
+    "production_database_migration": "passed twice on a copy; existing records preserved; one course exercise appended",
+    "production_browser_qa": {
+      "state": "passed",
+      "viewports": [
+        "1360x900",
+        "390x844"
+      ],
+      "standards_active": 45,
+      "standards_archived": 19,
+      "usage_budget_and_stage_caps": "visible",
+      "quality_comparison": "real before/current reports and current samples shown",
+      "horizontal_overflow": "none"
+    },
+    "new_review_cap_real_model_validation": "pending next edition; the exhausted prior edition was not rerun"
+  },
+  "limitations": [
+    "This release has not yet been tested with a new production-model article; its actual cost and review success rate remain unknown.",
+    "Current measurements show desktop medians down 12.2% and 16.8%, and mobile medians up 5.4% and 6.7%. Candidate rounds were not interleaved with the prior release, so these are descriptive only and cannot support a causal speed claim.",
+    "The prior daily edition remains at 2/5 news and 0/5 classic because the hard fuse stopped at 231331 tokens; existing verified articles remain published."
+  ],
+  "source_changes": [
+    {
+      "previous_sha256": "d6a9042f76f3ef39c00aa58ccdb81239df66a59b76d7101471c87f27083485c3",
+      "current_sha256": "a4cd557496b031403f2c87769f6cd7f626604f523d3d55bdd3872998d0f777b9"
+    },
+    {
+      "previous_sha256": "a3024b46ab4984f10631738c89420ad14a7e74412390bcd278ad8bcc01b42c51",
+      "current_sha256": "ddb45d40fd60323974a74a38c133096cff949b57e9575a21eb982db35e7f0a58"
+    },
+    {
+      "previous_sha256": "a795a40db1d98f354529a56afc5e33bce7a6690f82474b56f634f768f27b6dc2",
+      "current_sha256": "84a2ab004f4d9f55ce8b42f7a2b7fdf010b18bd4d102c899ea6aee034e1017cb"
+    },
+    {
+      "previous_sha256": "a8a7357aef9df34a4aa1c6cc6ed92923da278c6726a46f5a689a3c6bf8e22683",
+      "current_sha256": "3522b0193319cba89f0ca6bf254eb979fdd54ee06634ac89c6b9ea338cf3d992"
+    },
+    {
+      "previous_sha256": "793dc7e7c73ffa02b9212231124f6de9239cb65757b28fd4579d66a7771d60a4",
+      "current_sha256": "f1d73131b86ffbe8ec7ce5b08c34921351c06c3241ced75af27c27801cabb1c1"
+    },
+    {
+      "previous_sha256": "5cd8fc3ce31badfdb01abfcf2da2503ec50f397a6e3ad02bcd77aff441a71fb3",
+      "current_sha256": "a88d24679d6aa16729df56435fbec20377f268181595e4e0859a4cfcf5089782"
+    },
+    {
+      "previous_sha256": "6c4af3f4b0a7e904c9bf8d7bd98b12dd37cef3b83e61420cbc1fdb17a4d8b01e",
+      "current_sha256": "9361aeaf8c4a573060ddb69e6be90772d95800b36d7ecae182713827b490b793"
+    },
+    {
+      "previous_sha256": "d064b5fb671ff1a5680bdf10f90cdbb7fc8230844f1ef819e5732d732f2820c3",
+      "current_sha256": "2ec9e094d50da28712e7d9703d32f00c35799972730b96a5ec18e01d8b5323a5"
+    },
+    {
+      "previous_sha256": "fa59292d3b20ed49d3103d0caae84621383bd701907b15374aa00f3bb7ef47bc",
+      "current_sha256": "777d425a0304430c8b33e34668e7f5070aa8483dcf2ef329bc83f6fda19de952"
+    },
+    {
+      "previous_sha256": "5b87d99a961574446d1d1e87ed3bf35c47fcbd179c475be484e0a649ec32d8dc",
+      "current_sha256": "bdebd068e77c6d3f9bbbaeed946a83f0da1b336a5bb8a4051b8b82129b61a2de"
+    }
+  ],
+  "operational_result": {
+    "edition_date": "2026-11-28",
+    "publication": {
+      "news": 2,
+      "classic": 0,
+      "target_each": 5
+    },
+    "requests": 41,
+    "provider_confirmed_tokens": 231331,
+    "validation_rejections": 15,
+    "responses_at_output_cap": 13,
+    "review_requests": 12,
+    "review_rejections_at_output_cap": 10,
+    "budget_hard_limit": 240000,
+    "result": "stopped before exceeding the hard fuse; preserved both verified articles; not a successful edition"
+  },
+  "deployment": {
+    "state": "active",
+    "release": "daily-review-output-cap",
+    "host_timezone": "Asia/Hong_Kong",
+    "daily_trigger": "08:00 America/Los_Angeles",
+    "supplement": "every 10 minutes"
+  }
+}

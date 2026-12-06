@@ -4,7 +4,7 @@ const localBuildDirectory = process.env.TORCHCODE_FRONTEND_BUILD_DIR;
 
 const nextConfig: NextConfig = {
   skipTrailingSlashRedirect: true,
-  experimental: { proxyTimeout: 120_000 },
+  experimental: { proxyTimeout: 600_000, proxyClientMaxBodySize: "32mb" },
   ...(localBuildDirectory && {
     distDir: localBuildDirectory,
     typescript: { tsconfigPath: `${localBuildDirectory}.tsconfig.json` },

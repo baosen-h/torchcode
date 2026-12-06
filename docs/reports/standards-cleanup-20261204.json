@@ -1,0 +1,29 @@
+{
+  "protocol": 1,
+  "date": "2026-12-04",
+  "release": "standards-runway-clarity-speed",
+  "reason": "Archive contradictory cost-quality standard in favor of cost-reasoning-pair and daily-review-efficiency, and add concrete P75 ceilings to all 10 interactive latency standards.",
+  "superseded_metrics": [
+    "cost-quality"
+  ],
+  "replacements": {
+    "cost-quality": "cost-reasoning-pair"
+  },
+  "conflict_evidence": {
+    "archived_id": "cost-quality",
+    "archived_target": "思考开启low；质量与总输出并列",
+    "successor_id": "cost-reasoning-pair",
+    "successor_target": "Flash默认high；同材料同门槛报告实际调用、输入、输出、思考token、失败和耗时。",
+    "resolution": "Authoring remains on Flash high reasoning per cost-reasoning-pair, while structured review efficiency is tracked separately by daily-review-efficiency."
+  },
+  "added_calculable_standards": [
+    "process-priority-score",
+    "daily-source-runway",
+    "daily-review-efficiency",
+    "ai-interactive-reliability",
+    "library-category-coverage",
+    "ops-disk-headroom",
+    "ui-viewport-and-clarity",
+    "learning-retention-loop"
+  ]
+}

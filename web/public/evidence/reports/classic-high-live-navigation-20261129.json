@@ -1,0 +1,34 @@
+{
+  "status": "passed",
+  "publication": {
+    "news": 5,
+    "classic": 5
+  },
+  "old_edition": "unchanged",
+  "results": [
+    {
+      "viewport": "1360x900",
+      "initial_practice_action": "开始做题",
+      "article_return_twice": "passed, one #practice fragment",
+      "plan_return": "passed",
+      "article_content_and_revision": "passed",
+      "standards_and_usage": "passed",
+      "horizontal_overflow": false,
+      "console_errors": []
+    },
+    {
+      "viewport": "390x844",
+      "initial_practice_action": "开始做题",
+      "article_return_twice": "passed, one #practice fragment",
+      "plan_return": "passed",
+      "article_content_and_revision": "passed",
+      "standards_and_usage": "passed",
+      "horizontal_overflow": false,
+      "console_errors": []
+    }
+  ],
+  "extra_model_calls": 0,
+  "usage_ledger_calls_during_qa": 81,
+  "high_calls_in_ledger": 5,
+  "privacy": "No real code, notes or completion status edited. First practice action imports the requested revised exercise when absent."
+}

@@ -1,0 +1,295 @@
+{
+  "comparison_id": "efficient-call-generation-20261129",
+  "previous_release": "daily-review-output-cap",
+  "current_release": "efficient-call-generation",
+  "model_comparison": {
+    "report": "/evidence/reports/call-efficiency-model-pair-20261129.json",
+    "summary": {
+      "previous": {
+        "articles_attempted": 2,
+        "accepted": 1,
+        "calls": 5,
+        "tokens": 27654,
+        "truncations": 1,
+        "rejected_calls": 2,
+        "seconds": 106.63
+      },
+      "current": {
+        "articles_attempted": 2,
+        "accepted": 2,
+        "calls": 4,
+        "tokens": 28241,
+        "truncations": 0,
+        "rejected_calls": 0,
+        "seconds": 104.59
+      }
+    },
+    "sample": "Two paired sources: one news and one classic; same frozen source text, DeepSeek Flash low; original mechanical gates and independent review retained.",
+    "limitations": [
+      "Two samples do not establish a 30-article first-pass rate or cost distribution. Model responses are stochastic and the sequence was previous/current per source.",
+      "The old news output failed schema checks after one call, so its lower token usage did not yield an article. Do not call it cheaper accepted output."
+    ]
+  },
+  "normal_path": {
+    "previous_calls_for_ten": 32,
+    "current_calls_for_ten": 22,
+    "not_actual_savings": "This is the no-retry structural call plan, not a claim that provider token spending fell by 31.25%."
+  },
+  "design_changes": [
+    "Combined tutorial/exercise generation with unchanged bilingual requirements, reference execution, misconception counterexample and independent review.",
+    "Larger output headroom: 49152 combined generation, 32768 review, one confirmed-output-cap retry; Flash thinking remains enabled/low.",
+    "Review cache bound to exact tutorial/exercise fingerprint; old validated content reused and low-cap historical failures get one audited recovery.",
+    "Candidates replenished only for missing slots and columns interleaved; truncation, content rejection and provider failure reported separately.",
+    "Daily 1000000 tokens, per-article 160000 and 80 calls are hard fault fuses, not spending goals; no ledger reset."
+  ],
+  "verification": {
+    "local_backend_tests_passed": 62,
+    "lint": "passed",
+    "local_build": "passed",
+    "real_model_pair": "complete",
+    "browser_comparison": "complete A-B-B-A-A-B; 3 rounds and 27 samples per metric per release",
+    "server_backend_tests_passed": 62,
+    "server_lint": "passed",
+    "server_build": "passed",
+    "workflow_replay": "29 checks recorded; no failures; full course includes 32 bilingual exercises",
+    "database_preflight": "two passes; old records preserved; one course item appended",
+    "live_browser_qa": {
+      "state": "passed",
+      "viewports": [
+        "1360x900",
+        "390x844"
+      ],
+      "active_standards": 45,
+      "archived": 19,
+      "budget_and_call_efficiency": "visible",
+      "horizontal_overflow": "none"
+    },
+    "final_capacity_adjustment": {
+      "local_targeted_budget_tests": 2,
+      "server_targeted_budget_tests": 2,
+      "server_production_build": "passed with .next-capacity",
+      "scope": "Backend request fuse 64 -> 80 and matching registry/doc text only; browser performance experiment precedes this correction, as disclosed."
+    },
+    "final_live_qa": {
+      "state": "passed",
+      "desktop": "1360x900",
+      "mobile": "390x844",
+      "ten_published_cards": "present",
+      "usage_counter": "65 calls and 425315 tokens",
+      "normal_call_plan": 22,
+      "call_fuse": 80,
+      "stage_caps": "visible",
+      "horizontal_overflow": "none",
+      "extra_generation_during_ui_qa": 0,
+      "completed_edition_rerun_added_model_calls": 0
+    }
+  },
+  "performance": {
+    "library-desktop": {
+      "previous_median": 251,
+      "current_median": 262,
+      "previous_round_p75": [
+        251,
+        251,
+        258
+      ],
+      "current_round_p75": [
+        257,
+        269,
+        262
+      ],
+      "change_percent": 4.38,
+      "samples_each": 27,
+      "all_successful": true
+    },
+    "problem-desktop": {
+      "previous_median": 350,
+      "current_median": 336,
+      "previous_round_p75": [
+        316,
+        350,
+        350
+      ],
+      "current_round_p75": [
+        346,
+        336,
+        316
+      ],
+      "change_percent": -4.0,
+      "samples_each": 27,
+      "all_successful": true
+    },
+    "library-mobile": {
+      "previous_median": 2256,
+      "current_median": 2282,
+      "previous_round_p75": [
+        2355,
+        2256,
+        2253
+      ],
+      "current_round_p75": [
+        2268,
+        2283,
+        2282
+      ],
+      "change_percent": 1.15,
+      "samples_each": 27,
+      "all_successful": true
+    },
+    "problem-mobile": {
+      "previous_median": 2907,
+      "current_median": 2791,
+      "previous_round_p75": [
+        3304,
+        2784,
+        2907
+      ],
+      "current_round_p75": [
+        2765,
+        2816,
+        2791
+      ],
+      "change_percent": -3.99,
+      "samples_each": 27,
+      "all_successful": true
+    }
+  },
+  "unmeasured": [
+    "30-article first-pass quality and P50/P90 total tokens",
+    "long-run unattended daily reliability",
+    "independent human factual/teaching review"
+  ],
+  "conditions": {
+    "rubric": 2,
+    "profile": "windows-local-v2",
+    "chromium": "148.0.7778.96",
+    "dataset_sha256": "9940cfac68f8d6a88e25541e015c3f5cf57e9b065a60d71c32993d025c10918e",
+    "environment": {
+      "platform": "Windows-10-10.0.26300-SP0",
+      "machine": "AMD64",
+      "cpu": "Intel64 Family 6 Model 154 Stepping 3, GenuineIntel",
+      "logical_cpus": 20,
+      "python": "3.11.7",
+      "node": "v24.11.1"
+    },
+    "runs": 9,
+    "workflow_dataset": "quality-course-v2",
+    "comparison_id": "efficient-call-generation-20261129"
+  },
+  "order": [
+    "previous",
+    "current",
+    "current",
+    "previous",
+    "previous",
+    "current"
+  ],
+  "load_speed_index": 100.7,
+  "changed_files": [
+    {
+      "before_sha256": "3503fd5806efde5bb83e071cb6b6c5e006ee932f69f9e34cc320b0b99a421b06",
+      "after_sha256": "65d24b669983e2301212738786640823d653114a441b8d1c51e74349f39704b4"
+    },
+    {
+      "before_sha256": "a4cd557496b031403f2c87769f6cd7f626604f523d3d55bdd3872998d0f777b9",
+      "after_sha256": "8fe0899f2033094633ba938516082ae35c11f71c06726d12beaf15168684c40a"
+    },
+    {
+      "before_sha256": "ac335200dfede0ac1b70610fb6cc5e736ad67a65dfb69c207e2514fbc0a8bc70",
+      "after_sha256": "5786fd9bfd6825df0ddf5ec44348e3de5da7f720536a47ff0bbe004da1a047bf"
+    },
+    {
+      "before_sha256": "ddb45d40fd60323974a74a38c133096cff949b57e9575a21eb982db35e7f0a58",
+      "after_sha256": "46449ee9f34a1e7b342176950c43e8c4c40633a2667c1de6180d95c8701b9bbc"
+    },
+    {
+      "before_sha256": "84a2ab004f4d9f55ce8b42f7a2b7fdf010b18bd4d102c899ea6aee034e1017cb",
+      "after_sha256": "47cba7b8bdcec6b3731ebd22ab772b952d2fe2ae417d5662b264f1765922aaf5"
+    },
+    {
+      "before_sha256": "6f79d010f7eff20fb7c811f7879bdd0842379f08187ae8ae16a5d2a9c7b32f3f",
+      "after_sha256": "cf8eb3b6701300cdeea7aab7e7c16ac671df5484bb570d2f1d16931a13a7e73b"
+    },
+    {
+      "before_sha256": "9361aeaf8c4a573060ddb69e6be90772d95800b36d7ecae182713827b490b793",
+      "after_sha256": "c28b2d35afcc31b6a90872299d386fef45b22b13d9829a50d35bd1c0962e4a81"
+    },
+    {
+      "before_sha256": "2ec9e094d50da28712e7d9703d32f00c35799972730b96a5ec18e01d8b5323a5",
+      "after_sha256": "1e66814783a0e1b95e7e514c10edb415ded21b378168be01283f6ec76cbfa66e"
+    },
+    {
+      "before_sha256": "777d425a0304430c8b33e34668e7f5070aa8483dcf2ef329bc83f6fda19de952",
+      "after_sha256": "f4e4d8adb4b76a4d5e1c110332d67c9f8a545a1596a2eac2200a2dff75328dab"
+    },
+    {
+      "before_sha256": "bdebd068e77c6d3f9bbbaeed946a83f0da1b336a5bb8a4051b8b82129b61a2de",
+      "after_sha256": "bc93a13f116a7cb793ccd57a5e7639d77a350b6a7ae5df3a800002ca82f5e49b"
+    },
+    {
+      "before_sha256": "3522b0193319cba89f0ca6bf254eb979fdd54ee06634ac89c6b9ea338cf3d992",
+      "after_sha256": "c6b1d250cd2aa9f70acc78d6808cfc7137bd1ec7498f1ae935cbf3408f1ccb88"
+    },
+    {
+      "before_sha256": "f1d73131b86ffbe8ec7ce5b08c34921351c06c3241ced75af27c27801cabb1c1",
+      "after_sha256": "d39bc422814bdc942872d49fd7154a1a2b2c8720c6021f91f774fe3fdf8a33e8"
+    },
+    {
+      "before_sha256": "a88d24679d6aa16729df56435fbec20377f268181595e4e0859a4cfcf5089782",
+      "after_sha256": "0ecae3f05313289e12cd2b939a223e211a6896cb79f9029e11e9f1c6ecb26ae4"
+    }
+  ],
+  "evaluation_reuse": {
+    "candidate_accepted_sources": [
+      "cb9c58904170486c",
+      "unet"
+    ],
+    "candidate_tokens_charged_to_daily": 28241,
+    "control_evaluation_tokens_separate": 27654,
+    "extra_generation_calls_to_publish_test_outputs": 0,
+    "audit": "daily.qa-reuse.efficient-call-generation",
+    "note": "Actual request records and validated outputs were reused; historical production usage was not reset."
+  },
+  "deployment": {
+    "state": "active",
+    "release": "efficient-call-generation",
+    "host_timezone": "Asia/Hong_Kong",
+    "daily_trigger": "08:00 America/Los_Angeles"
+  },
+  "call_fuse_amendment": {
+    "previous": 64,
+    "current": 80,
+    "reason": "The retained 41 historical requests left 23 slots. At 64 requests the ViT lesson and exercise were accepted but their final independent review was blocked; reserve 41 historical + 22 normal + 17 bounded repair slots, without resetting usage or changing quality gates.",
+    "browser_measurement_scope": "The interleaved browser results precede this one-constant backend call-capacity correction and the corresponding registry text. No speed effect is attributed to this correction."
+  },
+  "completed_at": "2026-11-29T14:38:49+08:00",
+  "publication_recovery": {
+    "edition_date": "2026-11-28",
+    "counts": {
+      "news": 5,
+      "classic": 5
+    },
+    "complete": true,
+    "whole_edition_calls_including_prior_failures": 65,
+    "whole_edition_provider_tokens": 425315,
+    "call_limit": 80,
+    "normal_new_ten_article_target": 22,
+    "whole_edition_tokens_per_article": 42531.5,
+    "whole_edition_calls_per_article": 6.5,
+    "after_new_policy": {
+      "calls_including_useful_evaluation": 24,
+      "provider_tokens": 193984,
+      "additional_accepted_articles": 8,
+      "output_cap_hits": 0,
+      "content_review_rejections": 4
+    },
+    "cost_scope": "The incremental recovery reused valid tutorials and exercises from the previous version. Both failed historical work and actual useful evaluation calls remain in the daily ledger. Control evaluation costs of 27654 tokens are separate and visible.",
+    "automation_attribution": "Late and manually assisted recovery; do not count this edition as an on-time unattended publication success."
+  },
+  "remaining_limitations": [
+    "Only two paired controlled model samples. Formal 30-article cost/quality distribution remains incomplete.",
+    "Four real content-review rejections occurred in the incremental recovery and remain recorded. Higher output capacity does not prove semantic correctness.",
+    "Some corrected legacy drafts reached their per-stage retry allowance before final review. They remain unpublished; replacement validated sources filled the edition.",
+    "This incident was late and manually assisted; future scheduled runs must demonstrate unattended reliability."
+  ]
+}

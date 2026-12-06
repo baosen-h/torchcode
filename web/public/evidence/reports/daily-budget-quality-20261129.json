@@ -1,0 +1,105 @@
+{
+  "comparison_id": "daily-budget-quality-balance-20261129",
+  "previous_release": "transparent-standards-and-thinking",
+  "current_release": "daily-budget-quality-balance",
+  "measured_at": "2026-11-29T01:33:42+08:00",
+  "conditions": {
+    "protocol": 2,
+    "profile": "windows-local-v2",
+    "fixture_sha256": "9940cfac68f8d6a88e25541e015c3f5cf57e9b065a60d71c32993d025c10918e",
+    "browser": "148.0.7778.96",
+    "environment": {
+      "platform": "Windows-10-10.0.26300-SP0",
+      "machine": "AMD64",
+      "cpu": "Intel64 Family 6 Model 154 Stepping 3, GenuineIntel",
+      "logical_cpus": 20,
+      "python": "3.11.7",
+      "node": "v24.11.1"
+    },
+    "samples_per_metric_per_version": 27,
+    "current_rounds": 3,
+    "current_order": "three consecutive candidate rounds",
+    "previous_measurement": "immediately preceding production release, 3 interleaved P75 rounds; exact sample array retained"
+  },
+  "performance": {
+    "library-desktop": {
+      "previous_ms": 256,
+      "current_round_p75_ms": [
+        280,
+        242,
+        254
+      ],
+      "current_median_ms": 254,
+      "change_percent": -0.78,
+      "samples_each": 27,
+      "failures_each": 0
+    },
+    "problem-desktop": {
+      "previous_ms": 342,
+      "current_round_p75_ms": [
+        339,
+        308,
+        346
+      ],
+      "current_median_ms": 339,
+      "change_percent": -0.88,
+      "samples_each": 27,
+      "failures_each": 0
+    },
+    "library-mobile": {
+      "previous_ms": 2326,
+      "current_round_p75_ms": [
+        2301,
+        2363,
+        2302
+      ],
+      "current_median_ms": 2302,
+      "change_percent": -1.03,
+      "samples_each": 27,
+      "failures_each": 0
+    },
+    "problem-mobile": {
+      "previous_ms": 2865,
+      "current_round_p75_ms": [
+        2910,
+        2896,
+        2855
+      ],
+      "current_median_ms": 2896,
+      "change_percent": 1.08,
+      "samples_each": 27,
+      "failures_each": 0
+    }
+  },
+  "operational_previous": {
+    "edition_date": "2026-11-28",
+    "triggered_at_pacific": "08:00",
+    "requests": 20,
+    "provider_confirmed_tokens": 120094,
+    "validation_rejections": 6,
+    "published_at_inspection": {
+      "news": 1,
+      "classic": 0
+    },
+    "failure": "generation budget exhausted while rejected and truncated candidates remained queued"
+  },
+  "design_changes": [
+    "240000 edition and 40000 per-article hard fuses, based on measured incident volume and a disclosed temporary capacity estimate",
+    "only confirmed output truncation permits one higher-cap retry; normal validation repair remains at its original cap",
+    "exhausted sources and editorial batches leave the active queue so replenishment can add fresh candidates",
+    "publish each accepted article immediately and stop work for a section once its five-article quota is met",
+    "host local timezone Asia/Hong_Kong; schedule remains explicitly 08:00 America/Los_Angeles"
+  ],
+  "verification": {
+    "unit_and_api_tests_passed": 68,
+    "architecture_check": "passed",
+    "web_lint": "passed",
+    "web_production_build": "passed",
+    "live_generation_resumption": "pending"
+  },
+  "limitations": [
+    "Current performance was measured in three candidate rounds after the preceding release measurement, not in a new A-B-B-A experiment; observed changes are descriptive and below the 10% engineering threshold.",
+    "The 20000-token production failure batch is not a successful-article cost distribution. The 240000 cap is a temporary capacity fuse, not an expected spend.",
+    "No content checks were removed or shortened; long-run first-pass quality and P50/P90 cost remain unmeasured pending 30 successful article samples."
+  ]
+}

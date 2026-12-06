@@ -1,0 +1,31 @@
+# TorchCode 出题标准（内置题原生风格）
+
+> 对齐 `#06 Multi-Head Attention`、`#13 GPT-2 Block`、`#14 KV Cache`、`#29 Adam`：短、准、同类归组、句式统一、逻辑闭合。
+
+## 1. 统一结构（按需选块，中英文小节名一致）
+
+1. **开头**：1 句目标 + 可选 1 条公式（仅用 `$...$` / `$$...$$`）。
+2. `### Architecture`（可选）：2–6 行纯文本数据流伪代码。
+3. `### Signature`：紧凑 Python 签名，函数体内用 `#` 注释写清输入形状与返回键。
+4. `### Requirements`：每条只写一个原子事实（不用分号拼接，条数不限）。
+5. `### Components` / `### Helpers`（有自建子模块或辅助函数时必写）：逐个写清 `__init__`（权重初始化/buffer）与 `forward`/逻辑，绝不跳步。
+6. `### Steps` / `### Key Idea`：覆盖主类 `__init__`、`forward` 及每个入口函数，按 **校验 → 初始化 → 主流程 → 返回** 顺序排列。
+7. **提示（可选）**：中文 `> **提示**` / 英文 `> **Hint**`，1–2 句高密度核心公式或速记。
+
+## 2. 统一句式与同类归组
+
+同类条款必须集中放在一起，使用同一种代码式句式（去掉“用……创建 / 调用…… / 将…… / 当……时”等冗余词）：
+
+| 类别（按此顺序排列） | 统一句式 / 符号 | 示例 |
+| --- | --- | --- |
+| ① 继承与声明 | `` `name`: `expr` `` / `` `var` = `expr` `` | `` `self.ln1`, `self.ln2`: `nn.LayerNorm(d_model)` `` |
+| ② 条件分支 | `` `if cond`: `action` `` / `` `else`: `action` `` | `` `if temperature == 0.0`: `torch.argmax(logits)` `` |
+| ③ 行为约束 | **加粗关键词** + 简短说明 | 注意力必须**严格因果**（上三角 `masked_fill(-inf)`） |
+| ④ 顺序流水 | `a` → `b` → `c` | `optimizer.zero_grad()` → `loss.backward()` → `optimizer.step()` |
+| ⑤ 返回与异常 | `` `dict`: `{...}` `` / `` `if invalid` → `ValueError` `` | `` `if steps <= 0` → `ValueError` `` |
+
+## 3. 代码、示例与测试
+
+- **`initial_code`**：仅保留精简 `import`（不写 `from __future__ import annotations`、`typing` 竖排墙），紧接 `# ✏️ YOUR IMPLEMENTATION HERE`，为所有主类/辅助类给出紧凑骨架与 `pass  # <简短提示>`（不用 `raise NotImplementedError`）。
+- **`categories`**：采用两级写法 `"一级领域/二级子类"`（如 `["算法与数据结构/DFS"]`、`["注意力与模型结构/KV Cache"]`），优先复用现有领域与子类，不填来源专栏（如 `每日见闻`）。
+- **`examples`**：≥2 组手算微样例（系统自动渲染）；**`solution`**：简洁准确；**`test_cases`**：≥3 条确定性 `assert`。

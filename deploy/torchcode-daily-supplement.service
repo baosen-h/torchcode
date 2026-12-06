@@ -1,0 +1,13 @@
+[Unit]
+Description=Resume incomplete TorchCode editions without regenerating published lessons
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=torchcode-api
+WorkingDirectory=/opt/torchcode-daily-current
+Environment=TORCHCODE_DB_PATH=/var/lib/torchcode/library.db
+ExecStart=/usr/bin/flock -n /var/lib/torchcode/daily-publish.lock /opt/torchcode/.venv/bin/python scripts/publish_daily.py --pending
+TimeoutStartSec=15min
+NoNewPrivileges=yes
+PrivateTmp=yes

@@ -1,0 +1,505 @@
+{
+  "tracks": [
+    {
+      "id": "algorithms",
+      "zh": "算法与思维",
+      "en": "Algorithms & Intuition",
+      "accent": "#7aa2f7",
+      "summary_zh": "从基础数据结构与图搜索出发，建立动态规划、树形结构与状态抽象的递推直觉。",
+      "summary_en": "Build recurrence intuition from core data structures and graph traversal into DP, trees, and state compression."
+    },
+    {
+      "id": "deep-learning",
+      "zh": "深度学习与模型",
+      "en": "Deep Learning & Models",
+      "accent": "#63c7a7",
+      "summary_zh": "从张量算子与数值稳定出发，拼装模型与训练循环，再走向高效推理与检索评测。",
+      "summary_en": "Move from tensor ops and numerical stability to model training, then into inference, caching, and retrieval evaluation."
+    },
+    {
+      "id": "systems",
+      "zh": "系统与 AI 工程",
+      "en": "Systems & AI Engineering",
+      "accent": "#b998f5",
+      "summary_zh": "从存储与接口底座出发，掌握并发可靠性，最终构建可恢复、可评估的生产级 Agent。",
+      "summary_en": "Start from APIs and storage fundamentals, harden concurrency and replay, and ship reliable production agents."
+    }
+  ],
+  "stages": [
+    {
+      "id": "foundations",
+      "order": 1,
+      "zh": "基础底座",
+      "en": "Foundations"
+    },
+    {
+      "id": "core",
+      "order": 2,
+      "zh": "核心范式",
+      "en": "Core Patterns"
+    },
+    {
+      "id": "advanced",
+      "order": 3,
+      "zh": "进阶组合",
+      "en": "Advanced"
+    },
+    {
+      "id": "frontier",
+      "order": 4,
+      "zh": "前沿拓展",
+      "en": "Frontier"
+    }
+  ],
+  "regions": [
+    [
+      "structures",
+      "数据结构",
+      "Data structures",
+      14,
+      20,
+      "数据结构|线段树|树状数组|并查集|单调栈|哈希表|segment tree|fenwick|union.find|disjoint set|monotonic stack|hash map"
+    ],
+    [
+      "graph",
+      "图搜索",
+      "Graph search",
+      38,
+      14,
+      "dfs|bfs|深度优先|广度优先|拓扑|图搜索|最短路|迷宫|shortest path|graph search|topological"
+    ],
+    [
+      "dp",
+      "动态规划",
+      "Dynamic programming",
+      38,
+      28,
+      "动态规划|背包|递推|dynamic programming|knapsack|frog [12]"
+    ],
+    [
+      "tree-dp",
+      "树形 DP",
+      "Tree DP",
+      62,
+      20,
+      "树形 ?dp|换根|tree dp|reroot|tree matching"
+    ],
+    [
+      "state-design",
+      "状态压缩",
+      "State compression",
+      86,
+      14,
+      "状态压缩|位掩码|bitmask dp|state compression|subset dp"
+    ],
+    [
+      "graph-deps",
+      "依赖图调度",
+      "Dependency scheduling",
+      86,
+      28,
+      "依赖图|dag 调度|dependency schedul|dag schedul"
+    ],
+    [
+      "tensors",
+      "张量与数值",
+      "Tensors & numerics",
+      14,
+      51,
+      "张量|广播|基础算子|损失函数|归一化|矩阵|数值稳定|tensor|broadcast|normalization|matrix|numerical|batchnorm|layernorm|rmsnorm|softmax|relu|gelu|conv2d|embedding|linear|dropout|cross_entropy"
+    ],
+    [
+      "models",
+      "模型与训练",
+      "Models & training",
+      38,
+      51,
+      "注意力|模型结构|优化与训练|训练调试|transformer|attention|adam|反向传播|梯度|optimizer|训练|backprop|lora|moe|rope|gpt2|mlp|vit_patch|cosine_lr|weight_init|dpo|grpo|ppo|opd"
+    ],
+    [
+      "inference",
+      "推理与检索",
+      "Inference & retrieval",
+      62,
+      51,
+      "推理与分词|分词|kv cache|\\brag\\b|向量检索|tokeniz|inference|retrieval|bpe|beam_search|beam search|speculative|topk|sampling|sliding_window"
+    ],
+    [
+      "numerical-stability",
+      "数值稳定性",
+      "Numerical stability",
+      86,
+      44,
+      "数值稳定性|logsumexp|numerical stability|log.sum.exp"
+    ],
+    [
+      "retrieval-evals",
+      "检索评测",
+      "Retrieval evaluation",
+      86,
+      58,
+      "检索评测|检索评估|retrieval eval|recall@k|ndcg"
+    ],
+    [
+      "systems",
+      "系统与数据",
+      "Systems & data",
+      14,
+      82,
+      "web 开发|账号系统|服务器|判题|文档|数据库|sqlite|\\bapi\\b|docker|caddy|backend|deployment|document|database|runtime"
+    ],
+    [
+      "concurrency",
+      "并发与可靠性",
+      "Concurrency & reliability",
+      38,
+      82,
+      "并发|幂等|重试|concurrency|idempot|retry|race condition"
+    ],
+    [
+      "agents",
+      "Agent 与评估",
+      "Agents & evaluation",
+      62,
+      82,
+      "\\bagent\\b|mcp|模型调用|工具调用|出题|评估|大模型|structured output|model response|tool call|evaluation|benchmark"
+    ],
+    [
+      "event-replay",
+      "事件重放",
+      "Event replay",
+      86,
+      75,
+      "事件重放|event replay|event sourc"
+    ],
+    [
+      "agent-recovery",
+      "工具调用恢复",
+      "Tool call recovery",
+      86,
+      89,
+      "工具调用恢复|tool call recovery|agent retry"
+    ],
+    [
+      "unmapped",
+      "待归类",
+      "Unmapped",
+      89,
+      95,
+      ""
+    ]
+  ],
+  "region_meta": {
+    "structures": {
+      "track": "algorithms",
+      "stage": 1,
+      "zh": "哈希、堆、栈、并查集与区间查询结构，是算法与存储系统的共同基石。",
+      "en": "Hash maps, heaps, stacks, disjoint sets, and range queries powering both algorithms and storage."
+    },
+    "graph": {
+      "track": "algorithms",
+      "stage": 2,
+      "zh": "BFS/DFS、拓扑排序与最短路，用来建模状态空间与依赖关系。",
+      "en": "BFS/DFS, topological sort, and shortest paths for modeling state spaces and dependencies."
+    },
+    "dp": {
+      "track": "algorithms",
+      "stage": 2,
+      "zh": "定义子问题、状态不变量与转移方程，把指数搜索压缩为多项式递推。",
+      "en": "Define subproblems, invariants, and recurrences to collapse exponential search into polynomial time."
+    },
+    "tree-dp": {
+      "track": "algorithms",
+      "stage": 3,
+      "zh": "在树结构上进行子树合并与换根 DP，把图遍历与状态递推融为一体。",
+      "en": "Combine DFS traversal with DP via subtree merging and rerooting on trees."
+    },
+    "state-design": {
+      "track": "algorithms",
+      "stage": 4,
+      "zh": "用位掩码与紧凑编码表示子集状态，解决组合约束下的最优转移。",
+      "en": "Encode subset states compactly with bitmasks to solve constrained combinatorial optimization."
+    },
+    "graph-deps": {
+      "track": "algorithms",
+      "stage": 4,
+      "zh": "基于 DAG 拓扑序、环检测与关键路径，编排复杂任务与流水线执行。",
+      "en": "Orchestrate task pipelines using DAG topological ordering, cycle detection, and critical paths."
+    },
+    "tensors": {
+      "track": "deep-learning",
+      "stage": 1,
+      "zh": "形状广播、矩阵运算、归一化与损失函数——一切神经网络层的原子积木。",
+      "en": "Broadcasting, matrix ops, normalizations, and losses—the atomic primitives of every neural layer."
+    },
+    "models": {
+      "track": "deep-learning",
+      "stage": 2,
+      "zh": "注意力机制、Transformer 模块、优化器与对齐损失，连接前向架构与反向训练。",
+      "en": "Attention, Transformer blocks, optimizers, and alignment objectives uniting architecture and training."
+    },
+    "inference": {
+      "track": "deep-learning",
+      "stage": 3,
+      "zh": "分词、KV Cache、采样解码与向量检索，把训练好的权重变成低延迟推理服务。",
+      "en": "Tokenization, KV caching, decoding, and retrieval—turning trained weights into fast inference."
+    },
+    "numerical-stability": {
+      "track": "deep-learning",
+      "stage": 4,
+      "zh": "LogSumExp、精度缩放与防溢出技巧，确保极端输入下梯度与概率不崩塌。",
+      "en": "LogSumExp, scaling, and precision guards that keep probabilities and gradients stable under extremes."
+    },
+    "retrieval-evals": {
+      "track": "deep-learning",
+      "stage": 4,
+      "zh": "用 Recall@k、MRR 与 NDCG 量化检索召回与排序质量，避免凭感觉调 RAG。",
+      "en": "Quantify retrieval recall and ranking with Recall@k, MRR, and NDCG instead of guessing on RAG."
+    },
+    "systems": {
+      "track": "systems",
+      "stage": 1,
+      "zh": "请求路由、数据库事务、索引、文档存储与部署边界，搭好工程底座。",
+      "en": "Routing, database transactions, indexing, storage, and deployment boundaries that anchor real apps."
+    },
+    "concurrency": {
+      "track": "systems",
+      "stage": 2,
+      "zh": "幂等写入、重试退避、竞态隔离与失败留痕，让系统在异常时依然可靠。",
+      "en": "Idempotent writes, bounded retries, race isolation, and failure logs that keep systems dependable."
+    },
+    "agents": {
+      "track": "systems",
+      "stage": 3,
+      "zh": "结构化输出、MCP 工具调用、预算控制与客观评测，把大模型纳入可控工程闭环。",
+      "en": "Structured outputs, MCP tool calls, budget guards, and objective evals for controllable LLM agents."
+    },
+    "event-replay": {
+      "track": "systems",
+      "stage": 4,
+      "zh": "基于持久化队列与事件日志重放未完成任务，保证崩溃后零丢失恢复。",
+      "en": "Replay persisted queues and event logs to recover incomplete jobs cleanly without losing state."
+    },
+    "agent-recovery": {
+      "track": "systems",
+      "stage": 4,
+      "zh": "在模型截断、工具报错与校验失败后做断点复用与定向修复，避免整轮重跑。",
+      "en": "Reuse checkpoints and run targeted repairs after truncation or tool failures without restarting from scratch."
+    },
+    "unmapped": {
+      "track": "systems",
+      "stage": 4,
+      "zh": "尚未匹配到固定主题的题目，可按标题或分类继续归类。",
+      "en": "Problems not yet matched to a fixed topic."
+    }
+  },
+  "edges": [
+    [
+      "structures",
+      "graph"
+    ],
+    [
+      "structures",
+      "dp"
+    ],
+    [
+      "graph",
+      "tree-dp"
+    ],
+    [
+      "dp",
+      "tree-dp"
+    ],
+    [
+      "tensors",
+      "models"
+    ],
+    [
+      "models",
+      "inference"
+    ],
+    [
+      "systems",
+      "concurrency"
+    ],
+    [
+      "concurrency",
+      "agents"
+    ],
+    [
+      "structures",
+      "systems"
+    ],
+    [
+      "inference",
+      "agents"
+    ]
+  ],
+  "frontier_edges": [
+    [
+      "dp",
+      "state-design"
+    ],
+    [
+      "graph",
+      "graph-deps"
+    ],
+    [
+      "systems",
+      "graph-deps"
+    ],
+    [
+      "tensors",
+      "numerical-stability"
+    ],
+    [
+      "inference",
+      "retrieval-evals"
+    ],
+    [
+      "concurrency",
+      "event-replay"
+    ],
+    [
+      "agents",
+      "agent-recovery"
+    ]
+  ],
+  "edge_reasons": {
+    "structures->graph": {
+      "kind": "progression",
+      "zh": "队列、栈、堆与并查集直接支撑图遍历、连通性与最短路算法",
+      "en": "Queues, stacks, heaps, and disjoint sets directly power graph traversal and shortest paths"
+    },
+    "structures->dp": {
+      "kind": "progression",
+      "zh": "哈希表与区间结构支撑状态记忆化及高效转移优化",
+      "en": "Hash maps and range structures enable memoization and faster DP transitions"
+    },
+    "graph->tree-dp": {
+      "kind": "progression",
+      "zh": "树是无环连通图，DFS 遍历序自然引出子树状态汇总",
+      "en": "Trees are acyclic graphs; DFS order naturally leads to subtree state aggregation"
+    },
+    "dp->tree-dp": {
+      "kind": "progression",
+      "zh": "将线性递推推广到父子节点间的树形状态合并与换根",
+      "en": "Extend linear recurrences into parent-child subtree merging and rerooting"
+    },
+    "dp->state-design": {
+      "kind": "progression",
+      "zh": "用位掩码压缩小规模集合状态，拓展到子集与组合 DP",
+      "en": "Compress small subset states with bitmasks to tackle combinatorial DP"
+    },
+    "graph->graph-deps": {
+      "kind": "progression",
+      "zh": "拓扑排序与环检测是 DAG 依赖调度的核心算法",
+      "en": "Topological sorting and cycle checks form the algorithmic core of DAG scheduling"
+    },
+    "tensors->models": {
+      "kind": "progression",
+      "zh": "广播、矩阵乘法、归一化与损失函数共同组装模型层与训练循环",
+      "en": "Broadcasting, matmul, norms, and losses assemble model layers and training loops"
+    },
+    "models->inference": {
+      "kind": "progression",
+      "zh": "将训练好的注意力与权重推进到分词、KV Cache 与解码推理",
+      "en": "Carry trained attention and weights into tokenization, KV caching, and decoding"
+    },
+    "tensors->numerical-stability": {
+      "kind": "progression",
+      "zh": "防止指数溢出、精度下溢与梯度失控贯穿所有底层张量运算",
+      "en": "Preventing overflow, underflow, and unstable gradients governs low-level tensor ops"
+    },
+    "inference->retrieval-evals": {
+      "kind": "progression",
+      "zh": "为检索增强与推理链路建立 Recall@k、NDCG 等客观指标",
+      "en": "Add objective Recall@k and NDCG benchmarks on top of retrieval and inference"
+    },
+    "systems->concurrency": {
+      "kind": "progression",
+      "zh": "在接口、数据库与事务之上引入幂等、重试与并发隔离保证一致性",
+      "en": "Layer idempotency, retries, and race isolation onto APIs and database transactions"
+    },
+    "concurrency->agents": {
+      "kind": "progression",
+      "zh": "超时保护、重试边界与预算熔断让多步 Agent 调用稳定可控",
+      "en": "Timeouts, retry bounds, and budget fuses make multi-step LLM agents dependable"
+    },
+    "concurrency->event-replay": {
+      "kind": "progression",
+      "zh": "将幂等操作与持久化日志结合，实现失败任务的确定性重放",
+      "en": "Combine idempotency with persisted event logs for deterministic failure replay"
+    },
+    "agents->agent-recovery": {
+      "kind": "progression",
+      "zh": "针对模型截断与工具报错设计检查点复用与一次定向修复",
+      "en": "Handle truncation and tool failures via checkpoint reuse and bounded repair"
+    },
+    "structures->systems": {
+      "kind": "bridge",
+      "zh": "跨轨道桥接：索引、哈希与区间结构是数据库查询与缓存的底层原语",
+      "en": "Cross-track bridge: indexes, hash tables, and range structures underpin storage and caches"
+    },
+    "systems->graph-deps": {
+      "kind": "bridge",
+      "zh": "跨轨道桥接：构建发布与定时流水线本质上都依赖 DAG 依赖调度",
+      "en": "Cross-track bridge: build, release, and batch pipelines rely on DAG dependency scheduling"
+    },
+    "inference->agents": {
+      "kind": "bridge",
+      "zh": "跨轨道桥接：推理速度、上下文窗口与检索质量直接决定 Agent 实战上限",
+      "en": "Cross-track bridge: decoding latency, context limits, and retrieval quality bound agent effectiveness"
+    }
+  },
+  "references": [
+    {
+      "region": "dp",
+      "name": "Frog 1",
+      "platform": "AtCoder",
+      "url": "https://atcoder.jp/contests/dp/tasks/dp_a",
+      "zh": "用较小的例子练习由前置状态转移。",
+      "en": "Practice transitions from earlier states with a small recurrence."
+    },
+    {
+      "region": "tree-dp",
+      "name": "Tree Matching",
+      "platform": "CSES",
+      "url": "https://cses.fi/problemset/task/1130/",
+      "zh": "在树上练习由子树状态合并出父节点答案。",
+      "en": "Combine subtree states to compute the answer at their parent."
+    },
+    {
+      "region": "graph",
+      "name": "Counting Rooms",
+      "platform": "CSES",
+      "url": "https://cses.fi/problemset/task/1192/",
+      "zh": "在网格上练习连通块与搜索边界。",
+      "en": "Practice connected components and traversal boundaries on a grid."
+    },
+    {
+      "region": "structures",
+      "name": "Dynamic Range Sum Queries",
+      "platform": "CSES",
+      "url": "https://cses.fi/problemset/task/1648/",
+      "zh": "练习将点更新与区间查询放进同一个数据结构。",
+      "en": "Combine point updates and range queries in one data structure."
+    },
+    {
+      "region": "tensors",
+      "name": "Broadcasting semantics",
+      "platform": "PyTorch",
+      "url": "https://docs.pytorch.org/docs/stable/notes/broadcasting.html",
+      "zh": "用官方示例手算形状，再用 PyTorch 核对。",
+      "en": "Work out the shape in an official example, then check it in PyTorch."
+    },
+    {
+      "region": "dp",
+      "name": "采药",
+      "platform": "洛谷",
+      "url": "https://www.luogu.com.cn/problem/P1048",
+      "zh": "用不同输入结构练习 0/1 背包的取舍。",
+      "en": "Practice 0/1 knapsack decisions with a different input structure."
+    }
+  ]
+}

@@ -1,0 +1,230 @@
+{
+  "comparison_id": "universe-vibe-redesign-20261203",
+  "previous_release": "daily-pipeline-recovery-guard",
+  "current_release": "universe-pathway-and-vibe-coach",
+  "date": "2026-12-03T10:13:35+00:00",
+  "profile": "windows-local-v2",
+  "chromium": "158.0.8127.108",
+  "rubric": 2,
+  "workflow_dataset": "quality-course-v2",
+  "dataset_sha256": "9940cfac68f8d6a88e25541e015c3f5cf57e9b065a60d71c32993d025c10918e",
+  "environment": {
+    "platform": "Windows-10-10.0.26300-SP0",
+    "machine": "AMD64",
+    "cpu": "Intel64 Family 6 Model 154 Stepping 3, GenuineIntel",
+    "logical_cpus": 20,
+    "python": "3.11.7",
+    "node": "v24.11.1"
+  },
+  "appended_previous_release": {
+    "id": "daily-pipeline-recovery-guard",
+    "date": "2026-11-30",
+    "note": "Appended the 2026-11-30 daily-pipeline fix (section KeyError, pending_dates attempt recovery, publish exception guard) to architecture-map.json, course exercises, and quality-reports.json as the measured baseline."
+  },
+  "design_changes": [
+    "Appended missing 2026-11-30 daily-pipeline recovery changelog entry, course exercise, and full Playwright measurement baseline.",
+    "Replaced scattered Problem Universe nodes with a directed 3-track by 4-stage learning atlas with SVG progression arrows, cross-track bridges, bilingual edge explanations, and a dependency inspector.",
+    "Redesigned AI learning frontier coach into a vibe-first guide with 6 tactile presets, optional mood chips, progressive-disclosure evidence controls, and a connected 3-step learning path synced to the map."
+  ],
+  "performance": {
+    "library-desktop": {
+      "previous_p75_ms": 281,
+      "current_p75_ms": 241,
+      "change_percent": -14.2,
+      "previous_samples": [
+        230,
+        231,
+        252,
+        253,
+        259,
+        259,
+        281,
+        283,
+        290
+      ],
+      "current_samples": [
+        226,
+        230,
+        231,
+        232,
+        232,
+        239,
+        241,
+        242,
+        247
+      ],
+      "all_successful": true
+    },
+    "problem-desktop": {
+      "previous_p75_ms": 315,
+      "current_p75_ms": 318,
+      "change_percent": 1.0,
+      "previous_samples": [
+        265,
+        295,
+        308,
+        310,
+        310,
+        312,
+        315,
+        316,
+        325
+      ],
+      "current_samples": [
+        298,
+        300,
+        302,
+        304,
+        307,
+        308,
+        318,
+        324,
+        324
+      ],
+      "all_successful": true
+    },
+    "library-mobile": {
+      "previous_p75_ms": 2306,
+      "current_p75_ms": 2414,
+      "change_percent": 4.7,
+      "previous_samples": [
+        2285,
+        2292,
+        2294,
+        2295,
+        2295,
+        2301,
+        2306,
+        2314,
+        2323
+      ],
+      "current_samples": [
+        2344,
+        2348,
+        2382,
+        2403,
+        2404,
+        2408,
+        2414,
+        2416,
+        2496
+      ],
+      "all_successful": true
+    },
+    "problem-mobile": {
+      "previous_p75_ms": 2888,
+      "current_p75_ms": 2916,
+      "change_percent": 1.0,
+      "previous_samples": [
+        2832,
+        2833,
+        2835,
+        2858,
+        2859,
+        2863,
+        2888,
+        2893,
+        2903
+      ],
+      "current_samples": [
+        2865,
+        2867,
+        2868,
+        2870,
+        2881,
+        2904,
+        2916,
+        2936,
+        3000
+      ],
+      "all_successful": true
+    }
+  },
+  "workflows": {
+    "random-draw": {
+      "previous": 1,
+      "current": 1,
+      "previous_time_ms": 65,
+      "current_time_ms": 50
+    },
+    "database-link": {
+      "previous": 1,
+      "current": 1,
+      "previous_time_ms": 146,
+      "current_time_ms": 147
+    },
+    "course-link": {
+      "previous": 1,
+      "current": 1,
+      "previous_time_ms": 904,
+      "current_time_ms": 905
+    },
+    "universe-return": {
+      "previous": 1,
+      "current": 1,
+      "previous_time_ms": 1012,
+      "current_time_ms": 990
+    },
+    "library-search": {
+      "previous": 1,
+      "current": 1,
+      "previous_time_ms": 47,
+      "current_time_ms": 45
+    },
+    "topic-focus": {
+      "previous": 1,
+      "current": 1,
+      "previous_time_ms": 135,
+      "current_time_ms": 175
+    },
+    "mobile-width": {
+      "previous": 1,
+      "current": 1,
+      "previous_time_ms": null,
+      "current_time_ms": null
+    },
+    "draft-save": {
+      "previous": 1,
+      "current": 1,
+      "previous_time_ms": 1085,
+      "current_time_ms": 1076
+    },
+    "run-tests": {
+      "previous": 1,
+      "current": 1,
+      "previous_time_ms": 248,
+      "current_time_ms": 242
+    },
+    "read-document": {
+      "previous": 1,
+      "current": 1,
+      "previous_time_ms": 72,
+      "current_time_ms": 74
+    }
+  },
+  "course_checks": {
+    "statement": {
+      "value": 1.0,
+      "count": 35,
+      "failed": []
+    },
+    "examples": {
+      "value": 1.0,
+      "count": 35,
+      "failed": []
+    },
+    "assertions": {
+      "value": 1.0,
+      "count": 35,
+      "failed": []
+    },
+    "reference": {
+      "value": 1.0,
+      "count": 35,
+      "failed": []
+    }
+  },
+  "limitations": [
+    "Single-pass local synthetic comparison (9 cold loads per metric, 5 workflow runs per action) rather than 6-round interleaved A-B-B-A-A-B; small latency shifts within ±10% reflect normal host variance."
+  ]
+}

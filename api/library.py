@@ -3,14 +3,28 @@
 from __future__ import annotations
 
 import json
+import re
 import sqlite3
+from difflib import SequenceMatcher
 from hashlib import sha256
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from datetime import datetime, timezone
 from pathlib import Path
 from uuid import NAMESPACE_URL, uuid4, uuid5
 
 from api.images import compact_images, export_images, import_images, save_image
+from api.document_organization import migrate_document_organization
+from api.content_migration import upgrade_study_content
+from api.problem_content import (
+    EXAMPLE_MARKER,
+    IMAGE_MARKER,
+    ProblemImage,
+    append_images,
+    append_published_content,
+    extract_examples,
+    remove_content_section,
+)
+from api.learning_review import write_review
 
 
 DEFAULT_CATEGORIES = {
@@ -57,9 +71,37 @@ def decode_task(row):
     return task
 
 
+def decode_study_plan(row):
+    return {"id": row["id"], "title": row["title"], "description": row["description"],
+            "title_en": row["title_en"], "description_en": row["description_en"],
+            "category": row["category"], "items": json.loads(row["items_json"])}
+
+
+def imported_task_id(key):
+    return "custom_" + uuid5(NAMESPACE_URL, "urn:torchcode:problem-import:" + key).hex
+
+
+def imported_plan_id(key):
+    return "plan_" + uuid5(NAMESPACE_URL, "urn:torchcode:study-plan:" + key).hex
+
+
 class LibraryStore:
     def __init__(self, path):
         self.path = Path(path)
+        self.write_generation = 0
+
+    def cache_token(self):
+        db_stat = self.path.stat() if self.path.exists() else None
+        wal_path = Path(str(self.path) + "-wal")
+        wal_stat = wal_path.stat() if wal_path.exists() else None
+        return (
+            str(self.path),
+            self.write_generation,
+            db_stat.st_mtime_ns if db_stat else 0,
+            db_stat.st_size if db_stat else 0,
+            wal_stat.st_mtime_ns if wal_stat else 0,
+            wal_stat.st_size if wal_stat else 0,
+        )
 
     @contextmanager
     def connection(self):
@@ -69,6 +111,8 @@ class LibraryStore:
         try:
             with connection:
                 yield connection
+            if connection.total_changes > 0:
+                self.write_generation += 1
         finally:
             connection.close()
 
@@ -86,13 +130,16 @@ class LibraryStore:
                 CREATE TABLE IF NOT EXISTS categories (
                     id TEXT PRIMARY KEY, name TEXT NOT NULL COLLATE NOCASE UNIQUE,
                     position INTEGER NOT NULL, created_at TEXT,
-                    name_zh TEXT NOT NULL DEFAULT '', name_en TEXT NOT NULL DEFAULT ''
+                    name_zh TEXT NOT NULL DEFAULT '', name_en TEXT NOT NULL DEFAULT '',
+                    parent_id TEXT REFERENCES categories(id) ON DELETE SET NULL,
+                    kind TEXT NOT NULL DEFAULT 'domain'
                 );
                 CREATE TABLE IF NOT EXISTS task_categories (
                     task_id TEXT NOT NULL, category_id TEXT NOT NULL
                     REFERENCES categories(id) ON DELETE CASCADE,
                     PRIMARY KEY (task_id, category_id)
                 );
+                CREATE INDEX IF NOT EXISTS task_categories_by_category ON task_categories(category_id, task_id);
                 CREATE TABLE IF NOT EXISTS progress (
                     task_id TEXT PRIMARY KEY, status TEXT NOT NULL DEFAULT 'todo',
                     completion_source TEXT, solved_at TEXT, code TEXT, notes TEXT NOT NULL DEFAULT '',
@@ -104,9 +151,72 @@ class LibraryStore:
                 CREATE TABLE IF NOT EXISTS task_titles (
                     task_id TEXT PRIMARY KEY, title_zh TEXT NOT NULL, title_en TEXT NOT NULL
                 );
+                CREATE TABLE IF NOT EXISTS study_plans (
+                    id TEXT PRIMARY KEY, title TEXT NOT NULL, description TEXT NOT NULL, items_json TEXT NOT NULL
+                );
+                CREATE TABLE IF NOT EXISTS daily_issues (
+                    issue_date TEXT PRIMARY KEY, articles_json TEXT NOT NULL, pack_json TEXT NOT NULL
+                );
+                CREATE TABLE IF NOT EXISTS daily_lesson_drafts (
+                    issue_date TEXT NOT NULL, source_id TEXT NOT NULL, article_json TEXT NOT NULL,
+                    PRIMARY KEY (issue_date, source_id)
+                );
+                CREATE TABLE IF NOT EXISTS daily_editorial_jobs (
+                    issue_date TEXT NOT NULL, job_id INTEGER NOT NULL, section TEXT NOT NULL,
+                    candidates_json TEXT NOT NULL, completed INTEGER NOT NULL DEFAULT 0,
+                    last_error TEXT NOT NULL DEFAULT '', PRIMARY KEY (issue_date, job_id)
+                );
+                CREATE TABLE IF NOT EXISTS daily_generation_queue (
+                    issue_date TEXT NOT NULL, source_id TEXT NOT NULL, article_json TEXT NOT NULL,
+                    PRIMARY KEY (issue_date, source_id)
+                );
+                CREATE TABLE IF NOT EXISTS daily_stage_drafts (
+                    issue_date TEXT NOT NULL, source_id TEXT NOT NULL, stage TEXT NOT NULL, content_json TEXT NOT NULL,
+                    PRIMARY KEY(issue_date, source_id, stage)
+                );
+                CREATE TABLE IF NOT EXISTS model_usage (
+                    id TEXT PRIMARY KEY, created_at TEXT NOT NULL, workflow TEXT NOT NULL, issue_date TEXT NOT NULL,
+                    source_id TEXT NOT NULL, stage TEXT NOT NULL, model TEXT NOT NULL,
+                    input_bytes INTEGER NOT NULL, max_output_tokens INTEGER, reserved_tokens INTEGER NOT NULL,
+                    status TEXT NOT NULL DEFAULT 'pending', error_type TEXT NOT NULL DEFAULT '', validation TEXT NOT NULL DEFAULT 'unmeasured',
+                    latency_ms INTEGER, input_tokens INTEGER, output_tokens INTEGER, cache_hit_tokens INTEGER,
+                    cache_miss_tokens INTEGER, reasoning_tokens INTEGER, total_tokens INTEGER
+                );
+                CREATE INDEX IF NOT EXISTS model_usage_by_issue ON model_usage(workflow,issue_date,source_id,stage);
+                CREATE TABLE IF NOT EXISTS learning_reviews (
+                    task_id TEXT PRIMARY KEY, rating TEXT NOT NULL, stage INTEGER NOT NULL,
+                    reviewed_at TEXT NOT NULL, due_at TEXT NOT NULL, reflection TEXT NOT NULL DEFAULT ''
+                );
+                CREATE TABLE IF NOT EXISTS documents (
+                    id TEXT PRIMARY KEY, name TEXT NOT NULL, format TEXT NOT NULL, size INTEGER NOT NULL,
+                    content BLOB NOT NULL, preview BLOB, preview_error TEXT NOT NULL DEFAULT '',
+                    created_at TEXT NOT NULL, last_opened_at TEXT, page INTEGER NOT NULL DEFAULT 1,
+                    zoom INTEGER NOT NULL DEFAULT 100, scroll_top INTEGER NOT NULL DEFAULT 0
+                );
             """)
             connection.execute("BEGIN IMMEDIATE")
+            usage_columns = {row["name"] for row in connection.execute("PRAGMA table_info(model_usage)")}
+            for field in ("thinking_mode", "reasoning_effort"):
+                if field not in usage_columns:
+                    connection.execute(f"ALTER TABLE model_usage ADD COLUMN {field} TEXT")
+            document_columns = {row["name"] for row in connection.execute("PRAGMA table_info(documents)")}
+            if "scroll_top" not in document_columns:
+                connection.execute("ALTER TABLE documents ADD COLUMN scroll_top INTEGER NOT NULL DEFAULT 0")
+            migrate_document_organization(connection)
             columns = {row["name"] for row in connection.execute("PRAGMA table_info(custom_tasks)")}
+            for field in ("title_en", "description_en", "solution_en"):
+                if field not in columns:
+                    connection.execute(f"ALTER TABLE custom_tasks ADD COLUMN {field} TEXT NOT NULL DEFAULT ''")
+            plan_columns = {row["name"] for row in connection.execute("PRAGMA table_info(study_plans)")}
+            for field in ("title_en", "description_en"):
+                if field not in plan_columns:
+                    connection.execute(f"ALTER TABLE study_plans ADD COLUMN {field} TEXT NOT NULL DEFAULT ''")
+            if "category" not in plan_columns:
+                connection.execute("ALTER TABLE study_plans ADD COLUMN category TEXT NOT NULL DEFAULT 'personal'")
+                connection.execute("UPDATE study_plans SET category = 'course' WHERE id = ?", (imported_plan_id("torchcode-from-zero"),))
+                for plan in connection.execute("SELECT id, title FROM study_plans WHERE title GLOB '每日见闻 · ????-??-??'"):
+                    if plan["id"] == imported_plan_id("daily-" + plan["title"][-10:]):
+                        connection.execute("UPDATE study_plans SET category = 'daily' WHERE id = ?", (plan["id"],))
             if "test_cases_json" not in columns:
                 connection.execute("ALTER TABLE custom_tasks ADD COLUMN test_cases_json TEXT NOT NULL DEFAULT '[]'")
             if "tests_revision" not in columns:
@@ -125,6 +235,13 @@ class LibraryStore:
                 connection.execute("ALTER TABLE categories ADD COLUMN name_zh TEXT NOT NULL DEFAULT ''")
             if "name_en" not in category_columns:
                 connection.execute("ALTER TABLE categories ADD COLUMN name_en TEXT NOT NULL DEFAULT ''")
+            if "parent_id" not in category_columns:
+                connection.execute("ALTER TABLE categories ADD COLUMN parent_id TEXT")
+            if "kind" not in category_columns:
+                connection.execute("ALTER TABLE categories ADD COLUMN kind TEXT NOT NULL DEFAULT 'domain'")
+                connection.execute(
+                    "UPDATE categories SET kind = 'track' WHERE name IN ('每日见闻', '技术回顾') OR name_zh IN ('每日见闻', '技术回顾')"
+                )
             connection.executemany("""UPDATE categories SET name_zh = ?, name_en = ?
                 WHERE name = ? AND name_zh = '' AND name_en = ''""",
                 [(*labels, name) for name, labels in DEFAULT_CATEGORY_TRANSLATIONS.items()])
@@ -139,6 +256,7 @@ class LibraryStore:
                 for row in connection.execute(f"SELECT rowid, {column} FROM {table} WHERE {column} LIKE '%data:image/%'").fetchall():
                     compacted = compact_images(connection, row[column])
                     connection.execute(f'UPDATE {table} SET {column} = ? WHERE rowid = ?', (compacted, row['rowid']))
+            upgrade_study_content(connection, imported_task_id)
             if connection.execute("SELECT 1 FROM metadata WHERE key = 'database_id'").fetchone():
                 return
             connection.execute("INSERT INTO metadata VALUES ('database_id', ?)", (uuid4().hex,))
@@ -157,12 +275,34 @@ class LibraryStore:
     def snapshot(self):
         with self.connection() as connection:
             return {
+                "learning_reviews": [dict(row) for row in connection.execute("SELECT * FROM learning_reviews ORDER BY task_id")],
                 "custom_tasks": [decode_task(row) for row in connection.execute("SELECT * FROM custom_tasks ORDER BY created_at DESC")],
                 "categories": [dict(row) for row in connection.execute("SELECT * FROM categories ORDER BY position, name")],
                 "task_categories": [dict(row) for row in connection.execute("SELECT * FROM task_categories ORDER BY task_id, category_id")],
                 "task_titles": {row["task_id"]: dict(row) for row in connection.execute("SELECT * FROM task_titles")},
+                "study_plans": [decode_study_plan(row) for row in connection.execute("SELECT * FROM study_plans ORDER BY rowid DESC")],
                 "progress": {row["task_id"]: {key: row[key] for key in row.keys() if key != "task_id"}
                              for row in connection.execute("SELECT * FROM progress")},
+            }
+
+    def list_snapshot(self, view="search"):
+        task_fields = "id, problem_number, title, title_en, difficulty, source_url, created_at, updated_at"
+        progress_fields = "task_id, status, completion_source, solved_at, draft_updated_at, updated_at, last_opened_at"
+        if view == "search":
+            task_fields += ", description, description_en"
+            progress_fields += ", notes"
+        with self.connection() as connection:
+            connection.execute("BEGIN")
+            return {
+                "learning_reviews": [dict(row) for row in connection.execute("SELECT task_id, rating, stage, reviewed_at, due_at FROM learning_reviews ORDER BY task_id")],
+                "database_id": connection.execute("SELECT value FROM metadata WHERE key = 'database_id'").fetchone()[0],
+                "custom_tasks": [dict(row) for row in connection.execute("SELECT " + task_fields + " FROM custom_tasks ORDER BY created_at DESC")],
+                "categories": [dict(row) for row in connection.execute("SELECT * FROM categories ORDER BY position, name")],
+                "task_categories": [dict(row) for row in connection.execute("SELECT * FROM task_categories ORDER BY task_id, category_id")],
+                "task_titles": {row["task_id"]: dict(row) for row in connection.execute("SELECT * FROM task_titles")},
+                "study_plans": [decode_study_plan(row) for row in connection.execute("SELECT * FROM study_plans ORDER BY rowid DESC")],
+                "progress": {row["task_id"]: {key: row[key] for key in row.keys() if key != "task_id"}
+                             for row in connection.execute("SELECT " + progress_fields + " FROM progress")},
             }
 
     def task_snapshot(self, task_id, *, builtin, record_open=False):
@@ -178,12 +318,17 @@ class LibraryStore:
             titles = connection.execute("SELECT * FROM task_titles WHERE task_id = ?", (task_id,)).fetchone()
             return {
                 "custom_tasks": [decode_task(task)] if task else [],
+                "learning_reviews": [dict(row) for row in connection.execute("SELECT * FROM learning_reviews WHERE task_id=?", (task_id,))],
                 "task_titles": {task_id: dict(titles)} if titles else {},
                 "task_categories": [dict(row) for row in connection.execute(
                     "SELECT * FROM task_categories WHERE task_id = ? ORDER BY category_id", (task_id,))],
                 "progress": {task_id: {key: progress[key] for key in progress.keys() if key != "task_id"}}
                 if progress else {},
             }
+
+    def has_task(self, task_id):
+        with self.connection() as connection:
+            return connection.execute("SELECT 1 FROM custom_tasks WHERE id = ?", (task_id,)).fetchone() is not None
 
     def create_task(self, values):
         task_id = "custom_" + uuid4().hex
@@ -201,16 +346,109 @@ class LibraryStore:
         problem_number = int(sequence[0])
         connection.execute("UPDATE metadata SET value = ? WHERE key = 'next_problem_number'", (str(problem_number + 1),))
         connection.execute("""INSERT INTO custom_tasks
-            (id, title, description, solution, difficulty, initial_code, source_url, created_at, updated_at, problem_number, test_cases_json)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+            (id, title, description, solution, difficulty, initial_code, source_url, created_at, updated_at, problem_number, test_cases_json,
+             title_en, description_en, solution_en)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
             (task_id, values["title"], description, solution, values["difficulty"], values["initial_code"], values["source_url"],
-             now, now, problem_number, json.dumps(values.get("test_cases", []), ensure_ascii=False)))
+             now, now, problem_number, json.dumps(values.get("test_cases", []), ensure_ascii=False),
+             values.get("title_en", ""), compact_images(connection, values.get("description_en", "")),
+             compact_images(connection, values.get("solution_en", ""))))
         self._assign_categories(connection, task_id, values["category_ids"])
         return problem_number
 
-    def import_problems(self, problems, apply):
+    def import_problem_pack(self, pack, apply, *, replace=False, replace_keys=None, replace_targets=None, transaction=None):
+        return self.import_problems(
+            pack["problems"],
+            apply,
+            pack.get("study_plan"),
+            replace=replace,
+            replace_keys=replace_keys,
+            replace_targets=replace_targets,
+            transaction=transaction,
+        )
+
+    def upgrade_daily_exercises(self, connection, problems):
+        for problem in problems:
+            if not problem.get("initial_code") or not problem.get("test_cases"):
+                continue
+            task_id = imported_task_id(problem["key"])
+            existing = connection.execute("SELECT description, description_en FROM custom_tasks WHERE id = ?", (task_id,)).fetchone()
+            if existing:
+                images = [ProblemImage.model_validate(image) for image in problem.get("images", [])]
+                descriptions = [append_images(append_published_content(existing[field], problem.get(field, "")), images, language=language)
+                                for field, language in (("description", "zh"), ("description_en", "en"))]
+                if tuple(existing) != tuple(descriptions):
+                    connection.execute("UPDATE custom_tasks SET description = ?, description_en = ? WHERE id = ?", (*descriptions, task_id))
+            connection.execute("""UPDATE custom_tasks SET description = ?, description_en = ?, solution = ?,
+                solution_en = ?, initial_code = ?, test_cases_json = ?, tests_revision = tests_revision + 1,
+                updated_at = ? WHERE id = ? AND initial_code = '' AND test_cases_json = '[]'""",
+                (problem["description"], problem["description_en"], problem["solution"], problem["solution_en"],
+                 problem["initial_code"], json.dumps(problem["test_cases"], ensure_ascii=False), timestamp(), task_id))
+
+    def sync_daily_content(self, shared_store):
         with self.connection() as connection:
-            connection.execute("BEGIN IMMEDIATE" if apply else "BEGIN")
+            identifiers = [row[0] for row in connection.execute("SELECT id FROM custom_tasks")]
+            with shared_store.connection() as shared:
+                for offset in range(0, len(identifiers), 400):
+                    batch = identifiers[offset:offset + 400]
+                    placeholders = ",".join("?" for _ in batch)
+                    rows = shared.execute("SELECT id, description, description_en FROM custom_tasks WHERE id IN (" + placeholders + ") "
+                        "AND id IN (SELECT json_extract(article.value, '$.task_id') FROM daily_issues, json_each(articles_json) AS article)", batch)
+                    for published in rows:
+                        existing = connection.execute("SELECT description, description_en FROM custom_tasks WHERE id = ?", (published["id"],)).fetchone()
+                        descriptions = [append_published_content(existing[field], published[field]) for field in ("description", "description_en")]
+                        if tuple(existing) != tuple(descriptions):
+                            connection.execute("UPDATE custom_tasks SET description = ?, description_en = ? WHERE id = ?", (*descriptions, published["id"]))
+
+    @staticmethod
+    def _normalize_match_title(value: str) -> str:
+        cleaned = re.sub(r"[怎样如何？?：:、，,。·「」『』（）()\s]+", "", (value or "").strip().casefold())
+        return cleaned.replace("的", "")
+
+    @staticmethod
+    def _extract_code_symbols(code: str) -> set[str]:
+        generic = {"solve", "forward", "__init__", "main", "helper"}
+        names = set(re.findall(r"(?m)^(?:def|class)\s+([A-Za-z_][A-Za-z0-9_]*)", code or ""))
+        return {name for name in names if name not in generic and not name.startswith("_")}
+
+    @classmethod
+    def _find_suggested_match(cls, problem, existing_rows, existing_by_title):
+        for candidate_title in (problem["title"], problem.get("title_en", "")):
+            normalized = (candidate_title or "").strip().casefold()
+            if normalized and normalized in existing_by_title:
+                return existing_by_title[normalized], "title"
+        incoming_symbols = cls._extract_code_symbols(problem.get("initial_code", ""))
+        if incoming_symbols:
+            for row in existing_rows:
+                if incoming_symbols & row["_symbols"]:
+                    return row, "signature"
+        incoming_norm = cls._normalize_match_title(problem["title"])
+        if len(incoming_norm) < 4:
+            return None, None
+        incoming_bigrams = {incoming_norm[i:i + 2] for i in range(len(incoming_norm) - 1)}
+        best_row = None
+        best_score = 0.0
+        for row in existing_rows:
+            candidate_norm = row["_norm_title"]
+            if len(candidate_norm) < 4:
+                continue
+            seq_ratio = SequenceMatcher(None, incoming_norm, candidate_norm).ratio()
+            cand_bigrams = {candidate_norm[i:i + 2] for i in range(len(candidate_norm) - 1)}
+            overlap = len(incoming_bigrams & cand_bigrams) / max(1, min(len(incoming_bigrams), len(cand_bigrams)))
+            score = max(seq_ratio, overlap)
+            if score > best_score:
+                best_score = score
+                best_row = row
+        if best_row is not None and best_score >= 0.55:
+            return best_row, "similar"
+        return None, None
+
+    def import_problems(self, problems, apply, study_plan=None, *, replace=False, replace_keys=None, replace_targets=None, transaction=None):
+        replace_key_set = set(replace_keys or ())
+        target_map = dict(replace_targets or {})
+        with (self.connection() if transaction is None else nullcontext(transaction)) as connection:
+            if transaction is None:
+                connection.execute("BEGIN IMMEDIATE" if apply else "BEGIN")
             categories = {}
             stored = connection.execute("SELECT id, name, name_zh, name_en FROM categories ORDER BY position, id").fetchall()
             for row in stored:
@@ -219,37 +457,237 @@ class LibraryStore:
                 for name in (row["name_zh"], row["name_en"]):
                     if name.strip():
                         categories.setdefault(name.casefold(), row["id"])
+            existing_by_id = {}
+            existing_by_title = {}
+            existing_rows = []
+            for raw_row in connection.execute("SELECT id, title, title_en, problem_number, solution, initial_code FROM custom_tasks"):
+                row = dict(raw_row)
+                row["_norm_title"] = self._normalize_match_title(row["title"])
+                row["_symbols"] = self._extract_code_symbols(row.get("initial_code", ""))
+                existing_rows.append(row)
+                existing_by_id[row["id"]] = row
+                for label in (row["title"], row["title_en"]):
+                    normalized = (label or "").strip().casefold()
+                    if normalized:
+                        existing_by_title.setdefault(normalized, row)
             new_categories = {}
             results = []
             for problem in problems:
-                task_id = "custom_" + uuid5(NAMESPACE_URL, "urn:torchcode:problem-import:" + problem["key"]).hex
-                existing = connection.execute("SELECT title, problem_number, solution FROM custom_tasks WHERE id = ?", (task_id,)).fetchone()
-                item = {"key": problem["key"], "id": task_id, "title": existing["title"] if existing else problem["title"],
-                        "status": "skipped" if existing else "ready", "problem_number": existing["problem_number"] if existing else None,
-                        "categories": problem["categories"], "test_count": len(problem["test_cases"]),
-                        "has_solution": bool((existing["solution"] if existing else problem.get("solution", "")).strip())}
+                default_task_id = imported_task_id(problem["key"])
+                raw_target = target_map.get(problem["key"])
+                skip_target_replace = raw_target == "__skip__"
+                explicit_target_id = problem.get("target_id") if skip_target_replace else (raw_target or problem.get("target_id"))
+                match_reason = None
+                existing = None
+                suggested_replace = None
+                if explicit_target_id and explicit_target_id in existing_by_id:
+                    existing = existing_by_id[explicit_target_id]
+                    match_reason = "target"
+                elif default_task_id in existing_by_id:
+                    existing = existing_by_id[default_task_id]
+                    match_reason = "key"
+                else:
+                    matched_row, reason = self._find_suggested_match(problem, existing_rows, existing_by_title)
+                    if matched_row is not None:
+                        suggested_replace = {
+                            "id": matched_row["id"],
+                            "title": matched_row["title"],
+                            "problem_number": matched_row["problem_number"],
+                            "reason": reason,
+                        }
+                task_id = existing["id"] if existing else default_task_id
+                should_replace = bool(existing) and not skip_target_replace and (
+                    replace or problem["key"] in replace_key_set or match_reason == "target"
+                )
+                item = {
+                    "key": problem["key"],
+                    "id": task_id,
+                    "title": problem["title"] if (not existing or should_replace) else existing["title"],
+                    "status": "skipped" if existing else "ready",
+                    "match_reason": match_reason,
+                    **({"suggested_replace": suggested_replace} if suggested_replace else {}),
+                    "problem_number": existing["problem_number"] if existing else None,
+                    "categories": problem["categories"],
+                    "test_count": len(problem["test_cases"]),
+                    "has_solution": bool((problem.get("solution", "") if (not existing or should_replace) else existing["solution"]).strip()),
+                }
                 if not existing:
                     item.update(self._prepare_import_problem(connection, problem, task_id, categories, new_categories, apply))
+                elif should_replace:
+                    item.update(self._replace_import_problem(connection, problem, task_id, categories, new_categories, apply))
                 results.append(item)
+            added = sum(item["status"] == "added" for item in results)
+            ready = sum(item["status"] == "ready" for item in results)
+            replaced = sum(item["status"] == "replaced" for item in results)
+            to_replace = sum(item["status"] == "replace" for item in results)
             skipped = sum(item["status"] == "skipped" for item in results)
-            return {"applied": apply, "added": len(results) - skipped if apply else 0,
-                    "ready": 0 if apply else len(results) - skipped, "skipped": skipped,
-                    "new_categories": list(new_categories.values()), "problems": results}
+            plan = self._import_study_plan(connection, study_plan, results, apply) if study_plan else None
+            return {
+                "applied": apply,
+                "added": added,
+                "ready": ready,
+                "replaced": replaced,
+                "to_replace": to_replace,
+                "skipped": skipped,
+                "new_categories": list(new_categories.values()),
+                "problems": results,
+                **({"study_plan": plan} if plan else {}),
+            }
+
+    def _import_study_plan(self, connection, plan, problems, apply):
+        identifier = imported_plan_id(plan["key"])
+        row = connection.execute("SELECT * FROM study_plans WHERE id = ?", (identifier,)).fetchone()
+        exported = decode_study_plan(row) if row else {**plan, "items": []}
+        task_ids = {problem["key"]: problem["id"] for problem in problems}
+        items = [{"task_id": task_ids[key], "section": section["title"], "section_en": section.get("title_en", "")}
+                 for section in plan["sections"] for key in section["keys"]]
+        if not items:
+            items = [{"task_id": task_id, "section": ""} for task_id in task_ids.values()]
+        current_ids = {item["task_id"] for item in exported["items"]}
+        additions = [item for item in items if item["task_id"] not in current_ids]
+        if len(current_ids) + len(additions) > 500:
+            raise ValueError("每个题集最多收录 500 道题")
+        if apply and (additions or not row):
+            self._write_study_plan(connection, identifier, {**exported, "items": [*exported["items"], *additions]})
+        return {"id": identifier, "title": exported["title"], "added": len(additions), "created": not bool(row)}
+
+    def _write_study_plan(self, connection, identifier, values):
+        connection.execute("""INSERT INTO study_plans (id, title, description, items_json, title_en, description_en, category) VALUES (?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(id) DO UPDATE SET title = excluded.title, description = excluded.description,
+            items_json = excluded.items_json, title_en = excluded.title_en, description_en = excluded.description_en,
+            category = excluded.category""",
+                           (identifier, values["title"], values["description"], json.dumps(values["items"], ensure_ascii=False),
+                            values.get("title_en", ""), values.get("description_en", ""), values.get("category", "personal")))
+
+    def save_study_plan(self, values, builtin_ids, identifier=None):
+        with self.connection() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            if identifier and not connection.execute("SELECT 1 FROM study_plans WHERE id = ?", (identifier,)).fetchone():
+                raise KeyError("题集不存在，可能已被删除")
+            identifier = identifier or "plan_" + uuid4().hex
+            known_ids = builtin_ids | {row[0] for row in connection.execute("SELECT id FROM custom_tasks")}
+            self._validate_study_plan_tasks(values, known_ids)
+            if identifier and "category" not in values:
+                row = connection.execute("SELECT category FROM study_plans WHERE id = ?", (identifier,)).fetchone()
+                values = {**values, "category": row["category"]} if row else values
+            self._write_study_plan(connection, identifier, values)
+        return {"id": identifier, **values}
+
+    def delete_study_plan(self, identifier):
+        with self.connection() as connection:
+            if not connection.execute("DELETE FROM study_plans WHERE id = ?", (identifier,)).rowcount:
+                raise KeyError("题集不存在，可能已被删除")
+
+    def _validate_study_plan_tasks(self, plan, known_ids):
+        if any(item["task_id"] not in known_ids for item in plan["items"]):
+            raise ValueError("题集中存在未知题目")
+
+    def _resolve_import_categories(self, connection, category_names, categories, new_categories, apply):
+        category_ids = []
+        for raw_name in category_names:
+            name = raw_name.strip()
+            if not name:
+                continue
+            key = name.casefold()
+            if key in categories:
+                if apply:
+                    category_ids.append(categories[key])
+                continue
+            if "/" in name:
+                parent_name, child_name = (part.strip() for part in name.split("/", 1))
+                if parent_name and child_name:
+                    parent_key = parent_name.casefold()
+                    if parent_key not in categories:
+                        new_categories.setdefault(parent_key, parent_name)
+                        if apply:
+                            categories[parent_key] = self._insert_category(connection, parent_name, parent_id=None, kind="domain")
+                    parent_id = categories.get(parent_key)
+                    child_key = child_name.casefold()
+                    if child_key not in categories:
+                        new_categories.setdefault(child_key, f"{parent_name}/{child_name}")
+                        if apply:
+                            can_nest = False
+                            if parent_id:
+                                parent_row = connection.execute(
+                                    "SELECT parent_id, kind FROM categories WHERE id = ?", (parent_id,)
+                                ).fetchone()
+                                can_nest = bool(parent_row and not parent_row["parent_id"] and parent_row["kind"] != "track")
+                            categories[child_key] = self._insert_category(
+                                connection,
+                                child_name,
+                                parent_id=parent_id if can_nest else None,
+                                kind="topic",
+                            )
+                    elif apply and parent_id:
+                        child_id = categories[child_key]
+                        if child_id != parent_id:
+                            child_row = connection.execute(
+                                "SELECT parent_id, kind FROM categories WHERE id = ?", (child_id,)
+                            ).fetchone()
+                            parent_row = connection.execute(
+                                "SELECT parent_id, kind FROM categories WHERE id = ?", (parent_id,)
+                            ).fetchone()
+                            has_children = connection.execute(
+                                "SELECT 1 FROM categories WHERE parent_id = ? LIMIT 1", (child_id,)
+                            ).fetchone()
+                            if (
+                                child_row and not child_row["parent_id"] and child_row["kind"] != "track"
+                                and not has_children and parent_row and not parent_row["parent_id"]
+                                and parent_row["kind"] != "track"
+                            ):
+                                connection.execute(
+                                    "UPDATE categories SET parent_id = ?, kind = 'topic' WHERE id = ?",
+                                    (parent_id, child_id),
+                                )
+                    if apply:
+                        if parent_id:
+                            category_ids.append(parent_id)
+                        category_ids.append(categories[child_key])
+                    continue
+            new_categories.setdefault(key, name)
+            if apply:
+                categories[key] = self._insert_category(connection, name)
+                category_ids.append(categories[key])
+        return list(dict.fromkeys(category_ids))
 
     def _prepare_import_problem(self, connection, problem, task_id, categories, new_categories, apply):
-        category_ids = []
-        for name in problem["categories"]:
-            key = name.casefold()
-            if key not in categories:
-                new_categories.setdefault(key, name)
-                if apply:
-                    categories[key] = self._insert_category(connection, name)
-            if apply:
-                category_ids.append(categories[key])
+        category_ids = self._resolve_import_categories(connection, problem["categories"], categories, new_categories, apply)
         if not apply:
             return {}
-        number = self._insert_task(connection, task_id, {**problem, "category_ids": list(dict.fromkeys(category_ids))})
+        number = self._insert_task(connection, task_id, {**problem, "category_ids": category_ids})
         return {"status": "added", "problem_number": number}
+
+    def _replace_import_problem(self, connection, problem, task_id, categories, new_categories, apply):
+        category_ids = self._resolve_import_categories(connection, problem["categories"], categories, new_categories, apply)
+        if not apply:
+            return {"status": "replace"}
+        now = timestamp()
+        connection.execute(
+            "DELETE FROM task_titles WHERE task_id = ? AND EXISTS (SELECT 1 FROM custom_tasks WHERE id = ? AND title != ?)",
+            (task_id, task_id, problem["title"]),
+        )
+        connection.execute(
+            """UPDATE custom_tasks SET title = ?, description = ?, solution = ?, difficulty = ?,
+                initial_code = ?, source_url = ?, updated_at = ?, test_cases_json = ?,
+                tests_revision = tests_revision + 1, title_en = ?, description_en = ?, solution_en = ?
+                WHERE id = ?""",
+            (
+                problem["title"],
+                compact_images(connection, problem["description"]),
+                compact_images(connection, problem.get("solution", "")),
+                problem["difficulty"],
+                problem["initial_code"],
+                problem["source_url"],
+                now,
+                json.dumps(problem.get("test_cases", []), ensure_ascii=False),
+                problem.get("title_en", ""),
+                compact_images(connection, problem.get("description_en", "")),
+                compact_images(connection, problem.get("solution_en", "")),
+                task_id,
+            ),
+        )
+        self._assign_categories(connection, task_id, category_ids)
+        return {"status": "replaced"}
 
     def save_test_cases(self, task_id, test_cases, expected_revision):
         with self.connection() as connection:
@@ -276,9 +714,13 @@ class LibraryStore:
             solution = compact_images(connection, values["solution"]) if "solution" in values else None
             self._validate_categories(connection, values["category_ids"])
             cursor = connection.execute("""UPDATE custom_tasks SET title = ?, description = ?, difficulty = ?,
-                initial_code = ?, source_url = ?, updated_at = ?, solution = COALESCE(?, solution) WHERE id = ?""",
+                initial_code = ?, source_url = ?, updated_at = ?, solution = COALESCE(?, solution),
+                title_en = COALESCE(?, title_en), description_en = COALESCE(?, description_en),
+                solution_en = COALESCE(?, solution_en) WHERE id = ?""",
                 (values["title"], values["description"], values["difficulty"], values["initial_code"],
-                 values["source_url"], timestamp(), solution, task_id))
+                 values["source_url"], timestamp(), solution, values.get("title_en"),
+                 compact_images(connection, values["description_en"]) if "description_en" in values else None,
+                 compact_images(connection, values["solution_en"]) if "solution_en" in values else None, task_id))
             if not cursor.rowcount:
                 raise KeyError("未找到自建问题")
             self._assign_categories(connection, task_id, values["category_ids"])
@@ -289,7 +731,15 @@ class LibraryStore:
                 raise KeyError("未找到自建问题")
             connection.execute("DELETE FROM task_categories WHERE task_id = ?", (task_id,))
             connection.execute("DELETE FROM progress WHERE task_id = ?", (task_id,))
+            connection.execute("DELETE FROM learning_reviews WHERE task_id = ?", (task_id,))
             connection.execute("DELETE FROM task_titles WHERE task_id = ?", (task_id,))
+            affected = connection.execute("""SELECT * FROM study_plans WHERE EXISTS (
+                SELECT 1 FROM json_each(items_json) WHERE json_extract(value, '$.task_id') = ?
+            )""", (task_id,)).fetchall()
+            for row in affected:
+                plan = decode_study_plan(row)
+                plan["items"] = [item for item in plan["items"] if item["task_id"] != task_id]
+                self._write_study_plan(connection, plan["id"], plan)
 
     def _validate_categories(self, connection, category_ids):
         existing = {row[0] for row in connection.execute("SELECT id FROM categories")}
@@ -306,24 +756,75 @@ class LibraryStore:
             self._validate_categories(connection, category_ids)
             self._assign_categories(connection, task_id, category_ids)
 
-    def create_category(self, name):
+    def _normalize_category_hierarchy(self, connection, kind, parent_id, *, category_id=None):
+        resolved_kind = (kind or "domain").strip()
+        if resolved_kind not in {"domain", "topic", "track"}:
+            raise ValueError(f"无效的分类层级类型：{resolved_kind}")
+        resolved_parent = (parent_id or "").strip() or None
+        if resolved_parent is not None:
+            if category_id and resolved_parent == category_id:
+                raise ValueError("分类不能设为自身的父分类")
+            parent_row = connection.execute(
+                "SELECT id, parent_id, kind FROM categories WHERE id = ?",
+                (resolved_parent,),
+            ).fetchone()
+            if parent_row is None:
+                raise ValueError(f"父分类不存在：{resolved_parent}")
+            if parent_row["parent_id"]:
+                raise ValueError("最多支持两级分类，不能将二级子类再设为父分类")
+            if parent_row["kind"] == "track":
+                raise ValueError("来源专栏下不能挂载二级子类，请选择一级领域")
+            if category_id and connection.execute(
+                "SELECT 1 FROM categories WHERE parent_id = ? LIMIT 1", (category_id,)
+            ).fetchone():
+                raise ValueError("该分类下已有二级子类，不能将其降级为子类")
+            resolved_kind = "topic"
+        elif resolved_kind == "track" and category_id and connection.execute(
+            "SELECT 1 FROM categories WHERE parent_id = ? LIMIT 1", (category_id,)
+        ).fetchone():
+            raise ValueError("该分类下已有二级子类，请先移出子类再改为来源专栏")
+        return resolved_kind, resolved_parent
+
+    def create_category(self, name, *, parent_id=None, kind="domain", name_zh=None, name_en=None):
         with self.connection() as connection:
             connection.execute("BEGIN IMMEDIATE")
-            return self._insert_category(connection, name)
+            resolved_kind, resolved_parent = self._normalize_category_hierarchy(connection, kind, parent_id)
+            return self._insert_category(
+                connection,
+                name,
+                parent_id=resolved_parent,
+                kind=resolved_kind,
+                name_zh=name_zh,
+                name_en=name_en,
+            )
 
-    def _insert_category(self, connection, name):
+    def _insert_category(self, connection, name, *, parent_id=None, kind="domain", name_zh=None, name_en=None):
         category_id = "category_" + uuid4().hex
         position = connection.execute("SELECT COALESCE(MAX(position), -1) + 1 FROM categories").fetchone()[0]
-        connection.execute("INSERT INTO categories (id, name, position, created_at, name_zh, name_en) VALUES (?, ?, ?, ?, ?, ?)",
-                           (category_id, name, position, timestamp(), *category_labels(name)))
+        labels = category_labels(name) if name_zh is None and name_en is None else (name_zh or "", name_en or "")
+        connection.execute(
+            "INSERT INTO categories (id, name, position, created_at, name_zh, name_en, parent_id, kind) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            (category_id, name, position, timestamp(), *labels, parent_id, kind),
+        )
         return category_id
 
-    def rename_category(self, category_id, name, name_zh=None, name_en=None):
+    def rename_category(self, category_id, name, name_zh=None, name_en=None, *, parent_id="UNSET", kind="UNSET"):
         with self.connection() as connection:
-            names = category_labels(name) if name_zh is None and name_en is None else (name_zh or "", name_en or "")
-            if not connection.execute("UPDATE categories SET name = ?, name_zh = ?, name_en = ? WHERE id = ?",
-                                      (name, *names, category_id)).rowcount:
+            existing = connection.execute(
+                "SELECT id, parent_id, kind FROM categories WHERE id = ?", (category_id,)
+            ).fetchone()
+            if existing is None:
                 raise KeyError("未找到分类")
+            names = category_labels(name) if name_zh is None and name_en is None else (name_zh or "", name_en or "")
+            next_kind = existing["kind"] if kind == "UNSET" else kind
+            next_parent = existing["parent_id"] if parent_id == "UNSET" else parent_id
+            resolved_kind, resolved_parent = self._normalize_category_hierarchy(
+                connection, next_kind, next_parent, category_id=category_id
+            )
+            connection.execute(
+                "UPDATE categories SET name = ?, name_zh = ?, name_en = ?, parent_id = ?, kind = ? WHERE id = ?",
+                (name, *names, resolved_parent, resolved_kind, category_id),
+            )
 
     def reorder_categories(self, category_ids):
         with self.connection() as connection:
@@ -344,6 +845,18 @@ class LibraryStore:
                     raise ValueError("不能合并到同一个分类")
                 self._validate_categories(connection, [target_id])
                 self._move_category_tasks(connection, category_id, target_id)
+                target_row = connection.execute(
+                    "SELECT parent_id, kind FROM categories WHERE id = ?", (target_id,)
+                ).fetchone()
+                if target_row and not target_row["parent_id"] and target_row["kind"] == "domain":
+                    connection.execute(
+                        "UPDATE categories SET parent_id = ? WHERE parent_id = ? AND id != ?",
+                        (target_id, category_id, target_id),
+                    )
+                else:
+                    connection.execute("UPDATE categories SET parent_id = NULL WHERE parent_id = ?", (category_id,))
+            else:
+                connection.execute("UPDATE categories SET parent_id = NULL WHERE parent_id = ?", (category_id,))
             connection.execute("DELETE FROM categories WHERE id = ?", (category_id,))
 
     def _move_category_tasks(self, connection, source_id, target_id):
@@ -395,6 +908,88 @@ class LibraryStore:
                                    (change.name_zh, change.name_en, change.target_id))
             if category_ids is not None:
                 self._set_category_order(connection, category_ids)
+
+    def uncategorized_task_snapshot(self, connection, builtin_titles):
+        categories = [dict(row) for row in connection.execute("""SELECT id, name, name_zh, name_en, position, parent_id, kind
+            FROM categories ORDER BY position, name, id""")]
+        assigned = {row[0] for row in connection.execute("SELECT DISTINCT task_id FROM task_categories")}
+        localized = {row["task_id"]: (row["title_zh"], row["title_en"])
+                     for row in connection.execute("SELECT * FROM task_titles")}
+        tasks = {}
+        for task_id, title in sorted(builtin_titles.items()):
+            if task_id in assigned:
+                continue
+            title_zh, title_en = localized.get(task_id, ("", ""))
+            tasks[task_id] = {"id": task_id, "title": title, "title_zh": title_zh, "title_en": title_en, "excerpt": ""}
+        for row in connection.execute("SELECT id, title, description FROM custom_tasks ORDER BY created_at DESC, id"):
+            if row["id"] in assigned:
+                continue
+            title_zh, title_en = localized.get(row["id"], ("", ""))
+            excerpt = " ".join((row["description"] or "").split())[:220]
+            tasks[row["id"]] = {"id": row["id"], "title": row["title"], "title_zh": title_zh, "title_en": title_en, "excerpt": excerpt}
+        digest = sha256(json.dumps({"categories": categories, "tasks": list(tasks.keys())}, ensure_ascii=False).encode()).hexdigest()
+        return digest, {item["id"]: item for item in categories}, tasks
+
+    def apply_task_category_assignments(self, revision, assignments, builtin_titles):
+        with self.connection() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            current_revision, categories, uncategorized = self.uncategorized_task_snapshot(connection, builtin_titles)
+            if current_revision != revision:
+                raise ValueError("题目或分类已变化，请重新分析。")
+            id_by_name = {}
+            for cat_id, info in categories.items():
+                for field in ("name", "name_zh", "name_en"):
+                    label = (info.get(field) or "").strip().casefold()
+                    if label:
+                        id_by_name[label] = cat_id
+            created = 0
+            updated = 0
+            for item in assignments:
+                if item.task_id not in uncategorized:
+                    continue
+                target_ids = []
+                for cat_id in item.category_ids:
+                    if cat_id in categories and cat_id not in target_ids:
+                        target_ids.append(cat_id)
+                for new_cat in item.new_categories:
+                    zh_key = new_cat.name_zh.strip().casefold()
+                    en_key = new_cat.name_en.strip().casefold()
+                    matched = id_by_name.get(zh_key) or id_by_name.get(en_key)
+                    if not matched:
+                        raw_parent = getattr(new_cat, "parent_id", None)
+                        parent_info = categories.get(raw_parent) if raw_parent else None
+                        valid_parent = (
+                            raw_parent
+                            if parent_info and not parent_info.get("parent_id") and parent_info.get("kind") != "track"
+                            else None
+                        )
+                        kind = "topic" if valid_parent else "domain"
+                        matched = self._insert_category(
+                            connection,
+                            new_cat.name_zh.strip(),
+                            parent_id=valid_parent,
+                            kind=kind,
+                            name_zh=new_cat.name_zh.strip(),
+                            name_en=new_cat.name_en.strip(),
+                        )
+                        categories[matched] = {
+                            "id": matched, "name": new_cat.name_zh.strip(),
+                            "name_zh": new_cat.name_zh.strip(), "name_en": new_cat.name_en.strip(),
+                            "parent_id": valid_parent, "kind": kind,
+                        }
+                        id_by_name[zh_key] = matched
+                        id_by_name[en_key] = matched
+                        created += 1
+                    if matched not in target_ids:
+                        target_ids.append(matched)
+                if not target_ids:
+                    continue
+                connection.executemany(
+                    "INSERT OR IGNORE INTO task_categories (task_id, category_id) VALUES (?, ?)",
+                    [(item.task_id, cat_id) for cat_id in target_ids],
+                )
+                updated += 1
+            return {"updated": updated, "created_categories": created}
 
     def _write_progress(self, connection, task_id, values):
         values = {**values, 'notes': compact_images(connection, values.get('notes', ''))}
@@ -461,11 +1056,518 @@ class LibraryStore:
                 migrated += 1
         return migrated
 
-    def export_backup(self):
+    @staticmethod
+    def _referenced_image_ids(snapshot):
+        pattern = re.compile(r"/api/images/([a-f0-9]{64})")
+        found = set()
+        for task in snapshot["custom_tasks"]:
+            for field in ("description", "description_en", "solution", "solution_en"):
+                found.update(pattern.findall(task.get(field) or ""))
+        for progress in snapshot["progress"].values():
+            for value in progress.values():
+                if isinstance(value, str):
+                    found.update(pattern.findall(value))
+        return found
+
+    def _filter_backup_snapshot(self, snapshot, selected_task_ids, images):
+        selected = set(selected_task_ids)
+        custom_tasks = [task for task in snapshot["custom_tasks"] if task["id"] in selected]
+        task_categories = [row for row in snapshot["task_categories"] if row["task_id"] in selected]
+        used_category_ids = {row["category_id"] for row in task_categories}
+        parent_ids = {
+            category["parent_id"]
+            for category in snapshot["categories"]
+            if category["id"] in used_category_ids and category.get("parent_id")
+        }
+        included_category_ids = used_category_ids | parent_ids
+        categories = [category for category in snapshot["categories"] if category["id"] in included_category_ids]
+        progress = {task_id: value for task_id, value in snapshot["progress"].items() if task_id in selected}
+        task_titles = {task_id: value for task_id, value in snapshot["task_titles"].items() if task_id in selected}
+        learning_reviews = [review for review in snapshot["learning_reviews"] if review["task_id"] in selected]
+        study_plans = [
+            plan for plan in snapshot["study_plans"]
+            if plan["items"] and all(item["task_id"] in selected for item in plan["items"])
+        ]
+        filtered = {
+            **snapshot,
+            "categories": categories,
+            "custom_tasks": custom_tasks,
+            "study_plans": study_plans,
+            "task_categories": task_categories,
+            "task_titles": task_titles,
+            "progress": progress,
+            "learning_reviews": learning_reviews,
+        }
+        referenced = self._referenced_image_ids(filtered)
+        filtered_images = [image for image in images if image["id"] in referenced]
+        return filtered, filtered_images
+
+    def export_categories_snapshot(self, builtin_tasks):
+        with self.connection() as connection:
+            cat_rows = [dict(row) for row in connection.execute(
+                "SELECT id, name, name_zh, name_en, position, parent_id, kind FROM categories ORDER BY position, id"
+            )]
+            assignments = {}
+            counts = {}
+            for row in connection.execute("SELECT task_id, category_id FROM task_categories"):
+                assignments.setdefault(row["task_id"], []).append(row["category_id"])
+                counts[row["category_id"]] = counts.get(row["category_id"], 0) + 1
+            localized = {
+                row["task_id"]: (row["title_zh"], row["title_en"])
+                for row in connection.execute("SELECT task_id, title_zh, title_en FROM task_titles")
+            }
+            tasks = []
+            for idx, (task_id, task_info) in enumerate(builtin_tasks.items(), start=1):
+                title = getattr(task_info, "title", None) or (task_info.get("title") if isinstance(task_info, dict) else task_id)
+                zh, en = localized.get(task_id, ("", ""))
+                tasks.append({
+                    "id": task_id,
+                    "problem_number": idx,
+                    "title": zh or title,
+                    "title_en": en or title,
+                    "source": "builtin",
+                    "category_ids": assignments.get(task_id, []),
+                })
+            for row in connection.execute(
+                "SELECT id, problem_number, title, title_en, description FROM custom_tasks ORDER BY problem_number DESC, id"
+            ):
+                zh, en = localized.get(row["id"], ("", ""))
+                raw_desc = re.sub(r"<!--[\s\S]*?-->", " ", row["description"] or "")
+                raw_desc = re.sub(r"```[\s\S]*?```", " ", raw_desc)
+                raw_desc = re.sub(r"[#>*`$_\[\]()]+", " ", raw_desc)
+                summary = " ".join(raw_desc.split())[:72]
+                entry = {
+                    "id": row["id"],
+                    "problem_number": row["problem_number"],
+                    "title": zh or row["title"],
+                    "title_en": en or row["title_en"] or row["title"],
+                    "source": "custom",
+                    "category_ids": assignments.get(row["id"], []),
+                }
+                if summary:
+                    entry["summary"] = summary
+                tasks.append(entry)
+        categories = [
+            {
+                "id": row["id"],
+                "name": row["name"],
+                "name_zh": row["name_zh"] or row["name"],
+                "name_en": row["name_en"] or "",
+                "position": row["position"],
+                "parent_id": row["parent_id"],
+                "kind": row["kind"] or "domain",
+                "count": counts.get(row["id"], 0),
+            }
+            for row in cat_rows
+        ]
+        return {
+            "format": "torchcode-category-export",
+            "version": 1,
+            "exported_at": timestamp(),
+            "categories": categories,
+            "tasks": tasks,
+        }
+
+    def apply_category_plan(self, plan, builtin_ids, apply):
+        with self.connection() as connection:
+            connection.execute("BEGIN IMMEDIATE" if apply else "BEGIN")
+            categories = {
+                row["id"]: dict(row)
+                for row in connection.execute(
+                    "SELECT id, name, name_zh, name_en, position, parent_id, kind FROM categories ORDER BY position, id"
+                )
+            }
+            before_count = len(categories)
+            known_tasks = set(builtin_ids) | {row[0] for row in connection.execute("SELECT id FROM custom_tasks")}
+            task_cats = {}
+            for row in connection.execute("SELECT task_id, category_id FROM task_categories"):
+                task_cats.setdefault(row["task_id"], set()).add(row["category_id"])
+
+            name_to_id = {}
+            for cid, info in categories.items():
+                for label in (info["name"], info["name_zh"]):
+                    if label and label.strip():
+                        name_to_id.setdefault(label.strip().casefold(), cid)
+
+            ref_map = {}
+            created_domains = []
+            created_ids = set()
+            for item in plan.get("create_domains", []):
+                ref = item["ref"].strip()
+                name_zh = item["name_zh"].strip()
+                name_en = item.get("name_en", "").strip()
+                kind = item.get("kind", "domain")
+                if kind not in {"domain", "track"}:
+                    raise ValueError(f"create_domains 仅支持 domain 或 track：{ref}")
+                if ref in ref_map or ref in categories:
+                    raise ValueError(f"新建领域 ref 重复：{ref}")
+                existing_id = name_to_id.get(name_zh.casefold())
+                if existing_id:
+                    ref_map[ref] = existing_id
+                    continue
+                new_id = self._insert_category(
+                    connection, name_zh, parent_id=None, kind=kind, name_zh=name_zh, name_en=name_en
+                ) if apply else f"__new__:{ref}"
+                ref_map[ref] = new_id
+                created_ids.add(new_id)
+                categories[new_id] = {
+                    "id": new_id,
+                    "name": name_zh,
+                    "name_zh": name_zh,
+                    "name_en": name_en,
+                    "position": len(categories),
+                    "parent_id": None,
+                    "kind": kind,
+                }
+                name_to_id[name_zh.casefold()] = new_id
+                created_domains.append({"id": new_id, "ref": ref, "name_zh": name_zh, "name_en": name_en, "kind": kind})
+
+            def resolve_id(cid):
+                return ref_map.get(cid, cid) if cid is not None else None
+
+            created_topics = []
+            reused_topic_hierarchy = {}
+            for item in plan.get("create_topics", []):
+                ref = item["ref"].strip()
+                name_zh = item["name_zh"].strip()
+                name_en = item.get("name_en", "").strip()
+                raw_parent = item.get("parent_id")
+                resolved_parent = resolve_id(raw_parent) if raw_parent else None
+                if ref in ref_map or ref in categories:
+                    raise ValueError(f"新建子类 ref 重复：{ref}")
+                if resolved_parent is not None and resolved_parent not in categories:
+                    raise ValueError(f"新建子类「{name_zh}」引用了不存在的父分类：{raw_parent}")
+                existing_id = name_to_id.get(name_zh.casefold())
+                if existing_id:
+                    ref_map[ref] = existing_id
+                    if resolved_parent is not None:
+                        reused_topic_hierarchy[existing_id] = resolved_parent
+                    continue
+                new_id = self._insert_category(
+                    connection, name_zh, parent_id=resolved_parent, kind="topic", name_zh=name_zh, name_en=name_en
+                ) if apply else f"__new__:{ref}"
+                ref_map[ref] = new_id
+                created_ids.add(new_id)
+                categories[new_id] = {
+                    "id": new_id,
+                    "name": name_zh,
+                    "name_zh": name_zh,
+                    "name_en": name_en,
+                    "position": len(categories),
+                    "parent_id": resolved_parent,
+                    "kind": "topic",
+                }
+                name_to_id[name_zh.casefold()] = new_id
+                parent_name = (categories[resolved_parent]["name_zh"] or categories[resolved_parent]["name"]) if resolved_parent else None
+                created_topics.append({
+                    "id": new_id,
+                    "ref": ref,
+                    "name_zh": name_zh,
+                    "name_en": name_en,
+                    "parent_id": resolved_parent,
+                    "parent_name": parent_name,
+                })
+
+            merged_away = set()
+            merge_previews = []
+            for merge in plan.get("merges", []):
+                from_id = resolve_id(merge["from_id"])
+                into_id = resolve_id(merge["into_id"])
+                if from_id == into_id:
+                    raise ValueError(f"不能将分类合并到自身：{from_id}")
+                if from_id not in categories or into_id not in categories:
+                    raise ValueError(f"合并引用了不存在的分类 ID：{merge['from_id']} -> {merge['into_id']}")
+                if from_id in created_ids:
+                    raise ValueError(f"不能将刚创建的分类作为合并来源：{merge['from_id']}")
+                if from_id in merged_away:
+                    raise ValueError(f"分类 {from_id} 被重复合并")
+                if into_id in merged_away:
+                    raise ValueError(f"合并目标 {into_id} 已被合并移除，不能作为目标")
+                moved = sum(1 for cset in task_cats.values() if from_id in cset)
+                for cset in task_cats.values():
+                    if from_id in cset:
+                        cset.discard(from_id)
+                        cset.add(into_id)
+                merged_away.add(from_id)
+                merge_previews.append({
+                    "from_id": from_id,
+                    "from_name": categories[from_id]["name_zh"] or categories[from_id]["name"],
+                    "into_id": into_id,
+                    "into_name": categories[into_id]["name_zh"] or categories[into_id]["name"],
+                    "moved_tasks": moved,
+                })
+
+            surviving = {cid for cid in categories if cid not in merged_away}
+
+            reassign_items = []
+            for entry in plan.get("reassign", []):
+                tid = entry["task_id"]
+                if tid not in known_tasks:
+                    raise ValueError(f"重分配引用了未知题目：{tid}")
+                resolved_cids = [resolve_id(cid) for cid in entry["category_ids"]]
+                invalid_cids = [cid for cid in resolved_cids if cid not in surviving]
+                if invalid_cids:
+                    raise ValueError(f"题目 {tid} 引用了无效或已被合并的分类：{invalid_cids[0]}")
+                task_cats[tid] = set(resolved_cids)
+                reassign_items.append({"task_id": tid, "category_ids": resolved_cids})
+
+            add_tag_pairs = []
+            tagged_task_ids = set()
+            for entry in plan.get("add_tags", []):
+                tid = entry["task_id"]
+                if tid not in known_tasks:
+                    raise ValueError(f"补充标签引用了未知题目：{tid}")
+                resolved_cids = [resolve_id(cid) for cid in entry["category_ids"]]
+                invalid_cids = [cid for cid in resolved_cids if cid not in surviving]
+                if invalid_cids:
+                    raise ValueError(f"题目 {tid} 引用了无效或已被合并的分类：{invalid_cids[0]}")
+                current = task_cats.setdefault(tid, set())
+                for cid in resolved_cids:
+                    if cid not in current:
+                        current.add(cid)
+                        add_tag_pairs.append((tid, cid))
+                        tagged_task_ids.add(tid)
+
+            delete_previews = []
+            deleted_ids = set()
+            for raw_cid in plan.get("delete_empty", []):
+                cid = resolve_id(raw_cid)
+                if cid in merged_away or cid in deleted_ids:
+                    continue
+                if cid not in categories:
+                    raise ValueError(f"删除引用了不存在的分类 ID：{raw_cid}")
+                remaining_tasks = sum(1 for cset in task_cats.values() if cid in cset)
+                if remaining_tasks > 0:
+                    name = categories[cid]["name_zh"] or categories[cid]["name"]
+                    raise ValueError(f"分类「{name}」仍有 {remaining_tasks} 道题，请改用 merges 合并而非直接删除")
+                deleted_ids.add(cid)
+                surviving.discard(cid)
+                delete_previews.append({"id": cid, "name": categories[cid]["name_zh"] or categories[cid]["name"]})
+
+            rename_previews = []
+            for rename in plan.get("renames", []):
+                cid = resolve_id(rename["id"])
+                if cid not in surviving:
+                    raise ValueError(f"改名引用了不存在或已移除的分类 ID：{rename['id']}")
+                old_zh = categories[cid]["name_zh"] or categories[cid]["name"]
+                old_en = categories[cid]["name_en"] or ""
+                new_zh = rename["name_zh"].strip()
+                new_en = rename.get("name_en", "").strip()
+                if new_zh != old_zh or (new_en and new_en != old_en):
+                    categories[cid]["name"] = new_zh
+                    categories[cid]["name_zh"] = new_zh
+                    categories[cid]["name_en"] = new_en or old_en
+                    rename_previews.append({
+                        "id": cid,
+                        "old_name": old_zh,
+                        "name_zh": new_zh,
+                        "name_en": new_en or old_en,
+                    })
+
+            # Build target hierarchy state for all surviving categories.
+            next_parent = {}
+            next_kind = {}
+            for cid in surviving:
+                orig_parent = categories[cid].get("parent_id")
+                next_parent[cid] = orig_parent if orig_parent in surviving else None
+                next_kind[cid] = categories[cid].get("kind") or "domain"
+            for cid, target_parent in reused_topic_hierarchy.items():
+                if cid in surviving and target_parent in surviving and cid != target_parent:
+                    next_parent[cid] = target_parent
+                    next_kind[cid] = "topic"
+
+            explicit_hierarchy_ids = set()
+            for entry in plan.get("set_hierarchy", []):
+                cid = resolve_id(entry["id"])
+                if cid not in surviving:
+                    raise ValueError(f"层级设置引用了不存在或已移除的分类 ID：{entry['id']}")
+                raw_parent = entry.get("parent_id")
+                target_parent = resolve_id(raw_parent) if raw_parent else None
+                target_kind = entry.get("kind") or ("topic" if target_parent else "domain")
+                if target_kind not in {"domain", "topic", "track"}:
+                    raise ValueError(f"无效的分类层级类型：{target_kind}")
+                if target_parent is not None:
+                    if target_parent == cid:
+                        raise ValueError(f"分类不能将自身设为父分类：{cid}")
+                    if target_parent not in surviving:
+                        raise ValueError(f"父分类不存在或已被移除：{raw_parent}")
+                    target_kind = "topic"
+                next_parent[cid] = target_parent
+                next_kind[cid] = target_kind
+                explicit_hierarchy_ids.add(cid)
+
+            # Validate 2-level invariants across final state.
+            for cid in surviving:
+                pid = next_parent[cid]
+                if pid is not None:
+                    if next_parent.get(pid) is not None:
+                        child_name = categories[cid]["name_zh"] or categories[cid]["name"]
+                        parent_name = categories[pid]["name_zh"] or categories[pid]["name"]
+                        raise ValueError(f"最多支持两级分类：「{child_name}」的父分类「{parent_name}」本身也是子类")
+                    if next_kind.get(pid) == "track":
+                        child_name = categories[cid]["name_zh"] or categories[cid]["name"]
+                        parent_name = categories[pid]["name_zh"] or categories[pid]["name"]
+                        raise ValueError(f"来源专栏「{parent_name}」下不能挂载二级子类「{child_name}」")
+
+            hierarchy_previews = []
+            for cid in surviving:
+                orig_parent = categories[cid].get("parent_id")
+                orig_kind = categories[cid].get("kind") or "domain"
+                if cid in created_ids:
+                    continue
+                if next_parent[cid] != orig_parent or next_kind[cid] != orig_kind:
+                    pid = next_parent[cid]
+                    hierarchy_previews.append({
+                        "id": cid,
+                        "name": categories[cid]["name_zh"] or categories[cid]["name"],
+                        "kind": next_kind[cid],
+                        "parent_id": pid,
+                        "parent_name": (categories[pid]["name_zh"] or categories[pid]["name"]) if pid else None,
+                    })
+
+            requested_order = [resolve_id(cid) for cid in plan.get("order", []) if resolve_id(cid) in surviving]
+            final_order = list(dict.fromkeys([*requested_order, *(cid for cid in categories if cid in surviving)]))
+
+            if apply:
+                for merge in merge_previews:
+                    self._move_category_tasks(connection, merge["from_id"], merge["into_id"])
+                    connection.execute("UPDATE categories SET parent_id = NULL WHERE parent_id = ?", (merge["from_id"],))
+                    connection.execute("DELETE FROM categories WHERE id = ?", (merge["from_id"],))
+                for entry in reassign_items:
+                    self._assign_categories(connection, entry["task_id"], list(dict.fromkeys(entry["category_ids"])))
+                if add_tag_pairs:
+                    connection.executemany(
+                        "INSERT OR IGNORE INTO task_categories (task_id, category_id) VALUES (?, ?)",
+                        add_tag_pairs,
+                    )
+                for item in delete_previews:
+                    connection.execute("UPDATE categories SET parent_id = NULL WHERE parent_id = ?", (item["id"],))
+                    connection.execute("DELETE FROM categories WHERE id = ?", (item["id"],))
+                for rename in rename_previews:
+                    connection.execute(
+                        "UPDATE categories SET name = ?, name_zh = ?, name_en = ? WHERE id = ?",
+                        (rename["name_zh"], rename["name_zh"], rename["name_en"], rename["id"]),
+                    )
+                for cid in surviving:
+                    connection.execute(
+                        "UPDATE categories SET parent_id = ?, kind = ? WHERE id = ?",
+                        (next_parent[cid], next_kind[cid], cid),
+                    )
+                if final_order:
+                    self._set_category_order(connection, final_order)
+
+            return {
+                "applied": apply,
+                "before_count": before_count,
+                "after_count": len(surviving),
+                "created_domains": created_domains,
+                "created_topics": created_topics,
+                "merges": merge_previews,
+                "renames": rename_previews,
+                "hierarchy_changes": hierarchy_previews,
+                "deleted_empty": delete_previews,
+                "reordered": bool(requested_order),
+                "reassigned": len(reassign_items),
+                "tagged_tasks": len(tagged_task_ids),
+            }
+
+    def export_problem_pack(self, task_ids):
+        selected = set(task_ids)
+        snapshot = self.snapshot()
+        cat_by_id = {cat["id"]: cat for cat in snapshot["categories"]}
+        cat_name_by_id = {cat["id"]: (cat["name_zh"] or cat["name"]) for cat in snapshot["categories"]}
+        cat_ids_by_task = {}
+        for row in snapshot["task_categories"]:
+            if row["task_id"] in selected and row["category_id"] in cat_by_id:
+                cat_ids_by_task.setdefault(row["task_id"], []).append(row["category_id"])
+        cats_by_task = {}
+        for tid, cids in cat_ids_by_task.items():
+            covered_parents = {
+                cat_by_id[cid]["parent_id"]
+                for cid in cids
+                if cat_by_id[cid].get("parent_id") in cat_by_id
+            }
+            labels = []
+            for cid in cids:
+                cat = cat_by_id[cid]
+                pid = cat.get("parent_id")
+                if pid and pid in cat_by_id:
+                    labels.append(f"{cat_name_by_id[pid]}/{cat_name_by_id[cid]}")
+                elif cid not in covered_parents:
+                    labels.append(cat_name_by_id[cid])
+            cats_by_task[tid] = labels
+        custom_tasks = [task for task in snapshot["custom_tasks"] if task["id"] in selected]
+        if not custom_tasks:
+            raise ValueError("所选题目中没有可导出为题包的自建题")
+        problems = []
+        key_by_task_id = {}
+        for index, task in enumerate(custom_tasks, start=1):
+            num = task.get("problem_number") or index
+            key = f"custom-p{num}-{task['id'][-6:]}"
+            key_by_task_id[task["id"]] = key
+            raw_zh = task.get("description") or ""
+            raw_en = task.get("description_en") or ""
+            examples = extract_examples(raw_zh, raw_en)
+            clean_zh = remove_content_section(remove_content_section(raw_zh, EXAMPLE_MARKER), IMAGE_MARKER).strip()
+            clean_en = remove_content_section(remove_content_section(raw_en, EXAMPLE_MARKER), IMAGE_MARKER).strip()
+            problems.append({
+                "key": key,
+                "target_id": task["id"],
+                "title": task["title"],
+                "title_en": task.get("title_en") or task["title"],
+                "difficulty": task.get("difficulty") or "Medium",
+                "categories": list(dict.fromkeys(cats_by_task.get(task["id"], []))),
+                "description": clean_zh or task["title"],
+                "description_en": clean_en or clean_zh or task["title"],
+                "examples": examples,
+                "images": [],
+                "initial_code": task.get("initial_code") or "",
+                "solution": task.get("solution") or "",
+                "solution_en": task.get("solution_en") or "",
+                "source_url": task.get("source_url") or "",
+                "test_cases": [
+                    {
+                        "id": tc.get("id") or f"t{tc_idx}",
+                        "name": tc.get("name") or f"Test {tc_idx}",
+                        "code": tc.get("code") or "",
+                        "enabled": bool(tc.get("enabled", True)),
+                    }
+                    for tc_idx, tc in enumerate(task.get("test_cases") or [], start=1)
+                ],
+            })
+        pack = {"format": "torchcode-problems", "version": 1, "problems": problems}
+        matched_plans = [
+            plan for plan in snapshot["study_plans"]
+            if plan["items"] and len(plan["items"]) == len(custom_tasks)
+            and all(item["task_id"] in key_by_task_id for item in plan["items"])
+        ]
+        if len(matched_plans) == 1:
+            plan = matched_plans[0]
+            sections = []
+            for item in plan["items"]:
+                sec_title = item.get("section") or plan["title"]
+                if not sections or sections[-1]["title"] != sec_title:
+                    sections.append({"title": sec_title, "title_en": item.get("section_en") or sec_title, "keys": []})
+                sections[-1]["keys"].append(key_by_task_id[item["task_id"]])
+            pack["study_plan"] = {
+                "key": f"plan-{plan['id'][-8:]}",
+                "title": plan["title"],
+                "title_en": plan.get("title_en") or plan["title"],
+                "description": plan.get("description") or "",
+                "description_en": plan.get("description_en") or "",
+                "category": plan.get("category") or "personal",
+                "sections": sections,
+            }
+        return pack
+
+    def export_backup(self, task_ids=None):
         with self.connection() as connection:
             next_number = int(connection.execute("SELECT value FROM metadata WHERE key = 'next_problem_number'").fetchone()[0])
             images = export_images(connection)
-        return {"version": 1, "exported_at": timestamp(), "next_problem_number": next_number, 'images': images, **self.snapshot()}
+        snapshot = self.snapshot()
+        if task_ids is not None:
+            snapshot, images = self._filter_backup_snapshot(snapshot, task_ids, images)
+        return {"version": 1, "exported_at": timestamp(), "next_problem_number": next_number, 'images': images, **snapshot}
 
     def save_image(self, content):
         with self.connection() as connection:
@@ -492,14 +1594,20 @@ class LibraryStore:
                            (str(max(next_number, problem_number + 1)),))
         return problem_number
 
-    def import_backup(self, backup, builtin_ids):
+    def import_backup(self, backup, builtin_ids, *, overwrite_existing=True, include_progress=True):
         with self.connection() as connection:
             connection.execute("BEGIN IMMEDIATE")
             import_images(connection, backup.get('images', []))
             existing_ids = {row[0] for row in connection.execute("SELECT id FROM custom_tasks")}
-            imported_ids = {task["id"] for task in backup["custom_tasks"]}
-            known_ids = builtin_ids | existing_ids | imported_ids
+            backup_task_ids = {task["id"] for task in backup["custom_tasks"]}
+            skipped_ids = set() if overwrite_existing else (backup_task_ids & existing_ids)
+            written_ids = backup_task_ids - skipped_ids
+            added_ids = written_ids - existing_ids
+            replaced_ids = written_ids & existing_ids
+            known_ids = builtin_ids | existing_ids | written_ids
             for task_id, titles in backup.get("task_titles", {}).items():
+                if task_id in skipped_ids:
+                    continue
                 if task_id not in known_ids:
                     raise ValueError("备份中存在未知题目的记录")
                 connection.execute("INSERT OR REPLACE INTO task_titles VALUES (?, ?, ?)",
@@ -511,17 +1619,32 @@ class LibraryStore:
                 category_map[category["id"]] = category_id
                 created_at = category.get("created_at")
                 name_zh, name_en = (category.get(field) for field in CATEGORY_LABEL_FIELDS)
+                cat_kind = category.get("kind") or "domain"
                 if matching:
                     connection.execute("""UPDATE categories SET created_at = COALESCE(created_at, ?),
-                        name_zh = COALESCE(NULLIF(?, ''), name_zh), name_en = COALESCE(NULLIF(?, ''), name_en) WHERE id = ?""",
-                        (created_at, name_zh, name_en, category_id))
+                        name_zh = COALESCE(NULLIF(?, ''), name_zh), name_en = COALESCE(NULLIF(?, ''), name_en),
+                        kind = COALESCE(NULLIF(?, ''), kind) WHERE id = ?""",
+                        (created_at, name_zh, name_en, cat_kind, category_id))
                     continue
-                connection.execute("""INSERT INTO categories (id, name, position, created_at, name_zh, name_en)
-                    VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET name = excluded.name,
+                connection.execute("""INSERT INTO categories (id, name, position, created_at, name_zh, name_en, kind)
+                    VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET name = excluded.name,
                     position = excluded.position, created_at = COALESCE(categories.created_at, excluded.created_at),
-                    name_zh = excluded.name_zh, name_en = excluded.name_en""",
-                    (category_id, category["name"], category["position"], created_at, name_zh or "", name_en or ""))
+                    name_zh = excluded.name_zh, name_en = excluded.name_en, kind = excluded.kind""",
+                    (category_id, category["name"], category["position"], created_at, name_zh or "", name_en or "", cat_kind))
+            for category in backup["categories"]:
+                raw_parent = category.get("parent_id")
+                if not raw_parent:
+                    continue
+                mapped_id = category_map.get(category["id"])
+                mapped_parent = category_map.get(raw_parent)
+                if mapped_id and mapped_parent and mapped_id != mapped_parent:
+                    connection.execute(
+                        "UPDATE categories SET parent_id = ?, kind = 'topic' WHERE id = ?",
+                        (mapped_parent, mapped_id),
+                    )
             for task in backup["custom_tasks"]:
+                if task["id"] in skipped_ids:
+                    continue
                 task = {**task, 'description': compact_images(connection, task['description'])}
                 solution = task.get("solution")
                 if solution is not None:
@@ -530,29 +1653,60 @@ class LibraryStore:
                     raise ValueError("备份中的自建问题 ID 与内置题目冲突")
                 problem_number = self._import_problem_number(connection, task, len(builtin_ids))
                 connection.execute("""INSERT INTO custom_tasks
-                    (id, title, description, solution, difficulty, initial_code, source_url, created_at, updated_at, test_cases_json, tests_revision, problem_number)
-                    VALUES (:id, :title, :description, COALESCE(:solution, ''), :difficulty, :initial_code, :source_url, :created_at, :updated_at, :test_cases_json, :tests_revision, :problem_number)
+                    (id, title, description, solution, difficulty, initial_code, source_url, created_at, updated_at, test_cases_json,
+                     tests_revision, problem_number, title_en, description_en, solution_en)
+                    VALUES (:id, :title, :description, COALESCE(:solution, ''), :difficulty, :initial_code, :source_url, :created_at,
+                            :updated_at, :test_cases_json, :tests_revision, :problem_number, :title_en, :description_en, :solution_en)
                     ON CONFLICT(id) DO UPDATE SET title = excluded.title, description = excluded.description,
                     solution = COALESCE(:solution, custom_tasks.solution),
                     difficulty = excluded.difficulty, initial_code = excluded.initial_code,
                     source_url = excluded.source_url, updated_at = excluded.updated_at,
+                    title_en = COALESCE(NULLIF(excluded.title_en, ''), custom_tasks.title_en),
+                    description_en = COALESCE(NULLIF(excluded.description_en, ''), custom_tasks.description_en),
+                    solution_en = COALESCE(NULLIF(excluded.solution_en, ''), custom_tasks.solution_en),
                     test_cases_json = excluded.test_cases_json,
                     tests_revision = MAX(custom_tasks.tests_revision, excluded.tests_revision) + 1""",
                     {**task, "solution": solution, "test_cases_json": json.dumps(task.get("test_cases", []), ensure_ascii=False),
-                     "tests_revision": task.get("tests_revision", 0), "problem_number": problem_number})
+                     "tests_revision": task.get("tests_revision", 0), "problem_number": problem_number,
+                     "title_en": task.get("title_en", ""),
+                     "description_en": compact_images(connection, task.get("description_en", "")),
+                     "solution_en": compact_images(connection, task.get("solution_en", ""))})
             assignments = {}
             for assignment in backup["task_categories"]:
                 task_id, category_id = assignment["task_id"], assignment["category_id"]
                 if task_id not in known_ids or category_id not in category_map:
                     raise ValueError("备份中存在无效的题目或分类关联")
                 assignments.setdefault(task_id, []).append(category_map[category_id])
-            for task_id in set(backup["task_ids"]) | imported_ids | set(backup["progress"]) | set(assignments):
+            for task_id in set(backup["task_ids"]) | written_ids | set(backup["progress"]) | set(assignments):
+                if task_id in skipped_ids:
+                    continue
                 if task_id not in known_ids:
                     raise ValueError("备份中存在未知题目的记录")
                 self._assign_categories(connection, task_id, assignments.get(task_id, []))
-            for task_id, progress in backup["progress"].items():
-                self._write_progress(connection, task_id, progress)
+            written_progress = 0
+            if include_progress:
+                for task_id, progress in backup["progress"].items():
+                    if task_id in skipped_ids:
+                        continue
+                    self._write_progress(connection, task_id, progress)
+                    written_progress += 1
+                for review in backup.get("learning_reviews", []):
+                    if review["task_id"] in skipped_ids:
+                        continue
+                    if review["task_id"] not in known_ids:
+                        raise ValueError("备份中存在未知题目的回顾记录")
+                    write_review(connection, review)
+            for plan in backup.get("study_plans", []):
+                self._validate_study_plan_tasks(plan, known_ids)
+                self._write_study_plan(connection, plan["id"], plan)
             next_number = int(connection.execute("SELECT value FROM metadata WHERE key = 'next_problem_number'").fetchone()[0])
             connection.execute("UPDATE metadata SET value = ? WHERE key = 'next_problem_number'",
                                (str(max(next_number, backup.get("next_problem_number") or next_number)),))
-        return {"tasks": len(imported_ids), "categories": len(category_map), "progress": len(backup["progress"])}
+        return {
+            "tasks": len(written_ids),
+            "added": len(added_ids),
+            "replaced": len(replaced_ids),
+            "skipped": len(skipped_ids),
+            "categories": len(category_map),
+            "progress": written_progress,
+        }

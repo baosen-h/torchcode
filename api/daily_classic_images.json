@@ -1,0 +1,257 @@
+{
+  "transformer": {
+    "image_url": "https://ar5iv.labs.arxiv.org/html/1706.03762/assets/Figures/ModalNet-21.png",
+    "image_credit": "Vaswani et al., Attention Is All You Need",
+    "image_source": "https://ar5iv.labs.arxiv.org/html/1706.03762"
+  },
+  "backprop": {
+    "image_url": "https://upload.wikimedia.org/wikipedia/commons/4/42/A_simple_neural_network_with_two_input_units_and_one_output_unit.png",
+    "image_credit": "Wikimedia Commons",
+    "image_source": "https://commons.wikimedia.org/wiki/File:A_simple_neural_network_with_two_input_units_and_one_output_unit.png"
+  },
+  "resnet": {
+    "image_url": "https://upload.wikimedia.org/wikipedia/commons/b/b3/ResNet_block.svg",
+    "image_credit": "Wikimedia Commons",
+    "image_source": "https://commons.wikimedia.org/wiki/File:ResNet_block.svg"
+  },
+  "bert": {
+    "image_url": "https://1.bp.blogspot.com/-RLAbr6kPNUo/W9is5FwUXmI/AAAAAAAADeU/5y9466Zoyoc96vqLjbruLK8i_t8qEdHnQCLcBGAs/s640/image3.png",
+    "image_credit": "Google Research",
+    "image_source": "https://research.google/blog/open-sourcing-bert-state-of-the-art-pre-training-for-natural-language-processing/"
+  },
+  "adam": {
+    "image_url": "https://ar5iv.labs.arxiv.org/html/1412.6980/assets/x1.png",
+    "image_credit": "Kingma & Ba, Adam",
+    "image_source": "https://ar5iv.labs.arxiv.org/html/1412.6980"
+  },
+  "dropout": {
+    "image_url": "https://upload.wikimedia.org/wikipedia/commons/e/ed/Dropout_mechanism.png",
+    "image_credit": "Wikimedia Commons",
+    "image_source": "https://commons.wikimedia.org/wiki/File:Dropout_mechanism.png"
+  },
+  "git": {
+    "image_url": "https://git-scm.com/book/en/v2/images/snapshots.png",
+    "image_credit": "Pro Git",
+    "image_source": "https://git-scm.com/book/en/v2/Getting-Started-What-is-Git%3F"
+  },
+  "sqlite": {
+    "image_url": "https://sqlite.org/images/sqlite370_banner.svg",
+    "image_credit": "SQLite",
+    "image_source": "https://sqlite.org/arch.html"
+  },
+  "mapreduce": {
+    "image_url": "https://assets.ibm.com/is/image/ibm/using-mapreduce-to-determine-high-temperatures-per-city?ts=1793742008440&dpr=off",
+    "image_credit": "IBM Think",
+    "image_source": "https://www.ibm.com/think/topics/mapreduce"
+  },
+  "lstm": {
+    "image_url": "https://upload.wikimedia.org/wikipedia/commons/7/7d/NN_LSTM-Cell_v2.svg",
+    "image_credit": "Wikimedia Commons",
+    "image_source": "https://commons.wikimedia.org/wiki/File:NN_LSTM-Cell_v2.svg"
+  },
+  "clip": {
+    "image_url": "https://raw.githubusercontent.com/openai/CLIP/main/CLIP.png",
+    "image_credit": "OpenAI CLIP repository",
+    "image_source": "https://github.com/openai/CLIP"
+  },
+  "lora": {
+    "image_url": "https://huggingface.co/datasets/huggingface/documentation-images/resolve/main/peft/lora_diagram.png",
+    "image_credit": "Hugging Face PEFT",
+    "image_source": "https://huggingface.co/docs/peft/main/en/conceptual_guides/lora"
+  },
+  "flashattention": {
+    "image_url": "https://arxiv.org/html/2205.14135v2/figs/flashattn_speedup.jpg",
+    "image_credit": "Dao et al., FlashAttention",
+    "image_source": "https://arxiv.org/html/2205.14135v2"
+  },
+  "rag": {
+    "image_url": "https://huggingface.co/datasets/huggingface/cookbook-images/resolve/main/RAG_workflow.png",
+    "image_credit": "Hugging Face Cookbook",
+    "image_source": "https://huggingface.co/learn/cookbook/en/advanced_rag"
+  },
+  "lsp": {
+    "image_url": "https://microsoft.github.io/language-server-protocol/overviews/lsp/img/language-server-sequence.png",
+    "image_credit": "Microsoft LSP",
+    "image_source": "https://microsoft.github.io/language-server-protocol/overviews/lsp/overview/"
+  },
+  "react": {
+    "image_url": "https://react.dev/images/docs/illustrations/i_render-and-commit1.png",
+    "image_credit": "React Docs",
+    "image_source": "https://react.dev/learn/render-and-commit"
+  },
+  "raft": {
+    "image_url": "https://raft.github.io/thumbnails/atc2014.jpg",
+    "image_credit": "Raft authors, USENIX ATC ’14",
+    "image_source": "https://raft.github.io/"
+  },
+  "kubernetes": {
+    "image_url": "https://kubernetes.io/images/docs/components-of-kubernetes.svg",
+    "image_credit": "Kubernetes Docs",
+    "image_source": "https://kubernetes.io/docs/concepts/overview/components/"
+  },
+  "docker": {
+    "image_url": "https://docs.docker.com/learn/og/what-is-a-container.png",
+    "image_credit": "Docker Docs",
+    "image_source": "https://docs.docker.com/get-started/docker-concepts/the-basics/what-is-a-container/"
+  },
+  "typescript": {
+    "image_url": "https://raw.githubusercontent.com/microsoft/TypeScript-Website/v2/packages/typescriptlang-org/static/branding/ts-logo-512.png",
+    "image_credit": "Microsoft TypeScript",
+    "image_source": "https://www.typescriptlang.org/branding/"
+  },
+  "unet": {
+    "image_url": "https://lmb.informatik.uni-freiburg.de/people/ronneber/u-net/u-net-architecture.png",
+    "image_credit": "University of Freiburg, U-Net",
+    "image_source": "https://lmb.informatik.uni-freiburg.de/people/ronneber/u-net/"
+  },
+  "vit": {
+    "image_url": "https://ar5iv.labs.arxiv.org/html/2010.11929/assets/model_scheme.png",
+    "image_credit": "Dosovitskiy et al., An Image Is Worth 16×16 Words",
+    "image_source": "https://ar5iv.labs.arxiv.org/html/2010.11929"
+  },
+  "word2vec": {
+    "image_url": "https://tensorflow.org/text/tutorials/images/word2vec_skipgram.png",
+    "image_credit": "TensorFlow",
+    "image_source": "https://www.tensorflow.org/text/tutorials/word2vec"
+  },
+  "bpe": {
+    "image_url": "https://cdn-thumbnails.huggingface.co/social-thumbnails/learn/llm-course/chapter6/5.png",
+    "image_credit": "Hugging Face LLM Course",
+    "image_source": "https://huggingface.co/learn/llm-course/en/chapter6/5"
+  },
+  "dqn": {
+    "image_url": "https://media.springernature.com/m685/springer-static/image/art%3A10.1038%2Fnature14236/MediaObjects/41586_2015_BFnature14236_Fig1_HTML.jpg",
+    "image_credit": "Mnih et al., Nature",
+    "image_source": "https://www.nature.com/articles/nature14236"
+  },
+  "diffusion": {
+    "image_url": "https://ar5iv.labs.arxiv.org/html/2006.11239/assets/images/interp_with_diagram.jpg",
+    "image_credit": "Ho et al., Denoising Diffusion Probabilistic Models",
+    "image_source": "https://ar5iv.labs.arxiv.org/html/2006.11239"
+  },
+  "lsm": {
+    "image_url": "https://upload.wikimedia.org/wikipedia/commons/f/f2/LSM_Tree.png",
+    "image_credit": "Wikimedia Commons",
+    "image_source": "https://commons.wikimedia.org/wiki/File:LSM_Tree.png"
+  },
+  "http2": {
+    "image_url": "https://hpbn.co/assets/diagrams/47ba5b32e42cf5a06c3741d29ef9b94a.svg",
+    "image_credit": "Ilya Grigorik, High Performance Browser Networking",
+    "image_source": "https://hpbn.co/http2/"
+  },
+  "wasm": {
+    "image_url": "https://upload.wikimedia.org/wikipedia/commons/1/1f/WebAssembly_Logo.svg",
+    "image_credit": "Wikimedia Commons",
+    "image_source": "https://commons.wikimedia.org/wiki/File:WebAssembly_Logo.svg"
+  },
+  "python": {
+    "image_url": "https://www.python.org/static/community_logos/python-logo.png",
+    "image_credit": "Python Software Foundation",
+    "image_source": "https://www.python.org/community/logos/"
+  },
+  "rust": {
+    "image_url": "https://raw.githubusercontent.com/rust-lang/rust-artwork/master/logo/rust-logo.svg",
+    "image_credit": "Rust Project",
+    "image_source": "https://github.com/rust-lang/rust-artwork/tree/master/logo"
+  },
+  "grpc": {
+    "image_url": "https://grpc.io/img/landing-2.svg",
+    "image_credit": "gRPC Docs",
+    "image_source": "https://grpc.io/docs/what-is-grpc/introduction/"
+  },
+  "json": {
+    "image_url": "https://www.json.org/img/object.png",
+    "image_credit": "JSON.org",
+    "image_source": "https://www.json.org/json-en.html"
+  },
+  "jupyter": {
+    "image_url": "https://jupyter.org/assets/share.png",
+    "image_credit": "Project Jupyter",
+    "image_source": "https://jupyter.org/"
+  },
+  "hnsw": {
+    "image_url": "https://cdn.sanity.io/images/vr8gru94/production/42d4a3ffc43e5dc2758ba8e5d2ef29d4c4d78254-1920x1040.png?w=1200",
+    "image_credit": "Pinecone Learn",
+    "image_source": "https://www.pinecone.io/learn/series/faiss/hnsw/"
+  },
+  "distillation": {
+    "image_url": "https://docs.pytorch.org/tutorials/_static/img/knowledge_distillation/distillation_output_loss.png",
+    "image_credit": "PyTorch Tutorials",
+    "image_source": "https://docs.pytorch.org/tutorials/beginner/knowledge_distillation_tutorial.html"
+  },
+  "batchnorm": {
+    "image_url": "https://ar5iv.labs.arxiv.org/html/1502.03167/assets/inception-compare.png",
+    "image_credit": "Ioffe & Szegedy, Batch Normalization",
+    "image_source": "https://ar5iv.labs.arxiv.org/html/1502.03167"
+  },
+  "neural-scaling": {
+    "image_url": "https://images.ctfassets.net/kftzwdyauwt9/61740968-bc64-4d6b-6505acf65f0e/f477935fcd8199015f371454b61c4814/image-18.webp?w=1200",
+    "image_credit": "OpenAI Research",
+    "image_source": "https://openai.com/index/scaling-laws-for-neural-language-models/"
+  },
+  "unicode": {
+    "image_url": "https://upload.wikimedia.org/wikipedia/commons/f/fd/UTF-8_takes_over.png",
+    "image_credit": "Wikimedia Commons",
+    "image_source": "https://commons.wikimedia.org/wiki/File:UTF-8_takes_over.png"
+  },
+  "asyncio": {
+    "image_url": "https://docs.python.org/3.15/_images/social_previews/summary_library_asyncio-task_304fcdb3.png",
+    "image_credit": "Python Documentation",
+    "image_source": "https://docs.python.org/3/library/asyncio-task.html"
+  },
+  "gqa": {
+    "image_url": "https://ar5iv.labs.arxiv.org/html/2305.13245/assets/images/recycling.png",
+    "image_credit": "Grouped-Query Attention (ar5iv)",
+    "image_source": "https://ar5iv.labs.arxiv.org/html/2305.13245"
+  },
+  "speculative-decoding": {
+    "image_url": "https://ar5iv.labs.arxiv.org/html/2211.17192/assets/figure1.png",
+    "image_credit": "Speculative Decoding (ar5iv)",
+    "image_source": "https://ar5iv.labs.arxiv.org/html/2211.17192"
+  },
+  "ppo": {
+    "image_url": "https://ar5iv.labs.arxiv.org/html/1707.06347/assets/x1.png",
+    "image_credit": "Proximal Policy Optimization (ar5iv)",
+    "image_source": "https://ar5iv.labs.arxiv.org/html/1707.06347"
+  },
+  "qlora": {
+    "image_url": "https://ar5iv.labs.arxiv.org/html/2305.14314/assets/figures/mturk_interface.png",
+    "image_credit": "QLoRA (ar5iv)",
+    "image_source": "https://ar5iv.labs.arxiv.org/html/2305.14314"
+  },
+  "awq": {
+    "image_url": "https://ar5iv.labs.arxiv.org/html/2306.00978/assets/teaser.png",
+    "image_credit": "AWQ (ar5iv)",
+    "image_source": "https://ar5iv.labs.arxiv.org/html/2306.00978"
+  },
+  "zero": {
+    "image_url": "https://ar5iv.labs.arxiv.org/html/1910.02054/assets/memory-consumption-v4.PNG",
+    "image_credit": "ZeRO Data Parallelism (ar5iv)",
+    "image_source": "https://ar5iv.labs.arxiv.org/html/1910.02054"
+  },
+  "vae": {
+    "image_url": "https://ar5iv.labs.arxiv.org/html/1312.6114/assets/freyface_10x10.png",
+    "image_credit": "Variational Autoencoder (ar5iv)",
+    "image_source": "https://ar5iv.labs.arxiv.org/html/1312.6114"
+  },
+  "gan": {
+    "image_url": "https://ar5iv.labs.arxiv.org/html/1406.2661/assets/mnist_samples.png",
+    "image_credit": "Generative Adversarial Networks (ar5iv)",
+    "image_source": "https://ar5iv.labs.arxiv.org/html/1406.2661"
+  },
+  "mae": {
+    "image_url": "https://ar5iv.labs.arxiv.org/html/2111.06377/assets/samples.png",
+    "image_credit": "Masked Autoencoders (ar5iv)",
+    "image_source": "https://ar5iv.labs.arxiv.org/html/2111.06377"
+  },
+  "ddim": {
+    "image_url": "https://ar5iv.labs.arxiv.org/html/2010.02502/assets/church-consistency.png",
+    "image_credit": "DDIM (ar5iv)",
+    "image_source": "https://ar5iv.labs.arxiv.org/html/2010.02502"
+  },
+  "colbert": {
+    "image_url": "https://ar5iv.labs.arxiv.org/html/2004.12832/assets/msmarco-tradeoff.png",
+    "image_credit": "ColBERT (ar5iv)",
+    "image_source": "https://ar5iv.labs.arxiv.org/html/2004.12832"
+  }
+}

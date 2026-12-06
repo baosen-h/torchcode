@@ -1,0 +1,1967 @@
+{
+  "format": "torchcode-problems",
+  "version": 1,
+  "study_plan": {
+    "key": "torchcode-from-zero",
+    "category": "course",
+    "title": "从零搭建 TorchCode",
+    "description": "沿着 TorchCode 的实现路径按章节练习，从 Next.js、FastAPI 与 SQLite 到 Caddy 上线、Python 判题、出题 Agent、MCP 和文档阅读。",
+    "sections": [
+      {
+        "title": "一、网站与后端",
+        "keys": [
+          "torchcode-build.route-app",
+          "torchcode-build.account-email-code",
+          "torchcode-build.stable-pack-keys"
+        ],
+        "title_en": "1. Website and Backend"
+      },
+      {
+        "title": "二、服务器上线与回滚",
+        "keys": [
+          "torchcode-build.publish-ports",
+          "torchcode-build.release-health"
+        ],
+        "title_en": "2. Server Deployment and Rollback"
+      },
+      {
+        "title": "三、运行环境与判题",
+        "keys": [
+          "torchcode-build.environment-target",
+          "torchcode-build.runtime-dependencies",
+          "torchcode-build.judge-result"
+        ],
+        "title_en": "3. Runtime Environments and Judging"
+      },
+      {
+        "title": "四、模型、Agent 与 MCP",
+        "keys": [
+          "torchcode-build.model-json-contract",
+          "torchcode-build.model-pack-recovery",
+          "torchcode-build.mcp-tool-permissions"
+        ],
+        "title_en": "4. Models, Agents, and MCP"
+      },
+      {
+        "title": "五、文档阅读与题集",
+        "keys": [
+          "torchcode-build.document-byte-range",
+          "torchcode-build.study-plan-progress"
+        ],
+        "title_en": "5. Documents and Study Plans"
+      },
+      {
+        "title": "六、实现练习",
+        "title_en": "6. Implementation Exercises",
+        "keys": [
+          "torchcode-build.generation-first-text",
+          "torchcode-build.sqlite-relation-kind",
+          "torchcode-build.document-display-title",
+          "torchcode-build.seeded-draw",
+          "torchcode-build.adamw-batch-threshold",
+          "torchcode-build.blob-range-pages",
+          "torchcode-build.quality-speed-budget",
+          "torchcode-build.compare-latency",
+          "torchcode-build.reliable-replay",
+          "torchcode-build.recover-daily-edition",
+          "torchcode-build.append-verified",
+          "torchcode-build.database-evidence-gates",
+          "torchcode-build.column-quotas",
+          "torchcode-build.evidence-not-mastery",
+          "torchcode-build.budget-known-and-unknown",
+          "torchcode-build.retire-saturated-metrics",
+          "torchcode-build.daily-review-budget",
+          "torchcode-build.directed-topic-neighbors",
+          "torchcode-build.extract-fenced-json",
+          "torchcode-build.fresh-discovery-picker",
+          "torchcode-build.learnability-prompt-audit"
+        ]
+      },
+      {
+        "title": "发布可靠性与预算",
+        "title_en": "Reliable publishing and budgets",
+        "keys": [
+          "torchcode-build.daily-budget-policy",
+          "torchcode-build.calls-per-accepted-article",
+          "torchcode-build.classic-coverage-contract",
+          "torchcode-build.resume-unqueued-editions",
+          "torchcode-build.classic-source-runway",
+          "torchcode-build.canvas-viz-and-hint-cleanup",
+          "torchcode-build.canvas-frame-diff-audit",
+          "torchcode-build.selective-backup-and-replace-match"
+        ]
+      }
+    ],
+    "title_en": "Build TorchCode from Scratch",
+    "description_en": "Practice the ideas behind TorchCode, from Next.js, FastAPI, and SQLite to Caddy deployments, Python judging, AI agents, MCP, and document reading."
+  },
+  "problems": [
+    {
+      "key": "torchcode-build.route-app",
+      "title": "给 Next.js 和 FastAPI 划分请求路径",
+      "difficulty": "Easy",
+      "categories": [
+        "Web 开发"
+      ],
+      "description": "## 任务\n\n实现纯函数 `route(path)`，模拟站点入口的路径分流。路径 `/api` 和以 `/api/` 开头的路径交给 `\"api\"`，其他交给 `\"web\"`。忽略查询字符串。带小数点的静态资源也由 Web 服务处理。\n\n用编辑器中的函数接口提交，点击「运行测试」核对结果。",
+      "initial_code": "def route(path):\n    raise NotImplementedError\n",
+      "solution": "## 思路\n\n先分离查询字符串，再按路径段匹配。用 `/api/` 作为前缀可以避免把 `/apiary` 一起转发。\n\n## 参考实现\n\n```python\ndef route(path):\n    pathname = path.partition(\"?\")[0]\n    return \"api\" if pathname == \"/api\" or pathname.startswith(\"/api/\") else \"web\"\n```",
+      "test_cases": [
+        {
+          "id": "basic",
+          "name": "基本行为",
+          "code": "assert route(\"/api/health?verbose=1\") == \"api\"\nassert route(\"/documents\") == \"web\""
+        },
+        {
+          "id": "edges",
+          "name": "边界与异常情况",
+          "code": "assert route(\"/api\") == \"api\"\nassert route(\"/apiary\") == \"web\"\nassert route(\"/_next/static/app.js\") == \"web\""
+        }
+      ],
+      "title_en": "Route requests between Next.js and FastAPI",
+      "description_en": "## Task\n\nImplement `route(path)`. Route `/api` and paths beginning with `/api/` to `\"api\"`, and everything else to `\"web\"`. Ignore the query string. Static files with extensions also go to the web service.\n\nImplement the function in the editor and run the tests to check your solution.",
+      "solution_en": "## Approach\n\nSeparate the query first, then match the complete path segment. The trailing slash prevents paths such as /apiary from matching.\n\n## Reference implementation\n\n```python\ndef route(path):\n    pathname = path.partition(\"?\")[0]\n    return \"api\" if pathname == \"/api\" or pathname.startswith(\"/api/\") else \"web\"\n```",
+      "examples": [
+        {
+          "input": "route('/api/health?verbose=1')",
+          "output": "'api'",
+          "explanation": "带查询参数的 API 路径仍走后端；普通页面路径走前端。",
+          "explanation_en": "API paths still go to the backend with a query string; page routes go to the frontend."
+        },
+        {
+          "input": "route('/documents')",
+          "output": "'web'",
+          "explanation": "带查询参数的 API 路径仍走后端；普通页面路径走前端。",
+          "explanation_en": "API paths still go to the backend with a query string; page routes go to the frontend."
+        }
+      ],
+      "images": []
+    },
+    {
+      "key": "torchcode-build.account-email-code",
+      "title": "实现邮箱验证码的有效期与单次消费",
+      "difficulty": "Medium",
+      "categories": [
+        "账号系统"
+      ],
+      "description": "## 任务\n\n实现 `consume(challenge, email, code, now)`。`challenge` 包含 `email`、`code`、`expires_at` 和 `used`。邮箱匹配时去空格并忽略大小写。未使用且当前时间严格早于到期时间时，匹配正确的验证码才返回 `True` 并设置 `used=True`。其他情况返回 `False`。\n\n用编辑器中的函数接口提交，点击「运行测试」核对结果。",
+      "initial_code": "def consume(challenge, email, code, now):\n    raise NotImplementedError\n",
+      "solution": "## 思路\n\n把验证码视为字符串，保留前导零。此练习用内存字典表达消费记录，实际服务应在数据库事务内校验并消费验证码，并保存摘要。\n\n## 参考实现\n\n```python\ndef consume(challenge, email, code, now):\n    matches_email = challenge[\"email\"].strip().casefold() == email.strip().casefold()\n    if challenge[\"used\"] or now >= challenge[\"expires_at\"] or not matches_email:\n        return False\n    if challenge[\"code\"] != code:\n        return False\n    challenge[\"used\"] = True\n    return True\n```",
+      "test_cases": [
+        {
+          "id": "basic",
+          "name": "基本行为",
+          "code": "record = {\"email\": \"u@example.test\", \"code\": \"012345\", \"expires_at\": 90, \"used\": False}\nassert consume(record, \" U@EXAMPLE.TEST \", \"012345\", 89)\nassert not consume(record, \"u@example.test\", \"012345\", 89)"
+        },
+        {
+          "id": "edges",
+          "name": "边界与异常情况",
+          "code": "record = {\"email\": \"u@example.test\", \"code\": \"012345\", \"expires_at\": 90, \"used\": False}\nassert not consume(record, \"u@example.test\", \"012345\", 90)\nassert not consume(record, \"other@example.test\", \"012345\", 89)\nassert not consume(record, \"u@example.test\", \"12345\", 89)\nassert record[\"used\"] is False"
+        }
+      ],
+      "title_en": "Enforce one-time use and expiration for email codes",
+      "description_en": "## Task\n\nImplement `consume(challenge, email, code, now)`. The challenge contains `email`, `code`, `expires_at`, and `used`. Match email after trimming and case-folding. Accept an unused challenge only when the code matches and the current time is strictly earlier than expiry. Set `used=True` and return `True` on success. Otherwise return `False`.\n\nImplement the function in the editor and run the tests to check your solution.",
+      "solution_en": "## Approach\n\nKeep codes as strings so leading zeros survive. In a real service, validate and consume a stored digest in one transaction.\n\n## Reference implementation\n\n```python\ndef consume(challenge, email, code, now):\n    matches_email = challenge[\"email\"].strip().casefold() == email.strip().casefold()\n    if challenge[\"used\"] or now >= challenge[\"expires_at\"] or not matches_email:\n        return False\n    if challenge[\"code\"] != code:\n        return False\n    challenge[\"used\"] = True\n    return True\n```",
+      "examples": [
+        {
+          "input": "consume({'email': 'u@example.test', 'code': '012345', 'expires_at': 90, 'used': False}, \" U@EXAMPLE.TEST \", \"012345\", 89)",
+          "output": "True",
+          "explanation": "邮箱去空格并忽略大小写后匹配，89 严格早于 90；返回 True 并将传入字典的 used 改为 True。",
+          "explanation_en": "The normalized email matches and 89 is strictly before 90. Return True and set used=True in the supplied dictionary."
+        },
+        {
+          "input": "consume({'email': 'u@example.test', 'code': '012345', 'expires_at': 90, 'used': False}, \"u@example.test\", \"012345\", 90)",
+          "output": "False",
+          "explanation": "每个示例独立使用未消费的记录；当前时间等于到期时间，验证码已过期。",
+          "explanation_en": "Each example uses a fresh unused record. At the exact expiry time the code has expired."
+        }
+      ],
+      "images": []
+    },
+    {
+      "key": "torchcode-build.stable-pack-keys",
+      "title": "用稳定 key 实现题包重复导入",
+      "difficulty": "Easy",
+      "categories": [
+        "SQLite 与数据"
+      ],
+      "description": "## 任务\n\n实现 `preview_keys(existing, incoming)`。接收两个字符串列表，按 `incoming` 的顺序返回 `(ready, skipped)`。已在库中的 key 和同一批次重复出现的 key 均进入 `skipped`。输入列表保持原样。\n\n用编辑器中的函数接口提交，点击「运行测试」核对结果。",
+      "initial_code": "def preview_keys(existing, incoming):\n    raise NotImplementedError\n",
+      "solution": "## 思路\n\n用集合记录已经存在或已进入待导入列表的 key。真实写入还需要数据库约束和事务来处理并发。\n\n## 参考实现\n\n```python\ndef preview_keys(existing, incoming):\n    known = set(existing)\n    ready, skipped = [], []\n    for key in incoming:\n        if key in known:\n            skipped.append(key)\n            continue\n        ready.append(key)\n        known.add(key)\n    return ready, skipped\n```",
+      "test_cases": [
+        {
+          "id": "basic",
+          "name": "基本行为",
+          "code": "assert preview_keys([\"old.a\"], [\"new.b\", \"old.a\", \"new.b\", \"new.c\"]) == ([\"new.b\", \"new.c\"], [\"old.a\", \"new.b\"])"
+        },
+        {
+          "id": "edges",
+          "name": "边界与异常情况",
+          "code": "incoming = [\"x\", \"x\"]\nassert preview_keys([], incoming) == ([\"x\"], [\"x\"])\nassert incoming == [\"x\", \"x\"]\nassert preview_keys([\"x\"], []) == ([], [])"
+        }
+      ],
+      "title_en": "Make problem-pack imports repeatable with stable keys",
+      "description_en": "## Task\n\nImplement `preview_keys(existing, incoming)`. Given two lists of strings, return `(ready, skipped)`, preserving incoming order. Skip keys already in the library and duplicates within the batch. Leave the original lists intact.\n\nImplement the function in the editor and run the tests to check your solution.",
+      "solution_en": "## Approach\n\nUse a set of keys already present or staged. Database constraints and a transaction handle concurrent writers in production.\n\n## Reference implementation\n\n```python\ndef preview_keys(existing, incoming):\n    known = set(existing)\n    ready, skipped = [], []\n    for key in incoming:\n        if key in known:\n            skipped.append(key)\n            continue\n        ready.append(key)\n        known.add(key)\n    return ready, skipped\n```",
+      "examples": [
+        {
+          "input": "preview_keys(['old.a'], ['new.b', 'old.a', 'new.b', 'new.c'])",
+          "output": "(['new.b', 'new.c'], ['old.a', 'new.b'])",
+          "explanation": "已有 key 和当前批次中重复的 key 被跳过，首次出现的新 key 按原顺序加入。",
+          "explanation_en": "Skip existing keys and duplicates within the batch; retain new keys in input order."
+        },
+        {
+          "input": "preview_keys(['x'], [])",
+          "output": "([], [])",
+          "explanation": "已有 key 和当前批次中重复的 key 被跳过，首次出现的新 key 按原顺序加入。",
+          "explanation_en": "Skip existing keys and duplicates within the batch; retain new keys in input order."
+        }
+      ],
+      "images": []
+    },
+    {
+      "key": "torchcode-build.publish-ports",
+      "title": "用 Caddy 路由表连接公开域名和内部服务",
+      "difficulty": "Easy",
+      "categories": [
+        "服务器与部署"
+      ],
+      "description": "## 任务\n\n实现 `upstream(path)`，模拟一份 Caddy 路由表。静态站点使用 `127.0.0.1:3002`，后端 API 使用 `127.0.0.1:8002`。请求 `/api` 或 `/api/…` 命中 API。输入是已经分离查询参数的路径。写完后，在本地设计一条 HTTPS 健康检查并说明预期的状态码。\n\n用编辑器中的函数接口提交，点击「运行测试」核对结果。",
+      "initial_code": "def upstream(path):\n    raise NotImplementedError\n",
+      "solution": "## 思路\n\n上线链路为 DNS、HTTPS 入口和本机上游。可以在自己的测试域名请求 `/api/health`，核对状态码 200 和服务标识，再比较 `/login` 的 HTML 响应。\n\n## 参考实现\n\n```python\ndef upstream(path):\n    if path == \"/api\" or path.startswith(\"/api/\"):\n        return \"127.0.0.1:8002\"\n    return \"127.0.0.1:3002\"\n```",
+      "test_cases": [
+        {
+          "id": "basic",
+          "name": "基本行为",
+          "code": "assert upstream(\"/api/health\") == \"127.0.0.1:8002\"\nassert upstream(\"/api\") == \"127.0.0.1:8002\""
+        },
+        {
+          "id": "edges",
+          "name": "边界与异常情况",
+          "code": "assert upstream(\"/login\") == \"127.0.0.1:3002\"\nassert upstream(\"/api-guide\") == \"127.0.0.1:3002\""
+        }
+      ],
+      "title_en": "Map public requests to local services in a Caddy-style routing table",
+      "description_en": "## Task\n\nImplement `upstream(path)`. Return `\"127.0.0.1:8002\"` for `/api` and paths under it. For all other paths, return `\"127.0.0.1:3002\"`. The input has no query string. Then describe a local HTTPS health check and its expected status.\n\nImplement the function in the editor and run the tests to check your solution.",
+      "solution_en": "## Approach\n\nThe deployment connects DNS, the HTTPS proxy, and the two local upstream services. Check /api/health for HTTP 200 and the backend identifier, and /login for an HTML response.\n\n## Reference implementation\n\n```python\ndef upstream(path):\n    if path == \"/api\" or path.startswith(\"/api/\"):\n        return \"127.0.0.1:8002\"\n    return \"127.0.0.1:3002\"\n```",
+      "examples": [
+        {
+          "input": "upstream('/api/health')",
+          "output": "'127.0.0.1:8002'",
+          "explanation": "只有 /api 本身及 /api/ 下的路径进入后端监听端口。",
+          "explanation_en": "Only /api and paths below /api/ route to the backend listener."
+        },
+        {
+          "input": "upstream('/api')",
+          "output": "'127.0.0.1:8002'",
+          "explanation": "只有 /api 本身及 /api/ 下的路径进入后端监听端口。",
+          "explanation_en": "Only /api and paths below /api/ route to the backend listener."
+        }
+      ],
+      "images": []
+    },
+    {
+      "key": "torchcode-build.release-health",
+      "title": "按健康检查结果选择发布或回滚",
+      "difficulty": "Medium",
+      "categories": [
+        "服务器与部署"
+      ],
+      "description": "## 任务\n\n实现 `release_decision(checks)`。`checks` 是映射，必需项为 `api`、`web`、`proxy`。任一项明确为 `False` 返回 `\"rollback\"`，全部为 `True` 返回 `\"publish\"`，其余情况返回 `\"wait\"`。阶段缺失视为尚未检查。\n\n用编辑器中的函数接口提交，点击「运行测试」核对结果。",
+      "initial_code": "def release_decision(checks):\n    raise NotImplementedError\n",
+      "solution": "## 思路\n\n应用和代理各自存活时，再确认公开入口。使用独立的发布目录和 systemd 服务配置，可以把切换与回滚限定在版本目录上。\n\n## 参考实现\n\n```python\ndef release_decision(checks):\n    results = [checks.get(name) for name in (\"api\", \"web\", \"proxy\")]\n    if False in results:\n        return \"rollback\"\n    if all(result is True for result in results):\n        return \"publish\"\n    return \"wait\"\n```",
+      "test_cases": [
+        {
+          "id": "basic",
+          "name": "基本行为",
+          "code": "assert release_decision({\"api\": True, \"web\": True, \"proxy\": True}) == \"publish\"\nassert release_decision({\"api\": True}) == \"wait\""
+        },
+        {
+          "id": "edges",
+          "name": "边界与异常情况",
+          "code": "assert release_decision({\"api\": False, \"web\": None}) == \"rollback\"\nassert release_decision({\"api\": True, \"web\": True, \"proxy\": None}) == \"wait\""
+        }
+      ],
+      "title_en": "Decide whether to complete or roll back a release",
+      "description_en": "## Task\n\nImplement `release_decision(checks)`. The mapping has possible check results for `api`, `web`, and `proxy`. Any explicit `False` means `\"rollback\"`. All three `True` means `\"publish\"`. Otherwise return `\"wait\"`. A missing result is pending.\n\nImplement the function in the editor and run the tests to check your solution.",
+      "solution_en": "## Approach\n\nCheck both application services and the public proxy. Separate deployment directories and service configuration let you reverse a release by changing the active version.\n\n## Reference implementation\n\n```python\ndef release_decision(checks):\n    results = [checks.get(name) for name in (\"api\", \"web\", \"proxy\")]\n    if False in results:\n        return \"rollback\"\n    if all(result is True for result in results):\n        return \"publish\"\n    return \"wait\"\n```",
+      "examples": [
+        {
+          "input": "release_decision({'api': True, 'web': True, 'proxy': True})",
+          "output": "'publish'",
+          "explanation": "三个健康检查都通过才可发布；缺少检查结果时继续等待。",
+          "explanation_en": "Publish only when all three checks pass; wait for missing results."
+        },
+        {
+          "input": "release_decision({'api': True})",
+          "output": "'wait'",
+          "explanation": "三个健康检查都通过才可发布；缺少检查结果时继续等待。",
+          "explanation_en": "Publish only when all three checks pass; wait for missing results."
+        }
+      ],
+      "images": []
+    },
+    {
+      "key": "torchcode-build.environment-target",
+      "title": "为环境 Agent 选择新建或复用目标",
+      "difficulty": "Easy",
+      "categories": [
+        "Python 环境"
+      ],
+      "description": "## 任务\n\n实现 `environment_action(target, packages)`。当目标为 `\"new\"` 时返回 `\"create\"`，即使包列表为空。现有环境有包可装时返回 `\"install\"`，空包列表返回 `\"reuse\"`。包列表使用已校验的包名。\n\n用编辑器中的函数接口提交，点击「运行测试」核对结果。",
+      "initial_code": "def environment_action(target, packages):\n    raise NotImplementedError\n",
+      "solution": "## 思路\n\n新建虚拟环境和向已有环境安装依赖共享同一份预览。用户确认目标后才执行相应动作，任务执行器可单独记录安装日志。\n\n## 参考实现\n\n```python\ndef environment_action(target, packages):\n    if target == \"new\":\n        return \"create\"\n    return \"install\" if packages else \"reuse\"\n```",
+      "test_cases": [
+        {
+          "id": "basic",
+          "name": "基本行为",
+          "code": "assert environment_action(\"new\", []) == \"create\"\nassert environment_action(\"new\", [\"numpy\"]) == \"create\""
+        },
+        {
+          "id": "edges",
+          "name": "边界与异常情况",
+          "code": "assert environment_action(\"existing-env\", [\"numpy\"]) == \"install\"\nassert environment_action(\"existing-env\", []) == \"reuse\""
+        }
+      ],
+      "title_en": "Choose a target for the environment agent",
+      "description_en": "## Task\n\nImplement `environment_action(target, packages)`. Target `\"new\"` returns `\"create\"`, including for an empty package list. An existing target returns `\"install\"` if packages are present and `\"reuse\"` otherwise. Package names have already been validated.\n\nImplement the function in the editor and run the tests to check your solution.",
+      "solution_en": "## Approach\n\nCreation and installation can share a preview. After the user confirms the target, dispatch the selected action and record the installation log.\n\n## Reference implementation\n\n```python\ndef environment_action(target, packages):\n    if target == \"new\":\n        return \"create\"\n    return \"install\" if packages else \"reuse\"\n```",
+      "examples": [
+        {
+          "input": "environment_action('new', [])",
+          "output": "'create'",
+          "explanation": "目标为 new 时先创建环境，再按需安装依赖。",
+          "explanation_en": "Create an environment for the new target, then install dependencies if needed."
+        },
+        {
+          "input": "environment_action('new', ['numpy'])",
+          "output": "'create'",
+          "explanation": "目标为 new 时先创建环境，再按需安装依赖。",
+          "explanation_en": "Create an environment for the new target, then install dependencies if needed."
+        }
+      ],
+      "images": []
+    },
+    {
+      "key": "torchcode-build.runtime-dependencies",
+      "title": "从练习代码提取导入模块",
+      "difficulty": "Medium",
+      "categories": [
+        "Python 环境"
+      ],
+      "description": "## 任务\n\n用 `ast` 实现 `imported_modules(source)`，返回代码出现的绝对导入顶层模块名称，去重并按字典序排序。支持 `import a.b as c, d`、`from e.f import g` 和函数里的导入。相对导入跳过。无需把模块名转换成安装包名。\n\n用编辑器中的函数接口提交，点击「运行测试」核对结果。",
+      "initial_code": "def imported_modules(source):\n    raise NotImplementedError\n",
+      "solution": "## 思路\n\n从语法树读取导入节点，字符串和注释不会被误识别。实际环境建议还要识别标准库、动态导入以及模块名与发行包名的区别。\n\n## 参考实现\n\n```python\nimport ast\n\ndef imported_modules(source):\n    names = set()\n    for node in ast.walk(ast.parse(source)):\n        if isinstance(node, ast.Import):\n            names.update(alias.name.partition(\".\")[0] for alias in node.names)\n        if isinstance(node, ast.ImportFrom) and node.level == 0 and node.module:\n            names.add(node.module.partition(\".\")[0])\n    return sorted(names)\n```",
+      "test_cases": [
+        {
+          "id": "basic",
+          "name": "基本行为",
+          "code": "assert imported_modules(\"import torch.nn as nn, numpy\\nfrom pathlib import Path\\nfrom .helper import run\") == [\"numpy\", \"pathlib\", \"torch\"]"
+        },
+        {
+          "id": "edges",
+          "name": "边界与异常情况",
+          "code": "assert imported_modules('def f():\\n import json\\n\\nimport json\\nmessage = \"import pandas\"') == [\"json\"]\nassert imported_modules(\"\") == []"
+        }
+      ],
+      "title_en": "Extract imported modules from practice code",
+      "description_en": "## Task\n\nUse `ast` to implement `imported_modules(source)`. Return the unique top-level names from absolute imports in sorted order. Support aliases, multiple imports, imports inside functions, and `from` imports. Skip relative imports. Keep module names as written.\n\nImplement the function in the editor and run the tests to check your solution.",
+      "solution_en": "## Approach\n\nRead the parsed import nodes so strings and comments do not look like imports. A dependency planner also needs to distinguish the standard library, dynamic imports, and package distribution names.\n\n## Reference implementation\n\n```python\nimport ast\n\ndef imported_modules(source):\n    names = set()\n    for node in ast.walk(ast.parse(source)):\n        if isinstance(node, ast.Import):\n            names.update(alias.name.partition(\".\")[0] for alias in node.names)\n        if isinstance(node, ast.ImportFrom) and node.level == 0 and node.module:\n            names.add(node.module.partition(\".\")[0])\n    return sorted(names)\n```",
+      "examples": [
+        {
+          "input": "imported_modules('import torch.nn as nn, numpy\\nfrom pathlib import Path\\nfrom .helper import run')",
+          "output": "['numpy', 'pathlib', 'torch']",
+          "explanation": "只取绝对导入的顶层模块名，去重后排序；相对导入不计入。",
+          "explanation_en": "Collect unique top-level names of absolute imports, sort them, and omit relative imports."
+        },
+        {
+          "input": "imported_modules('def f():\\n import json\\n\\nimport json\\nmessage = \"import pandas\"')",
+          "output": "['json']",
+          "explanation": "只取绝对导入的顶层模块名，去重后排序；相对导入不计入。",
+          "explanation_en": "Collect unique top-level names of absolute imports, sort them, and omit relative imports."
+        }
+      ],
+      "images": []
+    },
+    {
+      "key": "torchcode-build.judge-result",
+      "title": "汇总运行、断言失败与超时",
+      "difficulty": "Easy",
+      "categories": [
+        "判题与测试"
+      ],
+      "description": "## 任务\n\n实现 `summarize(cases)`，输入为 `{\"enabled\": bool, \"status\": \"passed\" | \"failed\" | \"timeout\"}` 的列表。返回 `{\"total\": …, \"passed\": …, \"success\": …}`。仅统计启用用例。有至少一项启用且全部通过时，`success` 为 `True`。\n\n用编辑器中的函数接口提交，点击「运行测试」核对结果。",
+      "initial_code": "def summarize(cases):\n    raise NotImplementedError\n",
+      "solution": "## 思路\n\n完成状态要反映测试是否运行和是否通过。把超时单独留在用例结果里，汇总时视为未通过。\n\n## 参考实现\n\n```python\ndef summarize(cases):\n    active = [case for case in cases if case[\"enabled\"]]\n    passed = sum(case[\"status\"] == \"passed\" for case in active)\n    return {\"total\": len(active), \"passed\": passed, \"success\": bool(active) and passed == len(active)}\n```",
+      "test_cases": [
+        {
+          "id": "basic",
+          "name": "基本行为",
+          "code": "assert summarize([{\"enabled\": True, \"status\": \"passed\"}, {\"enabled\": False, \"status\": \"failed\"}]) == {\"total\": 1, \"passed\": 1, \"success\": True}"
+        },
+        {
+          "id": "edges",
+          "name": "边界与异常情况",
+          "code": "assert summarize([]) == {\"total\": 0, \"passed\": 0, \"success\": False}\nassert summarize([{\"enabled\": True, \"status\": \"timeout\"}]) == {\"total\": 1, \"passed\": 0, \"success\": False}"
+        }
+      ],
+      "title_en": "Summarize passed, failed, and timed-out tests",
+      "description_en": "## Task\n\nImplement `summarize(cases)`. Each case contains `enabled` and a status of `\"passed\"`, `\"failed\"`, or `\"timeout\"`. Return a dictionary with `total`, `passed`, and `success`. Count only enabled tests. Success requires at least one enabled test, all passed.\n\nImplement the function in the editor and run the tests to check your solution.",
+      "solution_en": "## Approach\n\nKeep timeouts visible in case-level output. A timed-out test counts as an enabled test that did not pass.\n\n## Reference implementation\n\n```python\ndef summarize(cases):\n    active = [case for case in cases if case[\"enabled\"]]\n    passed = sum(case[\"status\"] == \"passed\" for case in active)\n    return {\"total\": len(active), \"passed\": passed, \"success\": bool(active) and passed == len(active)}\n```",
+      "examples": [
+        {
+          "input": "summarize([{'enabled': True, 'status': 'passed'}, {'enabled': False, 'status': 'failed'}])",
+          "output": "{'total': 1, 'passed': 1, 'success': True}",
+          "explanation": "只统计启用的用例；所有计入用例都通过时才返回成功。",
+          "explanation_en": "Count enabled cases only; success requires every counted case to pass."
+        },
+        {
+          "input": "summarize([])",
+          "output": "{'total': 0, 'passed': 0, 'success': False}",
+          "explanation": "只统计启用的用例；所有计入用例都通过时才返回成功。",
+          "explanation_en": "Count enabled cases only; success requires every counted case to pass."
+        }
+      ],
+      "images": []
+    },
+    {
+      "key": "torchcode-build.model-json-contract",
+      "title": "为两种模型接口构造 JSON 输出请求",
+      "difficulty": "Medium",
+      "categories": [
+        "AI Agent"
+      ],
+      "description": "## 任务\n\n实现 `json_settings(protocol)`。`\"chat_completions\"` 返回 `{\"response_format\":{\"type\":\"json_object\"}}`。`\"responses\"` 返回 `{\"text\":{\"format\":{\"type\":\"json_object\"}}}`。其他协议抛出 `ValueError`。每次返回独立的字典。\n\n用编辑器中的函数接口提交，点击「运行测试」核对结果。",
+      "initial_code": "def json_settings(protocol):\n    raise NotImplementedError\n",
+      "solution": "## 思路\n\n结构化输出字段取决于接口协议。仍需在后端验证业务字段，并在错误时保留模型原文。\n\n## 参考实现\n\n```python\ndef json_settings(protocol):\n    if protocol == \"chat_completions\":\n        return {\"response_format\": {\"type\": \"json_object\"}}\n    if protocol == \"responses\":\n        return {\"text\": {\"format\": {\"type\": \"json_object\"}}}\n    raise ValueError(\"unknown protocol\")\n```",
+      "test_cases": [
+        {
+          "id": "basic",
+          "name": "基本行为",
+          "code": "assert json_settings(\"chat_completions\") == {\"response_format\": {\"type\": \"json_object\"}}\nassert json_settings(\"responses\") == {\"text\": {\"format\": {\"type\": \"json_object\"}}}"
+        },
+        {
+          "id": "edges",
+          "name": "边界与异常情况",
+          "code": "first = json_settings(\"responses\")\nfirst[\"text\"][\"format\"][\"type\"] = \"changed\"\nassert json_settings(\"responses\")[\"text\"][\"format\"][\"type\"] == \"json_object\"\ntry:\n    json_settings(\"other\")\nexcept ValueError:\n    pass\nelse:\n    raise AssertionError(\"expected ValueError\")"
+        }
+      ],
+      "title_en": "Request JSON output through two model API protocols",
+      "description_en": "## Task\n\nImplement `json_settings(protocol)`. For `\"chat_completions\"` return `{\"response_format\": {\"type\": \"json_object\"}}`. For `\"responses\"` return `{\"text\": {\"format\": {\"type\": \"json_object\"}}}`. Raise `ValueError` for unknown protocols. Return independent dictionaries on every call.\n\nImplement the function in the editor and run the tests to check your solution.",
+      "solution_en": "## Approach\n\nThe structured-output field depends on the protocol. Validate the application fields after generation and retain the raw reply if it fails validation.\n\n## Reference implementation\n\n```python\ndef json_settings(protocol):\n    if protocol == \"chat_completions\":\n        return {\"response_format\": {\"type\": \"json_object\"}}\n    if protocol == \"responses\":\n        return {\"text\": {\"format\": {\"type\": \"json_object\"}}}\n    raise ValueError(\"unknown protocol\")\n```",
+      "examples": [
+        {
+          "input": "json_settings('chat_completions')",
+          "output": "{'response_format': {'type': 'json_object'}}",
+          "explanation": "两种协议分别使用 response_format 和 text.format 表达 JSON 输出要求。",
+          "explanation_en": "The protocols express JSON output through response_format and text.format respectively."
+        },
+        {
+          "input": "json_settings('responses')",
+          "output": "{'text': {'format': {'type': 'json_object'}}}",
+          "explanation": "两种协议分别使用 response_format 和 text.format 表达 JSON 输出要求。",
+          "explanation_en": "The protocols express JSON output through response_format and text.format respectively."
+        }
+      ],
+      "images": []
+    },
+    {
+      "key": "torchcode-build.model-pack-recovery",
+      "title": "从 Markdown 回复中恢复题包 JSON",
+      "difficulty": "Medium",
+      "categories": [
+        "AI Agent"
+      ],
+      "description": "## 任务\n\n实现 `find_pack(reply)`。输入可能是纯 JSON、Markdown 代码块或带说明的回复。返回首个满足 `format == \"torchcode-problems\"`、`version` 为整数 1（布尔值无效）且 `problems` 是非空数组的 JSON 对象。找不到返回 `None`。输入最多 5000 个字符。\n\n用编辑器中的函数接口提交，点击「运行测试」核对结果。",
+      "initial_code": "def find_pack(reply):\n    raise NotImplementedError\n",
+      "solution": "## 思路\n\n用 JSON 解码器识别对象边界，字符串里的花括号就不会导致误截断。练习只验证外层结构，实际导入还应校验每道题。\n\n## 参考实现\n\n```python\nimport json\n\ndef find_pack(reply):\n    decoder = json.JSONDecoder()\n    for offset, char in enumerate(reply):\n        if char != \"{\":\n            continue\n        try:\n            obj, _ = decoder.raw_decode(reply, offset)\n        except json.JSONDecodeError:\n            continue\n        if not isinstance(obj, dict):\n            continue\n        version = obj.get(\"version\")\n        problems = obj.get(\"problems\")\n        if (obj.get(\"format\") == \"torchcode-problems\" and type(version) is int\n                and version == 1 and isinstance(problems, list) and problems):\n            return obj\n    return None\n```",
+      "test_cases": [
+        {
+          "id": "basic",
+          "name": "基本行为",
+          "code": "valid = '{\"format\":\"torchcode-problems\",\"version\":1,\"problems\":[{\"title\":\"a } b\"}]}'\nassert find_pack(\"说明\\n```json\\n\" + valid + \"\\n```\")[\"problems\"][0][\"title\"] == \"a } b\""
+        },
+        {
+          "id": "edges",
+          "name": "边界与异常情况",
+          "code": "assert find_pack(\"I will send it later\") is None\nassert find_pack('{\"format\":\"torchcode-problems\",\"version\":true,\"problems\":[1]}') is None\nassert find_pack('{\"format\":\"torchcode-problems\",\"version\":1,\"problems\":[]}') is None"
+        }
+      ],
+      "title_en": "Recover a problem pack from a Markdown reply",
+      "description_en": "## Task\n\nImplement `find_pack(reply)`. The input can contain plain JSON, a Markdown code block, or prose. Return the first JSON object with format `\"torchcode-problems\"`, integer version `1` excluding booleans, and a nonempty `problems` array. Return `None` if none matches. The input contains at most 5,000 characters.\n\nImplement the function in the editor and run the tests to check your solution.",
+      "solution_en": "## Approach\n\nUse the JSON decoder to find object boundaries. Braces inside strings then remain part of the string. A real import also validates every problem.\n\n## Reference implementation\n\n```python\nimport json\n\ndef find_pack(reply):\n    decoder = json.JSONDecoder()\n    for offset, char in enumerate(reply):\n        if char != \"{\":\n            continue\n        try:\n            obj, _ = decoder.raw_decode(reply, offset)\n        except json.JSONDecodeError:\n            continue\n        if not isinstance(obj, dict):\n            continue\n        version = obj.get(\"version\")\n        problems = obj.get(\"problems\")\n        if (obj.get(\"format\") == \"torchcode-problems\" and type(version) is int\n                and version == 1 and isinstance(problems, list) and problems):\n            return obj\n    return None\n```",
+      "examples": [
+        {
+          "input": "find_pack('说明\\n```json\\n{\"format\": \"torchcode-problems\", \"version\": 1, \"problems\": [{\"title\": \"a } b\"}]}\\n```')",
+          "output": "{'format': 'torchcode-problems', 'version': 1, 'problems': [{'title': 'a } b'}]}",
+          "explanation": "提取完整 JSON 对象，字符串内部的右大括号不是对象结束标记。",
+          "explanation_en": "Extract the complete JSON object; a closing brace inside a string does not terminate the object."
+        },
+        {
+          "input": "find_pack('{\"format\":\"torchcode-problems\",\"version\":true,\"problems\":[1]}')",
+          "output": "None",
+          "explanation": "布尔值 true 不符合整数版本 1 的要求。",
+          "explanation_en": "The boolean true is not the required integer version 1."
+        }
+      ],
+      "images": []
+    },
+    {
+      "key": "torchcode-build.mcp-tool-permissions",
+      "title": "区分 MCP 的预览与确认导入",
+      "difficulty": "Easy",
+      "categories": [
+        "AI Agent"
+      ],
+      "description": "## 任务\n\n实现 `allowed(scope, tool)`。有效权限是 `\"preview\"` 或 `\"import\"`。两者都可调用 `problem_pack_format` 和 `preview_problem_pack`。只有 `\"import\"` 能调用 `import_problem_pack`。未知权限和工具一律返回 `False`。\n\n用编辑器中的函数接口提交，点击「运行测试」核对结果。",
+      "initial_code": "def allowed(scope, tool):\n    raise NotImplementedError\n",
+      "solution": "## 思路\n\n在服务端验明令牌范围，再判断工具是否允许。写入请求仍应使用稳定 key，避免重复创建题目。\n\n## 参考实现\n\n```python\ndef allowed(scope, tool):\n    if scope not in {\"preview\", \"import\"}:\n        return False\n    readable = {\"problem_pack_format\", \"preview_problem_pack\"}\n    return tool in readable or (scope == \"import\" and tool == \"import_problem_pack\")\n```",
+      "test_cases": [
+        {
+          "id": "basic",
+          "name": "基本行为",
+          "code": "assert allowed(\"preview\", \"preview_problem_pack\")\nassert allowed(\"import\", \"problem_pack_format\")\nassert not allowed(\"preview\", \"import_problem_pack\")\nassert allowed(\"import\", \"import_problem_pack\")"
+        },
+        {
+          "id": "edges",
+          "name": "边界与异常情况",
+          "code": "assert not allowed(\"\", \"problem_pack_format\")\nassert not allowed(\"import\", \"delete_problem\")"
+        }
+      ],
+      "title_en": "Distinguish MCP preview from confirmed import",
+      "description_en": "## Task\n\nImplement `allowed(scope, tool)`. Scopes `\"preview\"` and `\"import\"` both allow `problem_pack_format` and `preview_problem_pack`. Only `\"import\"` allows `import_problem_pack`. Reject unknown scopes or tools.\n\nImplement the function in the editor and run the tests to check your solution.",
+      "solution_en": "## Approach\n\nValidate the token scope on the server before authorizing the tool. Use stable keys for write operations so retries do not create duplicates.\n\n## Reference implementation\n\n```python\ndef allowed(scope, tool):\n    if scope not in {\"preview\", \"import\"}:\n        return False\n    readable = {\"problem_pack_format\", \"preview_problem_pack\"}\n    return tool in readable or (scope == \"import\" and tool == \"import_problem_pack\")\n```",
+      "examples": [
+        {
+          "input": "allowed(\"preview\", \"preview_problem_pack\")",
+          "output": "True",
+          "explanation": "预览权限允许只读预览工具。",
+          "explanation_en": "Preview scope permits the read-only preview tool."
+        },
+        {
+          "input": "allowed(\"preview\", \"import_problem_pack\")",
+          "output": "False",
+          "explanation": "写入题库需要 import 权限。",
+          "explanation_en": "Writing to the library requires import scope."
+        }
+      ],
+      "images": []
+    },
+    {
+      "key": "torchcode-build.document-byte-range",
+      "title": "为 PDF 阅读器计算 HTTP 字节范围",
+      "difficulty": "Medium",
+      "categories": [
+        "文档阅读"
+      ],
+      "description": "## 任务\n\n实现 `parse_range(header, size)`，支持 `bytes=10-19`、`bytes=10-` 与 `bytes=-10`。返回包含首尾位置的 `(first, last)`，超出末尾的终点截到 `size - 1`。不合法、不可满足或多段请求返回 `None`。只接受 ASCII 数字。\n\n用编辑器中的函数接口提交，点击「运行测试」核对结果。",
+      "initial_code": "def parse_range(header, size):\n    raise NotImplementedError\n",
+      "solution": "## 思路\n\n首尾位置都是闭区间，所以响应长度为 `last - first + 1`。可满足的范围请求用 206 返回，并携带 `Content-Range`。\n\n## 参考实现\n\n```python\nimport re\n\ndef parse_range(header, size):\n    match = re.fullmatch(r\"bytes=([0-9]*)-([0-9]*)\", header)\n    if not match or size <= 0:\n        return None\n    first, last = match.groups()\n    if not first:\n        length = min(int(last), size) if last else 0\n        return (size - length, size - 1) if length else None\n    start = int(first)\n    end = min(int(last), size - 1) if last else size - 1\n    return (start, end) if start <= end else None\n```",
+      "test_cases": [
+        {
+          "id": "basic",
+          "name": "基本行为",
+          "code": "assert parse_range(\"bytes=10-19\", 100) == (10, 19)\nassert parse_range(\"bytes=90-\", 100) == (90, 99)\nassert parse_range(\"bytes=-10\", 100) == (90, 99)"
+        },
+        {
+          "id": "edges",
+          "name": "边界与异常情况",
+          "code": "assert parse_range(\"bytes=98-150\", 100) == (98, 99)\nassert parse_range(\"bytes=-120\", 100) == (0, 99)\nassert parse_range(\"bytes=100-\", 100) is None\nassert parse_range(\"bytes=0-2,99-100\", 101) is None\nassert parse_range(\"bytes=-0\", 100) is None"
+        }
+      ],
+      "title_en": "Calculate HTTP byte ranges for a PDF reader",
+      "description_en": "## Task\n\nImplement `parse_range(header, size)`. Support `bytes=10-19`, `bytes=10-`, and `bytes=-10`. Return the inclusive `(first, last)` pair and clamp an oversized end to `size - 1`. Return `None` for malformed, unsatisfiable, or multiple ranges. Accept ASCII digits only.\n\nImplement the function in the editor and run the tests to check your solution.",
+      "solution_en": "## Approach\n\nBoth endpoints are inclusive, so the response length is last - first + 1. A valid partial response uses HTTP 206 and includes Content-Range.\n\n## Reference implementation\n\n```python\nimport re\n\ndef parse_range(header, size):\n    match = re.fullmatch(r\"bytes=([0-9]*)-([0-9]*)\", header)\n    if not match or size <= 0:\n        return None\n    first, last = match.groups()\n    if not first:\n        length = min(int(last), size) if last else 0\n        return (size - length, size - 1) if length else None\n    start = int(first)\n    end = min(int(last), size - 1) if last else size - 1\n    return (start, end) if start <= end else None\n```",
+      "examples": [
+        {
+          "input": "parse_range('bytes=10-19', 100)",
+          "output": "(10, 19)",
+          "explanation": "HTTP 字节区间两端都包含；省略起点表示请求末尾的字节。",
+          "explanation_en": "HTTP byte ranges include both endpoints; a missing start requests a suffix."
+        },
+        {
+          "input": "parse_range('bytes=90-', 100)",
+          "output": "(90, 99)",
+          "explanation": "HTTP 字节区间两端都包含；省略起点表示请求末尾的字节。",
+          "explanation_en": "HTTP byte ranges include both endpoints; a missing start requests a suffix."
+        }
+      ],
+      "images": []
+    },
+    {
+      "key": "torchcode-build.study-plan-progress",
+      "title": "让多套题集共享同题的完成进度",
+      "difficulty": "Easy",
+      "categories": [
+        "题集设计"
+      ],
+      "description": "## 任务\n\n实现 `plan_progress(order, statuses)`。`order` 是按顺序排列且互不重复的题目 ID。`statuses` 是题目 ID 到 `\"todo\"`、`\"attempted\"` 或 `\"solved\"` 的映射。返回 `(已完成数量, 下一道未解决的 ID)`。缺失状态视作未开始，全部完成或空题集时下一题为 `None`。\n\n用编辑器中的函数接口提交，点击「运行测试」核对结果。",
+      "initial_code": "def plan_progress(order, statuses):\n    raise NotImplementedError\n",
+      "solution": "## 思路\n\n题集保存题目顺序，进度按题目 ID 读取。同一题出现在多个题集里时，完成一次就能同步显示。\n\n## 参考实现\n\n```python\ndef plan_progress(order, statuses):\n    remaining = [task_id for task_id in order if statuses.get(task_id) != \"solved\"]\n    return len(order) - len(remaining), remaining[0] if remaining else None\n```",
+      "test_cases": [
+        {
+          "id": "basic",
+          "name": "基本行为",
+          "code": "assert plan_progress([\"b\", \"a\", \"c\"], {\"a\": \"solved\", \"b\": \"attempted\"}) == (1, \"b\")\nassert plan_progress([\"a\", \"c\"], {\"a\": \"solved\"}) == (1, \"c\")"
+        },
+        {
+          "id": "edges",
+          "name": "边界与异常情况",
+          "code": "assert plan_progress([\"a\"], {\"a\": \"solved\", \"unrelated\": \"solved\"}) == (1, None)\nassert plan_progress([], {}) == (0, None)"
+        }
+      ],
+      "title_en": "Share progress when study plans contain the same problem",
+      "description_en": "## Task\n\nImplement `plan_progress(order, statuses)`. The plan contains unique problem IDs in order. Statuses may be `\"todo\"`, `\"attempted\"`, or `\"solved\"`. Return the completed count and the first unsolved problem ID. Treat missing entries as not started. Return `None` for the next ID once all problems are solved, including an empty plan.\n\nImplement the function in the editor and run the tests to check your solution.",
+      "solution_en": "## Approach\n\nSave problem order in the plan and read status by problem ID. An exercise solved in one plan then appears solved in other plans too.\n\n## Reference implementation\n\n```python\ndef plan_progress(order, statuses):\n    remaining = [task_id for task_id in order if statuses.get(task_id) != \"solved\"]\n    return len(order) - len(remaining), remaining[0] if remaining else None\n```",
+      "examples": [
+        {
+          "input": "plan_progress(['b', 'a', 'c'], {'a': 'solved', 'b': 'attempted'})",
+          "output": "(1, 'b')",
+          "explanation": "完成数只统计题集成员，下一题是按题集顺序遇到的首个未完成题。",
+          "explanation_en": "Count solved members only and select the first unsolved member in plan order."
+        },
+        {
+          "input": "plan_progress(['a', 'c'], {'a': 'solved'})",
+          "output": "(1, 'c')",
+          "explanation": "完成数只统计题集成员，下一题是按题集顺序遇到的首个未完成题。",
+          "explanation_en": "Count solved members only and select the first unsolved member in plan order."
+        }
+      ],
+      "images": []
+    },
+    {
+      "key": "torchcode-build.generation-first-text",
+      "title": "为模型正文设置独立的超时",
+      "title_en": "Set a deadline for the first model answer",
+      "difficulty": "Easy",
+      "categories": [
+        "TorchCode 架构"
+      ],
+      "description": "实现 `generation_phase(elapsed, first_text_at, last_text_at)`。时间单位为秒，从发起请求算起。未收到正文时，两项时间都是 `None`，经过 300 秒返回 `first_text_timeout`，否则返回 `thinking`。收到正文后，距上一段正文达到 120 秒或距第一段达到 600 秒时返回 `answer_timeout`，否则返回 `receiving`。输入保证时间有序。",
+      "description_en": "Implement `generation_phase(elapsed, first_text_at, last_text_at)`. Times are seconds since the request started. Both text timestamps are `None` while waiting. At 300 seconds return `first_text_timeout`, otherwise return `thinking`. After answer text starts, return `answer_timeout` after 120 seconds without new text or 600 seconds since the first text, otherwise return `receiving`. Timestamps are ordered.",
+      "initial_code": "def generation_phase(elapsed, first_text_at, last_text_at):\n    raise NotImplementedError\n",
+      "solution": "按规则逐项判断。\n\n```python\ndef generation_phase(elapsed, first_text_at, last_text_at):\n    if first_text_at is None:\n        return \"first_text_timeout\" if elapsed >= 300 else \"thinking\"\n    if elapsed - last_text_at >= 120 or elapsed - first_text_at >= 600:\n        return \"answer_timeout\"\n    return \"receiving\"\n```",
+      "solution_en": "Evaluate each condition in the order described.\n\n```python\ndef generation_phase(elapsed, first_text_at, last_text_at):\n    if first_text_at is None:\n        return \"first_text_timeout\" if elapsed >= 300 else \"thinking\"\n    if elapsed - last_text_at >= 120 or elapsed - first_text_at >= 600:\n        return \"answer_timeout\"\n    return \"receiving\"\n```",
+      "test_cases": [
+        {
+          "id": "case_0",
+          "name": "Case 1",
+          "code": "assert generation_phase(300, None, None) == 'first_text_timeout'"
+        },
+        {
+          "id": "case_1",
+          "name": "Case 2",
+          "code": "assert generation_phase(330, 299, 325) == 'receiving'"
+        },
+        {
+          "id": "case_2",
+          "name": "Case 3",
+          "code": "assert generation_phase(420, 300, 300) == 'answer_timeout'"
+        },
+        {
+          "id": "case_3",
+          "name": "Case 4",
+          "code": "assert generation_phase(680, 80, 679) == 'answer_timeout'"
+        },
+        {
+          "id": "case_4",
+          "name": "Case 5",
+          "code": "assert generation_phase(299, None, None) == 'thinking'"
+        }
+      ],
+      "examples": [
+        {
+          "input": "generation_phase(300, None, None)",
+          "output": "'first_text_timeout'",
+          "explanation": "5 分钟内一直没有正文。",
+          "explanation_en": "No answer text arrived within five minutes."
+        },
+        {
+          "input": "generation_phase(330, 299, 325)",
+          "output": "'receiving'",
+          "explanation": "第一段及时到达，此后仍在输出。",
+          "explanation_en": "The first text arrived in time and the answer is still arriving."
+        }
+      ]
+    },
+    {
+      "key": "torchcode-build.sqlite-relation-kind",
+      "title": "区分数据库外键和应用引用",
+      "title_en": "Distinguish foreign keys from application links",
+      "difficulty": "Easy",
+      "categories": [
+        "TorchCode 架构"
+      ],
+      "description": "实现 `relation_kind(foreign_key, serialized)`。真实外键返回 `foreign`。其余关系中，写入 JSON 字段的引用返回 `json`，普通应用层关联返回 `application`。",
+      "description_en": "Implement `relation_kind(foreign_key, serialized)`. Return `foreign` for database-enforced foreign keys. Otherwise return `json` for references inside serialized JSON or `application` for other application associations.",
+      "initial_code": "def relation_kind(foreign_key, serialized):\n    raise NotImplementedError\n",
+      "solution": "按规则逐项判断。\n\n```python\ndef relation_kind(foreign_key, serialized):\n    if foreign_key:\n        return \"foreign\"\n    return \"json\" if serialized else \"application\"\n```",
+      "solution_en": "Evaluate each condition in the order described.\n\n```python\ndef relation_kind(foreign_key, serialized):\n    if foreign_key:\n        return \"foreign\"\n    return \"json\" if serialized else \"application\"\n```",
+      "test_cases": [
+        {
+          "id": "case_0",
+          "name": "Case 1",
+          "code": "assert relation_kind(True, False) == 'foreign'"
+        },
+        {
+          "id": "case_1",
+          "name": "Case 2",
+          "code": "assert relation_kind(False, True) == 'json'"
+        },
+        {
+          "id": "case_2",
+          "name": "Case 3",
+          "code": "assert relation_kind(False, False) == 'application'"
+        }
+      ],
+      "examples": [
+        {
+          "input": "relation_kind(True, False)",
+          "output": "'foreign'",
+          "explanation": "文档主题由 SQLite 外键约束。",
+          "explanation_en": "SQLite enforces the document topic link."
+        },
+        {
+          "input": "relation_kind(False, True)",
+          "output": "'json'",
+          "explanation": "旧版题集条目保存在 JSON。",
+          "explanation_en": "Collection items are stored in JSON."
+        }
+      ]
+    },
+    {
+      "key": "torchcode-build.document-display-title",
+      "title": "选择文档的双语显示标题",
+      "title_en": "Resolve a bilingual document display title",
+      "difficulty": "Easy",
+      "categories": [
+        "TorchCode 架构"
+      ],
+      "description": "实现 `display_title(filename, title_zh, title_en, locale)`。英文使用英文标题，中文使用中文标题。标题为空或仅含空白时使用原文件名。有效标题须去掉首尾空白。",
+      "description_en": "Implement `display_title(filename, title_zh, title_en, locale)`. Use the English title for `en` and the Chinese title for `zh-CN`, stripping surrounding whitespace. Fall back to the original filename when the selected title is blank.",
+      "initial_code": "def display_title(filename, title_zh, title_en, locale):\n    raise NotImplementedError\n",
+      "solution": "按规则逐项判断。\n\n```python\ndef display_title(filename, title_zh, title_en, locale):\n    title = title_en if locale == \"en\" else title_zh\n    return title.strip() or filename\n```",
+      "solution_en": "Evaluate each condition in the order described.\n\n```python\ndef display_title(filename, title_zh, title_en, locale):\n    title = title_en if locale == \"en\" else title_zh\n    return title.strip() or filename\n```",
+      "test_cases": [
+        {
+          "id": "case_0",
+          "name": "Case 1",
+          "code": "assert display_title('notes.pdf', '课程笔记', ' Study notes ', 'en') == 'Study notes'"
+        },
+        {
+          "id": "case_1",
+          "name": "Case 2",
+          "code": "assert display_title('notes.pdf', '课程笔记', '', 'en') == 'notes.pdf'"
+        },
+        {
+          "id": "case_2",
+          "name": "Case 3",
+          "code": "assert display_title('notes.pdf', '课程笔记', 'Notes', 'zh-CN') == '课程笔记'"
+        }
+      ],
+      "examples": [
+        {
+          "input": "display_title('notes.pdf', '课程笔记', ' Study notes ', 'en')",
+          "output": "'Study notes'",
+          "explanation": "英文标题去掉首尾空白。",
+          "explanation_en": "The English title is trimmed."
+        },
+        {
+          "input": "display_title('notes.pdf', '课程笔记', '', 'en')",
+          "output": "'notes.pdf'",
+          "explanation": "英文标题缺失时用原文件名。",
+          "explanation_en": "The English title is absent, so use the filename."
+        }
+      ]
+    },
+    {
+      "key": "torchcode-build.seeded-draw",
+      "title": "用种子抽题并跳过上一题",
+      "title_en": "Draw from a seed and skip the previous problem",
+      "difficulty": "Easy",
+      "categories": [
+        "TorchCode 架构"
+      ],
+      "description": "实现 `draw_problem(ids, seed, previous)`。题目 ID 唯一。候选多于一道时排除上一题，用整数种子对剩余数量取余得到下标。题库为空时返回 `None`。",
+      "description_en": "Implement `draw_problem(ids, seed, previous)`. IDs are unique. When there is more than one candidate, exclude the last draw and use the remainder of the integer seed divided by the remaining count as the index. Return `None` for an empty library.",
+      "initial_code": "def draw_problem(ids, seed, previous):\n    raise NotImplementedError\n",
+      "solution": "按规则逐项判断。\n\n```python\ndef draw_problem(ids, seed, previous):\n    if not ids:\n        return None\n    candidates = [item for item in ids if item != previous] if len(ids) > 1 else ids\n    return candidates[seed % len(candidates)]\n```",
+      "solution_en": "Evaluate each condition in the order described.\n\n```python\ndef draw_problem(ids, seed, previous):\n    if not ids:\n        return None\n    candidates = [item for item in ids if item != previous] if len(ids) > 1 else ids\n    return candidates[seed % len(candidates)]\n```",
+      "test_cases": [
+        {
+          "id": "case_0",
+          "name": "Case 1",
+          "code": "assert draw_problem(['a', 'b', 'c'], 2, 'b') == 'a'"
+        },
+        {
+          "id": "case_1",
+          "name": "Case 2",
+          "code": "assert draw_problem(['a'], 7, 'a') == 'a'"
+        },
+        {
+          "id": "case_2",
+          "name": "Case 3",
+          "code": "assert draw_problem([], 0, 'a') == None"
+        }
+      ],
+      "examples": [
+        {
+          "input": "draw_problem(['a', 'b', 'c'], 2, 'b')",
+          "output": "'a'",
+          "explanation": "排除 b 后，2 对 2 取余得到 0。",
+          "explanation_en": "With b excluded, 2 modulo 2 selects index zero."
+        },
+        {
+          "input": "draw_problem(['a'], 7, 'a')",
+          "output": "'a'",
+          "explanation": "只有一道题时仍可抽到它。",
+          "explanation_en": "A one-problem library can still return that problem."
+        }
+      ]
+    },
+    {
+      "key": "torchcode-build.adamw-batch-threshold",
+      "title": "显存只差 1 字节，能再放一条样本吗？",
+      "title_en": "Can one more byte fit another sample?",
+      "description": "实现 `max_batch(width, per_sample, budget)`，返回预算内可放的最大完整样本数。`width` 和 `per_sample` 为正整数，`budget` 为非负整数。后两项以字节计。\n\n这是教学模型。只统计标准、无偏置的稠密自注意力。Q、K、V、O 各有一个 `width × width` 的投影矩阵，共 $4\\,width^2$ 个参数。每个参数对应四个 fp32 值，即参数、梯度和 AdamW 的两个状态。每个 fp32 值占 4 字节。每条样本另外需要 `per_sample` 字节。静态开销超预算时返回 0。忽略其余模块、缓存和分配器开销。",
+      "description_en": "Implement `max_batch(width, per_sample, budget)` and return the largest number of complete samples that fit. Width and bytes per sample are positive integers. The budget is a nonnegative integer. The last two arguments are in bytes.\n\nThis teaching model covers standard bias-free dense self-attention. Q, K, V, and O each have one `width × width` matrix, for $4\\,width^2$ parameters. Each parameter has four fp32 values: its value, gradient, and two AdamW moments. Each fp32 value uses four bytes. A sample uses another `per_sample` bytes. Return zero if the static allocation exceeds the budget. Ignore other modules, caches, and allocator overhead.",
+      "initial_code": "def max_batch(width, per_sample, budget):\n    raise NotImplementedError\n",
+      "difficulty": "Easy",
+      "categories": [
+        "TorchCode 架构"
+      ],
+      "solution": "宽度为 2 时，每块矩阵有 4 个参数，总共 16 个。每个参数对应四类 fp32 值，每类 4 字节，因此静态开销是 $16\\times16=256$ 字节。预算 319 扣掉 256 后剩 63，只能放一条 32 字节的样本。预算 320 时正好放下两条。向上取整会让第一组超出预算。\n\n```python\ndef max_batch(width, per_sample, budget):\n    static_bytes = 4 * width * width * 16\n    return max(0, (budget - static_bytes) // per_sample)\n```\n\n固定字长下，时间与额外空间均为 $O(1)$。如果 Q 和 K 的形状不同，哪一步要重算？",
+      "solution_en": "At width 2 each matrix has four parameters, so the four matrices have 16 parameters. Four fp32 values use 16 bytes per parameter and 256 bytes overall. A budget of 319 leaves 63 bytes, enough for one 32-byte sample. A budget of 320 fits two. Rounding up exceeds the first budget.\n\n```python\ndef max_batch(width, per_sample, budget):\n    static_bytes = 4 * width * width * 16\n    return max(0, (budget - static_bytes) // per_sample)\n```\n\nTime and extra space are $O(1)$ in a fixed-word model. Which step changes if Q and K have different shapes?",
+      "examples": [
+        {
+          "input": "max_batch(2, 32, 319)",
+          "output": "1",
+          "explanation": "256 字节用于静态开销，余 63 字节，只够放一条。",
+          "explanation_en": "The static allocation leaves 63 bytes, enough for one sample."
+        },
+        {
+          "input": "max_batch(2, 32, 320)",
+          "output": "2",
+          "explanation": "余下 64 字节，恰好放两条。",
+          "explanation_en": "The remaining 64 bytes fit exactly two samples."
+        }
+      ],
+      "test_cases": [
+        {
+          "id": "case_0",
+          "name": "Case 1",
+          "code": "assert max_batch(2, 32, 319) == 1"
+        },
+        {
+          "id": "case_1",
+          "name": "Case 2",
+          "code": "assert max_batch(2, 32, 320) == 2"
+        },
+        {
+          "id": "case_2",
+          "name": "Case 3",
+          "code": "assert max_batch(2, 32, 255) == 0"
+        },
+        {
+          "id": "case_3",
+          "name": "Case 4",
+          "code": "assert max_batch(2, 32, 256) == 0"
+        },
+        {
+          "id": "case_4",
+          "name": "Case 5",
+          "code": "assert max_batch(1, 1, 65) == 1"
+        }
+      ]
+    },
+    {
+      "key": "torchcode-build.blob-range-pages",
+      "title": "多读一个字节，为什么会多碰一页？",
+      "title_en": "Why can one extra byte touch another page?",
+      "description": "实现 `covered_pages(start, count, page_size)`，返回一个字节区间触及的页数。`start`、`count` 是非负整数，`page_size` 是正整数。页 0 覆盖偏移 0 到 `page_size - 1`，其余页依次连续排列。从 `start` 开始只读 `count` 个字节。空区间触及 0 页。模型省略数据库索引及缓存。",
+      "description_en": "Implement `covered_pages(start, count, page_size)` to count the pages touched by a byte range. Start and count are nonnegative integers. Page size is a positive integer. Page 0 covers offsets 0 to `page_size - 1`. Pages are contiguous. Read exactly `count` bytes from `start`. An empty range touches zero pages. The model omits indexes and caching.",
+      "initial_code": "def covered_pages(start, count, page_size):\n    raise NotImplementedError\n",
+      "difficulty": "Easy",
+      "categories": [
+        "TorchCode 架构"
+      ],
+      "solution": "每页 8 字节时，偏移 7 在第 0 页，偏移 8 在第 1 页。非空范围中最后实际读取的偏移是 `start + count - 1`。首尾偏移整除页大小，得到两个端点页号，再计算包含两个端点的页数。用 `start + count` 会在页边界多算一页。\n\n```python\ndef covered_pages(start, count, page_size):\n    if count == 0:\n        return 0\n    first = start // page_size\n    last = (start + count - 1) // page_size\n    return last - first + 1\n```\n\n时间和额外空间均为 $O(1)$。若改成计算读取结束后的位置，页边界处的规则会如何变化？",
+      "solution_en": "With eight-byte pages, offset 7 is on page 0 and offset 8 is on page 1. The last byte read is `start + count - 1`. Divide the first and last offsets by page size and count both endpoint pages. Using `start + count` overcounts on an exact boundary.\n\n```python\ndef covered_pages(start, count, page_size):\n    if count == 0:\n        return 0\n    first = start // page_size\n    last = (start + count - 1) // page_size\n    return last - first + 1\n```\n\nTime and extra space are $O(1)$. How does the boundary rule change when computing the position after the read?",
+      "examples": [
+        {
+          "input": "covered_pages(7, 1, 8)",
+          "output": "1",
+          "explanation": "只读偏移 7，全部在第 0 页。",
+          "explanation_en": "Only offset 7 is read, on page 0."
+        },
+        {
+          "input": "covered_pages(7, 2, 8)",
+          "output": "2",
+          "explanation": "多读偏移 8，跨到第 1 页。",
+          "explanation_en": "Reading offset 8 also touches page 1."
+        }
+      ],
+      "test_cases": [
+        {
+          "id": "case_0",
+          "name": "Case 1",
+          "code": "assert covered_pages(7, 1, 8) == 1"
+        },
+        {
+          "id": "case_1",
+          "name": "Case 2",
+          "code": "assert covered_pages(7, 2, 8) == 2"
+        },
+        {
+          "id": "case_2",
+          "name": "Case 3",
+          "code": "assert covered_pages(0, 8, 8) == 1"
+        },
+        {
+          "id": "case_3",
+          "name": "Case 4",
+          "code": "assert covered_pages(80, 0, 8) == 0"
+        },
+        {
+          "id": "case_4",
+          "name": "Case 5",
+          "code": "assert covered_pages(7, 18, 8) == 4"
+        }
+      ]
+    },
+    {
+      "key": "torchcode-build.quality-speed-budget",
+      "title": "三次加载，慢到哪一次才扣分？",
+      "title_en": "Which of three loads determines the score?",
+      "difficulty": "Easy",
+      "categories": [
+        "Web 开发"
+      ],
+      "description": "实现 quality_points(samples)。samples 是非空的非负整数毫秒列表。使用最近秩法计算第 75 百分位：将数据升序排列，取第 ceil(3n/4) 个值（从 1 开始）。当该值 ≤ 800 ms 得 100 分，≥ 2200 ms 得 0 分，中间每 14 ms 差值得 1 分，定义为 floor((2200 - p75)/14) 并限制在 0 到 100。返回整数。本题用整数分便于手算，网页正式评分保留小数。",
+      "description_en": "Implement quality_points(samples) for a nonempty list of nonnegative integer milliseconds. Use the nearest-rank 75th percentile: sort and take the ceil(3n/4)-th value, counting from 1. Award 100 at or below 800 ms and 0 at or above 2200 ms. Between them, use floor((2200 - p75)/14), clamped to 0–100. Return an integer. This exercise uses whole points for hand calculation. The dashboard uses decimal points.",
+      "initial_code": "def quality_points(samples):\n    raise NotImplementedError\n",
+      "solution": "对样本排序。ceil(3n/4) 可用 (3n+3)//4 表示。索引从 0 开始，最后计算带上下限的分数。\n\n```python\ndef quality_points(samples):\n    ordered = sorted(samples)\n    rank = (3 * len(ordered) + 3) // 4\n    latency = ordered[rank - 1]\n    return min(100, max(0, (2200 - latency) // 14))\n```",
+      "solution_en": "Sort the samples. Compute ceil(3n/4) as (3n+3)//4 and subtract 1 for a zero-based index. Then clamp the integer score.\n\n```python\ndef quality_points(samples):\n    ordered = sorted(samples)\n    rank = (3 * len(ordered) + 3) // 4\n    latency = ordered[rank - 1]\n    return min(100, max(0, (2200 - latency) // 14))\n```",
+      "examples": [
+        {
+          "input": "quality_points([801, 1200, 500])",
+          "output": "71",
+          "explanation": "排序后最近秩为 3，1200 ms 得 floor(1000/14) = 71。",
+          "explanation_en": "The nearest rank is 3 after sorting, so 1200 ms earns floor(1000/14) = 71."
+        },
+        {
+          "input": "quality_points([2300, 700, 700, 700])",
+          "output": "100",
+          "explanation": "四次样本取第 3 个，最慢的一次不影响本次 p75。",
+          "explanation_en": "The third value determines p75. The slowest of four loads does not affect this result."
+        }
+      ],
+      "test_cases": [
+        {
+          "id": "rank",
+          "name": "最近秩",
+          "code": "assert quality_points([801, 1200, 500]) == 71"
+        },
+        {
+          "id": "thresholds",
+          "name": "阈值",
+          "code": "assert quality_points([800]) == 100\nassert quality_points([2200]) == 0"
+        },
+        {
+          "id": "outlier",
+          "name": "离群值",
+          "code": "assert quality_points([2300, 700, 700, 700]) == 100\nassert quality_points([5000]) == 0"
+        }
+      ]
+    },
+    {
+      "key": "torchcode-build.compare-latency",
+      "title": "图表上的 −20% 从哪来？",
+      "title_en": "What does −20% on a latency chart mean?",
+      "difficulty": "Easy",
+      "categories": [
+        "Web 开发"
+      ],
+      "description": "实现函数 latency_change(previous, current)，比较两版同一指标的加载时间。值是整数毫秒或 None。只要任一值缺失、不大于 0，就返回 None。否则返回 round(100 * (current - previous) / previous, 1)。负数表示用时缩短，正数表示变慢。",
+      "description_en": "Implement latency_change(previous, current) for two releases measured in integer milliseconds or None. Return None when either value is missing or at most zero. Otherwise return round(100 * (current - previous) / previous, 1). A negative result means latency decreased. A positive result means it increased.",
+      "initial_code": "def latency_change(previous, current):\n    raise NotImplementedError\n",
+      "solution": "用前版作分母，缺失或非正值时无可比变化率。\n\n```python\ndef latency_change(previous, current):\n    if previous is None or current is None or previous <= 0 or current <= 0:\n        return None\n    return round(100 * (current - previous) / previous, 1)\n```",
+      "solution_en": "Use the previous release as the denominator. A missing or nonpositive observation cannot produce a comparable rate.\n\n```python\ndef latency_change(previous, current):\n    if previous is None or current is None or previous <= 0 or current <= 0:\n        return None\n    return round(100 * (current - previous) / previous, 1)\n```",
+      "examples": [
+        {
+          "input": "latency_change(500, 400)",
+          "output": "-20.0",
+          "explanation": "省 100 ms，相当于前版的五分之一。",
+          "explanation_en": "A 100 ms reduction is one fifth of the old latency."
+        },
+        {
+          "input": "latency_change(None, 400)",
+          "output": "None",
+          "explanation": "没有前版数据，无法计算变化率。",
+          "explanation_en": "No previous measurement means no change can be computed."
+        }
+      ],
+      "test_cases": [
+        {
+          "id": "faster",
+          "name": "改善",
+          "code": "assert latency_change(500, 400) == -20.0"
+        },
+        {
+          "id": "slower",
+          "name": "回退",
+          "code": "assert latency_change(80, 100) == 25.0\nassert latency_change(100, 100) == 0.0"
+        },
+        {
+          "id": "missing",
+          "name": "无效数据",
+          "code": "assert latency_change(None, 80) is None\nassert latency_change(0, 80) is None\nassert latency_change(80, None) is None\nassert latency_change(80, -1) is None"
+        }
+      ]
+    },
+    {
+      "key": "torchcode-build.reliable-replay",
+      "title": "一次成功，还是每次都成功？",
+      "title_en": "Succeeded once or on every replay?",
+      "difficulty": "Easy",
+      "categories": [
+        "Web 开发"
+      ],
+      "description": "实现 reliable_cases(trials)。每个用例有一组重复运行，每次运行以 (passed, interventions) 表示，passed 为布尔值，interventions 为非负整数。只有至少运行过一次、每次成功且每次都未人工干预的用例计数。返回满足条件的用例数。",
+      "description_en": "Implement reliable_cases(trials). Each case contains repeated runs recorded as (passed, interventions), where passed is Boolean and interventions is a nonnegative integer. Count a case only if it ran at least once and every run succeeded without intervention. Return the count.",
+      "initial_code": "def reliable_cases(trials):\n    raise NotImplementedError\n",
+      "solution": "先排除空用例，再用 all 检查每次运行的结果，避免一次成功掩盖另一次失败。\n\n```python\ndef reliable_cases(trials):\n    return sum(bool(case) and all(passed and interventions == 0\n                                for passed, interventions in case)\n               for case in trials)\n```",
+      "solution_en": "Reject empty cases and use all to check every run. One success can otherwise conceal another failure.\n\n```python\ndef reliable_cases(trials):\n    return sum(bool(case) and all(passed and interventions == 0\n                                for passed, interventions in case)\n               for case in trials)\n```",
+      "examples": [
+        {
+          "input": "reliable_cases([[(True, 0), (False, 0)], [(True, 0)]])",
+          "output": "1",
+          "explanation": "第一次成功的用例在第二次运行失败，只有第二个用例计数。",
+          "explanation_en": "The first case fails its second run. Only the second case counts."
+        },
+        {
+          "input": "reliable_cases([[], [(True, 1)]])",
+          "output": "0",
+          "explanation": "空用例和需要人工干预的运行都不计数。",
+          "explanation_en": "An empty case and an assisted run both fail the count."
+        }
+      ],
+      "test_cases": [
+        {
+          "id": "retry",
+          "name": "重复运行",
+          "code": "assert reliable_cases([[(True, 0), (False, 0)], [(True, 0)]]) == 1"
+        },
+        {
+          "id": "empty",
+          "name": "空与介入",
+          "code": "assert reliable_cases([[], [(True, 1)]]) == 0"
+        },
+        {
+          "id": "reliable",
+          "name": "稳定成功",
+          "code": "assert reliable_cases([[(True, 0), (True, 0)], [(True, 0)]]) == 2"
+        }
+      ]
+    },
+    {
+      "key": "torchcode-build.recover-daily-edition",
+      "title": "凌晨没出刊，哪些草稿可以补发？",
+      "title_en": "Which drafts can rescue a missed edition?",
+      "difficulty": "Easy",
+      "categories": [
+        "Web 开发"
+      ],
+      "description": "实现 recover_digest(day, drafts)。每条草稿是 (date, section, source, verified)，分别为 ISO 日期字符串、栏目（news 或 classic）、来源字符串和布尔值。同一天同栏目的来源不重复。筛出 day 当天已通过校验的草稿。如果 news 和 classic 都至少有一篇，按字典序返回这些草稿的 (section, source) 列表，否则返回空列表。",
+      "description_en": "Implement recover_digest(day, drafts). Each row is (date, section, source, verified): an ISO date string, the section news or classic, a source string, and a Boolean. A source occurs at most once per section per date. Keep only verified drafts for day. If both sections have at least one, return all matching (section, source) pairs in lexicographic order. Otherwise return an empty list.",
+      "initial_code": "def recover_digest(day, drafts):\n    raise NotImplementedError\n",
+      "solution": "筛选日期和校验状态，再用集合确认两个栏目都有稿。排序使输出与任务完成顺序无关。\n\n```python\ndef recover_digest(day, drafts):\n    selected = [(section, source) for date, section, source, verified in drafts\n                if date == day and verified]\n    if {section for section, source in selected} == {\"news\", \"classic\"}:\n        return sorted(selected)\n    return []\n```",
+      "solution_en": "Filter by date and verification, then use a set to check section coverage. Sorting makes the result independent of which task finished first.\n\n```python\ndef recover_digest(day, drafts):\n    selected = [(section, source) for date, section, source, verified in drafts\n                if date == day and verified]\n    if {section for section, source in selected} == {\"news\", \"classic\"}:\n        return sorted(selected)\n    return []\n```",
+      "examples": [
+        {
+          "input": "recover_digest('2026-11-27', [('2026-11-27','news','b',True), ('2026-11-27','classic','a',True)])",
+          "output": "[('classic', 'a'), ('news', 'b')]",
+          "explanation": "当天两个栏目都有通过校验的草稿。",
+          "explanation_en": "Both sections have a verified draft for the requested date."
+        },
+        {
+          "input": "recover_digest('2026-11-27', [('2026-11-27','news','b',True), ('2026-11-26','classic','a',True)])",
+          "output": "[]",
+          "explanation": "经典回顾来自前一天，无法纳入当期。",
+          "explanation_en": "The classic belongs to the previous issue."
+        }
+      ],
+      "test_cases": [
+        {
+          "id": "both",
+          "name": "两个栏目",
+          "code": "assert recover_digest('2026-11-27', [('2026-11-27','news','b',True), ('2026-11-27','classic','a',True)]) == [('classic','a'), ('news','b')]"
+        },
+        {
+          "id": "wrong-date",
+          "name": "日期隔离",
+          "code": "assert recover_digest('2026-11-27', [('2026-11-27','news','b',True), ('2026-11-26','classic','a',True)]) == []"
+        },
+        {
+          "id": "verification",
+          "name": "未验收草稿",
+          "code": "assert recover_digest('2026-11-27', [('2026-11-27','news','b',True), ('2026-11-27','classic','a',False)]) == []\nassert recover_digest('2026-11-27', []) == []"
+        }
+      ]
+    },
+    {
+      "key": "torchcode-build.append-verified",
+      "title": "合格一篇先发一篇，如何避免重复？",
+      "title_en": "Publish verified items without duplicates",
+      "description": "实现 append_verified(published, drafts)。published 是按发布时间排列、互不重复的来源字符串列表。drafts 是按验收时间排列的 (source, verified) 列表，verified 为布尔值。先保留 published 的所有来源和顺序，再依次追加 verified 为 True 且尚未出现的来源。返回新列表，不修改输入；不要求 news 和 classic 两个栏目同时就绪。学习目标是用稳定来源 ID 实现增量发布和幂等去重。",
+      "description_en": "Implement append_verified(published, drafts). published contains distinct source strings in publication order. drafts contains (source, verified) pairs in verification order. Preserve every published source and its order, then append each verified source that has not appeared. Return a new list without modifying the inputs. Publication does not require both news and classic sections. Use stable source IDs to make incremental publication idempotent.",
+      "initial_code": "def append_verified(published, drafts):\n    raise NotImplementedError\n",
+      "solution": "复制原列表，并用集合记录已发布来源。每遇到一篇新验收稿，同时更新集合与结果，避免同一批次中的重复。时间 O(n+m)，空间 O(n+m)。\n\n```python\ndef append_verified(published, drafts):\n    result = list(published)\n    seen = set(published)\n    for source, verified in drafts:\n        if verified and source not in seen:\n            result.append(source)\n            seen.add(source)\n    return result\n```",
+      "solution_en": "Copy the published list and track known sources in a set. Update the set with every addition so repeated drafts in one batch are also ignored. Time O(n+m), space O(n+m).\n\n```python\ndef append_verified(published, drafts):\n    result = list(published)\n    seen = set(published)\n    for source, verified in drafts:\n        if verified and source not in seen:\n            result.append(source)\n            seen.add(source)\n    return result\n```",
+      "examples": [
+        {
+          "input": "append_verified(['a'], [('b', False), ('c', True), ('a', True)])",
+          "output": "['a', 'c']",
+          "explanation": "b 尚未通过，a 已发布，仅追加 c。",
+          "explanation_en": "b is unverified, a already exists, and only c is appended."
+        },
+        {
+          "input": "append_verified([], [('b', True), ('b', True)])",
+          "output": "['b']",
+          "explanation": "同一来源重复验收只发布一次。",
+          "explanation_en": "Repeated verification of one source produces one publication."
+        }
+      ],
+      "test_cases": [
+        {
+          "id": "partial",
+          "name": "合格先发",
+          "code": "assert append_verified(['a'], [('b', False), ('c', True), ('a', True)]) == ['a','c']"
+        },
+        {
+          "id": "repeat",
+          "name": "重放去重",
+          "code": "assert append_verified([], [('b', True), ('b', True)]) == ['b']\nassert append_verified(['b'], [('b',True)]) == ['b']"
+        },
+        {
+          "id": "unchanged",
+          "name": "输入与顺序",
+          "code": "items=['z','a']\nassert append_verified(items,[('c',False),('c',True),('b',True)]) == ['z','a','c','b']\nassert items==['z','a']\nassert append_verified([],[]) == []"
+        }
+      ],
+      "difficulty": "Easy",
+      "categories": [
+        "Web 开发"
+      ]
+    },
+    {
+      "key": "torchcode-build.database-evidence-gates",
+      "title": "查询很快，但能给数据库打高分吗？",
+      "title_en": "Can fast queries compensate for failed integrity?",
+      "description": "实现 database_index(checks, baseline, current)。checks 是若干状态字符串，允许 pass、fail、unmeasured；baseline 和 current 是同一环境和协议测得的 P95 毫秒数，类型为正数或 None。若 checks 为空、任一状态不是 pass，或任一耗时缺失或不大于 0，返回 None。否则返回 round(100 * baseline / current, 1)。这是单项相对速度指数：基线为 100，越大越快，没有上限。完整性等门槛不能靠性能抵消，未测不能当作通过。",
+      "description_en": "Implement database_index(checks, baseline, current). checks contains status strings pass, fail, or unmeasured. baseline and current are P95 milliseconds measured under the same protocol and environment, each a positive number or None. Return None if checks is empty, any status differs from pass, or either latency is missing or nonpositive. Otherwise return round(100 * baseline / current, 1). This metric is a relative speed index with baseline 100 and no upper limit. Performance cannot compensate for a failed or unmeasured correctness gate.",
+      "initial_code": "def database_index(checks, baseline, current):\n    raise NotImplementedError\n",
+      "solution": "先检查证据门槛，再检查可比耗时。基准耗时除以本版耗时表示相对速度，乘 100 归一化。时间 O(k)，额外空间 O(1)。\n\n```python\ndef database_index(checks, baseline, current):\n    if not checks or any(check != \"pass\" for check in checks):\n        return None\n    if baseline is None or current is None or baseline <= 0 or current <= 0:\n        return None\n    return round(100 * baseline / current, 1)\n```",
+      "solution_en": "Check the evidence gates first and then validate latencies. Dividing baseline latency by current latency expresses relative speed, normalized to 100. Time O(k), extra space O(1).\n\n```python\ndef database_index(checks, baseline, current):\n    if not checks or any(check != \"pass\" for check in checks):\n        return None\n    if baseline is None or current is None or baseline <= 0 or current <= 0:\n        return None\n    return round(100 * baseline / current, 1)\n```",
+      "examples": [
+        {
+          "input": "database_index(['pass', 'pass'], 20, 10)",
+          "output": "200.0",
+          "explanation": "门槛通过，耗时减半对应速度指数 200。",
+          "explanation_en": "All gates pass. Half the latency gives a speed index of 200."
+        },
+        {
+          "input": "database_index(['pass', 'unmeasured'], 20, 1)",
+          "output": "None",
+          "explanation": "即使查询快，未测项也不能计作通过。",
+          "explanation_en": "A fast query cannot make an unmeasured gate pass."
+        }
+      ],
+      "test_cases": [
+        {
+          "id": "speed",
+          "name": "性能比较",
+          "code": "assert database_index(['pass'],20,10)==200.0\nassert database_index(['pass'],10,20)==50.0"
+        },
+        {
+          "id": "gates",
+          "name": "证据门槛",
+          "code": "assert database_index(['fail'],20,1) is None\nassert database_index(['pass','unmeasured'],20,1) is None\nassert database_index([],20,1) is None"
+        },
+        {
+          "id": "latency",
+          "name": "缺失值",
+          "code": "assert database_index(['pass'],None,1) is None\nassert database_index(['pass'],1,0) is None\nassert database_index(['pass'],1,None) is None\nassert database_index(['pass'],-1,1) is None"
+        }
+      ],
+      "difficulty": "Easy",
+      "categories": [
+        "Web 开发"
+      ]
+    },
+    {
+      "key": "torchcode-build.column-quotas",
+      "title": "总共二十篇，两栏都完成了吗？",
+      "title_en": "Do twenty articles satisfy both columns?",
+      "difficulty": "Easy",
+      "categories": [
+        "Web 开发"
+      ],
+      "description": "实现 issue_ready(news, classics)。两个参数都是非负整数，分别表示已通过校验并发布的本期观察和技术回顾篇数。仅当两栏各自至少有 10 篇时返回 True，否则返回 False。总数达到 20 不能替代各栏最低数量。该函数不负责生成文章。",
+      "description_en": "Implement issue_ready(news, classics). The inputs are nonnegative integers counting verified published developments and classic reviews. Return True only when each column has at least ten articles. Twenty articles in total cannot replace either minimum. This function does not generate articles.",
+      "initial_code": "def issue_ready(news, classics):\n    raise NotImplementedError\n",
+      "solution": "先根据各自证据判断，不能用一个总量掩盖单项不足。\n\n```python\ndef issue_ready(news, classics):\n    return news >= 10 and classics >= 10\n```",
+      "solution_en": "Evaluate each evidence requirement independently. One large total cannot conceal a missing condition.\n\n```python\ndef issue_ready(news, classics):\n    return news >= 10 and classics >= 10\n```",
+      "examples": [
+        {
+          "input": "issue_ready(17, 3)",
+          "output": "False",
+          "explanation": "总数虽然是 20，但技术回顾不足 10。",
+          "explanation_en": "The total is twenty, but the classic column is short."
+        },
+        {
+          "input": "issue_ready(10, 12)",
+          "output": "True",
+          "explanation": "两栏分别满足最低数量。",
+          "explanation_en": "Both columns meet their own minimum."
+        }
+      ],
+      "test_cases": [
+        {
+          "id": "0",
+          "name": "边界 0",
+          "code": "assert issue_ready(17,3) is False"
+        },
+        {
+          "id": "1",
+          "name": "边界 1",
+          "code": "assert issue_ready(10,10) is True\nassert issue_ready(10,12) is True"
+        },
+        {
+          "id": "2",
+          "name": "边界 2",
+          "code": "assert issue_ready(0,20) is False\nassert issue_ready(9,10) is False"
+        }
+      ]
+    },
+    {
+      "key": "torchcode-build.evidence-not-mastery",
+      "title": "一道题有两种证据，能算两道题吗？",
+      "title_en": "Can two evidence types count as two problems?",
+      "difficulty": "Easy",
+      "categories": [
+        "Web 开发"
+      ],
+      "description": "实现 supported_region(records)。每条记录为 (task_id, tests, recall)，分别是题目字符串 ID、测试通过布尔值和独立回想布尔值。每道题只出现一次。至少两道不同题有 tests 或 recall 支持，并且至少一道 recall 为 True 时返回 True，否则返回 False。同一题可同时有两种证据，但仍只是一道题。这个结果只表示有相对优势线索，不表示已经掌握整个领域。",
+      "description_en": "Implement supported_region(records). Each record is (task_id, tests, recall), a string ID and two booleans. Every problem appears once. Return True only if at least two distinct problems have test or recall support and at least one has independent recall. Two evidence types on one problem still count as one problem. This is only a tentative strength indicator, not general mastery.",
+      "initial_code": "def supported_region(records):\n    raise NotImplementedError\n",
+      "solution": "先根据各自证据判断，不能用一个总量掩盖单项不足。\n\n```python\ndef supported_region(records):\n    supported = sum(tests or recall for task_id, tests, recall in records)\n    return supported >= 2 and any(recall for task_id, tests, recall in records)\n```",
+      "solution_en": "Evaluate each evidence requirement independently. One large total cannot conceal a missing condition.\n\n```python\ndef supported_region(records):\n    supported = sum(tests or recall for task_id, tests, recall in records)\n    return supported >= 2 and any(recall for task_id, tests, recall in records)\n```",
+      "examples": [
+        {
+          "input": "supported_region([('a', True, True)])",
+          "output": "False",
+          "explanation": "两种证据都来自 a，只有一道题。",
+          "explanation_en": "Both evidence types come from a single problem."
+        },
+        {
+          "input": "supported_region([('a', True, True), ('b', True, False)])",
+          "output": "True",
+          "explanation": "两道题提供支持，且 a 有独立回想。",
+          "explanation_en": "Two problems provide support, with independent recall on a."
+        }
+      ],
+      "test_cases": [
+        {
+          "id": "0",
+          "name": "边界 0",
+          "code": "assert supported_region([('a',True,True)]) is False"
+        },
+        {
+          "id": "1",
+          "name": "边界 1",
+          "code": "assert supported_region([('a',True,True),('b',True,False)]) is True"
+        },
+        {
+          "id": "2",
+          "name": "边界 2",
+          "code": "assert supported_region([]) is False\nassert supported_region([('a',True,False),('b',True,False)]) is False"
+        }
+      ]
+    },
+    {
+      "key": "torchcode-build.budget-known-and-unknown",
+      "title": "用量未知时，能把请求算作免费吗？",
+      "title_en": "Is a request free when usage is unknown?",
+      "difficulty": "Easy",
+      "categories": [
+        "Web 开发"
+      ],
+      "description": "实现 accounted_tokens(records)。records 是列表，每项为 [reserved, actual]：reserved 是请求前预留的非负整数，actual 是服务商返回的非负整数或 None。已知用量用 actual 替换预留；未知用量保留 reserved。返回所有记录的预算占用之和。0 是已确认零消耗，不能与 None 混淆。本题只计算预算占用，不估算实际账单。",
+      "description_en": "Implement accounted_tokens(records). Each list entry is [reserved, actual], where reserved is a nonnegative integer and actual is a nonnegative provider-reported integer or None. Replace the reservation with known actual usage; retain it when usage is unknown. Return the total budget accounted. Zero is confirmed zero and differs from None. This computes budget accounting, not a bill.",
+      "initial_code": "def accounted_tokens(records):\n    raise NotImplementedError\n",
+      "solution": "未知不等于免费；逐条区分 None 和真实数字，避免把 0 当作缺失。时间 O(n)，额外空间 O(1)。\n\n```python\ndef accounted_tokens(records):\n    return sum(reserved if actual is None else actual for reserved, actual in records)\n```",
+      "solution_en": "Unknown usage is not free. Distinguish None from actual numbers, including zero. Time O(n), extra space O(1).\n\n```python\ndef accounted_tokens(records):\n    return sum(reserved if actual is None else actual for reserved, actual in records)\n```",
+      "examples": [
+        {
+          "input": "accounted_tokens([[100, 40], [80, None]])",
+          "output": "120",
+          "explanation": "第一条替换为 40，第二条保留 80，共 120。",
+          "explanation_en": "Use actual 40 for the first request and retain 80 for the unknown request: 120."
+        },
+        {
+          "input": "accounted_tokens([[100, 0]])",
+          "output": "0",
+          "explanation": "服务商确认了零用量，释放全部 100 预留。",
+          "explanation_en": "Confirmed zero usage releases the entire reservation of 100."
+        }
+      ],
+      "test_cases": [
+        {
+          "id": "known",
+          "name": "Known and unknown",
+          "code": "assert accounted_tokens([[100,40],[80,None]]) == 120"
+        },
+        {
+          "id": "zero",
+          "name": "Confirmed zero",
+          "code": "assert accounted_tokens([[100,0]]) == 0"
+        },
+        {
+          "id": "empty",
+          "name": "No records",
+          "code": "assert accounted_tokens([]) == 0\nassert accounted_tokens([[20,None],[30,None]]) == 50"
+        }
+      ]
+    },
+    {
+      "key": "torchcode-build.retire-saturated-metrics",
+      "title": "满分标准如何退出当前优化？",
+      "title_en": "How should saturated standards leave optimization?",
+      "difficulty": "Easy",
+      "categories": [
+        "Web 开发"
+      ],
+      "description": "实现 active_metrics(records)。每项为 [id, retired]，id 为唯一字符串，retired 为布尔值。按原顺序返回 retired 为 False 的 ID 列表。封存项必须保留在输入记录中，本函数不得修改输入。这个函数只选择当前优化项，不证明未封存项有效，也不删除历史证据。",
+      "description_en": "Implement active_metrics(records). Each entry is [id, retired], with a unique string ID and a boolean. Return IDs whose retired value is False in original order. Keep archived records and never mutate the input. This selects active optimization items; it neither validates them nor deletes evidence.",
+      "initial_code": "def active_metrics(records):\n    raise NotImplementedError\n",
+      "solution": "筛选未封存项并保持顺序，输入和历史记录保持原样。时间 O(n)，输出空间 O(n)。\n\n```python\ndef active_metrics(records):\n    return [identifier for identifier, retired in records if not retired]\n```",
+      "solution_en": "Filter active items without changing order or input. Time O(n), output space O(n).\n\n```python\ndef active_metrics(records):\n    return [identifier for identifier, retired in records if not retired]\n```",
+      "examples": [
+        {
+          "input": "active_metrics([['basic',True],['transfer',False]])",
+          "output": "['transfer']",
+          "explanation": "基础检查已封存，仅保留迁移验证作为当前优化项。",
+          "explanation_en": "The basic check is archived; transfer validation remains active."
+        },
+        {
+          "input": "active_metrics([])",
+          "output": "[]",
+          "explanation": "没有登记项则返回空列表。",
+          "explanation_en": "No registered items produce an empty list."
+        }
+      ],
+      "test_cases": [
+        {
+          "id": "mixed",
+          "name": "Mixed",
+          "code": "assert active_metrics([['basic',True],['transfer',False]]) == ['transfer']"
+        },
+        {
+          "id": "order",
+          "name": "Order",
+          "code": "assert active_metrics([['b',False],['a',False]]) == ['b','a']"
+        },
+        {
+          "id": "empty",
+          "name": "Empty and preserved",
+          "code": "assert active_metrics([]) == []\nr = [['a', True]]\nassert active_metrics(r) == []\nassert r == [['a', True]]"
+        }
+      ]
+    },
+    {
+      "key": "torchcode-build.daily-review-budget",
+      "title": "思考模式下，审稿输出上限应怎样设？",
+      "title_en": "How should review output caps account for thinking tokens?",
+      "difficulty": "Easy",
+      "categories": [
+        "Web 开发"
+      ],
+      "description": "实现 output_cap(stage, truncated)。stage 只会是 editorial、tutorial、exercise、review 之一；truncated 是布尔值。首次额度分别为 8192、8192、8192、8192。只有响应确实被截断时才重试，四阶段一次重试上限均为 12288。返回本次请求的最大输出 token。不能因为模型思考启用就关闭校验或缩短要求。",
+      "description_en": "Implement output_cap(stage, truncated). Stage is one of editorial, tutorial, exercise, or review; truncated is boolean. Initial caps are 8192 for all four stages. Only a confirmed truncated response earns one retry, with a 12288 cap for any stage. Return this request's maximum output tokens. Do not disable checks or shorten requirements because thinking is enabled.",
+      "initial_code": "def output_cap(stage, truncated):\n    raise NotImplementedError\n",
+      "solution": "先根据阶段选择首次上限；截断标记为真时，才返回一次提高后的上限。时间 O(1)，空间 O(1)。\n\n```python\ndef output_cap(stage, truncated):\n    caps = {'editorial': 8192, 'tutorial': 8192, 'exercise': 8192, 'review': 8192}\n    if truncated:\n        return 12288\n    return caps[stage]\n```",
+      "solution_en": "Choose the initial cap by stage. Raise it only when the previous response was confirmed truncated. Time O(1), space O(1).\n\n```python\ndef output_cap(stage, truncated):\n    caps = {'editorial': 8192, 'tutorial': 8192, 'exercise': 8192, 'review': 8192}\n    if truncated:\n        return 12288\n    return caps[stage]\n```",
+      "examples": [
+        {
+          "input": "output_cap('review',False)",
+          "output": "8192",
+          "explanation": "独立审稿首次输出上限为 8192。",
+          "explanation_en": "Independent review starts with an 8192-token cap."
+        },
+        {
+          "input": "output_cap('review',True)",
+          "output": "12288",
+          "explanation": "只有上次确实截断，才把单次重试提高到 12288。",
+          "explanation_en": "Only confirmed truncation raises the one retry to 12288."
+        }
+      ],
+      "test_cases": [
+        {
+          "id": "review",
+          "name": "Review has enough room for thinking",
+          "code": "assert output_cap('review',False) == 8192"
+        },
+        {
+          "id": "retry",
+          "name": "Confirmed truncation earns one larger cap",
+          "code": "assert output_cap('review',True) == 12288"
+        },
+        {
+          "id": "other",
+          "name": "Normal stages keep their initial cap",
+          "code": "assert output_cap('tutorial',False) == 8192\nassert output_cap('editorial',False) == 8192"
+        }
+      ]
+    },
+    {
+      "key": "torchcode-build.daily-budget-policy",
+      "title": "怎样在保证质量时限制生成花费？",
+      "title_en": "How can generation cost be bounded without lowering quality?",
+      "difficulty": "Easy",
+      "categories": [
+        "Web 开发"
+      ],
+      "description": "实现 generation_decision(section_missing, verified, exhausted, truncated, budget_remaining)。各前四项是布尔值，budget_remaining 是非负整数。返回以下一个字符串：'stop'（没有缺稿、已达标，或没有预算）、'replace'（有缺稿但候选已耗尽）、'retry_truncated'（候选可用、确有输出截断且预算足够），其余有缺稿且有预算的情况返回 'generate'。预算是硬上限，不是需要花完的目标。质量校验不得因节约成本而删除。",
+      "description_en": "Implement generation_decision(section_missing, verified, exhausted, truncated, budget_remaining). The first four arguments are booleans and budget_remaining is a nonnegative integer. Return 'stop' when there is no missing work, the section is already complete, or no budget remains; return 'replace' when work is missing but the candidate is exhausted; return 'retry_truncated' only when a candidate is available, its output was actually truncated, and budget remains; otherwise return 'generate'. The budget is a hard cap, not a spending target. Never remove quality checks to save cost.",
+      "initial_code": "def generation_decision(section_missing, verified, exhausted, truncated, budget_remaining):\n    raise NotImplementedError\n",
+      "solution": "先停止無須生成的情形，再替換耗盡來源；只有實際截斷才提升額度重試。预算约束是否能请求，不改变质量校验。时间 O(1)，空间 O(1)。\n\n```python\ndef generation_decision(section_missing, verified, exhausted, truncated, budget_remaining):\n    if not section_missing or verified or budget_remaining <= 0:\n        return 'stop'\n    if exhausted:\n        return 'replace'\n    if truncated:\n        return 'retry_truncated'\n    return 'generate'\n```",
+      "solution_en": "Stop when nothing is missing or no budget remains. Replace exhausted sources; raise the output cap only for proven truncation. The fuse controls whether to request, not which checks run. Time O(1), space O(1).\n\n```python\ndef generation_decision(section_missing, verified, exhausted, truncated, budget_remaining):\n    if not section_missing or verified or budget_remaining <= 0:\n        return 'stop'\n    if exhausted:\n        return 'replace'\n    if truncated:\n        return 'retry_truncated'\n    return 'generate'\n```",
+      "examples": [
+        {
+          "input": "generation_decision(True,False,False,True,100)",
+          "output": "'retry_truncated'",
+          "explanation": "有缺稿、有预算，且模型确实被输出上限截断，因此提高一次上限。",
+          "explanation_en": "Work and budget remain, and output was truncated, so allow one higher-cap retry."
+        },
+        {
+          "input": "generation_decision(True,False,True,False,100)",
+          "output": "'replace'",
+          "explanation": "候选自身已经耗尽，换新来源而不继续重复消耗。",
+          "explanation_en": "The candidate is exhausted; replace it instead of repeating costly calls."
+        }
+      ],
+      "test_cases": [
+        {
+          "id": "truncated",
+          "name": "Only real truncation earns a larger retry",
+          "code": "assert generation_decision(True,False,False,True,100) == 'retry_truncated'"
+        },
+        {
+          "id": "replacement",
+          "name": "Replace exhausted candidates",
+          "code": "assert generation_decision(True,False,True,False,100) == 'replace'"
+        },
+        {
+          "id": "stop",
+          "name": "Stop after success or at the fuse",
+          "code": "assert generation_decision(False,False,False,False,100) == 'stop'\nassert generation_decision(True,False,False,True,0) == 'stop'"
+        }
+      ]
+    },
+    {
+      "key": "torchcode-build.calls-per-accepted-article",
+      "title": "怎样计算合格产出流程所需的调用？",
+      "title_en": "How many calls does the accepted-output workflow need?",
+      "difficulty": "Easy",
+      "categories": [
+        "Web 开发"
+      ],
+      "description": "实现 planned_calls(articles, editorial_batches, repair_calls)。三个参数都是非负整数。每批选稿一次调用；每篇新文章一次合并生成教程与练习，再一次独立审稿；repair_calls 是已经确定需要的额外修复次数。返回总调用数。模型质量门槛保持不变，本题不预测实际通过率，也不按预算额度推算消耗。",
+      "description_en": "Implement planned_calls(articles, editorial_batches, repair_calls). All three inputs are nonnegative integers. Each selection batch uses one call. Each fresh article uses one combined tutorial/exercise generation and one independent review. repair_calls counts known additional repair calls. Return the total call count. Quality gates remain unchanged; this model does not predict success rate or derive actual spending from token caps.",
+      "initial_code": "def planned_calls(articles, editorial_batches, repair_calls):\n    raise NotImplementedError\n",
+      "solution": "每篇需要生成与独立审稿两次。再加选稿批次和已知修复：2 × articles + editorial_batches + repair_calls。时间 O(1)，空间 O(1)。\n\n```python\ndef planned_calls(articles, editorial_batches, repair_calls):\n    return 2 * articles + editorial_batches + repair_calls\n```",
+      "solution_en": "Each article needs generation and independent review. Add selection batches and known repairs: 2 × articles + editorial_batches + repair_calls. Time O(1), space O(1).\n\n```python\ndef planned_calls(articles, editorial_batches, repair_calls):\n    return 2 * articles + editorial_batches + repair_calls\n```",
+      "examples": [
+        {
+          "input": "planned_calls(10,2,0)",
+          "output": "22",
+          "explanation": "2 次选稿，10 次合并生成，10 次独立审稿。",
+          "explanation_en": "Two selections, ten combined generations, ten independent reviews."
+        },
+        {
+          "input": "planned_calls(1,1,1)",
+          "output": "4",
+          "explanation": "1 次选稿、2 次正常生成审稿、1 次修复。",
+          "explanation_en": "One selection, two normal generation/review calls and one repair."
+        }
+      ],
+      "test_cases": [
+        {
+          "id": "normal",
+          "name": "Ten articles",
+          "code": "assert planned_calls(10,2,0) == 22"
+        },
+        {
+          "id": "repair",
+          "name": "One targeted repair",
+          "code": "assert planned_calls(1,1,1) == 4"
+        },
+        {
+          "id": "empty",
+          "name": "No missing work",
+          "code": "assert planned_calls(0,0,0) == 0\nassert planned_calls(0,0,2) == 2"
+        }
+      ]
+    },
+    {
+      "key": "torchcode-build.classic-coverage-contract",
+      "title": "怎样区分新专题与重复讲解？",
+      "title_en": "How can a new focus be distinguished from repeated coverage?",
+      "difficulty": "Easy",
+      "categories": [
+        "Web 开发"
+      ],
+      "description": "实现 novel_focuses(candidates, covered)。两个参数都是由 [topic, focus] 字符串对构成的列表。covered 记录已讲过的技术与切入点；按 candidates 的输入顺序返回此前未出现的组合，同一组合只取第一次。相同技术的不同切入点可以保留。空候选返回空列表。这里的字符串是人工确认的专题标识，本题不声称可以自动判断语义差异。",
+      "description_en": "Implement novel_focuses(candidates, covered). Each argument is a list of [topic, focus] string pairs. covered lists already published combinations. Return unseen combinations from candidates in input order, accepting each combination once. Different focuses of the same technology are allowed. Empty candidates yield an empty list. These are manually confirmed focus identifiers; this exercise does not claim automatic semantic novelty detection.",
+      "initial_code": "def novel_focuses(candidates, covered):\n    raise NotImplementedError\n",
+      "solution": "把已覆盖的组合放入集合，按顺序检查并在接纳后立即记录，避免同批重复。若共有 n 个候选、m 条历史，平均时间 O(n+m)，额外空间 O(n+m)。\n\n```python\ndef novel_focuses(candidates, covered):\n    seen = set(tuple(item) for item in covered)\n    selected = []\n    for topic, focus in candidates:\n        pair = (topic, focus)\n        if pair in seen:\n            continue\n        seen.add(pair)\n        selected.append([topic, focus])\n    return selected\n```",
+      "solution_en": "Store covered pairs in a set, scan in order, and record each accepted pair immediately. This also blocks duplicates in the same batch. For n candidates and m history entries, expected time is O(n+m) and extra space O(n+m).\n\n```python\ndef novel_focuses(candidates, covered):\n    seen = set(tuple(item) for item in covered)\n    selected = []\n    for topic, focus in candidates:\n        pair = (topic, focus)\n        if pair in seen:\n            continue\n        seen.add(pair)\n        selected.append([topic, focus])\n    return selected\n```",
+      "examples": [
+        {
+          "input": "novel_focuses([['resnet','overview'],['resnet','projection']], [['resnet','overview']])",
+          "output": "[['resnet','projection']]",
+          "explanation": "总览已讲过，投影捷径是不同的切入点。",
+          "explanation_en": "The overview is covered; projection shortcuts are a different focus."
+        },
+        {
+          "input": "novel_focuses([['vit','patch'],['vit','patch']], [])",
+          "output": "[['vit','patch']]",
+          "explanation": "同批重复只保留第一项。",
+          "explanation_en": "Keep only the first occurrence within the batch."
+        }
+      ],
+      "test_cases": [
+        {
+          "id": "history",
+          "name": "History blocks the same focus",
+          "code": "assert novel_focuses([['resnet','overview'],['resnet','projection']], [['resnet','overview']]) == [['resnet','projection']]"
+        },
+        {
+          "id": "batch",
+          "name": "Stable batch order",
+          "code": "assert novel_focuses([['vit','patch'],['resnet','projection'],['vit','patch']], []) == [['vit','patch'],['resnet','projection']]"
+        },
+        {
+          "id": "empty",
+          "name": "Empty and fully covered",
+          "code": "assert novel_focuses([], []) == []\nassert novel_focuses([['x','a']], [['x','a']]) == []"
+        }
+      ]
+    },
+    {
+      "key": "torchcode-build.resume-unqueued-editions",
+      "title": "初始化崩溃后怎样发现漏检的待补日期？",
+      "title_en": "How do you recover unqueued dates after an initialization crash?",
+      "difficulty": "Easy",
+      "categories": [
+        "Web 开发"
+      ],
+      "description": "实现 recoverable_dates(queued_dates, attempt_records, completed_dates)。queued_dates 是已进入生成队列的日期字符串列表（格式 YYYY-MM-DD）；attempt_records 是字典列表，每条包含 date 与 status（例如 running、failed、published）；completed_dates 是已完整发布的日期字符串列表。若定时任务在写入队列前崩溃，仅查 queued_dates 会漏检失败日期。请合并 queued_dates 以及 attempt_records 中状态不为 published 的日期，去掉已在 completed_dates 中的日期，去重后按日期升序返回。",
+      "description_en": "Implement recoverable_dates(queued_dates, attempt_records, completed_dates). queued_dates is a list of YYYY-MM-DD strings already in the editorial queue; attempt_records is a list of dicts with date and status (such as running, failed, or published); completed_dates lists already completed dates. If a scheduled job crashes before enqueuing items, scanning only queued_dates misses that edition. Merge queued_dates with non-published dates from attempt_records, exclude completed_dates, deduplicate, and return sorted ascending.",
+      "initial_code": "def recoverable_dates(queued_dates, attempt_records, completed_dates):\n    raise NotImplementedError\n",
+      "solution": "先把已完成日期放入集合，再合并队列中的日期与所有未处于 published 状态的尝试记录日期，最后做差集并按字典序升序排序（ISO 日期 YYYY-MM-DD 的字典序与时间顺序一致）。时间复杂度 O((q + a + c) log(q + a))，空间复杂度 O(q + a + c)。\n\n```python\ndef recoverable_dates(queued_dates, attempt_records, completed_dates):\n    done = set(completed_dates)\n    pending = set(queued_dates)\n    for record in attempt_records:\n        if record.get(\"status\") != \"published\":\n            pending.add(record[\"date\"])\n    return sorted(pending - done)\n```",
+      "solution_en": "Collect completed dates in a set, union queued_dates with all attempt dates whose status is not published, subtract completed dates, and sort ascending (lexicographic order matches chronological order for ISO YYYY-MM-DD dates). Time complexity is O((q + a + c) log(q + a)) and space is O(q + a + c).\n\n```python\ndef recoverable_dates(queued_dates, attempt_records, completed_dates):\n    done = set(completed_dates)\n    pending = set(queued_dates)\n    for record in attempt_records:\n        if record.get(\"status\") != \"published\":\n            pending.add(record[\"date\"])\n    return sorted(pending - done)\n```",
+      "examples": [
+        {
+          "input": "queued_dates=[\"2026-11-30\"], attempt_records=[{\"date\":\"2026-11-29\",\"status\":\"running\"}], completed_dates=[]",
+          "output": "[\"2026-11-29\", \"2026-11-30\"]",
+          "explanation": "2026-11-29 在入队前崩溃停留在 running，但通过 attempt_records 被补回并排在 2026-11-30 之前。",
+          "explanation_en": "2026-11-29 crashed before enqueueing while still marked running, so attempt_records brings it back ahead of 2026-11-30."
+        },
+        {
+          "input": "queued_dates=[\"2026-11-28\", \"2026-11-29\"], attempt_records=[{\"date\":\"2026-11-29\",\"status\":\"failed\"}, {\"date\":\"2026-11-27\",\"status\":\"published\"}], completed_dates=[\"2026-11-28\"]",
+          "output": "[\"2026-11-29\"]",
+          "explanation": "2026-11-28 已在 completed_dates 中被排除，2026-11-27 已 published 不加入，2026-11-29 去重后保留一次。",
+          "explanation_en": "2026-11-28 is excluded via completed_dates, 2026-11-27 is already published, and 2026-11-29 is deduplicated."
+        }
+      ],
+      "test_cases": [
+        {
+          "name": "Recovers unqueued crash and excludes completed editions",
+          "code": "assert recoverable_dates([\"2026-11-30\"], [{\"date\": \"2026-11-29\", \"status\": \"running\"}], []) == [\"2026-11-29\", \"2026-11-30\"]\nassert recoverable_dates([\"2026-11-28\", \"2026-11-29\"], [{\"date\": \"2026-11-29\", \"status\": \"failed\"}, {\"date\": \"2026-11-27\", \"status\": \"published\"}], [\"2026-11-28\"]) == [\"2026-11-29\"]\nassert recoverable_dates([], [{\"date\": \"2026-11-29\", \"status\": \"published\"}], []) == []\nassert recoverable_dates([\"2026-12-01\"], [{\"date\": \"2026-12-01\", \"status\": \"failed\"}], [\"2026-12-01\"]) == []\n",
+          "enabled": true,
+          "id": "case_1"
+        }
+      ]
+    },
+    {
+      "key": "torchcode-build.directed-topic-neighbors",
+      "title": "怎样把有向依赖边拆成前置与进阶列表？",
+      "title_en": "How do you split directed topic edges into prerequisites and next steps?",
+      "difficulty": "Easy",
+      "categories": [
+        "Web 开发"
+      ],
+      "description": "实现 topic_neighbors(edges, topic)。edges 是由 [source, target] 字符串对组成的有向依赖边列表，表示 source 是 target 的前置基础；topic 是当前选中的主题标识字符串。返回字典 {\"prerequisites\": [...], \"next_steps\": [...]}：prerequisites 包含所有指向 topic 的去重升序前置主题，next_steps 包含所有从 topic 出发的去重升序进阶主题。忽略 source == target 的自环边；当 topic 不在任何边中时两项均返回空列表。",
+      "description_en": "Implement topic_neighbors(edges, topic). edges is a list of directed [source, target] string pairs indicating source is a prerequisite for target, and topic is the selected topic ID. Return {\"prerequisites\": [...], \"next_steps\": [...]} where prerequisites are deduplicated, sorted incoming sources (target == topic) and next_steps are deduplicated, sorted outgoing targets (source == topic). Ignore self-loops where source == target, and return empty lists when topic appears in no edges.",
+      "initial_code": "def topic_neighbors(edges, topic):\n    raise NotImplementedError\n",
+      "solution": "遍历全部有向边，跳过自环后分别将 target 等于 topic 的起点加入 prerequisites 集合，将 source 等于 topic 的终点加入 next_steps 集合，最后排序返回。若共有 e 条边、相邻节点数为 k，时间复杂度 O(e + k log k)，额外空间 O(k)。\n\n```python\ndef topic_neighbors(edges, topic):\n    prerequisites = set()\n    next_steps = set()\n    for source, target in edges:\n        if source == target:\n            continue\n        if target == topic:\n            prerequisites.add(source)\n        if source == topic:\n            next_steps.add(target)\n    return {\"prerequisites\": sorted(prerequisites), \"next_steps\": sorted(next_steps)}\n```",
+      "solution_en": "Scan each directed edge once, skip self-loops, collect incoming sources into a prerequisites set and outgoing targets into a next_steps set, then return sorted lists. With e edges and k incident neighbors, time complexity is O(e + k log k) and extra space is O(k).\n\n```python\ndef topic_neighbors(edges, topic):\n    prerequisites = set()\n    next_steps = set()\n    for source, target in edges:\n        if source == target:\n            continue\n        if target == topic:\n            prerequisites.add(source)\n        if source == topic:\n            next_steps.add(target)\n    return {\"prerequisites\": sorted(prerequisites), \"next_steps\": sorted(next_steps)}\n```",
+      "examples": [
+        {
+          "input": "edges=[[\"tensors\",\"models\"],[\"models\",\"inference\"],[\"inference\",\"agents\"]], topic=\"models\"",
+          "output": "{\"prerequisites\": [\"tensors\"], \"next_steps\": [\"inference\"]}",
+          "explanation": "指向 models 的前置是 tensors，从 models 延伸出的下一步是 inference。",
+          "explanation_en": "tensors points into models as a prerequisite, and models leads forward to inference."
+        },
+        {
+          "input": "edges=[[\"dp\",\"tree-dp\"],[\"graph\",\"tree-dp\"],[\"tree-dp\",\"tree-dp\"],[\"dp\",\"tree-dp\"]], topic=\"tree-dp\"",
+          "output": "{\"prerequisites\": [\"dp\", \"graph\"], \"next_steps\": []}",
+          "explanation": "重复边与自环被忽略，两个前置按字母升序排列，无后续节点时 next_steps 为空。",
+          "explanation_en": "Duplicate edges and self-loops are ignored, prerequisites are sorted alphabetically, and next_steps is empty."
+        }
+      ],
+      "test_cases": [
+        {
+          "name": "Splits directed edges into sorted prerequisites and next steps",
+          "code": "assert topic_neighbors([[\"tensors\", \"models\"], [\"models\", \"inference\"], [\"inference\", \"agents\"]], \"models\") == {\"prerequisites\": [\"tensors\"], \"next_steps\": [\"inference\"]}\nassert topic_neighbors([[\"dp\", \"tree-dp\"], [\"graph\", \"tree-dp\"], [\"tree-dp\", \"tree-dp\"], [\"dp\", \"tree-dp\"]], \"tree-dp\") == {\"prerequisites\": [\"dp\", \"graph\"], \"next_steps\": []}\nassert topic_neighbors([], \"systems\") == {\"prerequisites\": [], \"next_steps\": []}\nassert topic_neighbors([[\"a\", \"b\"], [\"b\", \"a\"]], \"a\") == {\"prerequisites\": [\"b\"], \"next_steps\": [\"b\"]}\n",
+          "enabled": true,
+          "id": "case_1"
+        }
+      ]
+    },
+    {
+      "key": "torchcode-build.extract-fenced-json",
+      "title": "怎样从夹杂说明文字的模型回复中提取 JSON？",
+      "title_en": "How do you extract JSON from a prose-wrapped model reply?",
+      "difficulty": "Easy",
+      "categories": [
+        "Web 开发"
+      ],
+      "description": "实现 extract_json_text(raw)。模型有时会在 JSON 前后附加说明文字或 Markdown 代码块围栏（如 ```json ... ```）。若字符串中包含围栏代码块（``` 或 ```json），返回第一个围栏块内去除首尾空白的正文；否则若包含成对的 { 与 }，返回从第一个 { 到最后一个 } 的子串；其余情况返回去除首尾空白的原文本。",
+      "description_en": "Implement extract_json_text(raw). Model outputs may include explanatory prose or Markdown code fences (such as ```json ... ```) around a JSON object. If the input contains a fenced block (``` or ```json), return the trimmed inner text of the first fenced block; otherwise if it contains { followed later by }, return the slice from the first { through the last }; otherwise return raw.strip().",
+      "initial_code": "def extract_json_text(raw):\n    raise NotImplementedError\n",
+      "solution": "先用非贪婪正则匹配第一个 Markdown 围栏代码块并提取内部正文；若无围栏，再定位首个左花括号与最后一个右花括号截取最外层 JSON 对象。时间与空间复杂度均为 O(n)。\n\n```python\nimport re\n\ndef extract_json_text(raw):\n    text = raw.strip()\n    fence = chr(96) * 3\n    match = re.search(fence + r\"(?:json)?\\s*\\n(.*?)\\n\" + fence, text, re.S | re.I)\n    if match:\n        return match.group(1).strip()\n    start = text.find(\"{\")\n    end = text.rfind(\"}\")\n    if start != -1 and end > start:\n        return text[start:end + 1].strip()\n    return text\n```",
+      "solution_en": "First search for the first Markdown code fence with a non-greedy regex and return its trimmed body. Otherwise slice from the first opening brace to the last closing brace. Both time and space complexity are O(n).\n\n```python\nimport re\n\ndef extract_json_text(raw):\n    text = raw.strip()\n    fence = chr(96) * 3\n    match = re.search(fence + r\"(?:json)?\\s*\\n(.*?)\\n\" + fence, text, re.S | re.I)\n    if match:\n        return match.group(1).strip()\n    start = text.find(\"{\")\n    end = text.rfind(\"}\")\n    if start != -1 and end > start:\n        return text[start:end + 1].strip()\n    return text\n```",
+      "examples": [
+        {
+          "input": "raw = \"Result:\\n```json\\n{\\\"a\\\": 1}\\n```\\nDone\"",
+          "output": "\"{\\\"a\\\": 1}\"",
+          "explanation": "优先提取第一个 Markdown 代码块中的 JSON 内容并去掉外围说明文字。",
+          "explanation_en": "Extracts the JSON inside the first Markdown fence and strips surrounding prose."
+        },
+        {
+          "input": "raw = \"Here you go: {\\\"items\\\": [1, 2]} thanks\"",
+          "output": "\"{\\\"items\\\": [1, 2]}\"",
+          "explanation": "无围栏时从第一个 { 截取到最后一个 }。",
+          "explanation_en": "Without fences, slices from the first { through the last }."
+        }
+      ],
+      "test_cases": [
+        {
+          "id": "case_1",
+          "name": "Extracts fenced, prose-wrapped, and plain text cleanly",
+          "code": "assert extract_json_text(\"Note:\\n```json\\n{\\\"a\\\": 1}\\n```\\nEnd\") == \"{\\\"a\\\": 1}\"\nassert extract_json_text(\"Here: {\\\"k\\\": [1, 2]} ok\") == \"{\\\"k\\\": [1, 2]}\"\nassert extract_json_text(\"  plain text  \") == \"plain text\"\nassert extract_json_text(\"```\\n{\\\"x\\\": true}\\n```\") == \"{\\\"x\\\": true}\"\n",
+          "enabled": true
+        }
+      ]
+    },
+    {
+      "key": "torchcode-build.classic-source-runway",
+      "title": "怎样计算每日技术回顾的题源续航并区分池耗尽与预算耗尽？",
+      "title_en": "How do you calculate classic source runway and distinguish pool exhaustion?",
+      "difficulty": "Easy",
+      "categories": [
+        "Web 开发"
+      ],
+      "description": "实现 classic_runway(catalog, published_pairs, daily_quota=5)。catalog 是字典，键为经典条目 ID，值为额外专题切入点列表（每个经典条目默认自带 \"overview\" 槽位）。published_pairs 是已发布的 (classic_id, focus_id) 二元组列表。统计总槽位数 total_slots、未发布槽位数 unused_slots、按 daily_quota 计算并四舍五入到 1 位小数的续航天数 runway_days，以及状态 status：unused_slots == 0 返回 \"pool_exhausted\"，runway_days < 7.0 返回 \"critical\"，否则返回 \"healthy\"。",
+      "description_en": "Implement classic_runway(catalog, published_pairs, daily_quota=5). catalog maps each classic ID to a list of revisit focus IDs (every classic implicitly includes an \"overview\" slot). published_pairs lists already-published (classic_id, focus_id) pairs. Return a dict with total_slots, unused_slots, runway_days rounded to 1 decimal place (0.0 if daily_quota <= 0), and status: \"pool_exhausted\" when unused_slots == 0, \"critical\" when runway_days < 7.0, else \"healthy\".",
+      "initial_code": "def classic_runway(catalog, published_pairs, daily_quota=5):\n    raise NotImplementedError\n",
+      "solution": "把已发布二元组放入集合以 O(1) 查询，遍历每个经典条目的 overview 与全部重访专题累加总槽位与未发布槽位，最后按每日配额计算续航天数与健康状态。时间复杂度 O(S + P)，空间复杂度 O(P)。\n\n```python\ndef classic_runway(catalog, published_pairs, daily_quota=5):\n    seen = set((cid, focus) for cid, focus in published_pairs)\n    total = 0\n    unused = 0\n    for cid, focuses in catalog.items():\n        slots = [\"overview\"] + list(focuses)\n        total += len(slots)\n        for focus in slots:\n            if (cid, focus) not in seen:\n                unused += 1\n    runway_days = round(unused / daily_quota, 1) if daily_quota > 0 else 0.0\n    status = \"pool_exhausted\" if unused == 0 else (\"critical\" if runway_days < 7.0 else \"healthy\")\n    return {\"total_slots\": total, \"unused_slots\": unused, \"runway_days\": runway_days, \"status\": status}\n```",
+      "solution_en": "Index published (classic_id, focus_id) pairs in a set for O(1) membership tests, iterate over overview plus revisit focuses for each classic to count total and unused slots, and derive rounded runway days and pool health status. Time O(S + P), space O(P).\n\n```python\ndef classic_runway(catalog, published_pairs, daily_quota=5):\n    seen = set((cid, focus) for cid, focus in published_pairs)\n    total = 0\n    unused = 0\n    for cid, focuses in catalog.items():\n        slots = [\"overview\"] + list(focuses)\n        total += len(slots)\n        for focus in slots:\n            if (cid, focus) not in seen:\n                unused += 1\n    runway_days = round(unused / daily_quota, 1) if daily_quota > 0 else 0.0\n    status = \"pool_exhausted\" if unused == 0 else (\"critical\" if runway_days < 7.0 else \"healthy\")\n    return {\"total_slots\": total, \"unused_slots\": unused, \"runway_days\": runway_days, \"status\": status}\n```",
+      "examples": [
+        {
+          "input": "catalog = {\"resnet\": [\"bottleneck\"], \"vit\": []}, published_pairs = [(\"resnet\", \"overview\"), (\"resnet\", \"bottleneck\"), (\"vit\", \"overview\")], daily_quota = 5",
+          "output": "{\"total_slots\": 3, \"unused_slots\": 0, \"runway_days\": 0.0, \"status\": \"pool_exhausted\"}",
+          "explanation": "全部 3 个槽位均已发布，未发布槽位为 0，应报告 pool_exhausted 而非预算耗尽。",
+          "explanation_en": "All 3 slots are published, so unused_slots is 0 and status is pool_exhausted rather than budget exhaustion."
+        },
+        {
+          "input": "catalog = {f\"c{i}\": [\"f1\", \"f2\"] for i in range(15)}, published_pairs = [(\"c0\", \"overview\")], daily_quota = 5",
+          "output": "{\"total_slots\": 45, \"unused_slots\": 44, \"runway_days\": 8.8, \"status\": \"healthy\"}",
+          "explanation": "15 个经典条目各有 3 个槽位共 45 槽，扣去 1 个已发槽剩 44 槽，每天 5 篇可续航 8.8 天。",
+          "explanation_en": "15 classics with 3 slots each give 45 total; minus 1 published leaves 44 slots, or 8.8 days at 5/day."
+        }
+      ],
+      "test_cases": [
+        {
+          "id": "case_1",
+          "name": "Detects pool exhaustion when every overview and revisit slot is used",
+          "code": "assert classic_runway({\"resnet\": [\"bottleneck\"], \"vit\": []}, [(\"resnet\", \"overview\"), (\"resnet\", \"bottleneck\"), (\"vit\", \"overview\")]) == {\"total_slots\": 3, \"unused_slots\": 0, \"runway_days\": 0.0, \"status\": \"pool_exhausted\"}",
+          "enabled": true
+        },
+        {
+          "id": "case_2",
+          "name": "Flags critical runway below 7 days and healthy runway at or above 7 days",
+          "code": "assert classic_runway({\"a\": [\"f1\", \"f2\"]}, [(\"a\", \"overview\")], 5) == {\"total_slots\": 3, \"unused_slots\": 2, \"runway_days\": 0.4, \"status\": \"critical\"}\ncat = {f\"c{i}\": [\"f1\", \"f2\"] for i in range(15)}\nassert classic_runway(cat, [(\"c0\", \"overview\")], 5) == {\"total_slots\": 45, \"unused_slots\": 44, \"runway_days\": 8.8, \"status\": \"healthy\"}",
+          "enabled": true
+        },
+        {
+          "id": "case_3",
+          "name": "Ignores duplicate or legacy published entries outside current catalog",
+          "code": "assert classic_runway({\"lora\": [\"merge\"]}, [(\"lora\", \"overview\"), (\"lora\", \"overview\"), (\"legacy\", \"overview\")], 2) == {\"total_slots\": 2, \"unused_slots\": 1, \"runway_days\": 0.5, \"status\": \"critical\"}",
+          "enabled": true
+        }
+      ]
+    },
+    {
+      "key": "torchcode-build.fresh-discovery-picker",
+      "title": "怎样在不施压的前提下优先推荐用户从未探索过的新主题？",
+      "title_en": "How do you prioritize unseen topics for zero-pressure discovery?",
+      "difficulty": "Easy",
+      "categories": [
+        "Web 开发"
+      ],
+      "description": "实现 pick_fresh_topic(tasks, index, previous_id=\"\")。tasks 是字典列表，每项包含 id、status（\"todo\"/\"attempted\"/\"solved\"）与 opened（布尔值）。按以下三层优先级选择候选池：1) 优先选从未打开的未开始题目（status == \"todo\" 且 opened 为 False）；2) 若该池为空或只剩 previous_id，则退回所有未解决题目（status != \"solved\"）；3) 若仍不足则退回全部 tasks。在选中的候选池内，若池长度大于 1 则排除 previous_id，最后返回 candidates[index % len(candidates)][\"id\"]；若 tasks 为空返回 None。",
+      "description_en": "Implement pick_fresh_topic(tasks, index, previous_id=\"\"). Each item in tasks has keys id, status (\"todo\"/\"attempted\"/\"solved\"), and opened (bool). Choose the candidate pool in priority order: 1) unseen todo tasks (status == \"todo\" and not opened) if at least one distinct from previous_id exists; 2) otherwise unsolved tasks (status != \"solved\") with the same condition; 3) otherwise all tasks. Exclude previous_id when pool size > 1 and return candidates[index % len(candidates)][\"id\"] (or None if empty).",
+      "initial_code": "def pick_fresh_topic(tasks, index, previous_id=\"\"):\n    raise NotImplementedError\n",
+      "solution": "按「未打开新题 → 未解题 → 全量题」三层顺序选出仍有新鲜选项的候选池，在池大小大于 1 时剔除上一题 ID 避免连续重复，再对索引取模返回目标题目 ID。时间与空间复杂度均为 O(n)。\n\n```python\ndef pick_fresh_topic(tasks, index, previous_id=\"\"):\n    unseen = [t for t in tasks if t.get(\"status\") == \"todo\" and not t.get(\"opened\")]\n    if len(unseen) > 1 or (len(unseen) == 1 and unseen[0][\"id\"] != previous_id):\n        pool = unseen\n    else:\n        unsolved = [t for t in tasks if t.get(\"status\") != \"solved\"]\n        if len(unsolved) > 1 or (len(unsolved) == 1 and unsolved[0][\"id\"] != previous_id):\n            pool = unsolved\n        else:\n            pool = list(tasks)\n    candidates = [t for t in pool if len(pool) == 1 or t[\"id\"] != previous_id]\n    if not candidates:\n        return None\n    return candidates[index % len(candidates)][\"id\"]\n```",
+      "solution_en": "Select the highest-priority tier (unseen todo -> unsolved -> all) that still offers a fresh option distinct from previous_id, filter out previous_id when multiple choices exist, and index modulo pool length. Time and space complexity are O(n).\n\n```python\ndef pick_fresh_topic(tasks, index, previous_id=\"\"):\n    unseen = [t for t in tasks if t.get(\"status\") == \"todo\" and not t.get(\"opened\")]\n    if len(unseen) > 1 or (len(unseen) == 1 and unseen[0][\"id\"] != previous_id):\n        pool = unseen\n    else:\n        unsolved = [t for t in tasks if t.get(\"status\") != \"solved\"]\n        if len(unsolved) > 1 or (len(unsolved) == 1 and unsolved[0][\"id\"] != previous_id):\n            pool = unsolved\n        else:\n            pool = list(tasks)\n    candidates = [t for t in pool if len(pool) == 1 or t[\"id\"] != previous_id]\n    if not candidates:\n        return None\n    return candidates[index % len(candidates)][\"id\"]\n```",
+      "examples": [
+        {
+          "input": "tasks = [{\"id\": \"a\", \"status\": \"solved\", \"opened\": True}, {\"id\": \"b\", \"status\": \"todo\", \"opened\": False}, {\"id\": \"c\", \"status\": \"todo\", \"opened\": True}], index = 0, previous_id = \"\"",
+          "output": "\"b\"",
+          "explanation": "优先从从未打开的新主题中选择 b，而不是已学过或已打开的题目。",
+          "explanation_en": "Prioritizes unseen fresh topic b over already-solved or previously opened tasks."
+        },
+        {
+          "input": "tasks = [{\"id\": \"a\", \"status\": \"todo\", \"opened\": False}, {\"id\": \"b\", \"status\": \"attempted\", \"opened\": True}], index = 0, previous_id = \"a\"",
+          "output": "\"b\"",
+          "explanation": "未打开池只剩上一题 a，因此退回未解题池并排除 a，选出 b。",
+          "explanation_en": "The unseen pool only contains previous_id a, so it falls back to unsolved tasks excluding a and returns b."
+        }
+      ],
+      "test_cases": [
+        {
+          "id": "case_1",
+          "name": "Prefers unseen fresh tasks over opened or solved ones",
+          "code": "tasks = [{\"id\": \"a\", \"status\": \"solved\", \"opened\": True}, {\"id\": \"b\", \"status\": \"todo\", \"opened\": False}, {\"id\": \"c\", \"status\": \"todo\", \"opened\": True}]\nassert pick_fresh_topic(tasks, 0) == \"b\"",
+          "enabled": true
+        },
+        {
+          "id": "case_2",
+          "name": "Falls back cleanly when unseen pool only has previous_id",
+          "code": "tasks = [{\"id\": \"a\", \"status\": \"todo\", \"opened\": False}, {\"id\": \"b\", \"status\": \"attempted\", \"opened\": True}]\nassert pick_fresh_topic(tasks, 0, \"a\") == \"b\"",
+          "enabled": true
+        },
+        {
+          "id": "case_3",
+          "name": "Handles all-solved fallback and empty input",
+          "code": "tasks = [{\"id\": \"x\", \"status\": \"solved\", \"opened\": True}, {\"id\": \"y\", \"status\": \"solved\", \"opened\": True}]\nassert pick_fresh_topic(tasks, 0, \"x\") == \"y\"\nassert pick_fresh_topic([], 0) is None",
+          "enabled": true
+        }
+      ]
+    },
+    {
+      "key": "torchcode-build.learnability-prompt-audit",
+      "title": "怎样自动检测一道题是否满足「零文字墙、总公式、工具箱与阶梯提示」标准？",
+      "title_en": "How do you automatically audit a problem for zero wall-of-text, formula, toolbox, and hints?",
+      "difficulty": "Easy",
+      "categories": [
+        "Web 开发"
+      ],
+      "description": "好题目不仅要逻辑正确，更要让普通学习者在 10 秒内看懂、不靠死记硬背就能上手。\n\n### 总公式与目标\n\n$$\\text{score} = \\mathbb{I}(\\text{no\\_wall}) + \\mathbb{I}(\\text{has\\_formula}) + \\mathbb{I}(\\text{has\\_toolbox}) + \\mathbb{I}(\\text{has\\_hints}) \\in \\{0,1,2,3,4\\}$$\n\n```viz\n{\n  \"type\": \"array\",\n  \"title\": \"Markdown 段落扫描与四项门禁打分\",\n  \"frames\": [\n    {\n      \"items\": [\n        \"直觉(6字)\",\n        \"### 总公式\",\n        \"$$y=x$$\",\n        \"工具箱\",\n        \"> 提示 1\"\n      ],\n      \"pointers\": {\n        \"i\": 0\n      },\n      \"highlights\": {\n        \"0\": \"active\"\n      },\n      \"state\": {\n        \"no_wall\": \"True\",\n        \"formula\": \"False\",\n        \"toolbox\": \"False\",\n        \"hints\": \"False\",\n        \"score\": 1\n      },\n      \"caption\": \"第 1 步：切掉示例区后按空行分段。块 0 是普通正文段落，长度 6 ≤ 180，no_wall 保持 True。\"\n    },\n    {\n      \"items\": [\n        \"直觉(6字)\",\n        \"### 总公式\",\n        \"$$y=x$$\",\n        \"工具箱\",\n        \"> 提示 1\"\n      ],\n      \"pointers\": {\n        \"i\": 2\n      },\n      \"highlights\": {\n        \"0\": \"done\",\n        \"1\": \"queued\",\n        \"2\": \"active\"\n      },\n      \"state\": {\n        \"no_wall\": \"True\",\n        \"formula\": \"True\",\n        \"toolbox\": \"False\",\n        \"hints\": \"False\",\n        \"score\": 2\n      },\n      \"caption\": \"第 2 步：跳过 # 标题块，命中 `$$` 与「总公式」，has_formula 变为 True，总分升至 2。\"\n    },\n    {\n      \"items\": [\n        \"直觉(6字)\",\n        \"### 总公式\",\n        \"$$y=x$$\",\n        \"工具箱\",\n        \"> 提示 1\"\n      ],\n      \"pointers\": {\n        \"i\": 3\n      },\n      \"highlights\": {\n        \"0\": \"done\",\n        \"1\": \"done\",\n        \"2\": \"done\",\n        \"3\": \"active\"\n      },\n      \"state\": {\n        \"no_wall\": \"True\",\n        \"formula\": \"True\",\n        \"toolbox\": \"True\",\n        \"hints\": \"False\",\n        \"score\": 3\n      },\n      \"caption\": \"第 3 步：在正文中命中「工具箱」，确认本题提供了 API/定义清单，has_toolbox 变为 True。\"\n    },\n    {\n      \"items\": [\n        \"直觉(6字)\",\n        \"### 总公式\",\n        \"$$y=x$$\",\n        \"工具箱\",\n        \"> 提示 1\"\n      ],\n      \"pointers\": {\n        \"i\": 4\n      },\n      \"highlights\": {\n        \"0\": \"done\",\n        \"1\": \"done\",\n        \"2\": \"done\",\n        \"3\": \"done\",\n        \"4\": \"found\"\n      },\n      \"state\": {\n        \"no_wall\": \"True\",\n        \"formula\": \"True\",\n        \"toolbox\": \"True\",\n        \"hints\": \"True\",\n        \"score\": 4\n      },\n      \"caption\": \"第 4 步：块 4 以 > 开头不计入文字墙，且全文命中「提示 1」，四项全通过，最终 score = 4！\"\n    }\n  ]\n}\n```\n\n### 可用工具箱\n\n- `text.split(\"<!-- torchcode:examples -->\")[0]`：截取示例区标记之前的题面正文。\n- `body.split(\"\\n\\n\")`：按空行拆分成独立段落块。\n- `p.startswith((\"#\", \">\", chr(96) * 3, \"-\", \"*\"))`：跳过标题、引用、代码块与列表项，仅对普通正文段落检查文字墙。\n\n### 任务与规则\n\n- 实现 `audit_learnability(description, max_para_chars=180)`。\n- `no_wall`：所有普通正文段落长度均 `<= max_para_chars`。\n- `has_formula`：正文包含 `\"$$\"`、`\"总公式\"` 或 `\"Overall Formula\"`。\n- `has_toolbox`：正文包含 `\"工具箱\"` 或 `\"Toolbox\"`。\n- `has_hints`：完整 `description` 包含 `\"提示 1\"` 或 `\"Hint 1\"`。\n- 返回包含上述 4 个布尔键及总分 `score` 的字典。\n\n> **提示 1**\n> 先按示例区注释标记切出正文 `body`（只取前半段），再按空行 `\"\\n\\n\"` 切出所有段落块。\n\n> **提示 2**\n> 过滤掉以 `#`、`>`、三个反引号、`-`、`*` 开头的结构块后，用 `all(len(p) <= max_para_chars for p in paragraphs)` 判断 `no_wall`。\n\n> **提示 3**\n> 参考骨架：`score = int(no_wall) + int(has_formula) + int(has_toolbox) + int(has_hints)`，返回 `{\"no_wall\": ___, \"has_formula\": ___, \"has_toolbox\": ___, \"has_hints\": ___, \"score\": score}`。",
+      "description_en": "A great exercise is not just technically right—it lets any learner grasp the goal in 10 seconds without playing a memory game.\n\n### Overall Formula\n\n$$\\text{score} = \\mathbb{I}(\\text{no\\_wall}) + \\mathbb{I}(\\text{has\\_formula}) + \\mathbb{I}(\\text{has\\_toolbox}) + \\mathbb{I}(\\text{has\\_hints}) \\in \\{0,1,2,3,4\\}$$\n\n```viz\n{\n  \"type\": \"array\",\n  \"title\": \"Markdown Block Scan & 4-Gate Learnability Score\",\n  \"frames\": [\n    {\n      \"items\": [\n        \"Intro(11c)\",\n        \"### Formula\",\n        \"$$y=x$$\",\n        \"Toolbox\",\n        \"> Hint 1\"\n      ],\n      \"pointers\": {\n        \"i\": 0\n      },\n      \"highlights\": {\n        \"0\": \"active\"\n      },\n      \"state\": {\n        \"no_wall\": \"True\",\n        \"formula\": \"False\",\n        \"toolbox\": \"False\",\n        \"hints\": \"False\",\n        \"score\": 1\n      },\n      \"caption\": \"Step 1: Slice body before examples and split by blank lines. Block 0 is prose (11 <= 180), so no_wall stays True.\"\n    },\n    {\n      \"items\": [\n        \"Intro(11c)\",\n        \"### Formula\",\n        \"$$y=x$$\",\n        \"Toolbox\",\n        \"> Hint 1\"\n      ],\n      \"pointers\": {\n        \"i\": 2\n      },\n      \"highlights\": {\n        \"0\": \"done\",\n        \"1\": \"queued\",\n        \"2\": \"active\"\n      },\n      \"state\": {\n        \"no_wall\": \"True\",\n        \"formula\": \"True\",\n        \"toolbox\": \"False\",\n        \"hints\": \"False\",\n        \"score\": 2\n      },\n      \"caption\": \"Step 2: Skip # headings for wall check; detect `$$` / Overall Formula -> has_formula = True (score = 2).\"\n    },\n    {\n      \"items\": [\n        \"Intro(11c)\",\n        \"### Formula\",\n        \"$$y=x$$\",\n        \"Toolbox\",\n        \"> Hint 1\"\n      ],\n      \"pointers\": {\n        \"i\": 3\n      },\n      \"highlights\": {\n        \"0\": \"done\",\n        \"1\": \"done\",\n        \"2\": \"done\",\n        \"3\": \"active\"\n      },\n      \"state\": {\n        \"no_wall\": \"True\",\n        \"formula\": \"True\",\n        \"toolbox\": \"True\",\n        \"hints\": \"False\",\n        \"score\": 3\n      },\n      \"caption\": \"Step 3: Detect Toolbox section in body -> has_toolbox = True (score = 3).\"\n    },\n    {\n      \"items\": [\n        \"Intro(11c)\",\n        \"### Formula\",\n        \"$$y=x$$\",\n        \"Toolbox\",\n        \"> Hint 1\"\n      ],\n      \"pointers\": {\n        \"i\": 4\n      },\n      \"highlights\": {\n        \"0\": \"done\",\n        \"1\": \"done\",\n        \"2\": \"done\",\n        \"3\": \"done\",\n        \"4\": \"found\"\n      },\n      \"state\": {\n        \"no_wall\": \"True\",\n        \"formula\": \"True\",\n        \"toolbox\": \"True\",\n        \"hints\": \"True\",\n        \"score\": 4\n      },\n      \"caption\": \"Step 4: Blockquote `>` is excluded from prose wall check, and `Hint 1` is found -> all 4 gates pass (score = 4).\"\n    }\n  ]\n}\n```\n\n### API & Definition Toolbox\n\n- `text.split(\"<!-- torchcode:examples -->\")[0]`: isolate the statement body before auto-appended examples.\n- `body.split(\"\\n\\n\")`: split Markdown text into blank-line-separated blocks.\n- `p.startswith((\"#\", \">\", chr(96) * 3, \"-\", \"*\"))`: skip headings, blockquotes, fenced code, and lists when checking prose paragraph length.\n\n### Contract & Rules\n\n- Implement `audit_learnability(description, max_para_chars=180)`.\n- `no_wall`: True if every ordinary prose paragraph in `body` has `len(p) <= max_para_chars`.\n- `has_formula`: True if `body` contains `\"$$\"`, `\"总公式\"`, or `\"Overall Formula\"`.\n- `has_toolbox`: True if `body` contains `\"工具箱\"` or `\"Toolbox\"`.\n- `has_hints`: True if the full `description` contains `\"提示 1\"` or `\"Hint 1\"`.\n- Return a dict with the 4 booleans and integer `score`.\n\n> **Hint 1**\n> Split `description` on the examples comment marker and keep part `[0]` as `body`, then split `body` on `\"\\n\\n\"`.\n\n> **Hint 2**\n> Filter out blocks starting with `#`, `>`, triple backticks, `-`, or `*`, then compute `no_wall = all(len(p) <= max_para_chars for p in paragraphs)`.\n\n> **Hint 3**\n> Fill in `score = int(no_wall) + int(has_formula) + int(has_toolbox) + int(has_hints)` and return `{\"no_wall\": ___, \"has_formula\": ___, \"has_toolbox\": ___, \"has_hints\": ___, \"score\": score}`.",
+      "initial_code": "def audit_learnability(description, max_para_chars=180):\n    # Step 1: Isolate statement body before examples marker and split paragraphs\n    # Step 2: Check no_wall, has_formula, has_toolbox, and has_hints\n    # Step 3: Sum the four boolean flags into score and return the result dict\n    raise NotImplementedError\n",
+      "solution": "## 背景与直觉\n\n在 AI 自动出题或批量整理个人题库时，光在 Prompt 里写“请写得通俗易懂”非常容易漂移：有的题目动辄出现 300 字大段落文字墙，有的直接丢出冷门库函数却不解释参数，有的连分级提示都漏写。把「好懂」拆成 **4 项确定性静态门禁**（零文字墙、总公式、工具箱、阶梯提示），就能在入库前自动拦截低质题面，让标准从“主观感觉”变成可度量的工程门禁。\n\n## 核心思路与手算推演\n\n整个检测流程只需要四步线性扫描：\n1. **隔离正文**：系统导入题包时会在题面末尾自动追加示例区，如果把示例区也算进段落长度会误伤，因此先用 `split(\"<!-- torchcode:examples -->\")[0]` 只切出正文 `body`。\n2. **过滤结构块**：按空行 `\"\\n\\n\"` 分段后，标题 `#`、引用 `>`、代码块与列表项 `-`/`*` 属于结构化排版而非“文字墙”，过滤掉它们，只对剩余普通正文段落检查 `len(p) <= max_para_chars`。\n3. **检测关键锚点**：在 `body` 中检查总公式（`$$` / `总公式` / `Overall Formula`）与工具箱（`工具箱` / `Toolbox`），并在完整 `description` 中检查阶梯提示（`提示 1` / `Hint 1`）。\n4. **布尔求和打分**：Python 中 `int(True) == 1`、`int(False) == 0`，四项相加即得 `0..4` 分。\n\n**微样例手算**：输入 `\"短直觉。\\n\\n### 总公式\\n$$y=x$$\\n\\n### 可用工具箱\\n- sum\\n\\n> **提示 1**\\n> 先求和\"`，过滤后仅剩普通段 `\"短直觉。\"`（4 字 `<= 180`），四项布尔全为 `True`，`score = 4`。\n\n## 完整代码\n\n```python\ndef audit_learnability(description, max_para_chars=180):\n    # 1. 只切出自动示例区之前的题面正文\n    body = description.split(\"<!-- torchcode:examples -->\")[0].strip()\n    # 2. 按空行分段并过滤标题、引用、代码块与列表\n    paragraphs = [\n        p.strip()\n        for p in body.split(\"\\n\\n\")\n        if p.strip() and not p.strip().startswith((\"#\", \">\", chr(96) * 3, \"-\", \"*\"))\n    ]\n    no_wall = all(len(p) <= max_para_chars for p in paragraphs)\n    # 3. 检查总公式、工具箱与阶梯提示锚点\n    has_formula = (\"$$\" in body) or (\"总公式\" in body) or (\"Overall Formula\" in body)\n    has_toolbox = (\"工具箱\" in body) or (\"Toolbox\" in body)\n    has_hints = (\"提示 1\" in description) or (\"Hint 1\" in description)\n    # 4. 汇总 0..4 分\n    score = int(no_wall) + int(has_formula) + int(has_toolbox) + int(has_hints)\n    return {\n        \"no_wall\": no_wall,\n        \"has_formula\": has_formula,\n        \"has_toolbox\": has_toolbox,\n        \"has_hints\": has_hints,\n        \"score\": score,\n    }\n```\n\n## 复杂度分析\n\n设 `description` 字符长度为 $n$：切分正文、按空行分段与子串查找均只线性遍历文本常数次，因此**时间复杂度为 $O(n)$**；分段列表保存正文切片，**额外空间复杂度为 $O(n)$**。\n\n## 常见误区\n\n- **把代码块或示例区也计入文字墙**：如果不先切掉 `<!-- torchcode:examples -->` 或不过滤代码块与列表，一段带示例输出的长块会触发误报，导致 `no_wall` 误判为 `False`。\n- **只在 `body` 里搜提示**：某些旧题把提示写在示例区之后，因此 `has_hints` 应在完整 `description` 上查找。\n\n**一句话记住**：把「易读、不靠背诵、有阶梯提示」拆成可计算的静态门禁，才能让 Prompt 质量稳定可控而非靠运气。",
+      "solution_en": "## Background & Intuition\n\nWhen generating or maintaining exercises with LLMs, vague prompt advice like 'keep it easy to read' drifts quickly: giant 300-word prose walls sneak in, obscure library arguments go unexplained, and progressive hints get dropped. Turning learnability into **4 deterministic static gates** (no wall-of-text, overall formula, API toolbox, progressive hints) lets an automated pipeline catch unreadable drafts before learners ever see them.\n\n## Approach & Step-by-Step Trace\n\nWe evaluate the Markdown text in four clean linear passes:\n1. **Isolate the body**: Auto-appended examples sit after `<!-- torchcode:examples -->`, so `split(\"<!-- torchcode:examples -->\")[0]` excludes them from paragraph length checks.\n2. **Filter structural blocks**: Split `body` on blank lines (`\"\\n\\n\"`) and skip headings (`#`), blockquotes (`>`), fenced code blocks, and list items (`-`, `*`). Check `all(len(p) <= max_para_chars for p in paragraphs)` on prose paragraphs only.\n3. **Detect scaffolding markers**: Look for formula markers (`$$` / `总公式` / `Overall Formula`) and toolbox markers (`工具箱` / `Toolbox`) in `body`, and hint markers (`提示 1` / `Hint 1`) in the full `description`.\n4. **Aggregate score**: Cast each boolean to `int` and sum to obtain `score` in `0..4`.\n\n**Tiny trace**: Given `\"Short intro.\\n\\n### Overall Formula\\n$$y=x$$\\n\\n### Toolbox\\n- len\\n\\n> **Hint 1**\\n> Start\"`, only `\"Short intro.\"` is checked as prose (12 <= 180), all four flags evaluate to `True`, and `score = 4`.\n\n## Reference Code\n\n```python\ndef audit_learnability(description, max_para_chars=180):\n    body = description.split(\"<!-- torchcode:examples -->\")[0].strip()\n    paragraphs = [\n        p.strip()\n        for p in body.split(\"\\n\\n\")\n        if p.strip() and not p.strip().startswith((\"#\", \">\", chr(96) * 3, \"-\", \"*\"))\n    ]\n    no_wall = all(len(p) <= max_para_chars for p in paragraphs)\n    has_formula = (\"$$\" in body) or (\"总公式\" in body) or (\"Overall Formula\" in body)\n    has_toolbox = (\"工具箱\" in body) or (\"Toolbox\" in body)\n    has_hints = (\"提示 1\" in description) or (\"Hint 1\" in description)\n    score = int(no_wall) + int(has_formula) + int(has_toolbox) + int(has_hints)\n    return {\n        \"no_wall\": no_wall,\n        \"has_formula\": has_formula,\n        \"has_toolbox\": has_toolbox,\n        \"has_hints\": has_hints,\n        \"score\": score,\n    }\n```\n\n## Complexity Analysis\n\nLet $n$ be the length of `description`. Splitting, filtering blocks, and checking substrings each perform a single linear scan, giving **$O(n)$ time** and **$O(n)$ extra space** for the split paragraph list.\n\n## Common Pitfalls\n\n- **Counting code fences or appended examples as prose**: Forgetting to strip the examples section or skip `#`/`>`/code/list blocks causes false wall-of-text failures.\n- **Checking hints only in `body`**: Legacy problems sometimes place hints after the examples block, so `has_hints` must inspect the full `description`.\n\n**Key Takeaway**: Turning learnability into deterministic static checks keeps prompt quality measurable instead of subjective.",
+      "examples": [
+        {
+          "input": "description = \"短直觉。\\n\\n### 总公式\\n$$y=x$$\\n\\n### 可用工具箱\\n- `sum`\\n\\n> **提示 1**\\n> 先求和\"",
+          "output": "{\"no_wall\": True, \"has_formula\": True, \"has_toolbox\": True, \"has_hints\": True, \"score\": 4}",
+          "explanation": "段落简短且包含总公式、工具箱与提示 1，四项全部通过，得 4 分。",
+          "explanation_en": "Short prose plus formula, toolbox, and Hint 1 markers pass all 4 checks for a score of 4."
+        },
+        {
+          "input": "description = \"A\" * 200",
+          "output": "{\"no_wall\": False, \"has_formula\": False, \"has_toolbox\": False, \"has_hints\": False, \"score\": 0}",
+          "explanation": "200 字长段超过 180 上限且缺少所有结构项，得 0 分。",
+          "explanation_en": "A 200-char unbroken paragraph exceeds 180 and lacks all scaffolding sections, scoring 0."
+        }
+      ],
+      "test_cases": [
+        {
+          "id": "case_1",
+          "name": "Passes all four learnability checks on well-structured Markdown",
+          "code": "doc = \"Short intro.\\n\\n### Overall Formula\\n$$y=x$$\\n\\n### Toolbox\\n- `len`\\n\\n> **Hint 1**\\n> Start here\"\nassert audit_learnability(doc) == {\"no_wall\": True, \"has_formula\": True, \"has_toolbox\": True, \"has_hints\": True, \"score\": 4}",
+          "enabled": true
+        },
+        {
+          "id": "case_2",
+          "name": "Flags long unbroken wall-of-text paragraphs",
+          "code": "assert audit_learnability(\"x\" * 181, 180) == {\"no_wall\": False, \"has_formula\": False, \"has_toolbox\": False, \"has_hints\": False, \"score\": 0}",
+          "enabled": true
+        },
+        {
+          "id": "case_3",
+          "name": "Ignores long text after examples marker and fenced blocks",
+          "code": "doc = \"### 总公式\\n\\n\" + \"a\" * 50 + \"\\n\\n<!-- torchcode:examples -->\\n\\n\" + \"b\" * 300\nassert audit_learnability(doc, 100) == {\"no_wall\": True, \"has_formula\": True, \"has_toolbox\": False, \"has_hints\": False, \"score\": 2}",
+          "enabled": true
+        }
+      ]
+    },
+    {
+      "key": "torchcode-build.canvas-viz-and-hint-cleanup",
+      "title": "怎样校验交互式 Canvas 图解配置并清理重复的提示前缀？",
+      "title_en": "How do you validate a Canvas visualization spec and strip duplicate hint labels?",
+      "difficulty": "Easy",
+      "categories": [
+        "Web 开发"
+      ],
+      "description": "与其让模型手写容易画歪的空白三框 SVG，不如用声明式 JSON 驱动 60fps Canvas 节点树/数组动画，并在展开提示时自动去掉重复的「提示 1」前缀。\n\n### 总公式与目标\n\n$$\\text{valid\\_viz} = (\\text{type} \\in \\mathcal{T}) \\land (|\\text{frames}| \\ge 3) \\land \\forall f \\in \\text{frames},\\ \\text{caption}(f) \\ne \\emptyset$$\n\n```viz\n{\n  \"type\": \"tree\",\n  \"title\": \"节点树 Canvas 可视化帧校验与状态流转示例\",\n  \"nodes\": [\n    {\n      \"id\": \"1\",\n      \"label\": \"3\",\n      \"left\": \"2\",\n      \"right\": \"3\"\n    },\n    {\n      \"id\": \"2\",\n      \"label\": \"9\",\n      \"left\": null,\n      \"right\": null\n    },\n    {\n      \"id\": \"3\",\n      \"label\": \"20\",\n      \"left\": \"4\",\n      \"right\": \"5\"\n    },\n    {\n      \"id\": \"4\",\n      \"label\": \"15\",\n      \"left\": null,\n      \"right\": null\n    },\n    {\n      \"id\": \"5\",\n      \"label\": \"7\",\n      \"left\": null,\n      \"right\": null\n    }\n  ],\n  \"frames\": [\n    {\n      \"active\": [\n        \"1\"\n      ],\n      \"queued\": [\n        \"2\",\n        \"3\"\n      ],\n      \"visited\": [],\n      \"pointers\": {\n        \"cur\": \"1\"\n      },\n      \"state\": {\n        \"type\": \"tree\",\n        \"Queue\": \"[9, 20]\",\n        \"Frame\": \"1/3\"\n      },\n      \"caption\": \"第 1 帧：根节点 3 出队激活，将左右孩子 9、20 入队，节点树高亮当前父节点与待访队列。\"\n    },\n    {\n      \"active\": [\n        \"2\",\n        \"3\"\n      ],\n      \"queued\": [\n        \"4\",\n        \"5\"\n      ],\n      \"visited\": [\n        \"1\"\n      ],\n      \"pointers\": {\n        \"cur\": \"3\"\n      },\n      \"state\": {\n        \"type\": \"tree\",\n        \"Queue\": \"[15, 7]\",\n        \"Frame\": \"2/3\"\n      },\n      \"caption\": \"第 2 帧：处理第二层 [9, 20]，节点 3 变绿标记已访问，20 的左右子节点 15、7 入队。\"\n    },\n    {\n      \"active\": [\n        \"4\",\n        \"5\"\n      ],\n      \"queued\": [],\n      \"visited\": [\n        \"1\",\n        \"2\",\n        \"3\"\n      ],\n      \"found\": [\n        \"4\",\n        \"5\"\n      ],\n      \"state\": {\n        \"type\": \"tree\",\n        \"Levels\": \"[[3],[9,20],[15,7]]\",\n        \"Frame\": \"3/3\"\n      },\n      \"caption\": \"第 3 帧：处理第三层 [15, 7]，队列清空，整棵节点树的层序遍历清晰呈现。\"\n    }\n  ]\n}\n```\n\n### 可用工具箱\n\n- `VALID_TYPES = {\"tree\", \"linked_list\", \"array\", \"bars\", \"matrix\", \"graph\", \"steps\"}`：7 种合法的 Canvas 领域可视化类型。\n- `re.sub(r\"^\\s*(?:\\*{0,2})(?:提示|Hint)\\s*[123](?:\\*{0,2})\\s*[：:.\\-—]?\\s*\", \"\", text, count=1, flags=re.I)`：剥离单条提示正文开头重复的标签与标点。\n- `isinstance(frames, list)` 与 `str(f.get(\"caption\", \"\")).strip()`：安全检查动画帧与字幕。\n\n### 任务与规则\n\n- 实现 `validate_viz_and_clean_hint(spec, hint_body)`。\n- `spec` 为字典时，当且仅当 `spec.get(\"type\")` 在 `VALID_TYPES` 中、`frames` 是长度 `>= 3` 的列表、且每帧都是包含非空 `caption` 的字典时，`viz_valid` 为 `True`。\n- 对 `hint_body` 去掉开头最多一次重复的 `提示 1/2/3` 或 `Hint 1/2/3`（可含 `**` 加粗与中文/英文冒号、空格），并 `.strip()` 得到 `cleaned_hint`。\n- 返回 `{\"viz_valid\": bool, \"frame_count\": int, \"cleaned_hint\": str}`（`frames` 非列表时 `frame_count` 为 `0`）。\n\n> **提示 1**\n> 把问题拆成两部分：先检查 `spec` 的 `type`、`frames` 数量和每帧非空 `caption`；再单独清洗 `hint_body` 开头的重复提示标签。\n\n> **提示 2**\n> 校验每帧字幕可用：`all(isinstance(f, dict) and str(f.get(\"caption\", \"\")).strip() for f in frames)`。\n\n> **提示 3**\n> 参考骨架：`cleaned = re.sub(r\"^\\s*(?:\\*{0,2})(?:提示|Hint)\\s*[123](?:\\*{0,2})\\s*[：:.\\-—]?\\s*\", \"\", str(hint_body or \"\"), count=1, flags=re.I).strip()`，返回 `{\"viz_valid\": ___, \"frame_count\": ___, \"cleaned_hint\": cleaned}`。",
+      "description_en": "Instead of fragile hand-coded 3-box SVGs, drive a 60fps HTML5 Canvas renderer from declarative JSON specs—and strip duplicate `Hint N` prefixes when expanding progressive hints.\n\n### Overall Formula\n\n$$\\text{valid\\_viz} = (\\text{type} \\in \\mathcal{T}) \\land (|\\text{frames}| \\ge 3) \\land \\forall f \\in \\text{frames},\\ \\text{caption}(f) \\ne \\emptyset$$\n\n```viz\n{\n  \"type\": \"tree\",\n  \"title\": \"Node Tree Canvas Visualization Spec & Frame Walkthrough\",\n  \"nodes\": [\n    {\n      \"id\": \"1\",\n      \"label\": \"3\",\n      \"left\": \"2\",\n      \"right\": \"3\"\n    },\n    {\n      \"id\": \"2\",\n      \"label\": \"9\",\n      \"left\": null,\n      \"right\": null\n    },\n    {\n      \"id\": \"3\",\n      \"label\": \"20\",\n      \"left\": \"4\",\n      \"right\": \"5\"\n    },\n    {\n      \"id\": \"4\",\n      \"label\": \"15\",\n      \"left\": null,\n      \"right\": null\n    },\n    {\n      \"id\": \"5\",\n      \"label\": \"7\",\n      \"left\": null,\n      \"right\": null\n    }\n  ],\n  \"frames\": [\n    {\n      \"active\": [\n        \"1\"\n      ],\n      \"queued\": [\n        \"2\",\n        \"3\"\n      ],\n      \"visited\": [],\n      \"pointers\": {\n        \"cur\": \"1\"\n      },\n      \"state\": {\n        \"type\": \"tree\",\n        \"Queue\": \"[9, 20]\",\n        \"Frame\": \"1/3\"\n      },\n      \"caption\": \"Frame 1: Pop root 3, enqueue children 9 and 20; the tree highlights the active node and queued frontier.\"\n    },\n    {\n      \"active\": [\n        \"2\",\n        \"3\"\n      ],\n      \"queued\": [\n        \"4\",\n        \"5\"\n      ],\n      \"visited\": [\n        \"1\"\n      ],\n      \"pointers\": {\n        \"cur\": \"3\"\n      },\n      \"state\": {\n        \"type\": \"tree\",\n        \"Queue\": \"[15, 7]\",\n        \"Frame\": \"2/3\"\n      },\n      \"caption\": \"Frame 2: Process level 2 [9, 20], mark root visited, and enqueue 15 and 7 from node 20.\"\n    },\n    {\n      \"active\": [\n        \"4\",\n        \"5\"\n      ],\n      \"queued\": [],\n      \"visited\": [\n        \"1\",\n        \"2\",\n        \"3\"\n      ],\n      \"found\": [\n        \"4\",\n        \"5\"\n      ],\n      \"state\": {\n        \"type\": \"tree\",\n        \"Levels\": \"[[3],[9,20],[15,7]]\",\n        \"Frame\": \"3/3\"\n      },\n      \"caption\": \"Frame 3: Process level 3 [15, 7]; the queue empties and every level is visualized on the real tree.\"\n    }\n  ]\n}\n```\n\n### API & Definition Toolbox\n\n- `VALID_TYPES = {\"tree\", \"linked_list\", \"array\", \"bars\", \"matrix\", \"graph\", \"steps\"}`: the 7 supported Canvas domain visualizers.\n- `re.sub(r\"^\\s*(?:\\*{0,2})(?:提示|Hint)\\s*[123](?:\\*{0,2})\\s*[：:.\\-—]?\\s*\", \"\", text, count=1, flags=re.I)`: strips one leading duplicate hint label and separator.\n- `isinstance(frames, list)` and `str(f.get(\"caption\", \"\")).strip()`: safely checks frame structure and captions.\n\n### Contract & Rules\n\n- Implement `validate_viz_and_clean_hint(spec, hint_body)`.\n- `viz_valid` is `True` iff `spec` is a dict whose `type` is in `VALID_TYPES`, `frames` is a list with `len(frames) >= 3`, and every frame is a dict with a non-empty string `caption`.\n- Strip at most one leading `提示 1/2/3` or `Hint 1/2/3` label (with optional `**` bold markers and punctuation) from `hint_body`, then `.strip()` into `cleaned_hint`.\n- Return `{\"viz_valid\": bool, \"frame_count\": int, \"cleaned_hint\": str}` (`frame_count` is `0` when `frames` is not a list).\n\n> **Hint 1**\n> Split the logic in two: first verify `spec`'s `type`, `frames` length (`>= 3`), and non-empty captions; then clean the leading label from `hint_body`.\n\n> **Hint 2**\n> Validate frame captions with `all(isinstance(f, dict) and str(f.get(\"caption\", \"\")).strip() for f in frames)`.\n\n> **Hint 3**\n> Skeleton: `cleaned = re.sub(r\"^\\s*(?:\\*{0,2})(?:提示|Hint)\\s*[123](?:\\*{0,2})\\s*[：:.\\-—]?\\s*\", \"\", str(hint_body or \"\"), count=1, flags=re.I).strip()`, then return `{\"viz_valid\": ___, \"frame_count\": ___, \"cleaned_hint\": cleaned}`.",
+      "initial_code": "import re\n\nVALID_TYPES = {\"tree\", \"linked_list\", \"array\", \"bars\", \"matrix\", \"graph\", \"steps\"}\n\ndef validate_viz_and_clean_hint(spec, hint_body):\n    # Step 1: Validate spec type, frames list (len >= 3), and non-empty frame captions\n    # Step 2: Strip one leading duplicate 提示/Hint 1-3 prefix from hint_body\n    # Step 3: Return {\"viz_valid\": ..., \"frame_count\": ..., \"cleaned_hint\": ...}\n    raise NotImplementedError\n",
+      "solution": "## 背景与直觉\n\n在 TorchCode 的前端可视化升级中，我们发现两个真实痛点：一是手写内联 SVG 经常退化成「三个空框加两个跳动圆点」，无法呈现真实的二叉树、链表或柱状分布；二是折叠提示 `<summary>提示 2</summary>` 展开后，正文开头依然留着 `提示 2`，同一个词出现两次显得非常别扭。通过用声明式 JSON 驱动 Canvas 渲染并在校验层严格把关，同时在展示层剥离重复前缀，可以一次性根治两类问题。\n\n## 核心思路与手算推演\n\n1. **校验 Canvas 配置**：先确认 `spec` 是 `dict`，取出 `frames`；若 `frames` 不是列表则 `frame_count = 0`。当且仅当 `spec.get(\"type\") in VALID_TYPES`、`len(frames) >= 3` 且所有帧均包含非空 `caption` 时，`viz_valid` 才为 `True`。\n2. **单次清洗提示前缀**：用锚定行首 `^` 且 `count=1` 的正则匹配可选的 Markdown 加粗 `**`、`提示`/`Hint` + 数字 `1..3` 以及紧跟的中英文冒号/句点/破折号，只剥离开头一次，不误伤正文里真正提到的“参考提示 1”。\n\n**微样例手算**：传入 `type=\"tree\"` 且含 3 帧非空字幕的 `spec`，以及 `\"**提示 2**：用双指针维护窗口\"` → `viz_valid=True`、`frame_count=3`、`cleaned_hint=\"用双指针维护窗口\"`。\n\n## 完整代码\n\n```python\nimport re\n\nVALID_TYPES = {\"tree\", \"linked_list\", \"array\", \"bars\", \"matrix\", \"graph\", \"steps\"}\nHINT_PREFIX_RE = re.compile(\n    r\"^\\s*(?:\\*{0,2})(?:提示|Hint)\\s*[123](?:\\*{0,2})\\s*[：:.\\-—]?\\s*\",\n    re.IGNORECASE,\n)\n\ndef validate_viz_and_clean_hint(spec, hint_body):\n    is_dict = isinstance(spec, dict)\n    frames = spec.get(\"frames\") if is_dict else None\n    frame_count = len(frames) if isinstance(frames, list) else 0\n    viz_valid = (\n        is_dict\n        and spec.get(\"type\") in VALID_TYPES\n        and isinstance(frames, list)\n        and frame_count >= 3\n        and all(isinstance(frame, dict) and bool(str(frame.get(\"caption\", \"\")).strip()) for frame in frames)\n    )\n    cleaned_hint = HINT_PREFIX_RE.sub(\"\", str(hint_body or \"\"), count=1).strip()\n    return {\n        \"viz_valid\": viz_valid,\n        \"frame_count\": frame_count,\n        \"cleaned_hint\": cleaned_hint,\n    }\n```\n\n## 复杂度分析\n\n设动画帧数为 $F$、提示正文长度为 $L$：检查帧列表耗时 $O(F)$，行首正则替换耗时 $O(L)$，整体**时间复杂度 $O(F + L)$**，仅生成清洗后的字符串，**额外空间复杂度 $O(L)$**。\n\n## 常见误区\n\n- **漏写 `count=1` 或行首 `^`**：如果全局替换 `提示 1`，当提示 2 正文写着“在提示 1 的基础上再求和”时，会把正文中间的词错误删掉。\n- **只检查 `len(frames) >= 3` 而忽略空字幕**：空字符串或全空格 `caption` 会让学习者看到动画在跳动却不知道这一步在讲什么。\n\n**一句话记住**：好动画靠“选对数据结构 + 每帧讲清变化”，好提示靠“标题与正文零重复、一步步降低门槛”。",
+      "solution_en": "## Background & Intuition\n\nUpgrading TorchCode's visualizations solved two real UX failures at once: hand-written inline SVGs often devolved into empty 3-box diagrams that failed to depict real data structures like node trees, and expanding `<summary>Hint 2</summary>` showed `Hint 2` a second time inside the body. Validating declarative Canvas specs and stripping the duplicate leading label cleanly fixes both.\n\n## Approach & Step-by-Step Trace\n\n1. **Validate the Canvas spec**: Verify `spec` is a `dict` with `type in VALID_TYPES`, `frames` is a `list` of length `>= 3`, and every frame is a `dict` carrying a non-empty stripped `caption`.\n2. **Strip one leading hint prefix**: Use a start-anchored (`^`) regex with `count=1` to remove optional `**` bold markers, `提示`/`Hint` plus `1..3`, and trailing punctuation without touching later mentions inside the body.\n\n**Tiny trace**: A `\"tree\"` spec with 3 captioned frames plus `\"**Hint 2**: Use two pointers\"` produces `{\"viz_valid\": True, \"frame_count\": 3, \"cleaned_hint\": \"Use two pointers\"}`.\n\n## Reference Code\n\n```python\nimport re\n\nVALID_TYPES = {\"tree\", \"linked_list\", \"array\", \"bars\", \"matrix\", \"graph\", \"steps\"}\nHINT_PREFIX_RE = re.compile(\n    r\"^\\s*(?:\\*{0,2})(?:提示|Hint)\\s*[123](?:\\*{0,2})\\s*[：:.\\-—]?\\s*\",\n    re.IGNORECASE,\n)\n\ndef validate_viz_and_clean_hint(spec, hint_body):\n    is_dict = isinstance(spec, dict)\n    frames = spec.get(\"frames\") if is_dict else None\n    frame_count = len(frames) if isinstance(frames, list) else 0\n    viz_valid = (\n        is_dict\n        and spec.get(\"type\") in VALID_TYPES\n        and isinstance(frames, list)\n        and frame_count >= 3\n        and all(isinstance(frame, dict) and bool(str(frame.get(\"caption\", \"\")).strip()) for frame in frames)\n    )\n    cleaned_hint = HINT_PREFIX_RE.sub(\"\", str(hint_body or \"\"), count=1).strip()\n    return {\n        \"viz_valid\": viz_valid,\n        \"frame_count\": frame_count,\n        \"cleaned_hint\": cleaned_hint,\n    }\n```\n\n## Complexity Analysis\n\nWith $F$ frames and hint length $L$, validating captions takes $O(F)$ and stripping the anchored prefix takes $O(L)$, for **$O(F + L)$ time** and **$O(L)$ extra space**.\n\n## Common Pitfalls\n\n- **Omitting `^` or `count=1`**: A global replace would corrupt prose like 'Building on Hint 1, now track the queue'.\n- **Accepting whitespace-only captions**: Every step must explain what changed in plain language.\n\n**Key Takeaway**: Match the visualization type to the real data structure, require narrated steps, and strip duplicate hint labels at render time.",
+      "examples": [
+        {
+          "input": "validate_viz_and_clean_hint({'type': 'tree', 'frames': [{'caption': 'a'}, {'caption': 'b'}, {'caption': 'c'}]}, '**提示 2**：先入队根节点')",
+          "output": "{'viz_valid': True, 'frame_count': 3, 'cleaned_hint': '先入队根节点'}",
+          "explanation": "类型为合法的 tree，3 帧均有非空字幕，且成功剥离了正文开头的重复「**提示 2**：」。",
+          "explanation_en": "Valid tree type with 3 captioned frames, and the duplicate '**提示 2**：' prefix is cleanly stripped."
+        },
+        {
+          "input": "validate_viz_and_clean_hint({'type': 'tree', 'frames': [{'caption': 'a'}, {'caption': '   '}]}, 'Hint 1: Build on Hint 1 idea')",
+          "output": "{'viz_valid': False, 'frame_count': 2, 'cleaned_hint': 'Build on Hint 1 idea'}",
+          "explanation": "帧数不足 3 且第 2 帧字幕为空白，viz_valid 为 False；正文仅剥离行首第一个 Hint 1，保留正文中的引用。",
+          "explanation_en": "Fewer than 3 frames and a blank caption make viz_valid False; only the leading Hint 1 is stripped."
+        }
+      ],
+      "test_cases": [
+        {
+          "id": "valid_tree_and_zh_hint",
+          "name": "Valid tree spec and Chinese bold hint prefix",
+          "code": "spec = {'type': 'tree', 'frames': [{'caption': 'root'}, {'caption': 'left'}, {'caption': 'right'}]}\nassert validate_viz_and_clean_hint(spec, '**提示 2**：用队列按层推进') == {'viz_valid': True, 'frame_count': 3, 'cleaned_hint': '用队列按层推进'}",
+          "enabled": true
+        },
+        {
+          "id": "invalid_short_or_blank_caption",
+          "name": "Rejects fewer than 3 frames or whitespace caption",
+          "code": "bad1 = {'type': 'array', 'frames': [{'caption': 's1'}, {'caption': 's2'}]}\nassert validate_viz_and_clean_hint(bad1, 'Hint 1: keep inner Hint 1') == {'viz_valid': False, 'frame_count': 2, 'cleaned_hint': 'keep inner Hint 1'}\nbad2 = {'type': 'bars', 'frames': [{'caption': 's1'}, {'caption': '  '}, {'caption': 's3'}]}\nassert validate_viz_and_clean_hint(bad2, '提示 3 填空骨架')['viz_valid'] is False",
+          "enabled": true
+        },
+        {
+          "id": "unknown_type_and_non_list_frames",
+          "name": "Handles unknown viz type and non-list frames",
+          "code": "assert validate_viz_and_clean_hint({'type': 'svg_boxes', 'frames': 'nope'}, 'plain text') == {'viz_valid': False, 'frame_count': 0, 'cleaned_hint': 'plain text'}",
+          "enabled": true
+        }
+      ]
+    },
+    {
+      "key": "torchcode-build.canvas-frame-diff-audit",
+      "title": "Canvas 动画帧演进与视觉焦点审计器",
+      "title_en": "Canvas Frame Progression & Visual Focus Auditor",
+      "difficulty": "Easy",
+      "categories": [
+        "Web 开发"
+      ],
+      "description": "只有字幕在变、画面柱子一动不动的“伪动画”毫无教学价值——本练习实现 TorchCode 的 Canvas 动画帧演进与视觉焦点审计器，自动拦截静止帧与无焦点帧。\n\n### 总公式与目标\n\n$$\\text{pass}(F) = (|F| \\ge 3) \\land (\\forall i,\\; \\text{sig}(F_i) \\ne \\text{sig}(F_{i+1})) \\land (\\text{focused}(F) \\ge \\max(2, |F|-1))$$\n\n```viz\n{\n  \"type\": \"bars\",\n  \"title\": \"帧间差异审计与自动聚焦高亮（Canvas 门禁）\",\n  \"frames\": [\n    {\n      \"values\": [\n        4,\n        5,\n        5\n      ],\n      \"labels\": [\n        \"w0\",\n        \"w1\",\n        \"w2\"\n      ],\n      \"highlights\": {\n        \"0\": \"active\"\n      },\n      \"pointers\": {\n        \"i\": 0\n      },\n      \"state\": {\n        \"frame\": \"1/3\",\n        \"carry\": \"+1\",\n        \"focus\": \"ok\"\n      },\n      \"caption\": \"第 1 帧：柱 0 从 5 更新为 4 并标为 active，状态栏显示 carry=+1，字幕与画面数值一致。\"\n    },\n    {\n      \"values\": [\n        4,\n        8,\n        5\n      ],\n      \"labels\": [\n        \"w0\",\n        \"w1\",\n        \"w2\"\n      ],\n      \"highlights\": {\n        \"0\": \"done\",\n        \"1\": \"active\"\n      },\n      \"pointers\": {\n        \"i\": 1\n      },\n      \"state\": {\n        \"frame\": \"2/3\",\n        \"carry\": \"-2\",\n        \"focus\": \"ok\"\n      },\n      \"caption\": \"第 2 帧：柱 1 从 5 升到 8（与上一帧不同），柱 0 转绿 done，carry=-2 清晰可见。\"\n    },\n    {\n      \"values\": [\n        4,\n        8,\n        4\n      ],\n      \"labels\": [\n        \"w0\",\n        \"w1\",\n        \"w2\"\n      ],\n      \"highlights\": {\n        \"0\": \"done\",\n        \"1\": \"done\",\n        \"2\": \"found\"\n      },\n      \"pointers\": {\n        \"i\": 2\n      },\n      \"state\": {\n        \"frame\": \"3/3\",\n        \"passed\": true,\n        \"transitions\": \"2/2\"\n      },\n      \"caption\": \"第 3 帧：柱 2 变为 4 并标为 found，2/2 帧间切换均产生真实变化，五项门禁全部通过。\"\n    }\n  ]\n}\n```\n\n### 可用工具箱\n\n- `sig(frame)`：去掉 `caption` 后的可视化载荷字典，用来判断画面本身是否真的变化。例：`{'values': [5], 'caption': 'a'}` → `{'values': [5]}`。\n- `focus_keys`：表示显式视觉焦点的字段集合（`highlights`、`active`、`pointers`、`state` 等非空值）。例：`{'highlights': {'0': 'active'}}` → 有焦点。\n- `zip(frames, frames[1:])`：把相邻两帧配对遍历，检查每一次画面切换是否产生差异。例：`zip([a, b, c], [b, c])` → `(a, b), (b, c)`。\n\n### 规则与契约\n\n- 输入：`frames` 为字典列表，每个字典代表一帧 Canvas 动画。\n- 返回：返回字典 `{'valid_count': bool, 'all_progressed': bool, 'enough_focus': bool, 'passed': bool}`。\n- 帧数与字幕：`valid_count` 为真当且仅当 `len(frames) >= 3` 且每帧的 `caption` 去除首尾空白后非空。\n- 帧间演进：`all_progressed` 检查相邻两帧去除 `caption` 后的载荷字典是否严格不相等（不足 2 帧时为 `False`）。\n- 视觉焦点：帧内 `highlights`、`active`、`queued`、`visited`、`found`、`pointers` 中任一字段非空即算有焦点；`enough_focus` 要求有焦点帧数 `>= max(2, len(frames) - 1)`。\n- 总判定：`passed = valid_count and all_progressed and enough_focus`。\n\n> **提示 1**\n> 先分别计算三个布尔条件：`valid_count`（至少 3 帧且每帧都有非空 caption）、`all_progressed`（相邻帧去掉 caption 后不同）、`enough_focus`（带焦点字段的帧足够多）。\n\n> **提示 2**\n> 用字典推导式 `{k: v for k, v in frame.items() if k != 'caption'}` 提取画布载荷，再配合 `all(left != right for left, right in zip(sigs, sigs[1:]))` 判断帧间演进。\n\n> **提示 3**\n> 填空骨架：`sigs = [{k: v for k, v in f.items() if k != 'caption'} for f in frames]`；`all_progressed = len(sigs) >= 2 and all(a != b for a, b in zip(sigs, ___))`；`focused = sum(1 for f in frames if any(f.get(k) for k in FOCUS_KEYS))`。",
+      "description_en": "A Canvas animation whose caption talks about changes while the bars stay frozen and grey fails learners—implement TorchCode's Canvas frame-progression and visual-focus gate.\n\n### Overall Formula\n\n$$\\text{pass}(F) = (|F| \\ge 3) \\land (\\forall i,\\; \\text{sig}(F_i) \\ne \\text{sig}(F_{i+1})) \\land (\\text{focused}(F) \\ge \\max(2, |F|-1))$$\n\n```viz\n{\n  \"type\": \"bars\",\n  \"title\": \"Canvas Frame-Diff Audit & Auto-Focus Gate\",\n  \"frames\": [\n    {\n      \"values\": [\n        4,\n        5,\n        5\n      ],\n      \"labels\": [\n        \"w0\",\n        \"w1\",\n        \"w2\"\n      ],\n      \"highlights\": {\n        \"0\": \"active\"\n      },\n      \"pointers\": {\n        \"i\": 0\n      },\n      \"state\": {\n        \"frame\": \"1/3\",\n        \"carry\": \"+1\",\n        \"focus\": \"ok\"\n      },\n      \"caption\": \"Frame 1: Bar 0 updates to 4 with active highlight and carry=+1 visible in state pills.\"\n    },\n    {\n      \"values\": [\n        4,\n        8,\n        5\n      ],\n      \"labels\": [\n        \"w0\",\n        \"w1\",\n        \"w2\"\n      ],\n      \"highlights\": {\n        \"0\": \"done\",\n        \"1\": \"active\"\n      },\n      \"pointers\": {\n        \"i\": 1\n      },\n      \"state\": {\n        \"frame\": \"2/3\",\n        \"carry\": \"-2\",\n        \"focus\": \"ok\"\n      },\n      \"caption\": \"Frame 2: Bar 1 changes from 5 to 8 while Bar 0 turns done and carry=-2 appears.\"\n    },\n    {\n      \"values\": [\n        4,\n        8,\n        4\n      ],\n      \"labels\": [\n        \"w0\",\n        \"w1\",\n        \"w2\"\n      ],\n      \"highlights\": {\n        \"0\": \"done\",\n        \"1\": \"done\",\n        \"2\": \"found\"\n      },\n      \"pointers\": {\n        \"i\": 2\n      },\n      \"state\": {\n        \"frame\": \"3/3\",\n        \"passed\": true,\n        \"transitions\": \"2/2\"\n      },\n      \"caption\": \"Frame 3: Bar 2 updates to 4 (found), 2/2 transitions mutate visible state, passing all gates.\"\n    }\n  ]\n}\n```\n\n### API & Definition Toolbox\n\n- `sig(frame)`: frame dictionary excluding `caption`, used to test whether rendered visual state actually changed. e.g. `{'values': [5], 'caption': 'a'}` -> `{'values': [5]}`.\n- `focus_keys`: keys that mark explicit visual attention (`highlights`, `active`, `queued`, `visited`, `found`, `pointers`). e.g. `{'highlights': {'0': 'active'}}` -> focused.\n- `zip(frames, frames[1:])`: iterates consecutive frame pairs to verify every transition mutates visible state. e.g. `zip([a, b, c], [b, c])` -> `(a, b), (b, c)`.\n\n### Contract\n\n- Input: `frames`, a list of frame dictionaries.\n- Returns: `{'valid_count': bool, 'all_progressed': bool, 'enough_focus': bool, 'passed': bool}`.\n- Structure: `valid_count` is `True` iff `len(frames) >= 3` and every frame has a non-empty stripped `caption`.\n- Progression: `all_progressed` checks that every consecutive pair differs after removing `caption` (`False` when fewer than 2 frames).\n- Focus: a frame is focused if any of `highlights`, `active`, `queued`, `visited`, `found`, `pointers` is truthy; `enough_focus` requires `focused_count >= max(2, len(frames) - 1)`.\n- Final gate: `passed = valid_count and all_progressed and enough_focus`.\n\n> **Hint 1**\n> Evaluate the three booleans independently: `valid_count`, `all_progressed`, and `enough_focus`, then combine them with `and`.\n\n> **Hint 2**\n> Strip `caption` with `{k: v for k, v in frame.items() if k != 'caption'}` and check `all(a != b for a, b in zip(sigs, sigs[1:]))`.\n\n> **Hint 3**\n> Skeleton: `sigs = [{k: v for k, v in f.items() if k != 'caption'} for f in frames]`; `all_progressed = len(sigs) >= 2 and all(a != b for a, b in zip(sigs, ___))`; `focused = sum(1 for f in frames if any(f.get(k) for k in FOCUS_KEYS))`.",
+      "examples": [
+        {
+          "input": "audit_canvas_frames([{'values':[4,5,5],'highlights':{'0':'active'},'caption':'s1'},{'values':[4,8,5],'highlights':{'1':'active'},'caption':'s2'},{'values':[4,8,4],'highlights':{'2':'found'},'caption':'s3'}])",
+          "output": "{'valid_count': True, 'all_progressed': True, 'enough_focus': True, 'passed': True}",
+          "explanation": "共 3 帧且字幕非空，相邻画布载荷均改变，3 帧均有非空 highlights，全部通过。",
+          "explanation_en": "3 captioned frames with distinct stripped payloads and non-empty highlights on all frames -> passed."
+        },
+        {
+          "input": "audit_canvas_frames([{'values':[5,5,5],'caption':'a'},{'values':[5,5,5],'caption':'b'},{'values':[5,5,5],'caption':'c'}])",
+          "output": "{'valid_count': True, 'all_progressed': False, 'enough_focus': False, 'passed': False}",
+          "explanation": "去掉 caption 后三帧完全相同且无焦点字段，演进与焦点门禁均判 False。",
+          "explanation_en": "Stripping captions leaves three identical frames with zero focus markers -> rejected."
+        }
+      ],
+      "images": [],
+      "initial_code": "FOCUS_KEYS = (\"highlights\", \"active\", \"queued\", \"visited\", \"found\", \"pointers\")\n\n\ndef audit_canvas_frames(frames):\n    # Step 1: Verify len(frames) >= 3 and every frame has a non-empty caption\n    # Step 2: Strip caption from each frame and verify consecutive frames differ\n    # Step 3: Count frames with explicit visual focus and return the 4-key report\n    raise NotImplementedError\n",
+      "solution": "## 背景与直觉\n\n在 TorchCode 的出题流水线中，如果只检查「是否有 `viz` 块且不少于 3 帧」，模型很容易输出 3 帧一模一样的灰色柱状图 `[5, 5, 5]`，仅靠 `caption` 字幕口述变化。为了让 Canvas 动画真正帮学习者看见机制运转，审计门禁必须剥离字幕，直接检查**画面载荷的帧间演进**与**显式视觉焦点**。\n\n## 核心思路与手算推演\n\n将审计拆为三个可独立诊断的布尔门禁，再汇总为 `passed`：\n1. **`valid_count`**：要求 `len(frames) >= 3`，且每帧都有去除空白后非空的 `caption`。\n2. **`all_progressed`**：把每帧去掉 `caption` 后得到纯画布载荷 `signatures`，逐对比较 `zip(signatures, signatures[1:])`；只要任意相邻两帧载荷完全相等即判为静止帧。\n3. **`enough_focus`**：统计至少包含一个非空焦点字段（`highlights`/`active`/`queued`/`visited`/`found`/`pointers`）的帧数，要求不少于 `max(2, len(frames) - 1)`。\n\n以 3 帧静态灰柱 `values=[5,5,5]` 为例：去掉 `caption` 后三帧都是 `{'values': [5,5,5]}`，相邻比较直接失败（`all_progressed=False`），且焦点数 `0 < 2`（`enough_focus=False`），精准拦截伪动画。\n\n## 完整代码\n\n```python\nFOCUS_KEYS = (\"highlights\", \"active\", \"queued\", \"visited\", \"found\", \"pointers\")\n\n\ndef audit_canvas_frames(frames):\n    valid_count = len(frames) >= 3 and all(\n        isinstance(frame, dict) and bool(str(frame.get(\"caption\", \"\")).strip())\n        for frame in frames\n    )\n    signatures = [\n        {key: value for key, value in frame.items() if key != \"caption\"}\n        for frame in frames\n        if isinstance(frame, dict)\n    ]\n    all_progressed = len(signatures) >= 2 and all(\n        left != right for left, right in zip(signatures, signatures[1:])\n    )\n    required_focus = max(2, len(frames) - 1)\n    focused_count = sum(\n        1 for frame in frames\n        if isinstance(frame, dict) and any(bool(frame.get(key)) for key in FOCUS_KEYS)\n    )\n    enough_focus = len(frames) >= 3 and focused_count >= required_focus\n    return {\n        \"valid_count\": valid_count,\n        \"all_progressed\": all_progressed,\n        \"enough_focus\": enough_focus,\n        \"passed\": valid_count and all_progressed and enough_focus,\n    }\n```\n\n## 复杂度分析\n\n设总帧数为 $N$、每帧字段规模上限为 $K$：生成载荷与统计焦点各线性扫描一次，时间复杂度为 $O(N \\cdot K)$，额外空间复杂度为 $O(N \\cdot K)$（存储去字幕后的载荷列表）。\n\n## 常见误区\n\n- **未剥离 `caption` 就直接比较 `frames[i] != frames[i + 1]`**：只要字幕文字不同就会误判为“画面演进了”，完全漏掉静止灰柱问题。\n- **把空的 `highlights: {}` 当成有焦点**：只检查 `key in frame` 会把空字典/空列表误算为有效高亮，必须判断 `bool(frame.get(key))`。\n\n**一句话记住**：审计动画演进必须先剥离字幕，再同时校验相邻帧差异与非空视觉焦点。\n",
+      "solution_en": "## Background & Intuition\n\nChecking only that a `viz` JSON block has 3 frames lets models emit three identical grey bar charts `[5, 5, 5]` while narrating changes solely in `caption`. TorchCode's `canvas-animation-quality` gate strips captions first so we test whether the rendered canvas itself progresses and guides the learner's eye.\n\n## Approach & Step-by-Step Trace\n\nCompute three orthogonal boolean gates and combine them into `passed`:\n1. **`valid_count`**: `len(frames) >= 3` and every frame has a non-empty stripped `caption`.\n2. **`all_progressed`**: drop `caption` from each frame to form visual signatures and check every adjacent pair via `zip(signatures, signatures[1:])`.\n3. **`enough_focus`**: count frames where at least one focus key (`highlights`, `active`, `queued`, `visited`, `found`, `pointers`) is truthy, requiring at least `max(2, len(frames) - 1)`.\n\nFor three static grey frames `values=[5, 5, 5]`, stripping captions leaves three identical dicts (`all_progressed=False`) and zero focused frames (`enough_focus=False`), rejecting the fake animation cleanly.\n\n## Reference Code\n\n```python\nFOCUS_KEYS = (\"highlights\", \"active\", \"queued\", \"visited\", \"found\", \"pointers\")\n\n\ndef audit_canvas_frames(frames):\n    valid_count = len(frames) >= 3 and all(\n        isinstance(frame, dict) and bool(str(frame.get(\"caption\", \"\")).strip())\n        for frame in frames\n    )\n    signatures = [\n        {key: value for key, value in frame.items() if key != \"caption\"}\n        for frame in frames\n        if isinstance(frame, dict)\n    ]\n    all_progressed = len(signatures) >= 2 and all(\n        left != right for left, right in zip(signatures, signatures[1:])\n    )\n    required_focus = max(2, len(frames) - 1)\n    focused_count = sum(\n        1 for frame in frames\n        if isinstance(frame, dict) and any(bool(frame.get(key)) for key in FOCUS_KEYS)\n    )\n    enough_focus = len(frames) >= 3 and focused_count >= required_focus\n    return {\n        \"valid_count\": valid_count,\n        \"all_progressed\": all_progressed,\n        \"enough_focus\": enough_focus,\n        \"passed\": valid_count and all_progressed and enough_focus,\n    }\n```\n\n## Complexity Analysis\n\nWith $N$ frames of at most $K$ keys/elements each, building stripped signatures and checking adjacent pairs takes $O(N \\cdot K)$ time and $O(N \\cdot K)$ extra space.\n\n## Common Pitfalls\n\n- **Comparing raw frames without stripping `caption`**: differing caption text masks identical static canvas frames.\n- **Checking key presence instead of truthiness**: an empty `highlights: {}` or `active: []` provides zero visual highlight and must not count as focused.\n\n**Key Takeaway**: Strip captions before diffing consecutive frames, and require non-empty focus markers so the canvas visibly tells the story.\n",
+      "test_cases": [
+        {
+          "id": "valid-progression",
+          "name": "有效演进与焦点通过",
+          "code": "res = audit_canvas_frames([\n    {'values': [4, 5, 5], 'highlights': {'0': 'active'}, 'caption': 'Step 1'},\n    {'values': [4, 8, 5], 'highlights': {'1': 'active'}, 'caption': 'Step 2'},\n    {'values': [4, 8, 4], 'highlights': {'2': 'found'}, 'caption': 'Step 3'},\n])\nassert res == {'valid_count': True, 'all_progressed': True, 'enough_focus': True, 'passed': True}",
+          "enabled": true
+        },
+        {
+          "id": "static-caption-only",
+          "name": "拦截仅字幕变化的静止帧",
+          "code": "res = audit_canvas_frames([\n    {'values': [5, 5, 5], 'caption': '5 -> 4'},\n    {'values': [5, 5, 5], 'caption': '6 -> 8'},\n    {'values': [5, 5, 5], 'caption': '3 -> 4'},\n])\nassert res == {'valid_count': True, 'all_progressed': False, 'enough_focus': False, 'passed': False}",
+          "enabled": true
+        },
+        {
+          "id": "empty-focus-dict-rejected",
+          "name": "拦截空高亮字典伪焦点",
+          "code": "res = audit_canvas_frames([\n    {'values': [1, 2], 'highlights': {}, 'caption': 'a'},\n    {'values': [2, 2], 'highlights': {}, 'caption': 'b'},\n    {'values': [3, 2], 'pointers': {'i': 0}, 'caption': 'c'},\n])\nassert res['all_progressed'] is True and res['enough_focus'] is False and res['passed'] is False",
+          "enabled": true
+        },
+        {
+          "id": "short-frames-boundary",
+          "name": "不足三帧边界拦截",
+          "code": "res = audit_canvas_frames([\n    {'items': [1], 'active': ['0'], 'caption': 'one'},\n    {'items': [2], 'active': ['0'], 'caption': 'two'},\n])\nassert res['valid_count'] is False and res['passed'] is False",
+          "enabled": true
+        }
+      ]
+    },
+    {
+      "key": "torchcode-build.selective-backup-and-replace-match",
+      "title": "选择性备份裁剪与导入替换目标匹配",
+      "title_en": "Selective Backup Slicing and Import Target Matching",
+      "difficulty": "Easy",
+      "categories": [
+        "Web 开发"
+      ],
+      "description": "实现 **`slice_backup_and_match`**，按勾选的题目集合裁剪备份数据，并为导入题目自动匹配原地替换目标。\n\n### Signature\n```python\ndef slice_backup_and_match(backup: dict, selected_ids: set[str], incoming: list[dict]) -> dict:\n    # backup: {\"tasks\": list[dict], \"study_plans\": list[dict]}\n    # incoming: list of {\"key\": str, \"title\": str}\n    # Returns: {\"exported_task_ids\": list[str], \"exported_plan_ids\": list[str], \"matches\": dict[str, str | None]}\n```\n\n### Requirements\n- `exported_task_ids`: 仅保留 `id in selected_ids` 的任务 ID（保持原顺序）\n- `exported_plan_ids`: 仅保留**非空且全部 `items` 均在 `selected_ids` 内**的题集 ID（防止部分恢复截断大题集）\n- 标题归一化：去除 `怎样/如何/的` 及中英文标点空格后转小写\n- `matches[key]`: 优先精确匹配归一化标题；其次字符二元组重叠率 $\\ge 0.55$ 取最高分；无匹配返回 `None`\n\n### Steps\n1. 过滤 `backup[\"tasks\"]` → `exported_task_ids`\n2. 过滤 `backup[\"study_plans\"]`：仅保留 `plan[\"items\"]` 非空且全部属于 `selected_ids` 的题集 ID\n3. 预计算已有题目的归一化标题与字符二元组集合\n4. 遍历 `incoming`：先查精确归一化匹配，再算二元组重叠率 `len(a & b) / max(1, min(len(a), len(b)))` → 返回结果字典\n\n> **提示**\n> 完整命中判断：`bool(items) and all(tid in selected_ids for tid in items)`；二元组集合：`{s[i:i+2] for i in range(len(s) - 1)}`。",
+      "description_en": "Implement **`slice_backup_and_match`** to slice a backup to selected task IDs and match incoming problems to existing replacement targets.\n\n### Signature\n```python\ndef slice_backup_and_match(backup: dict, selected_ids: set[str], incoming: list[dict]) -> dict:\n    # backup: {\"tasks\": list[dict], \"study_plans\": list[dict]}\n    # incoming: list of {\"key\": str, \"title\": str}\n    # Returns: {\"exported_task_ids\": list[str], \"exported_plan_ids\": list[str], \"matches\": dict[str, str | None]}\n```\n\n### Requirements\n- `exported_task_ids`: task IDs in `selected_ids` (preserving order)\n- `exported_plan_ids`: non-empty plans where **every** item is in `selected_ids` (never truncate larger plans)\n- Title normalization: strip filler words (`怎样`, `如何`, `的`), punctuation, and whitespace, then lowercase\n- `matches[key]`: exact normalized title first; else highest character-bigram overlap $\\ge 0.55$; else `None`\n\n### Steps\n1. Filter `backup[\"tasks\"]` -> `exported_task_ids`\n2. Filter `backup[\"study_plans\"]` -> keep only non-empty plans completely covered by `selected_ids`\n3. Precompute normalized titles and bigram sets for all tasks in `backup[\"tasks\"]`\n4. For each incoming item, check exact normalized match then bigram overlap `len(a & b) / max(1, min(len(a), len(b)))` -> return result dict\n\n> **Hint**\n> Full coverage: `bool(items) and all(tid in selected_ids for tid in items)`. Bigrams: `{s[i:i+2] for i in range(len(s) - 1)}`.",
+      "examples": [
+        {
+          "input": "selected={\"t1\"}, plans=[{\"id\":\"p1\",\"items\":[\"t1\"]},{\"id\":\"p2\",\"items\":[\"t1\",\"t2\"]}]",
+          "output": "exported_plan_ids=[\"p1\"]",
+          "explanation": "p1 的全部题目均被选中故保留；p2 仅命中一半故排除，避免导入时截断原题集。",
+          "explanation_en": "p1 is fully covered so it is exported; p2 is only half-covered so it is omitted to avoid truncating the plan on restore."
+        },
+        {
+          "input": "existing=\"怎样校验画布配置？\", incoming=\"校验画布配置\"",
+          "output": "matches[\"k1\"]=\"t1\"",
+          "explanation": "归一化去掉“怎样”和标点后标题完全一致，自动推荐原地替换 t1。",
+          "explanation_en": "After stripping filler words and punctuation, the titles match identically, suggesting t1 for in-place replacement."
+        }
+      ],
+      "images": [],
+      "initial_code": "import re\n\n# ✏️ YOUR IMPLEMENTATION HERE\n\ndef slice_backup_and_match(backup, selected_ids, incoming):\n    pass  # Filter tasks/intact plans and match incoming titles to existing task IDs\n",
+      "solution": "```python\nimport re\n\n\ndef _norm(text: str) -> str:\n    cleaned = re.sub(r\"[怎样如何？?：:、，,。·「」『』（）()\\s]+\", \"\", (text or \"\").strip().casefold())\n    return cleaned.replace(\"的\", \"\")\n\n\ndef _bigrams(text: str) -> set[str]:\n    return {text[i:i + 2] for i in range(len(text) - 1)}\n\n\ndef slice_backup_and_match(backup: dict, selected_ids: set[str], incoming: list[dict]) -> dict:\n    tasks = backup.get(\"tasks\", [])\n    exported_task_ids = [t[\"id\"] for t in tasks if t[\"id\"] in selected_ids]\n    exported_plan_ids = [\n        p[\"id\"] for p in backup.get(\"study_plans\", [])\n        if p.get(\"items\") and all(tid in selected_ids for tid in p[\"items\"])\n    ]\n    prepared = [(t[\"id\"], _norm(t.get(\"title\", \"\"))) for t in tasks]\n    exact = {norm: tid for tid, norm in prepared if norm}\n    matches = {}\n    for item in incoming:\n        norm = _norm(item.get(\"title\", \"\"))\n        if norm in exact:\n            matches[item[\"key\"]] = exact[norm]\n            continue\n        inc_bg = _bigrams(norm)\n        best_id, best_score = None, 0.0\n        for tid, cand in prepared:\n            cand_bg = _bigrams(cand)\n            if not inc_bg or not cand_bg:\n                continue\n            score = len(inc_bg & cand_bg) / max(1, min(len(inc_bg), len(cand_bg)))\n            if score > best_score:\n                best_id, best_score = tid, score\n        matches[item[\"key\"]] = best_id if best_score >= 0.55 else None\n    return {\n        \"exported_task_ids\": exported_task_ids,\n        \"exported_plan_ids\": exported_plan_ids,\n        \"matches\": matches,\n    }\n```",
+      "solution_en": "```python\nimport re\n\n\ndef _norm(text: str) -> str:\n    cleaned = re.sub(r\"[怎样如何？?：:、，,。·「」『』（）()\\s]+\", \"\", (text or \"\").strip().casefold())\n    return cleaned.replace(\"的\", \"\")\n\n\ndef _bigrams(text: str) -> set[str]:\n    return {text[i:i + 2] for i in range(len(text) - 1)}\n\n\ndef slice_backup_and_match(backup: dict, selected_ids: set[str], incoming: list[dict]) -> dict:\n    tasks = backup.get(\"tasks\", [])\n    exported_task_ids = [t[\"id\"] for t in tasks if t[\"id\"] in selected_ids]\n    exported_plan_ids = [\n        p[\"id\"] for p in backup.get(\"study_plans\", [])\n        if p.get(\"items\") and all(tid in selected_ids for tid in p[\"items\"])\n    ]\n    prepared = [(t[\"id\"], _norm(t.get(\"title\", \"\"))) for t in tasks]\n    exact = {norm: tid for tid, norm in prepared if norm}\n    matches = {}\n    for item in incoming:\n        norm = _norm(item.get(\"title\", \"\"))\n        if norm in exact:\n            matches[item[\"key\"]] = exact[norm]\n            continue\n        inc_bg = _bigrams(norm)\n        best_id, best_score = None, 0.0\n        for tid, cand in prepared:\n            cand_bg = _bigrams(cand)\n            if not inc_bg or not cand_bg:\n                continue\n            score = len(inc_bg & cand_bg) / max(1, min(len(inc_bg), len(cand_bg)))\n            if score > best_score:\n                best_id, best_score = tid, score\n        matches[item[\"key\"]] = best_id if best_score >= 0.55 else None\n    return {\n        \"exported_task_ids\": exported_task_ids,\n        \"exported_plan_ids\": exported_plan_ids,\n        \"matches\": matches,\n    }\n```",
+      "test_cases": [
+        {
+          "id": "slice-plans",
+          "name": "仅导出完整命中的题集",
+          "code": "res = slice_backup_and_match({\"tasks\": [{\"id\": \"t1\", \"title\": \"A\"}, {\"id\": \"t2\", \"title\": \"B\"}], \"study_plans\": [{\"id\": \"p1\", \"items\": [\"t1\"]}, {\"id\": \"p2\", \"items\": [\"t1\", \"t2\"]}, {\"id\": \"p3\", \"items\": []}]}, {\"t1\"}, [])\nassert res[\"exported_task_ids\"] == [\"t1\"] and res[\"exported_plan_ids\"] == [\"p1\"]",
+          "enabled": true
+        },
+        {
+          "id": "fuzzy-match",
+          "name": "改写标题仍能命中原题",
+          "code": "res = slice_backup_and_match({\"tasks\": [{\"id\": \"t7\", \"title\": \"怎样校验交互式 Canvas 图解配置并清理重复的提示前缀？\"}], \"study_plans\": []}, {\"t7\"}, [{\"key\": \"k1\", \"title\": \"校验交互式 Canvas 图解配置并清理重复提示前缀\"}])\nassert res[\"matches\"][\"k1\"] == \"t7\"",
+          "enabled": true
+        },
+        {
+          "id": "no-match",
+          "name": "不相关标题返回 None",
+          "code": "res = slice_backup_and_match({\"tasks\": [{\"id\": \"t1\", \"title\": \"RMSNorm 实现\"}], \"study_plans\": []}, set(), [{\"key\": \"k2\", \"title\": \"SQLite WAL 备份\"}])\nassert res[\"matches\"][\"k2\"] is None",
+          "enabled": true
+        }
+      ]
+    }
+  ]
+}

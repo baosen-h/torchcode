@@ -1,7 +1,9 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
-import { api, errorMessage, Library, migrateLegacyRecords } from "@/lib/api";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { usePathname } from "next/navigation";
+import { api, errorMessage, Library, migrateLegacyRecords, type Progress } from "@/lib/api";
+import { reconcileLibrary, withTaskProgress } from "@/lib/library-state";
 import type { Account } from "@/lib/auth-server";
 
 type LibraryContextValue = Library & {
@@ -12,23 +14,33 @@ type LibraryContextValue = Library & {
   refresh: () => Promise<void>;
   markTaskOpened: (taskId: string, openedAt: string) => void;
   saveCategoryOrder: (categoryIds: string[]) => Promise<void>;
+  updateTaskProgress: (taskId: string, progress: Partial<Progress>) => void;
 };
 
 const LibraryContext = createContext<LibraryContextValue | null>(null);
+const IdentityContext = createContext<Pick<LibraryContextValue, "account" | "warning"> | null>(null);
+const ActionsContext = createContext<Pick<LibraryContextValue, "refresh" | "markTaskOpened" | "saveCategoryOrder" | "updateTaskProgress"> | null>(null);
+const StructureContext = createContext<Pick<LibraryContextValue, "categories" | "study_plans" | "isLoading"> | null>(null);
 const CATEGORY_ORDER_CHANGED = "torchcode_category_order_changed";
 
 export function LibraryProvider({ account, children }: { account: Account | null; children: React.ReactNode }) {
+  const pathname = usePathname();
+  const isLibraryNeeded = !pathname.startsWith("/architecture") && pathname !== "/documents" && pathname !== "/me" && !pathname.startsWith("/daily");
+  const view = pathname === "/problems" ? "search" : "compact";
   const [library, setLibrary] = useState<Library>({ database_id: "", categories: [], tasks: [] });
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState("");
   const [warning, setWarning] = useState("");
   const generation = useRef(0);
+  const loadedView = useRef("");
+  const lastRefreshedAt = useRef(0);
   const migration = useRef<{ databaseId: string; result: ReturnType<typeof migrateLegacyRecords> } | null>(null);
 
   const refresh = useCallback(async () => {
     const current = ++generation.current;
+    if (loadedView.current !== view) setIsLoading(true);
     try {
-      let nextLibrary = await api<Library>("/library");
+      let nextLibrary = await api<Library>(`/library?view=${view}`);
       const apiVersion = nextLibrary.api_version ?? (await api<{ api_version?: number }>("/health")).api_version;
       if ((apiVersion || 0) < 3) throw new Error("后台版本较旧，请重新运行启动器以更新服务。");
       const databaseId = nextLibrary.database_id;
@@ -40,11 +52,13 @@ export function LibraryProvider({ account, children }: { account: Account | null
         const inFlightMigration = migration.current;
         const { migrated, warning } = await inFlightMigration.result;
         if (migration.current === inFlightMigration) migration.current = null;
-        if (migrated) nextLibrary = await api<Library>("/library");
+        if (migrated) nextLibrary = await api<Library>(`/library?view=${view}`);
         migrationWarning = warning;
       }
       if (current !== generation.current) return;
-      setLibrary(nextLibrary);
+      setLibrary((previous) => reconcileLibrary(previous, nextLibrary));
+      loadedView.current = view;
+      lastRefreshedAt.current = Date.now();
       setWarning(migrationWarning);
       setError("");
     } catch (error) {
@@ -53,7 +67,7 @@ export function LibraryProvider({ account, children }: { account: Account | null
     } finally {
       if (current === generation.current) setIsLoading(false);
     }
-  }, [account?.role]);
+  }, [account?.role, view]);
 
   const saveCategoryOrder = useCallback(async (categoryIds: string[]) => {
     await api("/categories/order", { method: "PUT", body: JSON.stringify({ category_ids: categoryIds }) });
@@ -72,13 +86,25 @@ export function LibraryProvider({ account, children }: { account: Account | null
     });
   }, []);
 
-  useEffect(() => { void refresh().catch(() => undefined); }, [refresh]);
+  const updateTaskProgress = useCallback((taskId: string, progress: Partial<Progress>) => {
+    setLibrary((current) => withTaskProgress(current, taskId, progress));
+  }, []);
+
   useEffect(() => {
+    if (!isLibraryNeeded) return;
+    if (pathname === "/problems" || pathname.startsWith("/problems/")) {
+      const frame = requestAnimationFrame(() => { void refresh().catch(() => undefined); });
+      return () => cancelAnimationFrame(frame);
+    }
+    void refresh().catch(() => undefined);
+  }, [isLibraryNeeded, pathname, refresh]);
+  useEffect(() => {
+    if (!isLibraryNeeded) return;
     const refreshLibrary = () => { void refresh().catch(() => undefined); };
     let lastHiddenAt = 0;
     const onVisibility = () => {
       if (document.hidden) lastHiddenAt = Date.now();
-      else if (lastHiddenAt && Date.now() - lastHiddenAt >= 2000) refreshLibrary();
+      else if (lastHiddenAt && Date.now() - lastRefreshedAt.current >= 30_000) refreshLibrary();
     };
     const onStorage = (event: StorageEvent) => { if (event.key === CATEGORY_ORDER_CHANGED) refreshLibrary(); };
     const onPageShow = (event: PageTransitionEvent) => { if (account && event.persisted) refreshLibrary(); };
@@ -90,13 +116,37 @@ export function LibraryProvider({ account, children }: { account: Account | null
       window.removeEventListener("storage", onStorage);
       window.removeEventListener("pageshow", onPageShow);
     };
-  }, [account, refresh]);
+  }, [account, isLibraryNeeded, refresh]);
 
-  return <LibraryContext.Provider value={{ ...library, account, isLoading, error, warning, refresh, saveCategoryOrder, markTaskOpened }}>{children}</LibraryContext.Provider>;
+  const identity = useMemo(() => ({ account, warning }), [account, warning]);
+  const actions = useMemo(() => ({ refresh, saveCategoryOrder, markTaskOpened, updateTaskProgress }), [refresh, saveCategoryOrder, markTaskOpened, updateTaskProgress]);
+  const structure = useMemo(() => ({ categories: library.categories, study_plans: library.study_plans, isLoading }), [library.categories, library.study_plans, isLoading]);
+  const value = useMemo(() => ({ ...library, ...identity, ...actions, isLoading, error }), [library, identity, actions, isLoading, error]);
+  return <IdentityContext.Provider value={identity}><ActionsContext.Provider value={actions}><StructureContext.Provider value={structure}>
+    <LibraryContext.Provider value={value}>{children}</LibraryContext.Provider>
+  </StructureContext.Provider></ActionsContext.Provider></IdentityContext.Provider>;
 }
 
 export function useLibrary() {
   const value = useContext(LibraryContext);
+  if (!value) throw new Error("LibraryProvider is required");
+  return value;
+}
+
+export function useLibraryIdentity() {
+  const value = useContext(IdentityContext);
+  if (!value) throw new Error("LibraryProvider is required");
+  return value;
+}
+
+export function useLibraryActions() {
+  const value = useContext(ActionsContext);
+  if (!value) throw new Error("LibraryProvider is required");
+  return value;
+}
+
+export function useLibraryStructure() {
+  const value = useContext(StructureContext);
   if (!value) throw new Error("LibraryProvider is required");
   return value;
 }

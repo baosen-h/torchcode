@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import os
 import re
 import sqlite3
@@ -8,12 +9,14 @@ from contextlib import asynccontextmanager
 from contextvars import ContextVar
 from datetime import datetime, timezone
 from functools import lru_cache
+from hashlib import sha256
 from pathlib import Path
 from typing import Literal
 from urllib.parse import urlsplit
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
 from starlette.concurrency import run_in_threadpool
@@ -24,10 +27,17 @@ from api.auth import AccountStore, add_authentication, configured_origin
 from api.custom_runner import run_custom_code, run_builtin_code as execute_code
 from api.environments import EnvironmentManager, EnvironmentBusyError
 from api.environment_routes import create_environment_router
+from api.documents import create_document_router
+from api.daily import create_daily_router
 from api.library import LibraryStore, TestCasesConflictError, empty_progress, timestamp
+from api.library_view import library_summaries
+from api.learning_review import LearningReview, ReviewInput, ReviewConflictError, record_review
 from api.parser import get_all_templates
 from api.problem_agent import create_problem_agent, initialize_problem_agent
+from api.study_plans import StudyPlanBackup, StudyPlanInput, StudyPlanPack
+from api.topic_graph import TopicGraph
 from api.images import IMAGE_ID, MAX_IMAGE_BYTES
+from api.problem_content import ProblemExample, ProblemImage, append_examples, append_images
 from api.version import API_VERSION, backend_revision
 from torch_judge.tasks import TASKS
 
@@ -42,8 +52,11 @@ MAX_IMPORT_BYTES = 5 * 1024 * 1024
 
 class ProblemFields(BaseModel):
     title: str = Field(min_length=1, max_length=200)
+    title_en: str = Field(default="", max_length=200)
     description: str = Field(default="", max_length=MAX_MARKDOWN_LENGTH)
+    description_en: str = Field(default="", max_length=MAX_MARKDOWN_LENGTH)
     solution: str = Field(default="", max_length=MAX_MARKDOWN_LENGTH)
+    solution_en: str = Field(default="", max_length=MAX_MARKDOWN_LENGTH)
     difficulty: Difficulty = ""
     initial_code: str = Field(default="", max_length=MAX_TEXT_LENGTH)
     source_url: str = Field(default="", max_length=2000)
@@ -68,10 +81,15 @@ class TaskInput(ProblemFields):
     category_ids: list[str] = Field(default_factory=list, max_length=100)
 
 
+CategoryKind = Literal["domain", "topic", "track"]
+
+
 class CategoryInput(BaseModel):
     name: str = Field(min_length=1, max_length=60)
     name_zh: str | None = Field(default=None, max_length=60)
     name_en: str | None = Field(default=None, max_length=60)
+    parent_id: str | None = Field(default=None, max_length=120)
+    kind: CategoryKind | None = None
 
     @field_validator("name_zh", "name_en")
     @classmethod
@@ -153,15 +171,35 @@ class ImportTestCase(TestCaseInput):
 class ImportProblem(ProblemFields):
     model_config = ConfigDict(extra="forbid")
     key: str = Field(pattern=r"^[a-z0-9][a-z0-9._-]{0,99}$")
+    target_id: str | None = Field(default=None, max_length=120)
     categories: list[str] = Field(default_factory=list, max_length=100)
     test_cases: list[ImportTestCase] = Field(default_factory=list, max_length=50)
+    examples: list[ProblemExample] = Field(default_factory=list, max_length=8)
+    images: list[ProblemImage] = Field(default_factory=list, max_length=8)
+
+    @model_validator(mode="after")
+    def render_content(self):
+        self.description = append_images(append_examples(self.description, self.examples), self.images)
+        if self.description_en:
+            self.description_en = append_images(append_examples(self.description_en, self.examples, language="en"), self.images, language="en")
+        if max(len(self.description), len(self.description_en)) > MAX_MARKDOWN_LENGTH:
+            raise ValueError("示例和配图加入后，题面超过长度限制")
+        return self
 
     @field_validator("categories")
     @classmethod
     def validate_categories(cls, values):
         names = {}
         for value in values:
-            name = CategoryInput(name=value.strip()).name
+            cleaned = value.strip()
+            if "/" in cleaned:
+                left, right = (part.strip() for part in cleaned.split("/", 1))
+                if left and right:
+                    name = f"{CategoryInput(name=left).name}/{CategoryInput(name=right).name}"
+                else:
+                    name = CategoryInput(name=cleaned).name
+            else:
+                name = CategoryInput(name=cleaned).name
             names.setdefault(name.casefold(), name)
         return list(names.values())
 
@@ -176,11 +214,17 @@ class ProblemPack(BaseModel):
     format: Literal["torchcode-problems"]
     version: Literal[1]
     problems: list[ImportProblem] = Field(min_length=1, max_length=200)
+    study_plan: StudyPlanPack | None = None
 
     @model_validator(mode="after")
     def validate_keys(self):
-        if len({problem.key for problem in self.problems}) != len(self.problems):
+        keys = {problem.key for problem in self.problems}
+        if len(keys) != len(self.problems):
             raise ValueError("文件中的题目 key 不能重复")
+        if self.study_plan and self.study_plan.sections:
+            section_keys = [key for section in self.study_plan.sections for key in section.keys]
+            if len(section_keys) != len(keys) or set(section_keys) != keys:
+                raise ValueError("题集章节须按顺序各引用一次题包中的所有题目")
         return self
 
 
@@ -251,20 +295,86 @@ class Backup(BaseModel):
     task_ids: list[str] = Field(max_length=10000)
     custom_tasks: list[BackupTask] = Field(max_length=10000)
     categories: list[BackupCategory] = Field(max_length=1000)
+    study_plans: list[StudyPlanBackup] = Field(default_factory=list, max_length=1000)
     task_categories: list[BackupAssignment] = Field(max_length=100000)
     progress: dict[str, BackupProgress] = Field(max_length=10000)
     task_titles: dict[str, BackupTaskTitles] = Field(default_factory=dict, max_length=10000)
+    learning_reviews: list[LearningReview] = Field(default_factory=list, max_length=10000)
 
     @model_validator(mode="after")
     def validate_unique_ids(self):
-        for values in (self.custom_tasks, self.categories):
+        for values in (self.custom_tasks, self.categories, self.study_plans):
             identifiers = [value.id for value in values]
             if len(identifiers) != len(set(identifiers)):
                 raise ValueError("备份中包含重复 ID")
         names = [category.name.casefold() for category in self.categories]
         if len(names) != len(set(names)):
             raise ValueError("备份中包含重名分类")
+        review_ids = [review.task_id for review in self.learning_reviews]
+        if len(review_ids) != len(set(review_ids)):
+            raise ValueError("备份中包含重复的回顾记录")
         return self
+
+
+class BackupExportRequest(BaseModel):
+    task_ids: list[str] | None = Field(default=None, max_length=10000)
+
+
+class CategoryPlanMerge(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    from_id: str = Field(min_length=1, max_length=120)
+    into_id: str = Field(min_length=1, max_length=120)
+
+
+class CategoryPlanRename(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    id: str = Field(min_length=1, max_length=120)
+    name_zh: str = Field(min_length=1, max_length=60)
+    name_en: str = Field(default="", max_length=80)
+
+
+class CategoryPlanReassign(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    task_id: str = Field(min_length=1, max_length=120)
+    category_ids: list[str] = Field(default_factory=list, max_length=20)
+
+
+class CategoryPlanCreateDomain(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    ref: str = Field(min_length=1, max_length=80)
+    name_zh: str = Field(min_length=1, max_length=60)
+    name_en: str = Field(default="", max_length=80)
+    kind: Literal["domain", "track"] = "domain"
+
+
+class CategoryPlanCreateTopic(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    ref: str = Field(min_length=1, max_length=80)
+    name_zh: str = Field(min_length=1, max_length=60)
+    name_en: str = Field(default="", max_length=80)
+    parent_id: str | None = Field(default=None, max_length=120)
+
+
+class CategoryPlanHierarchy(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    id: str = Field(min_length=1, max_length=120)
+    parent_id: str | None = Field(default=None, max_length=120)
+    kind: CategoryKind | None = None
+
+
+class CategoryPlan(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    format: Literal["torchcode-category-plan"]
+    version: Literal[1]
+    create_domains: list[CategoryPlanCreateDomain] = Field(default_factory=list, max_length=100)
+    create_topics: list[CategoryPlanCreateTopic] = Field(default_factory=list, max_length=200)
+    merges: list[CategoryPlanMerge] = Field(default_factory=list, max_length=500)
+    renames: list[CategoryPlanRename] = Field(default_factory=list, max_length=500)
+    set_hierarchy: list[CategoryPlanHierarchy] = Field(default_factory=list, max_length=1000)
+    delete_empty: list[str] = Field(default_factory=list, max_length=500)
+    order: list[str] = Field(default_factory=list, max_length=1000)
+    reassign: list[CategoryPlanReassign] = Field(default_factory=list, max_length=2000)
+    add_tags: list[CategoryPlanReassign] = Field(default_factory=list, max_length=2000)
 
 
 class BackupImage(BaseModel):
@@ -288,10 +398,27 @@ def create_app(database_path=None, environment_manager=None):
     accounts = AccountStore(store.path.with_suffix(".accounts.db")) if origin else None
     current_workspace = ContextVar("current_workspace", default=store)
     workspace = current_workspace.get
+    course_source = (Path(__file__).resolve().parents[1] / "problem-packs/torchcode-from-zero.json").read_bytes() if os.getenv("TORCHCODE_SYNC_COURSE") == "1" else None
+    course_pack = ProblemPack.model_validate_json(course_source).model_dump() if course_source else None
+    course_revision = sha256(course_source).hexdigest() if course_source else None
+
+    def synchronize_course(library):
+        if course_pack is None:
+            return
+        with library.connection() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            current = connection.execute("SELECT value FROM metadata WHERE key = 'torchcode_course_revision'").fetchone()
+            if current and current[0] == course_revision:
+                return
+            library.import_problem_pack(course_pack, True, transaction=connection)
+            connection.execute("INSERT OR REPLACE INTO metadata VALUES ('torchcode_course_revision', ?)", (course_revision,))
+
     templates = get_all_templates()
     environments = environment_manager or EnvironmentManager(store.path.with_suffix(".runtime.json"))
+    topic_graph = TopicGraph(store.path.with_suffix(".topic-graph.lbug"))
     agent_router, mcp_sessions, mcp_app = create_problem_agent(
         store, ProblemPack, MAX_IMPORT_BYTES, {task_id: task["title"] for task_id, task in TASKS.items()},
+        task_reader=lambda task_id: task_details(task_id), environment_manager=environments, topic_graph=topic_graph,
     )
 
     @lru_cache(maxsize=128)
@@ -301,15 +428,18 @@ def create_app(database_path=None, environment_manager=None):
             library.path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
             os.chmod(library.path.parent, 0o700)
         library.initialize(set(TASKS))
+        synchronize_course(library)
+        library.sync_daily_content(store)
         if os.name != "nt":
             os.chmod(library.path, 0o600)
         return library
 
     @lru_cache(maxsize=1)
-    @lru_cache(maxsize=1)
     def guest_workspace():
         library = LibraryStore(store.path.with_suffix(".guest.db"))
         library.initialize(set(TASKS))
+        synchronize_course(library)
+        library.sync_daily_content(store)
         return library
 
     def workspace_for(account):
@@ -320,6 +450,12 @@ def create_app(database_path=None, environment_manager=None):
     @asynccontextmanager
     async def lifespan(application):
         store.initialize(set(TASKS))
+        synchronize_course(store)
+        try:
+            from api.daily import backfill_daily_categories
+            backfill_daily_categories(store)
+        except Exception:
+            pass
         initialize_problem_agent(store)
         if accounts is not None:
             accounts.initialize()
@@ -327,22 +463,34 @@ def create_app(database_path=None, environment_manager=None):
             async with mcp_sessions.run():
                 yield
         finally:
+            topic_graph.close()
             environments.close()
 
     application = FastAPI(title="TorchCode UI Backend", lifespan=lifespan,
                           **({"docs_url": None, "redoc_url": None, "openapi_url": None} if origin else {}))
     application.state.environments = environments
     application.include_router(create_environment_router(environments))
+    application.include_router(create_document_router(workspace))
+    application.include_router(create_daily_router(store, workspace))
     application.include_router(agent_router)
     application.mount("/api/mcp", mcp_app)
 
     @application.exception_handler(EnvironmentBusyError)
     async def environment_busy(request, exception):
         return JSONResponse(status_code=409, content={"detail": str(exception)})
+    application.add_middleware(GZipMiddleware, minimum_size=1024)
     application.add_middleware(CORSMiddleware, allow_origins=["*"], allow_credentials=False,
                                allow_methods=["*"], allow_headers=["*"])
     if accounts is not None:
         add_authentication(application, accounts, origin, guest_origin, current_workspace, workspace_for)
+
+    @application.middleware("http")
+    async def account_model_usage(request, call_next):
+        from api.model_usage import usage_scope
+        if not request.url.path.startswith("/api/problem-agent/"):
+            return await call_next(request)
+        with usage_scope(store, workflow=request.url.path.removeprefix("/api/problem-agent/"), stage="request"):
+            return await call_next(request)
 
     @application.exception_handler(sqlite3.IntegrityError)
     async def integrity_error(request, exception):
@@ -368,7 +516,7 @@ def create_app(database_path=None, environment_manager=None):
                     for index, (task_id, task) in enumerate(TASKS.items(), start=1)
                     if only_task_id is None or task_id == only_task_id]
         tasks = builtins + [{**task, "source": "custom", "hint": ""} for task in snapshot["custom_tasks"]]
-        return [{**task, **{field: snapshot["task_titles"].get(task["id"], {}).get(field, "")
+        return [{**task, **{field: snapshot["task_titles"].get(task["id"], {}).get(field, "") or task.get(field, "")
                            for field in ("title_zh", "title_en")}, "category_ids": assignments.get(task["id"], []),
                  "progress": snapshot["progress"].get(task["id"], empty_progress())} for task in tasks]
 
@@ -376,13 +524,7 @@ def create_app(database_path=None, environment_manager=None):
         snapshot = workspace().task_snapshot(task_id, builtin=task_id in TASKS, record_open=record_open)
         if snapshot is None:
             raise HTTPException(status_code=404, detail="题目不存在，可能已被删除")
-        return library_tasks(snapshot, task_id)[0]
-
-    def task_summaries(tasks):
-        return [{key: value for key, value in task.items() if key not in {"hint", "description", "solution", "initial_code", "progress", "test_cases", "tests_revision"}}
-                | {"search_text": re.sub(r"data:image/[^;]+;base64,[A-Za-z0-9+/=]+", "", task["description"] + "\n" + task["progress"]["notes"]),
-                   "progress": {key: value for key, value in task["progress"].items() if key not in {"code", "notes"}}}
-                for task in tasks]
+        return {**library_tasks(snapshot, task_id)[0], "review": next(iter(snapshot["learning_reviews"]), None)}
 
     @application.get("/api/health")
     def health():
@@ -391,6 +533,38 @@ def create_app(database_path=None, environment_manager=None):
         return {"status": "ok", "database_id": store.database_id(), "service": "torchcode",
                 "project_root": str(Path(__file__).resolve().parent.parent),
                 'api_version': API_VERSION, 'backend_revision': loaded_revision, 'pid': os.getpid()}
+
+    standards_audit_cache = {"at": 0.0, "owner": None, "public": None}
+
+    @application.get("/api/standards/live")
+    def live_standards(request: Request):
+        import time as _time
+        from scripts.audit_live_standards import audit_database
+        account = getattr(request.state, "account", None)
+        is_owner = account is None or account.role == "owner"
+        now = _time.monotonic()
+        if now - standards_audit_cache["at"] > 30.0 or standards_audit_cache["owner"] is None:
+            full = audit_database(store.path, disk_path=store.path.parent)
+            public_ids = {"daily-source-runway", "library-category-coverage", "db-rpo", "db-rto"}
+            public_checks = [item for item in full["checks"] if item["standard_id"] in public_ids]
+            standards_audit_cache["owner"] = full
+            standards_audit_cache["public"] = {
+                "audited_at": full["audited_at"],
+                "window_days": full["window_days"],
+                "summary": {
+                    "total_checks": len(public_checks),
+                    "pass": sum(1 for item in public_checks if item["status"] == "PASS"),
+                    "warn": sum(1 for item in public_checks if item["status"] == "WARN"),
+                    "fail": sum(1 for item in public_checks if item["status"] == "FAIL"),
+                    "tracked_or_unmeasured": sum(1 for item in public_checks if item["status"] in {"TRACKED", "UNMEASURED"}),
+                },
+                "checks": public_checks,
+                "priority_queue": [
+                    item for item in full["priority_queue"] if item["standard_id"] in public_ids
+                ],
+            }
+            standards_audit_cache["at"] = now
+        return standards_audit_cache["owner"] if is_owner else standards_audit_cache["public"]
 
     @application.post('/api/images', status_code=201)
     async def upload_image(request: Request):
@@ -413,22 +587,122 @@ def create_app(database_path=None, environment_manager=None):
         return Response(content=row['content'], media_type=row['content_type'],
                         headers={'Cache-Control': 'private, max-age=31536000, immutable', 'X-Content-Type-Options': 'nosniff'})
 
+    library_response_cache = {}
+    task_response_cache = {}
+    max_library_cache_entries = 16
+    max_task_cache_entries = 64
+
     @application.get("/api/library")
-    def get_library():
-        snapshot = workspace().snapshot()
-        return {"database_id": workspace().database_id(), "api_version": API_VERSION, "categories": snapshot["categories"],
-                "tasks": task_summaries(library_tasks(snapshot))}
+    def get_library(view: Literal["search", "compact"] = "search"):
+        active_store = workspace()
+        cache_key = (active_store.cache_token(), view)
+        cached = library_response_cache.get(cache_key)
+        if cached is not None:
+            return Response(content=cached, media_type="application/json")
+        snapshot = active_store.list_snapshot(view)
+        payload = {"database_id": snapshot["database_id"], "api_version": API_VERSION, "categories": snapshot["categories"],
+                   "tasks": library_summaries(snapshot, TASKS, templates, view), "study_plans": snapshot["study_plans"],
+                   "learning_reviews": snapshot["learning_reviews"]}
+        encoded = json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+        if len(library_response_cache) >= max_library_cache_entries:
+            library_response_cache.clear()
+        library_response_cache[cache_key] = encoded
+        return Response(content=encoded, media_type="application/json")
+
+    @application.get("/api/universe/graph")
+    def get_universe_graph(request: Request):
+        account = getattr(request.state, "account", None)
+        include_private = account is None or account.role == "owner"
+        graph = topic_graph.get_graph(include_private)
+        from api.capability_evidence import graph_with_explorations, saved_assessment
+        return graph_with_explorations(graph, saved_assessment(store) if include_private else None)
+
+    @application.get("/api/universe/paths")
+    def get_universe_paths(request: Request):
+        account = getattr(request.state, "account", None)
+        include_private = account is None or account.role == "owner"
+        from api.universe_paths import list_saved_paths, saved_universe_layout
+        active_store = workspace()
+        with active_store.connection() as database:
+            revision, _ = active_store.category_cleanup_snapshot(database)
+        return {
+            "layout": saved_universe_layout(active_store),
+            "saved_paths": list_saved_paths(active_store) if include_private else [],
+            "categories_revision": revision,
+        }
+
+    @application.put("/api/universe/paths")
+    def put_universe_paths(body: dict, request: Request):
+        account = getattr(request.state, "account", None)
+        if account is not None and account.role != "owner":
+            raise HTTPException(status_code=403, detail="仅站点所有者可以更新星图路线布局")
+        from api.universe_paths import (
+            UniverseLayoutSaveRequest,
+            compute_topological_category_order,
+            save_universe_layout,
+        )
+        try:
+            parsed = UniverseLayoutSaveRequest.model_validate(body)
+        except ValueError as error:
+            raise HTTPException(status_code=422, detail=str(error)) from error
+        active_store = workspace()
+        saved = save_universe_layout(active_store, parsed.layout)
+        synced_order = None
+        if parsed.sync_category_order:
+            with active_store.connection() as database:
+                _, categories = active_store.category_cleanup_snapshot(database)
+            current_ids = [
+                cat_id for cat_id, _ in sorted(categories.items(), key=lambda pair: pair[1]["position"])
+            ]
+            synced_order = compute_topological_category_order(parsed.layout, current_ids)
+            active_store.reorder_categories(synced_order)
+        return {"layout": saved, "synced_category_order": synced_order}
+
+    @application.delete("/api/universe/paths")
+    def reset_universe_paths(request: Request):
+        account = getattr(request.state, "account", None)
+        if account is not None and account.role != "owner":
+            raise HTTPException(status_code=403, detail="仅站点所有者可以重置星图布局")
+        from api.universe_paths import delete_universe_layout
+        delete_universe_layout(workspace())
+        return {"reset": True}
+
+    @application.delete("/api/universe/paths/saved/{path_id}")
+    def remove_saved_universe_path(path_id: str, request: Request):
+        account = getattr(request.state, "account", None)
+        if account is not None and account.role != "owner":
+            raise HTTPException(status_code=403, detail="仅站点所有者可以删除已保存路线")
+        from api.universe_paths import delete_saved_path
+        return {"saved_paths": delete_saved_path(workspace(), path_id)}
+
+    @application.post("/api/study-plans", status_code=201)
+    def create_plan(body: StudyPlanInput):
+        return workspace().save_study_plan(body.model_dump(), set(TASKS))
+
+    @application.put("/api/study-plans/{identifier}")
+    def update_plan(identifier: str, body: StudyPlanInput):
+        return workspace().save_study_plan(body.model_dump(exclude={"category"} - body.model_fields_set), set(TASKS), identifier)
+
+    @application.delete("/api/study-plans/{identifier}", status_code=204)
+    def delete_plan(identifier: str):
+        workspace().delete_study_plan(identifier)
 
     @application.get("/api/tasks")
     def list_tasks():
-        return task_summaries(library_tasks(workspace().snapshot()))
+        return library_summaries(workspace().list_snapshot(), TASKS, templates, "search")
 
     @application.get("/api/problem-import/schema")
     def problem_import_schema():
         return ProblemPack.model_json_schema()
 
     @application.post("/api/problem-import")
-    async def import_problems(request: Request, apply: bool = False):
+    async def import_problems(
+        request: Request,
+        apply: bool = False,
+        replace: bool = False,
+        replace_keys: str = "",
+        replace_targets: str = "",
+    ):
         raw = bytearray()
         async for chunk in request.stream():
             if len(raw) + len(chunk) > MAX_IMPORT_BYTES:
@@ -439,22 +713,59 @@ def create_app(database_path=None, environment_manager=None):
         except ValidationError as error:
             issues = error.errors(include_url=False, include_context=False, include_input=False)
             raise HTTPException(status_code=422, detail=issues) from error
-        return await run_in_threadpool(workspace().import_problems, [problem.model_dump() for problem in pack.problems], apply)
+        parsed_replace_keys = [key.strip() for key in replace_keys.split(",") if key.strip()]
+        parsed_replace_targets = {}
+        for pair in replace_targets.split(","):
+            if ":" in pair:
+                key, target_id = pair.split(":", 1)
+                if key.strip() and target_id.strip():
+                    parsed_replace_targets[key.strip()] = target_id.strip()
+        return await run_in_threadpool(
+            workspace().import_problem_pack,
+            pack.model_dump(),
+            apply,
+            replace=replace,
+            replace_keys=parsed_replace_keys,
+            replace_targets=parsed_replace_targets,
+        )
 
     @application.post("/api/tasks", status_code=201)
     def create_task(request: TaskInput):
         return task_details(workspace().create_task(request.model_dump()))
 
     @application.get("/api/tasks/{task_id}")
-    def get_task(task_id: str, request: Request):
+    def get_task(task_id: str, request: Request, record_open: bool = True):
         account = getattr(request.state, "account", None)
-        return task_details(task_id, record_open=account is None or account.role != "guest")
+        should_record = record_open and (account is None or account.role != "guest")
+        if not should_record:
+            active_store = workspace()
+            cache_key = (active_store.cache_token(), task_id)
+            cached = task_response_cache.get(cache_key)
+            if cached is not None:
+                return Response(content=cached, media_type="application/json")
+            payload = task_details(task_id, record_open=False)
+            encoded = json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+            if len(task_response_cache) >= max_task_cache_entries:
+                task_response_cache.clear()
+            task_response_cache[cache_key] = encoded
+            return Response(content=encoded, media_type="application/json")
+        return task_details(task_id, record_open=True)
+
+    @application.post("/api/tasks/{task_id}/opened")
+    def mark_task_opened(task_id: str, request: Request):
+        account = getattr(request.state, "account", None)
+        if account is not None and account.role == "guest":
+            return {"last_opened_at": None}
+        if task_id not in TASKS and not workspace().has_task(task_id):
+            raise HTTPException(status_code=404, detail="题目不存在，可能已被删除")
+        workspace().record_opened(task_id)
+        return {"last_opened_at": datetime.now(timezone.utc).isoformat(timespec="milliseconds")}
 
     @application.put("/api/tasks/{task_id}")
     def update_task(task_id: str, request: TaskInput):
         if task_details(task_id)["source"] != "custom":
             raise HTTPException(status_code=400, detail="内置题目内容由判题引擎维护，可以调整分类或添加个人解法")
-        excluded_fields = {"solution"} - request.model_fields_set
+        excluded_fields = {"solution", "title_en", "description_en", "solution_en"} - request.model_fields_set
         workspace().update_task(task_id, request.model_dump(exclude=excluded_fields))
         return task_details(task_id)
 
@@ -481,15 +792,26 @@ def create_app(database_path=None, environment_manager=None):
 
     @application.patch("/api/tasks/{task_id}/progress")
     def update_progress(task_id: str, request: ProgressChange, http_request: Request):
-        task = task_details(task_id)
+        is_builtin = task_id in TASKS
+        if not is_builtin and not workspace().has_task(task_id):
+            raise HTTPException(status_code=404, detail="题目不存在，可能已被删除")
         changes = request.model_dump(exclude_unset=True)
         account = getattr(http_request.state, "account", None)
-        if task["source"] == "builtin" and changes.get("status") == "solved" and (account is None or account.role == "owner"):
+        if is_builtin and changes.get("status") == "solved" and (account is None or account.role == "owner"):
             raise HTTPException(status_code=400, detail="内置题目通过运行测试标记完成")
         if "draft_updated_at" in changes:
             changes["draft_updated_at"] = (request.draft_updated_at.astimezone(timezone.utc).isoformat(timespec="milliseconds")
                                             if request.draft_updated_at else timestamp())
         return workspace().update_progress(task_id, changes)
+
+    @application.post("/api/tasks/{task_id}/review")
+    def save_review(task_id: str, request: ReviewInput):
+        if task_id not in TASKS and not workspace().has_task(task_id):
+            raise HTTPException(status_code=404, detail="题目不存在，可能已被删除")
+        try:
+            return record_review(workspace(), task_id, request)
+        except ReviewConflictError as error:
+            raise HTTPException(status_code=409, detail=str(error)) from error
 
     @application.post("/api/submit/{task_id}")
     def submit_code(task_id: str, request: SubmitRequest):
@@ -516,10 +838,24 @@ def create_app(database_path=None, environment_manager=None):
             result["progress"] = store.update_progress(task_id, {"status": "attempted"}, "tests")
         return result
 
+    @application.get("/api/categories/export")
+    def export_categories():
+        return workspace().export_categories_snapshot(TASKS)
+
+    @application.post("/api/categories/plan")
+    def apply_category_plan(request: CategoryPlan, apply: bool = False):
+        return workspace().apply_category_plan(request.model_dump(), set(TASKS), apply)
+
     @application.post("/api/categories", status_code=201)
     def create_category(request: CategoryInput):
-        category_id = workspace().create_category(request.name)
-        return next(category for category in workspace().snapshot()["categories"] if category["id"] == category_id)
+        category_id = workspace().create_category(
+            request.name,
+            parent_id=request.parent_id,
+            kind=request.kind or ("topic" if request.parent_id else "domain"),
+            name_zh=request.name_zh,
+            name_en=request.name_en,
+        )
+        return next(category for category in workspace().list_snapshot("compact")["categories"] if category["id"] == category_id)
 
     @application.put("/api/categories/order")
     def reorder_categories(request: CategoryOrder):
@@ -528,7 +864,15 @@ def create_app(database_path=None, environment_manager=None):
 
     @application.put("/api/categories/{category_id}")
     def rename_category(category_id: str, request: CategoryInput):
-        workspace().rename_category(category_id, request.name, request.name_zh, request.name_en)
+        fields_set = request.model_fields_set
+        workspace().rename_category(
+            category_id,
+            request.name,
+            request.name_zh,
+            request.name_en,
+            parent_id=request.parent_id if "parent_id" in fields_set else "UNSET",
+            kind=request.kind if "kind" in fields_set else "UNSET",
+        )
         return {"saved": True}
 
     @application.delete("/api/categories/{category_id}")
@@ -543,7 +887,7 @@ def create_app(database_path=None, environment_manager=None):
 
     @application.post("/api/library/migrate")
     def migrate_legacy(request: LegacyRecords):
-        known_ids = {task["id"] for task in library_tasks(store.snapshot())}
+        known_ids = set(TASKS) | {task["id"] for task in store.list_snapshot("compact")["custom_tasks"]}
         return {"migrated": store.migrate_legacy(set(request.solved_ids), request.drafts, known_ids)}
 
     @application.get("/api/library/backup")
@@ -552,9 +896,33 @@ def create_app(database_path=None, environment_manager=None):
         backup["task_ids"] = list(TASKS) + [task["id"] for task in backup["custom_tasks"]]
         return backup
 
+    @application.post("/api/library/backup")
+    def export_selected_backup(request: BackupExportRequest):
+        if request.task_ids is not None and not request.task_ids:
+            raise HTTPException(status_code=422, detail="请至少选择一道要导出的题目")
+        backup = workspace().export_backup(request.task_ids)
+        all_known = list(TASKS) + [task["id"] for task in backup["custom_tasks"]]
+        if request.task_ids is None:
+            backup["task_ids"] = all_known
+            return backup
+        selected = set(request.task_ids)
+        backup["task_ids"] = [task_id for task_id in all_known if task_id in selected]
+        return backup
+
+    @application.post("/api/library/export-pack")
+    def export_selected_pack(request: BackupExportRequest):
+        if not request.task_ids:
+            raise HTTPException(status_code=422, detail="请至少选择一道要导出的自建题目")
+        return workspace().export_problem_pack(request.task_ids)
+
     @application.post("/api/library/restore")
-    def import_backup(request: Backup):
-        return workspace().import_backup(request.model_dump(), set(TASKS))
+    def import_backup(request: Backup, overwrite_existing: bool = True, include_progress: bool = True):
+        return workspace().import_backup(
+            request.model_dump(),
+            set(TASKS),
+            overwrite_existing=overwrite_existing,
+            include_progress=include_progress,
+        )
 
     return application
 

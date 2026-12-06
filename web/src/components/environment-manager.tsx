@@ -6,7 +6,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { ArrowLeft, Check, Download, FolderPlus, Package, Plus, RefreshCw, Search, Terminal, Trash2, X } from "lucide-react";
+import { ArrowLeft, Check, Download, FolderPlus, Package, Plus, RefreshCw, Search, Sparkles, Terminal, Trash2, X } from "lucide-react";
 import { api, errorMessage } from "@/lib/api";
 import { environmentReturnPath, PythonEnvironment, runtimeKind, RuntimeKind, RuntimeState } from "@/lib/runtime";
 import { ListPagination } from "./list-pagination";
@@ -15,6 +15,7 @@ import { ErrorNotice, Modal } from "./ui";
 
 const PYTHON_VERSIONS = ["3.11", "3.10", "3.12", "3.13"];
 const EnvironmentPackages = dynamic(() => import("./environment-packages").then((module) => module.EnvironmentPackages), { loading: DialogLoading });
+const EnvironmentAgent = dynamic(() => import("./environment-agent").then((module) => module.EnvironmentAgent), { loading: DialogLoading });
 const ENVIRONMENTS_PER_PAGE = 6;
 const KIND_LABELS: Record<RuntimeKind, string> = { backend: "后端", conda: "Conda", uv: "uv", venv: "venv" };
 const JOB_LABELS = {
@@ -34,6 +35,8 @@ export function EnvironmentManager() {
   const [location, setLocation] = useState<"default" | "custom">("default");
   const [prefix, setPrefix] = useState("");
   const [version, setVersion] = useState("3.11");
+  const [creationKind, setCreationKind] = useState<"venv" | "conda">("venv");
+  const [isAgentOpen, setIsAgentOpen] = useState(false);
   const [target, setTarget] = useState("");
   const [packages, setPackages] = useState("");
   const [packageEnvironment, setPackageEnvironment] = useState<PythonEnvironment | null>(null);
@@ -58,6 +61,7 @@ export function EnvironmentManager() {
   const packageTargets = state?.environments.filter((environment) => environment.can_install && environment.has_python) || [];
   const packageTarget = packageTargets.find((environment) => environment.id === target) ?? packageTargets[0];
   const isCustomLocation = location === "custom";
+  const creationVersion = creationKind === "venv" ? state?.venv_python_version ?? "" : version;
   const jobStatus = state?.job?.status;
   const environments = state?.environments ?? [];
   const search = query.trim().toLocaleLowerCase();
@@ -121,7 +125,7 @@ export function EnvironmentManager() {
 
   function createEnvironment() {
     const destination = isCustomLocation ? { prefix: prefix.trim() } : { name: name.trim() };
-    void perform("/environments", { ...destination, python_version: version });
+    void perform("/environments", { ...destination, python_version: creationVersion, kind: creationKind });
   }
 
   function turnPage(nextPage: number) {
@@ -181,8 +185,9 @@ export function EnvironmentManager() {
   }
 
   return <main className="library-scroll" ref={scrollContainer}><div className="library-content environment-content">
-    <div className="page-heading"><h1>{t("运行环境")}</h1>
-      <Link className="button" href={environmentReturnPath(parameters.get("returnTo"))}><ArrowLeft size={15} />{parameters.get("returnTo") ? t("返回题目") : t("返回题库")}</Link></div>
+    <div className="page-heading"><h1>{t("运行环境")}</h1><div className="environment-list-actions">
+      <button className="button button-primary" disabled={isMaintenanceDisabled} onClick={() => setIsAgentOpen(true)}><Sparkles size={16} />{t("AI 配置环境")}</button>
+      <Link className="button" href={environmentReturnPath(parameters.get("returnTo"))}><ArrowLeft size={15} />{parameters.get("returnTo") ? t("返回题目") : t("返回题库")}</Link></div></div>
     <div className="runtime-current"><Terminal size={20} /><div><span className="muted">{t("当前运行环境")}</span><strong>{state?.selected.name ? t(state.selected.name) : t(isLoading ? "正在读取…" : "无法读取运行环境")}</strong><code>{state?.selected.python}</code></div><span className="runtime-scope">{t("对下一次运行生效 · 自动记住选择")}</span></div>
     <ErrorNotice message={error || state?.error || ""} onRetry={() => void load(true)} />
     {state?.discovery_error && <div className="execution-warning">{t(state.discovery_error)}</div>}
@@ -204,7 +209,7 @@ export function EnvironmentManager() {
       {isLoading && !state && <LoadingState />}
       {!!state && !matching.length && <div className="empty-state">{t("没有匹配的环境")}</div>}
       <div className="environment-list">{state && visibleEnvironments.map((environment) => <article className={`environment-card ${state.selected.id === environment.id ? "selected" : ""}`} key={environment.id}>
-        <div className="environment-card-heading"><h3>{t(environment.name)}</h3><span className="tag">{t(KIND_LABELS[runtimeKind(environment)])}</span>{environment.version && <span className="muted">Python {environment.version}</span>}{state.selected.id === environment.id && <span className="runtime-active"><Check size={13} />{t("当前使用")}</span>}{!environment.has_python && <span className="runtime-missing">{t("Python 不可用")}</span>}</div>
+        <div className="environment-card-heading"><h3>{t(environment.name)}</h3><span className="tag">{t(KIND_LABELS[runtimeKind(environment)])}</span>{environment.version && <span className="muted">Python {environment.version}</span>}{environment.has_torch && <span className="tag">torch ✓</span>}{environment.has_numpy && <span className="tag">numpy ✓</span>}{state.selected.id === environment.id && <span className="runtime-active"><Check size={13} />{t("当前使用")}</span>}{!environment.has_python && <span className="runtime-missing">{t("Python 不可用")}</span>}</div>
         <code>{environment.has_python ? environment.python : environment.prefix}</code>
         {environment.is_backend && <p className="muted">{t("正在承载网页后端，保留原有依赖。")}</p>}
         <div className="environment-card-actions"><button className="button button-small" aria-label={t("使用环境 {0}", environment.name)} disabled={isDisabled || !environment.has_python || state.selected.id === environment.id} onClick={() => selectEnvironment(environment)}>{t("使用此环境")}</button>
@@ -218,18 +223,20 @@ export function EnvironmentManager() {
         </div>
       </article>)}</div>
       <ListPagination label={t("环境分页")} summary={t("第 {0}–{1} 项，共 {2} 个环境", firstIndex + 1, firstIndex + visibleEnvironments.length, matching.length)} page={currentPage} pageCount={pageCount} onChange={turnPage} />
-    </section><div className="environment-forms"><section className="environment-panel"><div className="environment-section-heading"><div><h2><FolderPlus size={17} />{t("新建 Conda 环境")}</h2><p className="muted">{t("安装独立的 Python 和 pip；运行内置题还需安装 torch。")}</p></div></div>
+    </section><div className="environment-forms"><section className="environment-panel"><div className="environment-section-heading"><div><h2><FolderPlus size={17} />{t("新建运行环境")}</h2><p className="muted">{t("独立 Python 环境无需 Conda；运行内置题还需安装 torch。")}</p></div></div>
       <form className="form-stack" onSubmit={(event) => { event.preventDefault(); createEnvironment(); }}>
-        <label className="form-label">{t("安装位置")}<select className="field" value={location} disabled={isMaintenanceDisabled || !state?.conda_available} onChange={(event) => setLocation(event.target.value as typeof location)}>
-          <option value="default">{t("Conda 默认位置")}</option><option value="custom">{t("自定义路径")}</option>
+        <label className="form-label">{t("环境类型")}<select className="field" value={creationKind} disabled={isMaintenanceDisabled} onChange={(event) => setCreationKind(event.target.value as typeof creationKind)}><option value="venv">{t("独立 Python（无需 Conda）")}</option>{state?.conda_available && <option value="conda">Conda</option>}</select></label>
+        <label className="form-label">{t("安装位置")}<select className="field" value={location} disabled={isMaintenanceDisabled} onChange={(event) => setLocation(event.target.value as typeof location)}>
+          <option value="default">{t(creationKind === "conda" ? "Conda 默认位置" : "服务器托管目录")}</option><option value="custom">{t("自定义路径")}</option>
         </select></label>
         {isCustomLocation ? <>
-          <label className="form-label">{t("环境目录")}<input className="field" value={prefix} maxLength={1024} required placeholder="E:\CondaEnvs\ml-study"
-            aria-describedby="environment-prefix-help" spellCheck={false} disabled={isMaintenanceDisabled || !state?.conda_available} onChange={(event) => setPrefix(event.target.value)} /></label>
+          <label className="form-label">{t("环境目录")}<input className="field" value={prefix} maxLength={1024} required placeholder={state?.host_os === "linux" ? "/opt/torchcode-envs/ml-study" : "E:\\CondaEnvs\\ml-study"}
+            aria-describedby="environment-prefix-help" spellCheck={false} disabled={isMaintenanceDisabled} onChange={(event) => setPrefix(event.target.value)} /></label>
           <p id="environment-prefix-help" className="muted runtime-form-note">{t("填写最终目录的绝对路径。上一级目录须已存在，环境目录须尚未创建。目录名将作为环境名。")}</p>
-        </> : <label className="form-label">{t("环境名称")}<input className="field" value={name} maxLength={40} required placeholder={t("例如 torchcode-study")} disabled={isMaintenanceDisabled || !state?.conda_available} onChange={(event) => setName(event.target.value)} /></label>}
-        <label className="form-label">{t("Python 版本")}<select className="field" value={version} disabled={isMaintenanceDisabled || !state?.conda_available} onChange={(event) => setVersion(event.target.value)}>{PYTHON_VERSIONS.map((item) => <option key={item}>{item}</option>)}</select></label>
-        <button className="button button-primary" disabled={isMaintenanceDisabled || !state?.conda_available || !(isCustomLocation ? prefix.trim() : name.trim())}><FolderPlus size={15} />{t("创建并安装")}</button>
+        </> : <label className="form-label">{t("环境名称")}<input className="field" value={name} maxLength={40} required pattern="[A-Za-z][A-Za-z0-9_-]{0,39}" placeholder={t("例如 torchcode-study")} disabled={isMaintenanceDisabled} onChange={(event) => setName(event.target.value)} /></label>}
+        <label className="form-label">{t("Python 版本")}<select className="field" value={creationVersion} disabled={isMaintenanceDisabled || creationKind === "venv"} onChange={(event) => setVersion(event.target.value)}>{(creationKind === "venv" ? [creationVersion] : PYTHON_VERSIONS).map((item) => <option key={item}>{item}</option>)}</select></label>
+        <p className="muted runtime-form-note">{t("管理的是服务器上的环境，不会读取或修改访问者电脑中的 Python。")}</p>
+        <button className="button button-primary" disabled={isMaintenanceDisabled || !creationVersion || !(isCustomLocation ? prefix.trim() : name.trim())}><FolderPlus size={15} />{t("创建并安装")}</button>
       </form>
     </section><section className="environment-panel"><div className="environment-section-heading"><div><h2><Download size={17} />{t("安装 Python 依赖")}</h2><p className="muted">{t("安装到指定环境。每行一个包名，可指定版本。")}</p></div></div>
       <form className="form-stack" onSubmit={(event) => { event.preventDefault(); if (packageTarget) void perform("/environments/packages", { environment_id: packageTarget.id, packages: packages.trim().split(/\s+/).filter(Boolean) }); }}>
@@ -268,5 +275,6 @@ export function EnvironmentManager() {
     {packageEnvironment && <EnvironmentPackages key={packageEnvironment.id} environment={packageEnvironment}
       disabled={isMaintenanceDisabled} isChangingEnvironment={hasRunningJob} job={state?.job ?? null}
       onJobStart={() => load(false, true)} onClose={() => setPackageEnvironment(null)} />}
+    {isAgentOpen && state && <EnvironmentAgent state={state} initialTaskId={parameters.get("taskId") ?? ""} onClose={() => setIsAgentOpen(false)} onStarted={async () => { await load(false, true); setIsAgentOpen(false); }} />}
   </div></main>;
 }

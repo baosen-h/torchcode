@@ -1,0 +1,378 @@
+{
+  "domains": [
+    {
+      "id": "documents",
+      "label": {
+        "zh-CN": "文档与阅读",
+        "en": "Documents & reading"
+      },
+      "database": "workspace",
+      "summary": {
+        "zh-CN": "文档、双语主题和阅读位置保存在所属工作区。标题和分类可以独立更新。",
+        "en": "Documents, bilingual topics, and reading position live in the workspace. Titles and categories can be updated independently."
+      },
+      "tables": [
+        [
+          "document_categories",
+          "id · name_zh · name_en · key_zh · key_en"
+        ],
+        [
+          "documents",
+          "id · category_id · name · title_zh · title_en · content · page · zoom"
+        ],
+        [
+          "images",
+          "id · content_type · content"
+        ]
+      ],
+      "relations": [
+        {
+          "from": "document_categories",
+          "to": "documents",
+          "kind": "foreign",
+          "label": {
+            "zh-CN": "一个主题可用于多份文档，文档也可以未分类",
+            "en": "One topic can cover many documents. A document may be uncategorized."
+          }
+        }
+      ]
+    },
+    {
+      "id": "practice",
+      "label": {
+        "zh-CN": "题目与题集",
+        "en": "Practice & collections"
+      },
+      "database": "workspace",
+      "summary": {
+        "zh-CN": "内置题定义来自代码，自建题保存在工作区。进度、分类和题集复用题目 ID。",
+        "en": "Built-in problems are defined in code. Custom problems are stored in each workspace. Progress, categories, and plans share problem IDs."
+      },
+      "tables": [
+        [
+          "custom_tasks",
+          "id · problem_number · title · test_cases_json"
+        ],
+        [
+          "progress",
+          "task_id · status · code · notes"
+        ],
+        [
+          "task_titles",
+          "task_id · title_zh · title_en"
+        ],
+        [
+          "learning_reviews",
+          "task_id · rating · due_at"
+        ],
+        [
+          "categories",
+          "id · name_zh · name_en · position"
+        ],
+        [
+          "task_categories",
+          "task_id · category_id"
+        ],
+        [
+          "study_plans",
+          "id · title · category · items_json"
+        ]
+      ],
+      "relations": [
+        {
+          "from": "categories",
+          "to": "task_categories",
+          "kind": "foreign",
+          "label": {
+            "zh-CN": "分类外键，删除分类时清除关联",
+            "en": "Foreign key. Deleting a category removes its assignments."
+          }
+        },
+        {
+          "from": "custom_tasks",
+          "to": "progress",
+          "kind": "application",
+          "label": {
+            "zh-CN": "按题目 ID 关联，同样适用于代码定义的内置题",
+            "en": "Problem ID links practice history, including built-in problems."
+          }
+        },
+        {
+          "from": "study_plans",
+          "to": "custom_tasks",
+          "kind": "json",
+          "label": {
+            "zh-CN": "题集按顺序保存题目 ID，也可以引用内置题",
+            "en": "Plans store ordered IDs and can also reference built-in problems."
+          }
+        }
+      ]
+    },
+    {
+      "id": "accounts",
+      "label": {
+        "zh-CN": "账户与会话",
+        "en": "Accounts & sessions"
+      },
+      "database": "accounts",
+      "summary": {
+        "zh-CN": "身份验证使用独立数据库。登录身份决定 API 访问哪一个学习工作区。",
+        "en": "Authentication uses a separate SQLite database. The signed-in identity determines which workspace the API opens."
+      },
+      "tables": [
+        [
+          "accounts",
+          "id · email · role"
+        ],
+        [
+          "sessions",
+          "digest · account_id · expires_at"
+        ],
+        [
+          "account_avatars",
+          "account_id · revision"
+        ],
+        [
+          "invitations",
+          "digest · expires_at"
+        ],
+        [
+          "account_invitations",
+          "account_id · invitation_digest"
+        ],
+        [
+          "email_codes",
+          "email · purpose · expires_at"
+        ],
+        [
+          "auth_attempts",
+          "bucket · attempted_at"
+        ]
+      ],
+      "relations": [
+        {
+          "from": "accounts",
+          "to": "sessions",
+          "kind": "foreign",
+          "label": {
+            "zh-CN": "一个账户可同时拥有多个会话",
+            "en": "An account can have multiple sessions."
+          }
+        },
+        {
+          "from": "accounts",
+          "to": "account_avatars",
+          "kind": "foreign",
+          "label": {
+            "zh-CN": "头像随账户管理",
+            "en": "Avatars belong to accounts."
+          }
+        }
+      ]
+    },
+    {
+      "id": "publication",
+      "label": {
+        "zh-CN": "每日出版",
+        "en": "Daily publishing"
+      },
+      "database": "primary",
+      "summary": {
+        "zh-CN": "出版内容集中共享；待办选稿和生成队列持久保存。每篇教程与练习校验通过即追加发布，失败项后续续补。",
+        "en": "Publication is shared. Durable selection jobs and generation queues support immediate verified publication and later completion."
+      },
+      "tables": [
+        [
+          "daily_lesson_drafts",
+          "issue_date · source_id · article_json"
+        ],
+        [
+          "daily_issues",
+          "issue_date · articles_json · pack_json"
+        ],
+        [
+          "daily_editorial_jobs",
+          "issue_date · job_id · section · candidates_json · completed · last_error"
+        ],
+        [
+          "daily_generation_queue",
+          "issue_date · source_id · article_json"
+        ]
+      ],
+      "relations": [
+        {
+          "from": "daily_lesson_drafts",
+          "to": "daily_issues",
+          "kind": "application",
+          "label": {
+            "zh-CN": "按日期组织草稿，经校验后发布为一期",
+            "en": "Drafts are grouped by date and validated before publication."
+          }
+        }
+      ]
+    },
+    {
+      "id": "tools",
+      "label": {
+        "zh-CN": "模型与工具",
+        "en": "Models & tools"
+      },
+      "database": "primary",
+      "summary": {
+        "zh-CN": "主工作区保存加密的模型连接、MCP 令牌摘要以及数据库迁移记录。",
+        "en": "The primary workspace stores encrypted model connections, MCP token digests, and migration records."
+      },
+      "tables": [
+        [
+          "model_connections",
+          "provider · base_url · encrypted_key · wire_api"
+        ],
+        [
+          "mcp_access_tokens",
+          "id · digest · scope · expires_at"
+        ],
+        [
+          "metadata",
+          "key · value"
+        ]
+      ],
+      "relations": []
+    },
+    {
+      "id": "topic-graph",
+      "label": {
+        "zh-CN": "知识图谱",
+        "en": "Knowledge graph"
+      },
+      "database": "graph",
+      "summary": {
+        "zh-CN": "主题和边在 LadybugDB 中查询。能力边界 Agent 可以更新已验证的候选主题优先级。",
+        "en": "LadybugDB queries topics and edges. The assessment agent can update the ranking of validated frontier candidates."
+      },
+      "tables": [
+        [
+          "Topic",
+          "id · rank"
+        ],
+        [
+          "Adjacent",
+          "from · to · planned"
+        ]
+      ],
+      "relations": [
+        {
+          "from": "Adjacent",
+          "to": "Topic",
+          "kind": "graph",
+          "label": {
+            "zh-CN": "每条边连接两个主题，planned 标识未来主题连线。",
+            "en": "Each relationship links two topics. The planned flag marks a future connection."
+          }
+        }
+      ]
+    },
+    {
+      "id": "generation",
+      "label": {
+        "zh-CN": "每日发布与生成记账",
+        "en": "Daily publishing and generation usage"
+      },
+      "database": "workspace",
+      "summary": {
+        "zh-CN": "按期、来源与步骤保存草稿和用量。只存数字、状态与模型，不保存提示词、密钥或原始响应。未知消耗保留预留预算。",
+        "en": "Persist drafts and usage by edition, source and stage. Usage records store numbers, status and model, without prompts, keys or raw responses; unknown usage retains its reservation."
+      },
+      "tables": [
+        [
+          "daily_issues",
+          "issue_date · articles_json · pack_json"
+        ],
+        [
+          "daily_stage_drafts",
+          "issue_date · source_id · stage · content_json"
+        ],
+        [
+          "model_usage",
+          "workflow · issue_date · source_id · stage · model · tokens · validation"
+        ]
+      ],
+      "relations": [
+        {
+          "from": "daily_stage_drafts",
+          "to": "daily_issues",
+          "kind": "application",
+          "label": {
+            "zh-CN": "分步校验后发布，失败步骤不丢弃合格草稿",
+            "en": "Publish validated stages and retain valid drafts after failures"
+          }
+        },
+        {
+          "from": "model_usage",
+          "to": "daily_issues",
+          "kind": "application",
+          "label": {
+            "zh-CN": "按期记账，失败请求仍保留消耗或未知用量",
+            "en": "Account by edition, including failed requests and unknown usage"
+          }
+        }
+      ]
+    }
+  ],
+  "roadmap": [
+    {
+      "stage": "live",
+      "title": {
+        "zh-CN": "分段读取与分类覆盖索引",
+        "en": "Incremental reads and a covering category index"
+      },
+      "description": {
+        "zh-CN": "PDF 按请求区间读取。分类管理按分类 ID 查找关联题目，题目 ID 由索引直接返回。",
+        "en": "PDF range requests read the requested bytes. Category operations get problem IDs directly from the category index."
+      }
+    },
+    {
+      "stage": "live",
+      "title": {
+        "zh-CN": "双语文档分类与版本迁移",
+        "en": "Bilingual categories and versioned migration"
+      },
+      "description": {
+        "zh-CN": "分类外键、双语名称唯一约束和列表索引随本次版本上线。迁移与版本记录在同一事务内提交。",
+        "en": "This release adds the category foreign key, bilingual uniqueness constraints, and list indexes. The migration and its version record commit together."
+      }
+    },
+    {
+      "stage": "next",
+      "title": {
+        "zh-CN": "按分类分页与正文检索",
+        "en": "Category pagination and text search"
+      },
+      "description": {
+        "zh-CN": "当文档列表的传输体积或响应时间成为瓶颈时，将筛选和游标分页移到服务端；需要正文检索时使用 FTS5。",
+        "en": "Move filtering and cursor pagination to the server when payload size or response time becomes a bottleneck. Use FTS5 when full-text search is needed."
+      }
+    },
+    {
+      "stage": "later",
+      "title": {
+        "zh-CN": "题集条目关系化",
+        "en": "Normalize collection items"
+      },
+      "description": {
+        "zh-CN": "出现按题目反查或题集并发编辑需求时，引入 study_plan_items，并按 plan_id 和 position 保存顺序。",
+        "en": "Introduce study_plan_items when reverse lookup or concurrent editing is needed. Preserve order using plan_id and position."
+      }
+    },
+    {
+      "stage": "later",
+      "title": {
+        "zh-CN": "附件与阅读状态分离",
+        "en": "Separate attachment storage and reading state"
+      },
+      "description": {
+        "zh-CN": "以备份和恢复耗时为依据，评估拆出大文件与预览。",
+        "en": "Use measured backup and restore times to decide when to separate large documents and previews."
+      }
+    }
+  ]
+}

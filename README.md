@@ -10,7 +10,7 @@ Test the read-only demo at [demo-torchcode.duckdns.org](https://demo-torchcode.d
 
 ## Quick start
 
-Install Python 3.10+, Node.js 20.9+, and npm. The Windows launcher uses Miniconda or Anaconda.
+Install Python 3.10+, Node.js 22.13+, and npm. The Windows launcher uses Miniconda or Anaconda.
 
 ```sh
 git clone https://github.com/baosen-h/torchcode.git
@@ -30,10 +30,15 @@ For manual startup, run `python -m uvicorn api.main:app --host 127.0.0.1 --port 
 ## What you can do
 
 - Create and organize problems with Markdown, images, source links, and multiple categories. Save solutions and track completed or recently opened problems. Switch between English and Chinese from the header.
-- Run Python code and custom tests in a selected Conda, uv, or venv environment. The Environments page supports listing, searching, installing, and uninstalling packages in supported environments.
+- Run Python code and custom tests in a selected Conda, uv, or venv environment. Create isolated Python environments without Conda, or let AI analyze an exercise and review a dependency plan before creating an environment or adding packages to an existing one. Online environment management is limited to the site owner.
+- Keep PDF, Word, Markdown, and text files in a private document library with zoom, headings, full-screen reading, and saved reading progress. Files are limited to 30 MB each and 500 MB per library. Legacy `.doc` previews require LibreOffice on the server (`TORCHCODE_LIBREOFFICE` can specify its executable); originals can still be saved and downloaded without it.
 - Import problem packs through the browser, CLI, or MCP. Packs can include starter code, tests, and reference solutions. [Problem pack format](web/public/problem-import/format.md) · [MCP setup](docs/torchcode-mcp.md)
 - Generate practice problems, order categories, and organize bilingual problem titles with a connected model.
 - Export or restore a JSON backup from the library. Your local library is stored in `data/library.db` by default.
+
+Documents live in the corresponding account's SQLite database and are not included in problem-library JSON backups. Back up the database files to preserve the full document library.
+
+PDF files use the browser's built-in reader for continuous scrolling, zoom, and selecting text to copy with Ctrl+C. Image-only scans need OCR before text can be selected. Word, Markdown, and plain text use the in-app reader with saved position and font size.
 
 ![Python editor and custom test results in English](assets/screenshots/en/test-results.png)
 

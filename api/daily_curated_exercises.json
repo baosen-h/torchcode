@@ -1,0 +1,224 @@
+{
+  "7758c04a629331bf": {
+    "title": "从光变序列中提取候选凌星",
+    "title_en": "Extract candidate transits from a light curve",
+    "description": "给定按时间采样的整数亮度列表 `flux` 和阈值 `threshold`，实现 `solve(flux, threshold)`。每段连续的 `flux[i] <= threshold` 代表一个候选低谷。返回 `[centers, gaps]`：`centers` 是每段最低值的零基下标，若并列取最早下标。`gaps` 是相邻中心的下标差。空输入或没有低谷时返回 `[[], []]`。\n\n例如 `solve([10, 7, 6, 10, 6, 6, 10], 7)` 返回 `[[2, 4], [2]]`。第一个低谷在下标 2 最暗，第二个在下标 4、5 并列。阈值分段是教学简化，实际天文分析还需考虑噪声、采样不均和仪器效应。",
+    "description_en": "Implement `solve(flux, threshold)` for an integer light curve sampled at uniform steps. Each contiguous run with `flux[i] <= threshold` is a candidate dip. Return `[centers, gaps]`. Pick the zero-based index of the lowest value in each run, taking the earliest index on ties. `gaps` contains differences between adjacent centers. Return `[[], []]` for empty input or no dips.\n\nFor example, `solve([10, 7, 6, 10, 6, 6, 10], 7)` returns `[[2, 4], [2]]`. The first dip bottoms out at index 2 and the second ties at indices 4 and 5. Threshold segmentation is a teaching simplification. Real transit searches account for noise, uneven sampling, and instrument effects.",
+    "approach": "维护当前低谷的最低亮度及其位置。只有亮度严格降低才更新位置，因此并列时保留最早下标。亮度回到阈值以上时结算，遍历结束后再结算尾部低谷。最后遍历相邻中心计算间隔。",
+    "approach_en": "Track the minimum value and its index within the current dip. Update the index only for a strictly lower value to preserve the earliest position on ties. Emit the candidate when the brightness rises above the threshold and once more if the series ends inside a dip. Compute gaps in one pass over the centers.",
+    "reference": "def solve(flux, threshold):\n    centers = []\n    center = None\n    for index, value in enumerate(flux):\n        if value > threshold:\n            if center is not None:\n                centers.append(center)\n                center = None\n        elif center is None or value < flux[center]:\n            center = index\n    if center is not None:\n        centers.append(center)\n    return [centers, [centers[index] - centers[index - 1] for index in range(1, len(centers))]]",
+    "examples": [
+      {
+        "name": "Two dips and a tie",
+        "args": [
+          [
+            10,
+            7,
+            6,
+            10,
+            6,
+            6,
+            10
+          ],
+          7
+        ],
+        "expected": [
+          [
+            2,
+            4
+          ],
+          [
+            2
+          ]
+        ],
+        "explanation": "阈值为 7，连续低谷分别位于下标 1–2 和 4–5。第一段最低值在下标 2；第二段的 6 并列，取最早下标 4。中心为 [2, 4]，间隔为 4−2=2。",
+        "explanation_en": "With threshold 7, the dips occupy indices 1–2 and 4–5. The first minimum is at 2; the second ties at 4 and 5, so choose 4. Centers are [2, 4] and their gap is 4−2=2."
+      },
+      {
+        "name": "A dip reaches the end",
+        "args": [
+          [
+            4,
+            9,
+            5,
+            4,
+            3
+          ],
+          5
+        ],
+        "expected": [
+          [
+            0,
+            4
+          ],
+          [
+            4
+          ]
+        ],
+        "explanation": "下标 0 单独构成第一段低谷；下标 2–4 构成第二段，最低值 3 位于下标 4。第二段一直延伸到输入末尾，也要结算，得到中心 [0, 4] 和间隔 [4]。",
+        "explanation_en": "Index 0 forms one dip, while indices 2–4 form another with minimum 3 at index 4. Flush the final dip at end of input, giving centers [0, 4] and gap [4]."
+      },
+      {
+        "name": "No candidate",
+        "args": [
+          [
+            8,
+            9,
+            10
+          ],
+          7
+        ],
+        "expected": [
+          [],
+          []
+        ],
+        "explanation": "8、9、10 都大于阈值 7，没有任何低谷，因此中心和间隔都为空列表。",
+        "explanation_en": "All values 8, 9 and 10 exceed threshold 7. There are no dips, so both centers and gaps are empty."
+      },
+      {
+        "name": "Empty series",
+        "args": [
+          [],
+          4
+        ],
+        "expected": [
+          [],
+          []
+        ],
+        "explanation": "",
+        "explanation_en": ""
+      },
+      {
+        "name": "Values equal to threshold",
+        "args": [
+          [
+            5,
+            5,
+            8,
+            5
+          ],
+          5
+        ],
+        "expected": [
+          [
+            0,
+            3
+          ],
+          [
+            3
+          ]
+        ],
+        "explanation": "",
+        "explanation_en": ""
+      }
+    ],
+    "complexity": "时间复杂度为 $O(n)$，额外空间为 $O(k)$，其中 $n$ 是采样点数，$k$ 是候选低谷数量。",
+    "complexity_en": "Time is $O(n)$ and extra space is $O(k)$, where $n$ is the number of samples and $k$ is the number of candidate dips."
+  },
+  "flashattention": {
+    "title": "合并分块 Softmax 的归一化统计量",
+    "title_en": "Merge normalization statistics across score tiles",
+    "description": "实现 `solve(blocks)`，输入是分块的整数分数，每项位于 `[-10, 10]`，分块可以为空。返回 `[m, z]`，其中 `m` 是全局最大分数，`z` 是所有分数的 `2 ** (score - m)` 之和。全部为空时返回 `[None, 0]`。\n\n逐块处理并仅保存当前最大值和归一化总和。不能把所有分数展开后再遍历。这里用以 2 为底的幂来演示 FlashAttention 的在线 Softmax 统计量，实际 Softmax 使用自然指数。例如 `[[1, 0], [2]]` 的局部总和先为 `1.5`。见到 2 后把旧总和乘 `0.5` 再加 1，得到 `[2, 1.75]`。",
+    "description_en": "Implement `solve(blocks)` for tiles of integer scores in `[-10, 10]`. Tiles may be empty. Return `[m, z]`, where `m` is the global maximum and `z` is the sum of `2 ** (score - m)` over all scores. Return `[None, 0]` when every tile is empty.\n\nProcess one tile at a time, keeping the running maximum and normalizer. Do not flatten all scores. Base 2 makes the arithmetic exact for these examples. FlashAttention uses natural exponentials in its online softmax. For `[[1, 0], [2]]`, the old sum is `1.5`. Seeing score 2 rescales it by `0.5`; adding the new weight gives `[2, 1.75]`.",
+    "approach": "一个分块可以先用自己的最大值计算归一化总和。合并时取新旧最大值中的较大者 `new_max`，旧总和乘 `2 ** (old_max - new_max)`，新分块总和乘 `2 ** (block_max - new_max)`，再把两者加起来。",
+    "approach_en": "Compute the normalization sum for a tile relative to its local maximum. The merged maximum is the larger of the running and local maxima. Rescale each partial sum by `2 ** (its_max - merged_max)` before adding them.",
+    "reference": "def solve(blocks):\n    maximum = None\n    total = 0\n    for block in blocks:\n        if not block:\n            continue\n        local_max = max(block)\n        local_total = sum(2 ** (score - local_max) for score in block)\n        if maximum is None:\n            maximum = local_max\n            total = local_total\n        else:\n            merged = max(maximum, local_max)\n            total = total * 2 ** (maximum - merged) + local_total * 2 ** (local_max - merged)\n            maximum = merged\n    return [maximum, total]",
+    "examples": [
+      {
+        "name": "New maximum in second tile",
+        "args": [
+          [
+            [
+              1,
+              0
+            ],
+            [
+              2
+            ]
+          ]
+        ],
+        "expected": [
+          2,
+          1.75
+        ],
+        "explanation": "第一块 [1,0] 得 m=1、z=1+1/2=1.5；第二块最大值为 2，把旧 z 缩放为 1.5×1/2=0.75，再加新分数贡献 1，得 [2,1.75]。",
+        "explanation_en": "Tile [1,0] gives m=1 and z=1+1/2=1.5. At the next maximum 2, rescale the old sum to 1.5×1/2=0.75 and add 1, producing [2,1.75]."
+      },
+      {
+        "name": "Empty tiles",
+        "args": [
+          [
+            [],
+            []
+          ]
+        ],
+        "expected": [
+          null,
+          0
+        ],
+        "explanation": "两块都为空，没有最大分数，也没有归一化贡献，因此按空输入约定返回 [None,0]。",
+        "explanation_en": "Both tiles are empty. There is no maximum and no normalization contribution, so the empty-input result is [None,0]."
+      },
+      {
+        "name": "Tied negative maxima",
+        "args": [
+          [
+            [
+              -1
+            ],
+            [
+              -1,
+              -3
+            ]
+          ]
+        ],
+        "expected": [
+          -1,
+          2.25
+        ],
+        "explanation": "全局最大值为 −1。两个 −1 各贡献 2^0=1，−3 贡献 2^(−2)=0.25，总和为 2.25，得到 [−1,2.25]。",
+        "explanation_en": "The global maximum is −1. Each of the two −1 scores contributes 2^0=1, while −3 contributes 2^(−2)=0.25. The total is 2.25, giving [−1,2.25]."
+      },
+      {
+        "name": "Lower maximum in second tile",
+        "args": [
+          [
+            [
+              4,
+              2
+            ],
+            [
+              3,
+              3
+            ],
+            []
+          ]
+        ],
+        "expected": [
+          4,
+          2.25
+        ],
+        "explanation": "",
+        "explanation_en": ""
+      },
+      {
+        "name": "Single score",
+        "args": [
+          [
+            [
+              0
+            ]
+          ]
+        ],
+        "expected": [
+          0,
+          1
+        ],
+        "explanation": "",
+        "explanation_en": ""
+      }
+    ],
+    "complexity": "时间复杂度为 $O(n)$，额外空间为 $O(1)$，其中 $n$ 是所有分块中分数的总数。",
+    "complexity_en": "Time is $O(n)$ and extra space is $O(1)$, where $n$ is the total number of scores across all tiles."
+  }
+}

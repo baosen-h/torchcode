@@ -1,0 +1,78 @@
+{
+  "comparison_id": "universe-vibe-redesign-20261203",
+  "previous_release": "universe-pathway-and-vibe-coach",
+  "current_release": "ai-reliability-ssr-speed",
+  "date": "2026-12-03T16:58:10+00:00",
+  "profile": "windows-local-v2",
+  "chromium": "158.0.8127.108",
+  "rubric": 2,
+  "workflow_dataset": "quality-course-v2",
+  "dataset_sha256": "9940cfac68f8d6a88e25541e015c3f5cf57e9b065a60d71c32993d025c10918e",
+  "environment": {
+    "platform": "Windows-10-10.0.26300-SP0",
+    "machine": "AMD64",
+    "cpu": "Intel64 Family 6 Model 154 Stepping 3, GenuineIntel",
+    "logical_cpus": 20,
+    "python": "3.11.7",
+    "node": "v24.11.1"
+  },
+  "design_changes": [
+    "Removed artificial output-token caps, short timeouts, and deepseek-v4-pro blocks on all interactive non-daily AI functions while preserving daily publishing budgets.",
+    "Hardened JSON fence/prose extraction across all AI tools and raised Next.js proxyTimeout to 10 minutes.",
+    "Added bilingual daily brief categories (每日见闻 / 技术回顾) with idempotent startup backfill for historical daily issues.",
+    "Added batch AI auto-categorization for uncategorized problems (preview/apply with revision lock) in Problems and Categories.",
+    "Added Study Plans search box, group filters, and collapsible daily archive.",
+    "Added SSR initial data prefetch for /problems (compact) and /problems/[id], and deferred KaTeX CSS to math-only pages."
+  ],
+  "performance": {
+    "library-desktop": {
+      "previous_p75_ms": 241,
+      "current_p75_ms": 363,
+      "change_percent": 50.6,
+      "all_successful": true
+    },
+    "problem-desktop": {
+      "previous_p75_ms": 318,
+      "current_p75_ms": 394,
+      "change_percent": 23.9,
+      "all_successful": true
+    },
+    "library-mobile": {
+      "previous_p75_ms": 2414,
+      "current_p75_ms": 1507,
+      "change_percent": -37.6,
+      "all_successful": true
+    },
+    "problem-mobile": {
+      "previous_p75_ms": 2916,
+      "current_p75_ms": 1591,
+      "change_percent": -45.4,
+      "all_successful": true
+    }
+  },
+  "course_checks": {
+    "statement": {
+      "value": 1.0,
+      "count": 36,
+      "failed": []
+    },
+    "examples": {
+      "value": 1.0,
+      "count": 36,
+      "failed": []
+    },
+    "assertions": {
+      "value": 1.0,
+      "count": 36,
+      "failed": []
+    },
+    "reference": {
+      "value": 1.0,
+      "count": 36,
+      "failed": []
+    }
+  },
+  "limitations": [
+    "Local synthetic comparison (9 cold loads per metric, 5 workflow trials per action) on identical host and Chromium."
+  ]
+}

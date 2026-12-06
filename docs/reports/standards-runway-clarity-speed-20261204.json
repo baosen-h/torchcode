@@ -1,0 +1,56 @@
+{
+  "protocol": 1,
+  "date": "2026-12-04",
+  "previous_release": "ai-reliability-ssr-speed",
+  "current_release": "standards-runway-clarity-speed",
+  "comparison_id": "universe-vibe-redesign-20261203",
+  "profile": "windows-local-v2",
+  "runs": 9,
+  "dataset_sha256": "9940cfac68f8d6a88e25541e015c3f5cf57e9b065a60d71c32993d025c10918e",
+  "course_sha256": "0f2bd2f2b98574e061274a3a92097a3c3dce68b83e481c15be4efc85b70668f0",
+  "metrics": {
+    "library-desktop": {
+      "before_ms": 363,
+      "after_ms": 333,
+      "delta_pct": -8.3
+    },
+    "problem-desktop": {
+      "before_ms": 394,
+      "after_ms": 337,
+      "delta_pct": -14.5
+    },
+    "library-mobile": {
+      "before_ms": 1507,
+      "after_ms": 1451,
+      "delta_pct": -3.7
+    },
+    "problem-mobile": {
+      "before_ms": 1591,
+      "after_ms": 1553,
+      "delta_pct": -2.4
+    }
+  },
+  "changed_files": [
+    "docs/ai-engineering-priority-standard.md",
+    "docs/reports/standards-cleanup-20261204.json",
+    "scripts/audit_live_standards.py",
+    "scripts/publish_transparency.py",
+    "web/src/lib/standards-registry.json",
+    "api/daily_classics.json",
+    "api/daily_classic_topics.py",
+    "api/daily_lessons.py",
+    "api/daily_pipeline.py",
+    "api/library.py",
+    "api/main.py",
+    "web/src/components/daily-brief.tsx",
+    "web/src/components/problem-library.tsx",
+    "web/src/components/task-workspace.tsx",
+    "web/src/components/library-provider.tsx",
+    "web/src/app/(workspace)/problems/[id]/page.tsx",
+    "web/src/app/library.css",
+    "web/src/lib/architecture-map.json",
+    "web/src/lib/quality-reports.json",
+    "problem-packs/torchcode-from-zero.json"
+  ],
+  "notes": "All four core page-load P75 metrics improved on identical frozen fixture and environment: library-desktop -8.3%, problem-desktop -14.5%, library-mobile -3.7%, problem-mobile -2.4%."
+}

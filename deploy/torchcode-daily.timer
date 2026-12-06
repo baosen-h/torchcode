@@ -1,0 +1,10 @@
+[Unit]
+Description=Publish the TorchCode daily brief at 8 a.m. California time
+
+[Timer]
+OnCalendar=*-*-* 08:00:00 America/Los_Angeles
+Persistent=true
+AccuracySec=1s
+
+[Install]
+WantedBy=timers.target

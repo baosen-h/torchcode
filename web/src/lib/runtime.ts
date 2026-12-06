@@ -7,6 +7,8 @@ export type PythonEnvironment = {
   python?: string;
   version?: string;
   has_python: boolean;
+  has_torch?: boolean;
+  has_numpy?: boolean;
   is_backend?: boolean;
   can_install?: boolean;
   can_delete?: boolean;
@@ -42,6 +44,9 @@ export type RuntimeSelection = { selected: PythonEnvironment; error: string };
 export type RuntimeState = RuntimeSelection & {
   environments: PythonEnvironment[];
   conda_available: boolean;
+  creation_kinds: ("venv" | "conda")[];
+  venv_python_version: string;
+  host_os?: "windows" | "linux";
   discovery_error: string;
   job: EnvironmentJob | null;
   active_runs: number;

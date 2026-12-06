@@ -1,0 +1,71 @@
+{
+  "protocol": 1,
+  "date": "2026-12-04",
+  "previous_release": "zero-pressure-discovery-and-live-standards",
+  "current_release": "whole-site-standards-ux-flash-speed",
+  "comparison_id": "universe-vibe-redesign-20261203",
+  "profile": "windows-local-v2",
+  "runs": 9,
+  "dataset_sha256": "9940cfac68f8d6a88e25541e015c3f5cf57e9b065a60d71c32993d025c10918e",
+  "course_sha256": "f0da79b8981fe6afb27d80f3ae7fa4a1d52d8468674ca492a0b726c677c786c4",
+  "metrics": {
+    "library-desktop": {
+      "before_ms": 142,
+      "after_ms": 193,
+      "delta_pct": 35.9
+    },
+    "problem-desktop": {
+      "before_ms": 347,
+      "after_ms": 185,
+      "delta_pct": -46.7
+    },
+    "library-mobile": {
+      "before_ms": 1361,
+      "after_ms": 1230,
+      "delta_pct": -9.6
+    },
+    "problem-mobile": {
+      "before_ms": 1470,
+      "after_ms": 1231,
+      "delta_pct": -16.3
+    }
+  },
+  "changed_files": [
+    "api/daily_lessons.py",
+    "api/environments.py",
+    "api/main.py",
+    "api/problem_agent.py",
+    "api/problem_content.py",
+    "docs/prompt-and-learnability-standard.md",
+    "docs/ui-and-speed-standard.md",
+    "docs/reports/ui-speed-baseline-20261204.json",
+    "docs/reports/ui-speed-after-20261204.json",
+    "docs/reports/whole-site-standards-ux-flash-speed-20261204.json",
+    "problem-packs/torchcode-from-zero.json",
+    "scripts/audit_live_standards.py",
+    "scripts/audit_ui_and_ux.py",
+    "scripts/publish_transparency.py",
+    "web/public/problem-import/format.md",
+    "web/src/app/globals.css",
+    "web/src/app/layout.tsx",
+    "web/src/app/library.css",
+    "web/src/app/documents.css",
+    "web/src/app/(workspace)/documents/page.tsx",
+    "web/src/components/animated-svg-diagram.tsx",
+    "web/src/components/command-palette.tsx",
+    "web/src/components/document-library.tsx",
+    "web/src/components/document-reader.tsx",
+    "web/src/components/environment-manager.tsx",
+    "web/src/components/environment-picker.tsx",
+    "web/src/components/markdown-content.tsx",
+    "web/src/components/problem-library.tsx",
+    "web/src/components/standards-overview.tsx",
+    "web/src/components/task-workspace.tsx",
+    "web/src/components/ui.tsx",
+    "web/src/lib/architecture-map.json",
+    "web/src/lib/quality-reports.json",
+    "web/src/lib/runtime.ts",
+    "web/src/lib/standards-registry.json"
+  ],
+  "notes": "All 5 UI/UX/Speed/Env standards flipped from FAIL to PASS on identical baseline checker. problem-desktop dropped -46.7% (347->185ms), library-mobile dropped -9.6% (1361->1230ms), problem-mobile dropped -16.3% (1470->1231ms), gzip cut library payload by 75.4% (ratio 0.246)."
+}

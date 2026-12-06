@@ -1,0 +1,13 @@
+{
+  "protocol": 1,
+  "date": "2026-12-04",
+  "release": "zero-pressure-discovery-and-live-standards",
+  "reason": "Archive learning-retention-loop in favor of learning-discovery-flow: learning new things brings joy, and getting comfortably seated without quota or overdue pressure matters more than turning study into a job.",
+  "superseded_metrics": [
+    "learning-retention-loop"
+  ],
+  "replacements": {
+    "learning-retention-loop": "learning-discovery-flow"
+  },
+  "philosophy": "Remove all numeric finish requirements, overdue review counters, and guilt prompts from learner-facing UI; surface fresh unseen topics effortlessly so sitting down to explore feels welcoming rather than like a chore."
+}

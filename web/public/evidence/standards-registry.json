@@ -1,0 +1,1427 @@
+{
+  "version": 1,
+  "updated": "2026-12-05",
+  "release": "canvas-animation-standard-card-blocks-and-daily-cost-cap",
+  "items": [
+    {
+      "id": "library-desktop",
+      "domain": "quality",
+      "title": {
+        "zh-CN": "桌面打开题库",
+        "en": "Desktop library ready"
+      },
+      "target": "桌面 ≤1000 ms；模拟手机 ≤4000 ms",
+      "method": "冻结加载题包；每轮九次 P75；交互五次。成功率与时延分开。",
+      "source": "docs/quality-evaluation.md",
+      "status": "active",
+      "evidence": "",
+      "replacement": "",
+      "introduced": "transparent-standards-and-thinking",
+      "retired_at": "",
+      "reason": ""
+    },
+    {
+      "id": "problem-desktop",
+      "domain": "quality",
+      "title": {
+        "zh-CN": "桌面打开题面",
+        "en": "Desktop problem ready"
+      },
+      "target": "桌面 ≤1000 ms；模拟手机 ≤4000 ms",
+      "method": "冻结加载题包；每轮九次 P75；交互五次。成功率与时延分开。",
+      "source": "docs/quality-evaluation.md",
+      "status": "active",
+      "evidence": "",
+      "replacement": "",
+      "introduced": "transparent-standards-and-thinking",
+      "retired_at": "",
+      "reason": ""
+    },
+    {
+      "id": "library-mobile",
+      "domain": "quality",
+      "title": {
+        "zh-CN": "手机打开题库",
+        "en": "Mobile library ready"
+      },
+      "target": "桌面 ≤1000 ms；模拟手机 ≤4000 ms",
+      "method": "冻结加载题包；每轮九次 P75；交互五次。成功率与时延分开。",
+      "source": "docs/quality-evaluation.md",
+      "status": "active",
+      "evidence": "",
+      "replacement": "",
+      "introduced": "transparent-standards-and-thinking",
+      "retired_at": "",
+      "reason": ""
+    },
+    {
+      "id": "problem-mobile",
+      "domain": "quality",
+      "title": {
+        "zh-CN": "手机打开题面",
+        "en": "Mobile problem ready"
+      },
+      "target": "桌面 ≤1000 ms；模拟手机 ≤4000 ms",
+      "method": "冻结加载题包；每轮九次 P75；交互五次。成功率与时延分开。",
+      "source": "docs/quality-evaluation.md",
+      "status": "active",
+      "evidence": "",
+      "replacement": "",
+      "introduced": "transparent-standards-and-thinking",
+      "retired_at": "",
+      "reason": ""
+    },
+    {
+      "id": "random-draw",
+      "domain": "quality",
+      "title": {
+        "zh-CN": "随机题可换题",
+        "en": "Random draw changes the problem"
+      },
+      "target": "100% 固定样本通过",
+      "method": "冻结加载题包；每轮九次 P75；交互五次。成功率与时延分开。",
+      "source": "docs/quality-evaluation.md",
+      "status": "archived",
+      "evidence": "/evidence/reports/saturated-checks-20261128.json",
+      "replacement": "q-real-workflow",
+      "introduced": "transparent-standards-and-thinking",
+      "retired_at": "2026-11-28",
+      "reason": "同一冻结工作区、同一回放方法，前后均通过（每项5次，手机宽度1次）；不代表真实模型生成可靠性。"
+    },
+    {
+      "id": "database-link",
+      "domain": "quality",
+      "title": {
+        "zh-CN": "架构图可打开数据库设计",
+        "en": "Architecture links to schema"
+      },
+      "target": "100% 固定样本通过",
+      "method": "冻结加载题包；每轮九次 P75；交互五次。成功率与时延分开。",
+      "source": "docs/quality-evaluation.md",
+      "status": "archived",
+      "evidence": "/evidence/reports/saturated-checks-20261128.json",
+      "replacement": "q-real-workflow",
+      "introduced": "transparent-standards-and-thinking",
+      "retired_at": "2026-11-28",
+      "reason": "同一冻结工作区、同一回放方法，前后均通过（每项5次，手机宽度1次）；不代表真实模型生成可靠性。"
+    },
+    {
+      "id": "course-link",
+      "domain": "quality",
+      "title": {
+        "zh-CN": "架构变更可打开课程练习",
+        "en": "Architecture links to a course problem"
+      },
+      "target": "100% 固定样本通过",
+      "method": "冻结加载题包；每轮九次 P75；交互五次。成功率与时延分开。",
+      "source": "docs/quality-evaluation.md",
+      "status": "archived",
+      "evidence": "/evidence/reports/saturated-checks-20261128.json",
+      "replacement": "q-real-workflow",
+      "introduced": "transparent-standards-and-thinking",
+      "retired_at": "2026-11-28",
+      "reason": "同一冻结工作区、同一回放方法，前后均通过（每项5次，手机宽度1次）；不代表真实模型生成可靠性。"
+    },
+    {
+      "id": "universe-return",
+      "domain": "quality",
+      "title": {
+        "zh-CN": "星图与题面可往返",
+        "en": "Navigate between stars and problems"
+      },
+      "target": "100% 固定样本通过",
+      "method": "冻结加载题包；每轮九次 P75；交互五次。成功率与时延分开。",
+      "source": "docs/quality-evaluation.md",
+      "status": "archived",
+      "evidence": "/evidence/reports/saturated-checks-20261128.json",
+      "replacement": "q-real-workflow",
+      "introduced": "transparent-standards-and-thinking",
+      "retired_at": "2026-11-28",
+      "reason": "同一冻结工作区、同一回放方法，前后均通过（每项5次，手机宽度1次）；不代表真实模型生成可靠性。"
+    },
+    {
+      "id": "mobile-width",
+      "domain": "quality",
+      "title": {
+        "zh-CN": "手机页面宽度适配",
+        "en": "Mobile pages fit the viewport"
+      },
+      "target": "100% 固定样本通过",
+      "method": "冻结加载题包；每轮九次 P75；交互五次。成功率与时延分开。",
+      "source": "docs/quality-evaluation.md",
+      "status": "archived",
+      "evidence": "/evidence/reports/saturated-checks-20261128.json",
+      "replacement": "q-real-workflow",
+      "introduced": "transparent-standards-and-thinking",
+      "retired_at": "2026-11-28",
+      "reason": "同一冻结工作区、同一回放方法，前后均通过（每项5次，手机宽度1次）；不代表真实模型生成可靠性。"
+    },
+    {
+      "id": "statement",
+      "domain": "quality",
+      "title": {
+        "zh-CN": "双语题面和题解",
+        "en": "Bilingual problem and solution"
+      },
+      "target": "100% 固定样本通过",
+      "method": "冻结加载题包；每轮九次 P75；交互五次。成功率与时延分开。",
+      "source": "docs/quality-evaluation.md",
+      "status": "archived",
+      "evidence": "/evidence/reports/saturated-checks-20261128.json",
+      "replacement": "q-transfer-qc",
+      "introduced": "transparent-standards-and-thinking",
+      "retired_at": "2026-11-28",
+      "reason": "同一25题冻结样本与校验函数，前后均25/25；仅代表基础结构检查。"
+    },
+    {
+      "id": "examples",
+      "domain": "quality",
+      "title": {
+        "zh-CN": "至少两组双语示例",
+        "en": "At least two bilingual examples"
+      },
+      "target": "100% 固定样本通过",
+      "method": "冻结加载题包；每轮九次 P75；交互五次。成功率与时延分开。",
+      "source": "docs/quality-evaluation.md",
+      "status": "archived",
+      "evidence": "/evidence/reports/saturated-checks-20261128.json",
+      "replacement": "q-transfer-qc",
+      "introduced": "transparent-standards-and-thinking",
+      "retired_at": "2026-11-28",
+      "reason": "同一25题冻结样本与校验函数，前后均25/25；仅代表基础结构检查。"
+    },
+    {
+      "id": "assertions",
+      "domain": "quality",
+      "title": {
+        "zh-CN": "至少三条启用的有效断言",
+        "en": "At least three enabled assertions"
+      },
+      "target": "100% 固定样本通过",
+      "method": "冻结加载题包；每轮九次 P75；交互五次。成功率与时延分开。",
+      "source": "docs/quality-evaluation.md",
+      "status": "archived",
+      "evidence": "/evidence/reports/saturated-checks-20261128.json",
+      "replacement": "q-transfer-qc",
+      "introduced": "transparent-standards-and-thinking",
+      "retired_at": "2026-11-28",
+      "reason": "同一25题冻结样本与校验函数，前后均25/25；仅代表基础结构检查。"
+    },
+    {
+      "id": "reference",
+      "domain": "quality",
+      "title": {
+        "zh-CN": "参考解能通过所有启用测试",
+        "en": "Reference passes every enabled test"
+      },
+      "target": "100% 固定样本通过",
+      "method": "冻结加载题包；每轮九次 P75；交互五次。成功率与时延分开。",
+      "source": "docs/quality-evaluation.md",
+      "status": "archived",
+      "evidence": "/evidence/reports/saturated-checks-20261128.json",
+      "replacement": "q-transfer-qc",
+      "introduced": "transparent-standards-and-thinking",
+      "retired_at": "2026-11-28",
+      "reason": "同一25题冻结样本与校验函数，前后均25/25；仅代表基础结构检查。"
+    },
+    {
+      "id": "random-draw-time",
+      "domain": "quality",
+      "title": {
+        "zh-CN": "随机换题",
+        "en": "Change random problem"
+      },
+      "target": "P75 ≤250 ms（越低越好）",
+      "method": "冻结加载题包；每轮九次 P75；交互五次。成功率与时延分开。",
+      "source": "docs/quality-evaluation.md",
+      "status": "active",
+      "evidence": "",
+      "replacement": "",
+      "introduced": "transparent-standards-and-thinking",
+      "retired_at": "",
+      "reason": ""
+    },
+    {
+      "id": "database-link-time",
+      "domain": "quality",
+      "title": {
+        "zh-CN": "架构打开数据库图",
+        "en": "Open data model"
+      },
+      "target": "P75 ≤350 ms（越低越好）",
+      "method": "冻结加载题包；每轮九次 P75；交互五次。成功率与时延分开。",
+      "source": "docs/quality-evaluation.md",
+      "status": "active",
+      "evidence": "",
+      "replacement": "",
+      "introduced": "transparent-standards-and-thinking",
+      "retired_at": "",
+      "reason": ""
+    },
+    {
+      "id": "course-link-time",
+      "domain": "quality",
+      "title": {
+        "zh-CN": "架构打开课程题",
+        "en": "Open course problem"
+      },
+      "target": "P75 ≤500 ms（越低越好）",
+      "method": "冻结加载题包；每轮九次 P75；交互五次。成功率与时延分开。",
+      "source": "docs/quality-evaluation.md",
+      "status": "active",
+      "evidence": "",
+      "replacement": "",
+      "introduced": "transparent-standards-and-thinking",
+      "retired_at": "",
+      "reason": ""
+    },
+    {
+      "id": "universe-return-time",
+      "domain": "quality",
+      "title": {
+        "zh-CN": "星图与题面往返",
+        "en": "Problem round trip"
+      },
+      "target": "P75 ≤700 ms（越低越好）",
+      "method": "冻结加载题包；每轮九次 P75；交互五次。成功率与时延分开。",
+      "source": "docs/quality-evaluation.md",
+      "status": "active",
+      "evidence": "",
+      "replacement": "",
+      "introduced": "transparent-standards-and-thinking",
+      "retired_at": "",
+      "reason": ""
+    },
+    {
+      "id": "library-search-time",
+      "domain": "quality",
+      "title": {
+        "zh-CN": "题库关键词搜索",
+        "en": "Search the library"
+      },
+      "target": "P75 ≤250 ms（越低越好）",
+      "method": "冻结加载题包；每轮九次 P75；交互五次。成功率与时延分开。",
+      "source": "docs/quality-evaluation.md",
+      "status": "active",
+      "evidence": "",
+      "replacement": "",
+      "introduced": "transparent-standards-and-thinking",
+      "retired_at": "",
+      "reason": ""
+    },
+    {
+      "id": "topic-focus-time",
+      "domain": "quality",
+      "title": {
+        "zh-CN": "星图展开主题",
+        "en": "Expand a topic"
+      },
+      "target": "P75 ≤200 ms（越低越好）",
+      "method": "冻结加载题包；每轮九次 P75；交互五次。成功率与时延分开。",
+      "source": "docs/quality-evaluation.md",
+      "status": "active",
+      "evidence": "",
+      "replacement": "",
+      "introduced": "transparent-standards-and-thinking",
+      "retired_at": "",
+      "reason": ""
+    },
+    {
+      "id": "library-search",
+      "domain": "quality",
+      "title": {
+        "zh-CN": "题库搜索成功",
+        "en": "Search renders a match"
+      },
+      "target": "100% 固定样本通过",
+      "method": "冻结加载题包；每轮九次 P75；交互五次。成功率与时延分开。",
+      "source": "docs/quality-evaluation.md",
+      "status": "archived",
+      "evidence": "/evidence/reports/saturated-checks-20261128.json",
+      "replacement": "q-real-workflow",
+      "introduced": "transparent-standards-and-thinking",
+      "retired_at": "2026-11-28",
+      "reason": "同一冻结工作区、同一回放方法，前后均通过（每项5次，手机宽度1次）；不代表真实模型生成可靠性。"
+    },
+    {
+      "id": "topic-focus",
+      "domain": "quality",
+      "title": {
+        "zh-CN": "主题展开成功",
+        "en": "Topic expands its problems"
+      },
+      "target": "100% 固定样本通过",
+      "method": "冻结加载题包；每轮九次 P75；交互五次。成功率与时延分开。",
+      "source": "docs/quality-evaluation.md",
+      "status": "archived",
+      "evidence": "/evidence/reports/saturated-checks-20261128.json",
+      "replacement": "q-real-workflow",
+      "introduced": "transparent-standards-and-thinking",
+      "retired_at": "2026-11-28",
+      "reason": "同一冻结工作区、同一回放方法，前后均通过（每项5次，手机宽度1次）；不代表真实模型生成可靠性。"
+    },
+    {
+      "id": "auto-preview",
+      "domain": "quality",
+      "title": {
+        "zh-CN": "生成可导入预览",
+        "en": "Produce a valid preview"
+      },
+      "target": "100% 固定样本通过",
+      "method": "冻结加载题包；每轮九次 P75；交互五次。成功率与时延分开。",
+      "source": "docs/quality-evaluation.md",
+      "status": "archived",
+      "evidence": "/evidence/reports/saturated-checks-20261128.json",
+      "replacement": "q-real-workflow",
+      "introduced": "transparent-standards-and-thinking",
+      "retired_at": "2026-11-28",
+      "reason": "同一冻结工作区、同一回放方法，前后均通过（每项5次，手机宽度1次）；不代表真实模型生成可靠性。"
+    },
+    {
+      "id": "auto-apply",
+      "domain": "quality",
+      "title": {
+        "zh-CN": "执行导入",
+        "en": "Apply the import"
+      },
+      "target": "100% 固定样本通过",
+      "method": "冻结加载题包；每轮九次 P75；交互五次。成功率与时延分开。",
+      "source": "docs/quality-evaluation.md",
+      "status": "archived",
+      "evidence": "/evidence/reports/saturated-checks-20261128.json",
+      "replacement": "q-real-workflow",
+      "introduced": "transparent-standards-and-thinking",
+      "retired_at": "2026-11-28",
+      "reason": "同一冻结工作区、同一回放方法，前后均通过（每项5次，手机宽度1次）；不代表真实模型生成可靠性。"
+    },
+    {
+      "id": "auto-retry",
+      "domain": "quality",
+      "title": {
+        "zh-CN": "重试不重复创建",
+        "en": "Deduplicate repeated requests"
+      },
+      "target": "100% 固定样本通过",
+      "method": "冻结加载题包；每轮九次 P75；交互五次。成功率与时延分开。",
+      "source": "docs/quality-evaluation.md",
+      "status": "archived",
+      "evidence": "/evidence/reports/saturated-checks-20261128.json",
+      "replacement": "q-real-workflow",
+      "introduced": "transparent-standards-and-thinking",
+      "retired_at": "2026-11-28",
+      "reason": "同一冻结工作区、同一回放方法，前后均通过（每项5次，手机宽度1次）；不代表真实模型生成可靠性。"
+    },
+    {
+      "id": "auto-reject",
+      "domain": "quality",
+      "title": {
+        "zh-CN": "拒绝不合规题包",
+        "en": "Reject an invalid pack"
+      },
+      "target": "100% 固定样本通过",
+      "method": "冻结加载题包；每轮九次 P75；交互五次。成功率与时延分开。",
+      "source": "docs/quality-evaluation.md",
+      "status": "archived",
+      "evidence": "/evidence/reports/saturated-checks-20261128.json",
+      "replacement": "q-real-workflow",
+      "introduced": "transparent-standards-and-thinking",
+      "retired_at": "2026-11-28",
+      "reason": "同一冻结工作区、同一回放方法，前后均通过（每项5次，手机宽度1次）；不代表真实模型生成可靠性。"
+    },
+    {
+      "id": "auto-end-to-end",
+      "domain": "quality",
+      "title": {
+        "zh-CN": "全流程无人介入通过",
+        "en": "End-to-end without intervention"
+      },
+      "target": "100% 固定样本通过",
+      "method": "冻结加载题包；每轮九次 P75；交互五次。成功率与时延分开。",
+      "source": "docs/quality-evaluation.md",
+      "status": "archived",
+      "evidence": "/evidence/reports/saturated-checks-20261128.json",
+      "replacement": "q-real-workflow",
+      "introduced": "transparent-standards-and-thinking",
+      "retired_at": "2026-11-28",
+      "reason": "同一冻结工作区、同一回放方法，前后均通过（每项5次，手机宽度1次）；不代表真实模型生成可靠性。"
+    },
+    {
+      "id": "auto-time",
+      "domain": "quality",
+      "title": {
+        "zh-CN": "导入回放全流程",
+        "en": "Import replay round trip"
+      },
+      "target": "P75 ≤1500 ms（越低越好）",
+      "method": "冻结加载题包；每轮九次 P75；交互五次。成功率与时延分开。",
+      "source": "docs/quality-evaluation.md",
+      "status": "active",
+      "evidence": "",
+      "replacement": "",
+      "introduced": "transparent-standards-and-thinking",
+      "retired_at": "",
+      "reason": ""
+    },
+    {
+      "id": "draft-save-time",
+      "domain": "quality",
+      "title": {
+        "zh-CN": "草稿输入到保存",
+        "en": "Save a draft"
+      },
+      "target": "P75 ≤1200 ms（含防抖，越低越好）",
+      "method": "冻结加载题包；每轮九次 P75；交互五次。成功率与时延分开。",
+      "source": "docs/quality-evaluation.md",
+      "status": "active",
+      "evidence": "",
+      "replacement": "",
+      "introduced": "transparent-standards-and-thinking",
+      "retired_at": "",
+      "reason": ""
+    },
+    {
+      "id": "draft-save",
+      "domain": "quality",
+      "title": {
+        "zh-CN": "草稿输入到保存",
+        "en": "Save a draft"
+      },
+      "target": "100% 固定样本通过",
+      "method": "冻结加载题包；每轮九次 P75；交互五次。成功率与时延分开。",
+      "source": "docs/quality-evaluation.md",
+      "status": "archived",
+      "evidence": "/evidence/reports/saturated-checks-20261128.json",
+      "replacement": "q-real-workflow",
+      "introduced": "transparent-standards-and-thinking",
+      "retired_at": "2026-11-28",
+      "reason": "同一冻结工作区、同一回放方法，前后均通过（每项5次，手机宽度1次）；不代表真实模型生成可靠性。"
+    },
+    {
+      "id": "run-tests-time",
+      "domain": "quality",
+      "title": {
+        "zh-CN": "运行测试到结果",
+        "en": "Run tests"
+      },
+      "target": "P75 ≤1000 ms（越低越好）",
+      "method": "冻结加载题包；每轮九次 P75；交互五次。成功率与时延分开。",
+      "source": "docs/quality-evaluation.md",
+      "status": "active",
+      "evidence": "",
+      "replacement": "",
+      "introduced": "transparent-standards-and-thinking",
+      "retired_at": "",
+      "reason": ""
+    },
+    {
+      "id": "run-tests",
+      "domain": "quality",
+      "title": {
+        "zh-CN": "运行测试到结果",
+        "en": "Run tests"
+      },
+      "target": "100% 固定样本通过",
+      "method": "冻结加载题包；每轮九次 P75；交互五次。成功率与时延分开。",
+      "source": "docs/quality-evaluation.md",
+      "status": "archived",
+      "evidence": "/evidence/reports/saturated-checks-20261128.json",
+      "replacement": "q-real-workflow",
+      "introduced": "transparent-standards-and-thinking",
+      "retired_at": "2026-11-28",
+      "reason": "同一冻结工作区、同一回放方法，前后均通过（每项5次，手机宽度1次）；不代表真实模型生成可靠性。"
+    },
+    {
+      "id": "read-document-time",
+      "domain": "quality",
+      "title": {
+        "zh-CN": "打开文档到正文",
+        "en": "Read a document"
+      },
+      "target": "P75 ≤400 ms（越低越好）",
+      "method": "冻结加载题包；每轮九次 P75；交互五次。成功率与时延分开。",
+      "source": "docs/quality-evaluation.md",
+      "status": "active",
+      "evidence": "",
+      "replacement": "",
+      "introduced": "transparent-standards-and-thinking",
+      "retired_at": "",
+      "reason": ""
+    },
+    {
+      "id": "read-document",
+      "domain": "quality",
+      "title": {
+        "zh-CN": "打开文档到正文",
+        "en": "Read a document"
+      },
+      "target": "100% 固定样本通过",
+      "method": "冻结加载题包；每轮九次 P75；交互五次。成功率与时延分开。",
+      "source": "docs/quality-evaluation.md",
+      "status": "archived",
+      "evidence": "/evidence/reports/saturated-checks-20261128.json",
+      "replacement": "q-real-workflow",
+      "introduced": "transparent-standards-and-thinking",
+      "retired_at": "2026-11-28",
+      "reason": "同一冻结工作区、同一回放方法，前后均通过（每项5次，手机宽度1次）；不代表真实模型生成可靠性。"
+    },
+    {
+      "id": "q-real-workflow",
+      "domain": "quality",
+      "title": {
+        "zh-CN": "真实工作流可靠性",
+        "en": "Live workflow reliability"
+      },
+      "target": "连续30次，成功率与人工介入率分别报告",
+      "method": "真实服务与新输入；不可用固定回放替代。",
+      "source": "docs/automation-evaluation.md",
+      "status": "active",
+      "evidence": "",
+      "replacement": "",
+      "introduced": "transparent-standards-and-thinking",
+      "retired_at": "",
+      "reason": ""
+    },
+    {
+      "id": "q-accessibility",
+      "domain": "quality",
+      "title": {
+        "zh-CN": "辅助功能与键盘完整流程",
+        "en": "Accessible keyboard workflow"
+      },
+      "target": "7条核心路由具备地标、可访问名称、键盘可达、390px零溢出",
+      "method": "由 scripts/check_accessibility.py 自动巡检键盘焦点、地标、无标签控件与移动端溢出，并辅以人工核验。",
+      "source": "docs/quality-evaluation.md",
+      "status": "active",
+      "evidence": "",
+      "replacement": "",
+      "introduced": "transparent-standards-and-thinking",
+      "retired_at": "",
+      "reason": ""
+    },
+    {
+      "id": "db-integrity",
+      "domain": "database",
+      "title": {
+        "zh-CN": "结构与业务引用完整性",
+        "en": "Integrity and business references"
+      },
+      "target": "逐库检查，无孤立引用",
+      "method": "integrity_check、foreign_key_check 与应用层引用分开。",
+      "source": "docs/database-evaluation.md",
+      "status": "active",
+      "evidence": "",
+      "replacement": "",
+      "introduced": "transparent-standards-and-thinking",
+      "retired_at": "",
+      "reason": ""
+    },
+    {
+      "id": "db-isolation",
+      "domain": "database",
+      "title": {
+        "zh-CN": "跨账户数据隔离",
+        "en": "Cross-account isolation"
+      },
+      "target": "两成员＋访客越权读写全部拒绝",
+      "method": "交叉账户ID、文件分段、阅读进度等路径。",
+      "source": "docs/database-evaluation.md",
+      "status": "active",
+      "evidence": "",
+      "replacement": "",
+      "introduced": "transparent-standards-and-thinking",
+      "retired_at": "",
+      "reason": ""
+    },
+    {
+      "id": "db-transaction",
+      "domain": "database",
+      "title": {
+        "zh-CN": "事务与重复请求",
+        "en": "Transactions and idempotence"
+      },
+      "target": "失败写入全部回滚，重放不重复",
+      "method": "注入文章/练习/题集写入错误，逐表比较。",
+      "source": "docs/database-evaluation.md",
+      "status": "active",
+      "evidence": "",
+      "replacement": "",
+      "introduced": "transparent-standards-and-thinking",
+      "retired_at": "",
+      "reason": ""
+    },
+    {
+      "id": "db-recovery",
+      "domain": "database",
+      "title": {
+        "zh-CN": "持久化与恢复",
+        "en": "Durability and recovery"
+      },
+      "target": "已提交保留，未提交回滚；恢复可启动 API",
+      "method": "独立副本终止写进程与计时恢复；不等同断电试验。",
+      "source": "docs/database-evaluation.md",
+      "status": "active",
+      "evidence": "",
+      "replacement": "",
+      "introduced": "transparent-standards-and-thinking",
+      "retired_at": "",
+      "reason": ""
+    },
+    {
+      "id": "db-migration",
+      "domain": "database",
+      "title": {
+        "zh-CN": "升级幂等与数据保留",
+        "en": "Migration preservation"
+      },
+      "target": "旧版本副本升级两次，第二次无重复",
+      "method": "内容/字节/题目/进度/账户逐行或摘要对比。",
+      "source": "docs/database-evaluation.md",
+      "status": "active",
+      "evidence": "",
+      "replacement": "",
+      "introduced": "transparent-standards-and-thinking",
+      "retired_at": "",
+      "reason": ""
+    },
+    {
+      "id": "db-rpo",
+      "domain": "database",
+      "title": {
+        "zh-CN": "备份丢失窗口",
+        "en": "Backup RPO"
+      },
+      "target": "≤15 分钟（每15分钟滚动在线备份）",
+      "method": "deploy/torchcode-db-backup.timer 每15分钟执行 scripts/backup_database.py，scripts/audit_live_standards.py 实时校验最新快照年龄。",
+      "source": "docs/database-evaluation.md",
+      "status": "active",
+      "evidence": "",
+      "replacement": "",
+      "introduced": "transparent-standards-and-thinking",
+      "retired_at": "",
+      "reason": ""
+    },
+    {
+      "id": "db-rto",
+      "domain": "database",
+      "title": {
+        "zh-CN": "恢复服务时间",
+        "en": "Service RTO"
+      },
+      "target": "≤5 分钟（还原+校验+启动API）",
+      "method": "scripts/verify_backup_rto.py 在独立临时目录还原最新备份、跑 integrity_check、启动 API 并验证 /api/health 与 /api/library。",
+      "source": "docs/database-evaluation.md",
+      "status": "active",
+      "evidence": "",
+      "replacement": "",
+      "introduced": "transparent-standards-and-thinking",
+      "retired_at": "",
+      "reason": ""
+    },
+    {
+      "id": "db-point",
+      "domain": "database",
+      "title": {
+        "zh-CN": "主键与会话查询",
+        "en": "Point and session reads"
+      },
+      "target": "P95 ≤20 ms",
+      "method": "1k/10k/100k 数据与1/5/20并发，固定种子、返回字节。",
+      "source": "docs/database-evaluation.md",
+      "status": "active",
+      "evidence": "",
+      "replacement": "",
+      "introduced": "transparent-standards-and-thinking",
+      "retired_at": "",
+      "reason": ""
+    },
+    {
+      "id": "db-list",
+      "domain": "database",
+      "title": {
+        "zh-CN": "分类和题库列表",
+        "en": "Category and library lists"
+      },
+      "target": "P95 ≤100 ms",
+      "method": "同口径 P50/P95/P99，失败率、查询计划。",
+      "source": "docs/database-evaluation.md",
+      "status": "active",
+      "evidence": "",
+      "replacement": "",
+      "introduced": "transparent-standards-and-thinking",
+      "retired_at": "",
+      "reason": ""
+    },
+    {
+      "id": "db-write",
+      "domain": "database",
+      "title": {
+        "zh-CN": "进度事务写入",
+        "en": "Transactional progress writes"
+      },
+      "target": "P95 ≤100 ms，0 丢更新",
+      "method": "原子计数 oracle，记录锁等待与 busy。",
+      "source": "docs/database-evaluation.md",
+      "status": "active",
+      "evidence": "",
+      "replacement": "",
+      "introduced": "transparent-standards-and-thinking",
+      "retired_at": "",
+      "reason": ""
+    },
+    {
+      "id": "db-blob",
+      "domain": "database",
+      "title": {
+        "zh-CN": "文档分段",
+        "en": "Document ranges"
+      },
+      "target": "64 KiB P95 ≤20 ms，字节一致",
+      "method": "独立原件校验，记录内存/读取字节。",
+      "source": "docs/database-evaluation.md",
+      "status": "active",
+      "evidence": "",
+      "replacement": "",
+      "introduced": "transparent-standards-and-thinking",
+      "retired_at": "",
+      "reason": ""
+    },
+    {
+      "id": "db-graph",
+      "domain": "database",
+      "title": {
+        "zh-CN": "图邻域与推荐",
+        "en": "Graph neighborhoods"
+      },
+      "target": "P95 ≤100 ms（完整矩阵未测）",
+      "method": "一跳/两跳/推荐正确答案与规模矩阵。",
+      "source": "docs/database-evaluation.md",
+      "status": "active",
+      "evidence": "",
+      "replacement": "",
+      "introduced": "transparent-standards-and-thinking",
+      "retired_at": "",
+      "reason": ""
+    },
+    {
+      "id": "auto-unattended",
+      "domain": "automation",
+      "title": {
+        "zh-CN": "无人介入交付",
+        "en": "Unattended completion"
+      },
+      "target": "结果合格且无人修改，报告30次成功率",
+      "method": "每次运行计人工介入/失败/重试，不以触发成功代替交付。",
+      "source": "docs/automation-evaluation.md",
+      "status": "active",
+      "evidence": "",
+      "replacement": "",
+      "introduced": "transparent-standards-and-thinking",
+      "retired_at": "",
+      "reason": ""
+    },
+    {
+      "id": "auto-publication",
+      "domain": "automation",
+      "title": {
+        "zh-CN": "每日两栏时效与完整性",
+        "en": "Publication timeliness"
+      },
+      "target": "各5篇；10分钟检查；单轮≤15分钟",
+      "method": "分开记录首篇可读、满栏时间和按时率。",
+      "source": "docs/automation-evaluation.md",
+      "status": "active",
+      "evidence": "",
+      "replacement": "",
+      "introduced": "transparent-standards-and-thinking",
+      "retired_at": "",
+      "reason": ""
+    },
+    {
+      "id": "auto-resume",
+      "domain": "automation",
+      "title": {
+        "zh-CN": "恢复只处理缺项",
+        "en": "Resume missing work"
+      },
+      "target": "合格步骤重复生成数=0",
+      "method": "检查点跨重启，发布保持题目和进度ID。",
+      "source": "docs/automation-evaluation.md",
+      "status": "active",
+      "evidence": "",
+      "replacement": "",
+      "introduced": "transparent-standards-and-thinking",
+      "retired_at": "",
+      "reason": ""
+    },
+    {
+      "id": "cost-usage",
+      "domain": "cost",
+      "title": {
+        "zh-CN": "服务商 token 计量覆盖",
+        "en": "Token accounting coverage"
+      },
+      "target": "usage 已知覆盖率100%，未知单列",
+      "method": "输入/输出/缓存/推理逐次记录，推理不重复相加。",
+      "source": "docs/generation-cost-standard.md",
+      "status": "active",
+      "evidence": "docs/generation-cost-standard.md",
+      "replacement": "",
+      "introduced": "transparent-standards-and-thinking",
+      "retired_at": "",
+      "reason": ""
+    },
+    {
+      "id": "cost-retries",
+      "domain": "cost",
+      "title": {
+        "zh-CN": "跨轮累计请求预算",
+        "en": "Persistent request budget"
+      },
+      "target": "十篇正常22次；80次仅作异常熔断；已通过步骤不重复调用",
+      "method": "合并教程练习；独立审稿；新旧稿复用与内容指纹；每步最多一次定向修复。",
+      "source": "docs/generation-cost-standard.md",
+      "status": "active",
+      "evidence": "docs/generation-cost-standard.md",
+      "replacement": "",
+      "introduced": "transparent-standards-and-thinking",
+      "retired_at": "",
+      "reason": ""
+    },
+    {
+      "id": "cost-tokens",
+      "domain": "cost",
+      "title": {
+        "zh-CN": "累计 token 预算",
+        "en": "Persistent token budget"
+      },
+      "target": "整期1M、单篇160k异常熔断；不作为目标消耗",
+      "method": "选稿16k、合并49k、审稿32k；仅截断提额，真实usage替换预留。",
+      "source": "docs/generation-cost-standard.md",
+      "status": "active",
+      "evidence": "docs/generation-cost-standard.md",
+      "replacement": "",
+      "introduced": "transparent-standards-and-thinking",
+      "retired_at": "",
+      "reason": ""
+    },
+    {
+      "id": "cost-success",
+      "domain": "cost",
+      "title": {
+        "zh-CN": "合格产出单位消耗",
+        "en": "Cost per accepted article"
+      },
+      "target": "优先首过率≥80%、无截断；合格文章调用数和token/篇同时报告",
+      "method": "相同来源、原质量门槛配对；失败成本全计；30篇前只报告样本不宣称长期节省。",
+      "source": "docs/generation-cost-standard.md",
+      "status": "active",
+      "evidence": "/evidence/reports/call-efficiency-20261129.json",
+      "replacement": "",
+      "introduced": "transparent-standards-and-thinking",
+      "retired_at": "",
+      "reason": ""
+    },
+    {
+      "id": "cost-quality",
+      "domain": "cost",
+      "title": {
+        "zh-CN": "Flash 思考质量与成本",
+        "en": "Flash thinking quality and cost"
+      },
+      "target": "思考开启low；质量与总输出并列",
+      "method": "思考保持low，题面/双语/例子/参考解/反例与独立审稿不删；截断单列。",
+      "source": "docs/generation-cost-standard.md",
+      "status": "archived",
+      "evidence": "/evidence/reports/standards-cleanup-20261204.json",
+      "replacement": "cost-reasoning-pair",
+      "introduced": "transparent-standards-and-thinking",
+      "retired_at": "2026-12-04",
+      "reason": "与后续引入的 cost-reasoning-pair（Flash默认high）存在口径冲突；正文生成归口 cost-reasoning-pair，审稿效率归口 daily-review-efficiency。"
+    },
+    {
+      "id": "ability-claims",
+      "domain": "ability",
+      "title": {
+        "zh-CN": "能力主张证据门槛",
+        "en": "Evidence-gated claims"
+      },
+      "target": "优势≥2题支持且≥1独立回想；无证据=未知",
+      "method": "服务端权威证据；引用真实题号，拒绝伪造与越界。",
+      "source": "docs/ability-frontier-standard.md",
+      "status": "active",
+      "evidence": "",
+      "replacement": "",
+      "introduced": "transparent-standards-and-thinking",
+      "retired_at": "",
+      "reason": ""
+    },
+    {
+      "id": "ability-coverage",
+      "domain": "ability",
+      "title": {
+        "zh-CN": "记录覆盖与分类不确定性",
+        "en": "Coverage and uncertainty"
+      },
+      "target": "全量统计＋最多64条，未分类显式展示",
+      "method": "不以题量代替能力；分类为启发式，30天为产品提醒。",
+      "source": "docs/ability-frontier-standard.md",
+      "status": "active",
+      "evidence": "",
+      "replacement": "",
+      "introduced": "transparent-standards-and-thinking",
+      "retired_at": "",
+      "reason": ""
+    },
+    {
+      "id": "ability-direction",
+      "domain": "ability",
+      "title": {
+        "zh-CN": "目标与探索建议有效性",
+        "en": "Goal and direction validity"
+      },
+      "target": "2-3方向，前置/检验/通过条件齐全",
+      "method": "用户目标、深挖/拓展偏好；实际有用性仍需反馈验证。",
+      "source": "docs/ability-frontier-standard.md",
+      "status": "active",
+      "evidence": "",
+      "replacement": "",
+      "introduced": "transparent-standards-and-thinking",
+      "retired_at": "",
+      "reason": ""
+    },
+    {
+      "id": "ability-graph",
+      "domain": "ability",
+      "title": {
+        "zh-CN": "空区域与持久化",
+        "en": "Empty regions and persistence"
+      },
+      "target": "虚线待探索，无虚构题星/完成记录",
+      "method": "刷新/重启保存，失败不得覆盖旧报告；会员无私有建议。",
+      "source": "docs/ability-frontier-standard.md",
+      "status": "active",
+      "evidence": "",
+      "replacement": "",
+      "introduced": "transparent-standards-and-thinking",
+      "retired_at": "",
+      "reason": ""
+    },
+    {
+      "id": "ability-repair",
+      "domain": "ability",
+      "title": {
+        "zh-CN": "能力分析失败诊断",
+        "en": "Assessment validation trace"
+      },
+      "target": "最多一次定向修复，原因可查",
+      "method": "保存schema字段/证据违规类别、状态、时间、模型与模式。",
+      "source": "docs/ability-frontier-standard.md",
+      "status": "active",
+      "evidence": "",
+      "replacement": "",
+      "introduced": "transparent-standards-and-thinking",
+      "retired_at": "",
+      "reason": ""
+    },
+    {
+      "id": "release-compare",
+      "domain": "process",
+      "title": {
+        "zh-CN": "每次发布的前后对比",
+        "en": "Before/after comparison per release"
+      },
+      "target": "缺少同条件前后证据不算完成发布验收",
+      "method": "冻结前版、比较哈希、同环境ABBA，失败与未测公开。",
+      "source": "docs/standards-governance.md",
+      "status": "active",
+      "evidence": "",
+      "replacement": "",
+      "introduced": "transparent-standards-and-thinking",
+      "retired_at": "",
+      "reason": ""
+    },
+    {
+      "id": "release-retire",
+      "domain": "process",
+      "title": {
+        "zh-CN": "满分项封存与替代",
+        "en": "Retire saturated measures"
+      },
+      "target": "只退出优化列表，不删除历史",
+      "method": "记录封存日期/版本/满分范围和后续更强标准；不再拿旧满分刷分。",
+      "source": "docs/standards-governance.md",
+      "status": "active",
+      "evidence": "",
+      "replacement": "",
+      "introduced": "transparent-standards-and-thinking",
+      "retired_at": "",
+      "reason": ""
+    },
+    {
+      "id": "release-transparent",
+      "domain": "process",
+      "title": {
+        "zh-CN": "设计与评测证据公开",
+        "en": "Transparent design and evaluation"
+      },
+      "target": "原始标准/提示词/架构/数据/版本可查",
+      "method": "公开静态设计资料和无私人数据的测量，不公开账户密钥或个人内容。",
+      "source": "docs/standards-governance.md",
+      "status": "active",
+      "evidence": "",
+      "replacement": "",
+      "introduced": "transparent-standards-and-thinking",
+      "retired_at": "",
+      "reason": ""
+    },
+    {
+      "id": "q-transfer-qc",
+      "domain": "quality",
+      "title": {
+        "zh-CN": "新题盲审与迁移验证",
+        "en": "Blind review and transfer on unseen problems"
+      },
+      "target": "至少30道新题；盲审通过≥95%；迁移题独立完成率单独报告。",
+      "method": "固定发布题以外的新样本。独立审题者盲审双语自足性、算例、参考实现；增加换条件迁移题并记录人工提示。",
+      "source": "docs/quality-evaluation.md",
+      "status": "active",
+      "evidence": "/evidence/reports/saturated-checks-20261128.json",
+      "replacement": "",
+      "introduced": "transparent-standards-and-thinking",
+      "retired_at": "",
+      "reason": ""
+    },
+    {
+      "id": "content-classic-novelty",
+      "domain": "quality",
+      "title": {
+        "zh-CN": "技术回顾的跨期专题新颖性",
+        "en": "Cross-edition classic focus novelty"
+      },
+      "target": "同技术同切入点重复为0；重访列明不同学习目标；长期质量需至少30篇新稿盲审。",
+      "method": "按原论文标识和专题检查全部历史；相似正文拦截只是启发式。独立审稿检查差异，保留人工复核与误判记录。",
+      "source": "docs/classic-focus-standard.md",
+      "status": "active",
+      "evidence": "/evidence/reports/classic-high-return-20261129.json",
+      "replacement": "",
+      "introduced": "classic-high-article-return",
+      "retired_at": "",
+      "reason": ""
+    },
+    {
+      "id": "cost-reasoning-pair",
+      "domain": "cost",
+      "title": {
+        "zh-CN": "思考档位的合格产出成本",
+        "en": "Accepted-output cost by reasoning effort"
+      },
+      "target": "Flash默认high；同材料同门槛报告实际调用、输入、输出、思考token、失败和耗时。",
+      "method": "冻结来源、提示词、模型、上限和校验；low/high配对记录，不用单篇推断长期质量或消耗。",
+      "source": "docs/classic-focus-standard.md",
+      "status": "active",
+      "evidence": "/evidence/reports/classic-high-return-20261129.json",
+      "replacement": "",
+      "introduced": "classic-high-article-return",
+      "retired_at": "",
+      "reason": ""
+    },
+    {
+      "id": "process-priority-score",
+      "domain": "process",
+      "title": {
+        "zh-CN": "AI 自主构建优先级评分",
+        "en": "AI autonomous engineering priority score"
+      },
+      "target": "Priority = 40*Severity + 25*Impact + 20*Leverage + 15*Safety；P0≥80 立即修，P1 60-79 本轮做",
+      "method": "所有优化项按公式打分并由 scripts/audit_live_standards.py 输出排序队列，按高分优先自主执行。",
+      "source": "docs/ai-engineering-priority-standard.md",
+      "status": "active",
+      "evidence": "/evidence/reports/standards-cleanup-20261204.json",
+      "replacement": "",
+      "introduced": "standards-runway-clarity-speed",
+      "retired_at": "",
+      "reason": ""
+    },
+    {
+      "id": "daily-source-runway",
+      "domain": "automation",
+      "title": {
+        "zh-CN": "技术回顾题源续航天数",
+        "en": "Classic source pool runway"
+      },
+      "target": "未发布合法经典槽位 ≥150（≥30天续航）；状态明确区分 pool_exhausted 与 budget_reached",
+      "method": "按 daily_classics.json 与 REVISIT_FOCUSES 减去历史已发槽位自动计算，低于7天触发 P0。",
+      "source": "docs/ai-engineering-priority-standard.md",
+      "status": "active",
+      "evidence": "",
+      "replacement": "",
+      "introduced": "standards-runway-clarity-speed",
+      "retired_at": "",
+      "reason": ""
+    },
+    {
+      "id": "daily-review-efficiency",
+      "domain": "cost",
+      "title": {
+        "zh-CN": "每日审稿效率与一次性通过率",
+        "en": "Daily review rejection and efficiency"
+      },
+      "target": "审稿拒绝率 ≤25%；合格单篇调用 ≤3.0；审稿步骤采用 low 推理并保留全部校验门",
+      "method": "统计近7天 model_usage 中 workflow=daily 的审稿调用、拒绝率与单篇调用数，定向修复传入审稿 issues。",
+      "source": "docs/ai-engineering-priority-standard.md",
+      "status": "active",
+      "evidence": "",
+      "replacement": "",
+      "introduced": "standards-runway-clarity-speed",
+      "retired_at": "",
+      "reason": ""
+    },
+    {
+      "id": "ai-interactive-reliability",
+      "domain": "automation",
+      "title": {
+        "zh-CN": "交互式 AI 成功率",
+        "en": "Interactive AI workflow reliability"
+      },
+      "target": "近7天非每日 AI 成功率 ≥95%，截断率 = 0%",
+      "method": "统计 model_usage 中 workflow!=daily 的实际调用状态与截断次数。",
+      "source": "docs/ai-engineering-priority-standard.md",
+      "status": "active",
+      "evidence": "",
+      "replacement": "",
+      "introduced": "standards-runway-clarity-speed",
+      "retired_at": "",
+      "reason": ""
+    },
+    {
+      "id": "library-category-coverage",
+      "domain": "ability",
+      "title": {
+        "zh-CN": "题库分类覆盖率",
+        "en": "Problem library category coverage"
+      },
+      "target": "已分类题目占比 ≥95%",
+      "method": "统计全部内置题与自定义题在 task_categories 中的覆盖比例。",
+      "source": "docs/ai-engineering-priority-standard.md",
+      "status": "active",
+      "evidence": "",
+      "replacement": "",
+      "introduced": "standards-runway-clarity-speed",
+      "retired_at": "",
+      "reason": ""
+    },
+    {
+      "id": "ops-disk-headroom",
+      "domain": "database",
+      "title": {
+        "zh-CN": "生产主机磁盘可用余量",
+        "en": "Production host disk headroom"
+      },
+      "target": "根分区可用空间 ≥25%；低于15% 触发 P0 清理旧版本",
+      "method": "由 scripts/audit_live_standards.py 检查磁盘余量；清理旧目录时严格保留活跃版本、共享 .venv 与全部备份。",
+      "source": "docs/ai-engineering-priority-standard.md",
+      "status": "active",
+      "evidence": "",
+      "replacement": "",
+      "introduced": "standards-runway-clarity-speed",
+      "retired_at": "",
+      "reason": ""
+    },
+    {
+      "id": "ui-viewport-and-clarity",
+      "domain": "quality",
+      "title": {
+        "zh-CN": "移动端零溢出与主栏操作简洁度",
+        "en": "Zero mobile overflow and header clarity"
+      },
+      "target": "7条核心路由 390px 视口横向溢出 = 0px；/problems 顶部主按钮 ≤3 个",
+      "method": "Playwright 390px 巡检 scrollWidth-innerWidth，并核验主栏辅助入口收纳到统一菜单。",
+      "source": "docs/ai-engineering-priority-standard.md",
+      "status": "active",
+      "evidence": "",
+      "replacement": "",
+      "introduced": "standards-runway-clarity-speed",
+      "retired_at": "",
+      "reason": ""
+    },
+    {
+      "id": "learning-retention-loop",
+      "domain": "ability",
+      "title": {
+        "zh-CN": "学习留存与间隔复习闭环",
+        "en": "Spaced learning retention loop"
+      },
+      "target": "持续计量待复习队列（>7天已解题）与 learning_reviews 复盘覆盖",
+      "method": "由 scripts/audit_live_standards.py 从 progress 与 learning_reviews 计算已解题与待复盘数。",
+      "source": "docs/ai-engineering-priority-standard.md",
+      "status": "archived",
+      "evidence": "/evidence/reports/philosophy-discovery-20261204.json",
+      "replacement": "learning-discovery-flow",
+      "introduced": "standards-runway-clarity-speed",
+      "retired_at": "2026-12-04",
+      "reason": "产品理念明确以「探索新知识」和「无数字压迫感」为核心，不向学习者施加过期复习数或必做任务指标；由 learning-discovery-flow 承接。"
+    },
+    {
+      "id": "learning-discovery-flow",
+      "domain": "ability",
+      "title": {
+        "zh-CN": "无压探索与低摩擦新主题发现",
+        "en": "Zero-pressure new-topic discovery"
+      },
+      "target": "未探索新主题池 ≥30；题库发现区优先推新题且 0 配额/过期压迫数字",
+      "method": "由 scripts/audit_live_standards.py 计算可探索新主题余量，并由 scripts/check_accessibility.py 校验发现区零配额压迫文案。",
+      "source": "docs/ai-engineering-priority-standard.md",
+      "status": "active",
+      "evidence": "/evidence/reports/philosophy-discovery-20261204.json",
+      "replacement": "",
+      "introduced": "zero-pressure-discovery-and-live-standards",
+      "retired_at": "",
+      "reason": ""
+    },
+    {
+      "id": "content-learnability-and-prompt",
+      "domain": "quality",
+      "title": {
+        "zh-CN": "内置题原生风格出题标准",
+        "en": "Built-in style problem authoring standard"
+      },
+      "target": "对齐内置题原生风格：统一小节与代码式句式、同类条款归组、逻辑100%闭合、精简 initial_code（# ✏️ YOUR IMPLEMENTATION HERE + pass）",
+      "method": "由 scripts/audit_live_standards.py 巡检题面结构清晰度、无文字墙与参考题解完整性。",
+      "source": "docs/prompt-and-learnability-standard.md",
+      "status": "active",
+      "evidence": "",
+      "replacement": "",
+      "introduced": "whole-site-standards-ux-flash-speed",
+      "retired_at": "",
+      "reason": ""
+    },
+    {
+      "id": "taxonomy-health",
+      "domain": "ability",
+      "title": {
+        "zh-CN": "分类体系健康度与防碎片化",
+        "en": "Category taxonomy health"
+      },
+      "target": "10–24 个清晰大类、0 空分类、单题孤立分类 ≤15%、双语标签 100%",
+      "method": "由 scripts/audit_live_standards.py 实时统计分类总量、空类、单题占比与双语完整率。",
+      "source": "docs/ui-and-speed-standard.md",
+      "status": "active",
+      "evidence": "",
+      "replacement": "",
+      "introduced": "whole-site-standards-ux-flash-speed",
+      "retired_at": "",
+      "reason": ""
+    },
+    {
+      "id": "ui-typography-readability",
+      "domain": "quality",
+      "title": {
+        "zh-CN": "全站字体与阅读排版舒适度",
+        "en": "Typography and reading comfort"
+      },
+      "target": "正文 ≥15px、行高 ≥1.65、交互控件 ≥12px、加载 Inter + JetBrains Mono (swap)",
+      "method": "由 scripts/audit_ui_and_ux.py 自动测量题面与文档页计算字号、行高与字体族。",
+      "source": "docs/ui-and-speed-standard.md",
+      "status": "active",
+      "evidence": "/evidence/reports/ui-speed-baseline-20261204.json",
+      "replacement": "",
+      "introduced": "whole-site-standards-ux-flash-speed",
+      "retired_at": "",
+      "reason": ""
+    },
+    {
+      "id": "ui-design-consistency",
+      "domain": "quality",
+      "title": {
+        "zh-CN": "语义设计变量与零摩擦导航",
+        "en": "Design tokens and frictionless navigation"
+      },
+      "target": "5项核心语义暗色变量齐全；顶栏 ≤6 含题目宇宙；支持 Ctrl+K 快速跳转 (≤150ms)；保留完整顶栏",
+      "method": "由 scripts/audit_ui_and_ux.py 检查 globals.css 变量、导航结构与 Ctrl+K 面板响应。",
+      "source": "docs/ui-and-speed-standard.md",
+      "status": "active",
+      "evidence": "/evidence/reports/ui-speed-baseline-20261204.json",
+      "replacement": "",
+      "introduced": "whole-site-standards-ux-flash-speed",
+      "retired_at": "",
+      "reason": ""
+    },
+    {
+      "id": "ui-document-ergonomics",
+      "domain": "quality",
+      "title": {
+        "zh-CN": "文档阅读器视野与选区工效",
+        "en": "Document reader ergonomics"
+      },
+      "target": "可折叠侧边栏(视野+20%)、选区悬浮操作(复制/选段出题)、SSR首屏预取、390px 0px溢出",
+      "method": "由 scripts/audit_ui_and_ux.py 与 Playwright 巡检文档页折叠控件、选区浮层与移动端宽度。",
+      "source": "docs/ui-and-speed-standard.md",
+      "status": "active",
+      "evidence": "/evidence/reports/ui-speed-baseline-20261204.json",
+      "replacement": "",
+      "introduced": "whole-site-standards-ux-flash-speed",
+      "retired_at": "",
+      "reason": ""
+    },
+    {
+      "id": "speed-flash-feel",
+      "domain": "quality",
+      "title": {
+        "zh-CN": "全站闪电级响应体验",
+        "en": "Flash-feel responsiveness and compression"
+      },
+      "target": "桌面 ≤200/220ms、手机 ≤1250/1350ms、/api/library 开启 gzip (压缩比 ≤0.35)、Ctrl+Enter 快捷运行",
+      "method": "由 scripts/measure_quality.py 与 scripts/audit_ui_and_ux.py 交替实测加载与压缩比。",
+      "source": "docs/ui-and-speed-standard.md",
+      "status": "active",
+      "evidence": "/evidence/reports/ui-speed-baseline-20261204.json",
+      "replacement": "",
+      "introduced": "whole-site-standards-ux-flash-speed",
+      "retired_at": "",
+      "reason": ""
+    },
+    {
+      "id": "env-rationality",
+      "domain": "automation",
+      "title": {
+        "zh-CN": "运行环境能力可见性与合理化",
+        "en": "Runtime environment rationality"
+      },
+      "target": "暴露 has_torch/has_numpy 能力标识、消除窗口 focus 重复拉取、云端隐藏 Windows 路径占位",
+      "method": "由 scripts/audit_ui_and_ux.py 校验 /api/environments/current 能力字段与响应时延。",
+      "source": "docs/ui-and-speed-standard.md",
+      "status": "active",
+      "evidence": "/evidence/reports/ui-speed-baseline-20261204.json",
+      "replacement": "",
+      "introduced": "whole-site-standards-ux-flash-speed",
+      "retired_at": "",
+      "reason": ""
+    }
+  ],
+  "process": [
+    {
+      "zh-CN": "定义问题与固定标准",
+      "en": "Define the problem and freeze standards"
+    },
+    {
+      "zh-CN": "冻结前版、数据与环境",
+      "en": "Freeze previous release, data and environment"
+    },
+    {
+      "zh-CN": "实施变更并记录取舍",
+      "en": "Implement and record design tradeoffs"
+    },
+    {
+      "zh-CN": "交替测量、校验真实结果",
+      "en": "Interleave measurements and validate outcomes"
+    },
+    {
+      "zh-CN": "公开差异、失败和未测项",
+      "en": "Publish differences, failures and unmeasured scope"
+    },
+    {
+      "zh-CN": "封存饱和项，新增更强验证",
+      "en": "Archive saturated items and add stronger checks"
+    }
+  ]
+}

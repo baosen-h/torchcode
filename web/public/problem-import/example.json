@@ -5,13 +5,50 @@
     {
       "key": "python.sum-two",
       "title": "求两个整数之和",
-      "description": "实现 `add(a, b)` 并返回两个整数之和。",
-      "solution": "## 方法一 · 直接相加\n\n### 思路及算法\n返回两个输入之和。\n\n### 代码\n```python\ndef add(a, b):\n    return a + b\n```\n\n### 复杂度分析\n在固定字长的整数模型下，时间和额外空间均为 $O(1)$。",
+      "title_en": "Add Two Integers",
       "difficulty": "Easy",
-      "categories": ["Python 基础"],
-      "initial_code": "def add(a, b):\n    raise NotImplementedError",
+      "categories": [
+        "Python 与基础算子/基础语法"
+      ],
+      "description": "实现两个有符号整数相加，熟悉 TorchCode 的函数签名、示例验证与确定性断言流程。\n\n### Signature\n```python\ndef add(a: int, b: int) -> int:\n    # a, b: 有符号整数，-1000 <= a, b <= 1000\n    # Returns: a + b\n```\n\n### Requirements\n- 返回 `int` 类型的两数之和 `a + b`\n- 正确处理正数、负数与零，不可仅 `print` 而不 `return`\n\n> **提示**\n> 直接 `return a + b`；Python `int` 原生支持有符号任意精度整数运算。",
+      "description_en": "Implement `add(a, b)` for two signed integers to verify TorchCode's signature, examples, and deterministic assertions.\n\n### Signature\n```python\ndef add(a: int, b: int) -> int:\n    # a, b: signed integers, -1000 <= a, b <= 1000\n    # Returns: a + b\n```\n\n### Requirements\n- Return the `int` sum `a + b`\n- Handle positive, negative, and zero inputs; return the value rather than printing it\n\n> **Hint**\n> Simply `return a + b`; Python's `int` handles arbitrary-precision signed addition natively.",
+      "initial_code": "# ✏️ YOUR IMPLEMENTATION HERE\n\ndef add(a, b):\n    pass  # Return the sum of a and b",
+      "solution": "```python\ndef add(a: int, b: int) -> int:\n    return a + b\n```",
+      "solution_en": "```python\ndef add(a: int, b: int) -> int:\n    return a + b\n```",
+      "examples": [
+        {
+          "input": "add(2, 3)",
+          "output": "5",
+          "explanation": "两个正数直接相加：2 + 3 = 5。",
+          "explanation_en": "Add two positive integers: 2 + 3 = 5."
+        },
+        {
+          "input": "add(-2, 2)",
+          "output": "0",
+          "explanation": "互为相反数相加抵消：-2 + 2 = 0。",
+          "explanation_en": "Opposite signs cancel out: -2 + 2 = 0."
+        }
+      ],
+      "images": [],
       "test_cases": [
-        {"id": "basic", "name": "基本用例", "code": "assert add(2, 3) == 5", "enabled": true}
+        {
+          "id": "basic",
+          "name": "基本用例",
+          "code": "assert add(2, 3) == 5",
+          "enabled": true
+        },
+        {
+          "id": "opposites",
+          "name": "相反数",
+          "code": "assert add(-2, 2) == 0",
+          "enabled": true
+        },
+        {
+          "id": "boundary",
+          "name": "边界输入",
+          "code": "assert add(-1000, -1000) == -2000",
+          "enabled": true
+        }
       ]
     }
   ]

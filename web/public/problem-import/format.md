@@ -1,22 +1,30 @@
-# TorchCode 题包格式 v1
+# TorchCode 题包格式与 Web AI 出题指南（内置题原生风格）
 
-给 AI 的提示词
+> 直接整篇复制发给任意 Web AI，末尾附上你想出题的主题、论文或代码即可。
 
-> 请根据我提供的材料制作一个 UTF-8 编码的 .json 文件。顶层使用 {"format":"torchcode-problems","version":1,"problems":[...]}。每道题必须有稳定且唯一的 key 和 title。把描述、约束、示例和验收标准放进 Markdown 格式的 description。每道代码题都提供可填写的 initial_code 和可运行的 Python test_cases，变量和接口保持一致。HTML/CSS 可以放进 Python 多行字符串，并保留浏览器验收步骤。部署、域名等操作题在 description 中提供配置骨架、步骤和可验证结果。我要求题解时，把完整答案单独放进 Markdown 字段 solution，按下面的模板组织。请给我文件或纯 JSON。
+## 出题指令
 
-| 字段 | 要求 |
-|---|---|
-| format、version | 固定为 "torchcode-problems" 和数字 1 |
-| problems | 每个文件 1–200 道题，整个文件最多 5 MB |
-| key | 必填。最多 100 字符，以小写英文字母或数字开头，其余可用小写字母、数字、点、下划线和短横线。推荐 topic.problem-slug |
-| title | 必填。1–200 字符，由 TorchCode 自动编号 |
-| description | 可选。Markdown 文本，JSON 换行写成 \n。可以保留代码块及链接 |
-| solution | 可选。Markdown 题解，最多 500 万字符，受整个题包大小限制。导入后在「题解」标签查看，支持带语言标识的代码块和 LaTeX 公式 |
-| difficulty | 可选。""、"Easy"、"Medium" 或 "Hard" |
-| categories | 可选。分类名称数组，每题最多 100 个，每个名称最多 60 字符 |
-| source_url | 可选。HTTP 或 HTTPS 链接，最多 2000 字符 |
-| initial_code | 可选。Python 起始代码 |
-| test_cases | 可选。最多 50 个用例，每个含 id、name、code 和可选的 enabled。id 在该题内唯一，可用英文字母、数字、下划线和短横线，最长 100 字符。name 最长 100 字符，code 最长 10 万字符，每题测试代码合计最多 100 万字符。enabled 默认 true，启用用例需要代码 |
+直接返回一个合法的 TorchCode JSON 对象（不要外层代码围栏与前后寒暄）：
+`{"format":"torchcode-problems","version":1,"problems":[...]}`（可选 `study_plan` 组织章节题集）。
+
+每道题的 `description`（简体中文）与 `description_en`（英文）对齐 TorchCode 内置题（`#06 MHA`、`#13 GPT-2 Block`、`#14 KV Cache`、`#29 Adam`）——短、准、同类归组、句式统一、逻辑闭合：
+
+1. **开头 + 统一小节名**：1 句目标 + 可选 1 条公式（仅用 `$...$` / `$$...$$`）；中英文统一使用 `### Architecture`、`### Signature`、`### Requirements`、`### Components` / `### Helpers`、`### Steps` / `### Key Idea`（按需选块，条数不限）。
+2. **`### Signature`**：紧凑 Python 签名，函数体内用 `#` 注释写清输入形状与返回结构。
+3. **`### Requirements`（同类归组 + 统一句式，去“用/调用/将/当…时”冗余词）**：每条单事实，严格按以下顺序归组：
+   - ① 继承与声明：`` `name`: `expr` `` / `` `var` = `expr` ``（如 `` `self.ln1`, `self.ln2`: `nn.LayerNorm(d_model)` ``）
+   - ② 条件分支：`` `if cond`: `action` `` / `` `else`: `action` ``（如 `` `if temperature == 0.0`: `torch.argmax(logits)` ``）
+   - ③ 行为约束：**加粗关键词** + 简短说明（如 注意力必须**严格因果**）
+   - ④ 返回与异常：`` `dict`: `{...}` `` / `` `if invalid` → `ValueError` ``
+4. **`### Components` / `### Helpers` + `### Steps`（逻辑 100% 闭合、绝不跳步）**：有自建子模块或辅助函数时先在 `### Components` / `### Helpers` 逐个写清 `__init__`（初始化/buffer）与 `forward`；`### Steps` 按 **校验 → 初始化 → 主流程 → 返回** 覆盖所有类与入口函数，顺序动作用 `→` 串联。
+5. **折叠提示（可选）**：中文 `> **提示**` / 英文 `> **Hint**`，1–2 句高密度核心公式或速记。
+6. **`initial_code`**：仅保留精简 `import`（不写 `from __future__ import annotations`、`typing` 竖排墙），紧接 `# ✏️ YOUR IMPLEMENTATION HERE`，为所有主类/辅助类给出紧凑骨架与 `pass  # <简短提示>`（不用 `raise NotImplementedError`）。
+7. **两级分类（`categories`）**：TorchCode 采用「**一级领域 (`domain`) + 二级子类 (`topic`)**」两级体系（`每日见闻` / `技术回顾` 为独立来源专栏 `track`，出题不要填）。`categories` 推荐写为 **`"一级领域/二级子类"`**（如 `["注意力与模型结构/KV Cache"]`、`["算法与数据结构/DFS"]`、`["推理与量化部署/量化"]`），导入时会自动关联一级领域并在其下挂载/创建二级子类；优先复用下方附带的现有领域与子类名，仅在确有可复用细分技法时新增子类。
+8. **示例、题解、测试与替换**：`examples` ≥2 组手算微样例（系统自动渲染，正文不写 `<!-- torchcode:examples -->`）；`solution`/`solution_en` 简洁准确；`test_cases` ≥3 条确定性 `assert`；`images: []`。若输入题包带有 `target_id`，务必原样保留以便导入时精准原地替换原题。
+
+---
+
+## 完整示范 JSON（内置题风格）
 
 ```json
 {
@@ -24,38 +32,33 @@
   "version": 1,
   "problems": [
     {
-      "key": "python.sum-two",
-      "title": "求两个整数之和",
-      "description": "实现 `add(a, b)` 并返回两个整数之和。",
-      "solution": "## 方法一 · 直接相加\n\n### 思路及算法\n返回两个输入之和。\n\n### 代码\n```python\ndef add(a, b):\n    return a + b\n```\n\n### 复杂度分析\n在固定字长的整数模型下，时间和额外空间均为 $O(1)$。",
-      "difficulty": "Easy",
-      "categories": ["Python 基础"],
-      "initial_code": "def add(a, b):\n    raise NotImplementedError",
-      "test_cases": [{"id": "basic", "name": "基本用例", "code": "assert add(2, 3) == 5", "enabled": true}]
+      "key": "attention.kv-cache",
+      "title": "KV Cache 注意力",
+      "title_en": "KV Cache Attention",
+      "difficulty": "Hard",
+      "categories": ["注意力与模型结构/KV Cache"],
+      "description": "实现带 **KV 缓存**的多头自注意力，避免自回归解码时重复投影历史 token。\n\n### Signature\n```python\nclass KVCacheAttention(nn.Module):\n    def __init__(self, d_model: int, num_heads: int): ...\n    def forward(self, x: torch.Tensor, cache=None) -> tuple[torch.Tensor, tuple]:\n        # x: (B, S_new, d_model) — 新输入 token\n        # cache: None 或 (K_past, V_past)，各为 (B, num_heads, S_past, d_k)\n        # Returns: (output, (K_all, V_all))\n```\n\n### Requirements\n- 继承 `nn.Module`\n- `self.W_q`, `self.W_k`, `self.W_v`, `self.W_o`: `nn.Linear(d_model, d_model)`\n- `if cache is None`（prefill）：**因果掩码**，返回完整 `(K, V)` 缓存\n- `if cache is not None`（decode）：沿 `dim=2` 拼接 `torch.cat([K_past, K_new], dim=2)`\n- 逐 token 增量解码与全序列前向输出**完全一致**\n\n### Key Idea\n```\nPrefill: [t0 t1 t2 t3] → 全量因果注意力 → cache = (K_{0:3}, V_{0:3})\nDecode:  [t4]          → Q=t4, K/V=cache+t4 → cache = (K_{0:4}, V_{0:4})\n```\n\n> **提示**\n> 投影 Q/K/V 重排为 `(B, num_heads, S, d_k)`；`if cache is not None` 沿 `dim=2` 拼接；prefill 加因果掩码；返回 `(output, (K_all, V_all))`。",
+      "description_en": "Implement **multi-head attention with KV caching** to avoid recomputing past K/V projections during autoregressive decoding.\n\n### Signature\n```python\nclass KVCacheAttention(nn.Module):\n    def __init__(self, d_model: int, num_heads: int): ...\n    def forward(self, x: torch.Tensor, cache=None) -> tuple[torch.Tensor, tuple]:\n        # x: (B, S_new, d_model) — new tokens\n        # cache: None or (K_past, V_past), each (B, num_heads, S_past, d_k)\n        # Returns: (output, (K_all, V_all))\n```\n\n### Requirements\n- Inherit from `nn.Module`\n- `self.W_q`, `self.W_k`, `self.W_v`, `self.W_o`: `nn.Linear(d_model, d_model)`\n- `if cache is None` (prefill): apply **causal mask**, return full `(K, V)` cache\n- `if cache is not None` (decode): `torch.cat([K_past, K_new], dim=2)`\n- Incremental decode output must match full-sequence forward\n\n### Key Idea\n```\nPrefill: [t0 t1 t2 t3] -> full causal attention -> cache = (K_{0:3}, V_{0:3})\nDecode:  [t4]          -> Q=t4, K/V=cache+t4   -> cache = (K_{0:4}, V_{0:4})\n```\n\n> **Hint**\n> Project Q/K/V -> `(B, num_heads, S, d_k)`. `if cache is not None`, concat along `dim=2`. Causal mask on prefill. Return `(output, (K_all, V_all))`.",
+      "examples": [
+        {"input": "prefill x:(1,4,8), cache=None", "output": "out:(1,4,8), cache K/V:(1,2,4,4)", "explanation": "首次前向缓存全部 4 个 token 的 K/V。", "explanation_en": "Prefill caches K/V for all 4 tokens."},
+        {"input": "decode x:(1,1,8), cache:(1,2,4,4)", "output": "out:(1,1,8), cache K/V:(1,2,5,4)", "explanation": "单步解码追加 1 个 token，缓存长度变为 5。", "explanation_en": "Single-token decode appends 1 step, growing cache length to 5."}
+      ],
+      "images": [],
+      "initial_code": "import torch\nimport torch.nn as nn\nimport math\n\n# ✏️ YOUR IMPLEMENTATION HERE\n\nclass KVCacheAttention(nn.Module):\n    def __init__(self, d_model, num_heads):\n        super().__init__()\n        pass  # Initialize W_q, W_k, W_v, W_o\n\n    def forward(self, x, cache=None):\n        pass  # Prefill causal attn or decode with cached K/V -> (output, (K_all, V_all))",
+      "solution": "```python\nimport math\nimport torch\nimport torch.nn as nn\n\nclass KVCacheAttention(nn.Module):\n    def __init__(self, d_model: int, num_heads: int):\n        super().__init__()\n        self.d_model, self.num_heads, self.d_k = d_model, num_heads, d_model // num_heads\n        self.W_q = nn.Linear(d_model, d_model)\n        self.W_k = nn.Linear(d_model, d_model)\n        self.W_v = nn.Linear(d_model, d_model)\n        self.W_o = nn.Linear(d_model, d_model)\n\n    def forward(self, x: torch.Tensor, cache=None):\n        B, S, _ = x.shape\n        q = self.W_q(x).view(B, S, self.num_heads, self.d_k).transpose(1, 2)\n        k = self.W_k(x).view(B, S, self.num_heads, self.d_k).transpose(1, 2)\n        v = self.W_v(x).view(B, S, self.num_heads, self.d_k).transpose(1, 2)\n        if cache is not None:\n            k = torch.cat([cache[0], k], dim=2)\n            v = torch.cat([cache[1], v], dim=2)\n        scores = torch.matmul(q, k.transpose(-2, -1)) / math.sqrt(self.d_k)\n        if cache is None and S > 1:\n            mask = torch.triu(torch.ones(S, S, dtype=torch.bool, device=x.device), diagonal=1)\n            scores = scores.masked_fill(mask, float(\"-inf\"))\n        out = torch.matmul(torch.softmax(scores, dim=-1), v)\n        out = out.transpose(1, 2).contiguous().view(B, S, self.d_model)\n        return self.W_o(out), (k, v)\n```",
+      "solution_en": "```python\nimport math\nimport torch\nimport torch.nn as nn\n\nclass KVCacheAttention(nn.Module):\n    def __init__(self, d_model: int, num_heads: int):\n        super().__init__()\n        self.d_model, self.num_heads, self.d_k = d_model, num_heads, d_model // num_heads\n        self.W_q = nn.Linear(d_model, d_model)\n        self.W_k = nn.Linear(d_model, d_model)\n        self.W_v = nn.Linear(d_model, d_model)\n        self.W_o = nn.Linear(d_model, d_model)\n\n    def forward(self, x: torch.Tensor, cache=None):\n        B, S, _ = x.shape\n        q = self.W_q(x).view(B, S, self.num_heads, self.d_k).transpose(1, 2)\n        k = self.W_k(x).view(B, S, self.num_heads, self.d_k).transpose(1, 2)\n        v = self.W_v(x).view(B, S, self.num_heads, self.d_k).transpose(1, 2)\n        if cache is not None:\n            k = torch.cat([cache[0], k], dim=2)\n            v = torch.cat([cache[1], v], dim=2)\n        scores = torch.matmul(q, k.transpose(-2, -1)) / math.sqrt(self.d_k)\n        if cache is None and S > 1:\n            mask = torch.triu(torch.ones(S, S, dtype=torch.bool, device=x.device), diagonal=1)\n            scores = scores.masked_fill(mask, float(\"-inf\"))\n        out = torch.matmul(torch.softmax(scores, dim=-1), v)\n        out = out.transpose(1, 2).contiguous().view(B, S, self.d_model)\n        return self.W_o(out), (k, v)\n```",
+      "test_cases": [
+        {"id": "prefill", "name": "Prefill 形状与缓存", "code": "import torch\nm = KVCacheAttention(8, 2)\nout, (k, v) = m(torch.randn(1, 4, 8))\nassert out.shape == (1, 4, 8) and k.shape == (1, 2, 4, 4)", "enabled": true},
+        {"id": "decode", "name": "增量解码与全量一致", "code": "import torch\ntorch.manual_seed(0)\nm = KVCacheAttention(8, 2)\nx = torch.randn(1, 4, 8)\nfull, _ = m(x)\no1, c = m(x[:, :3])\no2, c = m(x[:, 3:], cache=c)\nassert torch.allclose(full[:, 3:], o2, atol=1e-5)", "enabled": true},
+        {"id": "cache-grow", "name": "缓存长度递增", "code": "import torch\nm = KVCacheAttention(8, 2)\n_, c = m(torch.randn(1, 2, 8))\n_, (k, v) = m(torch.randn(1, 1, 8), cache=c)\nassert k.shape == (1, 2, 3, 4) and v.shape == (1, 2, 3, 4)", "enabled": true}
+      ]
     }
   ]
 }
 ```
 
-同一题再次生成时保留 key。导入已存在的 key 会跳过，原题和学习记录会保留。修改 key 会把它视为另一道题。已有分类按名称匹配，缺少的分类会在导入时创建。题目和测试用例在确认后保存，试运行由练习页面发起。
-
-## 题解模板
-
-- `## 方法一 · 方法名称`。只有一种自然的解法时写一种即可。有多个方法时分别写，说明取舍。
-- `### 思路及算法`。解释核心想法、关键步骤和边界条件，必要时举一个例子。
-- `### 代码`。用带语言标识的代码块给出完整实现，与该题的接口和测试匹配。
-- `### 复杂度分析`。写清输入规模，分别给出时间和额外空间复杂度。静态网页或部署题可以改用「验收与注意事项」。
-- 引用或改编已有题解时，在文末注明作者、原文链接及来源。有版权声明时一并保留。[格式参考](https://leetcode.cn/problems/two-sum/solutions/434597/liang-shu-zhi-he-by-leetcode-solution/)
-
-## Agent 或命令行
-
-已连接 TorchCode MCP 的 Agent 可以直接调用 `problem_pack_format`、`preview_problem_pack` 和 `import_problem_pack`。命令行也可以使用下面的入口。
-
-保持 TorchCode 服务运行。在仓库根目录执行下面的命令，替换文件路径。默认预览并以 JSON 输出结果。用户要求写入时加 `--apply`。
+## 导入命令
 
 ```powershell
-python scripts/import_problems.py problems.json
 python scripts/import_problems.py problems.json --apply
 ```
-
-API 使用 `POST /api/problem-import` 预览，`POST /api/problem-import?apply=true` 写入，请求正文为题包 JSON。`GET /api/problem-import/schema` 提供 JSON Schema。导入完成后，返回每道题的状态以及已保存题目的 id 和题号，可用 `/problems/{id}` 打开对应题目。

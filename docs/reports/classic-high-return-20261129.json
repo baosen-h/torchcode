@@ -1,0 +1,455 @@
+{
+  "comparison_id": "classic-high-return-20261129",
+  "previous_release": "efficient-call-generation",
+  "current_release": "classic-high-article-return",
+  "verification": {
+    "local_backend_tests_passed": 63,
+    "node_tests_passed": 5,
+    "local_lint": "passed final rerun",
+    "local_build": "passed final rerun",
+    "server_backend_tests_passed": 63,
+    "server_lint": "passed final navigation build",
+    "server_build": "passed final navigation build",
+    "browser_comparison": "6 interleaved rounds complete, 27 samples per metric per release; no failures",
+    "data_preflight": "two course migration passes plus focused revision on a database copy; old tasks, personal records, other nine articles and earlier editions preserved; revision idempotent",
+    "live_navigation": "passed: desktop and mobile, two repeated exact article returns each, plan return, standards and usage, no console errors or horizontal overflow",
+    "local_navigation": "/evidence/reports/classic-high-local-navigation-20261129.json",
+    "deployment": "active; API and web healthy; California timers enabled",
+    "data_preservation": "Preflight and live verification passed. Old tasks and learner records unchanged; other nine articles and earlier editions unchanged; shared edition retains ten associations.",
+    "usage_ledger": "All nine real provider calls imported once, 122257 tokens, zero unknown; daily historical ledger unchanged."
+  },
+  "limitations": [
+    "One paired article cannot establish general quality or a daily token distribution."
+  ],
+  "design_changes": [
+    "Unseen topics before explicit revisits; final historical coverage guard.",
+    "Flash high by default, unchanged execution and independent review gates.",
+    "Return from article practice to exact source article; preserve old tasks when replacing a duplicate."
+  ],
+  "performance": {
+    "library-desktop": {
+      "previous_median": 268,
+      "current_median": 216,
+      "previous_round_p75": [
+        213,
+        286,
+        268
+      ],
+      "current_round_p75": [
+        216,
+        243,
+        212
+      ],
+      "change_percent": -19.4,
+      "samples_each": 27,
+      "all_successful": true
+    },
+    "problem-desktop": {
+      "previous_median": 326,
+      "current_median": 272,
+      "previous_round_p75": [
+        269,
+        326,
+        349
+      ],
+      "current_round_p75": [
+        272,
+        366,
+        261
+      ],
+      "change_percent": -16.56,
+      "samples_each": 27,
+      "all_successful": true
+    },
+    "library-mobile": {
+      "previous_median": 2321,
+      "current_median": 2286,
+      "previous_round_p75": [
+        2321,
+        2295,
+        2499
+      ],
+      "current_round_p75": [
+        2271,
+        2286,
+        2313
+      ],
+      "change_percent": -1.51,
+      "samples_each": 27,
+      "all_successful": true
+    },
+    "problem-mobile": {
+      "previous_median": 2860,
+      "current_median": 2824,
+      "previous_round_p75": [
+        3025,
+        2823,
+        2860
+      ],
+      "current_round_p75": [
+        2811,
+        2871,
+        2824
+      ],
+      "change_percent": -1.26,
+      "samples_each": 27,
+      "all_successful": true
+    }
+  },
+  "conditions": {
+    "rubric": 2,
+    "profile": "windows-local-v2",
+    "chromium": "148.0.7778.96",
+    "dataset_sha256": "9940cfac68f8d6a88e25541e015c3f5cf57e9b065a60d71c32993d025c10918e",
+    "environment": {
+      "platform": "Windows-10-10.0.26300-SP0",
+      "machine": "AMD64",
+      "cpu": "Intel64 Family 6 Model 154 Stepping 3, GenuineIntel",
+      "logical_cpus": 20,
+      "python": "3.11.7",
+      "node": "v24.11.1"
+    },
+    "runs": 9,
+    "workflow_dataset": "quality-course-v2",
+    "comparison_id": "classic-high-return-20261129"
+  },
+  "order": [
+    "previous",
+    "current",
+    "current",
+    "previous",
+    "previous",
+    "current"
+  ],
+  "load_speed_index": 111.2,
+  "performance_interpretation": "No stable improvement claimed. Four frozen loading routes measured A-B-B-A-A-B; final daily article revision notice verified separately.",
+  "model_comparison": {
+    "report": "/evidence/reports/classic-high-model-pair-20261129.json",
+    "comparison_id": "resnet-focus-low-high-20261129",
+    "results": [
+      {
+        "effort": "low",
+        "model": "deepseek-flash",
+        "state": "accepted",
+        "reason": "",
+        "calls": 4,
+        "tokens": 32386,
+        "input_tokens": 11420,
+        "output_tokens": 20966,
+        "reasoning_tokens": 17219,
+        "unknown_usage_calls": 0,
+        "elapsed_seconds": 95.12,
+        "stages": [
+          {
+            "stage": "lesson",
+            "total_tokens": 9589,
+            "reasoning_tokens": 4250,
+            "validation": "accepted",
+            "error_type": "",
+            "reasoning_effort": "low",
+            "max_output_tokens": 49152
+          },
+          {
+            "stage": "review",
+            "total_tokens": 5018,
+            "reasoning_tokens": 2134,
+            "validation": "rejected",
+            "error_type": "validation_review",
+            "reasoning_effort": "low",
+            "max_output_tokens": 32768
+          },
+          {
+            "stage": "exercise",
+            "total_tokens": 9742,
+            "reasoning_tokens": 5925,
+            "validation": "accepted",
+            "error_type": "",
+            "reasoning_effort": "low",
+            "max_output_tokens": 32768
+          },
+          {
+            "stage": "review",
+            "total_tokens": 8037,
+            "reasoning_tokens": 4910,
+            "validation": "accepted",
+            "error_type": "",
+            "reasoning_effort": "low",
+            "max_output_tokens": 32768
+          }
+        ],
+        "snapshot_sha256": "3d750086c99051f79223e500bee821e66416f8b7237873f9dbd12ce90a757a06"
+      },
+      {
+        "effort": "high",
+        "model": "deepseek-flash",
+        "state": "accepted",
+        "reason": "",
+        "calls": 4,
+        "tokens": 55003,
+        "input_tokens": 12484,
+        "output_tokens": 42519,
+        "reasoning_tokens": 37845,
+        "unknown_usage_calls": 0,
+        "elapsed_seconds": 185.72,
+        "stages": [
+          {
+            "stage": "lesson",
+            "total_tokens": 12611,
+            "reasoning_tokens": 7132,
+            "validation": "accepted",
+            "error_type": "",
+            "reasoning_effort": "high",
+            "max_output_tokens": 49152
+          },
+          {
+            "stage": "review",
+            "total_tokens": 4393,
+            "reasoning_tokens": 1368,
+            "validation": "rejected",
+            "error_type": "validation_review",
+            "reasoning_effort": "high",
+            "max_output_tokens": 32768
+          },
+          {
+            "stage": "exercise",
+            "total_tokens": 14860,
+            "reasoning_tokens": 10187,
+            "validation": "accepted",
+            "error_type": "",
+            "reasoning_effort": "high",
+            "max_output_tokens": 32768
+          },
+          {
+            "stage": "review",
+            "total_tokens": 23139,
+            "reasoning_tokens": 19158,
+            "validation": "accepted",
+            "error_type": "",
+            "reasoning_effort": "high",
+            "max_output_tokens": 32768
+          }
+        ],
+        "snapshot_sha256": "3d750086c99051f79223e500bee821e66416f8b7237873f9dbd12ce90a757a06"
+      }
+    ],
+    "scope": "Same frozen projection-shortcut source, prompt, Flash model, output caps and validators; low then high; at most six calls per arm.",
+    "limitations": "One paired topic, no repeated trials or blinded human assessment. Does not establish a general quality advantage or daily spending distribution."
+  },
+  "final_review": {
+    "report": "/evidence/reports/classic-high-final-review-20261129.json",
+    "scope": "One final independent high review after human clarifications and added identity/invalid-space cases. No regeneration.",
+    "calls": 1,
+    "tokens": 34868,
+    "tests": 6,
+    "stages": [
+      {
+        "stage": "review",
+        "reasoning_effort": "high",
+        "total_tokens": 34868,
+        "reasoning_tokens": 30681,
+        "validation": "accepted",
+        "error_type": ""
+      }
+    ]
+  },
+  "total_evaluation_usage": {
+    "calls": 9,
+    "tokens": 122257,
+    "unknown_calls": 0,
+    "scope": "Low comparison, high authoring and final independent review. Includes every failed review and repaired exercise; no hidden regeneration."
+  },
+  "changed_files": [
+    {
+      "file": "api/daily.py",
+      "before_sha256": "65d24b669983e2301212738786640823d653114a441b8d1c51e74349f39704b4",
+      "after_sha256": "542ae546bf039e5fba6b17e0328846e1c173af6032ee3cb1b97193378e94217e"
+    },
+    {
+      "file": "api/daily_classic_topics.py",
+      "before_sha256": null,
+      "after_sha256": "9f6c99ba30a0f5d6facc27f7c49ea98fd816146a39c607dcc9948474c2f84873"
+    },
+    {
+      "file": "api/daily_revision.py",
+      "before_sha256": null,
+      "after_sha256": "38c5d4886b0c45958350f0434a2fca888501480798f6cc3bc8c0d06f56408641"
+    },
+    {
+      "file": "api/daily_pipeline.py",
+      "before_sha256": "5786fd9bfd6825df0ddf5ec44348e3de5da7f720536a47ff0bbe004da1a047bf",
+      "after_sha256": "0408108de0ddf64b5957daaf2271a3cdfe6c72d13fd244a652e077a2be2a13b3"
+    },
+    {
+      "file": "api/daily_lessons.py",
+      "before_sha256": "8fe0899f2033094633ba938516082ae35c11f71c06726d12beaf15168684c40a",
+      "after_sha256": "7126103f3d15dba599cfdd991b6f339e4fa65b45885c15156d4794b2a519fe13"
+    },
+    {
+      "file": "api/problem_agent.py",
+      "before_sha256": "6bd37558c40cc992a8c1242bc415d0e1d5d4f9e86c55cf9d7e0cfb01d3872bb9",
+      "after_sha256": "71a3b295b227af98d5da04f69e137224e49791635cf171e331f9d8c18eb39316"
+    },
+    {
+      "file": "api/model_generation.py",
+      "before_sha256": "467e341f8da397f1d814726618bb99c408546c17146e982dff1ef424aa39796a",
+      "after_sha256": "8b8defc23e758a4ce744ff0f4b271a793e625d6cd6c16bf3e72bf0c4673bdad6"
+    },
+    {
+      "file": "api/universe_coach.py",
+      "before_sha256": "6844a2abd35fd06c2ac1cdc4c6314f70ce2a08e311561bc40da1b07ecf7260a3",
+      "after_sha256": "5715de4d32f3dfe3d32e79f6ea253d118f90058a5d8bbe4cf265b9919618aeac"
+    },
+    {
+      "file": "api/tests/test_daily_classic_topics.py",
+      "before_sha256": null,
+      "after_sha256": "1021c86a3f4d21a4be8fbc96d159fc84acc87405c0cdbad624e4e351e711ff98"
+    },
+    {
+      "file": "api/tests/test_generation_usage.py",
+      "before_sha256": "47cba7b8bdcec6b3731ebd22ab772b952d2fe2ae417d5662b264f1765922aaf5",
+      "after_sha256": "e753deeee5097aa888d7651c9ff41c7d0f59bf1f47caf28146b51fb5768f93d9"
+    },
+    {
+      "file": "web/src/lib/api.ts",
+      "before_sha256": "a728f22c7d09fc67ede0ba8de5fe29c8cfcfc2e92d871e7a66083f5cb7fee851",
+      "after_sha256": "89d40b3db69714ff110ee4e5c2501d66803fb261d9249681fe81c1248f5b12f1"
+    },
+    {
+      "file": "web/src/components/daily-brief.tsx",
+      "before_sha256": "f9a186817cf784b40f9851b2ec9a284ac441546578ad6610e2cfb34649b8000c",
+      "after_sha256": "07b9953d9f253f891bc4d557d82c4d7e5d5f0a39757b37cec5425e1a8eee4324"
+    },
+    {
+      "file": "web/src/components/task-workspace.tsx",
+      "before_sha256": "b3e3354c37a2f683be0456823e4872a7b1beed40ce534558df3697f691bb0f49",
+      "after_sha256": "a4e7914d04bb4ba871b4ffaf498ead47bfe6248ac9e7d63aa4e88a5eb48c5790"
+    },
+    {
+      "file": "web/src/components/generation-usage.tsx",
+      "before_sha256": "c28b2d35afcc31b6a90872299d386fef45b22b13d9829a50d35bd1c0962e4a81",
+      "after_sha256": "c5fa6278907ae61c65853c4c1119b5cdae2ffdda52b700ee89a31ed9232cdb0f"
+    },
+    {
+      "file": "web/src/components/universe-coach.tsx",
+      "before_sha256": "2e05d1d51b6ab42f429fdbc40bf05b2f49429a6507da30e961026ab8755346b9",
+      "after_sha256": "e18155e0464313a9a0107115f6ad3aa36d93761fb727bdde683e548b77740d6c"
+    },
+    {
+      "file": "web/src/lib/architecture-map.json",
+      "before_sha256": "1e66814783a0e1b95e7e514c10edb415ded21b378168be01283f6ec76cbfa66e",
+      "after_sha256": "b54666ddebe8dfe4f740c86883b59ed8145e532c79af37c2f0ff23a9fa989736"
+    },
+    {
+      "file": "web/src/lib/standards-registry.json",
+      "before_sha256": "bc93a13f116a7cb793ccd57a5e7639d77a350b6a7ae5df3a800002ca82f5e49b",
+      "after_sha256": "ca562ff51c945a641663935de63dc411970fed4884336a786ff42951ca1a4ef0"
+    },
+    {
+      "file": "docs/classic-focus-standard.md",
+      "before_sha256": null,
+      "after_sha256": "f957548785af8818fef5afdfb98c5fff2a1a96da1b1ec9528e3894404bd42f85"
+    },
+    {
+      "file": "docs/generation-cost-standard.md",
+      "before_sha256": "c6b1d250cd2aa9f70acc78d6808cfc7137bd1ec7498f1ae935cbf3408f1ccb88",
+      "after_sha256": "16fc12d75b4a108f139c72dcf48e56ea2c536b6b5f9877632898e99ac81035ec"
+    },
+    {
+      "file": "docs/ability-frontier-standard.md",
+      "before_sha256": "75d3a69faffb790c9b36a06800a4225a86b2247b7f83469d65a47d87669d7e2a",
+      "after_sha256": "420db4a5e63fdd99550c9ff75327a19f5b867ce81219de288cf058f21a932c23"
+    },
+    {
+      "file": "problem-packs/torchcode-from-zero.json",
+      "before_sha256": "d39bc422814bdc942872d49fd7154a1a2b2c8720c6021f91f774fe3fdf8a33e8",
+      "after_sha256": "0ed5cf8b089de183239625d13ab79111dfc96fa995386fd5ba3b32c2c69736fc"
+    },
+    {
+      "file": "scripts/publish_transparency.py",
+      "before_sha256": "0ecae3f05313289e12cd2b939a223e211a6896cb79f9029e11e9f1c6ecb26ae4",
+      "after_sha256": "fe9b591983369813314b3a970699fe0e02c9f85f80c913507c4f5d7e6850d355"
+    },
+    {
+      "file": "web/tests/article-return.test.cjs",
+      "before_sha256": null,
+      "after_sha256": "d6ea5868d35fd2869938af106299fafd5510249357d516a4018adde3ad1e53af"
+    }
+  ],
+  "navigation_failures_before_fix": [
+    {
+      "check": "isolated article practice return",
+      "observed": "Cached repeat return produced #practice#practice instead of one #practice; reproduced twice.",
+      "fix": "Flush first, then native navigation to the allowlisted article path; scroll to the practice element after article content loads."
+    }
+  ],
+  "navigation_checks": {
+    "scope": "Isolated database seeded with public revised edition only; no real account data modified.",
+    "results": [
+      {
+        "viewport": "1360x900",
+        "first_import": "passed",
+        "existing_import": "passed",
+        "flush_before_return": "passed",
+        "plan_return": "passed",
+        "unsafe_return": "passed",
+        "horizontal_overflow": false
+      },
+      {
+        "viewport": "390x844",
+        "first_import": "passed",
+        "existing_import": "passed",
+        "flush_before_return": "passed",
+        "plan_return": "passed",
+        "unsafe_return": "passed",
+        "horizontal_overflow": false
+      }
+    ],
+    "model_calls": 0
+  },
+  "article_revision": {
+    "report": "/evidence/reports/resnet-focus-revision-20261129.json",
+    "date": "2026-11-28",
+    "source_id": "resnet",
+    "old_task_preserved": true,
+    "focused_task_id": "custom_f61471437b05540696b25ac76bbc5ea5",
+    "cases": 6
+  },
+  "live_navigation": {
+    "report": "/evidence/reports/classic-high-live-navigation-20261129.json",
+    "status": "passed",
+    "publication": {
+      "news": 5,
+      "classic": 5
+    },
+    "old_edition": "unchanged",
+    "results": [
+      {
+        "viewport": "1360x900",
+        "initial_practice_action": "开始做题",
+        "article_return_twice": "passed, one #practice fragment",
+        "plan_return": "passed",
+        "article_content_and_revision": "passed",
+        "standards_and_usage": "passed",
+        "horizontal_overflow": false,
+        "console_errors": []
+      },
+      {
+        "viewport": "390x844",
+        "initial_practice_action": "开始做题",
+        "article_return_twice": "passed, one #practice fragment",
+        "plan_return": "passed",
+        "article_content_and_revision": "passed",
+        "standards_and_usage": "passed",
+        "horizontal_overflow": false,
+        "console_errors": []
+      }
+    ],
+    "extra_model_calls": 0,
+    "usage_ledger_calls_during_qa": 81,
+    "high_calls_in_ledger": 5,
+    "privacy": "No real code, notes or completion status edited. First practice action imports the requested revised exercise when absent."
+  },
+  "deployment_notes": [
+    "Two payload transfers failed before activation; previous production remained active. Recovered using a small archive with SHA-256 verification and server-side evidence generation. No repeated model generation."
+  ]
+}

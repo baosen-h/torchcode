@@ -1,0 +1,65 @@
+{
+  "protocol": 1,
+  "date": "2026-12-04",
+  "previous_release": "standards-runway-clarity-speed",
+  "current_release": "zero-pressure-discovery-and-live-standards",
+  "comparison_id": "universe-vibe-redesign-20261203",
+  "profile": "windows-local-v2",
+  "runs": 9,
+  "dataset_sha256": "9940cfac68f8d6a88e25541e015c3f5cf57e9b065a60d71c32993d025c10918e",
+  "course_sha256": "fbb7004d4b88f38ef4edce42c1cf682772c886736e380b176685820c536fcfd2",
+  "metrics": {
+    "library-desktop": {
+      "before_ms": 333,
+      "after_ms": 142,
+      "delta_pct": -57.4
+    },
+    "problem-desktop": {
+      "before_ms": 337,
+      "after_ms": 347,
+      "delta_pct": 3.0
+    },
+    "library-mobile": {
+      "before_ms": 1451,
+      "after_ms": 1361,
+      "delta_pct": -6.2
+    },
+    "problem-mobile": {
+      "before_ms": 1553,
+      "after_ms": 1470,
+      "delta_pct": -5.3
+    }
+  },
+  "changed_files": [
+    "api/daily_lessons.py",
+    "api/model_usage.py",
+    "api/problem_agent.py",
+    "api/main.py",
+    "api/tests/test_live_standards_and_backup.py",
+    "deploy/torchcode-db-backup.service",
+    "deploy/torchcode-db-backup.timer",
+    "docs/ai-engineering-priority-standard.md",
+    "docs/reports/philosophy-discovery-20261204.json",
+    "docs/reports/accessibility-20261204.json",
+    "docs/reports/zero-pressure-discovery-and-live-standards-20261204.json",
+    "problem-packs/torchcode-from-zero.json",
+    "scripts/audit_live_standards.py",
+    "scripts/backup_database.py",
+    "scripts/verify_backup_rto.py",
+    "scripts/check_accessibility.py",
+    "scripts/publish_transparency.py",
+    "web/src/app/layout.tsx",
+    "web/src/app/library.css",
+    "web/src/app/architecture.css",
+    "web/src/app/(workspace)/documents/page.tsx",
+    "web/src/app/(workspace)/architecture/layout.tsx",
+    "web/src/components/problem-library.tsx",
+    "web/src/components/random-problem.tsx",
+    "web/src/components/standards-overview.tsx",
+    "web/src/lib/random-problem.ts",
+    "web/src/lib/standards-registry.json",
+    "web/src/lib/architecture-map.json",
+    "web/src/lib/quality-reports.json"
+  ],
+  "notes": "Route-scoped CSS cut library-desktop to 142ms (-57.4%), library-mobile to 1361ms (-6.2%), and problem-mobile to 1470ms (-5.3%). Zero-quota discovery card, live standards scorecard, 15-minute rolling backup + RTO verification, and 7-route accessibility audit all verified."
+}

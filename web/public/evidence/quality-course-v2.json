@@ -1,0 +1,1180 @@
+{
+  "format": "torchcode-problems",
+  "version": 1,
+  "study_plan": {
+    "key": "torchcode-from-zero",
+    "category": "course",
+    "title": "从零搭建 TorchCode",
+    "description": "沿着 TorchCode 的实现路径按章节练习，从 Next.js、FastAPI 与 SQLite 到 Caddy 上线、Python 判题、出题 Agent、MCP 和文档阅读。",
+    "sections": [
+      {
+        "title": "一、网站与后端",
+        "keys": [
+          "torchcode-build.route-app",
+          "torchcode-build.account-email-code",
+          "torchcode-build.stable-pack-keys"
+        ],
+        "title_en": "1. Website and Backend"
+      },
+      {
+        "title": "二、服务器上线与回滚",
+        "keys": [
+          "torchcode-build.publish-ports",
+          "torchcode-build.release-health"
+        ],
+        "title_en": "2. Server Deployment and Rollback"
+      },
+      {
+        "title": "三、运行环境与判题",
+        "keys": [
+          "torchcode-build.environment-target",
+          "torchcode-build.runtime-dependencies",
+          "torchcode-build.judge-result"
+        ],
+        "title_en": "3. Runtime Environments and Judging"
+      },
+      {
+        "title": "四、模型、Agent 与 MCP",
+        "keys": [
+          "torchcode-build.model-json-contract",
+          "torchcode-build.model-pack-recovery",
+          "torchcode-build.mcp-tool-permissions"
+        ],
+        "title_en": "4. Models, Agents, and MCP"
+      },
+      {
+        "title": "五、文档阅读与题集",
+        "keys": [
+          "torchcode-build.document-byte-range",
+          "torchcode-build.study-plan-progress"
+        ],
+        "title_en": "5. Documents and Study Plans"
+      },
+      {
+        "title": "六、实现练习",
+        "title_en": "6. Implementation Exercises",
+        "keys": [
+          "torchcode-build.generation-first-text",
+          "torchcode-build.sqlite-relation-kind",
+          "torchcode-build.document-display-title",
+          "torchcode-build.seeded-draw",
+          "torchcode-build.adamw-batch-threshold",
+          "torchcode-build.blob-range-pages",
+          "torchcode-build.quality-speed-budget",
+          "torchcode-build.compare-latency",
+          "torchcode-build.reliable-replay",
+          "torchcode-build.recover-daily-edition",
+          "torchcode-build.append-verified",
+          "torchcode-build.database-evidence-gates"
+        ]
+      }
+    ],
+    "title_en": "Build TorchCode from Scratch",
+    "description_en": "Practice the ideas behind TorchCode, from Next.js, FastAPI, and SQLite to Caddy deployments, Python judging, AI agents, MCP, and document reading."
+  },
+  "problems": [
+    {
+      "key": "torchcode-build.route-app",
+      "title": "给 Next.js 和 FastAPI 划分请求路径",
+      "difficulty": "Easy",
+      "categories": [
+        "Web 开发"
+      ],
+      "description": "## 任务\n\n实现纯函数 `route(path)`，模拟站点入口的路径分流。路径 `/api` 和以 `/api/` 开头的路径交给 `\"api\"`，其他交给 `\"web\"`。忽略查询字符串。带小数点的静态资源也由 Web 服务处理。\n\n用编辑器中的函数接口提交，点击「运行测试」核对结果。",
+      "initial_code": "def route(path):\n    raise NotImplementedError\n",
+      "solution": "## 思路\n\n先分离查询字符串，再按路径段匹配。用 `/api/` 作为前缀可以避免把 `/apiary` 一起转发。\n\n## 参考实现\n\n```python\ndef route(path):\n    pathname = path.partition(\"?\")[0]\n    return \"api\" if pathname == \"/api\" or pathname.startswith(\"/api/\") else \"web\"\n```",
+      "test_cases": [
+        {
+          "id": "basic",
+          "name": "基本行为",
+          "code": "assert route(\"/api/health?verbose=1\") == \"api\"\nassert route(\"/documents\") == \"web\""
+        },
+        {
+          "id": "edges",
+          "name": "边界与异常情况",
+          "code": "assert route(\"/api\") == \"api\"\nassert route(\"/apiary\") == \"web\"\nassert route(\"/_next/static/app.js\") == \"web\""
+        }
+      ],
+      "title_en": "Route requests between Next.js and FastAPI",
+      "description_en": "## Task\n\nImplement `route(path)`. Route `/api` and paths beginning with `/api/` to `\"api\"`, and everything else to `\"web\"`. Ignore the query string. Static files with extensions also go to the web service.\n\nImplement the function in the editor and run the tests to check your solution.",
+      "solution_en": "## Approach\n\nSeparate the query first, then match the complete path segment. The trailing slash prevents paths such as /apiary from matching.\n\n## Reference implementation\n\n```python\ndef route(path):\n    pathname = path.partition(\"?\")[0]\n    return \"api\" if pathname == \"/api\" or pathname.startswith(\"/api/\") else \"web\"\n```",
+      "examples": [
+        {
+          "input": "route('/api/health?verbose=1')",
+          "output": "'api'",
+          "explanation": "带查询参数的 API 路径仍走后端；普通页面路径走前端。",
+          "explanation_en": "API paths still go to the backend with a query string; page routes go to the frontend."
+        },
+        {
+          "input": "route('/documents')",
+          "output": "'web'",
+          "explanation": "带查询参数的 API 路径仍走后端；普通页面路径走前端。",
+          "explanation_en": "API paths still go to the backend with a query string; page routes go to the frontend."
+        }
+      ],
+      "images": []
+    },
+    {
+      "key": "torchcode-build.account-email-code",
+      "title": "实现邮箱验证码的有效期与单次消费",
+      "difficulty": "Medium",
+      "categories": [
+        "账号系统"
+      ],
+      "description": "## 任务\n\n实现 `consume(challenge, email, code, now)`。`challenge` 包含 `email`、`code`、`expires_at` 和 `used`。邮箱匹配时去空格并忽略大小写。未使用且当前时间严格早于到期时间时，匹配正确的验证码才返回 `True` 并设置 `used=True`。其他情况返回 `False`。\n\n用编辑器中的函数接口提交，点击「运行测试」核对结果。",
+      "initial_code": "def consume(challenge, email, code, now):\n    raise NotImplementedError\n",
+      "solution": "## 思路\n\n把验证码视为字符串，保留前导零。此练习用内存字典表达消费记录，实际服务应在数据库事务内校验并消费验证码，并保存摘要。\n\n## 参考实现\n\n```python\ndef consume(challenge, email, code, now):\n    matches_email = challenge[\"email\"].strip().casefold() == email.strip().casefold()\n    if challenge[\"used\"] or now >= challenge[\"expires_at\"] or not matches_email:\n        return False\n    if challenge[\"code\"] != code:\n        return False\n    challenge[\"used\"] = True\n    return True\n```",
+      "test_cases": [
+        {
+          "id": "basic",
+          "name": "基本行为",
+          "code": "record = {\"email\": \"u@example.test\", \"code\": \"012345\", \"expires_at\": 90, \"used\": False}\nassert consume(record, \" U@EXAMPLE.TEST \", \"012345\", 89)\nassert not consume(record, \"u@example.test\", \"012345\", 89)"
+        },
+        {
+          "id": "edges",
+          "name": "边界与异常情况",
+          "code": "record = {\"email\": \"u@example.test\", \"code\": \"012345\", \"expires_at\": 90, \"used\": False}\nassert not consume(record, \"u@example.test\", \"012345\", 90)\nassert not consume(record, \"other@example.test\", \"012345\", 89)\nassert not consume(record, \"u@example.test\", \"12345\", 89)\nassert record[\"used\"] is False"
+        }
+      ],
+      "title_en": "Enforce one-time use and expiration for email codes",
+      "description_en": "## Task\n\nImplement `consume(challenge, email, code, now)`. The challenge contains `email`, `code`, `expires_at`, and `used`. Match email after trimming and case-folding. Accept an unused challenge only when the code matches and the current time is strictly earlier than expiry. Set `used=True` and return `True` on success. Otherwise return `False`.\n\nImplement the function in the editor and run the tests to check your solution.",
+      "solution_en": "## Approach\n\nKeep codes as strings so leading zeros survive. In a real service, validate and consume a stored digest in one transaction.\n\n## Reference implementation\n\n```python\ndef consume(challenge, email, code, now):\n    matches_email = challenge[\"email\"].strip().casefold() == email.strip().casefold()\n    if challenge[\"used\"] or now >= challenge[\"expires_at\"] or not matches_email:\n        return False\n    if challenge[\"code\"] != code:\n        return False\n    challenge[\"used\"] = True\n    return True\n```",
+      "examples": [
+        {
+          "input": "consume({'email': 'u@example.test', 'code': '012345', 'expires_at': 90, 'used': False}, \" U@EXAMPLE.TEST \", \"012345\", 89)",
+          "output": "True",
+          "explanation": "邮箱去空格并忽略大小写后匹配，89 严格早于 90；返回 True 并将传入字典的 used 改为 True。",
+          "explanation_en": "The normalized email matches and 89 is strictly before 90. Return True and set used=True in the supplied dictionary."
+        },
+        {
+          "input": "consume({'email': 'u@example.test', 'code': '012345', 'expires_at': 90, 'used': False}, \"u@example.test\", \"012345\", 90)",
+          "output": "False",
+          "explanation": "每个示例独立使用未消费的记录；当前时间等于到期时间，验证码已过期。",
+          "explanation_en": "Each example uses a fresh unused record. At the exact expiry time the code has expired."
+        }
+      ],
+      "images": []
+    },
+    {
+      "key": "torchcode-build.stable-pack-keys",
+      "title": "用稳定 key 实现题包重复导入",
+      "difficulty": "Easy",
+      "categories": [
+        "SQLite 与数据"
+      ],
+      "description": "## 任务\n\n实现 `preview_keys(existing, incoming)`。接收两个字符串列表，按 `incoming` 的顺序返回 `(ready, skipped)`。已在库中的 key 和同一批次重复出现的 key 均进入 `skipped`。输入列表保持原样。\n\n用编辑器中的函数接口提交，点击「运行测试」核对结果。",
+      "initial_code": "def preview_keys(existing, incoming):\n    raise NotImplementedError\n",
+      "solution": "## 思路\n\n用集合记录已经存在或已进入待导入列表的 key。真实写入还需要数据库约束和事务来处理并发。\n\n## 参考实现\n\n```python\ndef preview_keys(existing, incoming):\n    known = set(existing)\n    ready, skipped = [], []\n    for key in incoming:\n        if key in known:\n            skipped.append(key)\n            continue\n        ready.append(key)\n        known.add(key)\n    return ready, skipped\n```",
+      "test_cases": [
+        {
+          "id": "basic",
+          "name": "基本行为",
+          "code": "assert preview_keys([\"old.a\"], [\"new.b\", \"old.a\", \"new.b\", \"new.c\"]) == ([\"new.b\", \"new.c\"], [\"old.a\", \"new.b\"])"
+        },
+        {
+          "id": "edges",
+          "name": "边界与异常情况",
+          "code": "incoming = [\"x\", \"x\"]\nassert preview_keys([], incoming) == ([\"x\"], [\"x\"])\nassert incoming == [\"x\", \"x\"]\nassert preview_keys([\"x\"], []) == ([], [])"
+        }
+      ],
+      "title_en": "Make problem-pack imports repeatable with stable keys",
+      "description_en": "## Task\n\nImplement `preview_keys(existing, incoming)`. Given two lists of strings, return `(ready, skipped)`, preserving incoming order. Skip keys already in the library and duplicates within the batch. Leave the original lists intact.\n\nImplement the function in the editor and run the tests to check your solution.",
+      "solution_en": "## Approach\n\nUse a set of keys already present or staged. Database constraints and a transaction handle concurrent writers in production.\n\n## Reference implementation\n\n```python\ndef preview_keys(existing, incoming):\n    known = set(existing)\n    ready, skipped = [], []\n    for key in incoming:\n        if key in known:\n            skipped.append(key)\n            continue\n        ready.append(key)\n        known.add(key)\n    return ready, skipped\n```",
+      "examples": [
+        {
+          "input": "preview_keys(['old.a'], ['new.b', 'old.a', 'new.b', 'new.c'])",
+          "output": "(['new.b', 'new.c'], ['old.a', 'new.b'])",
+          "explanation": "已有 key 和当前批次中重复的 key 被跳过，首次出现的新 key 按原顺序加入。",
+          "explanation_en": "Skip existing keys and duplicates within the batch; retain new keys in input order."
+        },
+        {
+          "input": "preview_keys(['x'], [])",
+          "output": "([], [])",
+          "explanation": "已有 key 和当前批次中重复的 key 被跳过，首次出现的新 key 按原顺序加入。",
+          "explanation_en": "Skip existing keys and duplicates within the batch; retain new keys in input order."
+        }
+      ],
+      "images": []
+    },
+    {
+      "key": "torchcode-build.publish-ports",
+      "title": "用 Caddy 路由表连接公开域名和内部服务",
+      "difficulty": "Easy",
+      "categories": [
+        "服务器与部署"
+      ],
+      "description": "## 任务\n\n实现 `upstream(path)`，模拟一份 Caddy 路由表。静态站点使用 `127.0.0.1:3002`，后端 API 使用 `127.0.0.1:8002`。请求 `/api` 或 `/api/…` 命中 API。输入是已经分离查询参数的路径。写完后，在本地设计一条 HTTPS 健康检查并说明预期的状态码。\n\n用编辑器中的函数接口提交，点击「运行测试」核对结果。",
+      "initial_code": "def upstream(path):\n    raise NotImplementedError\n",
+      "solution": "## 思路\n\n上线链路为 DNS、HTTPS 入口和本机上游。可以在自己的测试域名请求 `/api/health`，核对状态码 200 和服务标识，再比较 `/login` 的 HTML 响应。\n\n## 参考实现\n\n```python\ndef upstream(path):\n    if path == \"/api\" or path.startswith(\"/api/\"):\n        return \"127.0.0.1:8002\"\n    return \"127.0.0.1:3002\"\n```",
+      "test_cases": [
+        {
+          "id": "basic",
+          "name": "基本行为",
+          "code": "assert upstream(\"/api/health\") == \"127.0.0.1:8002\"\nassert upstream(\"/api\") == \"127.0.0.1:8002\""
+        },
+        {
+          "id": "edges",
+          "name": "边界与异常情况",
+          "code": "assert upstream(\"/login\") == \"127.0.0.1:3002\"\nassert upstream(\"/api-guide\") == \"127.0.0.1:3002\""
+        }
+      ],
+      "title_en": "Map public requests to local services in a Caddy-style routing table",
+      "description_en": "## Task\n\nImplement `upstream(path)`. Return `\"127.0.0.1:8002\"` for `/api` and paths under it. For all other paths, return `\"127.0.0.1:3002\"`. The input has no query string. Then describe a local HTTPS health check and its expected status.\n\nImplement the function in the editor and run the tests to check your solution.",
+      "solution_en": "## Approach\n\nThe deployment connects DNS, the HTTPS proxy, and the two local upstream services. Check /api/health for HTTP 200 and the backend identifier, and /login for an HTML response.\n\n## Reference implementation\n\n```python\ndef upstream(path):\n    if path == \"/api\" or path.startswith(\"/api/\"):\n        return \"127.0.0.1:8002\"\n    return \"127.0.0.1:3002\"\n```",
+      "examples": [
+        {
+          "input": "upstream('/api/health')",
+          "output": "'127.0.0.1:8002'",
+          "explanation": "只有 /api 本身及 /api/ 下的路径进入后端监听端口。",
+          "explanation_en": "Only /api and paths below /api/ route to the backend listener."
+        },
+        {
+          "input": "upstream('/api')",
+          "output": "'127.0.0.1:8002'",
+          "explanation": "只有 /api 本身及 /api/ 下的路径进入后端监听端口。",
+          "explanation_en": "Only /api and paths below /api/ route to the backend listener."
+        }
+      ],
+      "images": []
+    },
+    {
+      "key": "torchcode-build.release-health",
+      "title": "按健康检查结果选择发布或回滚",
+      "difficulty": "Medium",
+      "categories": [
+        "服务器与部署"
+      ],
+      "description": "## 任务\n\n实现 `release_decision(checks)`。`checks` 是映射，必需项为 `api`、`web`、`proxy`。任一项明确为 `False` 返回 `\"rollback\"`，全部为 `True` 返回 `\"publish\"`，其余情况返回 `\"wait\"`。阶段缺失视为尚未检查。\n\n用编辑器中的函数接口提交，点击「运行测试」核对结果。",
+      "initial_code": "def release_decision(checks):\n    raise NotImplementedError\n",
+      "solution": "## 思路\n\n应用和代理各自存活时，再确认公开入口。使用独立的发布目录和 systemd 服务配置，可以把切换与回滚限定在版本目录上。\n\n## 参考实现\n\n```python\ndef release_decision(checks):\n    results = [checks.get(name) for name in (\"api\", \"web\", \"proxy\")]\n    if False in results:\n        return \"rollback\"\n    if all(result is True for result in results):\n        return \"publish\"\n    return \"wait\"\n```",
+      "test_cases": [
+        {
+          "id": "basic",
+          "name": "基本行为",
+          "code": "assert release_decision({\"api\": True, \"web\": True, \"proxy\": True}) == \"publish\"\nassert release_decision({\"api\": True}) == \"wait\""
+        },
+        {
+          "id": "edges",
+          "name": "边界与异常情况",
+          "code": "assert release_decision({\"api\": False, \"web\": None}) == \"rollback\"\nassert release_decision({\"api\": True, \"web\": True, \"proxy\": None}) == \"wait\""
+        }
+      ],
+      "title_en": "Decide whether to complete or roll back a release",
+      "description_en": "## Task\n\nImplement `release_decision(checks)`. The mapping has possible check results for `api`, `web`, and `proxy`. Any explicit `False` means `\"rollback\"`. All three `True` means `\"publish\"`. Otherwise return `\"wait\"`. A missing result is pending.\n\nImplement the function in the editor and run the tests to check your solution.",
+      "solution_en": "## Approach\n\nCheck both application services and the public proxy. Separate deployment directories and service configuration let you reverse a release by changing the active version.\n\n## Reference implementation\n\n```python\ndef release_decision(checks):\n    results = [checks.get(name) for name in (\"api\", \"web\", \"proxy\")]\n    if False in results:\n        return \"rollback\"\n    if all(result is True for result in results):\n        return \"publish\"\n    return \"wait\"\n```",
+      "examples": [
+        {
+          "input": "release_decision({'api': True, 'web': True, 'proxy': True})",
+          "output": "'publish'",
+          "explanation": "三个健康检查都通过才可发布；缺少检查结果时继续等待。",
+          "explanation_en": "Publish only when all three checks pass; wait for missing results."
+        },
+        {
+          "input": "release_decision({'api': True})",
+          "output": "'wait'",
+          "explanation": "三个健康检查都通过才可发布；缺少检查结果时继续等待。",
+          "explanation_en": "Publish only when all three checks pass; wait for missing results."
+        }
+      ],
+      "images": []
+    },
+    {
+      "key": "torchcode-build.environment-target",
+      "title": "为环境 Agent 选择新建或复用目标",
+      "difficulty": "Easy",
+      "categories": [
+        "Python 环境"
+      ],
+      "description": "## 任务\n\n实现 `environment_action(target, packages)`。当目标为 `\"new\"` 时返回 `\"create\"`，即使包列表为空。现有环境有包可装时返回 `\"install\"`，空包列表返回 `\"reuse\"`。包列表使用已校验的包名。\n\n用编辑器中的函数接口提交，点击「运行测试」核对结果。",
+      "initial_code": "def environment_action(target, packages):\n    raise NotImplementedError\n",
+      "solution": "## 思路\n\n新建虚拟环境和向已有环境安装依赖共享同一份预览。用户确认目标后才执行相应动作，任务执行器可单独记录安装日志。\n\n## 参考实现\n\n```python\ndef environment_action(target, packages):\n    if target == \"new\":\n        return \"create\"\n    return \"install\" if packages else \"reuse\"\n```",
+      "test_cases": [
+        {
+          "id": "basic",
+          "name": "基本行为",
+          "code": "assert environment_action(\"new\", []) == \"create\"\nassert environment_action(\"new\", [\"numpy\"]) == \"create\""
+        },
+        {
+          "id": "edges",
+          "name": "边界与异常情况",
+          "code": "assert environment_action(\"existing-env\", [\"numpy\"]) == \"install\"\nassert environment_action(\"existing-env\", []) == \"reuse\""
+        }
+      ],
+      "title_en": "Choose a target for the environment agent",
+      "description_en": "## Task\n\nImplement `environment_action(target, packages)`. Target `\"new\"` returns `\"create\"`, including for an empty package list. An existing target returns `\"install\"` if packages are present and `\"reuse\"` otherwise. Package names have already been validated.\n\nImplement the function in the editor and run the tests to check your solution.",
+      "solution_en": "## Approach\n\nCreation and installation can share a preview. After the user confirms the target, dispatch the selected action and record the installation log.\n\n## Reference implementation\n\n```python\ndef environment_action(target, packages):\n    if target == \"new\":\n        return \"create\"\n    return \"install\" if packages else \"reuse\"\n```",
+      "examples": [
+        {
+          "input": "environment_action('new', [])",
+          "output": "'create'",
+          "explanation": "目标为 new 时先创建环境，再按需安装依赖。",
+          "explanation_en": "Create an environment for the new target, then install dependencies if needed."
+        },
+        {
+          "input": "environment_action('new', ['numpy'])",
+          "output": "'create'",
+          "explanation": "目标为 new 时先创建环境，再按需安装依赖。",
+          "explanation_en": "Create an environment for the new target, then install dependencies if needed."
+        }
+      ],
+      "images": []
+    },
+    {
+      "key": "torchcode-build.runtime-dependencies",
+      "title": "从练习代码提取导入模块",
+      "difficulty": "Medium",
+      "categories": [
+        "Python 环境"
+      ],
+      "description": "## 任务\n\n用 `ast` 实现 `imported_modules(source)`，返回代码出现的绝对导入顶层模块名称，去重并按字典序排序。支持 `import a.b as c, d`、`from e.f import g` 和函数里的导入。相对导入跳过。无需把模块名转换成安装包名。\n\n用编辑器中的函数接口提交，点击「运行测试」核对结果。",
+      "initial_code": "def imported_modules(source):\n    raise NotImplementedError\n",
+      "solution": "## 思路\n\n从语法树读取导入节点，字符串和注释不会被误识别。实际环境建议还要识别标准库、动态导入以及模块名与发行包名的区别。\n\n## 参考实现\n\n```python\nimport ast\n\ndef imported_modules(source):\n    names = set()\n    for node in ast.walk(ast.parse(source)):\n        if isinstance(node, ast.Import):\n            names.update(alias.name.partition(\".\")[0] for alias in node.names)\n        if isinstance(node, ast.ImportFrom) and node.level == 0 and node.module:\n            names.add(node.module.partition(\".\")[0])\n    return sorted(names)\n```",
+      "test_cases": [
+        {
+          "id": "basic",
+          "name": "基本行为",
+          "code": "assert imported_modules(\"import torch.nn as nn, numpy\\nfrom pathlib import Path\\nfrom .helper import run\") == [\"numpy\", \"pathlib\", \"torch\"]"
+        },
+        {
+          "id": "edges",
+          "name": "边界与异常情况",
+          "code": "assert imported_modules('def f():\\n import json\\n\\nimport json\\nmessage = \"import pandas\"') == [\"json\"]\nassert imported_modules(\"\") == []"
+        }
+      ],
+      "title_en": "Extract imported modules from practice code",
+      "description_en": "## Task\n\nUse `ast` to implement `imported_modules(source)`. Return the unique top-level names from absolute imports in sorted order. Support aliases, multiple imports, imports inside functions, and `from` imports. Skip relative imports. Keep module names as written.\n\nImplement the function in the editor and run the tests to check your solution.",
+      "solution_en": "## Approach\n\nRead the parsed import nodes so strings and comments do not look like imports. A dependency planner also needs to distinguish the standard library, dynamic imports, and package distribution names.\n\n## Reference implementation\n\n```python\nimport ast\n\ndef imported_modules(source):\n    names = set()\n    for node in ast.walk(ast.parse(source)):\n        if isinstance(node, ast.Import):\n            names.update(alias.name.partition(\".\")[0] for alias in node.names)\n        if isinstance(node, ast.ImportFrom) and node.level == 0 and node.module:\n            names.add(node.module.partition(\".\")[0])\n    return sorted(names)\n```",
+      "examples": [
+        {
+          "input": "imported_modules('import torch.nn as nn, numpy\\nfrom pathlib import Path\\nfrom .helper import run')",
+          "output": "['numpy', 'pathlib', 'torch']",
+          "explanation": "只取绝对导入的顶层模块名，去重后排序；相对导入不计入。",
+          "explanation_en": "Collect unique top-level names of absolute imports, sort them, and omit relative imports."
+        },
+        {
+          "input": "imported_modules('def f():\\n import json\\n\\nimport json\\nmessage = \"import pandas\"')",
+          "output": "['json']",
+          "explanation": "只取绝对导入的顶层模块名，去重后排序；相对导入不计入。",
+          "explanation_en": "Collect unique top-level names of absolute imports, sort them, and omit relative imports."
+        }
+      ],
+      "images": []
+    },
+    {
+      "key": "torchcode-build.judge-result",
+      "title": "汇总运行、断言失败与超时",
+      "difficulty": "Easy",
+      "categories": [
+        "判题与测试"
+      ],
+      "description": "## 任务\n\n实现 `summarize(cases)`，输入为 `{\"enabled\": bool, \"status\": \"passed\" | \"failed\" | \"timeout\"}` 的列表。返回 `{\"total\": …, \"passed\": …, \"success\": …}`。仅统计启用用例。有至少一项启用且全部通过时，`success` 为 `True`。\n\n用编辑器中的函数接口提交，点击「运行测试」核对结果。",
+      "initial_code": "def summarize(cases):\n    raise NotImplementedError\n",
+      "solution": "## 思路\n\n完成状态要反映测试是否运行和是否通过。把超时单独留在用例结果里，汇总时视为未通过。\n\n## 参考实现\n\n```python\ndef summarize(cases):\n    active = [case for case in cases if case[\"enabled\"]]\n    passed = sum(case[\"status\"] == \"passed\" for case in active)\n    return {\"total\": len(active), \"passed\": passed, \"success\": bool(active) and passed == len(active)}\n```",
+      "test_cases": [
+        {
+          "id": "basic",
+          "name": "基本行为",
+          "code": "assert summarize([{\"enabled\": True, \"status\": \"passed\"}, {\"enabled\": False, \"status\": \"failed\"}]) == {\"total\": 1, \"passed\": 1, \"success\": True}"
+        },
+        {
+          "id": "edges",
+          "name": "边界与异常情况",
+          "code": "assert summarize([]) == {\"total\": 0, \"passed\": 0, \"success\": False}\nassert summarize([{\"enabled\": True, \"status\": \"timeout\"}]) == {\"total\": 1, \"passed\": 0, \"success\": False}"
+        }
+      ],
+      "title_en": "Summarize passed, failed, and timed-out tests",
+      "description_en": "## Task\n\nImplement `summarize(cases)`. Each case contains `enabled` and a status of `\"passed\"`, `\"failed\"`, or `\"timeout\"`. Return a dictionary with `total`, `passed`, and `success`. Count only enabled tests. Success requires at least one enabled test, all passed.\n\nImplement the function in the editor and run the tests to check your solution.",
+      "solution_en": "## Approach\n\nKeep timeouts visible in case-level output. A timed-out test counts as an enabled test that did not pass.\n\n## Reference implementation\n\n```python\ndef summarize(cases):\n    active = [case for case in cases if case[\"enabled\"]]\n    passed = sum(case[\"status\"] == \"passed\" for case in active)\n    return {\"total\": len(active), \"passed\": passed, \"success\": bool(active) and passed == len(active)}\n```",
+      "examples": [
+        {
+          "input": "summarize([{'enabled': True, 'status': 'passed'}, {'enabled': False, 'status': 'failed'}])",
+          "output": "{'total': 1, 'passed': 1, 'success': True}",
+          "explanation": "只统计启用的用例；所有计入用例都通过时才返回成功。",
+          "explanation_en": "Count enabled cases only; success requires every counted case to pass."
+        },
+        {
+          "input": "summarize([])",
+          "output": "{'total': 0, 'passed': 0, 'success': False}",
+          "explanation": "只统计启用的用例；所有计入用例都通过时才返回成功。",
+          "explanation_en": "Count enabled cases only; success requires every counted case to pass."
+        }
+      ],
+      "images": []
+    },
+    {
+      "key": "torchcode-build.model-json-contract",
+      "title": "为两种模型接口构造 JSON 输出请求",
+      "difficulty": "Medium",
+      "categories": [
+        "AI Agent"
+      ],
+      "description": "## 任务\n\n实现 `json_settings(protocol)`。`\"chat_completions\"` 返回 `{\"response_format\":{\"type\":\"json_object\"}}`。`\"responses\"` 返回 `{\"text\":{\"format\":{\"type\":\"json_object\"}}}`。其他协议抛出 `ValueError`。每次返回独立的字典。\n\n用编辑器中的函数接口提交，点击「运行测试」核对结果。",
+      "initial_code": "def json_settings(protocol):\n    raise NotImplementedError\n",
+      "solution": "## 思路\n\n结构化输出字段取决于接口协议。仍需在后端验证业务字段，并在错误时保留模型原文。\n\n## 参考实现\n\n```python\ndef json_settings(protocol):\n    if protocol == \"chat_completions\":\n        return {\"response_format\": {\"type\": \"json_object\"}}\n    if protocol == \"responses\":\n        return {\"text\": {\"format\": {\"type\": \"json_object\"}}}\n    raise ValueError(\"unknown protocol\")\n```",
+      "test_cases": [
+        {
+          "id": "basic",
+          "name": "基本行为",
+          "code": "assert json_settings(\"chat_completions\") == {\"response_format\": {\"type\": \"json_object\"}}\nassert json_settings(\"responses\") == {\"text\": {\"format\": {\"type\": \"json_object\"}}}"
+        },
+        {
+          "id": "edges",
+          "name": "边界与异常情况",
+          "code": "first = json_settings(\"responses\")\nfirst[\"text\"][\"format\"][\"type\"] = \"changed\"\nassert json_settings(\"responses\")[\"text\"][\"format\"][\"type\"] == \"json_object\"\ntry:\n    json_settings(\"other\")\nexcept ValueError:\n    pass\nelse:\n    raise AssertionError(\"expected ValueError\")"
+        }
+      ],
+      "title_en": "Request JSON output through two model API protocols",
+      "description_en": "## Task\n\nImplement `json_settings(protocol)`. For `\"chat_completions\"` return `{\"response_format\": {\"type\": \"json_object\"}}`. For `\"responses\"` return `{\"text\": {\"format\": {\"type\": \"json_object\"}}}`. Raise `ValueError` for unknown protocols. Return independent dictionaries on every call.\n\nImplement the function in the editor and run the tests to check your solution.",
+      "solution_en": "## Approach\n\nThe structured-output field depends on the protocol. Validate the application fields after generation and retain the raw reply if it fails validation.\n\n## Reference implementation\n\n```python\ndef json_settings(protocol):\n    if protocol == \"chat_completions\":\n        return {\"response_format\": {\"type\": \"json_object\"}}\n    if protocol == \"responses\":\n        return {\"text\": {\"format\": {\"type\": \"json_object\"}}}\n    raise ValueError(\"unknown protocol\")\n```",
+      "examples": [
+        {
+          "input": "json_settings('chat_completions')",
+          "output": "{'response_format': {'type': 'json_object'}}",
+          "explanation": "两种协议分别使用 response_format 和 text.format 表达 JSON 输出要求。",
+          "explanation_en": "The protocols express JSON output through response_format and text.format respectively."
+        },
+        {
+          "input": "json_settings('responses')",
+          "output": "{'text': {'format': {'type': 'json_object'}}}",
+          "explanation": "两种协议分别使用 response_format 和 text.format 表达 JSON 输出要求。",
+          "explanation_en": "The protocols express JSON output through response_format and text.format respectively."
+        }
+      ],
+      "images": []
+    },
+    {
+      "key": "torchcode-build.model-pack-recovery",
+      "title": "从 Markdown 回复中恢复题包 JSON",
+      "difficulty": "Medium",
+      "categories": [
+        "AI Agent"
+      ],
+      "description": "## 任务\n\n实现 `find_pack(reply)`。输入可能是纯 JSON、Markdown 代码块或带说明的回复。返回首个满足 `format == \"torchcode-problems\"`、`version` 为整数 1（布尔值无效）且 `problems` 是非空数组的 JSON 对象。找不到返回 `None`。输入最多 5000 个字符。\n\n用编辑器中的函数接口提交，点击「运行测试」核对结果。",
+      "initial_code": "def find_pack(reply):\n    raise NotImplementedError\n",
+      "solution": "## 思路\n\n用 JSON 解码器识别对象边界，字符串里的花括号就不会导致误截断。练习只验证外层结构，实际导入还应校验每道题。\n\n## 参考实现\n\n```python\nimport json\n\ndef find_pack(reply):\n    decoder = json.JSONDecoder()\n    for offset, char in enumerate(reply):\n        if char != \"{\":\n            continue\n        try:\n            obj, _ = decoder.raw_decode(reply, offset)\n        except json.JSONDecodeError:\n            continue\n        if not isinstance(obj, dict):\n            continue\n        version = obj.get(\"version\")\n        problems = obj.get(\"problems\")\n        if (obj.get(\"format\") == \"torchcode-problems\" and type(version) is int\n                and version == 1 and isinstance(problems, list) and problems):\n            return obj\n    return None\n```",
+      "test_cases": [
+        {
+          "id": "basic",
+          "name": "基本行为",
+          "code": "valid = '{\"format\":\"torchcode-problems\",\"version\":1,\"problems\":[{\"title\":\"a } b\"}]}'\nassert find_pack(\"说明\\n```json\\n\" + valid + \"\\n```\")[\"problems\"][0][\"title\"] == \"a } b\""
+        },
+        {
+          "id": "edges",
+          "name": "边界与异常情况",
+          "code": "assert find_pack(\"I will send it later\") is None\nassert find_pack('{\"format\":\"torchcode-problems\",\"version\":true,\"problems\":[1]}') is None\nassert find_pack('{\"format\":\"torchcode-problems\",\"version\":1,\"problems\":[]}') is None"
+        }
+      ],
+      "title_en": "Recover a problem pack from a Markdown reply",
+      "description_en": "## Task\n\nImplement `find_pack(reply)`. The input can contain plain JSON, a Markdown code block, or prose. Return the first JSON object with format `\"torchcode-problems\"`, integer version `1` excluding booleans, and a nonempty `problems` array. Return `None` if none matches. The input contains at most 5,000 characters.\n\nImplement the function in the editor and run the tests to check your solution.",
+      "solution_en": "## Approach\n\nUse the JSON decoder to find object boundaries. Braces inside strings then remain part of the string. A real import also validates every problem.\n\n## Reference implementation\n\n```python\nimport json\n\ndef find_pack(reply):\n    decoder = json.JSONDecoder()\n    for offset, char in enumerate(reply):\n        if char != \"{\":\n            continue\n        try:\n            obj, _ = decoder.raw_decode(reply, offset)\n        except json.JSONDecodeError:\n            continue\n        if not isinstance(obj, dict):\n            continue\n        version = obj.get(\"version\")\n        problems = obj.get(\"problems\")\n        if (obj.get(\"format\") == \"torchcode-problems\" and type(version) is int\n                and version == 1 and isinstance(problems, list) and problems):\n            return obj\n    return None\n```",
+      "examples": [
+        {
+          "input": "find_pack('说明\\n```json\\n{\"format\": \"torchcode-problems\", \"version\": 1, \"problems\": [{\"title\": \"a } b\"}]}\\n```')",
+          "output": "{'format': 'torchcode-problems', 'version': 1, 'problems': [{'title': 'a } b'}]}",
+          "explanation": "提取完整 JSON 对象，字符串内部的右大括号不是对象结束标记。",
+          "explanation_en": "Extract the complete JSON object; a closing brace inside a string does not terminate the object."
+        },
+        {
+          "input": "find_pack('{\"format\":\"torchcode-problems\",\"version\":true,\"problems\":[1]}')",
+          "output": "None",
+          "explanation": "布尔值 true 不符合整数版本 1 的要求。",
+          "explanation_en": "The boolean true is not the required integer version 1."
+        }
+      ],
+      "images": []
+    },
+    {
+      "key": "torchcode-build.mcp-tool-permissions",
+      "title": "区分 MCP 的预览与确认导入",
+      "difficulty": "Easy",
+      "categories": [
+        "AI Agent"
+      ],
+      "description": "## 任务\n\n实现 `allowed(scope, tool)`。有效权限是 `\"preview\"` 或 `\"import\"`。两者都可调用 `problem_pack_format` 和 `preview_problem_pack`。只有 `\"import\"` 能调用 `import_problem_pack`。未知权限和工具一律返回 `False`。\n\n用编辑器中的函数接口提交，点击「运行测试」核对结果。",
+      "initial_code": "def allowed(scope, tool):\n    raise NotImplementedError\n",
+      "solution": "## 思路\n\n在服务端验明令牌范围，再判断工具是否允许。写入请求仍应使用稳定 key，避免重复创建题目。\n\n## 参考实现\n\n```python\ndef allowed(scope, tool):\n    if scope not in {\"preview\", \"import\"}:\n        return False\n    readable = {\"problem_pack_format\", \"preview_problem_pack\"}\n    return tool in readable or (scope == \"import\" and tool == \"import_problem_pack\")\n```",
+      "test_cases": [
+        {
+          "id": "basic",
+          "name": "基本行为",
+          "code": "assert allowed(\"preview\", \"preview_problem_pack\")\nassert allowed(\"import\", \"problem_pack_format\")\nassert not allowed(\"preview\", \"import_problem_pack\")\nassert allowed(\"import\", \"import_problem_pack\")"
+        },
+        {
+          "id": "edges",
+          "name": "边界与异常情况",
+          "code": "assert not allowed(\"\", \"problem_pack_format\")\nassert not allowed(\"import\", \"delete_problem\")"
+        }
+      ],
+      "title_en": "Distinguish MCP preview from confirmed import",
+      "description_en": "## Task\n\nImplement `allowed(scope, tool)`. Scopes `\"preview\"` and `\"import\"` both allow `problem_pack_format` and `preview_problem_pack`. Only `\"import\"` allows `import_problem_pack`. Reject unknown scopes or tools.\n\nImplement the function in the editor and run the tests to check your solution.",
+      "solution_en": "## Approach\n\nValidate the token scope on the server before authorizing the tool. Use stable keys for write operations so retries do not create duplicates.\n\n## Reference implementation\n\n```python\ndef allowed(scope, tool):\n    if scope not in {\"preview\", \"import\"}:\n        return False\n    readable = {\"problem_pack_format\", \"preview_problem_pack\"}\n    return tool in readable or (scope == \"import\" and tool == \"import_problem_pack\")\n```",
+      "examples": [
+        {
+          "input": "allowed(\"preview\", \"preview_problem_pack\")",
+          "output": "True",
+          "explanation": "预览权限允许只读预览工具。",
+          "explanation_en": "Preview scope permits the read-only preview tool."
+        },
+        {
+          "input": "allowed(\"preview\", \"import_problem_pack\")",
+          "output": "False",
+          "explanation": "写入题库需要 import 权限。",
+          "explanation_en": "Writing to the library requires import scope."
+        }
+      ],
+      "images": []
+    },
+    {
+      "key": "torchcode-build.document-byte-range",
+      "title": "为 PDF 阅读器计算 HTTP 字节范围",
+      "difficulty": "Medium",
+      "categories": [
+        "文档阅读"
+      ],
+      "description": "## 任务\n\n实现 `parse_range(header, size)`，支持 `bytes=10-19`、`bytes=10-` 与 `bytes=-10`。返回包含首尾位置的 `(first, last)`，超出末尾的终点截到 `size - 1`。不合法、不可满足或多段请求返回 `None`。只接受 ASCII 数字。\n\n用编辑器中的函数接口提交，点击「运行测试」核对结果。",
+      "initial_code": "def parse_range(header, size):\n    raise NotImplementedError\n",
+      "solution": "## 思路\n\n首尾位置都是闭区间，所以响应长度为 `last - first + 1`。可满足的范围请求用 206 返回，并携带 `Content-Range`。\n\n## 参考实现\n\n```python\nimport re\n\ndef parse_range(header, size):\n    match = re.fullmatch(r\"bytes=([0-9]*)-([0-9]*)\", header)\n    if not match or size <= 0:\n        return None\n    first, last = match.groups()\n    if not first:\n        length = min(int(last), size) if last else 0\n        return (size - length, size - 1) if length else None\n    start = int(first)\n    end = min(int(last), size - 1) if last else size - 1\n    return (start, end) if start <= end else None\n```",
+      "test_cases": [
+        {
+          "id": "basic",
+          "name": "基本行为",
+          "code": "assert parse_range(\"bytes=10-19\", 100) == (10, 19)\nassert parse_range(\"bytes=90-\", 100) == (90, 99)\nassert parse_range(\"bytes=-10\", 100) == (90, 99)"
+        },
+        {
+          "id": "edges",
+          "name": "边界与异常情况",
+          "code": "assert parse_range(\"bytes=98-150\", 100) == (98, 99)\nassert parse_range(\"bytes=-120\", 100) == (0, 99)\nassert parse_range(\"bytes=100-\", 100) is None\nassert parse_range(\"bytes=0-2,99-100\", 101) is None\nassert parse_range(\"bytes=-0\", 100) is None"
+        }
+      ],
+      "title_en": "Calculate HTTP byte ranges for a PDF reader",
+      "description_en": "## Task\n\nImplement `parse_range(header, size)`. Support `bytes=10-19`, `bytes=10-`, and `bytes=-10`. Return the inclusive `(first, last)` pair and clamp an oversized end to `size - 1`. Return `None` for malformed, unsatisfiable, or multiple ranges. Accept ASCII digits only.\n\nImplement the function in the editor and run the tests to check your solution.",
+      "solution_en": "## Approach\n\nBoth endpoints are inclusive, so the response length is last - first + 1. A valid partial response uses HTTP 206 and includes Content-Range.\n\n## Reference implementation\n\n```python\nimport re\n\ndef parse_range(header, size):\n    match = re.fullmatch(r\"bytes=([0-9]*)-([0-9]*)\", header)\n    if not match or size <= 0:\n        return None\n    first, last = match.groups()\n    if not first:\n        length = min(int(last), size) if last else 0\n        return (size - length, size - 1) if length else None\n    start = int(first)\n    end = min(int(last), size - 1) if last else size - 1\n    return (start, end) if start <= end else None\n```",
+      "examples": [
+        {
+          "input": "parse_range('bytes=10-19', 100)",
+          "output": "(10, 19)",
+          "explanation": "HTTP 字节区间两端都包含；省略起点表示请求末尾的字节。",
+          "explanation_en": "HTTP byte ranges include both endpoints; a missing start requests a suffix."
+        },
+        {
+          "input": "parse_range('bytes=90-', 100)",
+          "output": "(90, 99)",
+          "explanation": "HTTP 字节区间两端都包含；省略起点表示请求末尾的字节。",
+          "explanation_en": "HTTP byte ranges include both endpoints; a missing start requests a suffix."
+        }
+      ],
+      "images": []
+    },
+    {
+      "key": "torchcode-build.study-plan-progress",
+      "title": "让多套题集共享同题的完成进度",
+      "difficulty": "Easy",
+      "categories": [
+        "题集设计"
+      ],
+      "description": "## 任务\n\n实现 `plan_progress(order, statuses)`。`order` 是按顺序排列且互不重复的题目 ID。`statuses` 是题目 ID 到 `\"todo\"`、`\"attempted\"` 或 `\"solved\"` 的映射。返回 `(已完成数量, 下一道未解决的 ID)`。缺失状态视作未开始，全部完成或空题集时下一题为 `None`。\n\n用编辑器中的函数接口提交，点击「运行测试」核对结果。",
+      "initial_code": "def plan_progress(order, statuses):\n    raise NotImplementedError\n",
+      "solution": "## 思路\n\n题集保存题目顺序，进度按题目 ID 读取。同一题出现在多个题集里时，完成一次就能同步显示。\n\n## 参考实现\n\n```python\ndef plan_progress(order, statuses):\n    remaining = [task_id for task_id in order if statuses.get(task_id) != \"solved\"]\n    return len(order) - len(remaining), remaining[0] if remaining else None\n```",
+      "test_cases": [
+        {
+          "id": "basic",
+          "name": "基本行为",
+          "code": "assert plan_progress([\"b\", \"a\", \"c\"], {\"a\": \"solved\", \"b\": \"attempted\"}) == (1, \"b\")\nassert plan_progress([\"a\", \"c\"], {\"a\": \"solved\"}) == (1, \"c\")"
+        },
+        {
+          "id": "edges",
+          "name": "边界与异常情况",
+          "code": "assert plan_progress([\"a\"], {\"a\": \"solved\", \"unrelated\": \"solved\"}) == (1, None)\nassert plan_progress([], {}) == (0, None)"
+        }
+      ],
+      "title_en": "Share progress when study plans contain the same problem",
+      "description_en": "## Task\n\nImplement `plan_progress(order, statuses)`. The plan contains unique problem IDs in order. Statuses may be `\"todo\"`, `\"attempted\"`, or `\"solved\"`. Return the completed count and the first unsolved problem ID. Treat missing entries as not started. Return `None` for the next ID once all problems are solved, including an empty plan.\n\nImplement the function in the editor and run the tests to check your solution.",
+      "solution_en": "## Approach\n\nSave problem order in the plan and read status by problem ID. An exercise solved in one plan then appears solved in other plans too.\n\n## Reference implementation\n\n```python\ndef plan_progress(order, statuses):\n    remaining = [task_id for task_id in order if statuses.get(task_id) != \"solved\"]\n    return len(order) - len(remaining), remaining[0] if remaining else None\n```",
+      "examples": [
+        {
+          "input": "plan_progress(['b', 'a', 'c'], {'a': 'solved', 'b': 'attempted'})",
+          "output": "(1, 'b')",
+          "explanation": "完成数只统计题集成员，下一题是按题集顺序遇到的首个未完成题。",
+          "explanation_en": "Count solved members only and select the first unsolved member in plan order."
+        },
+        {
+          "input": "plan_progress(['a', 'c'], {'a': 'solved'})",
+          "output": "(1, 'c')",
+          "explanation": "完成数只统计题集成员，下一题是按题集顺序遇到的首个未完成题。",
+          "explanation_en": "Count solved members only and select the first unsolved member in plan order."
+        }
+      ],
+      "images": []
+    },
+    {
+      "key": "torchcode-build.generation-first-text",
+      "title": "为模型正文设置独立的超时",
+      "title_en": "Set a deadline for the first model answer",
+      "difficulty": "Easy",
+      "categories": [
+        "TorchCode 架构"
+      ],
+      "description": "实现 `generation_phase(elapsed, first_text_at, last_text_at)`。时间单位为秒，从发起请求算起。未收到正文时，两项时间都是 `None`，经过 300 秒返回 `first_text_timeout`，否则返回 `thinking`。收到正文后，距上一段正文达到 120 秒或距第一段达到 600 秒时返回 `answer_timeout`，否则返回 `receiving`。输入保证时间有序。",
+      "description_en": "Implement `generation_phase(elapsed, first_text_at, last_text_at)`. Times are seconds since the request started. Both text timestamps are `None` while waiting. At 300 seconds return `first_text_timeout`, otherwise return `thinking`. After answer text starts, return `answer_timeout` after 120 seconds without new text or 600 seconds since the first text, otherwise return `receiving`. Timestamps are ordered.",
+      "initial_code": "def generation_phase(elapsed, first_text_at, last_text_at):\n    raise NotImplementedError\n",
+      "solution": "按规则逐项判断。\n\n```python\ndef generation_phase(elapsed, first_text_at, last_text_at):\n    if first_text_at is None:\n        return \"first_text_timeout\" if elapsed >= 300 else \"thinking\"\n    if elapsed - last_text_at >= 120 or elapsed - first_text_at >= 600:\n        return \"answer_timeout\"\n    return \"receiving\"\n```",
+      "solution_en": "Evaluate each condition in the order described.\n\n```python\ndef generation_phase(elapsed, first_text_at, last_text_at):\n    if first_text_at is None:\n        return \"first_text_timeout\" if elapsed >= 300 else \"thinking\"\n    if elapsed - last_text_at >= 120 or elapsed - first_text_at >= 600:\n        return \"answer_timeout\"\n    return \"receiving\"\n```",
+      "test_cases": [
+        {
+          "id": "case_0",
+          "name": "Case 1",
+          "code": "assert generation_phase(300, None, None) == 'first_text_timeout'"
+        },
+        {
+          "id": "case_1",
+          "name": "Case 2",
+          "code": "assert generation_phase(330, 299, 325) == 'receiving'"
+        },
+        {
+          "id": "case_2",
+          "name": "Case 3",
+          "code": "assert generation_phase(420, 300, 300) == 'answer_timeout'"
+        },
+        {
+          "id": "case_3",
+          "name": "Case 4",
+          "code": "assert generation_phase(680, 80, 679) == 'answer_timeout'"
+        },
+        {
+          "id": "case_4",
+          "name": "Case 5",
+          "code": "assert generation_phase(299, None, None) == 'thinking'"
+        }
+      ],
+      "examples": [
+        {
+          "input": "generation_phase(300, None, None)",
+          "output": "'first_text_timeout'",
+          "explanation": "5 分钟内一直没有正文。",
+          "explanation_en": "No answer text arrived within five minutes."
+        },
+        {
+          "input": "generation_phase(330, 299, 325)",
+          "output": "'receiving'",
+          "explanation": "第一段及时到达，此后仍在输出。",
+          "explanation_en": "The first text arrived in time and the answer is still arriving."
+        }
+      ]
+    },
+    {
+      "key": "torchcode-build.sqlite-relation-kind",
+      "title": "区分数据库外键和应用引用",
+      "title_en": "Distinguish foreign keys from application links",
+      "difficulty": "Easy",
+      "categories": [
+        "TorchCode 架构"
+      ],
+      "description": "实现 `relation_kind(foreign_key, serialized)`。真实外键返回 `foreign`。其余关系中，写入 JSON 字段的引用返回 `json`，普通应用层关联返回 `application`。",
+      "description_en": "Implement `relation_kind(foreign_key, serialized)`. Return `foreign` for database-enforced foreign keys. Otherwise return `json` for references inside serialized JSON or `application` for other application associations.",
+      "initial_code": "def relation_kind(foreign_key, serialized):\n    raise NotImplementedError\n",
+      "solution": "按规则逐项判断。\n\n```python\ndef relation_kind(foreign_key, serialized):\n    if foreign_key:\n        return \"foreign\"\n    return \"json\" if serialized else \"application\"\n```",
+      "solution_en": "Evaluate each condition in the order described.\n\n```python\ndef relation_kind(foreign_key, serialized):\n    if foreign_key:\n        return \"foreign\"\n    return \"json\" if serialized else \"application\"\n```",
+      "test_cases": [
+        {
+          "id": "case_0",
+          "name": "Case 1",
+          "code": "assert relation_kind(True, False) == 'foreign'"
+        },
+        {
+          "id": "case_1",
+          "name": "Case 2",
+          "code": "assert relation_kind(False, True) == 'json'"
+        },
+        {
+          "id": "case_2",
+          "name": "Case 3",
+          "code": "assert relation_kind(False, False) == 'application'"
+        }
+      ],
+      "examples": [
+        {
+          "input": "relation_kind(True, False)",
+          "output": "'foreign'",
+          "explanation": "文档主题由 SQLite 外键约束。",
+          "explanation_en": "SQLite enforces the document topic link."
+        },
+        {
+          "input": "relation_kind(False, True)",
+          "output": "'json'",
+          "explanation": "旧版题集条目保存在 JSON。",
+          "explanation_en": "Collection items are stored in JSON."
+        }
+      ]
+    },
+    {
+      "key": "torchcode-build.document-display-title",
+      "title": "选择文档的双语显示标题",
+      "title_en": "Resolve a bilingual document display title",
+      "difficulty": "Easy",
+      "categories": [
+        "TorchCode 架构"
+      ],
+      "description": "实现 `display_title(filename, title_zh, title_en, locale)`。英文使用英文标题，中文使用中文标题。标题为空或仅含空白时使用原文件名。有效标题须去掉首尾空白。",
+      "description_en": "Implement `display_title(filename, title_zh, title_en, locale)`. Use the English title for `en` and the Chinese title for `zh-CN`, stripping surrounding whitespace. Fall back to the original filename when the selected title is blank.",
+      "initial_code": "def display_title(filename, title_zh, title_en, locale):\n    raise NotImplementedError\n",
+      "solution": "按规则逐项判断。\n\n```python\ndef display_title(filename, title_zh, title_en, locale):\n    title = title_en if locale == \"en\" else title_zh\n    return title.strip() or filename\n```",
+      "solution_en": "Evaluate each condition in the order described.\n\n```python\ndef display_title(filename, title_zh, title_en, locale):\n    title = title_en if locale == \"en\" else title_zh\n    return title.strip() or filename\n```",
+      "test_cases": [
+        {
+          "id": "case_0",
+          "name": "Case 1",
+          "code": "assert display_title('notes.pdf', '课程笔记', ' Study notes ', 'en') == 'Study notes'"
+        },
+        {
+          "id": "case_1",
+          "name": "Case 2",
+          "code": "assert display_title('notes.pdf', '课程笔记', '', 'en') == 'notes.pdf'"
+        },
+        {
+          "id": "case_2",
+          "name": "Case 3",
+          "code": "assert display_title('notes.pdf', '课程笔记', 'Notes', 'zh-CN') == '课程笔记'"
+        }
+      ],
+      "examples": [
+        {
+          "input": "display_title('notes.pdf', '课程笔记', ' Study notes ', 'en')",
+          "output": "'Study notes'",
+          "explanation": "英文标题去掉首尾空白。",
+          "explanation_en": "The English title is trimmed."
+        },
+        {
+          "input": "display_title('notes.pdf', '课程笔记', '', 'en')",
+          "output": "'notes.pdf'",
+          "explanation": "英文标题缺失时用原文件名。",
+          "explanation_en": "The English title is absent, so use the filename."
+        }
+      ]
+    },
+    {
+      "key": "torchcode-build.seeded-draw",
+      "title": "用种子抽题并跳过上一题",
+      "title_en": "Draw from a seed and skip the previous problem",
+      "difficulty": "Easy",
+      "categories": [
+        "TorchCode 架构"
+      ],
+      "description": "实现 `draw_problem(ids, seed, previous)`。题目 ID 唯一。候选多于一道时排除上一题，用整数种子对剩余数量取余得到下标。题库为空时返回 `None`。",
+      "description_en": "Implement `draw_problem(ids, seed, previous)`. IDs are unique. When there is more than one candidate, exclude the last draw and use the remainder of the integer seed divided by the remaining count as the index. Return `None` for an empty library.",
+      "initial_code": "def draw_problem(ids, seed, previous):\n    raise NotImplementedError\n",
+      "solution": "按规则逐项判断。\n\n```python\ndef draw_problem(ids, seed, previous):\n    if not ids:\n        return None\n    candidates = [item for item in ids if item != previous] if len(ids) > 1 else ids\n    return candidates[seed % len(candidates)]\n```",
+      "solution_en": "Evaluate each condition in the order described.\n\n```python\ndef draw_problem(ids, seed, previous):\n    if not ids:\n        return None\n    candidates = [item for item in ids if item != previous] if len(ids) > 1 else ids\n    return candidates[seed % len(candidates)]\n```",
+      "test_cases": [
+        {
+          "id": "case_0",
+          "name": "Case 1",
+          "code": "assert draw_problem(['a', 'b', 'c'], 2, 'b') == 'a'"
+        },
+        {
+          "id": "case_1",
+          "name": "Case 2",
+          "code": "assert draw_problem(['a'], 7, 'a') == 'a'"
+        },
+        {
+          "id": "case_2",
+          "name": "Case 3",
+          "code": "assert draw_problem([], 0, 'a') == None"
+        }
+      ],
+      "examples": [
+        {
+          "input": "draw_problem(['a', 'b', 'c'], 2, 'b')",
+          "output": "'a'",
+          "explanation": "排除 b 后，2 对 2 取余得到 0。",
+          "explanation_en": "With b excluded, 2 modulo 2 selects index zero."
+        },
+        {
+          "input": "draw_problem(['a'], 7, 'a')",
+          "output": "'a'",
+          "explanation": "只有一道题时仍可抽到它。",
+          "explanation_en": "A one-problem library can still return that problem."
+        }
+      ]
+    },
+    {
+      "key": "torchcode-build.adamw-batch-threshold",
+      "title": "显存只差 1 字节，能再放一条样本吗？",
+      "title_en": "Can one more byte fit another sample?",
+      "description": "实现 `max_batch(width, per_sample, budget)`，返回预算内可放的最大完整样本数。`width` 和 `per_sample` 为正整数，`budget` 为非负整数。后两项以字节计。\n\n这是教学模型。只统计标准、无偏置的稠密自注意力。Q、K、V、O 各有一个 `width × width` 的投影矩阵，共 $4\\,width^2$ 个参数。每个参数对应四个 fp32 值，即参数、梯度和 AdamW 的两个状态。每个 fp32 值占 4 字节。每条样本另外需要 `per_sample` 字节。静态开销超预算时返回 0。忽略其余模块、缓存和分配器开销。",
+      "description_en": "Implement `max_batch(width, per_sample, budget)` and return the largest number of complete samples that fit. Width and bytes per sample are positive integers. The budget is a nonnegative integer. The last two arguments are in bytes.\n\nThis teaching model covers standard bias-free dense self-attention. Q, K, V, and O each have one `width × width` matrix, for $4\\,width^2$ parameters. Each parameter has four fp32 values: its value, gradient, and two AdamW moments. Each fp32 value uses four bytes. A sample uses another `per_sample` bytes. Return zero if the static allocation exceeds the budget. Ignore other modules, caches, and allocator overhead.",
+      "initial_code": "def max_batch(width, per_sample, budget):\n    raise NotImplementedError\n",
+      "difficulty": "Easy",
+      "categories": [
+        "TorchCode 架构"
+      ],
+      "solution": "宽度为 2 时，每块矩阵有 4 个参数，总共 16 个。每个参数对应四类 fp32 值，每类 4 字节，因此静态开销是 $16\\times16=256$ 字节。预算 319 扣掉 256 后剩 63，只能放一条 32 字节的样本。预算 320 时正好放下两条。向上取整会让第一组超出预算。\n\n```python\ndef max_batch(width, per_sample, budget):\n    static_bytes = 4 * width * width * 16\n    return max(0, (budget - static_bytes) // per_sample)\n```\n\n固定字长下，时间与额外空间均为 $O(1)$。如果 Q 和 K 的形状不同，哪一步要重算？",
+      "solution_en": "At width 2 each matrix has four parameters, so the four matrices have 16 parameters. Four fp32 values use 16 bytes per parameter and 256 bytes overall. A budget of 319 leaves 63 bytes, enough for one 32-byte sample. A budget of 320 fits two. Rounding up exceeds the first budget.\n\n```python\ndef max_batch(width, per_sample, budget):\n    static_bytes = 4 * width * width * 16\n    return max(0, (budget - static_bytes) // per_sample)\n```\n\nTime and extra space are $O(1)$ in a fixed-word model. Which step changes if Q and K have different shapes?",
+      "examples": [
+        {
+          "input": "max_batch(2, 32, 319)",
+          "output": "1",
+          "explanation": "256 字节用于静态开销，余 63 字节，只够放一条。",
+          "explanation_en": "The static allocation leaves 63 bytes, enough for one sample."
+        },
+        {
+          "input": "max_batch(2, 32, 320)",
+          "output": "2",
+          "explanation": "余下 64 字节，恰好放两条。",
+          "explanation_en": "The remaining 64 bytes fit exactly two samples."
+        }
+      ],
+      "test_cases": [
+        {
+          "id": "case_0",
+          "name": "Case 1",
+          "code": "assert max_batch(2, 32, 319) == 1"
+        },
+        {
+          "id": "case_1",
+          "name": "Case 2",
+          "code": "assert max_batch(2, 32, 320) == 2"
+        },
+        {
+          "id": "case_2",
+          "name": "Case 3",
+          "code": "assert max_batch(2, 32, 255) == 0"
+        },
+        {
+          "id": "case_3",
+          "name": "Case 4",
+          "code": "assert max_batch(2, 32, 256) == 0"
+        },
+        {
+          "id": "case_4",
+          "name": "Case 5",
+          "code": "assert max_batch(1, 1, 65) == 1"
+        }
+      ]
+    },
+    {
+      "key": "torchcode-build.blob-range-pages",
+      "title": "多读一个字节，为什么会多碰一页？",
+      "title_en": "Why can one extra byte touch another page?",
+      "description": "实现 `covered_pages(start, count, page_size)`，返回一个字节区间触及的页数。`start`、`count` 是非负整数，`page_size` 是正整数。页 0 覆盖偏移 0 到 `page_size - 1`，其余页依次连续排列。从 `start` 开始只读 `count` 个字节。空区间触及 0 页。模型省略数据库索引及缓存。",
+      "description_en": "Implement `covered_pages(start, count, page_size)` to count the pages touched by a byte range. Start and count are nonnegative integers. Page size is a positive integer. Page 0 covers offsets 0 to `page_size - 1`. Pages are contiguous. Read exactly `count` bytes from `start`. An empty range touches zero pages. The model omits indexes and caching.",
+      "initial_code": "def covered_pages(start, count, page_size):\n    raise NotImplementedError\n",
+      "difficulty": "Easy",
+      "categories": [
+        "TorchCode 架构"
+      ],
+      "solution": "每页 8 字节时，偏移 7 在第 0 页，偏移 8 在第 1 页。非空范围中最后实际读取的偏移是 `start + count - 1`。首尾偏移整除页大小，得到两个端点页号，再计算包含两个端点的页数。用 `start + count` 会在页边界多算一页。\n\n```python\ndef covered_pages(start, count, page_size):\n    if count == 0:\n        return 0\n    first = start // page_size\n    last = (start + count - 1) // page_size\n    return last - first + 1\n```\n\n时间和额外空间均为 $O(1)$。若改成计算读取结束后的位置，页边界处的规则会如何变化？",
+      "solution_en": "With eight-byte pages, offset 7 is on page 0 and offset 8 is on page 1. The last byte read is `start + count - 1`. Divide the first and last offsets by page size and count both endpoint pages. Using `start + count` overcounts on an exact boundary.\n\n```python\ndef covered_pages(start, count, page_size):\n    if count == 0:\n        return 0\n    first = start // page_size\n    last = (start + count - 1) // page_size\n    return last - first + 1\n```\n\nTime and extra space are $O(1)$. How does the boundary rule change when computing the position after the read?",
+      "examples": [
+        {
+          "input": "covered_pages(7, 1, 8)",
+          "output": "1",
+          "explanation": "只读偏移 7，全部在第 0 页。",
+          "explanation_en": "Only offset 7 is read, on page 0."
+        },
+        {
+          "input": "covered_pages(7, 2, 8)",
+          "output": "2",
+          "explanation": "多读偏移 8，跨到第 1 页。",
+          "explanation_en": "Reading offset 8 also touches page 1."
+        }
+      ],
+      "test_cases": [
+        {
+          "id": "case_0",
+          "name": "Case 1",
+          "code": "assert covered_pages(7, 1, 8) == 1"
+        },
+        {
+          "id": "case_1",
+          "name": "Case 2",
+          "code": "assert covered_pages(7, 2, 8) == 2"
+        },
+        {
+          "id": "case_2",
+          "name": "Case 3",
+          "code": "assert covered_pages(0, 8, 8) == 1"
+        },
+        {
+          "id": "case_3",
+          "name": "Case 4",
+          "code": "assert covered_pages(80, 0, 8) == 0"
+        },
+        {
+          "id": "case_4",
+          "name": "Case 5",
+          "code": "assert covered_pages(7, 18, 8) == 4"
+        }
+      ]
+    },
+    {
+      "key": "torchcode-build.quality-speed-budget",
+      "title": "三次加载，慢到哪一次才扣分？",
+      "title_en": "Which of three loads determines the score?",
+      "difficulty": "Easy",
+      "categories": [
+        "Web 开发"
+      ],
+      "description": "实现 quality_points(samples)。samples 是非空的非负整数毫秒列表。使用最近秩法计算第 75 百分位：将数据升序排列，取第 ceil(3n/4) 个值（从 1 开始）。当该值 ≤ 800 ms 得 100 分，≥ 2200 ms 得 0 分，中间每 14 ms 差值得 1 分，定义为 floor((2200 - p75)/14) 并限制在 0 到 100。返回整数。本题用整数分便于手算，网页正式评分保留小数。",
+      "description_en": "Implement quality_points(samples) for a nonempty list of nonnegative integer milliseconds. Use the nearest-rank 75th percentile: sort and take the ceil(3n/4)-th value, counting from 1. Award 100 at or below 800 ms and 0 at or above 2200 ms. Between them, use floor((2200 - p75)/14), clamped to 0–100. Return an integer. This exercise uses whole points for hand calculation. The dashboard uses decimal points.",
+      "initial_code": "def quality_points(samples):\n    raise NotImplementedError\n",
+      "solution": "对样本排序。ceil(3n/4) 可用 (3n+3)//4 表示。索引从 0 开始，最后计算带上下限的分数。\n\n```python\ndef quality_points(samples):\n    ordered = sorted(samples)\n    rank = (3 * len(ordered) + 3) // 4\n    latency = ordered[rank - 1]\n    return min(100, max(0, (2200 - latency) // 14))\n```",
+      "solution_en": "Sort the samples. Compute ceil(3n/4) as (3n+3)//4 and subtract 1 for a zero-based index. Then clamp the integer score.\n\n```python\ndef quality_points(samples):\n    ordered = sorted(samples)\n    rank = (3 * len(ordered) + 3) // 4\n    latency = ordered[rank - 1]\n    return min(100, max(0, (2200 - latency) // 14))\n```",
+      "examples": [
+        {
+          "input": "quality_points([801, 1200, 500])",
+          "output": "71",
+          "explanation": "排序后最近秩为 3，1200 ms 得 floor(1000/14) = 71。",
+          "explanation_en": "The nearest rank is 3 after sorting, so 1200 ms earns floor(1000/14) = 71."
+        },
+        {
+          "input": "quality_points([2300, 700, 700, 700])",
+          "output": "100",
+          "explanation": "四次样本取第 3 个，最慢的一次不影响本次 p75。",
+          "explanation_en": "The third value determines p75. The slowest of four loads does not affect this result."
+        }
+      ],
+      "test_cases": [
+        {
+          "id": "rank",
+          "name": "最近秩",
+          "code": "assert quality_points([801, 1200, 500]) == 71"
+        },
+        {
+          "id": "thresholds",
+          "name": "阈值",
+          "code": "assert quality_points([800]) == 100\nassert quality_points([2200]) == 0"
+        },
+        {
+          "id": "outlier",
+          "name": "离群值",
+          "code": "assert quality_points([2300, 700, 700, 700]) == 100\nassert quality_points([5000]) == 0"
+        }
+      ]
+    },
+    {
+      "key": "torchcode-build.compare-latency",
+      "title": "图表上的 −20% 从哪来？",
+      "title_en": "What does −20% on a latency chart mean?",
+      "difficulty": "Easy",
+      "categories": [
+        "Web 开发"
+      ],
+      "description": "实现函数 latency_change(previous, current)，比较两版同一指标的加载时间。值是整数毫秒或 None。只要任一值缺失、不大于 0，就返回 None。否则返回 round(100 * (current - previous) / previous, 1)。负数表示用时缩短，正数表示变慢。",
+      "description_en": "Implement latency_change(previous, current) for two releases measured in integer milliseconds or None. Return None when either value is missing or at most zero. Otherwise return round(100 * (current - previous) / previous, 1). A negative result means latency decreased. A positive result means it increased.",
+      "initial_code": "def latency_change(previous, current):\n    raise NotImplementedError\n",
+      "solution": "用前版作分母，缺失或非正值时无可比变化率。\n\n```python\ndef latency_change(previous, current):\n    if previous is None or current is None or previous <= 0 or current <= 0:\n        return None\n    return round(100 * (current - previous) / previous, 1)\n```",
+      "solution_en": "Use the previous release as the denominator. A missing or nonpositive observation cannot produce a comparable rate.\n\n```python\ndef latency_change(previous, current):\n    if previous is None or current is None or previous <= 0 or current <= 0:\n        return None\n    return round(100 * (current - previous) / previous, 1)\n```",
+      "examples": [
+        {
+          "input": "latency_change(500, 400)",
+          "output": "-20.0",
+          "explanation": "省 100 ms，相当于前版的五分之一。",
+          "explanation_en": "A 100 ms reduction is one fifth of the old latency."
+        },
+        {
+          "input": "latency_change(None, 400)",
+          "output": "None",
+          "explanation": "没有前版数据，无法计算变化率。",
+          "explanation_en": "No previous measurement means no change can be computed."
+        }
+      ],
+      "test_cases": [
+        {
+          "id": "faster",
+          "name": "改善",
+          "code": "assert latency_change(500, 400) == -20.0"
+        },
+        {
+          "id": "slower",
+          "name": "回退",
+          "code": "assert latency_change(80, 100) == 25.0\nassert latency_change(100, 100) == 0.0"
+        },
+        {
+          "id": "missing",
+          "name": "无效数据",
+          "code": "assert latency_change(None, 80) is None\nassert latency_change(0, 80) is None\nassert latency_change(80, None) is None\nassert latency_change(80, -1) is None"
+        }
+      ]
+    },
+    {
+      "key": "torchcode-build.reliable-replay",
+      "title": "一次成功，还是每次都成功？",
+      "title_en": "Succeeded once or on every replay?",
+      "difficulty": "Easy",
+      "categories": [
+        "Web 开发"
+      ],
+      "description": "实现 reliable_cases(trials)。每个用例有一组重复运行，每次运行以 (passed, interventions) 表示，passed 为布尔值，interventions 为非负整数。只有至少运行过一次、每次成功且每次都未人工干预的用例计数。返回满足条件的用例数。",
+      "description_en": "Implement reliable_cases(trials). Each case contains repeated runs recorded as (passed, interventions), where passed is Boolean and interventions is a nonnegative integer. Count a case only if it ran at least once and every run succeeded without intervention. Return the count.",
+      "initial_code": "def reliable_cases(trials):\n    raise NotImplementedError\n",
+      "solution": "先排除空用例，再用 all 检查每次运行的结果，避免一次成功掩盖另一次失败。\n\n```python\ndef reliable_cases(trials):\n    return sum(bool(case) and all(passed and interventions == 0\n                                for passed, interventions in case)\n               for case in trials)\n```",
+      "solution_en": "Reject empty cases and use all to check every run. One success can otherwise conceal another failure.\n\n```python\ndef reliable_cases(trials):\n    return sum(bool(case) and all(passed and interventions == 0\n                                for passed, interventions in case)\n               for case in trials)\n```",
+      "examples": [
+        {
+          "input": "reliable_cases([[(True, 0), (False, 0)], [(True, 0)]])",
+          "output": "1",
+          "explanation": "第一次成功的用例在第二次运行失败，只有第二个用例计数。",
+          "explanation_en": "The first case fails its second run. Only the second case counts."
+        },
+        {
+          "input": "reliable_cases([[], [(True, 1)]])",
+          "output": "0",
+          "explanation": "空用例和需要人工干预的运行都不计数。",
+          "explanation_en": "An empty case and an assisted run both fail the count."
+        }
+      ],
+      "test_cases": [
+        {
+          "id": "retry",
+          "name": "重复运行",
+          "code": "assert reliable_cases([[(True, 0), (False, 0)], [(True, 0)]]) == 1"
+        },
+        {
+          "id": "empty",
+          "name": "空与介入",
+          "code": "assert reliable_cases([[], [(True, 1)]]) == 0"
+        },
+        {
+          "id": "reliable",
+          "name": "稳定成功",
+          "code": "assert reliable_cases([[(True, 0), (True, 0)], [(True, 0)]]) == 2"
+        }
+      ]
+    },
+    {
+      "key": "torchcode-build.recover-daily-edition",
+      "title": "凌晨没出刊，哪些草稿可以补发？",
+      "title_en": "Which drafts can rescue a missed edition?",
+      "difficulty": "Easy",
+      "categories": [
+        "Web 开发"
+      ],
+      "description": "实现 recover_digest(day, drafts)。每条草稿是 (date, section, source, verified)，分别为 ISO 日期字符串、栏目（news 或 classic）、来源字符串和布尔值。同一天同栏目的来源不重复。筛出 day 当天已通过校验的草稿。如果 news 和 classic 都至少有一篇，按字典序返回这些草稿的 (section, source) 列表，否则返回空列表。",
+      "description_en": "Implement recover_digest(day, drafts). Each row is (date, section, source, verified): an ISO date string, the section news or classic, a source string, and a Boolean. A source occurs at most once per section per date. Keep only verified drafts for day. If both sections have at least one, return all matching (section, source) pairs in lexicographic order. Otherwise return an empty list.",
+      "initial_code": "def recover_digest(day, drafts):\n    raise NotImplementedError\n",
+      "solution": "筛选日期和校验状态，再用集合确认两个栏目都有稿。排序使输出与任务完成顺序无关。\n\n```python\ndef recover_digest(day, drafts):\n    selected = [(section, source) for date, section, source, verified in drafts\n                if date == day and verified]\n    if {section for section, source in selected} == {\"news\", \"classic\"}:\n        return sorted(selected)\n    return []\n```",
+      "solution_en": "Filter by date and verification, then use a set to check section coverage. Sorting makes the result independent of which task finished first.\n\n```python\ndef recover_digest(day, drafts):\n    selected = [(section, source) for date, section, source, verified in drafts\n                if date == day and verified]\n    if {section for section, source in selected} == {\"news\", \"classic\"}:\n        return sorted(selected)\n    return []\n```",
+      "examples": [
+        {
+          "input": "recover_digest('2026-11-27', [('2026-11-27','news','b',True), ('2026-11-27','classic','a',True)])",
+          "output": "[('classic', 'a'), ('news', 'b')]",
+          "explanation": "当天两个栏目都有通过校验的草稿。",
+          "explanation_en": "Both sections have a verified draft for the requested date."
+        },
+        {
+          "input": "recover_digest('2026-11-27', [('2026-11-27','news','b',True), ('2026-11-26','classic','a',True)])",
+          "output": "[]",
+          "explanation": "经典回顾来自前一天，无法纳入当期。",
+          "explanation_en": "The classic belongs to the previous issue."
+        }
+      ],
+      "test_cases": [
+        {
+          "id": "both",
+          "name": "两个栏目",
+          "code": "assert recover_digest('2026-11-27', [('2026-11-27','news','b',True), ('2026-11-27','classic','a',True)]) == [('classic','a'), ('news','b')]"
+        },
+        {
+          "id": "wrong-date",
+          "name": "日期隔离",
+          "code": "assert recover_digest('2026-11-27', [('2026-11-27','news','b',True), ('2026-11-26','classic','a',True)]) == []"
+        },
+        {
+          "id": "verification",
+          "name": "未验收草稿",
+          "code": "assert recover_digest('2026-11-27', [('2026-11-27','news','b',True), ('2026-11-27','classic','a',False)]) == []\nassert recover_digest('2026-11-27', []) == []"
+        }
+      ]
+    },
+    {
+      "key": "torchcode-build.append-verified",
+      "title": "合格一篇先发一篇，如何避免重复？",
+      "title_en": "Publish verified items without duplicates",
+      "description": "实现 append_verified(published, drafts)。published 是按发布时间排列、互不重复的来源字符串列表。drafts 是按验收时间排列的 (source, verified) 列表，verified 为布尔值。先保留 published 的所有来源和顺序，再依次追加 verified 为 True 且尚未出现的来源。返回新列表，不修改输入；不要求 news 和 classic 两个栏目同时就绪。学习目标是用稳定来源 ID 实现增量发布和幂等去重。",
+      "description_en": "Implement append_verified(published, drafts). published contains distinct source strings in publication order. drafts contains (source, verified) pairs in verification order. Preserve every published source and its order, then append each verified source that has not appeared. Return a new list without modifying the inputs. Publication does not require both news and classic sections. Use stable source IDs to make incremental publication idempotent.",
+      "initial_code": "def append_verified(published, drafts):\n    raise NotImplementedError\n",
+      "solution": "复制原列表，并用集合记录已发布来源。每遇到一篇新验收稿，同时更新集合与结果，避免同一批次中的重复。时间 O(n+m)，空间 O(n+m)。\n\n```python\ndef append_verified(published, drafts):\n    result = list(published)\n    seen = set(published)\n    for source, verified in drafts:\n        if verified and source not in seen:\n            result.append(source)\n            seen.add(source)\n    return result\n```",
+      "solution_en": "Copy the published list and track known sources in a set. Update the set with every addition so repeated drafts in one batch are also ignored. Time O(n+m), space O(n+m).\n\n```python\ndef append_verified(published, drafts):\n    result = list(published)\n    seen = set(published)\n    for source, verified in drafts:\n        if verified and source not in seen:\n            result.append(source)\n            seen.add(source)\n    return result\n```",
+      "examples": [
+        {
+          "input": "append_verified(['a'], [('b', False), ('c', True), ('a', True)])",
+          "output": "['a', 'c']",
+          "explanation": "b 尚未通过，a 已发布，仅追加 c。",
+          "explanation_en": "b is unverified, a already exists, and only c is appended."
+        },
+        {
+          "input": "append_verified([], [('b', True), ('b', True)])",
+          "output": "['b']",
+          "explanation": "同一来源重复验收只发布一次。",
+          "explanation_en": "Repeated verification of one source produces one publication."
+        }
+      ],
+      "test_cases": [
+        {
+          "id": "partial",
+          "name": "合格先发",
+          "code": "assert append_verified(['a'], [('b', False), ('c', True), ('a', True)]) == ['a','c']"
+        },
+        {
+          "id": "repeat",
+          "name": "重放去重",
+          "code": "assert append_verified([], [('b', True), ('b', True)]) == ['b']\nassert append_verified(['b'], [('b',True)]) == ['b']"
+        },
+        {
+          "id": "unchanged",
+          "name": "输入与顺序",
+          "code": "items=['z','a']\nassert append_verified(items,[('c',False),('c',True),('b',True)]) == ['z','a','c','b']\nassert items==['z','a']\nassert append_verified([],[]) == []"
+        }
+      ],
+      "difficulty": "Easy",
+      "categories": [
+        "Web 开发"
+      ]
+    },
+    {
+      "key": "torchcode-build.database-evidence-gates",
+      "title": "查询很快，但能给数据库打高分吗？",
+      "title_en": "Can fast queries compensate for failed integrity?",
+      "description": "实现 database_index(checks, baseline, current)。checks 是若干状态字符串，允许 pass、fail、unmeasured；baseline 和 current 是同一环境和协议测得的 P95 毫秒数，类型为正数或 None。若 checks 为空、任一状态不是 pass，或任一耗时缺失或不大于 0，返回 None。否则返回 round(100 * baseline / current, 1)。这是单项相对速度指数：基线为 100，越大越快，没有上限。完整性等门槛不能靠性能抵消，未测不能当作通过。",
+      "description_en": "Implement database_index(checks, baseline, current). checks contains status strings pass, fail, or unmeasured. baseline and current are P95 milliseconds measured under the same protocol and environment, each a positive number or None. Return None if checks is empty, any status differs from pass, or either latency is missing or nonpositive. Otherwise return round(100 * baseline / current, 1). This metric is a relative speed index with baseline 100 and no upper limit. Performance cannot compensate for a failed or unmeasured correctness gate.",
+      "initial_code": "def database_index(checks, baseline, current):\n    raise NotImplementedError\n",
+      "solution": "先检查证据门槛，再检查可比耗时。基准耗时除以本版耗时表示相对速度，乘 100 归一化。时间 O(k)，额外空间 O(1)。\n\n```python\ndef database_index(checks, baseline, current):\n    if not checks or any(check != \"pass\" for check in checks):\n        return None\n    if baseline is None or current is None or baseline <= 0 or current <= 0:\n        return None\n    return round(100 * baseline / current, 1)\n```",
+      "solution_en": "Check the evidence gates first and then validate latencies. Dividing baseline latency by current latency expresses relative speed, normalized to 100. Time O(k), extra space O(1).\n\n```python\ndef database_index(checks, baseline, current):\n    if not checks or any(check != \"pass\" for check in checks):\n        return None\n    if baseline is None or current is None or baseline <= 0 or current <= 0:\n        return None\n    return round(100 * baseline / current, 1)\n```",
+      "examples": [
+        {
+          "input": "database_index(['pass', 'pass'], 20, 10)",
+          "output": "200.0",
+          "explanation": "门槛通过，耗时减半对应速度指数 200。",
+          "explanation_en": "All gates pass. Half the latency gives a speed index of 200."
+        },
+        {
+          "input": "database_index(['pass', 'unmeasured'], 20, 1)",
+          "output": "None",
+          "explanation": "即使查询快，未测项也不能计作通过。",
+          "explanation_en": "A fast query cannot make an unmeasured gate pass."
+        }
+      ],
+      "test_cases": [
+        {
+          "id": "speed",
+          "name": "性能比较",
+          "code": "assert database_index(['pass'],20,10)==200.0\nassert database_index(['pass'],10,20)==50.0"
+        },
+        {
+          "id": "gates",
+          "name": "证据门槛",
+          "code": "assert database_index(['fail'],20,1) is None\nassert database_index(['pass','unmeasured'],20,1) is None\nassert database_index([],20,1) is None"
+        },
+        {
+          "id": "latency",
+          "name": "缺失值",
+          "code": "assert database_index(['pass'],None,1) is None\nassert database_index(['pass'],1,0) is None\nassert database_index(['pass'],1,None) is None\nassert database_index(['pass'],-1,1) is None"
+        }
+      ],
+      "difficulty": "Easy",
+      "categories": [
+        "Web 开发"
+      ]
+    }
+  ]
+}
