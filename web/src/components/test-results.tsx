@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Check, ChevronDown, Play, X } from "lucide-react";
 import { Progress } from "@/lib/api";
 import { useLanguage } from "@/lib/i18n";
@@ -32,16 +32,10 @@ export type SubmissionResponse = {
 
 export function TestResults({ results, isSubmitting }: { results: SubmissionResponse | null; isSubmitting: boolean }) {
   const { t } = useLanguage();
-  const [selectedIndex, setSelectedIndex] = useState(0);
-
-  useEffect(() => {
-    if (!results?.tests?.length) {
-      setSelectedIndex(0);
-      return;
-    }
-    const firstFailed = results.tests.findIndex((item) => !item.passed);
-    setSelectedIndex(firstFailed >= 0 ? firstFailed : 0);
-  }, [results]);
+  const [selection, setSelection] = useState<{ results: SubmissionResponse | null; index: number }>({
+    results: null,
+    index: 0,
+  });
 
   if (isSubmitting) return <div className="empty-state">{t("正在执行代码和测试，请稍候…")}</div>;
   if (!results) return <div className="empty-state"><Play size={34} /><p>{t("点击右上角运行按钮，在这里查看输出与测试结果。")}</p></div>;
@@ -55,6 +49,9 @@ export function TestResults({ results, isSubmitting }: { results: SubmissionResp
       ? t("执行错误")
       : t("解答错误");
   const tests = results.tests || [];
+  const firstFailed = tests.findIndex((item) => !item.passed);
+  const defaultIndex = firstFailed >= 0 ? firstFailed : 0;
+  const selectedIndex = selection.results === results ? selection.index : defaultIndex;
   const activeTest = tests[Math.min(selectedIndex, Math.max(0, tests.length - 1))] || null;
 
   return (
@@ -96,7 +93,7 @@ export function TestResults({ results, isSubmitting }: { results: SubmissionResp
                   role="tab"
                   aria-selected={isActive}
                   className={`lc-case-tab ${isActive ? "is-active" : ""}`}
-                  onClick={() => setSelectedIndex(index)}
+                  onClick={() => setSelection({ results, index })}
                 >
                   <span className={`lc-case-badge ${test.passed ? "is-pass" : "is-fail"}`} aria-hidden="true">
                     {test.passed ? <Check size={11} strokeWidth={3} /> : <X size={11} strokeWidth={3} />}

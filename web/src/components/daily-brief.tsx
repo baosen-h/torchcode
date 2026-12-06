@@ -110,7 +110,6 @@ export function DailyBrief({ requestedDate, articleId }: { requestedDate?: strin
   const [issue, setIssue] = useState<Issue | null>(null);
   const [error, setError] = useState("");
   const [actionError, setActionError] = useState("");
-  const [position, setPosition] = useState(0);
   const [isSaving, setIsSaving] = useState(false);
   const english = locale === "en";
 
