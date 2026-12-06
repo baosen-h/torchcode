@@ -22,5 +22,6 @@
 
 ## 交接记录（最新写在最上方）
 
+- **2026-12-06 · Antigravity**：新增 `.github/workflows/deploy.yml`（GitHub Actions `Checks` 全绿后自动执行 VPS 滚动备份、rsync 同步、课程包幂等同步、`TORCHCODE_API_URL=http://127.0.0.1:8002` 构建重启与验活，支持手动 `workflow_dispatch`）。待用户在 GitHub Repository Secrets 配置 `VPS_HOST` / `VPS_USER` / `VPS_SSH_KEY` 后即全自动生效。
 - **2026-12-06 · Antigravity**：制定 [docs/COLLABORATION_STANDARD.md](COLLABORATION_STANDARD.md)（拆分稳定规则与动态交接板，将更新 `/architecture` 网站更新日志设为上线前强制门禁）；补录近期两级分类、Web AI 整理、可编辑题包导出与出题提示词升级至 `web/src/lib/architecture-map.json`、`problem-packs/torchcode-from-zero.json` 与实测报告，验证通过并部署上线与推送 `origin/main`。**下一步**：Web Gemini 与 Antigravity 后续均按 6 项门禁协作，不再遗漏网页更新日志。
 - **2026-12-06 · Antigravity**：完成方案 A，全量同步代码至 GitHub `baosen-h/torchcode` `main` 分支（`813d7ce`），协助用户完成 Web Gemini ↔ GitHub 官方远程 MCP（`https://api.githubcopilot.com/mcp/`）OAuth 连接并验证读写成功。

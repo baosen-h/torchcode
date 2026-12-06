@@ -1,0 +1,156 @@
+name: Deploy to VPS
+
+on:
+  workflow_run:
+    workflows: ["Checks"]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Backup, sync, build, and restart VPS
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.event == 'push' &&
+       github.event.workflow_run.conclusion == 'success')
+    steps:
+      - name: Check deployment secrets
+        id: check_secrets
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+        run: |
+          if [ -z "$VPS_HOST" ] || [ -z "$VPS_USER" ] || [ -z "$VPS_SSH_KEY" ]; then
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::VPS_HOST / VPS_USER / VPS_SSH_KEY secrets are not configured yet; skipping remote deployment."
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Checkout verified commit
+        if: steps.check_secrets.outputs.ready == 'true'
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+
+      - name: Configure SSH client
+        if: steps.check_secrets.outputs.ready == 'true'
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_PORT: ${{ secrets.VPS_PORT || '22' }}
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+        run: |
+          mkdir -p ~/.ssh
+          chmod 700 ~/.ssh
+          printf '%s\n' "$VPS_SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          ssh-keyscan -p "$VPS_PORT" -H "$VPS_HOST" >> ~/.ssh/known_hosts
+
+      - name: Rolling SQLite backup before sync
+        if: steps.check_secrets.outputs.ready == 'true'
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          VPS_PORT: ${{ secrets.VPS_PORT || '22' }}
+          VPS_APP_DIR: ${{ secrets.VPS_APP_DIR || '/opt/torchcode-daily-current' }}
+        run: |
+          ssh -i ~/.ssh/deploy_key -p "$VPS_PORT" -o ServerAliveInterval=10 -o ConnectTimeout=20 "$VPS_USER@$VPS_HOST" bash -s <<EOF
+            set -euo pipefail
+            APP_DIR="\$(readlink -f "$VPS_APP_DIR")"
+            mkdir -p /var/backups/torchcode
+            /opt/torchcode/.venv/bin/python "\$APP_DIR/scripts/backup_database.py" \
+              --source /var/lib/torchcode/library.db \
+              --dest /var/backups/torchcode \
+              --keep 10
+          EOF
+
+      - name: Sync repository to VPS
+        if: steps.check_secrets.outputs.ready == 'true'
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          VPS_PORT: ${{ secrets.VPS_PORT || '22' }}
+          VPS_APP_DIR: ${{ secrets.VPS_APP_DIR || '/opt/torchcode-daily-current' }}
+        run: |
+          REMOTE_DIR="$(ssh -i ~/.ssh/deploy_key -p "$VPS_PORT" -o ServerAliveInterval=10 -o ConnectTimeout=20 "$VPS_USER@$VPS_HOST" "readlink -f '$VPS_APP_DIR'")"
+          for attempt in 1 2 3; do
+            if rsync -az --delete \
+              --exclude='.git/' \
+              --exclude='.venv/' \
+              --exclude='data/' \
+              --exclude='web/node_modules/' \
+              --exclude='web/.next/' \
+              --exclude='__pycache__/' \
+              --exclude='*.pyc' \
+              --exclude='quality-report.json' \
+              -e "ssh -i ~/.ssh/deploy_key -p $VPS_PORT -o ServerAliveInterval=10 -o ConnectTimeout=20" \
+              ./ "$VPS_USER@$VPS_HOST:$REMOTE_DIR/"; then
+              echo "Sync succeeded on attempt $attempt"
+              exit 0
+            fi
+            echo "Sync attempt $attempt failed; retrying..."
+            sleep 3
+          done
+          exit 1
+
+      - name: Install changed deps, sync course pack, build web, restart, and verify
+        if: steps.check_secrets.outputs.ready == 'true'
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          VPS_PORT: ${{ secrets.VPS_PORT || '22' }}
+          VPS_APP_DIR: ${{ secrets.VPS_APP_DIR || '/opt/torchcode-daily-current' }}
+        run: |
+          ssh -i ~/.ssh/deploy_key -p "$VPS_PORT" -o ServerAliveInterval=10 -o ConnectTimeout=20 "$VPS_USER@$VPS_HOST" bash -s <<EOF
+            set -euo pipefail
+            APP_DIR="\$(readlink -f "$VPS_APP_DIR")"
+            PYTHON="/opt/torchcode/.venv/bin/python"
+            STATE_DIR="/var/lib/torchcode/.deploy-state"
+            mkdir -p "\$STATE_DIR"
+
+            cd "\$APP_DIR"
+            REQ_HASH="\$(sha256sum api/requirements.txt | awk '{print \$1}')"
+            if [ ! -f "\$STATE_DIR/requirements.sha256" ] || [ "\$(cat "\$STATE_DIR/requirements.sha256")" != "\$REQ_HASH" ]; then
+              /opt/torchcode/.venv/bin/pip install -r api/requirements.txt
+              echo "\$REQ_HASH" > "\$STATE_DIR/requirements.sha256"
+            fi
+
+            "\$PYTHON" - <<'PY'
+          import json
+          from pathlib import Path
+          from api.library import LibraryStore
+          from api.main import ProblemPack
+
+          store = LibraryStore("/var/lib/torchcode/library.db")
+          pack = json.loads(Path("problem-packs/torchcode-from-zero.json").read_text(encoding="utf-8"))
+          report = store.import_problem_pack(ProblemPack.model_validate(pack).model_dump(), True)
+          print("COURSE_SYNC:", {"added": report["added"], "skipped": report["skipped"], "study_plan": report.get("study_plan")})
+          PY
+
+            cd "\$APP_DIR/web"
+            LOCK_HASH="\$(sha256sum package-lock.json | awk '{print \$1}')"
+            if [ ! -f "\$STATE_DIR/package-lock.sha256" ] || [ "\$(cat "\$STATE_DIR/package-lock.sha256")" != "\$LOCK_HASH" ]; then
+              npm ci
+              echo "\$LOCK_HASH" > "\$STATE_DIR/package-lock.sha256"
+            fi
+
+            TORCHCODE_API_URL=http://127.0.0.1:8002 npm run build
+            systemctl restart torchcode-account-api torchcode-account-web
+            sleep 3
+            systemctl is-active torchcode-account-api torchcode-account-web
+            curl -fsS http://127.0.0.1:8002/api/health
+            echo ""
+            curl -fsS -o /dev/null http://127.0.0.1:3002/problem-import/format.md
+            echo "AUTO_DEPLOY_OK"
+          EOF
