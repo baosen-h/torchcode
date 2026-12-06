@@ -235,6 +235,39 @@ def _exp_for_level(level: int) -> int:
     return 10 + max(0, level - 1) * 4
 
 
+_EFFECT_INT_BOUNDS: dict[str, tuple[int, int]] = {
+    "damage": (1, 80),
+    "aoe_damage": (1, 70),
+    "hits": (1, 6),
+    "block": (1, 60),
+    "heal": (1, 40),
+    "draw": (1, 5),
+    "energy": (1, 3),
+    "weak": (1, 5),
+    "vulnerable": (1, 5),
+    "burn": (1, 15),
+    "cleanse": (1, 99),
+}
+
+
+def sanitize_skill_effects(raw: Any, fallback: dict[str, Any] | None = None) -> dict[str, Any]:
+    """Validate and clamp structured Slay-the-Spire skill effect values."""
+    if not isinstance(raw, dict) or not raw:
+        return dict(fallback or {})
+    cleaned: dict[str, Any] = {}
+    for key, (lo, hi) in _EFFECT_INT_BOUNDS.items():
+        if key in raw and raw[key] is not None:
+            try:
+                val = int(round(float(raw[key])))
+                if val >= lo:
+                    cleaned[key] = min(hi, val)
+            except (TypeError, ValueError):
+                pass
+    if raw.get("pierce") is True:
+        cleaned["pierce"] = True
+    return cleaned or dict(fallback or {})
+
+
 def _level_rank_info(level: int) -> dict[str, Any]:
     lv = max(1, int(level))
     lv_mult = min(1.5, 1.0 + max(0, lv - 1) * 0.01)
@@ -676,7 +709,7 @@ class CardsStore:
 
     def _row_to_entity(self, row: sqlite3.Row) -> dict[str, Any]:
         skills_raw = json.loads(row["skills_json"] or "{}") if "skills_json" in row.keys() else {}
-        if not skills_raw or "normal" not in skills_raw:
+        if not skills_raw or "normal" not in skills_raw or not (skills_raw.get("normal") or {}).get("effects"):
             skills_raw = craft_character_skills(row["name"], row["role"], row["rarity"], row["id"])
         return {
             "id": row["id"],
@@ -1459,7 +1492,8 @@ class CardsStore:
         cap = RARITY_STAR_CAPS.get(rarity, 2)
         next_cost = STAR_UP_COSTS[stars] if stars < cap else 0
         snapshot = json.loads(row["snapshot_json"] or "{}")
-        if not snapshot.get("skills") or "normal" not in (snapshot.get("skills") or {}):
+        existing_skills = snapshot.get("skills") or {}
+        if not existing_skills or "normal" not in existing_skills or not (existing_skills.get("normal") or {}).get("effects"):
             snapshot["skills"] = craft_character_skills(
                 str(snapshot.get("name") or ""),
                 str(snapshot.get("role") or ""),
@@ -1619,6 +1653,7 @@ class CardsStore:
                             "kind": str(sk.get("kind") or prev.get("kind") or ("attack" if slot == "normal" else "burst")),
                             "desc": str(sk.get("desc") or prev.get("desc") or "").strip(),
                             "desc_en": str(sk.get("desc_en") or prev.get("desc_en") or "").strip(),
+                            "effects": sanitize_skill_effects(sk.get("effects"), prev.get("effects")),
                         }
 
             conn.execute(
@@ -1979,9 +2014,10 @@ def enrich_pending_cards_with_daily_model(library_store, max_batch: int = 4) -> 
         "For each character return: id, wishes (array of 3 objects {\"zh\", \"en\"} grounded in their real historical background, no repetitive templates), "
         "quote (their real famous saying in Simplified Chinese), quote_en (English), "
         "secret (1 concise true biographical fact in Chinese), secret_en (English), "
-        "skills: {\"normal\": {\"name\", \"name_en\", \"cost\": 1, \"kind\": \"attack|utility|control\", \"desc\", \"desc_en\"}, "
-        "\"special\": {\"name\", \"name_en\", \"cost\": 2, \"kind\": \"burst|buff|control\", \"desc\", \"desc_en\"}} "
-        "where both skill names are uniquely named after the character's real achievements or background."
+        "skills: {\"normal\": {\"name\", \"name_en\", \"cost\": 1, \"kind\": \"attack|utility|control\", \"desc\", \"desc_en\", "
+        "\"effects\": {\"damage\"?, \"aoe_damage\"?, \"hits\"?, \"block\"?, \"heal\"?, \"draw\"?, \"energy\"?, \"weak\"?, \"vulnerable\"?, \"burn\"?, \"cleanse\"?, \"pierce\"?}}, "
+        "\"special\": {\"name\", \"name_en\", \"cost\": 2, \"kind\": \"burst|buff|control\", \"desc\", \"desc_en\", \"effects\": {...}}} "
+        "where both skill names are uniquely named after the character's real achievements and desc numbers match effects."
     )
     messages = [
         {"role": "system", "content": system_prompt},

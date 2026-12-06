@@ -27,6 +27,7 @@ import { ErrorNotice, Modal } from "./ui";
 import { GachaCeremonyOverlay } from "./gacha-ceremony";
 import {
   CardEntity,
+  CardSkillEffects,
   CharacterCardTile,
   CollectionCard,
   formatCountdown,
@@ -120,6 +121,27 @@ interface CardsState {
 }
 
 const RARITY_RANK: Record<Rarity, number> = { UR: 5, SSR: 4, SR: 3, R: 2, N: 1 };
+
+function formatSkillEffectChips(effects: CardSkillEffects | undefined, stars: number, locale: string): string[] {
+  if (!effects) return [];
+  const mult = 1 + Math.max(0, stars) * 0.15;
+  const scale = (n: number) => Math.max(1, Math.round(n * mult));
+  const chips: string[] = [];
+  const zh = locale === "zh-CN";
+  const hitsSuffix = effects.hits && effects.hits > 1 ? `×${effects.hits}` : "";
+  if (effects.damage) chips.push(zh ? `伤害 ${scale(effects.damage)}${hitsSuffix}` : `DMG ${scale(effects.damage)}${hitsSuffix}`);
+  if (effects.aoe_damage) chips.push(zh ? `群伤 ${scale(effects.aoe_damage)}${hitsSuffix}` : `AoE ${scale(effects.aoe_damage)}${hitsSuffix}`);
+  if (effects.pierce) chips.push(zh ? "穿甲" : "Pierce");
+  if (effects.block) chips.push(zh ? `格挡 ${scale(effects.block)}` : `Block ${scale(effects.block)}`);
+  if (effects.heal) chips.push(zh ? `回复 ${scale(effects.heal)}` : `Heal ${scale(effects.heal)}`);
+  if (effects.draw) chips.push(zh ? `抽牌 ${effects.draw}` : `Draw ${effects.draw}`);
+  if (effects.energy) chips.push(zh ? `能量 +${effects.energy}` : `Energy +${effects.energy}`);
+  if (effects.weak) chips.push(zh ? `虚弱 ${effects.weak}` : `Weak ${effects.weak}`);
+  if (effects.vulnerable) chips.push(zh ? `易伤 ${effects.vulnerable}` : `Vuln ${effects.vulnerable}`);
+  if (effects.burn) chips.push(zh ? `灼烧 ${scale(effects.burn)}` : `Burn ${scale(effects.burn)}`);
+  if (effects.cleanse) chips.push(zh ? (effects.cleanse >= 99 ? "全净化" : `净化 ${effects.cleanse}`) : (effects.cleanse >= 99 ? "Cleanse All" : `Cleanse ${effects.cleanse}`));
+  return chips;
+}
 
 export function CardsStudio() {
   const { locale, t } = useLanguage();
@@ -1436,6 +1458,15 @@ export function CardsStudio() {
                               ? ent.skills.normal.desc_en
                               : ent.skills.normal.desc}
                           </p>
+                          {formatSkillEffectChips(ent.skills.normal.effects, card.stars, locale).length > 0 && (
+                            <div className="skill-effect-chips">
+                              {formatSkillEffectChips(ent.skills.normal.effects, card.stars, locale).map((chip) => (
+                                <span key={chip} className={`skill-effect-chip ${card.stars > 0 ? "is-boosted" : ""}`}>
+                                  {chip}
+                                </span>
+                              ))}
+                            </div>
+                          )}
                         </div>
                       )}
                       {ent.skills.special && (
@@ -1454,6 +1485,15 @@ export function CardsStudio() {
                               ? ent.skills.special.desc_en
                               : ent.skills.special.desc}
                           </p>
+                          {formatSkillEffectChips(ent.skills.special.effects, card.stars, locale).length > 0 && (
+                            <div className="skill-effect-chips">
+                              {formatSkillEffectChips(ent.skills.special.effects, card.stars, locale).map((chip) => (
+                                <span key={chip} className={`skill-effect-chip ${card.stars > 0 ? "is-boosted" : ""}`}>
+                                  {chip}
+                                </span>
+                              ))}
+                            </div>
+                          )}
                         </div>
                       )}
                     </div>

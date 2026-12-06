@@ -112,15 +112,17 @@ class CardsEngineTests(unittest.TestCase):
                     f"{pack_key} at Lv.{lv} exceeded 0.5% cap: {probs[3] + probs[4]}",
                 )
 
-        # All limited heroes carry bespoke Normal & Special skills
+        # All limited heroes carry bespoke Normal & Special skills with structured effects
         state = self.store.get_state()
         featured = state["banners"]["limited"]["featured"]
         self.assertIn("skills", featured)
         self.assertTrue(featured["skills"]["normal"]["name"])
+        self.assertTrue(featured["skills"]["normal"]["effects"])
         self.assertTrue(featured["skills"]["special"]["name"])
+        self.assertTrue(featured["skills"]["special"]["effects"])
         self.assertNotIn("rank_title", state["profile"])
 
-        # WebAI JSON lore & skill override import updates catalog cleanly
+        # WebAI JSON lore & skill override import sanitizes and persists structured effects cleanly
         res = self.store.import_persona_lore_overrides({
             "characters": [
                 {
@@ -128,8 +130,8 @@ class CardsEngineTests(unittest.TestCase):
                     "quote": "自定义真实历史名言测试",
                     "wishes": [{"zh": "自定义第一阶段愿望", "en": "Custom stage 1 wish"}],
                     "skills": {
-                        "normal": {"name": "自定义普攻", "desc": "测试普攻效果", "cost": 1, "kind": "attack"},
-                        "special": {"name": "自定义大招", "desc": "测试大招效果", "cost": 2, "kind": "burst"},
+                        "normal": {"name": "自定义普攻", "desc": "造成 12 点伤害", "cost": 1, "kind": "attack", "effects": {"damage": 12, "pierce": True}},
+                        "special": {"name": "自定义大招", "desc": "获得 16 点格挡并回复 6 点生命，抽 2 张牌", "cost": 2, "kind": "utility", "effects": {"block": 16, "heal": 6, "draw": 2}},
                     },
                 }
             ]
@@ -138,6 +140,8 @@ class CardsEngineTests(unittest.TestCase):
         updated_featured = res["state"]["banners"]["limited"]["featured"]
         self.assertEqual(updated_featured["lore"]["quote"], "自定义真实历史名言测试")
         self.assertEqual(updated_featured["skills"]["special"]["name"], "自定义大招")
+        self.assertEqual(updated_featured["skills"]["special"]["effects"], {"block": 16, "heal": 6, "draw": 2})
+        self.assertTrue(updated_featured["skills"]["normal"]["effects"]["pierce"])
 
     def test_distinct_persona_words_archive_roundtrip_and_problem_pool_growth(self):
         # Historical UR/SSR figures must have distinct archetype/bespoke wishes (not generic N/R wishes)

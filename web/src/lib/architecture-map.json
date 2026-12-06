@@ -196,6 +196,20 @@
   ],
   "changes": [
     {
+      "id": "cards-structured-skill-effects-and-star-scaling",
+      "date": "2026-12-07",
+      "title": {
+        "zh-CN": "技能结构化数值体系（effects）、WebAI 导入校验与角色档案按星级实时放大数值展示",
+        "en": "Structured Slay-the-Spire Skill Effects Schema, Sanitized WebAI Lore Import & Live Star-Scaled Dossier Chips"
+      },
+      "summary": {
+        "zh-CN": "统一了系统内置角色与 WebAI 批量导入角色的技能数值结构：1) 在 `api/cards_seed.py` 中为全部 12 位限定 UR、标志性历史 UR 与 13 大职业默认技能补齐结构化 `effects` 数值（`damage`、`aoe_damage`、`hits`、`block`、`heal`、`draw`、`energy`、`weak`、`vulnerable`、`burn`、`cleanse`、`pierce`）与清晰数值文案；2) 在 `api/cards.py` 新增 `sanitize_skill_effects` 对 WebAI 导入和每日见闻 LLM 自动润色产出的技能数值进行边界校验与存储；3) 在 `web/src/components/cards-studio.tsx` 的角色档案中为每个技能展示按当前星级实时放大（每星 `+15%`）的结构化战斗数值胶囊，让升星提升一目了然；4) 同步升级桌面 `format.md` 至 v2，提供完整的 `effects` 字段表与 SR/SSR/UR 数值预算规范。",
+        "en": "Standardize combat skill values across built-in and WebAI-imported characters: 1) add structured `effects` (`damage`, `aoe_damage`, `hits`, `block`, `heal`, `draw`, `energy`, `weak`, `vulnerable`, `burn`, `cleanse`, `pierce`) and matching numeric descriptions to all 12 Limited UR heroes, flagship historical legends, and 13 role archetypes in `api/cards_seed.py`; 2) add `sanitize_skill_effects` in `api/cards.py` to validate and clamp imported and Daily-Brief-enriched skill values; 3) render live star-scaled (`+15%` per star) combat effect chips on each skill inside the Character Dossier modal; 4) upgrade `format.md` to v2 with explicit `effects` fields and SR/SSR/UR numeric budgets."
+      },
+      "problemKey": "torchcode-build.skill-effect-sanitizer-and-star-scaler",
+      "problemId": "custom_b20a8714810553629ae135a460b14552"
+    },
+    {
       "id": "cards-05pct-cap-nextday-ac-skills-and-lore-import",
       "date": "2026-12-07",
       "title": {

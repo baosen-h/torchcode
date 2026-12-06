@@ -29,6 +29,21 @@ export interface LifeStage {
   mood?: string;
 }
 
+export interface CardSkillEffects {
+  damage?: number;
+  aoe_damage?: number;
+  hits?: number;
+  block?: number;
+  heal?: number;
+  draw?: number;
+  energy?: number;
+  weak?: number;
+  vulnerable?: number;
+  burn?: number;
+  cleanse?: number;
+  pierce?: boolean;
+}
+
 export interface CardSkill {
   name: string;
   name_en?: string;
@@ -36,6 +51,7 @@ export interface CardSkill {
   kind?: string;
   desc?: string;
   desc_en?: string;
+  effects?: CardSkillEffects;
 }
 
 export interface CardEntity {
