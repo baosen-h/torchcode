@@ -667,3 +667,15 @@ body {
   background-color: #f97316 !important;
   opacity: 0.5;
 }
+
+.nav-cards-link {
+  position: relative;
+}
+.nav-cards-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #f5c451;
+  box-shadow: 0 0 6px rgba(245, 196, 81, 0.7);
+  margin-left: 2px;
+}

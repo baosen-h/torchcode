@@ -1,0 +1,74 @@
+{
+  "change": {
+    "id": "living-human-cards-gacha-and-relic-skins",
+    "date": "2026-12-07",
+    "title": {
+      "zh-CN": "上线暗黑版「人类图鉴」抽卡系统：30 分钟免费货架、双周限定 UP、周末 6 人定轨复刻、升星卡面进化与可切换信物皮肤",
+      "en": "Dark Humanity Cards Gacha: 30-Min Free Market Shelf, Biweekly Limited UP, Weekend 6-Hero Rerun, Star-Up Evolution & Switchable Relic Skins"
+    },
+    "summary": {
+      "zh-CN": "在 TorchCode 新增独立暗黑风人类收藏抽卡模块（`/cards`，顶栏「图鉴」配轻提示点，零做题任务门槛）：1) 后端 SQLite 活角色池（`api/cards.py` + `api/cards_seed.py` + 125 KB 压缩历史底池 `api/data/human_seed.json.gz`，0 KB 增加前端包体）内置 2000 位 Pantheon 2.0 历史人类、无限程序化普通人与 12 位初代限定 UR 传奇人物，并通过 `api/daily.py` 在每日见闻发布时于后台静默向常驻池注入真实人物（仅可抽卡偶遇）；2) 三大卡池严格隔离：常驻池绝不掉落限定角色，双周限定 UP 与周末 6 人自选定轨复刻池均支持 75 抽软保底 / 100 抽跨期继承硬保底；3) 每 30 分钟免费刷新 6 格主题包与星票补给（含每 10 分钟基础包、每日/周末星票礼与满星溢出星尘兑换）；4) 差异化升星上限（N:2★ / R:3★ / SR:4★ / SSR:5★ / UR:6★）驱动 0★~6★ 暗黑流光卡面进化，2★ 解锁独立可切换「信物皮肤」（如牛顿的伍尔索普青苹果，原皮保持纯净不变），前端内置 72×42 像素小场景与六维雷达图。",
+      "en": "Launch TorchCode's dark living human character gacha (`/cards`, zero AC/homework gates): 1) SQLite living entity pool (`api/cards.py`, `api/cards_seed.py`, 125 KB server-only `api/data/human_seed.json.gz` with 0 KB added to client JS) seeded with 2,000 Pantheon 2.0 historical humans, procedural ordinary humans, and 12 inaugural Limited UR figures, plus a silent Daily Brief pool hook in `api/daily.py` (gacha-only discovery); 2) three isolated banners (Standard packs never leak Limiteds; Biweekly Limited UP & Weekend 6-Hero Rerun with target guarantee both use persistent 75 soft / 100 hard pity); 3) 30-minute free shelf refresh for packs & Star Tickets plus overflow Stardust exchange; 4) tiered star caps (N:2★..UR:6★) evolving dark foil borders and unlocking separate switchable Relic Skins at 2★ (leaving Classic cards untouched), rendered with 72x42 pixel dioramas and 6-axis radar charts."
+    }
+  },
+  "section": "六、实现练习",
+  "paths": {
+    "api": [
+      "api/cards.py",
+      "api/cards_seed.py",
+      "api/cards_routes.py",
+      "api/daily.py",
+      "api/main.py"
+    ],
+    "web": [
+      "web/src/app/(workspace)/cards/page.tsx",
+      "web/src/app/cards.css",
+      "web/src/components/cards-studio.tsx",
+      "web/src/components/card-visuals.tsx",
+      "web/src/components/ui.tsx",
+      "web/src/app/globals.css",
+      "web/src/lib/translations.ts"
+    ]
+  },
+  "problem": {
+    "key": "torchcode-build.gacha-soft-hard-pity-and-star-overflow",
+    "title": "实现抽卡 75/100 软硬保底概率与满星溢出星尘结算",
+    "title_en": "Implement 75/100 Soft-Hard Gacha Pity and Max-Star Overflow Stardust",
+    "difficulty": "Easy",
+    "categories": ["Web 开发与数据工程/数据管线、备份与发布"],
+    "description": "实现 TorchCode 人类图鉴抽卡引擎（`api/cards.py`）中的两个核心纯函数：`limited_ur_chance`（计算第 `n` 抽的限定 UR 命中概率）与 `apply_duplicate_copy`（结算重复抽到一张已拥有角色时的星印累加与满星溢出星尘）。\n\n### Signature\n```python\ndef limited_ur_chance(next_pull: int) -> float:\n    # 1..74 -> 0.012; 75..99 -> min(0.96, 0.05 + (next_pull - 75) * 0.038); >=100 -> 1.0\n\ndef apply_duplicate_copy(rarity: str, stars: int, copies: int) -> tuple[int, int]:\n    # Returns (new_copies, stardust_gained)\n```\n\n### Requirements\n1. `limited_ur_chance(next_pull)`：\n   - `next_pull >= 100` 时返回 `1.0`（100 抽必出硬保底）；\n   - `75 <= next_pull <= 99` 时返回 `min(0.96, 0.05 + (next_pull - 75) * 0.038)`（软保底爬坡）；\n   - `next_pull < 75` 时返回 `0.012`。\n2. `apply_duplicate_copy(rarity, stars, copies)`：\n   - 稀有度满星上限：`{'N': 2, 'R': 3, 'SR': 4, 'SSR': 5, 'UR': 6}`；\n   - 升星消耗数组（从 `s` 星升到 `s+1` 星）：`[1, 1, 2, 2, 3, 4]`；\n   - 满星溢出星尘表：`{'N': 5, 'R': 15, 'SR': 40, 'SSR': 100, 'UR': 250}`；\n   - 计算当前星级 `stars` 到满星上限总共还需的星印数 `needed = sum(costs[stars:cap])`：若 `copies < needed`，返回 `(copies + 1, 0)`；否则已够满星，返回 `(copies, overflow_stardust[rarity])`。\n\n### Steps\n- 分段计算软硬保底概率 → 计算距离满星剩余所需星印 → 决定累加星印或转化为溢出星尘\n\n> **提示**\n> 让满星溢出的重复角色自动转化为可换限定星票的星尘，能保证每一次普通抽卡都绝不浪费。",
+    "description_en": "Implement two pure core functions from TorchCode's gacha engine (`api/cards.py`): `limited_ur_chance` (75 soft / 100 hard pity curve) and `apply_duplicate_copy` (tiered star cap copy stacking vs overflow Stardust conversion).\n\n### Signature\n```python\ndef limited_ur_chance(next_pull: int) -> float:\n    # 1..74 -> 0.012; 75..99 -> min(0.96, 0.05 + (next_pull - 75) * 0.038); >=100 -> 1.0\n\ndef apply_duplicate_copy(rarity: str, stars: int, copies: int) -> tuple[int, int]:\n    # Returns (new_copies, stardust_gained)\n```\n\n### Requirements\n1. `limited_ur_chance(next_pull)`:\n   - `next_pull >= 100` -> `1.0` (hard pity);\n   - `75 <= next_pull <= 99` -> `min(0.96, 0.05 + (next_pull - 75) * 0.038)` (soft pity);\n   - `next_pull < 75` -> `0.012`.\n2. `apply_duplicate_copy(rarity, stars, copies)`:\n   - Star caps: `{'N': 2, 'R': 3, 'SR': 4, 'SSR': 5, 'UR': 6}`;\n   - Per-star costs (`s -> s+1`): `[1, 1, 2, 2, 3, 4]`;\n   - Overflow Stardust: `{'N': 5, 'R': 15, 'SR': 40, 'SSR': 100, 'UR': 250}`;\n   - Compute `needed = sum(costs[stars:cap])`: if `copies < needed`, return `(copies + 1, 0)`; otherwise return `(copies, overflow_stardust[rarity])`.\n\n### Steps\n- Compute piecewise pity probability -> compute remaining copies to max star -> either increment copies or award overflow Stardust\n\n> **Hint**\n> Converting excess duplicates past max stars into Stardust ensures every single draw retains long-term value.",
+    "examples": [
+      {
+        "input": "limited_ur_chance(74), limited_ur_chance(75), limited_ur_chance(100)",
+        "output": "(0.012, 0.05, 1.0)",
+        "explanation": "74 抽为基础概率 1.2%，75 抽触发软保底 5%，100 抽必出 100%。",
+        "explanation_en": "Pull 74 uses base 1.2%, pull 75 enters 5% soft pity, pull 100 hits 100% hard pity."
+      },
+      {
+        "input": "apply_duplicate_copy('N', 1, 0), apply_duplicate_copy('N', 1, 1)",
+        "output": "((1, 0), (1, 5))",
+        "explanation": "N 卡上限 2★，1★ 升 2★ 需 1 个星印；已有 1 个星印后再抽到直接溢转为 5 星尘。",
+        "explanation_en": "N cards cap at 2★ needing 1 copy from 1★; once 1 copy is held, the next duplicate converts to 5 Stardust."
+      }
+    ],
+    "images": [],
+    "initial_code": "# ✏️ YOUR IMPLEMENTATION HERE\n\ndef limited_ur_chance(next_pull: int) -> float:\n    pass\n\ndef apply_duplicate_copy(rarity: str, stars: int, copies: int) -> tuple[int, int]:\n    pass\n",
+    "solution": "```python\nSTAR_CAPS = {'N': 2, 'R': 3, 'SR': 4, 'SSR': 5, 'UR': 6}\nSTAR_COSTS = [1, 1, 2, 2, 3, 4]\nOVERFLOW_DUST = {'N': 5, 'R': 15, 'SR': 40, 'SSR': 100, 'UR': 250}\n\ndef limited_ur_chance(next_pull: int) -> float:\n    if next_pull >= 100:\n        return 1.0\n    if next_pull >= 75:\n        return min(0.96, 0.05 + (next_pull - 75) * 0.038)\n    return 0.012\n\ndef apply_duplicate_copy(rarity: str, stars: int, copies: int) -> tuple[int, int]:\n    cap = STAR_CAPS[rarity]\n    needed = sum(STAR_COSTS[stars:cap])\n    if copies < needed:\n        return copies + 1, 0\n    return copies, OVERFLOW_DUST[rarity]\n```",
+    "solution_en": "```python\nSTAR_CAPS = {'N': 2, 'R': 3, 'SR': 4, 'SSR': 5, 'UR': 6}\nSTAR_COSTS = [1, 1, 2, 2, 3, 4]\nOVERFLOW_DUST = {'N': 5, 'R': 15, 'SR': 40, 'SSR': 100, 'UR': 250}\n\ndef limited_ur_chance(next_pull: int) -> float:\n    if next_pull >= 100:\n        return 1.0\n    if next_pull >= 75:\n        return min(0.96, 0.05 + (next_pull - 75) * 0.038)\n    return 0.012\n\ndef apply_duplicate_copy(rarity: str, stars: int, copies: int) -> tuple[int, int]:\n    cap = STAR_CAPS[rarity]\n    needed = sum(STAR_COSTS[stars:cap])\n    if copies < needed:\n        return copies + 1, 0\n    return copies, OVERFLOW_DUST[rarity]\n```",
+    "test_cases": [
+      {
+        "id": "pity-curve-boundaries",
+        "name": "验证 75 软保底与 100 硬保底边界概率",
+        "code": "assert limited_ur_chance(1) == 0.012\nassert limited_ur_chance(74) == 0.012\nassert abs(limited_ur_chance(75) - 0.05) < 1e-9\nassert abs(limited_ur_chance(85) - 0.43) < 1e-9\nassert limited_ur_chance(99) == 0.96\nassert limited_ur_chance(100) == 1.0",
+        "enabled": true
+      },
+      {
+        "id": "tiered-star-caps-and-stardust-overflow",
+        "name": "验证不同稀有度星级上限与满星星尘溢出",
+        "code": "assert apply_duplicate_copy('N', 0, 0) == (1, 0)\nassert apply_duplicate_copy('N', 1, 1) == (1, 5)\nassert apply_duplicate_copy('UR', 6, 0) == (0, 250)\nassert apply_duplicate_copy('SSR', 4, 2) == (3, 0)\nassert apply_duplicate_copy('SSR', 4, 3) == (3, 100)",
+        "enabled": true
+      }
+    ]
+  }
+}

@@ -84,7 +84,8 @@
           "torchcode-build.short-clear-ui-budget-checker",
           "torchcode-build.tree-toggle-and-return-path-guard",
           "torchcode-build.parse-venv-activate-to-python",
-          "torchcode-build.inspect-assert-compare-diff"
+          "torchcode-build.inspect-assert-compare-diff",
+          "torchcode-build.gacha-soft-hard-pity-and-star-overflow"
         ]
       },
       {
@@ -2411,6 +2412,49 @@
           "id": "truthy-and-missing-line",
           "name": "处理普通真值断言与无效行号/语法",
           "code": "assert inspect_assert_compare('assert ready', 1, {'ready': False}) == {'expr': 'ready', 'op': 'truthy', 'actual': 'False', 'expected': 'True'}\nassert inspect_assert_compare('assert ready', 99, {'ready': False}) is None\nassert inspect_assert_compare('def broken(', 1, {}) is None",
+          "enabled": true
+        }
+      ]
+    },
+    {
+      "key": "torchcode-build.gacha-soft-hard-pity-and-star-overflow",
+      "title": "实现抽卡 75/100 软硬保底概率与满星溢出星尘结算",
+      "title_en": "Implement 75/100 Soft-Hard Gacha Pity and Max-Star Overflow Stardust",
+      "difficulty": "Easy",
+      "categories": [
+        "Web 开发与数据工程/数据管线、备份与发布"
+      ],
+      "description": "实现 TorchCode 人类图鉴抽卡引擎（`api/cards.py`）中的两个核心纯函数：`limited_ur_chance`（计算第 `n` 抽的限定 UR 命中概率）与 `apply_duplicate_copy`（结算重复抽到一张已拥有角色时的星印累加与满星溢出星尘）。\n\n### Signature\n```python\ndef limited_ur_chance(next_pull: int) -> float:\n    # 1..74 -> 0.012; 75..99 -> min(0.96, 0.05 + (next_pull - 75) * 0.038); >=100 -> 1.0\n\ndef apply_duplicate_copy(rarity: str, stars: int, copies: int) -> tuple[int, int]:\n    # Returns (new_copies, stardust_gained)\n```\n\n### Requirements\n1. `limited_ur_chance(next_pull)`：\n   - `next_pull >= 100` 时返回 `1.0`（100 抽必出硬保底）；\n   - `75 <= next_pull <= 99` 时返回 `min(0.96, 0.05 + (next_pull - 75) * 0.038)`（软保底爬坡）；\n   - `next_pull < 75` 时返回 `0.012`。\n2. `apply_duplicate_copy(rarity, stars, copies)`：\n   - 稀有度满星上限：`{'N': 2, 'R': 3, 'SR': 4, 'SSR': 5, 'UR': 6}`；\n   - 升星消耗数组（从 `s` 星升到 `s+1` 星）：`[1, 1, 2, 2, 3, 4]`；\n   - 满星溢出星尘表：`{'N': 5, 'R': 15, 'SR': 40, 'SSR': 100, 'UR': 250}`；\n   - 计算当前星级 `stars` 到满星上限总共还需的星印数 `needed = sum(costs[stars:cap])`：若 `copies < needed`，返回 `(copies + 1, 0)`；否则已够满星，返回 `(copies, overflow_stardust[rarity])`。\n\n### Steps\n- 分段计算软硬保底概率 → 计算距离满星剩余所需星印 → 决定累加星印或转化为溢出星尘\n\n> **提示**\n> 让满星溢出的重复角色自动转化为可换限定星票的星尘，能保证每一次普通抽卡都绝不浪费。",
+      "description_en": "Implement two pure core functions from TorchCode's gacha engine (`api/cards.py`): `limited_ur_chance` (75 soft / 100 hard pity curve) and `apply_duplicate_copy` (tiered star cap copy stacking vs overflow Stardust conversion).\n\n### Signature\n```python\ndef limited_ur_chance(next_pull: int) -> float:\n    # 1..74 -> 0.012; 75..99 -> min(0.96, 0.05 + (next_pull - 75) * 0.038); >=100 -> 1.0\n\ndef apply_duplicate_copy(rarity: str, stars: int, copies: int) -> tuple[int, int]:\n    # Returns (new_copies, stardust_gained)\n```\n\n### Requirements\n1. `limited_ur_chance(next_pull)`:\n   - `next_pull >= 100` -> `1.0` (hard pity);\n   - `75 <= next_pull <= 99` -> `min(0.96, 0.05 + (next_pull - 75) * 0.038)` (soft pity);\n   - `next_pull < 75` -> `0.012`.\n2. `apply_duplicate_copy(rarity, stars, copies)`:\n   - Star caps: `{'N': 2, 'R': 3, 'SR': 4, 'SSR': 5, 'UR': 6}`;\n   - Per-star costs (`s -> s+1`): `[1, 1, 2, 2, 3, 4]`;\n   - Overflow Stardust: `{'N': 5, 'R': 15, 'SR': 40, 'SSR': 100, 'UR': 250}`;\n   - Compute `needed = sum(costs[stars:cap])`: if `copies < needed`, return `(copies + 1, 0)`; otherwise return `(copies, overflow_stardust[rarity])`.\n\n### Steps\n- Compute piecewise pity probability -> compute remaining copies to max star -> either increment copies or award overflow Stardust\n\n> **Hint**\n> Converting excess duplicates past max stars into Stardust ensures every single draw retains long-term value.",
+      "examples": [
+        {
+          "input": "limited_ur_chance(74), limited_ur_chance(75), limited_ur_chance(100)",
+          "output": "(0.012, 0.05, 1.0)",
+          "explanation": "74 抽为基础概率 1.2%，75 抽触发软保底 5%，100 抽必出 100%。",
+          "explanation_en": "Pull 74 uses base 1.2%, pull 75 enters 5% soft pity, pull 100 hits 100% hard pity."
+        },
+        {
+          "input": "apply_duplicate_copy('N', 1, 0), apply_duplicate_copy('N', 1, 1)",
+          "output": "((1, 0), (1, 5))",
+          "explanation": "N 卡上限 2★，1★ 升 2★ 需 1 个星印；已有 1 个星印后再抽到直接溢转为 5 星尘。",
+          "explanation_en": "N cards cap at 2★ needing 1 copy from 1★; once 1 copy is held, the next duplicate converts to 5 Stardust."
+        }
+      ],
+      "images": [],
+      "initial_code": "# ✏️ YOUR IMPLEMENTATION HERE\n\ndef limited_ur_chance(next_pull: int) -> float:\n    pass\n\ndef apply_duplicate_copy(rarity: str, stars: int, copies: int) -> tuple[int, int]:\n    pass\n",
+      "solution": "```python\nSTAR_CAPS = {'N': 2, 'R': 3, 'SR': 4, 'SSR': 5, 'UR': 6}\nSTAR_COSTS = [1, 1, 2, 2, 3, 4]\nOVERFLOW_DUST = {'N': 5, 'R': 15, 'SR': 40, 'SSR': 100, 'UR': 250}\n\ndef limited_ur_chance(next_pull: int) -> float:\n    if next_pull >= 100:\n        return 1.0\n    if next_pull >= 75:\n        return min(0.96, 0.05 + (next_pull - 75) * 0.038)\n    return 0.012\n\ndef apply_duplicate_copy(rarity: str, stars: int, copies: int) -> tuple[int, int]:\n    cap = STAR_CAPS[rarity]\n    needed = sum(STAR_COSTS[stars:cap])\n    if copies < needed:\n        return copies + 1, 0\n    return copies, OVERFLOW_DUST[rarity]\n```",
+      "solution_en": "```python\nSTAR_CAPS = {'N': 2, 'R': 3, 'SR': 4, 'SSR': 5, 'UR': 6}\nSTAR_COSTS = [1, 1, 2, 2, 3, 4]\nOVERFLOW_DUST = {'N': 5, 'R': 15, 'SR': 40, 'SSR': 100, 'UR': 250}\n\ndef limited_ur_chance(next_pull: int) -> float:\n    if next_pull >= 100:\n        return 1.0\n    if next_pull >= 75:\n        return min(0.96, 0.05 + (next_pull - 75) * 0.038)\n    return 0.012\n\ndef apply_duplicate_copy(rarity: str, stars: int, copies: int) -> tuple[int, int]:\n    cap = STAR_CAPS[rarity]\n    needed = sum(STAR_COSTS[stars:cap])\n    if copies < needed:\n        return copies + 1, 0\n    return copies, OVERFLOW_DUST[rarity]\n```",
+      "test_cases": [
+        {
+          "id": "pity-curve-boundaries",
+          "name": "验证 75 软保底与 100 硬保底边界概率",
+          "code": "assert limited_ur_chance(1) == 0.012\nassert limited_ur_chance(74) == 0.012\nassert abs(limited_ur_chance(75) - 0.05) < 1e-9\nassert abs(limited_ur_chance(85) - 0.43) < 1e-9\nassert limited_ur_chance(99) == 0.96\nassert limited_ur_chance(100) == 1.0",
+          "enabled": true
+        },
+        {
+          "id": "tiered-star-caps-and-stardust-overflow",
+          "name": "验证不同稀有度星级上限与满星星尘溢出",
+          "code": "assert apply_duplicate_copy('N', 0, 0) == (1, 0)\nassert apply_duplicate_copy('N', 1, 1) == (1, 5)\nassert apply_duplicate_copy('UR', 6, 0) == (0, 250)\nassert apply_duplicate_copy('SSR', 4, 2) == (3, 0)\nassert apply_duplicate_copy('SSR', 4, 3) == (3, 100)",
           "enabled": true
         }
       ]

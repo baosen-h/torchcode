@@ -5,7 +5,7 @@ import { useLanguage } from "@/lib/i18n";
 import { useEffect, useId, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { AlertCircle, BookOpen, ChevronDown, Files, FolderKanban, FolderTree, Layers, LogOut, Newspaper, Orbit, Settings2, UserRound, X } from "lucide-react";
+import { AlertCircle, BookOpen, ChevronDown, Files, FolderKanban, FolderTree, Layers, LogOut, Newspaper, Orbit, Settings2, Sparkles, UserRound, X } from "lucide-react";
 import { api, errorMessage, Difficulty } from "@/lib/api";
 import { categoryKind, categoryTagClass, findCategories, groupCategoriesByLayer, sortCategoriesByLayer } from "@/lib/categories";
 import { CategorySearch } from "./category-search";
@@ -19,7 +19,27 @@ export function SiteHeader() {
   const { account, warning } = useLibraryIdentity();
   const [isSigningOut, setIsSigningOut] = useState(false);
   const [signOutError, setSignOutError] = useState("");
+  const [cardsBadge, setCardsBadge] = useState(0);
   const accountMenu = useRef<HTMLDetailsElement>(null);
+
+  useEffect(() => {
+    let active = true;
+    async function refreshBadge() {
+      try {
+        const res = await api<{ unclaimed_count: number }>("/cards/badge");
+        if (active) setCardsBadge(res.unclaimed_count || 0);
+      } catch {
+        // Ignore silent badge lookup errors
+      }
+    }
+    const kickoff = window.setTimeout(() => void refreshBadge(), 1200);
+    const interval = window.setInterval(() => void refreshBadge(), 5 * 60 * 1000);
+    return () => {
+      active = false;
+      window.clearTimeout(kickoff);
+      window.clearInterval(interval);
+    };
+  }, [pathname]);
 
   useEffect(() => {
     function closeOutside(event: PointerEvent) {
@@ -55,6 +75,9 @@ export function SiteHeader() {
         <Link href="/study-plans" className={pathname.startsWith("/study-plans") ? "active" : ""}><Layers size={16} />{t("题集")}</Link>
         <Link href="/projects" prefetch className={pathname.startsWith("/projects") ? "active" : ""}><FolderKanban size={16} />{t("项目库")}</Link>
         <Link href="/daily" className={pathname.startsWith("/daily") ? "active" : ""}><Newspaper size={16} />{t("每日见闻")}</Link>
+        <Link href="/cards" className={`nav-cards-link ${pathname.startsWith("/cards") ? "active" : ""}`}>
+          <Sparkles size={16} />{t("图鉴")}{cardsBadge > 0 && !pathname.startsWith("/cards") && <span className="nav-cards-dot" aria-hidden="true" />}
+        </Link>
         <Link href="/documents" prefetch className={pathname === "/documents" ? "active" : ""}><Files size={16} />{t("文档")}</Link>
       </nav>
       <div className="site-account-controls">

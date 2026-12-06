@@ -29,6 +29,7 @@ from api.environments import EnvironmentManager, EnvironmentBusyError
 from api.environment_routes import create_environment_router
 from api.documents import create_document_router
 from api.daily import create_daily_router
+from api.cards_routes import create_cards_router
 from api.library import LibraryStore, TestCasesConflictError, empty_progress, timestamp
 from api.library_view import library_summaries
 from api.learning_review import LearningReview, ReviewInput, ReviewConflictError, record_review
@@ -484,6 +485,7 @@ def create_app(database_path=None, environment_manager=None):
     application.include_router(create_environment_router(environments))
     application.include_router(create_document_router(workspace))
     application.include_router(create_daily_router(store, workspace))
+    application.include_router(create_cards_router(workspace))
     application.include_router(agent_router)
     application.mount("/api/mcp", mcp_app)
 
