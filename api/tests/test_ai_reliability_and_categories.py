@@ -30,11 +30,11 @@ class AiReliabilityAndCategoriesTests(unittest.TestCase):
                          "solution": "s", "solution_en": "s", "test_cases": [{"id": "c1", "name": "n", "code": "assert True"}]},
         }
         classic_article = {**news_article, "section": "classic", "source_id": "s2"}
-        self.assertEqual(article_categories(news_article), ["每日见闻"])
-        self.assertEqual(article_categories(classic_article), ["每日见闻", "技术回顾"])
+        self.assertEqual(article_categories(news_article), ["每日见闻", "算法"])
+        self.assertEqual(article_categories(classic_article), ["每日见闻", "技术回顾", "算法"])
         pack = issue_pack("2026-12-03", [news_article, classic_article])
-        self.assertEqual(pack["problems"][0]["categories"], ["每日见闻"])
-        self.assertEqual(pack["problems"][1]["categories"], ["每日见闻", "技术回顾"])
+        self.assertEqual(pack["problems"][0]["categories"], ["每日见闻", "算法"])
+        self.assertEqual(pack["problems"][1]["categories"], ["每日见闻", "技术回顾", "算法"])
 
         with TemporaryDirectory() as directory:
             store = LibraryStore(Path(directory) / "daily.db")
@@ -50,7 +50,7 @@ class AiReliabilityAndCategoriesTests(unittest.TestCase):
                     ("2026-12-01", json.dumps([{"section": "classic", "source_id": "old1", "task_id": "daily_old_1"}]), "{}"),
                 )
             added = backfill_daily_categories(store)
-            self.assertEqual(added, 2)
+            self.assertEqual(added, 3)
             # Idempotent on second run.
             self.assertEqual(backfill_daily_categories(store), 0)
 
