@@ -1,55 +1,50 @@
 {
   "protocol": 1,
   "date": "2026-12-06",
-  "previous_release": "short-clear-ui-and-project-data-clip",
-  "current_release": "unified-page-frame-and-multi-file-data-clip",
+  "previous_release": "unified-page-frame-and-multi-file-data-clip",
+  "current_release": "style-north-star-and-full-site-unification",
   "comparison_id": "universe-vibe-redesign-20261203",
   "profile": "windows-local-v2",
   "runs": 9,
   "dataset_sha256": "9940cfac68f8d6a88e25541e015c3f5cf57e9b065a60d71c32993d025c10918e",
-  "course_sha256": "4a4c1c75fffa1872ba7ae485caa9bf7a8aa4f02dd9573d4d1b1e3abd88fc9169",
+  "course_sha256": "e04c4ef8c779d3b7ec5fbe2ab21a228857be6e4946ea3a9457b31c3c37471d9a",
   "metrics": {
     "library-desktop": {
-      "before_ms": 175,
-      "after_ms": 136,
-      "delta_pct": -22.3
+      "before_ms": 136,
+      "after_ms": 145,
+      "delta_pct": 6.6
     },
     "problem-desktop": {
-      "before_ms": 150,
-      "after_ms": 128,
-      "delta_pct": -14.7
+      "before_ms": 128,
+      "after_ms": 131,
+      "delta_pct": 2.3
     },
     "library-mobile": {
-      "before_ms": 1184,
-      "after_ms": 1166,
-      "delta_pct": -1.5
+      "before_ms": 1166,
+      "after_ms": 1187,
+      "delta_pct": 1.8
     },
     "problem-mobile": {
-      "before_ms": 1191,
-      "after_ms": 1142,
-      "delta_pct": -4.1
+      "before_ms": 1142,
+      "after_ms": 1162,
+      "delta_pct": 1.8
     }
   },
   "changed_files": [
-    "api/project_export.py",
-    "api/tests/test_project_export.py",
+    "AGENTS.md",
+    "README.md",
+    "README.zh-CN.md",
+    "docs/changes/style-north-star-and-full-site-unification.json",
     "docs/changes/unified-page-frame-and-multi-file-data-clip.json",
-    "docs/reports/unified-page-frame-and-multi-file-data-clip-20261206.json",
-    "docs/ui-and-speed-standard.md",
+    "docs/reports/style-north-star-and-full-site-unification-20261206.json",
     "problem-packs/torchcode-from-zero.json",
-    "web/src/app/daily.css",
-    "web/src/app/globals.css",
-    "web/src/app/library.css",
-    "web/src/app/projects.css",
-    "web/src/app/study-plans.css",
-    "web/src/app/universe.css",
-    "web/src/components/daily-brief.tsx",
-    "web/src/components/problem-library.tsx",
-    "web/src/components/problem-universe.tsx",
-    "web/src/components/projects-library.tsx",
+    "web/src/app/architecture.css",
+    "web/src/app/documents.css",
+    "web/src/components/category-manager.tsx",
+    "web/src/components/standards-overview.tsx",
     "web/src/lib/architecture-map.json",
     "web/src/lib/quality-reports.json",
     "web/src/lib/translations.ts"
   ],
-  "notes": "Shipped multi-file 4 KB local data clips (up to 8 files + shared data_dir), restored compact right-aligned completion/activity Time column on /problems, introduced unified PageShell full-width right-edge scroll containers with whisper-quiet 6px transparent-track scrollbars across all pages, overhauled /universe into a calm full-width map with on-demand inspector and header AI Path modal, and moved /daily operational status/budget diagnostics to the bottom footer. All 4 Chrome benchmark metrics improved (library-desktop -22.3% to 136ms, problem-desktop -14.7% to 128ms, library-mobile -1.5% to 1166ms, problem-mobile -4.1% to 1142ms) with 0 workflow failures."
+  "notes": "Placed TorchCode's Short & Clear Style North Star prominently at the top of AGENTS.md, README.md, README.zh-CN.md, torchcode-ops skill, and the live /architecture/standards page; collapsed /categories' 4 side-by-side AI buttons into a single 'AI organize' dropdown menu; harmonized /documents and /architecture onto the unified flat dark surface system. All 49 course exercises and Chrome frozen workflows passed with 0 failures (desktop 145ms / 131ms)."
 }

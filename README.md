@@ -4,6 +4,9 @@
 
 TorchCode is a local workspace for practicing machine learning code and keeping a personal problem library. It includes 41 PyTorch exercises and supports custom Python problems.
 
+> **Design North Star — Short & Clear (简短清晰)**
+> One focus per screen · 1 warm-amber primary CTA · Clean wide lists (`<= 6` cols) over cluttered cards · Unified flat dark `PageShell` with quiet right-edge scrollbars · On-demand AI drawers · Fast SSR-first loads. See [AGENTS.md](AGENTS.md) & [docs/ui-and-speed-standard.md](docs/ui-and-speed-standard.md).
+
 Test the read-only demo at [demo-torchcode.duckdns.org](https://demo-torchcode.duckdns.org/problems).
 
 ![TorchCode problem library in English](assets/screenshots/en/library.png)

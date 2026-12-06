@@ -80,7 +80,8 @@
           "torchcode-build.lazy-i18n-and-view-upgrade",
           "torchcode-build.project-bundle-code-selector",
           "torchcode-build.data-clip-and-clean-requirements",
-          "torchcode-build.multi-file-data-clip-manifest"
+          "torchcode-build.multi-file-data-clip-manifest",
+          "torchcode-build.short-clear-ui-budget-checker"
         ]
       },
       {
@@ -2212,6 +2213,12 @@
           "output": "[{'filename': 'train.txt', 'size_label': '2.0 MB', 'resolved_path': 'F:\\\\data/train.txt', 'preview_text': 'hi'}]",
           "explanation": "自动去除 data_dir 尾部斜杠并拼接文件名，同时格式化文件大小。",
           "explanation_en": "Strips trailing slashes from data_dir, joins filename, and formats size_label."
+        },
+        {
+          "input": "resolve_data_clips([{'filename': 'a.txt', 'total_bytes': 5120, 'preview_text': 'old'}, {'filename': 'a.txt', 'total_bytes': 10240, 'preview_text': 'new'}])",
+          "output": "[{'filename': 'a.txt', 'size_label': '10.0 KB', 'resolved_path': '—', 'preview_text': 'new'}]",
+          "explanation": "同名文件去重保留最新条目，无路径提示时返回 '—'。",
+          "explanation_en": "Deduplicates matching filenames keeping the latest entry, returning '—' when no path is given."
         }
       ],
       "images": [],
@@ -2229,6 +2236,49 @@
           "id": "cap-and-truncate",
           "name": "数量上限与 4096 字符截断",
           "code": "items = [{'filename': f'f{i}.txt', 'total_bytes': 0, 'preview_text': 'x' * 5000} for i in range(10)]\nout = resolve_data_clips(items, max_files=3)\nassert len(out) == 3 and out[0]['size_label'] == '—' and len(out[0]['preview_text']) == 4096",
+          "enabled": true
+        }
+      ]
+    },
+    {
+      "key": "torchcode-build.short-clear-ui-budget-checker",
+      "title": "实现简短清晰 UI 规范预算校验器（导航、列数、主按钮与下拉限额）",
+      "title_en": "Implement Short & Clear UI Gate Budget Checker",
+      "difficulty": "Easy",
+      "categories": [
+        "Web 开发与数据工程/前端、可视化与 HTTP"
+      ],
+      "description": "实现 TorchCode「简短清晰 UI 硬规范」（`docs/ui-and-speed-standard.md` §3）的静态结构审计函数 `audit_ui_budget`，检查单页界面快照是否越过顶栏链接数、表格列数、暖橙主按钮数、原生下拉选项数及空白列比例上限。\n\n### Signature\n```python\ndef audit_ui_budget(spec: dict) -> list[str]:\n    # spec keys (all optional): nav_items(int), table_cols(int), primary_ctas(int),\n    #   max_select_options(int), blank_col_ratios(list[float])\n    # Returns: ordered list of violation codes\n```\n\n### Requirements\n按以下固定顺序检查并收集违规码：\n- `nav_items > 6` → 加入 `'nav_overflow'`\n- `table_cols > 6` → 加入 `'table_too_wide'`\n- `primary_ctas > 1` → 加入 `'too_many_primary_ctas'`\n- `max_select_options > 15` → 加入 `'select_too_tall'`\n- `blank_col_ratios` 中存在任意比例 `> 0.70` → 加入 `'blank_column_noise'`（最多加入 1 次）\n\n### Steps\n- 用 `spec.get(...)` 读取各项指标默认值 0 / `[]` → 按顺序逐项比较阈值 → 返回违规码列表\n\n> **提示**\n> 把主观的「界面太乱」拆成可量化的硬阈值（顶栏 `<= 6`、表格 `<= 6` 列、主按钮 `<= 1`、下拉 `<= 15` 项），才能在每次改版时稳定守住简洁体验。",
+      "description_en": "Implement `audit_ui_budget`, a compact checker for TorchCode's Short & Clear UI Gate (`docs/ui-and-speed-standard.md` §3) that flags nav bloat, wide tables, competing primary CTAs, tall native selects, and mostly-empty columns.\n\n### Signature\n```python\ndef audit_ui_budget(spec: dict) -> list[str]:\n    # spec keys (all optional): nav_items(int), table_cols(int), primary_ctas(int),\n    #   max_select_options(int), blank_col_ratios(list[float])\n    # Returns: ordered list of violation codes\n```\n\n### Requirements\nCheck in this exact order and append violation codes:\n- `nav_items > 6` -> `'nav_overflow'`\n- `table_cols > 6` -> `'table_too_wide'`\n- `primary_ctas > 1` -> `'too_many_primary_ctas'`\n- `max_select_options > 15` -> `'select_too_tall'`\n- Any ratio in `blank_col_ratios` `> 0.70` -> `'blank_column_noise'` (append at most once)\n\n### Steps\n- Read optional fields with defaults (`0` / `[]`) -> check thresholds in order -> return violations\n\n> **Hint**\n> Turning subjective 'UI clutter' into measurable budgets (nav `<= 6`, cols `<= 6`, primary CTAs `<= 1`, select options `<= 15`) prevents regressions over time.",
+      "examples": [
+        {
+          "input": "audit_ui_budget({'nav_items': 6, 'table_cols': 6, 'primary_ctas': 1, 'max_select_options': 10, 'blank_col_ratios': [0.1, 0.7]})",
+          "output": "[]",
+          "explanation": "所有指标均在阈值边界以内，返回空列表。",
+          "explanation_en": "All metrics are within budget limits, returning an empty list."
+        },
+        {
+          "input": "audit_ui_budget({'nav_items': 7, 'table_cols': 8, 'primary_ctas': 2, 'max_select_options': 60, 'blank_col_ratios': [0.85, 0.9]})",
+          "output": "['nav_overflow', 'table_too_wide', 'too_many_primary_ctas', 'select_too_tall', 'blank_column_noise']",
+          "explanation": "五项规则全部超标，按固定顺序返回，空白列违规去重只报一次。",
+          "explanation_en": "All five rules fail and are reported in fixed order with blank_column_noise emitted once."
+        }
+      ],
+      "images": [],
+      "initial_code": "# ✏️ YOUR IMPLEMENTATION HERE\n\ndef audit_ui_budget(spec: dict) -> list[str]:\n    pass  # Check nav_items>6, table_cols>6, primary_ctas>1, max_select_options>15, any blank_col_ratios>0.70\n",
+      "solution": "```python\ndef audit_ui_budget(spec: dict) -> list[str]:\n    violations = []\n    if int(spec.get('nav_items', 0)) > 6:\n        violations.append('nav_overflow')\n    if int(spec.get('table_cols', 0)) > 6:\n        violations.append('table_too_wide')\n    if int(spec.get('primary_ctas', 0)) > 1:\n        violations.append('too_many_primary_ctas')\n    if int(spec.get('max_select_options', 0)) > 15:\n        violations.append('select_too_tall')\n    if any(float(r) > 0.70 for r in (spec.get('blank_col_ratios') or [])):\n        violations.append('blank_column_noise')\n    return violations\n```",
+      "solution_en": "```python\ndef audit_ui_budget(spec: dict) -> list[str]:\n    violations = []\n    if int(spec.get('nav_items', 0)) > 6:\n        violations.append('nav_overflow')\n    if int(spec.get('table_cols', 0)) > 6:\n        violations.append('table_too_wide')\n    if int(spec.get('primary_ctas', 0)) > 1:\n        violations.append('too_many_primary_ctas')\n    if int(spec.get('max_select_options', 0)) > 15:\n        violations.append('select_too_tall')\n    if any(float(r) > 0.70 for r in (spec.get('blank_col_ratios') or [])):\n        violations.append('blank_column_noise')\n    return violations\n```",
+      "test_cases": [
+        {
+          "id": "clean-page-passes",
+          "name": "符合简短清晰 UI 预算的页面返回空违规列表",
+          "code": "assert audit_ui_budget({}) == []\nassert audit_ui_budget({'nav_items': 6, 'table_cols': 6, 'primary_ctas': 1, 'max_select_options': 15, 'blank_col_ratios': [0.0, 0.70]}) == []",
+          "enabled": true
+        },
+        {
+          "id": "cluttered-page-flags-all",
+          "name": "超标页面按顺序报告全部违规项且空白列只报一次",
+          "code": "assert audit_ui_budget({'nav_items': 7, 'table_cols': 8, 'primary_ctas': 2, 'max_select_options': 60, 'blank_col_ratios': [0.85, 0.92]}) == ['nav_overflow', 'table_too_wide', 'too_many_primary_ctas', 'select_too_tall', 'blank_column_noise']",
           "enabled": true
         }
       ]

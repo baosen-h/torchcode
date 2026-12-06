@@ -2,10 +2,10 @@
 
 import { useLanguage } from "@/lib/i18n";
 
-import { FormEvent, useRef, useState } from "react";
+import { FormEvent, useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
-import { ArrowLeft, Check, FolderTree, GripVertical, Merge, Pencil, Plus, Sparkles, Trash2 } from "lucide-react";
+import { Check, ChevronDown, FolderTree, GripVertical, Merge, Pencil, Plus, Sparkles, Trash2 } from "lucide-react";
 import { api, Category, type CategoryKind, errorMessage } from "@/lib/api";
 import { categoryKind, countCategoryProblems, findCategories, groupCategoriesByLayer, hasSameCategoryOrder } from "@/lib/categories";
 import { CategoryOrderEditor } from "./category-order-editor";
@@ -53,10 +53,27 @@ export function CategoryManager() {
   const [isAiSorting, setIsAiSorting] = useState(false);
   const [isAssigningProblems, setIsAssigningProblems] = useState(false);
   const [isWebAiOpen, setIsWebAiOpen] = useState(false);
+  const [isAiMenuOpen, setIsAiMenuOpen] = useState(false);
+  const aiMenuRef = useRef<HTMLDivElement>(null);
   const scrollContainer = useRef<HTMLElement>(null);
   const listHeading = useRef<HTMLDivElement>(null);
   const collator = new Intl.Collator(locale === "zh-CN" ? "zh-CN-u-co-pinyin" : locale, { numeric: true, sensitivity: "base" });
-  const dateFormat = new Intl.DateTimeFormat(locale, { dateStyle: "medium" });
+
+  useEffect(() => {
+    if (!isAiMenuOpen) return;
+    const onPointerDown = (event: MouseEvent) => {
+      if (aiMenuRef.current && !aiMenuRef.current.contains(event.target as Node)) setIsAiMenuOpen(false);
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setIsAiMenuOpen(false);
+    };
+    document.addEventListener("mousedown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [isAiMenuOpen]);
   const categoryById = new Map(categories.map((category) => [category.id, category]));
   const topDomainOptions = categories.filter((category) => !category.parent_id && categoryKind(category) === "domain");
   const categoryCounts = countCategoryProblems(tasks, categories);
@@ -173,13 +190,34 @@ export function CategoryManager() {
   const hasChildren = action ? categories.some((item) => item.parent_id === action.category.id) : false;
 
   return <main className="library-scroll" ref={scrollContainer}><div className="category-content">
-    <Link className="text-button back-link" href="/problems"><ArrowLeft size={16} />{t("返回题库")}</Link>
     <div className="page-heading"><h1>{t("分类管理")}</h1>
       {canManage && account?.role !== "member" && <div className="library-heading-actions">
-        <button className="button button-small button-primary" type="button" disabled={isLoading || isBusy} onClick={() => setIsWebAiOpen(true)}><Sparkles size={15} />{t("Web AI 整理")}</button>
-        <button className="button button-small" type="button" disabled={isLoading || isBusy} onClick={() => setIsAssigningProblems(true)}><Sparkles size={15} />{locale === "zh-CN" ? "AI 归类未分类题目" : "AI assign categories"}</button>
-        <button className="button button-small" type="button" disabled={isLoading || isBusy || categories.length < 2} onClick={() => setIsAiSorting(true)}><Sparkles size={15} />{t("AI 排序分类")}</button>
-        <button className="button button-small" type="button" disabled={isLoading || isBusy || !categories.length} onClick={() => setIsCleaning(true)}><FolderTree size={15} />{t("AI 整理分类")}</button>
+        <div className="library-tools-menu" ref={aiMenuRef}>
+          <button
+            className="button"
+            type="button"
+            aria-haspopup="menu"
+            aria-expanded={isAiMenuOpen}
+            disabled={isLoading || isBusy}
+            onClick={() => setIsAiMenuOpen((open) => !open)}
+          >
+            <Sparkles size={15} />{t("AI 整理")}<ChevronDown size={14} />
+          </button>
+          {isAiMenuOpen && <div className="library-tools-dropdown" role="menu">
+            <button type="button" role="menuitem" onClick={() => { setIsAiMenuOpen(false); setIsWebAiOpen(true); }}>
+              <Sparkles size={14} /><span>{t("Web AI 整理")}</span>
+            </button>
+            <button type="button" role="menuitem" onClick={() => { setIsAiMenuOpen(false); setIsAssigningProblems(true); }}>
+              <Sparkles size={14} /><span>{locale === "zh-CN" ? "AI 归类未分类题目" : "AI assign categories"}</span>
+            </button>
+            <button type="button" role="menuitem" disabled={categories.length < 2} onClick={() => { setIsAiMenuOpen(false); setIsAiSorting(true); }}>
+              <Sparkles size={14} /><span>{t("AI 排序分类")}</span>
+            </button>
+            <button type="button" role="menuitem" disabled={!categories.length} onClick={() => { setIsAiMenuOpen(false); setIsCleaning(true); }}>
+              <FolderTree size={14} /><span>{t("AI 整理分类")}</span>
+            </button>
+          </div>}
+        </div>
       </div>}
     </div>
     <ErrorNotice message={error || libraryError} onRetry={() => void refresh().catch(() => undefined)} />
@@ -208,7 +246,6 @@ export function CategoryManager() {
       {isLoading && <div className="empty-state">{t("正在加载分类…")}</div>}
       {visibleCategories.map((category) => {
         const count = categoryCounts.get(category.id)?.total ?? 0;
-        const time = creationTime(category);
         const kind = categoryKind(category);
         const parent = category.parent_id ? categoryById.get(category.parent_id) : undefined;
         const kindText = kind === "topic" ? t("二级子类") : kind === "track" ? t("来源专栏") : t("一级领域");
@@ -220,7 +257,6 @@ export function CategoryManager() {
               <span className="backup-pill">{t("{0} 题", count)}</span>
               {parent && <span className="muted category-parent-crumb">↳ {categoryLabel(parent)}</span>}
             </div>
-            {time !== null && <span className="muted category-date">{t("创建于 {0}", dateFormat.format(time))}</span>}
           </div>
           {canManage && <div className="category-row-actions"><button className="text-button" disabled={isBusy} onClick={() => openAction("rename", category)}><Pencil size={14} />{t("编辑")}</button><button className="text-button" disabled={isBusy || categories.length < 2} onClick={() => openAction("merge", category)}><Merge size={14} />{t("合并")}</button><button className="text-button danger" disabled={isBusy} onClick={() => openAction("delete", category)}><Trash2 size={14} />{t("删除")}</button></div>}
         </div>;

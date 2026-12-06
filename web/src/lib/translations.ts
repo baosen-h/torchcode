@@ -872,5 +872,6 @@ export const ENGLISH: Record<string, string> = {
   "选择本地数据文件（可多选）": "Select local data files (multi-select)",
   "本地数据目录（可选，如 F:\\...\\assignment1-basics\\data）": "Local data folder (optional, e.g. F:\\...\\assignment1-basics\\data)",
   "本地仅读前 {0} B": "Read first {0} B locally only",
-  "支持同时多选 train / valid / vocab 等最多 8 个文件，每个文件在浏览器本地只截取前 4 KB（0 上传）。": "Multi-select up to 8 files (train/valid/vocab); browser reads only the first 4 KB per file locally (0 upload)."
+  "支持同时多选 train / valid / vocab 等最多 8 个文件，每个文件在浏览器本地只截取前 4 KB（0 上传）。": "Multi-select up to 8 files (train/valid/vocab); browser reads only the first 4 KB per file locally (0 upload).",
+  "AI 整理": "AI organize"
 };

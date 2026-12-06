@@ -5,14 +5,33 @@
 .architecture-heading p { margin-top: 10px; color: var(--muted); line-height: 1.65; }
 .architecture-board {
   display: grid; grid-template-columns: minmax(0, 2.1fr) minmax(240px, 1fr); overflow: hidden;
-  border: 1px solid #3d3431; border-radius: 16px; background-color: #171719;
+  border: 1px solid var(--border-subtle, #2e2e35); border-radius: 12px; background-color: var(--surface-1, #1b1b1f);
 }
 .architecture-flow {
-  min-width: 0; padding: clamp(17px, 3.3vw, 32px);
-  background-image: radial-gradient(ellipse at 72% 36%, #4d2c23aa, transparent 62%),
-    linear-gradient(#ffffff0a 1px, transparent 1px), linear-gradient(90deg, #ffffff0a 1px, transparent 1px);
-  background-size: auto, 24px 24px, 24px 24px;
+  min-width: 0; padding: clamp(17px, 3vw, 28px);
+  background-image: linear-gradient(#ffffff06 1px, transparent 1px), linear-gradient(90deg, #ffffff06 1px, transparent 1px);
+  background-size: 24px 24px, 24px 24px;
 }
+.style-north-star {
+  margin-bottom: 20px; padding: 14px 16px; border: 1px solid rgba(237, 137, 57, 0.35);
+  border-radius: 12px; background: var(--surface-1, #1b1b1f); display: grid; gap: 10px;
+}
+.style-north-star-head {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; font-size: 13.5px;
+}
+.style-north-star-head strong { color: #f6bf8c; font-weight: 630; }
+.style-north-star-head a { font-size: 12px; color: #b7b5c4; }
+.style-north-star-head a:hover { color: #ffd4ae; }
+.style-north-star-grid {
+  list-style: none; margin: 0; padding: 0; display: grid; gap: 10px;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+}
+.style-north-star-grid li {
+  display: grid; gap: 3px; padding: 9px 11px; border-radius: 8px;
+  border: 1px solid var(--border-subtle, #2e2e35); background: #16161a;
+}
+.style-north-star-grid li strong { font-size: 12.5px; color: #f2f1f6; font-weight: 600; }
+.style-north-star-grid li span { font-size: 11.5px; color: #9c9aa8; line-height: 1.5; }
 .architecture-flow-label { display: flex; align-items: center; gap: 8px; color: #dba082; font-size: 13px; font-weight: 600; }
 .architecture-services-label { margin-top: 26px; }
 .architecture-route, .architecture-services { display: grid; padding: 0; margin: 12px 0 0; list-style: none; }

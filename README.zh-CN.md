@@ -4,6 +4,9 @@
 
 TorchCode 用于练习机器学习代码和管理题库，内置 PyTorch 练习，支持自定义题目、代码测试、进度记录、题包导入导出，以及用 AI 出题、整理题库和配置运行环境。文档库可保存 PDF、Word、Markdown 和文本，支持缩放、目录和阅读进度。
 
+> **设计总则 · 简短清晰（Short & Clear）**
+> 1 屏 1 焦点 · 最多 1 个暖橙主按钮 · 宽幅清爽列表（`<= 6` 列）优于窄卡片堆砌 · 统一深色平面 `PageShell` + 贴右 `6px` 隐形滚动条 · AI 与详情按需展开 · SSR 极速直出。详见 [AGENTS.md](AGENTS.md) 与 [docs/ui-and-speed-standard.md](docs/ui-and-speed-standard.md)。
+
 测试网站：[demo-torchcode.duckdns.org](https://demo-torchcode.duckdns.org/problems)
 
 ![TorchCode 中文题库](assets/screenshots/zh-CN/library.png)

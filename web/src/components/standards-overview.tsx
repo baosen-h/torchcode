@@ -165,6 +165,21 @@ export function StandardsOverview() {
         <span className="standards-version">v{registry.version} · {registry.updated}</span>
       </header>
 
+      <section className="style-north-star" aria-labelledby="style-north-star-heading">
+        <div className="style-north-star-head">
+          <strong id="style-north-star-heading">{zh ? "TorchCode 设计总则 · 简短清晰（Short & Clear）" : "TorchCode Style North Star · Short & Clear"}</strong>
+          <a href="#doc-docs/ui-and-speed-standard.md" onClick={() => openStandardDocument("docs/ui-and-speed-standard.md")}>
+            {zh ? "完整规范 →" : "Full standard →"}
+          </a>
+        </div>
+        <ul className="style-north-star-grid">
+          <li><strong>{zh ? "1 屏 1 焦点" : "One focus"}</strong><span>{zh ? "能 1 行说清不写 3 行；顶栏 <= 6 项，下拉 <= 15 项，零重复入口" : "1 line over 3; top nav <= 6, selects <= 15, zero duplicate CTAs"}</span></li>
+          <li><strong>{zh ? "单一主按钮" : "1 Primary CTA"}</strong><span>{zh ? "每屏最多 1 个暖橙主按钮；AI 路线、侧栏、高级配置按需展开" : "Max 1 warm-amber CTA per screen; AI & inspector drawers on demand"}</span></li>
+          <li><strong>{zh ? "列表优于卡片" : "Lists > Cards"}</strong><span>{zh ? "宽幅表格/列表 <= 6 列，删空列与重复删除列，拒绝窄卡片胶囊堆砌" : "Clean wide lists <= 6 cols, no blank/delete-spam cols or pill soup"}</span></li>
+          <li><strong>{zh ? "统一平面框架" : "Unified PageShell"}</strong><span>{zh ? "平静深色平面（#141417 / #1b1b1f），贴右 6px 隐形滚动条，桌面 < 180 ms" : "Calm flat dark surfaces, flush right-edge 6px scrollbar, < 180 ms desktop"}</span></li>
+        </ul>
+      </section>
+
       {liveAudit && <section className="standards-live-board" aria-labelledby="standards-live-heading">
         <header>
           <h2 id="standards-live-heading"><Activity size={18} />{zh ? "实时标准算分看板" : "Live standards scorecard"}</h2>

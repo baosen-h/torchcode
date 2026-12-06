@@ -38,6 +38,12 @@
         "output": "[{'filename': 'train.txt', 'size_label': '2.0 MB', 'resolved_path': 'F:\\\\data/train.txt', 'preview_text': 'hi'}]",
         "explanation": "自动去除 data_dir 尾部斜杠并拼接文件名，同时格式化文件大小。",
         "explanation_en": "Strips trailing slashes from data_dir, joins filename, and formats size_label."
+      },
+      {
+        "input": "resolve_data_clips([{'filename': 'a.txt', 'total_bytes': 5120, 'preview_text': 'old'}, {'filename': 'a.txt', 'total_bytes': 10240, 'preview_text': 'new'}])",
+        "output": "[{'filename': 'a.txt', 'size_label': '10.0 KB', 'resolved_path': '—', 'preview_text': 'new'}]",
+        "explanation": "同名文件去重保留最新条目，无路径提示时返回 '—'。",
+        "explanation_en": "Deduplicates matching filenames keeping the latest entry, returning '—' when no path is given."
       }
     ],
     "images": [],

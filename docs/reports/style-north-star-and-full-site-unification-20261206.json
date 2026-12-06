@@ -1,0 +1,50 @@
+{
+  "protocol": 1,
+  "date": "2026-12-06",
+  "previous_release": "unified-page-frame-and-multi-file-data-clip",
+  "current_release": "style-north-star-and-full-site-unification",
+  "comparison_id": "universe-vibe-redesign-20261203",
+  "profile": "windows-local-v2",
+  "runs": 9,
+  "dataset_sha256": "9940cfac68f8d6a88e25541e015c3f5cf57e9b065a60d71c32993d025c10918e",
+  "course_sha256": "e04c4ef8c779d3b7ec5fbe2ab21a228857be6e4946ea3a9457b31c3c37471d9a",
+  "metrics": {
+    "library-desktop": {
+      "before_ms": 136,
+      "after_ms": 145,
+      "delta_pct": 6.6
+    },
+    "problem-desktop": {
+      "before_ms": 128,
+      "after_ms": 131,
+      "delta_pct": 2.3
+    },
+    "library-mobile": {
+      "before_ms": 1166,
+      "after_ms": 1187,
+      "delta_pct": 1.8
+    },
+    "problem-mobile": {
+      "before_ms": 1142,
+      "after_ms": 1162,
+      "delta_pct": 1.8
+    }
+  },
+  "changed_files": [
+    "AGENTS.md",
+    "README.md",
+    "README.zh-CN.md",
+    "docs/changes/style-north-star-and-full-site-unification.json",
+    "docs/changes/unified-page-frame-and-multi-file-data-clip.json",
+    "docs/reports/style-north-star-and-full-site-unification-20261206.json",
+    "problem-packs/torchcode-from-zero.json",
+    "web/src/app/architecture.css",
+    "web/src/app/documents.css",
+    "web/src/components/category-manager.tsx",
+    "web/src/components/standards-overview.tsx",
+    "web/src/lib/architecture-map.json",
+    "web/src/lib/quality-reports.json",
+    "web/src/lib/translations.ts"
+  ],
+  "notes": "Placed TorchCode's Short & Clear Style North Star prominently at the top of AGENTS.md, README.md, README.zh-CN.md, torchcode-ops skill, and the live /architecture/standards page; collapsed /categories' 4 side-by-side AI buttons into a single 'AI organize' dropdown menu; harmonized /documents and /architecture onto the unified flat dark surface system. All 49 course exercises and Chrome frozen workflows passed with 0 failures (desktop 145ms / 131ms)."
+}

@@ -53,7 +53,10 @@
         "web/src/components/ui.tsx",
         "web/src/app/globals.css",
         "web/src/components/problem-universe.tsx",
-        "web/src/components/daily-brief.tsx"
+        "web/src/components/daily-brief.tsx",
+        "web/src/components/category-manager.tsx",
+        "web/src/app/documents.css",
+        "web/src/app/architecture.css"
       ]
     },
     {
@@ -163,6 +166,20 @@
     }
   ],
   "changes": [
+    {
+      "id": "style-north-star-and-full-site-unification",
+      "date": "2026-12-06",
+      "title": {
+        "zh-CN": "全站「简短清晰」设计总则置顶醒目化，以及 /categories · /documents · /architecture 统一平面减负",
+        "en": "Prominent Short & Clear Style North Star + Unified Flat Dark Declutter across /categories, /documents & /architecture"
+      },
+      "summary": {
+        "zh-CN": "将 TorchCode「简短清晰（Short & Clear）」设计总则置顶到最醒目的四处入口——AGENTS.md 第 0 节、README.md / README.zh-CN.md 顶部、torchcode-ops 技能首段以及线上 /architecture/standards 首屏卡片，确保人与 AI 随时可见；同步完成剩余页面的统一平面框架减负：/categories 将 4 个并排 AI 按钮合并为单个「AI 整理 ▾」下拉菜单并精简每行信息，/documents 与 /architecture 统一为平静深色平面（--surface-0 / --surface-1 / --border-subtle），告别杂乱褐色渐变与视觉噪点。",
+        "en": "Surface TorchCode's Short & Clear Style North Star in the four most visible places—AGENTS.md §0, README.md / README.zh-CN.md, torchcode-ops skill, and the live /architecture/standards header card—and finish unifying remaining pages onto the calm flat dark PageShell frame: collapse /categories' 4 side-by-side AI buttons into one 'AI organize' dropdown menu and streamline category rows, and align /documents and /architecture to flat --surface-0 / --surface-1 / --border-subtle tokens."
+      },
+      "problemKey": "torchcode-build.short-clear-ui-budget-checker",
+      "problemId": "custom_ba7bfff5524c5a13aee6a6f122aae1da"
+    },
     {
       "id": "unified-page-frame-and-multi-file-data-clip",
       "date": "2026-12-06",
