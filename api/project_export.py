@@ -235,8 +235,40 @@ def _render_requirements_txt(third_party: list[str]) -> str:
     return "\n".join(lines) + "\n"
 
 
+def normalize_local_python(raw: str) -> str:
+    """Extract a clean python executable path from either a direct path or a pasted Activate.ps1/terminal command."""
+    text = (raw or "").strip().replace("\r", " ").replace("\n", " ")
+    if not text:
+        return ""
+    # Windows venv activation script: ...\.venv\Scripts\Activate.ps1 or activate.bat
+    win_act = re.search(
+        r"([A-Za-z]:[\\/][^\"';)>\r\n]+?)[\\/]Scripts[\\/](?:Activate\.ps1|activate(?:\.bat)?)",
+        text,
+        re.IGNORECASE,
+    )
+    if win_act:
+        root = win_act.group(1).strip().strip('"').strip("'").replace("/", "\\").rstrip("\\")
+        return f"{root}\\Scripts\\python.exe"
+    # POSIX venv activation script: .../bin/activate
+    posix_act = re.search(r"(/[^\s\"';)>\r\n]+?)/bin/activate\b", text)
+    if posix_act:
+        return f"{posix_act.group(1).rstrip('/')}/bin/python"
+    # Direct Windows python.exe path inside a longer pasted command
+    win_py = re.search(r"([A-Za-z]:[\\/][^\"';)>\r\n]+?python(?:\d+(?:\.\d+)?)?\.exe)", text, re.IGNORECASE)
+    if win_py:
+        return win_py.group(1).strip().strip('"').strip("'").replace("/", "\\")
+    # Direct POSIX python path
+    posix_py = re.search(r"(/[^\s\"';)>\r\n]+?/python(?:\d+(?:\.\d+)?)?)\b", text)
+    if posix_py:
+        return posix_py.group(1).strip()
+    # If the user pasted a shell command without a concrete path (e.g. conda activate foo), don't put garbage in run.cmd
+    if any(ch in text for ch in (";", ">", "(", ")", "&")):
+        return ""
+    return text.strip('"').strip("'")
+
+
 def _render_run_cmd(local_python: str = "") -> str:
-    cleaned = (local_python or "").strip().strip('"').replace("\r", "").replace("\n", "")
+    cleaned = normalize_local_python(local_python)
     py_expr = f'"{cleaned}"' if cleaned else "python"
     return (
         "@echo off\r\n"
@@ -662,6 +694,11 @@ def build_web_ai_prompt_bundle(
         if request.env_mode == "reuse"
         else "Assume an isolated .venv with minimal packages."
     )
+    parsed_py = normalize_local_python(request.local_python)
+    if parsed_py:
+        env_note += f" Detected local Python interpreter: `{parsed_py}` (exported `run.cmd` invokes it directly without Activate.ps1)."
+    elif request.local_python.strip():
+        env_note += f" User's local activation command hint: `{request.local_python.strip()}`."
     example_modules = [{"task_id": m["task_id"], "module": m["module"], "role": m["title"][:60]} for m in module_entries]
     schema_example = json.dumps(
         {

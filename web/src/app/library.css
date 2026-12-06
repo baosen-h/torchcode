@@ -458,15 +458,15 @@ fieldset.form-stack { border: 0; min-width: 0; margin: 0; padding: 0; }
 .workspace-panes { flex: 1; min-height: 0; }
 .workspace-split-fallback { display: grid; grid-template-columns: 1fr 1fr; height: 100%; min-height: 0; }
 @media (max-width: 760px) { .workspace-split-fallback { grid-template-columns: 1fr; } .workspace-split-fallback .workspace-right { display: none; } }
-.workspace-left, .workspace-right { height: 100%; min-height: 0; min-width: 0; display: flex; flex-direction: column; }
-.workspace-left { border-right: 1px solid var(--border); }
-.workspace-tabs, .editor-heading { display: flex; min-height: 44px; background: #252526; border-bottom: 1px solid var(--border); }
+.workspace-left, .workspace-right { height: 100%; min-height: 0; min-width: 0; display: flex; flex-direction: column; background: #1e1e1e; }
+.workspace-left { border-right: 1px solid #2b2b30; }
+.workspace-tabs, .editor-heading { display: flex; min-height: 44px; background: #252526; border-bottom: 1px solid #2b2b30; }
 .workspace-tabs > button { padding: 0 20px; font-size: 12px; color: #9999a6; background: transparent; border-bottom: 2px solid transparent; }
 .workspace-tabs { overflow-x: auto; flex-shrink: 0; }
 .workspace-tabs > button { flex-shrink: 0; white-space: nowrap; }
-.workspace-tabs > button.active { color: #f1f1f7; border-color: #ee964e; background: #212123; }
+.workspace-tabs > button.active { color: #f1f1f7; border-color: #ee964e; background: #1e1e1e; }
 .workspace-tabs button > span { margin-left: 8px; font-size: 12px; }
-.workspace-description { flex: 1; overflow: auto; padding: 28px; min-height: 0; }
+.workspace-description { flex: 1; overflow: auto; padding: 28px; min-height: 0; background: #1e1e1e; }
 .task-title-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
 .task-title-row h1 { margin: 0 0 17px; color: #f1f1f7; font-size: 24px; font-weight: 600; line-height: 1.4; overflow-wrap: anywhere; }
 .task-title-row > div { display: flex; flex-shrink: 0; }
@@ -495,17 +495,31 @@ fieldset.form-stack { border: 0; min-width: 0; margin: 0; padding: 0; }
 .notes-editor { width: 100%; min-height: 300px; flex: 1; resize: none; border: 1px solid #3f3f46; border-radius: 6px; padding: 16px; background: #212123; color: #d6d6e0; font-family: Consolas, monospace; font-size: 13px; line-height: 1.9; }
 .notes-pane .markdown-body h1:first-child, .markdown-body.preserve-heading h1:first-child { display: block; }
 .workspace-loading { padding: 50px; max-width: 750px; }
-.test-results { display: flex; flex-direction: column; gap: 17px; font-size: 12px; }
-.test-verdict { font-size: 23px; font-weight: 600; }
-.test-case { border: 1px solid #414148; background: #29292c; border-radius: 7px; overflow: hidden; }
-.test-case-heading { display: flex; gap: 9px; align-items: center; padding: 13px 15px; background: #303034; }
-.test-case-heading > .muted { margin-left: auto; font-size: 12px; white-space: nowrap; }
-.test-case summary { display: flex; align-items: center; gap: 7px; padding: 10px 15px; cursor: pointer; color: #9b9ba8; font-size: 12px; }
-.test-results pre { white-space: pre-wrap; overflow-wrap: anywhere; background: #202022; border-radius: 5px; padding: 14px; font-size: 12px; line-height: 1.7; overflow-x: auto; margin: 8px 0; }
-.test-case details pre { margin: 0 14px 14px; }
-.execution-error { padding: 13px; background: #442e2e; border: 1px solid #69413e; border-radius: 6px; color: #efa29a; }
-.test-case .execution-error { border-width: 1px 0 0; border-radius: 0; }
-.test-output { padding: 10px 14px; }
+.test-results { display: flex; flex-direction: column; gap: 14px; font-size: 12.5px; }
+.lc-verdict-bar { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 14px; }
+.test-verdict { font-size: 20px; font-weight: 660; letter-spacing: -0.02em; }
+.test-verdict.lc-pass { color: #2cbb5d; }
+.test-verdict.lc-fail { color: #ef4743; }
+.lc-verdict-meta { font-size: 12.5px; color: #9c9aa8; font-variant-numeric: tabular-nums; }
+.lc-verdict-env { margin-left: auto; font-size: 11.5px; color: #8c8a96; padding: 2px 8px; border-radius: 999px; background: #28282c; }
+.lc-case-tabs { display: flex; flex-wrap: wrap; gap: 8px; }
+.lc-case-tab { display: inline-flex; align-items: center; gap: 7px; padding: 6px 12px; border-radius: 8px; border: 1px solid transparent; background: #262629; color: #c7c6d0; font-size: 12.5px; font-weight: 530; cursor: pointer; transition: background .14s, color .14s, border-color .14s; }
+.lc-case-tab:hover { background: #303034; color: #fff; }
+.lc-case-tab.is-active { background: #36363b; color: #fff; border-color: #4a4a52; }
+.lc-case-badge { display: inline-grid; place-items: center; width: 15px; height: 15px; border-radius: 4px; color: #161618; }
+.lc-case-badge.is-pass { background: #2cbb5d; }
+.lc-case-badge.is-fail { background: #ef4743; color: #fff; }
+.lc-case-panel { display: flex; flex-direction: column; gap: 12px; }
+.lc-case-meta { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 12.5px; color: #dcdbe4; }
+.lc-block { display: grid; gap: 6px; }
+.lc-block-label { font-size: 12px; color: #9c9aa8; font-weight: 500; }
+.lc-block-body { margin: 0; padding: 11px 14px; border-radius: 8px; background: #28282b; color: #e8e7ee; font-family: var(--font-mono), ui-monospace, monospace; font-size: 12.5px; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 220px; overflow-y: auto; }
+.lc-block-body.is-error { color: #f87171; background: #2b2123; border: 1px solid rgba(239, 71, 67, 0.28); }
+.lc-block-body.is-pass { color: #4ade80; background: #1e2a22; border: 1px solid rgba(44, 187, 93, 0.28); }
+.lc-block-body pre { margin: 0; padding: 0; background: transparent; font: inherit; color: inherit; white-space: pre-wrap; overflow-wrap: anywhere; }
+.lc-trace-details { margin-top: 8px; border-top: 1px solid rgba(239, 71, 67, 0.2); padding-top: 8px; }
+.lc-trace-details summary { display: inline-flex; align-items: center; gap: 5px; cursor: pointer; font-family: var(--font-sans), sans-serif; font-size: 12px; color: #fca5a5; }
+.lc-trace-details pre { margin-top: 6px; font-size: 11.5px; color: #e6b8b8; }
 .execution-warning { padding: 12px 14px; border: 1px solid #655239; border-radius: 6px; background: #3d3326; color: #dfbf88; line-height: 1.8; }
 .custom-tests-editor { font-size: 12px; }
 .tests-editor-heading { display: flex; justify-content: space-between; align-items: flex-start; gap: 14px; margin-bottom: 17px; }

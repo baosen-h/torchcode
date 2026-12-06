@@ -74,12 +74,9 @@ class ProgressivePublicationTests(unittest.TestCase):
                 publish_issue(self.store, ISSUE_DATE, ProblemPack)
         self.assertEqual([article["source_id"] for article in self.articles()], ["good"])
         with patch("api.daily_pipeline.replenish_jobs"), patch("api.daily.model_connection", return_value=object()), patch("api.daily_lessons.develop_article", side_effect=lambda connection, article: article) as generator:
-            with self.assertRaisesRegex(ValueError, "five verified"):
-                publish_issue(self.store, ISSUE_DATE, ProblemPack)
+            self.assertTrue(publish_issue(self.store, ISSUE_DATE, ProblemPack))
             self.assertEqual(generator.call_count, 1)
             self.assertEqual(generator.call_args.args[1]["source_id"], "bad")
-        for section in ("news", "classic"):
-            save_issue(self.store, DAY, [lesson(f"{section}-{index}", section) for index in range(10)], ProblemPack)
         with patch("api.daily.model_connection", side_effect=AssertionError("Completed issues must not call models")):
             self.assertFalse(publish_issue(self.store, ISSUE_DATE, ProblemPack))
 
@@ -127,9 +124,9 @@ class ProgressivePublicationTests(unittest.TestCase):
         save_issue(self.store, DAY, [lesson(str(index)) for index in range(20)], ProblemPack)
         status = publication_status(self.store, DAY)
         self.assertFalse(status["is_complete"])
-        self.assertEqual(status["missing"]["classic"], 5)
+        self.assertEqual(status["missing"]["classic"], 1)
         self.assertEqual(pending_dates(self.store, ISSUE_DATE), [DAY])
-        save_issue(self.store, DAY, [lesson("classic-" + str(index), "classic") for index in range(10)], ProblemPack)
+        save_issue(self.store, DAY, [lesson("classic-0", "classic")], ProblemPack)
         self.assertTrue(publication_status(self.store, DAY)["is_complete"])
         self.assertEqual(pending_dates(self.store, ISSUE_DATE), [])
 
@@ -159,12 +156,11 @@ class ProgressivePublicationTests(unittest.TestCase):
                 model_connection(self.store)
             self.assertEqual(check.call_count, 1)
 
-    def test_two_gaps_generate_two_articles_even_with_an_old_oversized_queue(self):
+    def test_one_gap_generates_one_article_even_with_an_old_oversized_queue(self):
         from api.daily_pipeline import pending_articles
-        save_issue(self.store, DAY, [lesson('news-' + str(index)) for index in range(5)] +
-            [lesson('classic-' + str(index), 'classic') for index in range(3)], ProblemPack)
+        save_issue(self.store, DAY, [lesson('news-0')], ProblemPack)
         self.seed_queue([lesson('new-' + str(index), 'classic') for index in range(10)])
-        self.assertEqual(len(pending_articles(self.store, DAY)), 2)
+        self.assertEqual(len(pending_articles(self.store, DAY)), 1)
 
     def test_replenishment_replaces_exhausted_sources_instead_of_counting_them_as_available(self):
         from api.daily_pipeline import replenish_jobs
@@ -174,13 +170,12 @@ class ProgressivePublicationTests(unittest.TestCase):
         with self.store.connection() as database:
             database.executemany("INSERT INTO daily_editorial_jobs VALUES (?,?,?,?,?,?)", [
                 (DAY, 0, "news", "[]", 1, ""),
-                (DAY, 1, "classic", json.dumps(candidates[:7]), 1, "")])
+                (DAY, 1, "classic", json.dumps(candidates[:3]), 1, "")])
             database.executemany("INSERT INTO daily_generation_queue VALUES (?,?,?)", [
-                (DAY, candidate["id"], json.dumps({**candidate, "source_id": candidate["id"], "section": "classic"})) for candidate in candidates[:7]])
-        save_issue(self.store, DAY, [lesson(f"news-{index}") for index in range(5)] +
-                   [lesson(f"published-{index}", "classic") for index in range(3)], ProblemPack)
+                (DAY, candidate["id"], json.dumps({**candidate, "source_id": candidate["id"], "section": "classic"})) for candidate in candidates[:3]])
+        save_issue(self.store, DAY, [lesson("news-0")], ProblemPack)
         payload = {"model": "deepseek-flash", "messages": [{"role": "user", "content": "fixture"}], "max_tokens": 100}
-        for candidate in candidates[:6]:
+        for candidate in candidates[:3]:
             for _ in range(2):
                 with usage_scope(self.store, workflow="daily", issue_date=DAY,
                                  source_id=candidate["id"], stage="tutorial"):
@@ -194,7 +189,7 @@ class ProgressivePublicationTests(unittest.TestCase):
             jobs = database.execute("SELECT candidates_json FROM daily_editorial_jobs WHERE issue_date=? AND section='classic' AND job_id>1", (DAY,)).fetchall()
         added = [item["id"] for row in jobs for item in json.loads(row[0])]
         self.assertEqual(len(added), 1)
-        self.assertTrue(set(added).isdisjoint({candidate["id"] for candidate in candidates[:7]}))
+        self.assertTrue(set(added).isdisjoint({candidate["id"] for candidate in candidates[:3]}))
 
     def test_one_source_budget_failure_does_not_discard_later_verified_work(self):
         from api.daily_lessons import develop_articles
@@ -243,7 +238,7 @@ class ProgressivePublicationTests(unittest.TestCase):
             lesson("classic-b", "classic"),
         ])
         ordered = pending_articles(self.store, DAY)
-        self.assertEqual([article["section"] for article in ordered], ["news", "classic", "news", "classic"])
+        self.assertEqual([article["section"] for article in ordered], ["news", "classic"])
 
     def test_pending_dates_recovers_started_attempt_even_without_editorial_jobs(self):
         from api.daily_pipeline import pending_dates, record_publication_attempt

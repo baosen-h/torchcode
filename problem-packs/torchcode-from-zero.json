@@ -82,7 +82,8 @@
           "torchcode-build.data-clip-and-clean-requirements",
           "torchcode-build.multi-file-data-clip-manifest",
           "torchcode-build.short-clear-ui-budget-checker",
-          "torchcode-build.tree-toggle-and-return-path-guard"
+          "torchcode-build.tree-toggle-and-return-path-guard",
+          "torchcode-build.parse-venv-activate-to-python"
         ]
       },
       {
@@ -2323,6 +2324,49 @@
           "id": "safe-return-whitelist",
           "name": "放行 /projects 等合法站内路径并拦截外链与伪造路径",
           "code": "assert safe_return_path('/projects') == '/projects'\nassert safe_return_path('/problems?category=ai') == '/problems?category=ai'\nassert safe_return_path('/universe?star=relu') == '/universe?star=relu'\nassert safe_return_path('/study-plans/plan_' + 'a' * 32) == '/study-plans/plan_' + 'a' * 32\nassert safe_return_path('https://evil.com') == '/problems'\nassert safe_return_path('//evil.com') == '/problems'\nassert safe_return_path(None) == '/problems'",
+          "enabled": true
+        }
+      ]
+    },
+    {
+      "key": "torchcode-build.parse-venv-activate-to-python",
+      "title": "实现终端激活命令到 Python 解释器路径的自动解析器",
+      "title_en": "Implement Terminal Activate-Command to Python Executable Parser",
+      "difficulty": "Easy",
+      "categories": [
+        "Web 开发与数据工程/数据管线、备份与发布"
+      ],
+      "description": "实现 TorchCode 项目导出器（`api/project_export.py`）的 `normalize_local_python` 函数：支持用户直接粘贴 PowerShell `Activate.ps1`、Windows `activate.bat`、POSIX `bin/activate` 激活命令或直接 `python.exe` 路径，自动提取干净的 Python 解释器可执行路径。\n\n### Signature\n```python\ndef normalize_local_python(raw: str) -> str:\n    # Returns extracted python executable path, or '' if raw is empty / shell noise with no path\n```\n\n### Requirements\n按以下优先级匹配：\n1. Windows 虚拟环境激活脚本（大小写不敏感）：匹配 `(<drive>:\\...)[\\/]Scripts[\\/](Activate.ps1|activate.bat|activate)` → 规范斜杠为 `\\` 并返回 `<venv>\\Scripts\\python.exe`\n2. POSIX 虚拟环境激活脚本：匹配 `(/...)/bin/activate` → 返回 `<venv>/bin/python`\n3. 文本中直接包含的 Windows `python*.exe` 路径（如 `F:\\...\\python.exe`）或 POSIX `/.../python*` 路径 → 直接提取返回\n4. 若剩余文本包含 shell 控制字符（`;`、`>`、`(`、`)`、`&`）且未匹配到路径 → 返回 `''`（防止脏命令写入 `run.cmd`）\n5. 否则去除首尾空白与引号原样返回\n\n### Steps\n- 合并换行并去首尾空白 → 按 Windows Activate / POSIX activate / 直接 python 路径顺序正则匹配 → 过滤残余 shell 噪声并返回\n\n> **提示**\n> 让用户直接把终端里那一整串 `Set-ExecutionPolicy ... ; (& ...\\Activate.ps1)` 粘进来就能自动提取 `python.exe`，体验比手动翻目录找解释器好十倍。",
+      "description_en": "Implement `normalize_local_python` from TorchCode's project exporter (`api/project_export.py`): extract a clean Python executable path whether the user pastes a PowerShell `Activate.ps1` command, POSIX `bin/activate`, or a direct `python.exe` path.\n\n### Signature\n```python\ndef normalize_local_python(raw: str) -> str:\n    # Returns extracted python executable path, or '' if raw is empty / shell noise with no path\n```\n\n### Requirements\nMatch in priority order:\n1. Windows venv activation script (case-insensitive): `(<drive>:\\...)[\\/]Scripts[\\/](Activate.ps1|activate.bat|activate)` -> normalize slashes to `\\` and return `<venv>\\Scripts\\python.exe`\n2. POSIX venv activation script: `(/...)/bin/activate` -> return `<venv>/bin/python`\n3. Direct Windows `python*.exe` or POSIX `/.../python*` path inside a pasted command -> extract and return\n4. If remaining text contains shell control chars (`;`, `>`, `(`, `)`, `&`) with no matched path -> return `''`\n5. Otherwise strip whitespace/quotes and return as-is\n\n### Steps\n- Flatten newlines and strip -> regex match Windows Activate / POSIX activate / direct python path -> reject unsafe shell noise\n\n> **Hint**\n> Letting users paste their exact terminal activation command and auto-deriving `python.exe` eliminates manual path hunting while keeping generated `run.cmd` files safe.",
+      "examples": [
+        {
+          "input": "normalize_local_python(r'(base) PS F:\\app> (Set-ExecutionPolicy -Scope Process RemoteSigned) ; (& f:\\work\\.venv\\Scripts\\Activate.ps1)')",
+          "output": "'f:\\\\work\\\\.venv\\\\Scripts\\\\python.exe'",
+          "explanation": "从 PowerShell 激活命令中提取虚拟环境目录并转换为 python.exe。",
+          "explanation_en": "Extracts the venv root from a PowerShell activation command and maps it to python.exe."
+        },
+        {
+          "input": "normalize_local_python('source /opt/ml/.venv/bin/activate')",
+          "output": "'/opt/ml/.venv/bin/python'",
+          "explanation": "从 POSIX source 命令中提取 /bin/python 路径。",
+          "explanation_en": "Extracts /bin/python from a POSIX source activation command."
+        }
+      ],
+      "images": [],
+      "initial_code": "import re\n\n# ✏️ YOUR IMPLEMENTATION HERE\n\ndef normalize_local_python(raw: str) -> str:\n    pass  # Parse Activate.ps1 / bin/activate / direct python path; return '' for unsafe shell noise\n",
+      "solution": "```python\nimport re\n\ndef normalize_local_python(raw: str) -> str:\n    text = (raw or '').strip().replace('\\r', ' ').replace('\\n', ' ')\n    if not text:\n        return ''\n    win_act = re.search(r'([A-Za-z]:[\\\\/][^\"\\';)>\\r\\n]+?)[\\\\/]Scripts[\\\\/](?:Activate\\.ps1|activate(?:\\.bat)?)', text, re.IGNORECASE)\n    if win_act:\n        root = win_act.group(1).strip().strip('\"').strip(\"'\").replace('/', '\\\\').rstrip('\\\\')\n        return f'{root}\\\\Scripts\\\\python.exe'\n    posix_act = re.search(r'(/[^\\s\"\\';)>\\r\\n]+?)/bin/activate\\b', text)\n    if posix_act:\n        return f\"{posix_act.group(1).rstrip('/')}/bin/python\"\n    win_py = re.search(r'([A-Za-z]:[\\\\/][^\"\\';)>\\r\\n]+?python(?:\\d+(?:\\.\\d+)?)?\\.exe)', text, re.IGNORECASE)\n    if win_py:\n        return win_py.group(1).strip().strip('\"').strip(\"'\").replace('/', '\\\\')\n    posix_py = re.search(r'(/[^\\s\"\\';)>\\r\\n]+?/python(?:\\d+(?:\\.\\d+)?)?)\\b', text)\n    if posix_py:\n        return posix_py.group(1).strip()\n    if any(ch in text for ch in (';', '>', '(', ')', '&')):\n        return ''\n    return text.strip('\"').strip(\"'\")\n```",
+      "solution_en": "```python\nimport re\n\ndef normalize_local_python(raw: str) -> str:\n    text = (raw or '').strip().replace('\\r', ' ').replace('\\n', ' ')\n    if not text:\n        return ''\n    win_act = re.search(r'([A-Za-z]:[\\\\/][^\"\\';)>\\r\\n]+?)[\\\\/]Scripts[\\\\/](?:Activate\\.ps1|activate(?:\\.bat)?)', text, re.IGNORECASE)\n    if win_act:\n        root = win_act.group(1).strip().strip('\"').strip(\"'\").replace('/', '\\\\').rstrip('\\\\')\n        return f'{root}\\\\Scripts\\\\python.exe'\n    posix_act = re.search(r'(/[^\\s\"\\';)>\\r\\n]+?)/bin/activate\\b', text)\n    if posix_act:\n        return f\"{posix_act.group(1).rstrip('/')}/bin/python\"\n    win_py = re.search(r'([A-Za-z]:[\\\\/][^\"\\';)>\\r\\n]+?python(?:\\d+(?:\\.\\d+)?)?\\.exe)', text, re.IGNORECASE)\n    if win_py:\n        return win_py.group(1).strip().strip('\"').strip(\"'\").replace('/', '\\\\')\n    posix_py = re.search(r'(/[^\\s\"\\';)>\\r\\n]+?/python(?:\\d+(?:\\.\\d+)?)?)\\b', text)\n    if posix_py:\n        return posix_py.group(1).strip()\n    if any(ch in text for ch in (';', '>', '(', ')', '&')):\n        return ''\n    return text.strip('\"').strip(\"'\")\n```",
+      "test_cases": [
+        {
+          "id": "parse-powershell-and-posix-activate",
+          "name": "解析 PowerShell Activate.ps1 与 POSIX bin/activate 命令",
+          "code": "ps = r'(base) PS F:\\Desktop\\7-2> (Set-ExecutionPolicy -Scope Process RemoteSigned) ; (& f:\\work\\.venv\\Scripts\\Activate.ps1)'\nassert normalize_local_python(ps) == r'f:\\work\\.venv\\Scripts\\python.exe'\nassert normalize_local_python('source /opt/ml/.venv/bin/activate') == '/opt/ml/.venv/bin/python'",
+          "enabled": true
+        },
+        {
+          "id": "direct-path-and-reject-shell-noise",
+          "name": "支持直接 python 路径并拦截无路径的脏 shell 命令",
+          "code": "assert normalize_local_python(r'\"F:\\env\\Scripts\\python.exe\"') == r'F:\\env\\Scripts\\python.exe'\nassert normalize_local_python('conda activate ml ; echo hi') == ''\nassert normalize_local_python('') == ''",
           "enabled": true
         }
       ]

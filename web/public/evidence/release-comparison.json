@@ -1,52 +1,57 @@
 {
   "protocol": 1,
   "date": "2026-12-06",
-  "previous_release": "style-north-star-and-full-site-unification",
-  "current_release": "project-persistence-modal-safety-and-nav-fixes",
+  "previous_release": "project-persistence-modal-safety-and-nav-fixes",
+  "current_release": "focused-daily-duo-leetcode-results-and-venv-parser",
   "comparison_id": "universe-vibe-redesign-20261203",
   "profile": "windows-local-v2",
   "runs": 9,
   "dataset_sha256": "9940cfac68f8d6a88e25541e015c3f5cf57e9b065a60d71c32993d025c10918e",
-  "course_sha256": "ebfc4455aac95a803f82d80b3a166bf89de2bee8bacecb755e19897788ef4031",
+  "course_sha256": "97a62ec18690c5db1578b6b0298de6c4efb4b327e32d5301b98c6fd961a57378",
   "metrics": {
     "library-desktop": {
-      "before_ms": 145,
-      "after_ms": 137,
-      "delta_pct": -5.5
+      "before_ms": 137,
+      "after_ms": 138,
+      "delta_pct": 0.7
     },
     "problem-desktop": {
-      "before_ms": 131,
-      "after_ms": 127,
-      "delta_pct": -3.1
+      "before_ms": 127,
+      "after_ms": 122,
+      "delta_pct": -3.9
     },
     "library-mobile": {
-      "before_ms": 1187,
-      "after_ms": 1171,
-      "delta_pct": -1.3
+      "before_ms": 1171,
+      "after_ms": 1175,
+      "delta_pct": 0.3
     },
     "problem-mobile": {
-      "before_ms": 1162,
-      "after_ms": 1120,
-      "delta_pct": -3.6
+      "before_ms": 1120,
+      "after_ms": 1142,
+      "delta_pct": 2.0
     }
   },
   "changed_files": [
-    "api/library.py",
-    "api/main.py",
+    "api/daily.py",
+    "api/daily_classic_topics.py",
+    "api/daily_pipeline.py",
     "api/project_export.py",
+    "api/tests/test_daily_progressive.py",
     "api/tests/test_project_export.py",
-    "docs/changes/project-persistence-modal-safety-and-nav-fixes.json",
-    "docs/reports/project-persistence-modal-safety-and-nav-fixes-20261206.json",
+    "docs/changes/focused-daily-duo-leetcode-results-and-venv-parser.json",
+    "docs/reports/focused-daily-duo-leetcode-results-and-venv-parser-20261206.json",
     "problem-packs/torchcode-from-zero.json",
+    "web/src/app/daily.css",
+    "web/src/app/library.css",
     "web/src/app/projects.css",
-    "web/src/components/problem-library.tsx",
+    "web/src/app/universe.css",
+    "web/src/components/daily-brief.tsx",
+    "web/src/components/generation-usage.tsx",
     "web/src/components/projects-library.tsx",
-    "web/src/components/task-workspace.tsx",
-    "web/src/components/ui.tsx",
-    "web/src/lib/api.ts",
+    "web/src/components/study-plans.tsx",
+    "web/src/components/test-results.tsx",
     "web/src/lib/architecture-map.json",
     "web/src/lib/quality-reports.json",
     "web/src/lib/translations.ts"
   ],
-  "notes": "Fixed 6 UX bugs: disabled accidental backdrop-click dismissal on Modal across the app; persisted per-project data_mode, data_dir, data_clips_json, and local_python via additive SQLite migration and PATCH /api/projects/{id}; replaced redundant global env bar on /projects with per-project inline settings; added inline clickable 4 KB data clip viewer in both ProjectAssemblerModal and /projects rows; fixed /problems sidebar domain chevron failing to collapse when selected; whitelisted /projects in safeReturnPath so opening a module from /projects returns cleanly to /projects. All 4 Chrome benchmark metrics improved (137ms / 127ms / 1171ms / 1120ms) with 0 failures."
+  "notes": "Shipped smart PowerShell/POSIX Activate.ps1 parser for local_python, focused Daily Brief on 1 highest-value Today's Development + 1 Technology Revisited (5x classic runway) with a clean 2-column Editorial Duo UI, capped /universe problem tray at 280px scrollable height, unified /study-plans header CTA to ProjectAssemblerModal, matched /problems/[id] left pane background to Monaco's #1e1e1e, and redesigned TestResults into a LeetCode-style Case-Tab layout. All 23 daily tests, 6 project/taxonomy tests, and Chrome frozen workflows passed with 0 failures (problem-desktop new record 122ms, -3.9%)."
 }

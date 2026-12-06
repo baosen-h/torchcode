@@ -114,6 +114,21 @@ function readLocalPref(key: string): string {
   }
 }
 
+function extractPythonExecutable(raw: string): string {
+  const text = (raw || "").trim().replace(/\r?\n/g, " ");
+  if (!text) return "";
+  const winAct = text.match(/([A-Za-z]:[\\/][^"';)>\r\n]+?)[\\/]Scripts[\\/](?:Activate\.ps1|activate(?:\.bat)?)/i);
+  if (winAct) return `${winAct[1].trim().replace(/^["']|["']$/g, "").replace(/\//g, "\\").replace(/\\+$/, "")}\\Scripts\\python.exe`;
+  const posixAct = text.match(/(\/[^\s"';)>\r\n]+?)\/bin\/activate\b/);
+  if (posixAct) return `${posixAct[1].replace(/\/+$/, "")}/bin/python`;
+  const winPy = text.match(/([A-Za-z]:[\\/][^"';)>\r\n]+?python(?:\d+(?:\.\d+)?)?\.exe)/i);
+  if (winPy) return winPy[1].trim().replace(/^["']|["']$/g, "").replace(/\//g, "\\");
+  const posixPy = text.match(/(\/[^\s"';)>\r\n]+?\/python(?:\d+(?:\.\d+)?)?)\b/);
+  if (posixPy) return posixPy[1].trim();
+  if (/[;>()&]/.test(text)) return "";
+  return text.replace(/^["']|["']$/g, "");
+}
+
 async function readBrowserClip(file: File): Promise<string> {
   const slice = file.slice(0, MAX_DATA_CLIP_BYTES);
   const buffer = await slice.arrayBuffer();
@@ -418,14 +433,20 @@ export function ProjectAssemblerModal({
             </div>
 
             <label className="form-label">
-              {t("本项目 Python 路径（可选，写入 run.cmd 免 Activate.ps1）")}
+              {t("本项目 Python 路径或终端激活命令（可选，自动解析写入 run.cmd 与 Web AI 提示）")}
               <input
                 className="field project-mono-input"
                 value={localPython}
-                placeholder="F:\Desktop\job\agent\assignment1-basics\.venv\Scripts\python.exe"
+                placeholder="直接粘贴 python.exe 路径，或完整 PowerShell Activate.ps1 激活命令"
                 onChange={(event) => setLocalPython(event.target.value)}
                 maxLength={400}
               />
+              {localPython.trim() && extractPythonExecutable(localPython) && extractPythonExecutable(localPython) !== localPython.trim() && (
+                <span className="project-parsed-hint">
+                  <Check size={12} aria-hidden="true" />
+                  {t("已自动解析 Python：{0}", extractPythonExecutable(localPython))}
+                </span>
+              )}
             </label>
 
             <div className="project-data-box">

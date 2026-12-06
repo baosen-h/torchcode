@@ -4,7 +4,7 @@ import Link from "next/link";
 import dynamic from "next/dynamic";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowDownRight, ArrowLeft, ArrowRight, ArrowUpRight, BookOpen, ChevronLeft, ChevronRight } from "lucide-react";
+import { ArrowLeft, ArrowRight, ArrowUpRight, BookOpen } from "lucide-react";
 import { api, errorMessage } from "@/lib/api";
 import { useLanguage } from "@/lib/i18n";
 import { studyPlanPath, studyProblemPath } from "@/lib/study-plans";
@@ -174,20 +174,22 @@ export function DailyBrief({ requestedDate, articleId }: { requestedDate?: strin
 
   const news = issue.articles.filter((article) => article.section === "news");
   const classics = issue.articles.filter((article) => article.section === "classic");
-  const highlights = [...news.slice(0, 4), ...classics.slice(0, 1)];
-  const feature = highlights[position];
-  const selectHighlight = (change: number) => setPosition((index) => (index + change + highlights.length) % highlights.length);
+  const primaryDuo = [
+    news[0] ? { label: t("今日观察"), article: news[0] } : null,
+    classics[0] ? { label: t("技术回顾"), article: classics[0] } : null,
+  ].filter((entry): entry is { label: string; article: Article } => Boolean(entry));
+  const archiveExtras = [...news.slice(1), ...classics.slice(1)];
 
   return <main className="brief-workspace workspace-scroll" tabIndex={0}>
     <header className="brief-masthead">
       <div>
         <p className="brief-kicker">
-          {t("AI 与编程")}
+          {t("AI 与编程 · 每日 1 篇观察 + 1 篇技术回顾")}
           {issue.publication && !issue.publication.is_complete && (
             <span className="brief-updating-pill">
               {locale === "zh-CN"
-                ? `更新中 ${issue.publication.counts.news}/${issue.publication.target_per_section}`
-                : `Updating ${issue.publication.counts.news}/${issue.publication.target_per_section}`}
+                ? `更新中 ${issue.publication.counts.news + issue.publication.counts.classic}/${issue.publication.target_per_section * 2}`
+                : `Updating ${issue.publication.counts.news + issue.publication.counts.classic}/${issue.publication.target_per_section * 2}`}
             </span>
           )}
         </p>
@@ -203,35 +205,44 @@ export function DailyBrief({ requestedDate, articleId }: { requestedDate?: strin
     </header>
     <ErrorNotice message={actionError} />
     <DailySearch />
-    {feature && <section className="brief-hero" aria-label={t("本期头条")}>
-      <ArticleCover key={feature.source_id} article={feature} className="brief-hero-image" priority />
-      <div className="brief-hero-copy" aria-live="polite">
-        <p className="brief-kicker">{feature.section === "news" ? feature.source : t("技术回顾")} <span>·</span> {issue.date}</p>
-        <h2>{english ? feature.title_en : feature.title}</h2>
-        <p>{english ? feature.summary_en : feature.summary}</p>
-        <Link href={issuePath(issue.date, feature.source_id)}>{t("查看详情")}<ArrowDownRight size={17} /></Link>
-      </div>
-      <div className="brief-feature-controls">
-        <button type="button" onClick={() => selectHighlight(-1)} aria-label={t("上一篇头条")}><ChevronLeft size={20} /></button>
-        <div>{highlights.map((article, index) => <button type="button" key={article.source_id}
-          onClick={() => setPosition(index)} aria-pressed={index === position}
-          aria-label={english ? article.title_en : article.title}><span /></button>)}</div>
-        <button type="button" onClick={() => selectHighlight(1)} aria-label={t("下一篇头条")}><ChevronRight size={20} /></button>
-      </div>
-    </section>}
-    {[[t("本期观察"), news], [t("技术回顾"), classics]].map(([label, articles]) => <section key={label as string} className="brief-section">
-      <header><h2>{label as string}</h2><span>{t("{0} 篇", (articles as Article[]).length)}</span></header>
-      <div className="brief-grid">{(articles as Article[]).map((article) => <Link prefetch={false} className="brief-card"
-        key={article.source_id} href={issuePath(issue.date, article.source_id)}>
-        <ArticleCover article={article} className="brief-card-cover" />
-        <div className="brief-card-content">
-          <p className="brief-kicker">{article.year ?? article.source}</p>
-          <h3>{english ? article.title_en : article.title}</h3>
-          <p>{english ? article.summary_en : article.summary}</p>
-          <ArrowRight size={19} aria-hidden="true" />
-        </div>
-      </Link>)}</div>
-    </section>)}
+    {primaryDuo.length > 0 && (
+      <section className="brief-duo" aria-label={t("本期精选")}>
+        {primaryDuo.map(({ label, article }) => (
+          <Link prefetch={false} className="brief-feature-card" key={article.source_id} href={issuePath(issue.date, article.source_id)}>
+            <ArticleCover article={article} className="brief-feature-cover" priority />
+            <div className="brief-feature-body">
+              <div className="brief-feature-meta">
+                <span className="brief-section-tag">{label}</span>
+                <span>{article.year ?? article.source}</span>
+                <span>·</span>
+                <span>{issue.date}</span>
+              </div>
+              <h2>{english ? article.title_en : article.title}</h2>
+              <p>{english ? article.summary_en : article.summary}</p>
+              <span className="brief-feature-cta">
+                {t("阅读全文与随文练习")}
+                <ArrowRight size={15} aria-hidden="true" />
+              </span>
+            </div>
+          </Link>
+        ))}
+      </section>
+    )}
+    {archiveExtras.length > 0 && (
+      <section className="brief-section brief-archive-extras">
+        <header><h2>{t("本期其余内容")}</h2><span>{t("{0} 篇", archiveExtras.length)}</span></header>
+        <div className="brief-grid">{archiveExtras.map((article) => <Link prefetch={false} className="brief-card"
+          key={article.source_id} href={issuePath(issue.date, article.source_id)}>
+          <ArticleCover article={article} className="brief-card-cover" />
+          <div className="brief-card-content">
+            <p className="brief-kicker">{article.section === "news" ? article.source : (article.year ?? t("技术回顾"))}</p>
+            <h3>{english ? article.title_en : article.title}</h3>
+            <p>{english ? article.summary_en : article.summary}</p>
+            <ArrowRight size={17} aria-hidden="true" />
+          </div>
+        </Link>)}</div>
+      </section>
+    )}
     <footer className="brief-ops-footer">
       <p className="brief-schedule">{t("每日上午 8 点更新（加州时间）。")}</p>
       {issue.publication && !issue.publication.is_complete && <p className="brief-publication-status" role="status">

@@ -58,7 +58,12 @@
         "web/src/app/documents.css",
         "web/src/app/architecture.css",
         "web/src/components/task-workspace.tsx",
-        "web/src/lib/api.ts"
+        "web/src/lib/api.ts",
+        "web/src/components/test-results.tsx",
+        "web/src/components/study-plans.tsx",
+        "web/src/app/library.css",
+        "web/src/app/daily.css",
+        "web/src/app/universe.css"
       ]
     },
     {
@@ -77,7 +82,10 @@
         "api/auth.py",
         "scripts/apply_change_drops.py",
         "api/project_export.py",
-        "api/library.py"
+        "api/library.py",
+        "api/daily.py",
+        "api/daily_pipeline.py",
+        "api/daily_classic_topics.py"
       ]
     }
   ],
@@ -169,6 +177,20 @@
     }
   ],
   "changes": [
+    {
+      "id": "focused-daily-duo-leetcode-results-and-venv-parser",
+      "date": "2026-12-06",
+      "title": {
+        "zh-CN": "每日见闻精简为每日 1+1 精选双栏、LeetCode 风格测试结果、做题页统一深灰底与终端激活命令自动解析",
+        "en": "1+1 Focused Daily Digest, LeetCode-Style Case-Tab Test Results, Matching IDE Background & Activate.ps1 Parser"
+      },
+      "summary": {
+        "zh-CN": "落地 6 项高频体验升级：1) 项目 Python 路径支持直接粘贴完整 PowerShell/Conda 激活命令（如 Activate.ps1），前后端自动提取 python.exe 写入 run.cmd 并附给 Web AI；2) 每日见闻精简为每日「1 篇今日观察 + 1 篇技术回顾」（从 8 条候选里挑最高价值 1 条，经典题源续航翻 5 倍），同步重构 /daily 为清爽双栏精选卡片（历史多篇归入下方其余内容）；3) /universe 题目托盘限高 280px 内部滚动，不再拉出 80 题超长瀑布；4) /study-plans 页头旧「自由组题导出」升级统一为「Web AI 组装项目」；5) 做题页左侧题面背景统一为与右侧 Monaco 一致的 #1e1e1e；6) 测试结果面板重构为 LeetCode 风格「状态 + 耗时 + Case 标签切换 + 分块输出」。",
+        "en": "Ship six high-impact upgrades: 1) auto-parse pasted PowerShell/POSIX Activate.ps1/bin/activate commands into clean python executable paths for run.cmd and Web AI briefs; 2) focus Daily Brief on 1 highest-value Today's Development + 1 Technology Revisited (picked from 8 diverse candidates, 5x classic runway) with a clean 2-column Editorial Duo UI; 3) cap /universe problem tray at 280px scrollable height; 4) unify /study-plans header button to the upgraded ProjectAssemblerModal; 5) match /problems/[id] left pane background to Monaco's #1e1e1e; 6) redesign TestResults into a LeetCode-style verdict header + clickable Case pill tabs + dark output blocks."
+      },
+      "problemKey": "torchcode-build.parse-venv-activate-to-python",
+      "problemId": "custom_51cff44a983855c0b271ab4a18f8dfa5"
+    },
     {
       "id": "project-persistence-modal-safety-and-nav-fixes",
       "date": "2026-12-06",

@@ -4,7 +4,7 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Check, Circle, FileCode2, FolderArchive, FolderKanban, FolderOpen, Layers, Newspaper, Pencil, Play, Plus, Search, Trash2, X } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Check, Circle, FileCode2, FolderArchive, FolderKanban, FolderOpen, Layers, Newspaper, Pencil, Play, Plus, Search, Sparkles, Trash2, X } from "lucide-react";
 import { api, apiResponse, errorMessage, problemTitle, STATUS_LABELS, type Category, type StudyPlan, type StudyPlanCategory, type StudyPlanInput, type Task } from "@/lib/api";
 import { matchingCategoryIds } from "@/lib/categories";
 import { useLanguage } from "@/lib/i18n";
@@ -250,9 +250,9 @@ export function StudyPlans({ id }: { id?: string }) {
     {isLoading && <LoadingState />}
     {!id && !isLoading && <>
       <header className="study-heading">
-        <div><h1>{t("题集")}</h1><p>{t("按主题和章节浏览练习，或任意组合题目导出本地实验项目。")}</p></div>
+        <div><h1>{t("题集")}</h1><p>{t("按主题和章节浏览练习，或任意组合题目组装本地实验项目。")}</p></div>
         {canEdit && <div className="study-heading-actions">
-          <button type="button" className="button" onClick={() => setIsExportingProject(true)}><FolderArchive size={15} />{t("自由组题导出 (.zip)")}</button>
+          <button type="button" className="button" onClick={() => setIsAssemblingProject(true)}><Sparkles size={15} />{t("Web AI 组装项目")}</button>
           <button type="button" className="button button-primary" onClick={() => setIsEditing(true)}><Plus size={16} />{t("新建题集")}</button>
         </div>}
       </header>

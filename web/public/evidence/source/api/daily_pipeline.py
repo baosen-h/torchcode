@@ -9,7 +9,8 @@ from fastapi import HTTPException
 from api.model_usage import CandidateGenerationBudgetExceeded, DailyGenerationBudgetExceeded, GenerationBudgetExceeded
 
 LOGGER = logging.getLogger(__name__)
-SECTION_TARGET = 5
+SECTION_TARGET = 1
+NEWS_CANDIDATE_POOL = 5
 SECTIONS = ("news", "classic")
 
 
@@ -123,13 +124,14 @@ def initialize_jobs(store, issue_date):
 def diverse_candidates(candidates):
     selected = []
     counts = {}
+    limit = max(SECTION_TARGET, NEWS_CANDIDATE_POOL)
     for candidate in candidates:
         publisher = candidate["source"]
         if counts.get(publisher, 0) >= 2:
             continue
         selected.append(candidate)
         counts[publisher] = counts.get(publisher, 0) + 1
-        if len(selected) == SECTION_TARGET:
+        if len(selected) == limit:
             return selected
     selected_ids = {candidate["id"] for candidate in selected}
     for candidate in candidates:
@@ -137,7 +139,7 @@ def diverse_candidates(candidates):
             continue
         selected.append(candidate)
         selected_ids.add(candidate["id"])
-        if len(selected) == SECTION_TARGET:
+        if len(selected) == limit:
             break
     return selected
 
@@ -303,5 +305,5 @@ def publish_progressive(store, issue_date, pack_model):
     if not status["is_complete"]:
         if status["missing"]["classic"] > 0 and status["classic_runway"]["unused_slots"] == 0:
             raise ValueError("classic source pool exhausted; expand daily_classics.json or REVISIT_FOCUSES")
-        raise ValueError("Each section requires at least five verified articles; this edition remains incomplete.")
+        raise ValueError(f"Each section requires at least {SECTION_TARGET} verified article(s); this edition remains incomplete.")
     return did_publish

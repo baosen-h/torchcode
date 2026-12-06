@@ -347,7 +347,7 @@ REVISIT_FOCUSES = {
          'Detect cells whose execution_count order invalidates top-to-bottom reproducibility by tracking variable definitions and reads.')],
 }
 
-DAILY_CLASSIC_QUOTA = 5
+DAILY_CLASSIC_QUOTA = 1
 
 
 def classic_identity(article):

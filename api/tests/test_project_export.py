@@ -175,13 +175,14 @@ class ProjectExportTests(unittest.TestCase):
                 self.assertEqual(len(saved_proj["data_clips"]), 1)
                 self.assertEqual(saved_proj["local_python"], r"F:\venv\Scripts\python.exe")
 
-                # Update per-project settings via PATCH and confirm persistence.
+                # Update per-project settings via PATCH with a full PowerShell Activate.ps1 command!
+                ps_cmd = r"(base) PS F:\Desktop\7-2-tinystories> (Set-ExecutionPolicy -Scope Process -ExecutionPolicy RemoteSigned) ; (& F:\venv2\Scripts\Activate.ps1)"
                 patch_resp = client.patch(
                     f"/api/projects/{project_id}",
-                    json={"local_python": r"F:\venv2\Scripts\python.exe"},
+                    json={"local_python": ps_cmd},
                 )
                 self.assertEqual(patch_resp.status_code, 200, patch_resp.text)
-                self.assertEqual(patch_resp.json()["project"]["local_python"], r"F:\venv2\Scripts\python.exe")
+                self.assertEqual(patch_resp.json()["project"]["local_python"], ps_cmd)
 
                 # User now writes a real draft for relu AFTER saving the project!
                 client.patch("/api/tasks/relu/progress", json={"code": "def custom_relu_v2(x):\n    return max(0, x)\n"})
@@ -189,7 +190,7 @@ class ProjectExportTests(unittest.TestCase):
                 self.assertEqual(len(listed), 1)
                 self.assertEqual(listed[0]["draft_count"], 1)
                 self.assertEqual(listed[0]["data_mode"], "real")
-                self.assertEqual(listed[0]["local_python"], r"F:\venv2\Scripts\python.exe")
+                self.assertEqual(listed[0]["local_python"], ps_cmd)
 
                 # Export saved project with empty body -> automatically uses saved per-project local_python & data_dir!
                 zip_resp = client.post(

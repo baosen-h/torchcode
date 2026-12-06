@@ -33,7 +33,7 @@ export function GenerationUsage({ date }: { date: string }) {
   return <details className="brief-generation-usage" onToggle={(event) => {
     if (event.currentTarget.open && !usage && !loading) void load();
   }}>
-    <summary>{zh ? "生成消耗与预算 · Flash · 每栏 5 篇" : "Generation usage and budget · Flash · 5 per column"}</summary>
+    <summary>{zh ? "生成消耗与预算 · Flash · 每栏 1 篇" : "Generation usage and budget · Flash · 1 per column"}</summary>
     {loading && <p role="status">{zh ? "正在读取记录…" : "Loading usage…"}</p>}
     {error && <p role="alert">{error}</p>}
     {usage && <>

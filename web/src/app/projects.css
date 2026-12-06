@@ -13,6 +13,7 @@
 .projects-env-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
 .projects-env-fields .field, .project-mono-input { font-family: var(--font-mono), ui-monospace, monospace; font-size: 12px; }
 .project-inline-env { display: grid; gap: 10px; padding: 12px 14px; border: 1px solid #2e2e36; border-radius: 10px; background: #18181c; }
+.project-parsed-hint { display: inline-flex; align-items: center; gap: 5px; margin-top: 4px; font-family: var(--font-mono), ui-monospace, monospace; font-size: 11.5px; color: #86efac; overflow-wrap: anywhere; }
 .project-inline-env-actions { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
 .icon-button.is-env-active { color: #86efac; border-color: rgba(74, 222, 128, 0.35); }
 
