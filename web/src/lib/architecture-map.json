@@ -79,7 +79,8 @@
         "web/src/lib/spire-engine.ts",
         "web/src/components/spire-tower.tsx",
         "web/src/lib/spire-vfx.ts",
-        "web/src/components/spire-monsters.tsx"
+        "web/src/components/spire-monsters.tsx",
+        "web/src/components/spire-overlays.tsx"
       ]
     },
     {
@@ -199,6 +200,20 @@
     }
   ],
   "changes": [
+    {
+      "id": "spire-ssr-champions-and-overlay-screens",
+      "date": "2026-12-07",
+      "title": {
+        "zh-CN": "SSR 过渡英雄与尖塔独立查看界面",
+        "en": "SSR progression heroes and separate Spire inspection screens"
+      },
+      "summary": {
+        "zh-CN": "SSR 与 UR 均可单英雄出战、使用经验药水升级。相同职业、等级和星级下，SSR 基础生命与初始牌数值系数为 82%，升级药水消耗为 UR 的 60%（向上取整）；保留现有初始 UR、旧等级及存档。选人显示实际生命、打击、格挡和两张人物专属技能，面板与实战共用计算。地图节点放大至 54–60px，拉开楼层间距，保留滚动与触屏滑动但隐藏滚动条，移除左侧楼层奖励标尺与底部说明栏。百科、牌库和遗物详情使用独立原生对话框，不推移战场；遗物悬停改为文字提示，消除问号光标。命中、治疗及反击特效根据实际角色位置定位，适配手机纵向战场。",
+        "en": "SSR and UR heroes can enter solo runs and level up using EXP potions. At equal class, level and stars, SSR base HP and starter numbers use a factor of 82%; potion costs are 60% of UR costs, rounded up. Existing starter URs, levels and archives remain compatible. Selection shows real HP, Strike, Guard and two personal skills using the same calculations as combat. Enlarge map nodes to 54–60px and space floors apart; retain wheel/touch scrolling with hidden scrollbars while removing the left floor/reward ruler and bottom inspector. Compendium, piles and relic details open in native dialogs without shifting the battlefield. Relic tooltips replace the question-mark cursor. Anchor impact, healing and enemy effects to actual actor positions, including mobile layouts."
+      },
+      "problemKey": "torchcode-build.spire-champion-rarity-rules",
+      "problemId": "custom_a7d37b0da36c51f3a53d8b87cd6c0d42"
+    },
     {
       "id": "spire-ascension-map-and-cinema",
       "date": "2026-12-07",

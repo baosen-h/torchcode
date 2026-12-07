@@ -998,6 +998,7 @@ class CardsStore:
             "recent_runs": list(tower_raw.get("recent_runs") or [])[:8],
             "exp_potions": int(tower_raw.get("exp_potions") or 0),
             "ur_levels": ur_levels,
+            "champion_levels": ur_levels,
             "collection_buffs": compute_collection_buffs(collection),
         }
 
@@ -2050,25 +2051,30 @@ class CardsStore:
         }
 
     def level_up_ur(self, card_key: str, now: float | None = None) -> dict[str, Any]:
-        """Spend Experience Potions earned from N/R/SR/SSR pulls to level up an owned UR Champion."""
+        return self.level_up_champion(card_key, now)
+
+    def level_up_champion(self, card_key: str, now: float | None = None) -> dict[str, Any]:
+        """SSR and UR share the existing level storage so older card archives stay compatible."""
         ts = _now_ts(now)
         key = str(card_key or "").strip()
         if not key:
-            raise ValueError("Missing UR card_key")
+            raise ValueError("Missing champion card_key")
         with self._connect() as conn:
             self._ensure_starter_ur(conn, ts)
             card_row = conn.execute(
                 "SELECT card_key, rarity FROM card_collection WHERE card_key = ?", (key,)
             ).fetchone()
-            if not card_row or card_row["rarity"] != "UR":
-                raise ValueError("Only owned UR champions can be leveled up for Endless Spire")
+            if not card_row or card_row["rarity"] not in {"SSR", "UR"}:
+                raise ValueError("Only owned SSR or UR champions can be leveled up for Endless Spire")
             prof_row = conn.execute("SELECT tower_json FROM card_profile WHERE profile_id = 'default'").fetchone()
             tower = json.loads((prof_row["tower_json"] if prof_row else None) or "{}")
             ur_levels = dict(tower.get("ur_levels") or {})
             cur_lv = max(1, int(ur_levels.get(key) or 1))
             if cur_lv >= UR_MAX_SPIRE_LEVEL:
-                raise ValueError(f"UR champion already at max level Lv.{UR_MAX_SPIRE_LEVEL}")
+                raise ValueError(f"Champion already at max level Lv.{UR_MAX_SPIRE_LEVEL}")
             cost = ur_level_up_cost(cur_lv)
+            if card_row["rarity"] == "SSR":
+                cost = (cost * 3 + 4) // 5
             potions = int(tower.get("exp_potions") or 0)
             if potions < cost:
                 raise ValueError(f"Need {cost} EXP Potions (have {potions})")

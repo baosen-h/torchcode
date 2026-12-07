@@ -16,7 +16,6 @@ import {
   Shield,
   Sparkles,
   Trophy,
-  X,
 } from "lucide-react";
 import { api } from "@/lib/api";
 import { useLanguage, translateFor } from "@/lib/i18n";
@@ -30,9 +29,8 @@ import {
   chooseNeowBlessing,
   claimSpoilItem,
   CollectionBuffs,
-  computeUrEffectiveMaxHp,
+  getSpireChampionPreview,
   discardHandForEnemyTurn,
-  DRAFT_COMBO_CARDS,
   drinkSpirePotion,
   effectiveCardCost,
   enterMapNode,
@@ -41,28 +39,28 @@ import {
   getDownstreamReachableIds,
   getSelectableMapNodeIds,
   isCardPlayable,
+  isSpireChampion,
   MapNodeType,
   openTreasureChest,
   playSpireCard,
-  POTION_CATALOG,
   previewCardDamage,
   previewUpgradedCard,
   resolveEventChoice,
   resolveSingleEnemyTurn,
   resolveUrClassProfile,
   returnToMapOrNextAct,
-  RUN_RELIC_POOL,
   SpireDeckCard,
   SpireEnemy,
   SpirePotion,
+  SpireRelic,
   SpireRunState,
   startSpireRun,
-  UR_CLASS_PROFILES,
   urLevelUpCost,
 } from "@/lib/spire-engine";
 import { mountSpireVfxCanvas, SpireVfxHandle, SpireVfxType } from "@/lib/spire-vfx";
 import { CollectionCard, PixelHeroSpriteCanvas, StarRow } from "./card-visuals";
 import { SpireCardArtSvg, SpireMapMedallionSvg, SpireMonsterSvg } from "./spire-monsters";
+import { SpireCardNumbers, SpireCompendiumDialog, SpirePileDialog, SpireRelicBadge, SpireRelicDialog } from "./spire-overlays";
 
 export interface TowerSummary {
   best_floor: number;
@@ -80,6 +78,7 @@ export interface TowerSummary {
   }[];
   exp_potions?: number;
   ur_levels?: Record<string, number>;
+  champion_levels?: Record<string, number>;
   collection_buffs?: CollectionBuffs;
 }
 
@@ -200,22 +199,22 @@ export function SpireTowerPanel({
   const { locale } = useLanguage();
   const zh = locale === "zh-CN";
 
-  const ownedUrs = useMemo(
+  const ownedChampions = useMemo(
     () =>
       collection
-        .filter((c) => c.rarity === "UR")
-        .sort((a, b) => b.stars - a.stars || b.obtained_at - a.obtained_at),
+        .filter(isSpireChampion)
+        .sort((a, b) => Number(b.rarity === "UR") - Number(a.rarity === "UR") || b.stars - a.stars || b.obtained_at - a.obtained_at),
     [collection],
   );
 
-  const [selectedUrKey, setSelectedUrKey] = useState<string>(() => ownedUrs[0]?.card_key || "");
-  const activeUr = useMemo(
-    () => ownedUrs.find((c) => c.card_key === selectedUrKey) || ownedUrs[0] || null,
-    [ownedUrs, selectedUrKey],
+  const [selectedChampionKey, setSelectedChampionKey] = useState<string>(() => ownedChampions[0]?.card_key || "");
+  const activeChampion = useMemo(
+    () => ownedChampions.find((c) => c.card_key === selectedChampionKey) || ownedChampions[0] || null,
+    [ownedChampions, selectedChampionKey],
   );
 
   const expPotions = tower.exp_potions ?? 0;
-  const urLevels = tower.ur_levels || {};
+  const championLevels = tower.champion_levels || tower.ur_levels || {};
   const collectionBuffs = tower.collection_buffs || DEFAULT_COLLECTION_BUFFS;
 
   const [selectedAscension, setSelectedAscension] = useState<number>(0);
@@ -226,6 +225,8 @@ export function SpireTowerPanel({
   const [shopRemoveMode, setShopRemoveMode] = useState(false);
   const [rewardPreviewUpgrade, setRewardPreviewUpgrade] = useState(false);
   const [pileModal, setPileModal] = useState<null | "deck" | "draw" | "discard" | "exhaust">(null);
+  const [inspectedRelic, setInspectedRelic] = useState<SpireRelic | null>(null);
+  const [levelingError, setLevelingError] = useState("");
   const [hoveredMapNodeId, setHoveredMapNodeId] = useState<string | null>(null);
 
   // Opening Cinema, Battle Intro, Card Dealing & Acquire-Card Flight States!
@@ -311,6 +312,21 @@ export function SpireTowerPanel({
     scheduleAnimation(() => setArenaShake("none"), 380);
   }
 
+  function getCombatAnchor(selector: string, fallback: { x: number; y: number }) {
+    const canvas = vfxCanvasRef.current;
+    const target = canvas?.parentElement?.querySelector(selector);
+    if (!canvas || !target) return fallback;
+    const stage = canvas.getBoundingClientRect();
+    const bounds = target.getBoundingClientRect();
+    if (!stage.width || !stage.height) return fallback;
+    return { x: (bounds.left + bounds.width / 2 - stage.left) / stage.width,
+      y: (bounds.top + bounds.height / 2 - stage.top) / stage.height };
+  }
+
+  function getEnemyAnchor(enemyId: string) {
+    return getCombatAnchor(`[data-enemy-id="${enemyId}"] .spire-monster-stage-wrap`, { x: 0.74, y: 0.48 });
+  }
+
   function playDealSoundBurst(cardCount: number) {
     const count = Math.min(6, Math.max(1, cardCount));
     for (let i = 0; i < count; i++) {
@@ -341,10 +357,11 @@ export function SpireTowerPanel({
     scheduleAnimation(() => setDeckPulse(false), 1050);
   }
 
-  async function handleLevelUpUr(cardKey: string) {
+  async function handleLevelUpChampion(cardKey: string) {
     setLevelingBusy(true);
+    setLevelingError("");
     try {
-      const res = await api<{ level: number; state: unknown }>("/cards/ur/level-up", {
+      const res = await api<{ level: number; state: unknown }>("/cards/champions/level-up", {
         method: "POST",
         body: JSON.stringify({ card_key: cardKey }),
       });
@@ -352,6 +369,7 @@ export function SpireTowerPanel({
       onSyncState(res.state);
     } catch {
       playSfx("pop");
+      setLevelingError(zh ? "升级未完成，请刷新药水余额后重试。" : "Could not level up. Refresh your potion balance and try again.");
     } finally {
       setLevelingBusy(false);
     }
@@ -393,7 +411,7 @@ export function SpireTowerPanel({
   }
 
   function handleBeginRun() {
-    if (!activeUr) return;
+    if (!activeChampion) return;
     runSequenceRef.current += 1;
     actionBusyRef.current = false;
     setCombatResolving(false);
@@ -410,10 +428,11 @@ export function SpireTowerPanel({
     setHoveredMapNodeId(null);
     setEnemyTurnBusy(false);
     setCompendiumTab(null);
+    setInspectedRelic(null);
     setPileModal(null);
     setDyingEnemyIds([]);
-    const urLv = urLevels[activeUr.card_key] || 1;
-    const initialRun = startSpireRun(activeUr, {
+    const urLv = championLevels[activeChampion.card_key] || 1;
+    const initialRun = startSpireRun(activeChampion, {
       urLevel: urLv,
       collectionBuffs,
       ascension: selectedAscension,
@@ -500,7 +519,9 @@ export function SpireTowerPanel({
 
     const vfx = vfxHandleRef.current;
     const cardVfx = pickCardVfx(card);
-    const fromX = isSummonAttack ? 0.36 : 0.24;
+    const heroPoint = getCombatAnchor(".spire-solo-combat-sprite", { x: 0.24, y: 0.52 });
+    const summonPoint = getCombatAnchor(".spire-summon-orb", { x: 0.36, y: 0.52 });
+    const { x: fromX, y: fromY } = isSummonAttack ? summonPoint : heroPoint;
 
     if (cardVfx === "adrenaline") {
       vfx?.play("adrenaline", 0.5, 0.48);
@@ -511,17 +532,15 @@ export function SpireTowerPanel({
       telemetry.hits.forEach((hit, hitIdx) => {
         const delayMs = hitIdx * 95;
         scheduleAnimation(() => {
-          const enemyIdx = prevEnemies.findIndex((e) => e.id === hit.enemyId);
-          const ex = prevEnemies.length <= 1 ? 0.74 : enemyIdx === 0 ? 0.62 : 0.85;
-          const ey = 0.48;
+          const { x: ex, y: ey } = getEnemyAnchor(hit.enemyId);
 
           if (hit.doomKill) {
-            vfx?.play("doom_exec", ex, ey, fromX, 0.52);
+            vfx?.play("doom_exec", ex, ey, fromX, fromY);
             vfx?.floatText(zh ? "☢️ 临界处决!!" : "☢️ EXECUTED!!", ex, ey - 0.16, "#34d399", 1.38);
             triggerShake("heavy");
             playSfx("impact", 4);
           } else {
-            vfx?.play(cardVfx, ex, ey, fromX, 0.52);
+            vfx?.play(cardVfx, ex, ey, fromX, fromY);
             const shownVal = hit.damage > 0 ? `${hit.damage}` : zh ? `格挡 ${hit.blocked}` : `BLK ${hit.blocked}`;
             const numColor =
               hit.damage === 0 ? "#93c5fd" : hit.damage >= 16 ? "#fde047" : "#ffffff";
@@ -541,15 +560,14 @@ export function SpireTowerPanel({
     prevEnemies.forEach((before, idx) => {
       const after = next.enemies[idx];
       if (!after) return;
-      const ex = prevEnemies.length <= 1 ? 0.74 : idx === 0 ? 0.62 : 0.85;
-      const ey = 0.48;
+      const { x: ex, y: ey } = getEnemyAnchor(before.id);
 
       if (after.doom > before.doom) {
-        if (!telemetry || telemetry.hits.length === 0) vfx?.play("doom", ex, ey, fromX, 0.52);
+        if (!telemetry || telemetry.hits.length === 0) vfx?.play("doom", ex, ey, fromX, fromY);
         vfx?.floatText(`☢️+${after.doom - before.doom}`, ex + 0.04, ey - 0.02, "#34d399", 0.78);
       }
       if (after.burn > before.burn) {
-        if (!telemetry || telemetry.hits.length === 0) vfx?.play("fire", ex, ey, fromX, 0.52);
+        if (!telemetry || telemetry.hits.length === 0) vfx?.play("fire", ex, ey, fromX, fromY);
         vfx?.floatText(`🔥+${after.burn - before.burn}`, ex + 0.04, ey + 0.05, "#fb923c", 0.76);
       }
       if (after.vulnerable > before.vulnerable) {
@@ -564,24 +582,24 @@ export function SpireTowerPanel({
     if (telemetry?.thornsTaken) {
       setPlayerHitFlash(true);
       scheduleAnimation(() => setPlayerHitFlash(false), 260);
-      vfx?.floatText(`🌵-${telemetry.thornsTaken}`, 0.24, 0.34, "#fb7185", 0.95);
+      vfx?.floatText(`🌵-${telemetry.thornsTaken}`, heroPoint.x, heroPoint.y - 0.1, "#fb7185", 0.95);
     }
     if (telemetry?.timeWarpTriggered) {
-      vfx?.play("hex", 0.24, 0.48);
+      vfx?.play("hex", heroPoint.x, heroPoint.y);
       flashBanner(zh ? "⌛ 时间扭曲 · 十二响断回合！" : "⌛ TIME WARP · TURN HALTED!", "enemy");
     }
 
     if (next.summonHp > prevSummon) {
-      vfx?.play("buff", 0.36, 0.54);
-      vfx?.floatText(`⚙️ +${next.summonHp - prevSummon}`, 0.36, 0.36, "#e879f9", 0.86);
+      vfx?.play("buff", summonPoint.x, summonPoint.y);
+      vfx?.floatText(`⚙️ +${next.summonHp - prevSummon}`, summonPoint.x, summonPoint.y - 0.1, "#e879f9", 0.86);
     }
     if (next.block > prevBlock) {
-      vfx?.play("block", 0.23, 0.54);
-      vfx?.floatText(`🛡️ +${next.block - prevBlock}`, 0.24, 0.34, "#7dd3fc", 0.86);
+      vfx?.play("block", heroPoint.x, heroPoint.y);
+      vfx?.floatText(`🛡️ +${next.block - prevBlock}`, heroPoint.x, heroPoint.y - 0.1, "#7dd3fc", 0.86);
     }
     if (next.hp > prevHp) {
-      vfx?.play("heal", 0.23, 0.54);
-      vfx?.floatText(`+${next.hp - prevHp}`, 0.24, 0.28, "#4ade80", 0.96);
+      vfx?.play("heal", heroPoint.x, heroPoint.y);
+      vfx?.floatText(`+${next.hp - prevHp}`, heroPoint.x, heroPoint.y - 0.1, "#4ade80", 0.96);
     }
 
     if (next.lastEvent === "win") {
@@ -614,6 +632,7 @@ export function SpireTowerPanel({
     const next = drinkSpirePotion(run, pot.uid);
     if (next === run) return;
     const vfx = vfxHandleRef.current;
+    const heroPoint = getCombatAnchor(".spire-solo-combat-sprite", { x: 0.24, y: 0.52 });
 
     if (next.newlyDealtUids.length > 0) {
       setDealWaveKey((k) => k + 1);
@@ -623,9 +642,9 @@ export function SpireTowerPanel({
     if (pot.id === "fire") {
       const targetIdx = Math.max(0, prevEnemies.findIndex((e) => e.id === run.selectedEnemyId && e.hp > 0));
       const target = prevEnemies[targetIdx] || prevEnemies.find((e) => e.hp > 0);
-      const ex = prevEnemies.length <= 1 ? 0.74 : targetIdx === 0 ? 0.62 : 0.85;
-      vfx?.play("fire", ex, 0.48, 0.24, 0.52);
-      vfx?.floatText("22", ex, 0.34, "#fb923c", 1.25);
+      const targetPoint = target ? getEnemyAnchor(target.id) : { x: 0.74, y: 0.48 };
+      vfx?.play("fire", targetPoint.x, targetPoint.y, heroPoint.x, heroPoint.y);
+      vfx?.floatText("22", targetPoint.x, targetPoint.y - 0.1, "#fb923c", 1.25);
       if (target) {
         setHitEnemyIds([target.id]);
         scheduleAnimation(() => setHitEnemyIds([]), 280);
@@ -633,16 +652,16 @@ export function SpireTowerPanel({
       triggerShake("heavy");
       playSfx("impact", 4);
     } else if (pot.id === "block") {
-      vfx?.play("block", 0.24, 0.52);
-      vfx?.floatText("🛡️ +14", 0.24, 0.34, "#7dd3fc", 0.9);
+      vfx?.play("block", heroPoint.x, heroPoint.y);
+      vfx?.floatText("🛡️ +14", heroPoint.x, heroPoint.y - 0.1, "#7dd3fc", 0.9);
       playSfx("claim");
     } else if (pot.id === "heal") {
-      vfx?.play("heal", 0.24, 0.52);
-      vfx?.floatText("+18 HP", 0.24, 0.3, "#4ade80", 1.0);
+      vfx?.play("heal", heroPoint.x, heroPoint.y);
+      vfx?.floatText("+18 HP", heroPoint.x, heroPoint.y - 0.1, "#4ade80", 1.0);
       playSfx("levelUp");
     } else {
-      vfx?.play("adrenaline", 0.24, 0.52);
-      vfx?.floatText(zh ? pot.name : pot.name_en, 0.24, 0.32, "#fde047", 0.86);
+      vfx?.play("adrenaline", heroPoint.x, heroPoint.y);
+      vfx?.floatText(zh ? pot.name : pot.name_en, heroPoint.x, heroPoint.y - 0.1, "#fde047", 0.86);
       playSfx("levelUp");
     }
     if (next.phase === "reward") playSfx("levelParty");
@@ -655,6 +674,8 @@ export function SpireTowerPanel({
     actionBusyRef.current = true;
     setHoveredCardIdx(null);
     setEnemyTurnBusy(true);
+    const heroPoint = getCombatAnchor(".spire-solo-combat-sprite", { x: 0.24, y: 0.52 });
+    const summonPoint = getCombatAnchor(".spire-summon-orb", { x: 0.36, y: 0.52 });
 
     const wait = (ms: number) => new Promise<void>((resolve) => scheduleAnimation(resolve, ms));
 
@@ -672,8 +693,8 @@ export function SpireTowerPanel({
     if (cur.lastBurnHandDamage > 0) {
       setPlayerHitFlash(true);
       scheduleAnimation(() => setPlayerHitFlash(false), 320);
-      vfxHandleRef.current?.play("fire", 0.24, 0.52, 0.24, 0.65);
-      vfxHandleRef.current?.floatText(`🔥-${cur.lastBurnHandDamage}`, 0.24, 0.34, "#fb923c", 1.2);
+      vfxHandleRef.current?.play("fire", heroPoint.x, heroPoint.y);
+      vfxHandleRef.current?.floatText(`🔥-${cur.lastBurnHandDamage}`, heroPoint.x, heroPoint.y - 0.1, "#fb923c", 1.2);
       triggerShake("light");
       playSfx("impact", 3);
     }
@@ -691,35 +712,35 @@ export function SpireTowerPanel({
       setRun(cur);
 
       if (outcome) {
-        const ex = cur.enemies.length <= 1 ? 0.74 : i === 0 ? 0.62 : 0.85;
+        const { x: ex, y: ey } = getEnemyAnchor(outcome.enemyId);
         if (outcome.doomExecuted) {
-          vfxHandleRef.current?.play("doom_exec", ex, 0.48, 0.24, 0.52);
-          vfxHandleRef.current?.floatText(zh ? "☢️ 处决!" : "☢️ DOOM!", ex, 0.34, "#34d399", 1.32);
+          vfxHandleRef.current?.play("doom_exec", ex, ey, heroPoint.x, heroPoint.y);
+          vfxHandleRef.current?.floatText(zh ? "☢️ 处决!" : "☢️ DOOM!", ex, ey - 0.1, "#34d399", 1.32);
           playSfx("impact", 4);
         } else if (outcome.burnDmg > 0) {
-          vfxHandleRef.current?.play("fire", ex, 0.48, ex, 0.48);
-          vfxHandleRef.current?.floatText(`🔥${outcome.burnDmg}`, ex, 0.34, "#fb923c", 0.95);
+          vfxHandleRef.current?.play("fire", ex, ey, ex, ey);
+          vfxHandleRef.current?.floatText(`🔥${outcome.burnDmg}`, ex, ey - 0.1, "#fb923c", 0.95);
         }
         if (!outcome.diedToBurn && !outcome.doomExecuted) {
           if (outcome.intentType === "attack" || outcome.intentType === "multi" || outcome.intentType === "debuff") {
             setEnemyLungeId(outcome.enemyId);
             scheduleAnimation(() => setEnemyLungeId(null), 290);
-            const hitX = outcome.summonAbsorbed > 0 && outcome.hpLoss === 0 ? 0.36 : 0.24;
+            const hitPoint = outcome.summonAbsorbed > 0 && outcome.hpLoss === 0 ? summonPoint : heroPoint;
 
             const hitCount = Math.max(1, outcome.hitsLanded.length);
             for (let hIdx = 0; hIdx < hitCount; hIdx++) {
               scheduleAnimation(() => {
-                vfxHandleRef.current?.play("claw", hitX, 0.52);
+                vfxHandleRef.current?.play("claw", hitPoint.x, hitPoint.y);
                 playSfx("impact", outcome.hpLoss >= 10 ? 3 : 2);
               }, hIdx * 105);
             }
 
             if (outcome.statusAdded) {
-              vfxHandleRef.current?.play("hex", 0.24, 0.5);
+              vfxHandleRef.current?.play("hex", heroPoint.x, heroPoint.y);
               vfxHandleRef.current?.floatText(
                 zh ? `☠️ 状态牌 +${outcome.statusAdded.count}` : `☠️ +${outcome.statusAdded.count} STATUS`,
-                0.24,
-                0.24,
+                heroPoint.x,
+                heroPoint.y - 0.1,
                 "#c084fc",
                 0.82,
               );
@@ -729,19 +750,19 @@ export function SpireTowerPanel({
               setPlayerHitFlash(true);
               scheduleAnimation(() => setPlayerHitFlash(false), 330);
               triggerShake(outcome.hpLoss >= 10 ? "heavy" : "light");
-              vfxHandleRef.current?.floatText(`-${outcome.hpLoss}`, 0.24, 0.34, "#ef4444", 1.28);
+              vfxHandleRef.current?.floatText(`-${outcome.hpLoss}`, heroPoint.x, heroPoint.y - 0.1, "#ef4444", 1.28);
             } else if (outcome.summonAbsorbed > 0) {
-              vfxHandleRef.current?.floatText(`⚙️-${outcome.summonAbsorbed}`, 0.36, 0.34, "#e879f9", 1.0);
+              vfxHandleRef.current?.floatText(`⚙️-${outcome.summonAbsorbed}`, summonPoint.x, summonPoint.y - 0.1, "#e879f9", 1.0);
             } else if (outcome.blocked > 0) {
-              vfxHandleRef.current?.play("block", 0.24, 0.52);
-              vfxHandleRef.current?.floatText(zh ? "完美格挡!" : "BLOCKED!", 0.24, 0.34, "#7dd3fc", 0.94);
+              vfxHandleRef.current?.play("block", heroPoint.x, heroPoint.y);
+              vfxHandleRef.current?.floatText(zh ? "完美格挡!" : "BLOCKED!", heroPoint.x, heroPoint.y - 0.1, "#7dd3fc", 0.94);
               playSfx("claim");
             }
           } else if (outcome.intentType === "block") {
-            vfxHandleRef.current?.play("block", ex, 0.48);
+            vfxHandleRef.current?.play("block", ex, ey);
             playSfx("claim");
           } else if (outcome.intentType === "buff") {
-            vfxHandleRef.current?.play("buff", ex, 0.48);
+            vfxHandleRef.current?.play("buff", ex, ey);
             playSfx("tick");
           }
         }
@@ -786,8 +807,15 @@ export function SpireTowerPanel({
   // ============================================================
   // 1. SLAY-THE-SPIRE 2 FULL-BLEED CHARACTER COVER SELECT + ASCENSION 0-10
   // ============================================================
+  const selectedPreview = activeChampion ? getSpireChampionPreview(activeChampion, championLevels[activeChampion.card_key] || 1, collectionBuffs) : null;
+  const compendiumProfile = run?.classProfile || selectedPreview?.profile;
+  const compendiumDialog = compendiumTab && compendiumProfile && (
+    <SpireCompendiumDialog profile={compendiumProfile} starterCards={run?.deck || selectedPreview?.starterCards || []}
+      tab={compendiumTab} onTabChange={setCompendiumTab} onClose={() => setCompendiumTab(null)} />
+  );
+
   if (!run) {
-    if (!activeUr) {
+    if (!activeChampion) {
       return (
         <section className="spire-lobby">
           <div className="market-header-card">
@@ -799,10 +827,11 @@ export function SpireTowerPanel({
       );
     }
 
-    const cls = resolveUrClassProfile(activeUr);
-    const urLv = urLevels[activeUr.card_key] || 1;
-    const lvCost = urLevelUpCost(urLv);
-    const effectiveHp = computeUrEffectiveMaxHp(activeUr, urLv, collectionBuffs);
+    const cls = resolveUrClassProfile(activeChampion);
+    const urLv = championLevels[activeChampion.card_key] || 1;
+    const lvCost = urLevelUpCost(urLv, activeChampion.rarity);
+    const preview = selectedPreview!;
+    const effectiveHp = preview.maxHp;
     const ascInfo = ASCENSION_TIERS[selectedAscension] || ASCENSION_TIERS[0];
 
     return (
@@ -830,7 +859,7 @@ export function SpireTowerPanel({
                 setCompendiumTab((prev) => (prev ? null : "cards"));
               }}
             >
-              <BookOpen size={15} /> {zh ? "尖塔百科（卡牌/遗物/药水/怪物特性）" : "Compendium"}
+              <BookOpen size={15} /> {zh ? "尖塔百科" : "Compendium"}
             </button>
           </div>
 
@@ -840,9 +869,14 @@ export function SpireTowerPanel({
                 {zh ? `${cls.title} · ${cls.mechanicTag}` : `${cls.title_en} · ${cls.mechanicTag_en}`}
               </span>
               <h2 className="spire-cover-name">
-                {zh ? activeUr.entity.name : activeUr.entity.name_en || activeUr.entity.name}
+                {zh ? activeChampion.entity.name : activeChampion.entity.name_en || activeChampion.entity.name}
                 <span className="spire-cover-lv">Lv.{urLv}</span>
               </h2>
+              <div className="spire-champion-tier">
+                <span className={`spire-tier-badge rarity-${activeChampion.rarity.toLowerCase()}`}>{activeChampion.rarity}</span>
+                <strong>{activeChampion.rarity === "UR" ? (zh ? "传奇英雄" : "Legendary hero") : (zh ? "精英英雄" : "Elite hero")}</strong>
+                <span>{zh ? "同等级同星级：SSR 基础生命与初始牌威力为 UR 的 82%，升级药水消耗为 60%。" : "At equal level and stars: SSR has 82% of UR base HP and starter power, with 60% of the potion cost."}</span>
+              </div>
 
               <div className="spire-cover-vitals">
                 <span className="vital-hp">
@@ -852,7 +886,21 @@ export function SpireTowerPanel({
                 <span className="muted" style={{ fontSize: "0.8rem" }}>
                   🃏 {zh ? `起手 ${selectedAscension >= 10 ? 11 : 10} 张标准牌组` : `${selectedAscension >= 10 ? 11 : 10}-Card Starter Deck`}
                 </span>
-                <StarRow stars={activeUr.stars} maxStars={activeUr.max_stars} size={13} />
+                <StarRow stars={activeChampion.stars} maxStars={activeChampion.max_stars} size={13} />
+              </div>
+
+              <div className="spire-champion-stats" aria-label={zh ? "实际出战属性" : "Battle stats"}>
+                <div><span>{zh ? "生命上限" : "Max HP"}</span><strong>{effectiveHp}</strong></div>
+                <div><span>{zh ? "基础打击" : "Strike"}</span><strong>{preview.strikeDamage}</strong></div>
+                <div><span>{zh ? "基础格挡" : "Guard"}</span><strong>{preview.guardBlock}</strong></div>
+              </div>
+
+              <div className="spire-signature-preview">
+                {preview.signatureCards.map((card, index) => <div className="spire-signature-row" key={`${activeChampion.card_key}-${index}`}>
+                  <span className="spire-signature-slot">{index === 0 ? (zh ? "常规技" : "Skill") : (zh ? "绝技" : "Signature")}</span>
+                  <div><strong>{zh ? card.name : card.name_en}</strong><SpireCardNumbers card={card} /></div>
+                  <span className="spire-signature-cost">{card.cost}ϟ</span>
+                </div>)}
               </div>
 
               <p className="spire-cover-lore">{zh ? cls.tagline : cls.tagline_en}</p>
@@ -903,7 +951,7 @@ export function SpireTowerPanel({
               {/* UR EXP Potion Level-Up Row */}
               <div className="spire-ur-upgrade-row">
                 <div>
-                  <strong>{zh ? `UR 战斗等级 Lv.${urLv}` : `UR Spire Lv.${urLv}`}</strong>
+                  <strong>{zh ? `${activeChampion.rarity} 战斗等级 Lv.${urLv}` : `${activeChampion.rarity} Spire Lv.${urLv}`}</strong>
                   <span>
                     {zh
                       ? `生命 +${((urLv - 1) * 2.5).toFixed(1)}% · 初始威力 +${(urLv - 1) * 2}%`
@@ -914,11 +962,12 @@ export function SpireTowerPanel({
                   type="button"
                   className="cards-btn-secondary"
                   disabled={levelingBusy || urLv >= 30 || expPotions < lvCost}
-                  onClick={() => void handleLevelUpUr(activeUr.card_key)}
+                  onClick={() => void handleLevelUpChampion(activeChampion.card_key)}
                 >
                   🧪 {urLv >= 30 ? "MAX" : zh ? `升级（消耗 ${lvCost} 药水）` : `Level Up (${lvCost})`}
                 </button>
               </div>
+              {levelingError && <p role="alert" className="spire-level-error">{levelingError}</p>}
             </div>
 
             <div className="spire-cover-hero-stage">
@@ -928,9 +977,9 @@ export function SpireTowerPanel({
                 aria-hidden="true"
               />
               <PixelHeroSpriteCanvas
-                entity={activeUr.entity}
-                skin={activeUr.active_skin}
-                stageIndex={activeUr.active_stage}
+                entity={activeChampion.entity}
+                skin={activeChampion.active_skin}
+                stageIndex={activeChampion.active_stage}
                 className="spire-cover-hero-sprite"
               />
               <div
@@ -939,31 +988,33 @@ export function SpireTowerPanel({
                 aria-hidden="true"
               />
               <span className="spire-cover-class-badge" style={{ borderColor: `${cls.accent}88`, color: cls.accent }}>
-                {zh ? activeUr.entity.title_badge || "限定 UR 传奇" : activeUr.entity.title_badge_en || "UR Champion"}
+                {zh ? activeChampion.entity.title_badge || activeChampion.rarity : activeChampion.entity.title_badge_en || activeChampion.rarity}
               </span>
             </div>
           </div>
 
           <div className="spire-cover-footer">
             <div className="spire-ur-strip">
-              {ownedUrs.map((ur) => {
-                const picked = ur.card_key === activeUr.card_key;
+              {ownedChampions.map((ur) => {
+                const picked = ur.card_key === activeChampion.card_key;
                 const uCls = resolveUrClassProfile(ur);
                 return (
                   <button
                     key={ur.card_key}
                     type="button"
-                    className={`spire-ur-portrait-btn ${picked ? "is-selected" : ""}`}
+                    className={`spire-ur-portrait-btn tier-${ur.rarity.toLowerCase()} ${picked ? "is-selected" : ""}`}
+                    aria-pressed={picked}
                     style={picked ? { borderColor: uCls.accent, boxShadow: `0 0 18px ${uCls.accent}55` } : undefined}
                     onClick={() => {
                       playSfx("tick");
-                      setSelectedUrKey(ur.card_key);
+                      setSelectedChampionKey(ur.card_key);
+                      setLevelingError("");
                     }}
                     title={`${zh ? ur.entity.name : ur.entity.name_en} (${zh ? uCls.title : uCls.title_en})`}
                   >
                     <PixelHeroSpriteCanvas entity={ur.entity} skin={ur.active_skin} className="spire-ur-thumb-sprite" />
                     <span className="spire-ur-thumb-name">{zh ? ur.entity.name : ur.entity.name_en}</span>
-                    <span className="spire-ur-thumb-lv">Lv.{urLevels[ur.card_key] || 1}</span>
+                    <span className="spire-ur-thumb-lv">{ur.rarity} · Lv.{championLevels[ur.card_key] || 1}</span>
                   </button>
                 );
               })}
@@ -986,8 +1037,8 @@ export function SpireTowerPanel({
             <strong>
               <Sparkles size={15} style={{ color: "#f5c451", verticalAlign: "-2px", marginRight: 6 }} />
               {zh
-                ? "图鉴收集全局百分比加成（仅 UR 出战 · N/R/SR/SSR 提供稳健上限加成并产经验药水）"
-                : "Collection Global % Mastery (UR-Only Combat · N/R/SR/SSR Grant % Buffs & EXP Potions)"}
+                ? "图鉴加成 · SSR / UR 单英雄出战"
+                : "Collection mastery · SSR / UR solo heroes"}
             </strong>
             <span className="muted" style={{ fontSize: "0.78rem" }}>
               {zh
@@ -1027,119 +1078,8 @@ export function SpireTowerPanel({
           </div>
         </div>
 
-        {/* STS2 Compendium Drawer */}
-        {compendiumTab && (
-          <div className="spire-compendium-panel">
-            <div className="spire-compendium-header">
-              <div className="spire-compendium-tabs">
-                {(
-                  [
-                    ["cards", zh ? "🃏 职业与连携卡池" : "🃏 Cards"],
-                    ["relics", zh ? "💎 遗物收集" : "💎 Relics"],
-                    ["potions", zh ? "🧪 药水研究所" : "🧪 Potions"],
-                    ["monsters", zh ? "👹 怪物机制图鉴" : "👹 Monsters"],
-                  ] as const
-                ).map(([key, label]) => (
-                  <button
-                    key={key}
-                    type="button"
-                    className={`filter-chip ${compendiumTab === key ? "active" : ""}`}
-                    onClick={() => {
-                      playSfx("tick");
-                      setCompendiumTab(key);
-                    }}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
-              <button type="button" className="cards-btn-secondary" onClick={() => setCompendiumTab(null)}>
-                <X size={14} /> {zh ? "收起百科" : "Close"}
-              </button>
-            </div>
+        {compendiumDialog}
 
-            {compendiumTab === "cards" && (
-              <div className="spire-hand-row">
-                {[...cls.starterCards.slice(8), ...cls.classDraftPool, ...DRAFT_COMBO_CARDS].map((c, idx) => (
-                  <div key={`${c.name}-${idx}`} className={`spire-hand-card kind-${c.kind}`}>
-                    <div className="spire-hand-card-top">
-                      <span className="spire-card-cost">{c.cost}⚡</span>
-                      <span className="spire-card-owner">{zh ? cls.title : cls.title_en}</span>
-                    </div>
-                    <div className="spire-card-art-frame">
-                      <SpireCardArtSvg card={{ ...c, uid: `comp_${idx}` }} />
-                    </div>
-                    <strong className="spire-card-title">{zh ? c.name : c.name_en}</strong>
-                    <p className="spire-card-desc">{zh ? c.desc : c.desc_en}</p>
-                  </div>
-                ))}
-              </div>
-            )}
-
-            {compendiumTab === "relics" && (
-              <div className="spire-compendium-grid">
-                {[...Object.values(UR_CLASS_PROFILES).map((p) => p.startingRelic), ...RUN_RELIC_POOL].map((rel) => (
-                  <div key={rel.id} className="spire-compendium-tile">
-                    <span className="spire-compendium-icon">{rel.icon}</span>
-                    <div>
-                      <strong>{zh ? rel.name : rel.name_en}</strong>
-                      <p>{zh ? rel.desc : rel.desc_en}</p>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-
-            {compendiumTab === "potions" && (
-              <div className="spire-compendium-grid">
-                {POTION_CATALOG.map((pot) => (
-                  <div key={pot.id} className="spire-compendium-tile">
-                    <span className="spire-compendium-icon">{pot.icon}</span>
-                    <div>
-                      <strong>{zh ? pot.name : pot.name_en}</strong>
-                      <p>{zh ? pot.desc : pot.desc_en}</p>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-
-            {compendiumTab === "monsters" && (
-              <div className="spire-monster-compendium-grid">
-                {ALL_COMPENDIUM_MONSTERS.map((m) => (
-                  <div key={m.name_en} className="spire-monster-codex-card">
-                    <SpireMonsterSvg
-                      enemy={{
-                        id: m.name_en,
-                        archetypeId: m.archetypeId,
-                        name: m.name,
-                        name_en: m.name_en,
-                        tier: m.tier,
-                        glyph: m.glyph,
-                        hp: 50,
-                        maxHp: 50,
-                        block: 0,
-                        strength: 0,
-                        weak: 0,
-                        vulnerable: 0,
-                        burn: 0,
-                        doom: 0,
-                        powers: { artifact: 0, platedArmor: 0, metallicize: 0, thorns: 0, ritual: 0, enrage: 0 },
-                        intent: { type: "attack", value: 10, moveTitle: "", moveTitle_en: "", label: "", label_en: "" },
-                        intentStep: 0,
-                      }}
-                    />
-                    <strong>{zh ? m.name : m.name_en}</strong>
-                    <span className={`spire-codex-tier tier-${m.tier}`}>
-                      {m.tier === "boss" ? "BOSS" : m.tier === "elite" ? "ELITE" : "NORMAL"}
-                    </span>
-                    <small className="spire-codex-trait">{zh ? m.trait_zh : m.trait_en}</small>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-        )}
       </section>
     );
   }
@@ -1187,9 +1127,12 @@ export function SpireTowerPanel({
           : pileModal === "exhaust"
             ? run.exhaustPile
             : [];
+  const pileTitle = pileModal === "deck" ? (zh ? "永久牌库" : "Master Deck")
+    : pileModal === "draw" ? (zh ? "抽牌堆 · 按名称展示" : "Draw Pile · Alphabetical")
+    : pileModal === "discard" ? (zh ? "弃牌堆" : "Discard Pile") : (zh ? "消耗堆" : "Exhaust Pile");
 
   return (
-    <section className={`spire-arena shake-${arenaShake}`}>
+    <section className={`spire-arena ${run.phase === "combat" ? "is-combat" : ""} shake-${arenaShake}`}>
       {/* CINEMATIC SPIRE OPENING / ACT CURTAIN OVERLAY */}
       {openingCinema && (
         <div
@@ -1315,6 +1258,9 @@ export function SpireTowerPanel({
         </div>
 
         <div className="spire-hud-right">
+          <button type="button" className="cards-btn-secondary spire-hud-btn" onClick={() => setCompendiumTab("cards")}>
+            <BookOpen size={14} /> {zh ? "百科" : "Codex"}
+          </button>
           <button
             type="button"
             className={`cards-btn-secondary spire-hud-btn spire-deck-hud-btn ${deckPulse ? "is-pulsing" : ""}`}
@@ -1338,56 +1284,14 @@ export function SpireTowerPanel({
       {run.relics.length > 0 && (
         <div className="spire-relics-strip">
           {run.relics.map((rel) => (
-            <span key={rel.id} className="spire-relic-pill" title={zh ? rel.desc : rel.desc_en}>
-              <span>{rel.icon}</span>
-              <strong>{zh ? rel.name : rel.name_en}</strong>
-            </span>
+            <SpireRelicBadge key={rel.id} relic={rel} onInspect={() => setInspectedRelic(rel)} />
           ))}
         </div>
       )}
 
-      {/* PILE VIEWER DRAWER (Deck / Draw Pile / Discard Pile / Exhaust Pile) */}
-      {pileModal && (
-        <div className="spire-deck-drawer">
-          <div className="spire-deck-drawer-head">
-            <strong>
-              {pileModal === "deck"
-                ? zh ? `完整永久牌库（${pileCardsToView.length} 张）` : `Master Deck (${pileCardsToView.length})`
-                : pileModal === "draw"
-                  ? zh ? `抽牌堆（${pileCardsToView.length} 张 · 按名称展示）` : `Draw Pile (${pileCardsToView.length} · Alphabetical)`
-                  : pileModal === "discard"
-                    ? zh ? `弃牌堆（${pileCardsToView.length} 张）` : `Discard Pile (${pileCardsToView.length})`
-                    : zh ? `消耗堆（${pileCardsToView.length} 张）` : `Exhaust Pile (${pileCardsToView.length})`}
-            </strong>
-            <button type="button" className="cards-btn-secondary" onClick={() => setPileModal(null)}>
-              <X size={14} /> {zh ? "关闭" : "Close"}
-            </button>
-          </div>
-          {pileCardsToView.length === 0 ? (
-            <span className="muted" style={{ fontSize: "0.85rem" }}>{zh ? "当前牌堆为空。" : "This pile is empty."}</span>
-          ) : (
-            <div className="spire-hand-row">
-              {pileCardsToView.map((card) => (
-                <div key={card.uid} className={`spire-hand-card kind-${card.kind} ${card.upgraded ? "is-upgraded" : ""}`}>
-                  <div className="spire-hand-card-top">
-                    <span className="spire-card-cost">{card.unplayable ? "—" : `${card.cost}⚡`}</span>
-                    <span className="spire-card-owner">
-                      {card.enchantment
-                        ? `${card.enchantment.icon} ${zh ? card.enchantment.name : card.enchantment.name_en}`
-                        : card.ownerName || (zh ? "战术牌" : "Card")}
-                    </span>
-                  </div>
-                  <div className="spire-card-art-frame">
-                    <SpireCardArtSvg card={card} />
-                  </div>
-                  <strong className="spire-card-title">{zh ? card.name : card.name_en}</strong>
-                  <p className="spire-card-desc">{zh ? card.desc : card.desc_en}</p>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-      )}
+      {compendiumDialog}
+      {inspectedRelic && <SpireRelicDialog relic={inspectedRelic} onClose={() => setInspectedRelic(null)} />}
+      {pileModal && <SpirePileDialog title={pileTitle} cards={pileCardsToView} onClose={() => setPileModal(null)} />}
 
       {/* PHASE A: NEOW */}
       {run.phase === "neow" && (
@@ -1434,7 +1338,6 @@ export function SpireTowerPanel({
           ? getDownstreamReachableIds(run.mapNodes, [hoveredMapNodeId])
           : new Set<string>();
         const actBossPreview = getActBossPreviewEnemy(run.act, run.loop);
-        const hoveredNode = hoveredMapNodeId ? run.mapNodes.find((n) => n.id === hoveredMapNodeId) : null;
 
         return (
           <div className="spire-map-shell">
@@ -1474,23 +1377,6 @@ export function SpireTowerPanel({
               </div>
 
               <div className="spire-map-stage-aspect">
-              {/* Left Elevation Floor Ruler */}
-              <div className="spire-map-floor-ruler" aria-hidden="true">
-                {Array.from({ length: ACT_MAP_TOTAL_ROWS }, (_, idx) => {
-                  const r = ACT_MAP_TOTAL_ROWS - idx;
-                  const activeRow = run.currentMapRow === r;
-                  return (
-                    <span
-                      key={r}
-                      className={`spire-ruler-mark ${activeRow ? "is-current" : ""} ${r === 6 || r === 11 || r === 12 ? "is-landmark" : ""}`}
-                    >
-                      {r}F{r === 12 ? " 👑" : r === 11 ? " 🔥" : r === 6 ? " 🎁" : ""}
-                    </span>
-                  );
-                })}
-              </div>
-
-              {/* True-Aspect 920x720 Cartography Canvas */}
                 <svg viewBox="0 0 920 720" preserveAspectRatio="none" className="spire-map-svg" aria-hidden="true">
                   <defs>
                     <radialGradient id="spireMapSummitGlow" cx="50%" cy="10%" r="55%">
@@ -1643,25 +1529,7 @@ export function SpireTowerPanel({
                 })}
               </div>
 
-              {/* Dynamic Bottom Route Inspector Strip */}
-              <div className="spire-map-inspector">
-                {hoveredNode ? (
-                  <>
-                    <strong>
-                      {hoveredNode.row}F · {zh ? MAP_NODE_META[hoveredNode.type].zh : MAP_NODE_META[hoveredNode.type].en}
-                    </strong>
-                    <span>
-                      {zh ? MAP_NODE_META[hoveredNode.type].desc_zh : MAP_NODE_META[hoveredNode.type].desc_en}
-                    </span>
-                  </>
-                ) : (
-                  <span className="muted">
-                    {zh
-                      ? `当前进度：第 ${run.currentMapRow} / ${ACT_MAP_TOTAL_ROWS} 阶 · 点击金环闪烁节点踏入下一房间`
-                      : `Progress: Step ${run.currentMapRow} / ${ACT_MAP_TOTAL_ROWS} · Click a pulsing gold medallion to advance`}
-                  </span>
-                )}
-              </div>
+
             </div>
           </div>
         );
@@ -1776,7 +1644,7 @@ export function SpireTowerPanel({
                     </span>
                   </div>
                   <div className="spire-actor-plate">
-                    <span className="spire-actor-rarity rarity-ur">UR</span>
+                    <span className={`spire-actor-rarity rarity-${run.champion.rarity.toLowerCase()}`}>{run.champion.rarity}</span>
                     <strong>{zh ? run.champion.entity.name : run.champion.entity.name_en}</strong>
                     <span className="spire-actor-stars">Lv.{run.championLevel}</span>
                   </div>
@@ -1856,6 +1724,7 @@ export function SpireTowerPanel({
                   return (
                     <button
                       key={enemy.id}
+                      data-enemy-id={enemy.id}
                       type="button"
                       disabled={dead || enemyTurnBusy || combatResolving}
                       className={[
@@ -2670,7 +2539,7 @@ export function SpireTowerPanel({
                 setRun(null);
               }}
             >
-              {zh ? "返回更换英雄 / 进阶难度" : "Change UR / Ascension"}
+              {zh ? "返回更换英雄 / 进阶难度" : "Change Hero / Ascension"}
             </button>
           </div>
         </div>

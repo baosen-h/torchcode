@@ -36,6 +36,50 @@ class CardsEngineTests(unittest.TestCase):
     def tearDown(self):
         self.tmp.cleanup()
 
+    def grant_champion_fixture(self, rarity):
+        self.store.get_state()
+        with self.store._connect() as connection:
+            row = connection.execute("SELECT * FROM card_entities WHERE rarity = ? LIMIT 1", (rarity,)).fetchone()
+            entity = self.store._row_to_entity(row)
+            self.store._grant_drawn_entity(connection, entity, "test", 1796600000)
+            connection.execute("UPDATE card_profile SET tower_json = ? WHERE profile_id = 'default'",
+                               ('{"exp_potions": 100, "ur_levels": {"lim_newton": 4}}',))
+        return entity["id"]
+
+    def test_ssr_leveling_keeps_ur_progress_and_survives_archive_roundtrip(self):
+        champion_key = self.grant_champion_fixture("SSR")
+        result = self.store.level_up_champion(champion_key)
+        self.assertEqual(result["level"], 2)
+        self.assertEqual(result["cost"], 3)
+        self.assertEqual(result["state"]["tower"]["exp_potions"], 97)
+        self.assertEqual(result["state"]["tower"]["champion_levels"], {"lim_newton": 4, champion_key: 2})
+        archive = self.store.export_archive()
+        self.store.reset_archive()
+        restored = self.store.import_archive(archive)["state"]
+        self.assertEqual(restored["tower"]["champion_levels"][champion_key], 2)
+        self.assertEqual(restored["tower"]["ur_levels"]["lim_newton"], 4)
+        self.assertEqual(self.store.level_up_ur("lim_newton")["level"], 5)
+
+    def test_champion_level_up_rejects_unowned_and_noncombat_cards_without_spending(self):
+        common_key = self.grant_champion_fixture("R")
+        for key in [common_key, "unowned-ssr"]:
+            with self.assertRaisesRegex(ValueError, "owned SSR or UR"):
+                self.store.level_up_champion(key)
+        self.assertEqual(self.store.get_state()["tower"]["exp_potions"], 100)
+
+    def test_champion_route_levels_ssr_and_rejects_insufficient_potions(self):
+        champion_key = self.grant_champion_fixture("SSR")
+        with TestClient(create_app(self.db_path)) as client:
+            response = client.post("/api/cards/champions/level-up", json={"card_key": champion_key})
+            self.assertEqual(response.status_code, 200, response.text)
+            self.assertEqual(response.json()["level"], 2)
+            invalid = client.post("/api/cards/champions/level-up", json={"card_key": "not-owned"})
+            self.assertEqual(invalid.status_code, 400)
+        with self.store._connect() as connection:
+            connection.execute("UPDATE card_profile SET tower_json = '{}' WHERE profile_id = 'default'")
+        with self.assertRaisesRegex(ValueError, "EXP Potions"):
+            self.store.level_up_champion(champion_key)
+
     def test_seed_populates_standard_and_limited_pools_separately(self):
         state = self.store.get_state()
         self.assertGreaterEqual(state["pool_stats"]["standard_total"], 1000)

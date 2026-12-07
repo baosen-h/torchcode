@@ -8,7 +8,7 @@
  *   - 12-Row × 7-Column Non-Crossing Winding Spire Act Map with organic cartography coordinates
  */
 
-import type { CardSkillEffects, CollectionCard, Rarity } from "@/components/card-visuals";
+import type { CardSkill, CardSkillEffects, CollectionCard, Rarity } from "@/components/card-visuals";
 
 export type SpirePhase =
   | "neow"
@@ -432,6 +432,59 @@ function scaleCardNumbers(
   return out;
 }
 
+function updateSpecialCardDescription(description: string, previous: SpireDeckCard["effects"], effects: SpireDeckCard["effects"]): string {
+  const suffixes = {
+    damage: "(?=\\s*(?:点(?:穿甲)?伤害|点重创|(?:piercing )?damage))",
+    aoe_damage: "(?=\\s*(?:点(?:群体)?伤害|(?:AoE )?damage))",
+    block: "(?=\\s*(?:点格挡|Block))",
+    doom: "(?=\\s*(?:层[「]?灾厄|Doom))",
+    burn: "(?=\\s*(?:层灼烧|Burn))",
+    summon: "(?=[」]?构装体生命|\\s*Construct HP)",
+  } as const;
+  let updated = description;
+  for (const [key, suffix] of Object.entries(suffixes)) {
+    const effect = key as keyof typeof suffixes;
+    if (!previous[effect] || previous[effect] === effects[effect]) continue;
+    const pattern = new RegExp(`(?<![\\d.])${previous[effect]}${suffix}`, "g");
+    updated = updated.replace(pattern, String(effects[effect]));
+  }
+  // Summon descriptions also use the compact “召唤 +6” / “Summons +5” form.
+  if (previous.summon && previous.summon !== effects.summon) {
+    updated = updated.replace(new RegExp(`((?:召唤|Summons?) \\+)${previous.summon}(?!\\d)`, "g"), `$1${effects.summon}`);
+  }
+  return updated;
+}
+
+function updateCardEffects<Card extends Omit<SpireDeckCard, "uid">>(card: Card, effects: SpireDeckCard["effects"]): Card {
+  const updated = { ...card, effects };
+  if (card.unplayable) return updated;
+  if (card.specialRule) return {
+    ...updated,
+    desc: updateSpecialCardDescription(card.desc, card.effects, effects),
+    desc_en: updateSpecialCardDescription(card.desc_en, card.effects, effects),
+  };
+  const lines: { zh: string; en: string }[] = [];
+  if (card.exhaust) lines.push({ zh: "消耗", en: "Exhaust" });
+  if (card.ethereal) lines.push({ zh: "虚无", en: "Ethereal" });
+  const hits = effects.hits || 1;
+  if (effects.damage) lines.push({ zh: `造成 ${effects.damage}${hits > 1 ? `×${hits}` : ""} 点伤害`, en: `Deal ${effects.damage}${hits > 1 ? ` × ${hits}` : ""} damage` });
+  if (effects.aoe_damage) lines.push({ zh: `对全体造成 ${effects.aoe_damage}${hits > 1 ? `×${hits}` : ""} 点伤害`, en: `Deal ${effects.aoe_damage}${hits > 1 ? ` × ${hits}` : ""} damage to all foes` });
+  if (effects.pierce) lines.push({ zh: "无视格挡", en: "Ignore Block" });
+  if (effects.block) lines.push({ zh: `获得 ${effects.block} 点格挡`, en: `Gain ${effects.block} Block` });
+  if (effects.heal) lines.push({ zh: `回复 ${effects.heal} 点生命`, en: `Heal ${effects.heal} HP` });
+  if (effects.draw) lines.push({ zh: `抽 ${effects.draw} 张牌`, en: `Draw ${effects.draw} cards` });
+  if (effects.energy) lines.push({ zh: `获得 ${effects.energy} 点能量`, en: `Gain ${effects.energy} Energy` });
+  if (effects.weak) lines.push({ zh: `施加 ${effects.weak} 层虚弱`, en: `Apply ${effects.weak} Weak` });
+  if (effects.vulnerable) lines.push({ zh: `施加 ${effects.vulnerable} 层易伤`, en: `Apply ${effects.vulnerable} Vulnerable` });
+  if (effects.burn) lines.push({ zh: `施加 ${effects.burn} 层灼烧`, en: `Apply ${effects.burn} Burn` });
+  if (effects.doom) lines.push({ zh: `施加 ${effects.doom} 层灾厄`, en: `Apply ${effects.doom} Doom` });
+  if (effects.summon) lines.push({ zh: `召唤 ${effects.summon} 点构装体生命`, en: `Summon ${effects.summon} Construct HP` });
+  if (effects.cleanse && effects.cleanse >= 99) lines.push({ zh: "清除全部虚弱与易伤", en: "Remove all Weak and Vulnerable" });
+  if (effects.cleanse && effects.cleanse < 99) lines.push({ zh: `清除 ${effects.cleanse} 层虚弱与易伤`, en: `Remove ${effects.cleanse} Weak and Vulnerable` });
+  if (!lines.length) return updated;
+  return { ...updated, desc: lines.map((line) => line.zh).join("；") + "。", desc_en: lines.map((line) => line.en).join(". ") + "." };
+}
+
 export function makeSoulCard(): SpireDeckCard {
   return {
     uid: nextUid("soul"),
@@ -563,18 +616,17 @@ function maybeEnchantDraftCard(card: SpireDeckCard, chance: number): SpireDeckCa
   if (picked.id === "sturdy" && nextEffects.block) {
     nextEffects.block += picked.bonus;
   }
-  return { ...card, effects: nextEffects, enchantment: picked };
+  return { ...updateCardEffects(card, nextEffects), enchantment: picked };
 }
 
 export function previewUpgradedCard(card: SpireDeckCard): SpireDeckCard {
   if (card.upgraded || card.kind === "curse" || card.kind === "status") return card;
-  return {
+  return updateCardEffects({
     ...card,
     upgraded: true,
     name: `${card.name}+`,
     name_en: `${card.name_en}+`,
-    effects: scaleCardNumbers(card.effects, 1.3, 1.3),
-  };
+  }, scaleCardNumbers(card.effects, 1.3, 1.3));
 }
 
 // ============================================================
@@ -769,8 +821,10 @@ export function resolveUrClassProfile(card: CollectionCard): UrClassProfile {
   return UR_CLASS_PROFILES.gravity;
 }
 
-export function urLevelUpCost(level: number): number {
-  return 5 + Math.max(0, level - 1) * 3;
+export function urLevelUpCost(level: number, rarity: Rarity = "UR"): number {
+  const baseCost = 5 + Math.max(0, level - 1) * 3;
+  if (rarity === "SSR") return Math.ceil(baseCost * 0.6);
+  return baseCost;
 }
 
 export function computeUrEffectiveMaxHp(
@@ -782,7 +836,50 @@ export function computeUrEffectiveMaxHp(
   const starMult = 1 + Math.max(0, champion.stars) * 0.06;
   const lvMult = 1 + Math.max(0, urLevel - 1) * 0.025;
   const collMult = 1 + Math.min(35, buffs.hp_pct || 0) / 100;
-  return Math.round(cls.baseHp * starMult * lvMult * collMult);
+  const rarityMultiplier = champion.rarity === "SSR" ? 0.82 : 1;
+  return Math.round(cls.baseHp * rarityMultiplier * starMult * lvMult * collMult);
+}
+
+export function isSpireChampion(card: CollectionCard): boolean {
+  return card.rarity === "SSR" || card.rarity === "UR";
+}
+
+function makeSignatureCard(skill: CardSkill, fallback: Omit<SpireDeckCard, "uid">): Omit<SpireDeckCard, "uid"> {
+  return {
+    name: skill.name,
+    name_en: skill.name_en || skill.name,
+    cost: Math.max(0, skill.cost ?? fallback.cost),
+    kind: (skill.kind as SpireDeckCard["kind"]) || fallback.kind,
+    desc: skill.desc || "",
+    desc_en: skill.desc_en || skill.desc || "",
+    effects: skill.effects || fallback.effects,
+  };
+}
+
+export function getSpireChampionPreview(champion: CollectionCard, level: number, buffs: CollectionBuffs) {
+  const profile = resolveUrClassProfile(champion);
+  const rarityMultiplier = champion.rarity === "SSR" ? 0.82 : 1;
+  const growth = (1 + Math.max(0, champion.stars) * 0.05) * (1 + Math.max(0, level - 1) * 0.02);
+  const attackMultiplier = rarityMultiplier * growth * (1 + Math.min(25, buffs.atk_pct || 0) / 100);
+  const blockMultiplier = rarityMultiplier * growth * (1 + Math.min(25, buffs.block_pct || 0) / 100);
+  const normalSkill = champion.entity.skills?.normal;
+  const specialSkill = champion.entity.skills?.special;
+  const normalCard = normalSkill ? makeSignatureCard(normalSkill, profile.starterCards[8]) : profile.starterCards[8];
+  const fallbackSpecial: Omit<SpireDeckCard, "uid"> = {
+    name: "传奇觉醒", name_en: "Heroic Awakening", cost: 2, kind: "burst",
+    desc: "造成 14 点伤害并抽 1 张牌。", desc_en: "Deal 14 damage and draw 1 card.", effects: { damage: 14, draw: 1 },
+  };
+  const specialCard = specialSkill ? makeSignatureCard(specialSkill, fallbackSpecial) : fallbackSpecial;
+  const starterCards = [...profile.starterCards.slice(0, 8), normalCard, specialCard].map((card) =>
+    updateCardEffects(card, scaleCardNumbers(card.effects, attackMultiplier, blockMultiplier)));
+  return {
+    profile,
+    maxHp: computeUrEffectiveMaxHp(champion, level, buffs),
+    strikeDamage: starterCards[0].effects.damage || 0,
+    guardBlock: starterCards[4].effects.block || 0,
+    starterCards,
+    signatureCards: starterCards.slice(8),
+  };
 }
 
 export const POTION_CATALOG: Omit<SpirePotion, "uid">[] = [
@@ -1893,59 +1990,24 @@ export function startSpireRun(
   champion: CollectionCard,
   opts?: { urLevel?: number; collectionBuffs?: CollectionBuffs; ascension?: number },
 ): SpireRunState {
+  if (!isSpireChampion(champion)) throw new Error("Only SSR and UR heroes can enter the Spire.");
   const urLevel = Math.max(1, opts?.urLevel ?? 1);
   const ascension = Math.max(0, Math.min(10, Math.round(opts?.ascension ?? 0)));
   const buffs = opts?.collectionBuffs || DEFAULT_BUFFS;
-  const cls = resolveUrClassProfile(champion);
-
-  const maxHp = computeUrEffectiveMaxHp(champion, urLevel, buffs);
+  const preview = getSpireChampionPreview(champion, urLevel, buffs);
+  const cls = preview.profile;
+  const maxHp = preview.maxHp;
   const startingHp = ascension >= 5 ? Math.max(1, Math.round(maxHp * 0.85)) : maxHp;
-  const starMult = 1 + Math.max(0, champion.stars) * 0.05;
-  const lvPowerMult = 1 + (urLevel - 1) * 0.02;
-  const atkMult = starMult * lvPowerMult * (1 + Math.min(25, buffs.atk_pct || 0) / 100);
-  const blkMult = starMult * lvPowerMult * (1 + Math.min(25, buffs.block_pct || 0) / 100);
   const ownerName = champion.entity.name;
 
-  // Authentic 10-card Starter Deck: 9 class starter cards (4 Strikes, 4 Defends, 1 Class Ace) + 1 UR Signature Skill!
-  const deck: SpireDeckCard[] = cls.starterCards.map((tpl) => ({
+  const deck: SpireDeckCard[] = preview.starterCards.map((tpl) => ({
     ...tpl,
     uid: nextUid("cls"),
     ownerKey: champion.card_key,
     ownerName,
-    ownerRarity: "UR",
-    effects: scaleCardNumbers(tpl.effects, atkMult, blkMult),
+    ownerRarity: champion.rarity,
+    effects: { ...tpl.effects },
   }));
-
-  if (champion.entity.skills?.special) {
-    const s = champion.entity.skills.special;
-    deck.push({
-      uid: nextUid("sig_s"),
-      ownerKey: champion.card_key,
-      ownerName,
-      ownerRarity: "UR",
-      name: s.name,
-      name_en: s.name_en || s.name,
-      cost: Math.max(1, s.cost ?? 2),
-      kind: (s.kind as SpireDeckCard["kind"]) || "burst",
-      desc: s.desc || "",
-      desc_en: s.desc_en || s.desc || "",
-      effects: scaleCardNumbers(s.effects || { damage: 15 }, atkMult, blkMult),
-    });
-  } else {
-    deck.push({
-      uid: nextUid("sig_fallback"),
-      ownerKey: champion.card_key,
-      ownerName,
-      ownerRarity: "UR",
-      name: "传奇觉醒",
-      name_en: "Heroic Awakening",
-      cost: 2,
-      kind: "burst",
-      desc: "造成 14 点伤害并抽 1 张牌。",
-      desc_en: "Deal 14 damage and draw 1 card.",
-      effects: scaleCardNumbers({ damage: 14, draw: 1 }, atkMult, blkMult),
-    });
-  }
 
   if (ascension >= 10) {
     deck.push(makeAscendersBaneCard());
@@ -2089,10 +2151,7 @@ export function chooseNeowBlessing(state: SpireRunState, optionId: string): Spir
   } else if (optionId === "neow_forge") {
     const upgradable = shuffle(next.deck.filter((c) => !c.upgraded && c.kind !== "curse")).slice(0, 2);
     for (const c of upgradable) {
-      c.upgraded = true;
-      c.name = `${c.name}+`;
-      c.name_en = `${c.name_en}+`;
-      c.effects = scaleCardNumbers(c.effects, 1.3, 1.3);
+      Object.assign(c, previewUpgradedCard(c));
     }
     if (next.potions.length < next.maxPotions) {
       next.potions.push({ ...POTION_CATALOG[0], uid: nextUid("pot") });
@@ -2114,6 +2173,7 @@ export function chooseNeowBlessing(state: SpireRunState, optionId: string): Spir
 }
 
 export function enterMapNode(state: SpireRunState, nodeId: string): SpireRunState {
+  if (state.phase !== "map") return state;
   const allowed = getSelectableMapNodeIds(state);
   if (!allowed.has(nodeId)) return state;
   const target = state.mapNodes.find((n) => n.id === nodeId);
@@ -2983,10 +3043,7 @@ export function chooseCampfireAction(
   } else if (action === "upgrade" && upgradeCardUid) {
     const target = next.deck.find((c) => c.uid === upgradeCardUid);
     if (target && !target.upgraded && target.kind !== "curse") {
-      target.upgraded = true;
-      target.name = `${target.name}+`;
-      target.name_en = `${target.name_en}+`;
-      target.effects = scaleCardNumbers(target.effects, 1.3, 1.3);
+      Object.assign(target, previewUpgradedCard(target));
     }
   }
   return returnToMapOrNextAct(next);
@@ -3060,10 +3117,7 @@ export function resolveEventChoice(state: SpireRunState, optionId: string): Spir
     next.hp = Math.max(1, next.hp - 11);
     const list = shuffle(next.deck.filter((c) => !c.upgraded && c.kind !== "curse")).slice(0, 2);
     for (const c of list) {
-      c.upgraded = true;
-      c.name = `${c.name}+`;
-      c.name_en = `${c.name_en}+`;
-      c.effects = scaleCardNumbers(c.effects, 1.3, 1.3);
+      Object.assign(c, previewUpgradedCard(c));
     }
     res = `献出 11 点生命，成功锻造强化了 ${list.length} 张技能卡！`;
   } else if (optionId === "forge_heal") {

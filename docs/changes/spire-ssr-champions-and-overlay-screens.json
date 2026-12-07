@@ -1,0 +1,35 @@
+{
+  "change": {
+    "id": "spire-ssr-champions-and-overlay-screens",
+    "date": "2026-12-07",
+    "title": {"zh-CN": "SSR 过渡英雄与尖塔独立查看界面", "en": "SSR progression heroes and separate Spire inspection screens"},
+    "summary": {
+      "zh-CN": "SSR 与 UR 均可单英雄出战、使用经验药水升级。相同职业、等级和星级下，SSR 基础生命与初始牌数值系数为 82%，升级药水消耗为 UR 的 60%（向上取整）；保留现有初始 UR、旧等级及存档。选人显示实际生命、打击、格挡和两张人物专属技能，面板与实战共用计算。地图节点放大至 54–60px，拉开楼层间距，保留滚动与触屏滑动但隐藏滚动条，移除左侧楼层奖励标尺与底部说明栏。百科、牌库和遗物详情使用独立原生对话框，不推移战场；遗物悬停改为文字提示，消除问号光标。命中、治疗及反击特效根据实际角色位置定位，适配手机纵向战场。",
+      "en": "SSR and UR heroes can enter solo runs and level up using EXP potions. At equal class, level and stars, SSR base HP and starter numbers use a factor of 82%; potion costs are 60% of UR costs, rounded up. Existing starter URs, levels and archives remain compatible. Selection shows real HP, Strike, Guard and two personal skills using the same calculations as combat. Enlarge map nodes to 54–60px and space floors apart; retain wheel/touch scrolling with hidden scrollbars while removing the left floor/reward ruler and bottom inspector. Compendium, piles and relic details open in native dialogs without shifting the battlefield. Relic tooltips replace the question-mark cursor. Anchor impact, healing and enemy effects to actual actor positions, including mobile layouts."
+    }
+  },
+  "section": "六、实现练习",
+  "paths": {"web": ["web/src/components/spire-overlays.tsx"], "api": ["api/cards.py", "api/cards_routes.py"]},
+  "problem": {
+    "key": "torchcode-build.spire-champion-rarity-rules",
+    "title": "计算尖塔英雄的稀有度系数与升级消耗",
+    "title_en": "Calculate Spire champion rarity factors and upgrade costs",
+    "difficulty": "Easy",
+    "categories": ["Web 开发与数据工程/前端、可视化与安全"],
+    "description": "实现 `champion_rules(rarity, level)`：输入稀有度与当前等级，返回生命系数、初始牌数值系数和升到下一级需要的药水数量。\n\n### Signature\n```python\ndef champion_rules(rarity: str, level: int) -> dict:\n    # keys: hp_factor, starter_factor, potion_cost\n```\n\n### Requirements\n- `rarity` 仅支持 `SSR`、`UR`，`level` 范围为 `1..29`；否则 `ValueError`。\n- UR：两个系数均为 `1.0`，药水数为 `5 + 3 * (level - 1)`。\n- SSR：两个系数均为 `0.82`，药水数为 UR 数量的 `60%`，向上取整。\n\n### Steps\n校验稀有度与等级 → 计算 UR 基础消耗 → 按稀有度返回系数与药水数。",
+    "description_en": "Implement `champion_rules(rarity, level)`: given a rarity and current level, return the HP factor, starter-number factor and potion cost to reach the next level.\n\n### Signature\n```python\ndef champion_rules(rarity: str, level: int) -> dict:\n    # keys: hp_factor, starter_factor, potion_cost\n```\n\n### Requirements\n- Support only `SSR` and `UR`, with `level` in `1..29`; otherwise raise `ValueError`.\n- UR: both factors are `1.0`; potions cost `5 + 3 * (level - 1)`.\n- SSR: both factors are `0.82`; potions cost `60%` of the UR amount, rounded up.\n\n### Steps\nValidate rarity and level → calculate the UR cost → return the factors and cost for the rarity.",
+    "examples": [
+      {"input": "champion_rules('SSR', 1)", "output": "{'hp_factor': 0.82, 'starter_factor': 0.82, 'potion_cost': 3}", "explanation": "UR 初次升级消耗 5，SSR 消耗 3。", "explanation_en": "The first UR upgrade costs 5 potions; SSR costs 3."},
+      {"input": "champion_rules('SSR', 2)", "output": "{'hp_factor': 0.82, 'starter_factor': 0.82, 'potion_cost': 5}", "explanation": "UR 消耗 8，SSR 的 4.8 向上取整为 5。", "explanation_en": "UR costs 8; SSR rounds 4.8 up to 5."}
+    ],
+    "images": [],
+    "initial_code": "# ✏️ YOUR IMPLEMENTATION HERE\n\ndef champion_rules(rarity: str, level: int) -> dict:\n    pass\n",
+    "solution": "```python\ndef champion_rules(rarity: str, level: int) -> dict:\n    if rarity not in ('SSR', 'UR') or not 1 <= level <= 29:\n        raise ValueError('Invalid champion or level')\n    cost = 5 + 3 * (level - 1)\n    if rarity == 'SSR':\n        return {'hp_factor': 0.82, 'starter_factor': 0.82, 'potion_cost': (cost * 3 + 4) // 5}\n    return {'hp_factor': 1.0, 'starter_factor': 1.0, 'potion_cost': cost}\n```",
+    "solution_en": "```python\ndef champion_rules(rarity: str, level: int) -> dict:\n    if rarity not in ('SSR', 'UR') or not 1 <= level <= 29:\n        raise ValueError('Invalid champion or level')\n    cost = 5 + 3 * (level - 1)\n    if rarity == 'SSR':\n        return {'hp_factor': 0.82, 'starter_factor': 0.82, 'potion_cost': (cost * 3 + 4) // 5}\n    return {'hp_factor': 1.0, 'starter_factor': 1.0, 'potion_cost': cost}\n```",
+    "test_cases": [
+      {"id": "factors", "name": "稀有度与首次升级", "enabled": true, "code": "assert champion_rules('SSR', 1) == {'hp_factor': 0.82, 'starter_factor': 0.82, 'potion_cost': 3}\nassert champion_rules('UR', 1) == {'hp_factor': 1.0, 'starter_factor': 1.0, 'potion_cost': 5}"},
+      {"id": "rounding", "name": "向上取整与末次升级", "enabled": true, "code": "assert champion_rules('SSR', 2)['potion_cost'] == 5\nassert champion_rules('UR', 29)['potion_cost'] == 89\nassert champion_rules('SSR', 29)['potion_cost'] == 54"},
+      {"id": "invalid", "name": "不支持的英雄与满级", "enabled": true, "code": "for rarity, level in [('SR', 1), ('SSR', 0), ('UR', 30)]:\n    try:\n        champion_rules(rarity, level)\n    except ValueError:\n        continue\n    assert False, 'Expected ValueError'"}
+    ]
+  }
+}

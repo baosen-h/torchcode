@@ -68,6 +68,82 @@ test("all four classes start with four strikes, four guards and two signature ca
   }
 });
 
+test("SSR has a complete starter deck with visible rarity differences at equal level", () => {
+  const legendary = champion("lim_newton");
+  const elite = { ...legendary, rarity: "SSR" };
+  const standard = engine.startSpireRun(legendary);
+  const transition = engine.startSpireRun(elite);
+  assert.equal(transition.deck.length, 10);
+  assert.equal(transition.maxHp, 64);
+  assert.equal(standard.maxHp, 78);
+  assert.equal(transition.deck[0].effects.damage, 5);
+  assert.equal(transition.deck[4].effects.block, 4);
+  assert.match(transition.deck[0].desc_en, /5 damage/);
+  assert.match(transition.deck[4].desc_en, /4 Block/);
+  assert.match(engine.previewUpgradedCard(transition.deck[0]).desc_en, /7 damage/);
+  assert.equal(standard.deck[0].effects.damage, 6);
+  assert.equal(standard.deck[4].effects.block, 5);
+  assert.ok(transition.deck.every((card) => card.ownerRarity === "SSR"));
+  assert.ok(transition.relics.some((relic) => relic.id === transition.classProfile.startingRelic.id));
+  assert.equal(engine.urLevelUpCost(1, "SSR"), 3);
+  assert.equal(engine.urLevelUpCost(2, "SSR"), 5);
+  assert.equal(engine.urLevelUpCost(1, "UR"), 5);
+  for (const rarity of ["N", "R", "SR"]) {
+    assert.throws(() => engine.startSpireRun({ ...legendary, rarity }), /SSR and UR/);
+  }
+});
+
+test("campfire, blessing and event upgrades keep descriptions equal to actual effects", () => {
+  const run = engine.startSpireRun({ ...champion("lim_newton"), rarity: "SSR" });
+  const campfire = engine.chooseCampfireAction({ ...run, phase: "campfire" }, "upgrade", run.deck[0].uid);
+  const blessing = engine.chooseNeowBlessing(run, "neow_forge");
+  const event = engine.resolveEventChoice({ ...run, phase: "event", activeEvent: { id: "forge" } }, "forge_two");
+  for (const [upgraded, count] of [[campfire, 1], [blessing, 2], [event, 2]]) {
+    const cards = upgraded.deck.filter((card) => card.upgraded);
+    assert.equal(cards.length, count);
+    for (const card of cards) {
+      assert.deepEqual(card, engine.previewUpgradedCard(run.deck.find((original) => original.uid === card.uid)));
+    }
+  }
+  assert.equal(run.deck[0].upgraded, undefined);
+  assert.equal(run.deck[0].effects.damage, 5);
+});
+
+test("hero preview and run use the same two personal skills and scaled combat numbers", () => {
+  const hero = champion("lim_newton");
+  hero.entity.skills = {
+    normal: { name: "棱镜", name_en: "Prism", cost: 1, kind: "attack", effects: { damage: 11, vulnerable: 2 } },
+    special: { name: "引力", name_en: "Gravity", cost: 2, kind: "burst", effects: { aoe_damage: 22, weak: 2 } },
+  };
+  const initial = engine.startSpireRun(hero);
+  const buffs = { ...initial.collectionBuffs, hp_pct: 10, atk_pct: 12, block_pct: 8 };
+  const preview = engine.getSpireChampionPreview(hero, 6, buffs);
+  const run = engine.startSpireRun(hero, { urLevel: 6, collectionBuffs: buffs });
+  assert.equal(preview.maxHp, run.maxHp);
+  assert.equal(preview.strikeDamage, run.deck[0].effects.damage);
+  assert.equal(preview.guardBlock, run.deck[4].effects.block);
+  assert.deepEqual(preview.signatureCards.map((card) => card.effects), run.deck.slice(8).map((card) => card.effects));
+  assert.deepEqual(run.deck.slice(8).map((card) => card.name_en), ["Prism", "Gravity"]);
+  const elite = engine.startSpireRun({ ...hero, rarity: "SSR" }, { urLevel: 6, collectionBuffs: buffs });
+  assert.ok(run.maxHp > elite.maxHp);
+  assert.ok(run.deck[8].effects.damage > elite.deck[8].effects.damage);
+  assert.ok(run.deck[9].effects.aoe_damage > elite.deck[9].effects.aoe_damage);
+});
+
+test("special card descriptions update effect numbers while preserving rule constants", () => {
+  const profile = engine.UR_CLASS_PROFILES.summon;
+  const guard = { ...profile.starterCards[8], uid: "guard" };
+  const upgraded = engine.previewUpgradedCard(guard);
+  assert.match(upgraded.desc, /召唤 \+8/);
+  assert.match(upgraded.desc_en, /Summon \+8 Construct HP/);
+  assert.match(upgraded.desc_en, /7 Block/);
+  const scaling = { ...engine.UR_CLASS_PROFILES.gravity.classDraftPool[0], uid: "scaling" };
+  const scaled = engine.previewUpgradedCard(scaling);
+  assert.match(scaled.desc_en, /8 damage \+4/);
+  assert.match(scaled.desc, /8 点伤害/);
+  assert.match(scaled.desc, /起手 5 张/);
+});
+
 test("500 seeded maps have reachable rooms, non-crossing routes and a reachable boss", () => {
   for (let seed = 1; seed <= 500; seed++) {
     const nodes = withSeed(seed, () => engine.generateActMap(1 + seed % 6, seed % 11));

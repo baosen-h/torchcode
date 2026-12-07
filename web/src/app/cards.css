@@ -2621,7 +2621,7 @@
   border: 1px solid rgba(245, 196, 81, 0.28);
   font-size: 0.76rem;
   color: #fde68a;
-  cursor: help;
+  cursor: pointer;
 }
 
 /* Active Combat Stage: Slay-the-Spire 2 Dark Fantasy Arena, VFX & Arched Card Fan */
@@ -4817,7 +4817,7 @@
 .spire-map-scroll-frame {
   position: relative;
   border-radius: 20px;
-  padding: 18px 18px 14px 66px;
+  padding: 24px 12px;
   background:
     radial-gradient(ellipse 65% 42% at 50% 8%, rgba(245, 196, 81, 0.14), transparent 66%),
     radial-gradient(ellipse 80% 55% at 50% 92%, rgba(56, 189, 248, 0.08), transparent 68%),
@@ -4827,9 +4827,9 @@
     inset 0 0 60px rgba(0, 0, 0, 0.65),
     0 18px 40px rgba(0, 0, 0, 0.45);
   overflow: auto;
-  max-height: min(76vh, 900px);
+  height: clamp(460px, 68dvh, 740px);
   overscroll-behavior: contain;
-  scrollbar-width: thin;
+  scrollbar-width: none;
 }
 
 .spire-map-boss-summit {
@@ -4878,42 +4878,16 @@
   color: #fffbeb;
 }
 
-.spire-map-floor-ruler {
-  position: absolute;
-  left: -52px;
-  top: 0;
-  bottom: 0;
-  width: 46px;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  align-items: flex-end;
-  padding: 20px 6px 18px 0;
-  border-right: 1px dashed rgba(255, 255, 255, 0.12);
-  pointer-events: none;
-}
 
-.spire-ruler-mark {
-  font-size: 0.68rem;
-  font-weight: 800;
-  color: #64748b;
-}
 
-.spire-ruler-mark.is-landmark {
-  color: #cbd5e1;
-}
 
-.spire-ruler-mark.is-current {
-  color: #fde047;
-  text-shadow: 0 0 8px rgba(250, 204, 21, 0.65);
-}
 
 .spire-map-stage-aspect {
   position: relative;
   width: 100%;
   max-width: 900px;
-  min-width: 540px;
-  height: 850px;
+  min-width: 660px;
+  height: 1480px;
   margin: 0 auto;
 }
 
@@ -4941,9 +4915,9 @@
 }
 
 .spire-carto-medallion {
-  width: 40px;
-  height: 40px;
-  padding: 6px;
+  width: 60px;
+  height: 60px;
+  padding: 12px;
   border-radius: 50%;
   background: radial-gradient(circle at 35% 30%, #2b273d, #151320);
   border: 2px solid rgba(226, 232, 240, 0.28);
@@ -4955,9 +4929,9 @@
 }
 
 .spire-carto-node.type-boss .spire-carto-medallion {
-  width: 60px;
-  height: 60px;
-  padding: 10px;
+  width: 84px;
+  height: 84px;
+  padding: 16px;
   border-width: 2.5px;
   border-color: #f5c451;
   background: radial-gradient(circle at 35% 28%, #472425, #1b1322);
@@ -4989,11 +4963,11 @@
 }
 
 .spire-carto-tag {
-  padding: 1px 6px;
+  padding: 3px 7px;
   border-radius: 999px;
   background: rgba(10, 10, 18, 0.82);
   color: #cbd5e1;
-  font-size: 0.64rem;
+  font-size: 0.76rem;
   font-weight: 800;
   white-space: nowrap;
   pointer-events: none;
@@ -5072,24 +5046,7 @@
   transform: translate(-50%, -50%) scale(1.16);
 }
 
-.spire-map-inspector {
-  margin-top: 8px;
-  padding: 9px 14px;
-  border-radius: 12px;
-  background: rgba(10, 10, 18, 0.72);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-  font-size: 0.8rem;
-  text-align: center;
-}
 
-.spire-map-inspector strong {
-  color: #fde68a;
-}
 
 /* 3. Battle Intro, Monster Speech Bubbles, Powers & HP Bar Forecast */
 @keyframes spireHeroDashIn {
@@ -5729,25 +5686,21 @@
     display: none;
   }
   .spire-map-scroll-frame {
-    padding: 14px 10px 12px 42px;
-  }
-  .spire-map-floor-ruler {
-    left: -38px;
-    width: 34px;
+    padding: 20px 8px;
   }
   .spire-carto-medallion {
-    width: 38px;
-    height: 38px;
-    padding: 4px;
+    width: 54px;
+    height: 54px;
+    padding: 10px;
   }
   .spire-carto-node.type-boss .spire-carto-medallion {
-    width: 44px;
-    height: 44px;
-    padding: 6px;
+    width: 76px;
+    height: 76px;
+    padding: 14px;
   }
   .spire-carto-tag {
-    font-size: 0.54rem;
-    padding: 0 4px;
+    font-size: 0.75rem;
+    padding: 2px 5px;
   }
   .spire-tabletop-row {
     grid-template-columns: 1fr;
@@ -5777,7 +5730,142 @@
   }
 }
 
+.spire-map-scroll-frame::-webkit-scrollbar {
+  display: none;
+}
+
+.spire-champion-tier {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  color: #e6e0d6;
+  font-size: 0.85rem;
+}
+
+.spire-champion-tier > span:last-child {
+  width: 100%;
+  color: #a6a6b0;
+  font-size: 0.75rem;
+  line-height: 1.5;
+}
+
+.spire-tier-badge {
+  padding: 3px 8px;
+  border-radius: 5px;
+  border: 1px solid currentColor;
+  font-size: 0.75rem;
+  font-weight: 900;
+}
+
+.spire-tier-badge.rarity-ur { color: #ffc28c; background: #ed893917; }
+.spire-tier-badge.rarity-ssr { color: #c7b5fa; background: #a78bfa17; }
+.spire-actor-rarity.rarity-ssr { color: #ddd0ff; background: #a78bfa30; }
+.spire-ur-portrait-btn.tier-ssr .spire-ur-thumb-lv { color: #c4b5fd; }
+
+.spire-champion-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  border-block: 1px solid #ffffff12;
+  padding-block: 12px;
+  gap: 12px;
+}
+
+.spire-champion-stats > div { display: flex; flex-direction: column; gap: 4px; }
+.spire-champion-stats span { color: #a7a7b3; font-size: 0.75rem; }
+.spire-champion-stats strong { color: #f4f1e9; font-size: 1.35rem; font-variant-numeric: tabular-nums; }
+.spire-signature-preview { display: flex; flex-direction: column; gap: 10px; }
+.spire-signature-row { display: flex; align-items: center; gap: 12px; }
+.spire-signature-row > div { flex: 1; min-width: 0; }
+.spire-signature-row > div > strong { font-size: 0.88rem; color: #f1e6d4; }
+.spire-signature-slot { color: #9999a7; font-size: 0.75rem; min-width: 3em; }
+.spire-signature-cost { color: #f5ce88; font-weight: 800; }
+.spire-preview-numbers { display: flex; flex-wrap: wrap; gap: 5px 12px; margin-top: 5px; }
+.spire-preview-numbers > span { color: #a8b5bf; font-size: 0.75rem; white-space: nowrap; }
+.spire-preview-numbers strong { color: #f2efe7; }
+.spire-level-error { color: #fca5a5; font-size: 0.8rem; }
+.spire-cover-dossier { gap: 14px; }
+.spire-cover-lore { display: none; }
+.spire-ur-strip { max-height: 260px; overflow-y: auto; scrollbar-width: thin; }
+
+/* Top-layer screens keep the map and battlefield anchored beneath them. */
+.modal.spire-dialog {
+  width: min(1080px, calc(100vw - 40px));
+  max-height: min(820px, calc(100dvh - 56px));
+  border-radius: 18px;
+  background: #17171d;
+  border: 1px solid #45404a;
+  overflow: hidden;
+  box-shadow: 0 30px 120px #000b;
+  animation: spireDialogEnter 160ms ease-out;
+}
+
+.modal.spire-dialog::backdrop { background: #08080bc9; backdrop-filter: blur(5px); }
+.spire-dialog > .modal-content { padding: 0; display: flex; flex-direction: column; max-height: inherit; }
+.spire-dialog .modal-heading { margin: 0; padding: 20px 24px; border-bottom: 1px solid #ffffff12; flex-shrink: 0; }
+.spire-dialog .modal-heading h2 { font-size: 1.12rem; font-weight: 700; }
+.spire-dialog .modal-heading .icon-button { color: #b5b5c0; background: #ffffff08; border-radius: 8px; }
+.spire-dialog .spire-compendium-panel { padding: 0; background: transparent; border: 0; min-height: 0; gap: 0; overflow-y: auto; }
+.spire-dialog .spire-compendium-header { position: sticky; top: 0; z-index: 5; background: #17171df5; padding: 16px 24px; border-bottom: 1px solid #ffffff0c; }
+.spire-dialog .spire-compendium-tabs { gap: 8px; }
+.spire-dialog .spire-compendium-tabs button { padding: 9px 12px; border-radius: 8px; min-height: 38px; }
+.spire-dialog .spire-hand-row,
+.spire-dialog-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 16px; padding: 24px; }
+.spire-dialog-cards { overflow-y: auto; min-height: 0; }
+.spire-dialog .spire-hand-card { width: auto; margin: 0; min-width: 0; min-height: 238px; display: flex; flex-direction: column; gap: 8px; padding: 16px; border-radius: 12px; }
+.spire-dialog .spire-hand-card .spire-card-title { font-size: 0.95rem; }
+.spire-dialog .spire-hand-card .spire-card-desc { font-size: 0.8rem; color: #aeb2bf; }
+.spire-dialog .spire-card-art-frame { height: 70px; }
+.spire-dialog .spire-compendium-grid,
+.spire-dialog .spire-monster-compendium-grid { padding: 24px; }
+.spire-dialog .spire-compendium-tile p { font-size: 0.84rem; line-height: 1.6; }
+.spire-dialog p.muted { padding: 20px 24px; }
+.spire-dialog.spire-relic-dialog { width: min(440px, calc(100vw - 40px)); }
+.spire-relic-detail { padding: 24px; display: flex; gap: 18px; align-items: center; }
+.spire-relic-detail > span { font-size: 2.5rem; }
+.spire-relic-detail p { color: #c8c4bc; font-size: 0.95rem; line-height: 1.7; margin: 0; }
+.spire-relic-anchor { position: relative; display: inline-flex; }
+.spire-relic-tooltip { display: none; position: absolute; top: calc(100% + 9px); left: 0; width: min(290px, 78vw); padding: 14px 16px; z-index: 30; border: 1px solid #66553c; border-radius: 10px; background: #1b191f; box-shadow: 0 10px 36px #0008; pointer-events: none; }
+.spire-relic-tooltip strong { display: block; font-size: 0.86rem; color: #f5d19b; margin-bottom: 6px; }
+.spire-relic-tooltip > span { color: #c7c4cc; font-size: 0.8rem; line-height: 1.65; }
+.spire-relic-anchor:hover .spire-relic-tooltip,
+.spire-relic-anchor:focus-within .spire-relic-tooltip { display: block; }
+.spire-relics-strip { position: relative; z-index: 8; }
+.spire-relic-pill:focus-visible,
+.spire-carto-node:focus-visible { outline: 2px solid #f2bb72; outline-offset: 4px; }
+
+@keyframes spireDialogEnter {
+  from { opacity: 0; transform: translateY(10px) scale(0.985); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@media (min-width: 1024px) {
+  .spire-arena.is-combat { gap: 14px; }
+  .spire-arena.is-combat .spire-stage-shell { min-height: 310px; }
+  .spire-arena.is-combat .spire-battlefield { min-height: 310px; padding-block: 18px; }
+  .spire-arena.is-combat .spire-solo-hero-stage { min-height: 255px; }
+  .spire-arena.is-combat .spire-solo-combat-sprite { width: 166px; height: 166px; }
+  .spire-arena.is-combat .spire-monster-stage-wrap { min-height: 136px; }
+  .spire-arena.is-combat .spire-card-fan { padding-top: 20px; padding-bottom: 24px; min-height: 248px; }
+}
+
+@media (max-width: 600px) {
+  .modal.spire-dialog { width: calc(100vw - 20px); max-height: calc(100dvh - 24px); border-radius: 14px; }
+  .spire-dialog .modal-heading { padding: 16px; }
+  .spire-dialog .spire-compendium-header { padding: 12px; }
+  .spire-dialog .spire-compendium-tabs { display: grid; width: 100%; grid-template-columns: repeat(2, 1fr); }
+  .spire-dialog .spire-hand-row,
+  .spire-dialog-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; padding: 12px; }
+  .spire-dialog .spire-hand-card { padding: 12px 10px; }
+  .spire-dialog .spire-card-owner { display: none; }
+  .spire-dialog .spire-compendium-grid,
+  .spire-dialog .spire-monster-compendium-grid { padding: 12px; }
+  .spire-relic-anchor:nth-child(n+3) .spire-relic-tooltip { left: auto; right: 0; }
+  .spire-cover-dossier { gap: 12px; }
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .modal.spire-dialog { animation: none; }
   .spire-arena *,
   .spire-arena *::before,
   .spire-arena *::after {
