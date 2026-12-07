@@ -100,6 +100,11 @@ interface CardsState {
   banners: {
     limited: {
       slot: number;
+      week_number?: number;
+      cadence?: string;
+      track?: "frontier" | "history";
+      track_label?: string;
+      track_label_en?: string;
       ends_at: number;
       remaining_seconds: number;
       featured: CardEntity | null;
@@ -796,7 +801,9 @@ export function CardsStudio() {
                 <div className="banner-hero-info">
                   <span className="banner-kicker">
                     <Crown size={15} />
-                    {t("双周限定 UP")} · {t("剩余")} {formatCountdown(limitedLeft)}
+                    {locale === "en"
+                      ? state.banners.limited.track_label_en || "Weekly Limited UR"
+                      : state.banners.limited.track_label || "每周限定 UP"} · {t("剩余")} {formatCountdown(limitedLeft)}
                   </span>
                   <h2>{locale === "en" && featuredHero.name_en ? featuredHero.name_en : featuredHero.name}</h2>
                   <p className="banner-hero-sub">

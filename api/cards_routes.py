@@ -166,4 +166,11 @@ def create_cards_router(workspace_getter: Callable) -> APIRouter:
             turns_played=request.turns_played,
         )
 
+    @router.post("/ur/level-up")
+    def level_up_ur(request: StarUpRequest):
+        try:
+            return cards_store().level_up_ur(request.card_key)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+
     return router

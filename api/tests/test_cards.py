@@ -167,19 +167,27 @@ class CardsEngineTests(unittest.TestCase):
         after_total = self.store.get_state()["pool_stats"]["standard_total"]
         self.assertEqual(after_total, before_total + 1)
 
-        # Open a pack, export archive, reset back to Lv.1 empty, then re-import to restore!
-        self.store.open_pack("base", count=1)
+        # Starter UR (lim_newton) is auto-granted on Day 1 so players can play Endless Spire immediately!
         self.assertEqual(len(self.store.get_state()["collection"]), 1)
+        self.assertEqual(self.store.get_state()["collection"][0]["card_key"], "lim_newton")
+
+        # Open a pack -> adds 1 card (total 2) + grants EXP Potions + updates Collection % buffs
+        self.store.open_pack("base", count=1)
+        state_after_open = self.store.get_state()
+        self.assertEqual(len(state_after_open["collection"]), 2)
+        self.assertGreater(state_after_open["tower"]["exp_potions"], 0)
         exported = self.store.export_archive()
         self.assertEqual(exported["format"], "torchcode-cards-save-v1")
 
         reset_res = self.store.reset_archive()
-        self.assertEqual(len(reset_res["state"]["collection"]), 0)
+        # Reset returns to Lv.1 with only the free Starter UR champion
+        self.assertEqual(len(reset_res["state"]["collection"]), 1)
+        self.assertEqual(reset_res["state"]["collection"][0]["card_key"], "lim_newton")
         self.assertEqual(reset_res["state"]["profile"]["level"], 1)
 
         imported = self.store.import_archive(exported)
-        self.assertEqual(imported["imported_cards"], 1)
-        self.assertEqual(len(imported["state"]["collection"]), 1)
+        self.assertEqual(imported["imported_cards"], 2)
+        self.assertEqual(len(imported["state"]["collection"]), 2)
 
     def test_biweekly_limited_100_hard_pity_and_pity_persistence(self):
         t_sat = datetime(2026, 12, 5, 20, 0, 0, tzinfo=UTC8).timestamp()
@@ -200,9 +208,12 @@ class CardsEngineTests(unittest.TestCase):
             self.assertFalse(any(p["entity"]["id"] == featured_1 for p in res["pulls"]))
         self.assertEqual(self.store.get_state(now=t_sat)["profile"]["limited_pity"], 90)
 
-        # Jump 14 days to next biweekly banner -> pity persists at 90, 10 more pulls MUST hit new featured!
-        t_next = t_sat + 14 * 86400
-        featured_2 = self.store.get_state(now=t_next)["banners"]["limited"]["featured"]["id"]
+        # Jump 7 days -> weekly banner flips between Odd (frontier) and Even (history) track, pity persists at 90!
+        t_next = t_sat + 7 * 86400
+        banner_1 = self.store.get_state(now=t_sat)["banners"]["limited"]
+        banner_2 = self.store.get_state(now=t_next)["banners"]["limited"]
+        self.assertNotEqual(banner_1["track"], banner_2["track"])
+        featured_2 = banner_2["featured"]["id"]
         self.assertNotEqual(featured_1, featured_2)
         res = self.store.pull_banner("limited", count=10, now=t_next, rng=high_rng)
         self.assertEqual(res["pulls"][-1]["entity"]["id"], featured_2)
@@ -293,10 +304,20 @@ class CardsApiTests(unittest.TestCase):
                 self.assertEqual(exp.status_code, 200)
                 rst = client.post("/api/cards/archive/reset")
                 self.assertEqual(rst.status_code, 200)
-                self.assertEqual(len(rst.json()["state"]["collection"]), 0)
+                self.assertEqual(len(rst.json()["state"]["collection"]), 1)  # Starter UR lim_newton
                 imp = client.post("/api/cards/archive/import", json={"archive": exp.json()})
                 self.assertEqual(imp.status_code, 200)
-                self.assertEqual(len(imp.json()["state"]["collection"]), 1)
+                self.assertEqual(len(imp.json()["state"]["collection"]), 2)
+
+                # Open 3 more packs to earn EXP Potions, then level up Starter UR via /api/cards/ur/level-up
+                client.post("/api/cards/open-pack", json={"pack_key": "base", "count": 2})
+                client.post("/api/cards/open-pack", json={"pack_key": "rare", "count": 1})
+                st_before = client.get("/api/cards/state").json()
+                if st_before["tower"]["exp_potions"] >= 5:
+                    lv = client.post("/api/cards/ur/level-up", json={"card_key": "lim_newton"})
+                    self.assertEqual(lv.status_code, 200, lv.text)
+                    self.assertEqual(lv.json()["level"], 2)
+                    self.assertEqual(lv.json()["state"]["tower"]["ur_levels"]["lim_newton"], 2)
 
                 # Endless Spire run recording & one-time 5-floor stardust milestone
                 tr1 = client.post(

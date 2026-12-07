@@ -200,6 +200,20 @@
   ],
   "changes": [
     {
+      "id": "spire-ur-solo-classes-cover-collection-buffs-and-weekly-banner",
+      "date": "2026-12-07",
+      "title": {
+        "zh-CN": "无尽尖塔 UR 单英雄职业化重铸：全屏角色封面、4 大特色职业流派（召唤/灾厄/灵魂/引力）、图鉴百分比加成、经验药水养成与奇偶周限定 UR 轮换",
+        "en": "Endless Spire 1-UR Class Overhaul: Full-Bleed STS2 Character Cover, 4 Deep Class Kits (Summon/Doom/Souls/Gravity), Collection % Global Buffs, EXP Potions & Odd/Even Weekly UR Rotation"
+      },
+      "summary": {
+        "zh-CN": "全面聚焦「单 UR 英雄出战 + 深度职业构筑 + 图鉴全局赋能」设计，大幅提升策略深度与可玩性：1) 后端 `api/cards.py` 与 `api/cards_routes.py` 新增 4 项核心机制：① 每位玩家开局免费赠送初始 UR 英雄「艾萨克·牛顿（`lim_newton`）」；② 限定 UP 改为每周轮换 1 位 UR，**奇数周**聚焦题库/日报前沿科学传奇（图灵、香农、阿达、费曼、爱因斯坦、居里），**偶数周**聚焦人类文明历史传奇（牛顿、达·芬奇、李白、莫扎特、希帕蒂娅、伽利略）；③ `N / R / SR / SSR` 图鉴收录不再稀释战斗平衡，改为提供永久全局百分比属性加成（`N +0.5% 生命 / R +0.8% 攻击 / SR +1.2% 格挡 / SSR +2.0% 金币与治疗`）；④ 每次抽到 `N / R / SR / SSR` 自动产出「经验药水（`+1 / +2 / +5 / +15`）」，可通过 `POST /api/cards/ur/level-up` 喂养升级已拥有 UR（每级 `+4% 生命 / +3% 技能威力`）；2) 重构 `web/src/lib/spire-engine.ts` 为单 UR 深度职业引擎，打造 4 大《杀戮尖塔 2》风格职业流派（牛顿「引力棱镜」抽牌增伤/易伤翻倍/免费爆发、居里「辐射灾厄」叠层临界瞬杀、达·芬奇「构装召唤」在身旁召唤机械构装体承伤并协同击掌、图灵「灵魂演算」0 费灵魂无限过牌与消耗叠伤）；3) 重做 `web/src/components/spire-tower.tsx` 为全屏角色封面选人界面（含底部 UR 头像切换条、经验药水一键升级、图鉴百分比加成面板与 4 标签「尖塔百科」），战斗左侧呈现大号单 UR 英雄 + 召唤构装体并肩作战。",
+        "en": "Pivot Endless Spire to a deeply crafted 1-UR Playable Class model inspired by Slay the Spire 2: 1) upgrade `api/cards.py` & `api/cards_routes.py` with (a) guaranteed free Starter UR Champion (`lim_newton`, Isaac Newton) from Day 1, (b) weekly alternating Limited UR schedule (Odd ISO weeks feature Frontier/Problem/News URs; Even ISO weeks feature World History URs), (c) permanent Collection % Mastery Buffs from every unlocked N/R/SR/SSR card (`N +0.5% HP`, `R +0.8% Atk`, `SR +1.2% Block`, `SSR +2.0% Gold/Heal`), and (d) Experience Potions earned from every N/R/SR/SSR pull to level up owned UR Champions via `POST /api/cards/ur/level-up`; 2) rebuild `spire-engine.ts` around 4 deep STS2-style UR Class Kits — Gravity/Prism (draw-scaling & doubled debuffs), Radium/Doom (instant execution at Doom >= HP), Construct Summoner (active sidekick Construct that tanks hits & sync-attacks), and Soul/Cipher (0-cost Ethereal Soul cycling & Exhaust scaling); 3) redesign `spire-tower.tsx` & `cards.css` with a full-bleed STS2 Character Cover Select screen, 4-tab Compendium (Cards/Relics/Potions/Monsters), and crisp 1-Hero + Summon Construct combat staging."
+      },
+      "problemKey": "torchcode-build.cards-collection-buffs-and-weekly-ur-track",
+      "problemId": "custom_74d79f83f4b05f5594c74850c9d305fa"
+    },
+    {
       "id": "spire-sts2-full-loop-pixel-monsters-and-combat-juice",
       "date": "2026-12-07",
       "title": {

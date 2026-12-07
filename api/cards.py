@@ -39,6 +39,41 @@ RERUN_ROTATION_COUNT = 6
 
 RARITY_ORDER = ["N", "R", "SR", "SSR", "UR"]
 RARITY_EXP = {"N": 1, "R": 2, "SR": 4, "SSR": 8, "UR": 16}
+RARITY_EXP_POTIONS = {"N": 1, "R": 2, "SR": 5, "SSR": 15, "UR": 0}
+STARTER_UR_ID = "lim_newton"
+FRONTIER_UR_IDS = {
+    "lim_turing",
+    "lim_shannon",
+    "lim_lovelace",
+    "lim_feynman",
+    "lim_einstein",
+    "lim_curie",
+}
+UR_MAX_SPIRE_LEVEL = 30
+
+
+def ur_level_up_cost(current_level: int) -> int:
+    return 5 + max(0, int(current_level) - 1) * 3
+
+
+def compute_collection_buffs(collection: list[dict[str, Any]]) -> dict[str, Any]:
+    """Every unlocked N/R/SR/SSR card in the Collection grants permanent % buffs to UR Champions in Endless Spire."""
+    counts = {"N": 0, "R": 0, "SR": 0, "SSR": 0, "UR": 0}
+    for item in collection:
+        r = str(item.get("rarity") or "N").upper()
+        if r in counts:
+            counts[r] += 1
+    return {
+        "n_count": counts["N"],
+        "r_count": counts["R"],
+        "sr_count": counts["SR"],
+        "ssr_count": counts["SSR"],
+        "ur_count": counts["UR"],
+        "hp_pct": round(min(40.0, counts["N"] * 0.5), 1),
+        "atk_pct": round(min(50.0, counts["R"] * 0.8), 1),
+        "block_pct": round(min(60.0, counts["SR"] * 1.2), 1),
+        "gold_pct": round(min(60.0, counts["SSR"] * 2.0), 1),
+    }
 
 PACK_DEFS: dict[str, dict[str, Any]] = {
     "base": {
@@ -218,13 +253,21 @@ def _weekend_window(ts: float) -> dict[str, Any]:
 
 
 def _biweekly_window(ts: float) -> dict[str, Any]:
-    anchor = datetime(2026, 1, 3, 0, 0, 0, tzinfo=UTC8).timestamp()
-    period = 14 * 86400
+    """Weekly alternating UR banner window: Odd ISO weeks = Frontier/Problem/News UR, Even ISO weeks = History UR."""
+    anchor = datetime(2026, 1, 5, 0, 0, 0, tzinfo=UTC8).timestamp()  # Monday UTC+8
+    period = 7 * 86400
     slot = int((ts - anchor) // period)
     starts_at = int(anchor + slot * period)
     ends_at = int(anchor + (slot + 1) * period)
+    iso_week = _utc8_dt(ts).isocalendar().week
+    is_odd_week = (iso_week % 2) == 1
     return {
         "slot": slot,
+        "week_number": iso_week,
+        "cadence": "weekly",
+        "track": "frontier" if is_odd_week else "history",
+        "track_label": "奇数周 · 题库/前沿日报传奇 UP" if is_odd_week else "偶数周 · 人类文明历史传奇 UP",
+        "track_label_en": "Odd Week · Frontier & Problem/News UR" if is_odd_week else "Even Week · World History UR",
         "starts_at": starts_at,
         "ends_at": ends_at,
         "remaining_seconds": max(0, int(ends_at - ts)),
@@ -750,13 +793,62 @@ class CardsStore:
         ).fetchall()
         return [self._row_to_entity(r) for r in rows]
 
+    def _ensure_starter_ur(self, conn: sqlite3.Connection, ts: float) -> None:
+        """Guarantee every player owns at least 1 playable Starter UR Champion (Isaac Newton) from Day 1."""
+        has_ur = conn.execute(
+            "SELECT 1 FROM card_collection WHERE rarity = 'UR' LIMIT 1"
+        ).fetchone()
+        if has_ur is not None:
+            return
+        row = conn.execute(
+            "SELECT * FROM card_entities WHERE id = ?", (STARTER_UR_ID,)
+        ).fetchone()
+        if row is None:
+            row = conn.execute(
+                "SELECT * FROM card_entities WHERE is_limited = 1 AND rarity = 'UR' ORDER BY limited_batch ASC LIMIT 1"
+            ).fetchone()
+        if row is None:
+            return
+        ent = self._row_to_entity(row)
+        conn.execute(
+            """
+            INSERT OR IGNORE INTO card_collection (
+                card_key, entity_id, is_procedural, rarity, is_limited,
+                stars, copies, favorite, active_skin, active_stage,
+                snapshot_json, obtained_at, updated_at
+            ) VALUES (?, ?, 0, 'UR', ?, 0, 0, 0, 'classic', 0, ?, ?, ?)
+            """,
+            (
+                ent["id"],
+                ent["id"],
+                1 if ent.get("is_limited") else 0,
+                json.dumps(ent, ensure_ascii=False),
+                ts,
+                ts,
+            ),
+        )
+
     def _current_banners(self, conn: sqlite3.Connection, now: float) -> dict[str, Any]:
         limited_all = self._get_limited_heroes(conn)
-        biweekly = _biweekly_window(now)
+        weekly = _biweekly_window(now)
         weekend = _weekend_window(now)
 
-        featured = limited_all[biweekly["slot"] % len(limited_all)] if limited_all else None
-        # Past limited pool for weekend rerun excludes current biweekly featured hero
+        # Odd week -> Frontier / Problem / Daily-News UR track; Even week -> World History UR track
+        if weekly["track"] == "frontier":
+            track_pool = [
+                h for h in limited_all
+                if h["id"] in FRONTIER_UR_IDS or h.get("source") in ("problem", "daily_brief", "daily_news")
+            ] or limited_all
+        else:
+            track_pool = [
+                h for h in limited_all
+                if h["id"] not in FRONTIER_UR_IDS and h.get("source") not in ("problem", "daily_brief", "daily_news")
+            ] or limited_all
+
+        track_index = abs(weekly["slot"] // 2) % len(track_pool) if track_pool else 0
+        featured = track_pool[track_index] if track_pool else None
+
+        # Past limited pool for weekend rerun excludes current weekly featured hero
         rerun_candidates = [h for h in limited_all if not featured or h["id"] != featured["id"]]
         wk_seed = int(hashlib.sha256(weekend["week_id"].encode("utf-8")).hexdigest()[:12], 16)
         wk_rng = random.Random(wk_seed)
@@ -766,7 +858,7 @@ class CardsStore:
 
         return {
             "limited": {
-                **biweekly,
+                **weekly,
                 "featured": featured,
                 "soft_pity": SOFT_PITY_START,
                 "hard_pity": HARD_PITY,
@@ -847,6 +939,7 @@ class CardsStore:
     def get_state(self, now: float | None = None) -> dict[str, Any]:
         ts = _now_ts(now)
         with self._connect() as conn:
+            self._ensure_starter_ur(conn, ts)
             row = conn.execute("SELECT * FROM card_profile WHERE profile_id = 'default'").fetchone()
             profile = dict(row)
             market, market_changed = self._ensure_market(profile, ts)
@@ -892,6 +985,10 @@ class CardsStore:
         packs = json.loads(profile["packs_json"] or "{}")
         packs = {k: int(v) for k, v in packs.items() if int(v) > 0}
         tower_raw = json.loads(profile.get("tower_json") or "{}")
+        ur_levels = {
+            str(k): max(1, min(UR_MAX_SPIRE_LEVEL, int(v)))
+            for k, v in (tower_raw.get("ur_levels") or {}).items()
+        }
         tower_state = {
             "best_floor": int(tower_raw.get("best_floor") or 0),
             "best_loop": int(tower_raw.get("best_loop") or 0),
@@ -899,6 +996,9 @@ class CardsStore:
             "claimed_floor_milestone": int(tower_raw.get("claimed_floor_milestone") or 0),
             "best_squad": list(tower_raw.get("best_squad") or []),
             "recent_runs": list(tower_raw.get("recent_runs") or [])[:8],
+            "exp_potions": int(tower_raw.get("exp_potions") or 0),
+            "ur_levels": ur_levels,
+            "collection_buffs": compute_collection_buffs(collection),
         }
 
         return {
@@ -976,6 +1076,7 @@ class CardsStore:
         """Lightweight badge check for the top navigation bar."""
         ts = _now_ts(now)
         with self._connect() as conn:
+            self._ensure_starter_ur(conn, ts)
             row = conn.execute("SELECT * FROM card_profile WHERE profile_id = 'default'").fetchone()
             profile = dict(row)
             market, _ = self._ensure_market(profile, ts)
@@ -987,6 +1088,7 @@ class CardsStore:
         ts = _now_ts(now)
         reward: dict[str, Any] = {}
         with self._connect() as conn:
+            self._ensure_starter_ur(conn, ts)
             row = conn.execute("SELECT * FROM card_profile WHERE profile_id = 'default'").fetchone()
             profile = dict(row)
             market, _ = self._ensure_market(profile, ts)
@@ -1229,6 +1331,17 @@ class CardsStore:
                     (stardust_gained, ts),
                 )
 
+        # Every N / R / SR / SSR pull also grants Experience Potions to level up playable UR Champions!
+        exp_potions_gained = RARITY_EXP_POTIONS.get(rarity, 0)
+        if exp_potions_gained > 0:
+            t_row = conn.execute("SELECT tower_json FROM card_profile WHERE profile_id = 'default'").fetchone()
+            t_data = json.loads((t_row["tower_json"] if t_row else None) or "{}")
+            t_data["exp_potions"] = int(t_data.get("exp_potions") or 0) + exp_potions_gained
+            conn.execute(
+                "UPDATE card_profile SET tower_json = ?, updated_at = ? WHERE profile_id = 'default'",
+                (json.dumps(t_data, ensure_ascii=False), ts),
+            )
+
         conn.execute(
             """
             INSERT INTO card_draw_log (banner, card_key, name, rarity, is_limited, is_new, created_at)
@@ -1250,6 +1363,7 @@ class CardsStore:
             "stars": stars_now,
             "copies": copies_now,
             "stardust_gained": stardust_gained,
+            "exp_potions_gained": exp_potions_gained,
             "max_stars": RARITY_STAR_CAPS.get(rarity, 2),
         }
 
@@ -1277,6 +1391,7 @@ class CardsStore:
 
         pulls: list[dict[str, Any]] = []
         with self._connect() as conn:
+            self._ensure_starter_ur(conn, ts)
             row = conn.execute("SELECT * FROM card_profile WHERE profile_id = 'default'").fetchone()
             profile = dict(row)
             packs = json.loads(profile["packs_json"] or "{}")
@@ -1343,6 +1458,7 @@ class CardsStore:
 
         pulls: list[dict[str, Any]] = []
         with self._connect() as conn:
+            self._ensure_starter_ur(conn, ts)
             row = conn.execute("SELECT * FROM card_profile WHERE profile_id = 'default'").fetchone()
             profile = dict(row)
             tickets = int(profile["tickets"])
@@ -1558,6 +1674,7 @@ class CardsStore:
         task_key = str(task_id or "").strip()
         rng = rng or random.Random()
         with self._connect() as conn:
+            self._ensure_starter_ur(conn, ts)
             row = conn.execute("SELECT * FROM card_profile WHERE profile_id = 'default'").fetchone()
             profile = dict(row)
             market, _ = self._ensure_market(profile, ts)
@@ -1929,6 +2046,43 @@ class CardsStore:
             "is_new_best": is_new_best,
             "best_floor": best_floor,
             "stardust_reward": stardust_reward,
+            "state": self.get_state(ts),
+        }
+
+    def level_up_ur(self, card_key: str, now: float | None = None) -> dict[str, Any]:
+        """Spend Experience Potions earned from N/R/SR/SSR pulls to level up an owned UR Champion."""
+        ts = _now_ts(now)
+        key = str(card_key or "").strip()
+        if not key:
+            raise ValueError("Missing UR card_key")
+        with self._connect() as conn:
+            self._ensure_starter_ur(conn, ts)
+            card_row = conn.execute(
+                "SELECT card_key, rarity FROM card_collection WHERE card_key = ?", (key,)
+            ).fetchone()
+            if not card_row or card_row["rarity"] != "UR":
+                raise ValueError("Only owned UR champions can be leveled up for Endless Spire")
+            prof_row = conn.execute("SELECT tower_json FROM card_profile WHERE profile_id = 'default'").fetchone()
+            tower = json.loads((prof_row["tower_json"] if prof_row else None) or "{}")
+            ur_levels = dict(tower.get("ur_levels") or {})
+            cur_lv = max(1, int(ur_levels.get(key) or 1))
+            if cur_lv >= UR_MAX_SPIRE_LEVEL:
+                raise ValueError(f"UR champion already at max level Lv.{UR_MAX_SPIRE_LEVEL}")
+            cost = ur_level_up_cost(cur_lv)
+            potions = int(tower.get("exp_potions") or 0)
+            if potions < cost:
+                raise ValueError(f"Need {cost} EXP Potions (have {potions})")
+            tower["exp_potions"] = potions - cost
+            ur_levels[key] = cur_lv + 1
+            tower["ur_levels"] = ur_levels
+            conn.execute(
+                "UPDATE card_profile SET tower_json = ?, updated_at = ? WHERE profile_id = 'default'",
+                (json.dumps(tower, ensure_ascii=False), ts),
+            )
+        return {
+            "card_key": key,
+            "level": cur_lv + 1,
+            "cost": cost,
             "state": self.get_state(ts),
         }
 

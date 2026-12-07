@@ -95,7 +95,8 @@
           "torchcode-build.spire-dynamic-damage-and-endless-scaling",
           "torchcode-build.spire-card-fan-and-sts2-glow",
           "torchcode-build.cards-pagination-window-and-sprite-crop",
-          "torchcode-build.spire-map-reachability-and-bezier-arrow"
+          "torchcode-build.spire-map-reachability-and-bezier-arrow",
+          "torchcode-build.cards-collection-buffs-and-weekly-ur-track"
         ]
       },
       {
@@ -2895,6 +2896,49 @@
           "id": "spire-bezier-arrow-sampling",
           "name": "验证二次贝塞尔分段瞄准箭头坐标采样",
           "code": "assert sample_bezier_arrow(0, 100, 50, 0, 100, 100, 1) == []\nassert sample_bezier_arrow(0, 100, 50, 0, 100, 100, 2) == [(50.0, 50.0)]\npts = sample_bezier_arrow(0, 100, 50, 0, 100, 100, 4)\nassert pts == [(25.0, 62.5), (50.0, 50.0), (75.0, 62.5)]",
+          "enabled": true
+        }
+      ]
+    },
+    {
+      "key": "torchcode-build.cards-collection-buffs-and-weekly-ur-track",
+      "title": "实现图鉴稀有度全局百分比加成与奇偶周限定 UR 轨道判定",
+      "title_en": "Implement Collection Rarity % Global Buffs and Odd/Even Weekly UR Track Selector",
+      "difficulty": "Easy",
+      "categories": [
+        "Web 开发与数据工程/前端、可视化与安全"
+      ],
+      "description": "实现 TorchCode 人类图鉴后端（`api/cards.py`）中的两个核心规则函数：`compute_collection_buffs`（统计已解锁的 N/R/SR/SSR 卡片数量并换算为带封顶的全局百分比加成）与 `select_weekly_ur_track`（按 ISO 周次奇偶切换前沿/历史 UR 池并轮转当周 UP 英雄）。\n\n### Signature\n```python\ndef compute_collection_buffs(rarities: list[str]) -> dict[str, float]:\n    # N: +0.5% hp_pct (cap 40.0), R: +0.8% atk_pct (cap 50.0),\n    # SR: +1.2% block_pct (cap 60.0), SSR: +2.0% gold_pct (cap 60.0)\n\ndef select_weekly_ur_track(iso_week: int, frontier_ids: list[str], history_ids: list[str]) -> tuple[str, str]:\n    # Odd iso_week -> ('frontier', frontier_ids[((iso_week - 1) // 2) % len(frontier_ids)])\n    # Even iso_week -> ('history', history_ids[(iso_week // 2 - 1) % len(history_ids)])\n```\n\n### Requirements\n1. `compute_collection_buffs(rarities)`：\n   - 统计输入列表中各稀有度（忽略大小写）出现次数，计算：\n     - `hp_pct = round(min(40.0, n_count * 0.5), 1)`\n     - `atk_pct = round(min(50.0, r_count * 0.8), 1)`\n     - `block_pct = round(min(60.0, sr_count * 1.2), 1)`\n     - `gold_pct = round(min(60.0, ssr_count * 2.0), 1)`\n   - 返回字典 `{\"hp_pct\": ..., \"atk_pct\": ..., \"block_pct\": ..., \"gold_pct\": ...}`。\n2. `select_weekly_ur_track(iso_week, frontier_ids, history_ids)`：\n   - 当 `iso_week % 2 == 1`（奇数周）时，使用 `frontier_ids`，下标为 `((iso_week - 1) // 2) % len(frontier_ids)`，返回 `(\"frontier\", hero_id)`；\n   - 当 `iso_week % 2 == 0`（偶数周）时，使用 `history_ids`，下标为 `((iso_week // 2) - 1) % len(history_ids)`，返回 `(\"history\", hero_id)`。\n\n### Steps\n- 按稀有度累乘并封顶百分比加成 → 按周次奇偶分轨取模定位当周限定 UR\n\n> **提示**\n> 把 N/R/SR/SSR 统一转化为全局百分比加成与经验药水，让开发精力聚焦在每周 1 位高完成度 UR 职业上，同时让每一张普通抽卡都有持续价值。",
+      "description_en": "Implement two core progression rules from TorchCode's Humanity Cards backend (`api/cards.py`): `compute_collection_buffs` (capped permanent % bonuses from unlocked N/R/SR/SSR cards) and `select_weekly_ur_track` (alternating Odd-week Frontier vs Even-week History UR rotation).\n\n### Signature\n```python\ndef compute_collection_buffs(rarities: list[str]) -> dict[str, float]:\n    # N: +0.5% hp_pct (cap 40.0), R: +0.8% atk_pct (cap 50.0),\n    # SR: +1.2% block_pct (cap 60.0), SSR: +2.0% gold_pct (cap 60.0)\n\ndef select_weekly_ur_track(iso_week: int, frontier_ids: list[str], history_ids: list[str]) -> tuple[str, str]:\n    # Odd iso_week -> ('frontier', frontier_ids[((iso_week - 1) // 2) % len(frontier_ids)])\n    # Even iso_week -> ('history', history_ids[(iso_week // 2 - 1) % len(history_ids)])\n```\n\n### Requirements\n1. `compute_collection_buffs(rarities)`:\n   - Count case-insensitive occurrences of `N`, `R`, `SR`, `SSR` and return rounded capped percentages `hp_pct`, `atk_pct`, `block_pct`, `gold_pct`.\n2. `select_weekly_ur_track(iso_week, frontier_ids, history_ids)`:\n   - Odd ISO weeks select from `frontier_ids` at `((iso_week - 1) // 2) % len(frontier_ids)` returning `('frontier', hero_id)`; even ISO weeks select from `history_ids` at `((iso_week // 2) - 1) % len(history_ids)` returning `('history', hero_id)`.\n\n### Steps\n- Aggregate rarity counts into capped % buffs -> alternate odd/even weekly UR tracks\n\n> **Hint**\n> Turning non-UR pulls into permanent % buffs and EXP Potions lets every pull feel rewarding while focusing combat design deeply on playable UR classes.",
+      "examples": [
+        {
+          "input": "compute_collection_buffs(['N', 'N', 'R', 'SR', 'SSR', 'UR'])",
+          "output": "{'hp_pct': 1.0, 'atk_pct': 0.8, 'block_pct': 1.2, 'gold_pct': 2.0}",
+          "explanation": "2 张 N 提供 1.0% 生命，1 张 R 提供 0.8% 攻击，1 张 SR 提供 1.2% 格挡，1 张 SSR 提供 2.0% 金币。",
+          "explanation_en": "2 N -> 1.0% HP, 1 R -> 0.8% Atk, 1 SR -> 1.2% Block, 1 SSR -> 2.0% Gold."
+        },
+        {
+          "input": "select_weekly_ur_track(1, ['turing', 'curie'], ['newton', 'davinci']), select_weekly_ur_track(2, ['turing', 'curie'], ['newton', 'davinci'])",
+          "output": "(('frontier', 'turing'), ('history', 'newton'))",
+          "explanation": "第 1 周（奇数周）走前沿轨选中 turing，第 2 周（偶数周）走历史轨选中 newton。",
+          "explanation_en": "Week 1 (odd) selects 'turing' from frontier; Week 2 (even) selects 'newton' from history."
+        }
+      ],
+      "images": [],
+      "initial_code": "# ✏️ YOUR IMPLEMENTATION HERE\n\ndef compute_collection_buffs(rarities: list[str]) -> dict[str, float]:\n    pass\n\ndef select_weekly_ur_track(iso_week: int, frontier_ids: list[str], history_ids: list[str]) -> tuple[str, str]:\n    pass\n",
+      "solution": "```python\ndef compute_collection_buffs(rarities: list[str]) -> dict[str, float]:\n    counts = {\"N\": 0, \"R\": 0, \"SR\": 0, \"SSR\": 0}\n    for item in rarities:\n        key = str(item).upper()\n        if key in counts:\n            counts[key] += 1\n    return {\n        \"hp_pct\": round(min(40.0, counts[\"N\"] * 0.5), 1),\n        \"atk_pct\": round(min(50.0, counts[\"R\"] * 0.8), 1),\n        \"block_pct\": round(min(60.0, counts[\"SR\"] * 1.2), 1),\n        \"gold_pct\": round(min(60.0, counts[\"SSR\"] * 2.0), 1),\n    }\n\ndef select_weekly_ur_track(iso_week: int, frontier_ids: list[str], history_ids: list[str]) -> tuple[str, str]:\n    if iso_week % 2 == 1:\n        idx = ((iso_week - 1) // 2) % len(frontier_ids)\n        return (\"frontier\", frontier_ids[idx])\n    idx = ((iso_week // 2) - 1) % len(history_ids)\n    return (\"history\", history_ids[idx])\n```",
+      "solution_en": "```python\ndef compute_collection_buffs(rarities: list[str]) -> dict[str, float]:\n    counts = {\"N\": 0, \"R\": 0, \"SR\": 0, \"SSR\": 0}\n    for item in rarities:\n        key = str(item).upper()\n        if key in counts:\n            counts[key] += 1\n    return {\n        \"hp_pct\": round(min(40.0, counts[\"N\"] * 0.5), 1),\n        \"atk_pct\": round(min(50.0, counts[\"R\"] * 0.8), 1),\n        \"block_pct\": round(min(60.0, counts[\"SR\"] * 1.2), 1),\n        \"gold_pct\": round(min(60.0, counts[\"SSR\"] * 2.0), 1),\n    }\n\ndef select_weekly_ur_track(iso_week: int, frontier_ids: list[str], history_ids: list[str]) -> tuple[str, str]:\n    if iso_week % 2 == 1:\n        idx = ((iso_week - 1) // 2) % len(frontier_ids)\n        return (\"frontier\", frontier_ids[idx])\n    idx = ((iso_week // 2) - 1) % len(history_ids)\n    return (\"history\", history_ids[idx])\n```",
+      "test_cases": [
+        {
+          "id": "cards-collection-buffs-caps",
+          "name": "验证 N/R/SR/SSR 图鉴全局百分比加成与上限封顶",
+          "code": "assert compute_collection_buffs(['N', 'N', 'R', 'SR', 'SSR', 'UR']) == {'hp_pct': 1.0, 'atk_pct': 0.8, 'block_pct': 1.2, 'gold_pct': 2.0}\nassert compute_collection_buffs(['N'] * 200 + ['SSR'] * 50) == {'hp_pct': 40.0, 'atk_pct': 0.0, 'block_pct': 0.0, 'gold_pct': 60.0}",
+          "enabled": true
+        },
+        {
+          "id": "cards-weekly-odd-even-ur",
+          "name": "验证奇偶周前沿与历史限定 UR 轮换轨道",
+          "code": "f = ['turing', 'curie', 'shannon']\nh = ['newton', 'davinci', 'libai']\nassert select_weekly_ur_track(1, f, h) == ('frontier', 'turing')\nassert select_weekly_ur_track(2, f, h) == ('history', 'newton')\nassert select_weekly_ur_track(3, f, h) == ('frontier', 'curie')\nassert select_weekly_ur_track(4, f, h) == ('history', 'davinci')",
           "enabled": true
         }
       ]

@@ -4070,7 +4070,505 @@
   font-weight: 800;
 }
 
+/* ============================================================
+   SLAY-THE-SPIRE 2 FULL-BLEED CHARACTER COVER SELECT (1 UR CHAMPION)
+   ============================================================ */
+.spire-cover-stage {
+  position: relative;
+  overflow: hidden;
+  border-radius: 24px;
+  border: 1.5px solid rgba(245, 196, 81, 0.36);
+  padding: 24px 28px 22px;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    0 24px 54px rgba(0, 0, 0, 0.52);
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+
+.spire-cover-sigil {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image:
+    repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.018) 0 1px, transparent 1px 92px),
+    radial-gradient(circle at 80% 50%, rgba(255, 255, 255, 0.05), transparent 54%);
+}
+
+.spire-cover-topbar {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.spire-cover-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.spire-cover-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: rgba(10, 10, 18, 0.65);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: #e4e4ec;
+  font-size: 0.78rem;
+  font-weight: 800;
+}
+
+.spire-cover-chip.is-potion {
+  border-color: rgba(56, 189, 248, 0.45);
+  color: #bae6fd;
+}
+
+.spire-compendium-toggle {
+  padding: 7px 14px;
+  font-size: 0.82rem;
+}
+
+.spire-cover-main {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(240px, 0.85fr);
+  gap: 24px;
+  align-items: center;
+}
+
+.spire-cover-dossier {
+  padding: 22px 24px;
+  border-radius: 18px;
+  background: rgba(12, 12, 20, 0.76);
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  backdrop-filter: blur(10px);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.spire-class-kicker {
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.spire-cover-name {
+  margin: 0;
+  font-size: 2.15rem;
+  font-weight: 900;
+  color: #fffbeb;
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.spire-cover-lv {
+  font-size: 0.92rem;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: rgba(245, 196, 81, 0.18);
+  border: 1px solid rgba(245, 196, 81, 0.48);
+  color: #fde68a;
+}
+
+.spire-cover-vitals {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px;
+  font-size: 0.92rem;
+  font-weight: 800;
+}
+
+.spire-cover-vitals .vital-hp { color: #fca5a5; }
+.spire-cover-vitals .vital-gold { color: #fde68a; }
+
+.spire-cover-lore {
+  margin: 0;
+  font-size: 0.9rem;
+  line-height: 1.6;
+  color: #d4d4e0;
+}
+
+.spire-cover-relic-box {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.045);
+  border: 1px solid rgba(245, 196, 81, 0.28);
+}
+
+.spire-cover-relic-icon { font-size: 1.6rem; line-height: 1; }
+.spire-cover-relic-box strong { display: block; font-size: 0.9rem; color: #fde68a; }
+.spire-cover-relic-box p { margin: 3px 0 0; font-size: 0.8rem; color: #cbd5e1; line-height: 1.48; }
+
+.spire-ur-upgrade-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.spire-ur-upgrade-row strong { display: block; font-size: 0.86rem; color: #f8fafc; }
+.spire-ur-upgrade-row span { font-size: 0.74rem; color: #94a3b8; }
+
+.spire-cover-hero-stage {
+  position: relative;
+  min-height: 280px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+
+.spire-cover-pillar {
+  position: absolute;
+  inset: -10px 10px 0;
+  pointer-events: none;
+}
+
+.spire-cover-hero-sprite {
+  position: relative;
+  z-index: 2;
+  width: 176px;
+  height: 176px;
+  filter: drop-shadow(0 16px 26px rgba(0, 0, 0, 0.82));
+  animation: spireHeroIdle 3s ease-in-out infinite;
+}
+
+.spire-cover-rune-ring {
+  width: 168px;
+  height: 34px;
+  margin-top: -22px;
+  border-radius: 50%;
+  border: 2px solid #f5c451;
+  background: radial-gradient(ellipse at center, rgba(245, 196, 81, 0.28), transparent 74%);
+}
+
+.spire-cover-class-badge {
+  padding: 4px 14px;
+  border-radius: 999px;
+  background: rgba(10, 10, 18, 0.72);
+  border: 1px solid rgba(245, 196, 81, 0.5);
+  font-size: 0.78rem;
+  font-weight: 800;
+}
+
+.spire-cover-footer {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding-top: 16px;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.spire-ur-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.spire-ur-portrait-btn {
+  position: relative;
+  width: 82px;
+  padding: 8px 6px 6px;
+  border-radius: 14px;
+  border: 2px solid rgba(255, 255, 255, 0.14);
+  background: rgba(14, 14, 24, 0.84);
+  color: #e4e4ec;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  cursor: pointer;
+  transition: transform 140ms ease, border-color 140ms ease;
+}
+
+.spire-ur-portrait-btn:hover { transform: translateY(-3px); border-color: rgba(245, 196, 81, 0.6); }
+.spire-ur-portrait-btn.is-selected { transform: translateY(-4px); background: rgba(30, 26, 44, 0.94); }
+
+.spire-ur-thumb-sprite { width: 52px; height: 52px; }
+.spire-ur-thumb-name { font-size: 0.68rem; font-weight: 800; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.spire-ur-thumb-lv { font-size: 0.64rem; color: #f5c451; font-weight: 800; }
+
+.spire-cover-go-btn {
+  min-width: 210px;
+  padding: 15px 30px;
+  border-radius: 16px;
+  font-size: 1.08rem;
+  font-weight: 900;
+  box-shadow: 0 0 32px rgba(245, 196, 81, 0.44);
+}
+
+/* Collection Global % Mastery Panel */
+.spire-collection-buffs-panel {
+  padding: 18px 20px;
+  border-radius: 18px;
+  background: #171722;
+  border: 1px solid #2d2d3e;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.spire-buffs-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.9rem;
+}
+
+.spire-buffs-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.spire-buff-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 12px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.spire-buff-card .rarity-pill { position: static; flex-shrink: 0; }
+.spire-buff-card strong { display: block; font-size: 0.88rem; color: #fafafa; }
+.spire-buff-card span { font-size: 0.72rem; color: #a1a1b5; }
+
+/* STS2 Compendium Panel (Image 2!) */
+.spire-compendium-panel {
+  padding: 20px 22px;
+  border-radius: 18px;
+  background: #161620;
+  border: 1px solid rgba(245, 196, 81, 0.28);
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.spire-compendium-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.spire-compendium-tabs { display: flex; flex-wrap: wrap; gap: 8px; }
+
+.spire-compendium-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 12px;
+}
+
+.spire-compendium-tile {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.035);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.spire-compendium-icon { font-size: 1.5rem; line-height: 1; }
+.spire-compendium-tile strong { display: block; font-size: 0.88rem; color: #fde68a; }
+.spire-compendium-tile p { margin: 3px 0 0; font-size: 0.76rem; color: #b4b4c6; line-height: 1.45; }
+
+.spire-monster-compendium-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(154px, 1fr));
+  gap: 14px;
+}
+
+.spire-monster-codex-card {
+  padding: 14px 10px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.spire-monster-codex-card .spire-pixel-monster-canvas { width: 96px; height: 96px; }
+.spire-monster-codex-card strong { font-size: 0.84rem; color: #fafafa; }
+
+.spire-codex-tier {
+  font-size: 0.66rem;
+  font-weight: 800;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  color: #d4d4df;
+}
+.spire-codex-tier.tier-elite { background: rgba(192, 132, 252, 0.2); color: #e9d5ff; }
+.spire-codex-tier.tier-boss { background: rgba(245, 196, 81, 0.22); color: #fde68a; }
+
+/* 1-UR Solo Combat Stage + Active Summon Construct (STS2 Image 4!) */
+.spire-solo-hero-stage {
+  position: relative;
+  min-height: 276px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 28px;
+  padding: 10px 28px 10px 8px;
+}
+
+.spire-solo-actor {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.spire-solo-actor.is-lunging {
+  animation: spireHeroLunge 290ms cubic-bezier(0.22, 1, 0.36, 1) !important;
+  z-index: 5;
+}
+
+.spire-solo-combat-sprite {
+  position: relative;
+  z-index: 2;
+  width: 140px;
+  height: 140px;
+  filter: drop-shadow(0 14px 18px rgba(0, 0, 0, 0.82));
+  animation: spireHeroIdle 3s ease-in-out infinite;
+}
+
+.spire-solo-rune-ring {
+  width: 136px;
+  height: 28px;
+  margin-top: -18px;
+  border-radius: 50%;
+  border: 2px solid #f5c451;
+  background: radial-gradient(ellipse at center, rgba(245, 196, 81, 0.26), rgba(0, 0, 0, 0.6) 68%, transparent 80%);
+}
+
+.spire-solo-hp-wrap {
+  width: 150px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+}
+
+.spire-solo-hp-track {
+  width: 100%;
+  height: 10px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.58);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  overflow: hidden;
+}
+
+.spire-solo-hp-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #b91c1c, #ef4444, #f87171);
+  transition: width 220ms ease;
+}
+
+.spire-solo-hp-label {
+  font-size: 0.76rem;
+  font-weight: 800;
+  color: #f4f4f8;
+}
+
+/* Active Summon Construct beside Hero (Necrobinder Osty feel!) */
+.spire-summon-unit {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  margin-bottom: 18px;
+  animation: spireMonsterFloat 2.6s ease-in-out infinite;
+}
+
+.spire-summon-unit.is-lunging {
+  animation: spireHeroLunge 280ms cubic-bezier(0.22, 1, 0.36, 1) !important;
+}
+
+.spire-summon-orb {
+  width: 74px;
+  height: 74px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, rgba(232, 121, 249, 0.4), rgba(88, 28, 135, 0.82));
+  border: 2px solid #e879f9;
+  box-shadow: 0 0 24px rgba(232, 121, 249, 0.55);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 2.2rem;
+}
+
+.spire-summon-hp-bar {
+  width: 78px;
+  height: 7px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.6);
+  border: 1px solid rgba(232, 121, 249, 0.45);
+  overflow: hidden;
+}
+
+.spire-summon-hp-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #a855f7, #e879f9);
+}
+
+.spire-summon-label {
+  font-size: 0.72rem;
+  font-weight: 800;
+  color: #f5d0fe;
+}
+
+.spire-status-chip.doom {
+  background: rgba(16, 185, 129, 0.22);
+  color: #6ee7b7;
+  border: 1px solid rgba(52, 211, 153, 0.65);
+  box-shadow: 0 0 12px rgba(52, 211, 153, 0.3);
+}
+
+.spire-gem-cost.is-discounted {
+  background: radial-gradient(circle at 35% 30%, #bbf7d0, #22c55e 55%, #15803d 100%);
+  color: #052e16;
+  box-shadow: 0 0 18px rgba(74, 222, 128, 0.72);
+}
+
 @media (max-width: 1020px) {
+  .spire-cover-main,
+  .spire-buffs-grid {
+    grid-template-columns: 1fr;
+  }
   .spire-battlefield,
   .spire-altar-grid {
     grid-template-columns: 1fr;
