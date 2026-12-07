@@ -15,6 +15,7 @@ from uuid import NAMESPACE_URL, uuid4, uuid5
 from api.images import compact_images, export_images, import_images, save_image
 from api.document_organization import migrate_document_organization
 from api.content_migration import upgrade_study_content
+from api.feature_retirement import remove_retired_feature_data
 from api.problem_content import (
     EXAMPLE_MARKER,
     IMAGE_MARKER,
@@ -306,6 +307,7 @@ class LibraryStore:
                     compacted = compact_images(connection, row[column])
                     connection.execute(f'UPDATE {table} SET {column} = ? WHERE rowid = ?', (compacted, row['rowid']))
             upgrade_study_content(connection, imported_task_id)
+            remove_retired_feature_data(connection, imported_task_id)
             if connection.execute("SELECT 1 FROM metadata WHERE key = 'database_id'").fetchone():
                 return
             connection.execute("INSERT INTO metadata VALUES ('database_id', ?)", (uuid4().hex,))

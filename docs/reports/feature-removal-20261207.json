@@ -1,0 +1,130 @@
+{
+  "protocol": 2,
+  "date": "2026-12-07",
+  "previous_release": "before-card-removal",
+  "current_release": "remove-card-system-and-compendium",
+  "comparison_id": "remove-card-system-20261207",
+  "profile": "windows-local-v2",
+  "runs": 9,
+  "dataset_sha256": "9940cfac68f8d6a88e25541e015c3f5cf57e9b065a60d71c32993d025c10918e",
+  "course_sha256": "a72b98f47671a115edf61a3d96e96ddc1a350290b2d9317f0db01a8685aefbdc",
+  "metrics": {
+    "library-desktop": {
+      "before_ms": 144,
+      "after_ms": 148,
+      "delta_pct": 2.8
+    },
+    "problem-desktop": {
+      "before_ms": 130,
+      "after_ms": 141,
+      "delta_pct": 8.5
+    },
+    "library-mobile": {
+      "before_ms": 1132,
+      "after_ms": 1208,
+      "delta_pct": 6.7
+    },
+    "problem-mobile": {
+      "before_ms": 1112,
+      "after_ms": 1197,
+      "delta_pct": 7.6
+    }
+  },
+  "browser_checks": {
+    "checks": [
+      {
+        "width": 1360,
+        "height": 900,
+        "locale": "en",
+        "navigation_links": 6,
+        "card_requests": 0,
+        "retired_page_status": 404,
+        "retired_api_status": 404,
+        "retired_assets_status": 404,
+        "horizontal_overflow": 0,
+        "page_errors": []
+      },
+      {
+        "width": 1360,
+        "height": 900,
+        "locale": "zh-CN",
+        "navigation_links": 6,
+        "card_requests": 0,
+        "retired_page_status": 404,
+        "retired_api_status": 404,
+        "retired_assets_status": 404,
+        "horizontal_overflow": 0,
+        "page_errors": []
+      },
+      {
+        "width": 390,
+        "height": 844,
+        "locale": "en",
+        "navigation_links": 6,
+        "card_requests": 0,
+        "retired_page_status": 404,
+        "retired_api_status": 404,
+        "retired_assets_status": 404,
+        "horizontal_overflow": 0,
+        "page_errors": []
+      },
+      {
+        "width": 390,
+        "height": 844,
+        "locale": "zh-CN",
+        "navigation_links": 6,
+        "card_requests": 0,
+        "retired_page_status": 404,
+        "retired_api_status": 404,
+        "retired_assets_status": 404,
+        "horizontal_overflow": 0,
+        "page_errors": []
+      }
+    ]
+  },
+  "validation": {
+    "backend_suite": {
+      "tests": 202,
+      "status": "passed"
+    },
+    "production_build": "passed",
+    "typescript": "passed",
+    "lint": {
+      "errors": 0,
+      "existing_warnings": 3,
+      "file": "web/src/components/backup-dialogs.tsx"
+    },
+    "architecture": "passed",
+    "course_audits": {
+      "statement": {
+        "value": 1.0,
+        "count": 53,
+        "failed": []
+      },
+      "examples": {
+        "value": 1.0,
+        "count": 53,
+        "failed": []
+      },
+      "assertions": {
+        "value": 1.0,
+        "count": 53,
+        "failed": []
+      },
+      "reference": {
+        "value": 1.0,
+        "count": 53,
+        "failed": []
+      }
+    },
+    "data_upgrade": "Four retired tables and 15 retired imported exercises are removed idempotently on workspace initialization. Related study-plan items are pruned by exact stable IDs; unrelated problems, progress and notes are preserved.",
+    "removed_surface": "Navigation, badge polling, routes, solve rewards, content seeding, artwork, combat code, dedicated translations, scripts, tests and course/release material.",
+    "retired_exercise_cleanup": {
+      "exercises": 15,
+      "status": "passed",
+      "stable_ids_only": true,
+      "preserves_unrelated_content": true
+    }
+  },
+  "scope": "Local implementation and verification; production deployment is not part of this report."
+}

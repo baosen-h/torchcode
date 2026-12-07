@@ -1,0 +1,69 @@
+{
+  "change": {
+    "id": "remove-card-system-and-compendium",
+    "date": "2026-12-07",
+    "title": {
+      "zh-CN": "移除卡牌系统与尖塔百科",
+      "en": "Remove the card system and Compendium"
+    },
+    "summary": {
+      "zh-CN": "完整移除图鉴、抽卡、卡包、角色收藏与尖塔百科：删除页面、API、种子、像素肖像、战斗资源、专用脚本和测试；清除导航徽标轮询、做题加速奖励、导题与每日内容生成中的人物入池及模型补全。移除专用翻译、样式、音效、课程练习和过时发布材料，保留题库、题集、项目、文档和通用音频控制。现有工作区初始化时幂等删除四张旧卡牌表，不触及学习进度与笔记。回归验证旧 API 返回 404、创建/导入/提交题目正常，且不会重建卡牌表。 精确清理既往导入的 15 个退役功能练习及其题集引用，避免旧卡牌练习继续出现在题库；保留无关自建题、进度与笔记。",
+      "en": "Remove Humanity Cards, gacha, packs, character collections and the Spire Compendium completely: delete their page, API, seed data, portraits, combat assets, scripts and tests. Remove navigation badge polling, solve timer rewards, and character seeding/model enrichment from imports and daily generation. Clean up dedicated translations, styles, sounds, course exercises and obsolete release material while preserving the library, study plans, projects, documents and general audio controls. Workspace initialization idempotently drops the four legacy feature tables while preserving learning progress and notes. Regression checks cover retired API 404s and normal creation, import and submission without recreating feature tables. Remove the 15 previously imported feature exercises and their study-plan references by exact stable IDs so obsolete card lessons do not remain in the library; unrelated custom problems, progress and notes are preserved."
+    }
+  },
+  "paths": {
+    "api": [
+      "api/main.py",
+      "api/library.py",
+      "api/daily.py",
+      "api/feature_retirement.py"
+    ],
+    "web": [
+      "web/src/components/ui.tsx",
+      "web/src/components/test-results.tsx",
+      "web/src/lib/sound-engine.ts"
+    ]
+  },
+  "problem": {
+    "key": "torchcode-build.retired-table-allowlist",
+    "title": "按精确白名单选择退役数据表",
+    "title_en": "Select retired tables with an exact allowlist",
+    "difficulty": "Easy",
+    "categories": [
+      "Web 开发与数据工程/前端、可视化与安全"
+    ],
+    "description": "实现 `retired_tables(existing, retired)`，仅返回同时出现在两个列表中的表名，按 existing 中的首次出现顺序去重。\n\n### Signature\n```python\ndef retired_tables(existing: list[str], retired: list[str]) -> list[str]:\n    pass\n```\n\n### Requirements\n- 使用完整名称精确匹配，不能按前缀匹配。\n- 保留现有表的顺序，结果中不得重复。\n- 不修改输入；任一列表为空时返回空列表。\n\n### Steps\n创建退役名称集合 → 遍历现有名称 → 精确匹配并去重。",
+    "description_en": "Implement `retired_tables(existing, retired)` to return names found in both lists, deduplicated in their first-occurrence order in existing.\n\n### Signature\n```python\ndef retired_tables(existing: list[str], retired: list[str]) -> list[str]:\n    pass\n```\n\n### Requirements\n- Match full names exactly; never use prefix matching.\n- Preserve existing-table order and emit each name once.\n- Do not mutate inputs; an empty input list produces an empty result.\n\n### Steps\nBuild the retired-name set → scan existing names → match exactly and deduplicate.",
+    "examples": [
+      {
+        "input": "retired_tables(['old', 'old_notes', 'old'], ['old'])",
+        "output": "['old']",
+        "explanation": "精确匹配保留 old_notes。",
+        "explanation_en": "Exact matching preserves old_notes."
+      },
+      {
+        "input": "retired_tables(['keep'], ['missing'])",
+        "output": "[]",
+        "explanation": "退役表不存在时无需处理。",
+        "explanation_en": "An absent retired table needs no action."
+      }
+    ],
+    "initial_code": "# ✏️ YOUR IMPLEMENTATION HERE\n\ndef retired_tables(existing: list[str], retired: list[str]) -> list[str]:\n    pass\n",
+    "test_cases": [
+      {
+        "id": "exact",
+        "name": "精确名称与稳定去重",
+        "enabled": true,
+        "code": "assert retired_tables(['old', 'old_notes', 'old', 'legacy'], ['legacy', 'old']) == ['old', 'legacy']\nassert retired_tables(['Old', 'old'], ['old']) == ['old']"
+      },
+      {
+        "id": "empty",
+        "name": "空列表与不修改输入",
+        "enabled": true,
+        "code": "assert retired_tables([], ['old']) == []\nassert retired_tables(['old'], []) == []\nexisting = ['keep', 'old']\nretired = ['old']\nassert retired_tables(existing, retired) == ['old']\nassert existing == ['keep', 'old'] and retired == ['old']"
+      }
+    ],
+    "solution": "```python\ndef retired_tables(existing: list[str], retired: list[str]) -> list[str]:\n    allowed = set(retired)\n    return list(dict.fromkeys(name for name in existing if name in allowed))\n```",
+    "solution_en": "```python\ndef retired_tables(existing: list[str], retired: list[str]) -> list[str]:\n    allowed = set(retired)\n    return list(dict.fromkeys(name for name in existing if name in allowed))\n```"
+  }
+}

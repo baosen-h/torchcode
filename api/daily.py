@@ -448,12 +448,6 @@ def save_issue(store, day, articles, pack_model):
         database.executemany("DELETE FROM daily_lesson_drafts WHERE issue_date = ? AND source_id = ?",
                              [(day, article["source_id"]) for article in articles])
     LOGGER.info("Published %s: added %d verified articles, total %d", day, len(additions), len(combined))
-    try:
-        from api.cards import enrich_pending_cards_with_daily_model, seed_humans_from_daily_articles
-        seed_humans_from_daily_articles(store.path, day, additions)
-        enrich_pending_cards_with_daily_model(store, max_batch=4)
-    except Exception:
-        LOGGER.debug("Silent card pool update skipped for %s", day, exc_info=True)
     return True
 
 

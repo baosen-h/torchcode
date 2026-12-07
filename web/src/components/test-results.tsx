@@ -1,8 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import Link from "next/link";
-import { Check, ChevronDown, Play, Sparkles, X } from "lucide-react";
+import { Check, ChevronDown, Play, X } from "lucide-react";
 import { Progress } from "@/lib/api";
 import { useLanguage } from "@/lib/i18n";
 import { playSfx } from "@/lib/sound-engine";
@@ -12,12 +11,6 @@ export type SubmissionResponse = {
   mode?: "run" | "tests";
   warning?: string;
   environment?: { id: string; name: string };
-  card_speedup?: {
-    seconds: number;
-    minutes: number;
-    normal_ready?: boolean;
-    limited_ready?: boolean;
-  };
   error?: string;
   traceback?: string;
   passed: number;
@@ -45,7 +38,7 @@ export type SubmissionResponse = {
 };
 
 export function TestResults({ results, isSubmitting }: { results: SubmissionResponse | null; isSubmitting: boolean }) {
-  const { locale, t } = useLanguage();
+  const { t } = useLanguage();
   const [selection, setSelection] = useState<{ results: SubmissionResponse | null; index: number }>({
     results: null,
     index: 0,
@@ -56,7 +49,7 @@ export function TestResults({ results, isSubmitting }: { results: SubmissionResp
     if (!results || results === lastSoundRef.current) return;
     lastSoundRef.current = results;
     if (results.success) {
-      playSfx(results.mode === "run" ? "tick" : "levelUp");
+      playSfx(results.mode === "run" ? "tick" : "success");
     } else {
       playSfx("pop");
     }
@@ -91,25 +84,6 @@ export function TestResults({ results, isSubmitting }: { results: SubmissionResp
         )}
         {results.environment && (
           <span className="lc-verdict-env">{t(results.environment.name)}</span>
-        )}
-        {results.success && results.card_speedup && results.card_speedup.minutes > 0 && (
-          <Link
-            href="/cards"
-            className="lc-verdict-env"
-            style={{
-              display: "inline-flex",
-              alignItems: "center",
-              gap: 5,
-              color: "#f5c451",
-              borderColor: "rgba(245, 196, 81, 0.35)",
-              textDecoration: "none",
-            }}
-          >
-            <Sparkles size={12} />
-            {locale === "zh-CN"
-              ? `图鉴冷却随机加速 ${Math.floor(results.card_speedup.minutes / 60)}h ${results.card_speedup.minutes % 60}m`
-              : `Cards timer -${Math.floor(results.card_speedup.minutes / 60)}h ${results.card_speedup.minutes % 60}m`}
-          </Link>
         )}
       </div>
 

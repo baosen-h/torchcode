@@ -1,6 +1,5 @@
 /**
- * Site-wide zero-asset Web Audio synthesizer adapted from 1 in 100 Billion (100bcards),
- * plus a calm generative D-major ambient BGM loop usable across every TorchCode page.
+ * Site-wide Web Audio interface sounds and a generative D-major ambient loop.
  */
 
 const NOTE: Record<string, number> = {
@@ -17,25 +16,8 @@ export type SfxKind =
   | "sheet"
   | "modalOpen"
   | "modalClose"
-  | "fav"
-  | "unfav"
-  | "claim"
-  | "cell"
-  | "levelUp"
-  | "levelParty"
-  | "tear"
-  | "burst"
-  | "flip"
-  | "pop"
-  | "rise"
-  | "charge"
-  | "impact"
-  | "urIntro"
-  | "urBuild"
-  | "urDrop"
-  | "urShimmer"
-  | "urLand"
-  | "reveal";
+  | "success"
+  | "pop";
 
 const SFX_STORAGE_KEY = "torchcode.audio.sfx";
 const BGM_STORAGE_KEY = "torchcode.audio.bgm";
@@ -244,33 +226,6 @@ function thump(t: number, f0: number, f1: number, duration: number, volume: numb
   osc.stop(t + duration + 0.08);
 }
 
-function tone(
-  type: OscillatorType,
-  f0: number,
-  f1: number,
-  t: number,
-  duration: number,
-  volume: number,
-  wet = 0.2,
-  attack = 0.01,
-) {
-  if (!ac) return;
-  const osc = ac.createOscillator();
-  const gain = ac.createGain();
-  const filter = ac.createBiquadFilter();
-  osc.type = type;
-  osc.frequency.setValueAtTime(f0, t);
-  osc.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + duration);
-  filter.type = "lowpass";
-  filter.frequency.setValueAtTime(Math.max(f0, f1) * 3, t);
-  shape(gain, t, attack, Math.max(0.02, duration - attack), volume);
-  osc.connect(filter);
-  filter.connect(gain);
-  route(gain, wet);
-  osc.start(t);
-  osc.stop(t + duration + 0.08);
-}
-
 let lastSectionKey = "";
 let lastSectionAt = 0;
 let lastSoundAt = 0;
@@ -280,7 +235,7 @@ function markSoundPlayed() {
   lastSoundAt = typeof performance !== "undefined" ? performance.now() : Date.now();
 }
 
-export function playSfx(kind: SfxKind, tier = 0) {
+export function playSfx(kind: SfxKind) {
   loadPrefs();
   if (!sfxEnabled) return;
   const ctx = ensureContext();
@@ -289,134 +244,47 @@ export function playSfx(kind: SfxKind, tier = 0) {
 
   try {
     const t = ctx.currentTime + 0.012;
-    const arp = (notes: string[], step: number, vol: number, decay: number) =>
-      notes.forEach((n, i) => bell(NOTE[n], t + i * step, decay, vol * (1 - i * 0.04)));
-
-    if (kind === "tick") {
-      bell(1568, t, 0.07, 0.045, 0.2);
-      hiss(t, 0.03, 0.025, { type: "highpass", f0: 5000 });
-    } else if (kind === "nav") {
-      hiss(t, 0.12, 0.045, { f0: 800, f1: 2100, q: 0.75 });
-      bell(NOTE.A5, t, 0.16, 0.045, 0.32);
-      bell(NOTE.D6, t + 0.045, 0.22, 0.04, 0.35);
-    } else if (kind === "tab") {
-      hiss(t, 0.055, 0.03, { type: "bandpass", f0: 1400, f1: 2400, q: 1.1 });
-      bell(NOTE.D6, t, 0.11, 0.042, 0.22);
-    } else if (kind === "sheet" || kind === "modalOpen") {
-      hiss(t, 0.13, 0.045, { type: "lowpass", f0: 1100, f1: 420 });
-      bell(NOTE.A5, t, 0.18, 0.04, 0.35);
-      bell(NOTE.D6, t + 0.04, 0.24, 0.036, 0.38);
-    } else if (kind === "modalClose") {
-      hiss(t, 0.1, 0.035, { type: "lowpass", f0: 850, f1: 280 });
-      bell(NOTE.A5, t, 0.14, 0.032, 0.25);
-    } else if (kind === "fav") {
-      bell(NOTE.D6, t, 0.28, 0.07);
-      bell(NOTE.A6, t + 0.09, 0.42, 0.07);
-    } else if (kind === "unfav") {
-      bell(NOTE.A5, t, 0.16, 0.04, 0.3);
-    } else if (kind === "claim") {
-      thump(t, 170, 70, 0.22, 0.38);
-      hiss(t, 0.2, 0.08, { f0: 900, f1: 5200, q: 0.8 });
-      bell(NOTE.A5, t + 0.05, 0.28, 0.1);
-      bell(NOTE.D6, t + 0.14, 0.34, 0.1);
-      bell(NOTE.Fs6, t + 0.23, 0.7, 0.11);
-      bell(NOTE.A6, t + 0.25, 0.9, 0.06);
-    } else if (kind === "cell") {
-      const step = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21][tier % 10];
-      bell(880 * Math.pow(2, step / 12), t, 0.22, 0.035);
-    } else if (kind === "levelUp") {
-      thump(t, 150, 48, 0.45, 0.42);
-      hiss(t, 0.45, 0.045, { type: "highpass", f0: 1800, f1: 9000, attack: 0.25 });
-      pad([NOTE.D4, NOTE.A4, NOTE.D5, NOTE.Fs5], t, 1.4, 0.045);
-      ["D5", "Fs5", "A5", "D6", "Fs6", "A6", "D7"].forEach((n, i) =>
-        bell(NOTE[n], t + i * 0.065, i === 6 ? 1.2 : 0.42, 0.075 - i * 0.004),
-      );
-    } else if (kind === "levelParty") {
-      thump(t, 140, 50, 0.4, 0.36);
-      pad([NOTE.D4, NOTE.A4, NOTE.Fs5], t, 1.0, 0.04);
-      pad([NOTE.D4, NOTE.A4, NOTE.D5, NOTE.Fs5], t + 0.9, 1.7, 0.05);
-      ([["A5", 0, 0.22], ["D6", 0.24, 0.48], ["Fs6", 0.48, 0.24], ["E6", 0.62, 0.24], ["A6", 0.9, 1.4], ["D7", 1.05, 1.5]] as [string, number, number][])
-        .forEach(([n, at, len]) => bell(NOTE[n], t + at, len, 0.085));
-    } else if (kind === "tear") {
-      hiss(t, 0.68, 0.19, { f0: 1100, f1: 3600, q: 1.1, attack: 0.05 });
-      for (let i = 0; i < 20; i++) {
-        hiss(t + Math.pow(i / 20, 0.85) * 0.64, 0.035, 0.09 + Math.random() * 0.1, { f0: 2500 + Math.random() * 3800, q: 3 });
-      }
-      thump(t, 160, 90, 0.12, 0.08);
-    } else if (kind === "burst") {
-      thump(t, 120, 36, 0.5, 0.45);
-      hiss(t, 0.45, 0.18, { type: "highpass", f0: 400, f1: 7000, attack: 0.03, wet: 0.4 });
-      for (let i = 0; i < 4 + tier * 3; i++) bell(2200 + Math.random() * 3200, t + 0.04 + Math.random() * 0.38, 0.4, 0.018);
-    } else if (kind === "flip") {
-      hiss(t, 0.2, 0.075, { f0: 500, f1: 2200, q: 0.8, attack: 0.06 });
-      hiss(t + 0.26, 0.18, 0.055, { f0: 2400, f1: 600, q: 0.8, attack: 0.04 });
-    } else if (kind === "pop") {
-      hiss(t, 0.09, 0.13, { type: "lowpass", f0: 5200, f1: 700 });
-      thump(t, 220, 90, 0.09, 0.14);
-    } else if (kind === "rise") {
-      hiss(t, 0.55, 0.09, { f0: 500, f1: 5200, q: 1.2, attack: 0.35, wet: 0.3 });
-      ["D5", "Fs5", "A5", "D6"].forEach((n, i) => bell(NOTE[n], t + i * 0.1, 0.45, 0.045));
-    } else if (kind === "charge") {
-      tone("sawtooth", 82, 660, t, 0.68, 0.09, 0.3, 0.45);
-      tone("sine", 164, 1320, t, 0.68, 0.065, 0.4, 0.5);
-      hiss(t, 0.68, 0.12, { type: "highpass", f0: 900, f1: 8000, attack: 0.55, wet: 0.4 });
-    } else if (kind === "impact") {
-      thump(t, 150, 30, tier >= 4 ? 1.2 : 0.9, tier >= 4 ? 0.65 : 0.52);
-      hiss(t, 0.38, 0.22, { type: "lowpass", f0: 7000, f1: 160, wet: 0.5 });
-      for (const n of ["D3", "A3", "D4"]) bell(NOTE[n], t, 1.4, 0.065, 0.7);
-    } else if (kind === "urIntro") {
-      hiss(t, 0.42, 0.2, { type: "highpass", f0: 1500, f1: 9000, attack: 0.36, wet: 0.5 });
-      tone("sine", 110, 440, t, 0.4, 0.055, 0.4, 0.3);
-      thump(t + 0.35, 120, 40, 1.2, 0.32);
-      pad([NOTE.D2, NOTE.A2, NOTE.D3, NOTE.A3, NOTE.D4, NOTE.Fs4, NOTE.A4], t + 0.35, 2.2, 0.048);
-      ["D5", "E5", "Fs5", "A5", "Cs6", "D6", "E6", "Fs6", "A6", "D7"].forEach((n, i) =>
-        bell(NOTE[n], t + 0.55 + i * 0.05, 0.5, 0.04),
-      );
-    } else if (kind === "urDrop") {
-      thump(t, 90, 30, 1.6, 1.0);
-      hiss(t, 2.0, 0.2, { type: "lowpass", f0: 9000, f1: 300, wet: 0.7 });
-      pad([NOTE.D2, NOTE.A2, NOTE.D3, NOTE.A3, NOTE.D4, NOTE.Fs4, NOTE.A4, NOTE.Cs5, NOTE.E5], t, 4.6, 0.06);
-      for (const n of ["D5", "Fs5", "A5", "D6", "Fs6", "A6"]) bell(NOTE[n], t, 2.8, 0.055, 0.9);
-      ["D7", "A6", "Fs6", "E6", "D6", "Cs6", "A5", "Fs5"].forEach((n, i) => bell(NOTE[n], t + 0.14 + i * 0.06, 1.1, 0.042, 0.9));
-    } else if (kind === "urShimmer" || kind === "urLand" || kind === "urBuild") {
-      for (let i = 0; i < 18; i++) bell(2600 + Math.random() * 4200, t + Math.random() * 0.9, 0.28, 0.014, 0.85);
-      pad([NOTE.D3, NOTE.A3, NOTE.D4, NOTE.Fs4, NOTE.A4], t, 2.4, 0.04);
-    } else if (kind === "reveal") {
-      if (tier === 0) {
-        bell(NOTE.A5, t, 0.32, 0.05, 0.25);
-        hiss(t, 0.05, 0.03, { type: "highpass", f0: 4000 });
-      } else if (tier === 1) {
-        arp(["D5", "Fs5", "A5", "D6"], 0.08, 0.075, 1.0);
-      } else if (tier === 2) {
-        thump(t, 110, 45, 0.45, 0.28);
-        pad([NOTE.D3, NOTE.A3, NOTE.D4, NOTE.Fs4], t, 2.2, 0.038);
-        arp(["D5", "Fs5", "A5", "D6", "Fs6", "A6"], 0.068, 0.08, 1.4);
-      } else {
-        const grand = tier >= 4;
-        pad(
-          grand ? [NOTE.D2, NOTE.D3, NOTE.A3, NOTE.D4, NOTE.E4, NOTE.Fs4, NOTE.A4, NOTE.Cs5] : [NOTE.D3, NOTE.A3, NOTE.D4, NOTE.Fs4, NOTE.A4],
-          t,
-          grand ? 4.4 : 3.2,
-          0.045,
+    switch (kind) {
+      case "tick":
+        bell(1568, t, 0.07, 0.045, 0.2);
+        hiss(t, 0.03, 0.025, { type: "highpass", f0: 5000 });
+        return;
+      case "nav":
+        hiss(t, 0.12, 0.045, { f0: 800, f1: 2100, q: 0.75 });
+        bell(NOTE.A5, t, 0.16, 0.045, 0.32);
+        bell(NOTE.D6, t + 0.045, 0.22, 0.04, 0.35);
+        return;
+      case "tab":
+        hiss(t, 0.055, 0.03, { type: "bandpass", f0: 1400, f1: 2400, q: 1.1 });
+        bell(NOTE.D6, t, 0.11, 0.042, 0.22);
+        return;
+      case "sheet":
+      case "modalOpen":
+        hiss(t, 0.13, 0.045, { type: "lowpass", f0: 1100, f1: 420 });
+        bell(NOTE.A5, t, 0.18, 0.04, 0.35);
+        bell(NOTE.D6, t + 0.04, 0.24, 0.036, 0.38);
+        return;
+      case "modalClose":
+        hiss(t, 0.1, 0.035, { type: "lowpass", f0: 850, f1: 280 });
+        bell(NOTE.A5, t, 0.14, 0.032, 0.25);
+        return;
+      case "success":
+        thump(t, 150, 48, 0.45, 0.42);
+        hiss(t, 0.45, 0.045, { type: "highpass", f0: 1800, f1: 9000, attack: 0.25 });
+        pad([NOTE.D4, NOTE.A4, NOTE.D5, NOTE.Fs5], t, 1.4, 0.045);
+        ["D5", "Fs5", "A5", "D6", "Fs6", "A6", "D7"].forEach((n, i) =>
+          bell(NOTE[n], t + i * 0.065, i === 6 ? 1.2 : 0.42, 0.075 - i * 0.004),
         );
-        arp(
-          grand ? ["D5", "E5", "Fs5", "A5", "Cs6", "D6", "Fs6", "A6", "D7"] : ["D5", "Fs5", "A5", "Cs6", "E6", "A6"],
-          grand ? 0.055 : 0.065,
-          0.075,
-          1.6,
-        );
-        const high = ["A5", "Cs6", "D6", "E6", "Fs6", "A6", "D7"];
-        for (let i = 0; i < (grand ? 18 : 8); i++) {
-          bell(NOTE[high[Math.floor(Math.random() * high.length)]], t + 0.65 + Math.random() * (grand ? 2.4 : 1.4), 0.65, 0.02, 0.85);
-        }
-      }
+        return;
+      case "pop":
+        hiss(t, 0.09, 0.13, { type: "lowpass", f0: 5200, f1: 700 });
+        thump(t, 220, 90, 0.09, 0.14);
     }
   } catch {
-    // ignore audio interruption
+    // Audio interruptions should not interrupt the interface.
   }
 }
 
-// Calm D-major pentatonic ambient BGM progression for coding & exploring across all TorchCode pages
 const BGM_CHORDS: number[][] = [
   [NOTE.D3, NOTE.A3, NOTE.E4, NOTE.Fs4],    // Dmaj9
   [NOTE.B3 * 0.5, NOTE.Fs3, NOTE.D4, NOTE.A4], // Bm7
@@ -481,10 +349,10 @@ export function toggleBgm(): boolean {
   if (bgmEnabled) {
     ensureContext();
     startBgmLoop();
-    playSfx("fav");
+    playSfx("nav");
   } else {
     stopBgmLoop();
-    playSfx("unfav");
+    playSfx("tick");
   }
   notify();
   return bgmEnabled;
@@ -497,7 +365,7 @@ export function sectionKeyForPath(pathname: string): string {
 
 /**
  * Play a distinct, tasteful signature sound effect for each top-level section of TorchCode
- * (Problem Library, Universe, Study Plans, Projects, Daily News, Cards, Documents, Architecture, Account).
+ * (Problem Library, Universe, Study Plans, Projects, Daily News, Documents, Architecture, Account).
  */
 export function playSectionSfx(pathname: string) {
   loadPrefs();
@@ -547,13 +415,6 @@ export function playSectionSfx(pathname: string) {
         bell(NOTE.Fs5, t + 0.015, 0.2, 0.046, 0.35);
         bell(NOTE.A5, t + 0.065, 0.24, 0.044, 0.4);
         bell(NOTE.D6, t + 0.115, 0.32, 0.042, 0.45);
-        break;
-      case "cards":
-        // Collectible sparkle arpeggio (A5 -> Cs6 -> Fs6)
-        hiss(t, 0.11, 0.034, { type: "highpass", f0: 2400, f1: 6200, wet: 0.4 });
-        bell(NOTE.A5, t, 0.24, 0.048, 0.45);
-        bell(NOTE.Cs6, t + 0.05, 0.28, 0.046, 0.5);
-        bell(NOTE.Fs6, t + 0.1, 0.38, 0.044, 0.58);
         break;
       case "documents":
         // Soft paper turn + calm reading tone (E5 -> A5)
@@ -622,7 +483,7 @@ export function ensureGlobalAudioGestures() {
     if (interactive.closest(".site-header nav, .site-header .brand")) return;
 
     if (
-      interactive.matches('[role="tab"], .cards-tab, .gacha-mode-pill, .workspace-tab, .tab-button, [data-sfx="tab"]')
+      interactive.matches('[role="tab"], .workspace-tab, .tab-button, [data-sfx="tab"]')
     ) {
       playSfx("tab");
       return;

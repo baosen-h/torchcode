@@ -29,7 +29,6 @@ from api.environments import EnvironmentManager, EnvironmentBusyError
 from api.environment_routes import create_environment_router
 from api.documents import create_document_router
 from api.daily import create_daily_router
-from api.cards_routes import create_cards_router
 from api.library import LibraryStore, TestCasesConflictError, empty_progress, timestamp
 from api.library_view import library_summaries
 from api.learning_review import LearningReview, ReviewInput, ReviewConflictError, record_review
@@ -485,7 +484,6 @@ def create_app(database_path=None, environment_manager=None):
     application.include_router(create_environment_router(environments))
     application.include_router(create_document_router(workspace))
     application.include_router(create_daily_router(store, workspace))
-    application.include_router(create_cards_router(workspace))
     application.include_router(agent_router)
     application.mount("/api/mcp", mcp_app)
 
@@ -742,31 +740,11 @@ def create_app(database_path=None, environment_manager=None):
             replace_keys=parsed_replace_keys,
             replace_targets=parsed_replace_targets,
         )
-        if apply and pack.problems:
-            try:
-                from api.cards import seed_human_from_problem
-
-                active_db = workspace().path
-                for prob in pack.problems[:5]:
-                    seed_human_from_problem(active_db, prob.title, prob.categories, prob.key or "")
-            except Exception:
-                pass
         return import_result
 
     @application.post("/api/tasks", status_code=201)
     def create_task(request: TaskInput):
         created = task_details(workspace().create_task(request.model_dump()))
-        try:
-            from api.cards import seed_human_from_problem
-
-            seed_human_from_problem(
-                workspace().path,
-                str(created.get("title") or ""),
-                list(created.get("categories") or []),
-                str(created.get("id") or ""),
-            )
-        except Exception:
-            pass
         return created
 
     @application.get("/api/tasks/{task_id}")
@@ -852,16 +830,6 @@ def create_app(database_path=None, environment_manager=None):
     @application.post("/api/submit/{task_id}")
     def submit_code(task_id: str, request: SubmitRequest):
         task = task_details(task_id)
-        prev_progress = task.get("progress") or {}
-        prev_solved_today = False
-        if prev_progress.get("status") == "solved" and prev_progress.get("updated_at"):
-            try:
-                from api.cards import UTC8
-
-                prev_dt = datetime.fromisoformat(str(prev_progress["updated_at"]).replace("Z", "+00:00"))
-                prev_solved_today = prev_dt.astimezone(UTC8).strftime("%Y-%m-%d") == datetime.now(UTC8).strftime("%Y-%m-%d")
-            except Exception:
-                prev_solved_today = False
         if task["source"] == "custom":
             if request.tests_revision is not None and request.tests_revision != task["tests_revision"]:
                 raise HTTPException(status_code=409, detail="测试用例已更新，请刷新后重新运行")
@@ -874,33 +842,12 @@ def create_app(database_path=None, environment_manager=None):
                     result["progress"] = store.update_progress(task_id, {"status": status}, "tests", task["tests_revision"])
                 except TestCasesConflictError:
                     result["warning"] = "运行期间测试用例已修改。本次结果对应旧用例，未更新完成状态，请重新运行。"
-            if status == "solved":
-                try:
-                    from api.cards import CardsStore
-
-                    boost = CardsStore(workspace().path).accelerate_timers_on_solve(
-                        task_id, already_solved_today=prev_solved_today
-                    )
-                    if boost.get("applied"):
-                        result["card_speedup"] = boost
-                except Exception:
-                    pass
             return result
         with environments.lease() as (environment, command):
             result = execute_code(task_id, request.code, **({"command_prefix": command} if command else {}))
         result["environment"] = {"id": environment["id"], "name": environment["name"]}
         if result.get("success"):
             result["progress"] = store.update_progress(task_id, {"status": "solved"}, "tests")
-            try:
-                from api.cards import CardsStore
-
-                boost = CardsStore(workspace().path).accelerate_timers_on_solve(
-                    task_id, already_solved_today=prev_solved_today
-                )
-                if boost.get("applied"):
-                    result["card_speedup"] = boost
-            except Exception:
-                pass
         if not result.get("success") and task["progress"]["status"] != "solved":
             result["progress"] = store.update_progress(task_id, {"status": "attempted"}, "tests")
         return result

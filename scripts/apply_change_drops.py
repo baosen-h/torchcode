@@ -37,6 +37,12 @@ def fold_change_drops(architecture: dict, course: dict, drops: list[tuple[Path, 
     changed = False
     existing_changes = {entry["id"]: idx for idx, entry in enumerate(architecture["changes"])}
     existing_problems = {prob["key"]: idx for idx, prob in enumerate(course["problems"])}
+    retired_paths = {relative for _, drop in drops for relative in drop.get("retired_paths", [])}
+    for node in architecture["requestPath"] + architecture["services"]:
+        retained = [relative for relative in node["paths"] if relative not in retired_paths]
+        if retained != node["paths"]:
+            node["paths"] = retained
+            changed = True
 
     # Sort drops by change.date ascending then filename so newest ends up at top of architecture["changes"].
     ordered = sorted(drops, key=lambda pair: (pair[1].get("change", {}).get("date", ""), pair[0].name))
@@ -86,7 +92,7 @@ def fold_change_drops(architecture: dict, course: dict, drops: list[tuple[Path, 
             for node in architecture["requestPath"] + architecture["services"]:
                 if node["id"] == node_id:
                     for rel in extra_paths:
-                        if rel not in node["paths"]:
+                        if rel not in retired_paths and rel not in node["paths"]:
                             node["paths"].append(rel)
                             changed = True
     return changed

@@ -68,19 +68,7 @@
         "web/src/components/markdown-content.tsx",
         "web/src/app/projects.css",
         "web/src/lib/translations.ts",
-        "web/src/app/(workspace)/cards/page.tsx",
-        "web/src/app/cards.css",
-        "web/src/components/cards-studio.tsx",
-        "web/src/components/card-visuals.tsx",
-        "web/src/lib/pack3d-engine.ts",
-        "web/src/lib/pixel-portrait-engine.ts",
-        "web/src/lib/sound-engine.ts",
-        "web/src/components/gacha-ceremony.tsx",
-        "web/src/lib/spire-engine.ts",
-        "web/src/components/spire-tower.tsx",
-        "web/src/lib/spire-vfx.ts",
-        "web/src/components/spire-monsters.tsx",
-        "web/src/components/spire-overlays.tsx"
+        "web/src/lib/sound-engine.ts"
       ]
     },
     {
@@ -104,11 +92,7 @@
         "api/daily_pipeline.py",
         "api/daily_classic_topics.py",
         "api/execution_worker.py",
-        "api/cards.py",
-        "api/cards_seed.py",
-        "api/cards_routes.py",
-        "api/seeds/human_seed.json.gz",
-        "api/tests/test_cards.py"
+        "api/feature_retirement.py"
       ]
     }
   ],
@@ -201,200 +185,18 @@
   ],
   "changes": [
     {
-      "id": "spire-ssr-champions-and-overlay-screens",
+      "id": "remove-card-system-and-compendium",
       "date": "2026-12-07",
       "title": {
-        "zh-CN": "SSR 过渡英雄与尖塔独立查看界面",
-        "en": "SSR progression heroes and separate Spire inspection screens"
+        "zh-CN": "移除卡牌系统与尖塔百科",
+        "en": "Remove the card system and Compendium"
       },
       "summary": {
-        "zh-CN": "SSR 与 UR 均可单英雄出战、使用经验药水升级。相同职业、等级和星级下，SSR 基础生命与初始牌数值系数为 82%，升级药水消耗为 UR 的 60%（向上取整）；保留现有初始 UR、旧等级及存档。选人显示实际生命、打击、格挡和两张人物专属技能，面板与实战共用计算。地图节点放大至 54–60px，拉开楼层间距，保留滚动与触屏滑动但隐藏滚动条，移除左侧楼层奖励标尺与底部说明栏。百科、牌库和遗物详情使用独立原生对话框，不推移战场；遗物悬停改为文字提示，消除问号光标。命中、治疗及反击特效根据实际角色位置定位，适配手机纵向战场。",
-        "en": "SSR and UR heroes can enter solo runs and level up using EXP potions. At equal class, level and stars, SSR base HP and starter numbers use a factor of 82%; potion costs are 60% of UR costs, rounded up. Existing starter URs, levels and archives remain compatible. Selection shows real HP, Strike, Guard and two personal skills using the same calculations as combat. Enlarge map nodes to 54–60px and space floors apart; retain wheel/touch scrolling with hidden scrollbars while removing the left floor/reward ruler and bottom inspector. Compendium, piles and relic details open in native dialogs without shifting the battlefield. Relic tooltips replace the question-mark cursor. Anchor impact, healing and enemy effects to actual actor positions, including mobile layouts."
+        "zh-CN": "完整移除图鉴、抽卡、卡包、角色收藏与尖塔百科：删除页面、API、种子、像素肖像、战斗资源、专用脚本和测试；清除导航徽标轮询、做题加速奖励、导题与每日内容生成中的人物入池及模型补全。移除专用翻译、样式、音效、课程练习和过时发布材料，保留题库、题集、项目、文档和通用音频控制。现有工作区初始化时幂等删除四张旧卡牌表，不触及学习进度与笔记。回归验证旧 API 返回 404、创建/导入/提交题目正常，且不会重建卡牌表。 精确清理既往导入的 15 个退役功能练习及其题集引用，避免旧卡牌练习继续出现在题库；保留无关自建题、进度与笔记。",
+        "en": "Remove Humanity Cards, gacha, packs, character collections and the Spire Compendium completely: delete their page, API, seed data, portraits, combat assets, scripts and tests. Remove navigation badge polling, solve timer rewards, and character seeding/model enrichment from imports and daily generation. Clean up dedicated translations, styles, sounds, course exercises and obsolete release material while preserving the library, study plans, projects, documents and general audio controls. Workspace initialization idempotently drops the four legacy feature tables while preserving learning progress and notes. Regression checks cover retired API 404s and normal creation, import and submission without recreating feature tables. Remove the 15 previously imported feature exercises and their study-plan references by exact stable IDs so obsolete card lessons do not remain in the library; unrelated custom problems, progress and notes are preserved."
       },
-      "problemKey": "torchcode-build.spire-champion-rarity-rules",
-      "problemId": "custom_a7d37b0da36c51f3a53d8b87cd6c0d42"
-    },
-    {
-      "id": "spire-ascension-map-and-cinema",
-      "date": "2026-12-07",
-      "title": {
-        "zh-CN": "尖塔难度、分支地图与战斗演出",
-        "en": "Spire difficulty, branching maps and combat presentation"
-      },
-      "summary": {
-        "zh-CN": "以 STS2 教程的怪物行动、状态牌与特效机制为灵感，加入自定义进阶 0–10、10 张基础牌组、怪物固有能力与首领半血觉醒；数值为 TorchCode 自定义。重绘 12 层无交叉分支地图，保留手机端可读节点与路线预览。加入可跳过开场、战斗入场、逐张发牌、分段命中、死亡与收牌飞行动画，并尊重减少动态效果设置。修复荆棘致死、时间扭曲后零费牌续打、抽牌自循环、药水修改旧状态和撤退后的异步回合覆盖。新增确定性战斗回归与 500 张种子地图检查；显式关闭三项旧迁移测试的 SQLite 连接，避免 Windows 清理临时文件失败。",
-        "en": "Inspired by the STS2 tutorials' monster moves, status cards and effects, add custom Ascension 0–10, ten-card starter decks, innate enemy powers and boss phase shifts. Balance values are specific to TorchCode. Redraw twelve-floor non-crossing routes with readable mobile nodes and route previews. Add skippable openings, battle entrances, staggered deals, individual hit feedback, deaths and card-acquisition flights, with reduced-motion support. Fix lethal Thorns, free cards after Time Warp, drawing the card currently being played, potion state mutation and stale turns after retreat. Add deterministic combat regressions and checks over 500 seeded maps. Close SQLite connections explicitly in three legacy migration tests so Windows can remove their temporary databases."
-      },
-      "problemKey": "torchcode-build.spire-non-crossing-edges",
-      "problemId": "custom_45ba19c8566b596391ce7071d54f86d9"
-    },
-    {
-      "id": "spire-ur-solo-classes-cover-collection-buffs-and-weekly-banner",
-      "date": "2026-12-07",
-      "title": {
-        "zh-CN": "无尽尖塔 UR 单英雄职业化重铸：全屏角色封面、4 大特色职业流派（召唤/灾厄/灵魂/引力）、图鉴百分比加成、经验药水养成与奇偶周限定 UR 轮换",
-        "en": "Endless Spire 1-UR Class Overhaul: Full-Bleed STS2 Character Cover, 4 Deep Class Kits (Summon/Doom/Souls/Gravity), Collection % Global Buffs, EXP Potions & Odd/Even Weekly UR Rotation"
-      },
-      "summary": {
-        "zh-CN": "全面聚焦「单 UR 英雄出战 + 深度职业构筑 + 图鉴全局赋能」设计，大幅提升策略深度与可玩性：1) 后端 `api/cards.py` 与 `api/cards_routes.py` 新增 4 项核心机制：① 每位玩家开局免费赠送初始 UR 英雄「艾萨克·牛顿（`lim_newton`）」；② 限定 UP 改为每周轮换 1 位 UR，**奇数周**聚焦题库/日报前沿科学传奇（图灵、香农、阿达、费曼、爱因斯坦、居里），**偶数周**聚焦人类文明历史传奇（牛顿、达·芬奇、李白、莫扎特、希帕蒂娅、伽利略）；③ `N / R / SR / SSR` 图鉴收录不再稀释战斗平衡，改为提供永久全局百分比属性加成（`N +0.5% 生命 / R +0.8% 攻击 / SR +1.2% 格挡 / SSR +2.0% 金币与治疗`）；④ 每次抽到 `N / R / SR / SSR` 自动产出「经验药水（`+1 / +2 / +5 / +15`）」，可通过 `POST /api/cards/ur/level-up` 喂养升级已拥有 UR（每级 `+4% 生命 / +3% 技能威力`）；2) 重构 `web/src/lib/spire-engine.ts` 为单 UR 深度职业引擎，打造 4 大《杀戮尖塔 2》风格职业流派（牛顿「引力棱镜」抽牌增伤/易伤翻倍/免费爆发、居里「辐射灾厄」叠层临界瞬杀、达·芬奇「构装召唤」在身旁召唤机械构装体承伤并协同击掌、图灵「灵魂演算」0 费灵魂无限过牌与消耗叠伤）；3) 重做 `web/src/components/spire-tower.tsx` 为全屏角色封面选人界面（含底部 UR 头像切换条、经验药水一键升级、图鉴百分比加成面板与 4 标签「尖塔百科」），战斗左侧呈现大号单 UR 英雄 + 召唤构装体并肩作战。",
-        "en": "Pivot Endless Spire to a deeply crafted 1-UR Playable Class model inspired by Slay the Spire 2: 1) upgrade `api/cards.py` & `api/cards_routes.py` with (a) guaranteed free Starter UR Champion (`lim_newton`, Isaac Newton) from Day 1, (b) weekly alternating Limited UR schedule (Odd ISO weeks feature Frontier/Problem/News URs; Even ISO weeks feature World History URs), (c) permanent Collection % Mastery Buffs from every unlocked N/R/SR/SSR card (`N +0.5% HP`, `R +0.8% Atk`, `SR +1.2% Block`, `SSR +2.0% Gold/Heal`), and (d) Experience Potions earned from every N/R/SR/SSR pull to level up owned UR Champions via `POST /api/cards/ur/level-up`; 2) rebuild `spire-engine.ts` around 4 deep STS2-style UR Class Kits — Gravity/Prism (draw-scaling & doubled debuffs), Radium/Doom (instant execution at Doom >= HP), Construct Summoner (active sidekick Construct that tanks hits & sync-attacks), and Soul/Cipher (0-cost Ethereal Soul cycling & Exhaust scaling); 3) redesign `spire-tower.tsx` & `cards.css` with a full-bleed STS2 Character Cover Select screen, 4-tab Compendium (Cards/Relics/Potions/Monsters), and crisp 1-Hero + Summon Construct combat staging."
-      },
-      "problemKey": "torchcode-build.cards-collection-buffs-and-weekly-ur-track",
-      "problemId": "custom_74d79f83f4b05f5594c74850c9d305fa"
-    },
-    {
-      "id": "spire-sts2-full-loop-pixel-monsters-and-combat-juice",
-      "date": "2026-12-07",
-      "title": {
-        "zh-CN": "无尽尖塔《杀戮尖塔 2》完整玩法与像素怪物重铸：涅奥赐福、分叉路线图、药水/商店/删牌/奇遇事件、像素怪与分步打击演出",
-        "en": "Endless Spire Full Slay-the-Spire 2 Loop & Pixel Monsters: Neow Blessings, Branching Act Map, Potions/Shop/Removal/Events, Pixel Creatures & Visceral Strike Choreography"
-      },
-      "summary": {
-        "zh-CN": "深度还原《杀戮尖塔 2》核心乐趣与打击反馈，并清理已完成的 WebAI 导入入口：1) 从 `web/src/components/cards-studio.tsx` 存档弹窗中移除临时的 WebAI 台词/技能 JSON 导入 UI；2) 重写 `web/src/components/spire-monsters.tsx`，手工绘制 10 款与像素英雄风格 100% 统一的多帧动画像素怪物与 32×32 像素 Boss（噬尸蛞蝓、酸液史莱姆、幽灵骑士、链锤巨像、迷雾织影、焦土炼金师、发条仲裁者及三大像素首领），自带环绕像素粒子与受击纯白帧闪烁；3) 全面扩展 `web/src/lib/spire-engine.ts` 与 `web/src/components/spire-tower.tsx`：新增「涅奥开局三选一赐福」、每幕 10 层 3 路分叉「星穹路线图」（普通/精英/未知事件/神秘商人/营火/宝箱/首领）、金币经济与顶部 3 格战斗即饮药水栏、战后「战利品搜刮 + 跳过选牌换金币」、神秘商人（买牌/买遗物/买药水/删牌精简牌库）、5 个高风险高回报奇遇事件、完整牌库抽屉及 12 张连携组合牌（新增愤怒、飞剑回旋镖、突破横扫、肾上腺素）；4) 强化 `web/src/lib/spire-vfx.ts` 与战斗演出：全屏青/金巨型横扫刀光（`sweep`）、受击屏幕微闪与巨号弹跳伤害数字、分段红色箭头瞄准链、目标怪物四角金色锁定框、出牌中央卡面闪现，以及敌方回合逐只前冲利爪撕裂/盾牌火花的分步演出。",
-        "en": "Bring the complete Slay the Spire 2 gameplay loop, pixel-art creatures, and visceral strike choreography to Endless Spire while removing the temporary WebAI lore importer UI: 1) remove the WebAI lore JSON import button from the Archive modal in `cards-studio.tsx`; 2) replace vector SVG enemies in `spire-monsters.tsx` with 10 hand-crafted multi-frame animated pixel-art monsters & 32x32 pixel Bosses (Corpse Slug, Acid Slime, Spectral Knight, Flail Golem, Void Eye, Cinder Alchemist, Clockwork Arbiter, plus 3 towering Pixel Bosses) featuring orbiting pixel sparks and white hit-flash frames; 3) expand `spire-engine.ts` and `spire-tower.tsx` with Neow's 3-choice opening Blessing, branching 10-row Act Route Maps (Combat/Elite/? Event/Merchant Shop/Campfire/Treasure/Boss), Gold & 3-slot clickable combat Potion Belt, post-battle Spoils with Skip-Card (+15G), Merchant Shop with Card Removal, 5 risk/reward Mystery Events, a live Deck Drawer, and 12 combo cards; 4) supercharge `spire-vfx.ts` and combat staging with full-arena glowing blade sweeps, giant spring-pop damage numbers, segmented red chevron targeting arrows, 4 golden STS2 target corner brackets, center-stage card-cast flash, and sequential staged Enemy Turn animations."
-      },
-      "problemKey": "torchcode-build.spire-map-reachability-and-bezier-arrow",
-      "problemId": "custom_11242f69569b5376b42869fd1d6d7e19"
-    },
-    {
-      "id": "spire-standing-pixel-heroes-gate-lobby-and-pagination",
-      "date": "2026-12-07",
-      "title": {
-        "zh-CN": "人类图鉴与无尽尖塔 UI 三重升级：透明像素英雄站场阵型、尖塔远征圣殿入场祭坛、人物图鉴与备战池分页翻页",
-        "en": "Spire & Handbook Triple UI Upgrade: Transparent Standing Pixel Hero Formation, Spire Expedition Gate Lobby Altars & Collection/Roster Pagination"
-      },
-      "summary": {
-        "zh-CN": "针对战斗左侧、入塔备战界面与图鉴翻页体验进行全面重塑：1) 在 `web/src/lib/pixel-portrait-engine.ts` 与 `web/src/components/card-visuals.tsx` 新增 `mountHeroSpriteCanvas` / `PixelHeroSpriteCanvas`，直接从 100bcards 像素人像引擎提取 100% 透明背景的站立动画像素英雄（保留呼吸与眨眼），彻底移除战斗左侧呆板的横向列表框，改为三角 RPG 阵型直接立于稀有度发光符文阵之上；悬停某英雄手牌时对应英雄亮起金色聚光柱、出招前冲，队伍持盾时前方展开弧形青色力场护盾，同时去除怪物外围红框改为脚底血红锁定法阵，并将左下能量槽修为正圆发光水晶球；2) 全面升级 `web/src/components/spire-tower.tsx`「踏入无尽尖塔」入口为暗黑奇幻远征圣殿：新增 5 节点攀登里程碑轨（F5 营火 → F10/F20/F30 首领 → F31+ 无尽轮回）、3 座独立立体英雄站立祭坛（展示透明像素英雄、星级生命加成、2★ 信物状态与普攻/大招技能预览）与熔金传送门启动栏；3) 为 `web/src/components/cards-studio.tsx`「人物图鉴」与无尽尖塔备战英雄池统一加入完整分页器（上一页 / 智能省略页码 / 下一页 / 每页 `12/24/48` 切换、筛选自动归零与平滑滚动翻页音效）。",
-        "en": "Triple UI overhaul across Endless Spire combat, Spire entrance lobby, and the Collection handbook: 1) add `mountHeroSpriteCanvas` / `PixelHeroSpriteCanvas` in `pixel-portrait-engine.ts` and `card-visuals.tsx` to extract transparent-background animated pixel heroes (with idle breathing & blinking) so the combat left side renders 3 large standing RPG heroes in a triangular formation on rarity-colored rune rings instead of flat list rows — complete with cast-preview spotlight beams, curved cyan energy shield walls, floating monster floor target rings, and a true circular Energy Crystal Orb; 2) redesign the Enter-the-Tower lobby (`spire-tower.tsx`) into a dark-fantasy Expedition Gate featuring a 5-node Ascension Milestone Ladder (F5 Campfire through F31+ Endless Loop), 3 sculpted standing Hero Altars showing live pixel sprites and Normal/Special skills, and a molten-gold portal launch bar; 3) add crisp pagination controls (`Prev / smart page window / Next`, selectable `12/24/48` page size, filter auto-reset, smooth scroll & flip SFX) to both the Collection Handbook (`cards-studio.tsx`) and the Spire Hero Roster."
-      },
-      "problemKey": "torchcode-build.cards-pagination-window-and-sprite-crop",
-      "problemId": "custom_7732c42bf6f85c45b8ef892e8b5f5e65"
-    },
-    {
-      "id": "spire-vfx-svg-monsters-and-card-fan",
-      "date": "2026-12-07",
-      "title": {
-        "zh-CN": "无尽尖塔战斗视觉与特效大升级：60fps Canvas 斩击/雷电/火焰/护盾 VFX、暗黑奇幻动态 SVG 怪物、扇形动态描边手牌与贝塞尔瞄准箭",
-        "en": "Endless Spire Combat VFX & UI Overhaul: 60fps Canvas VFX Engine, Animated Dark-Fantasy SVG Monsters, STS2 Dynamic-Glow Arched Card Fan & Bezier Targeting Arrow"
-      },
-      "summary": {
-        "zh-CN": "参考《杀戮尖塔 2（Slay the Spire 2）》官方 VFX 体系与手牌动态描边机制，全面重铸 `/cards`「无尽尖塔」战斗表现：1) 新增 `web/src/lib/spire-vfx.ts` 60fps HTML5 Canvas 战斗特效引擎，支持斩击刀光（`slash`）、重击星爆（`heavy`）、锯齿雷电（`lightning`）、火焰迸发（`fire`）、青色护盾穹顶（`block`）、翠绿十字治疗（`heal`）、紫金增益光柱（`buff`）、敌人利爪撕裂（`claw`）以及抛物线弹跳飘字伤害/状态提示；2) 新增 `web/src/components/spire-monsters.tsx`，以呼吸悬浮、法阵自转、核心脉动的暗黑奇幻矢量 Boss 与怪物（熵增巨像、巴别幽影、时之吞噬者、迷雾织影、灰烬炼金师、发条仲裁者等）全面替代普通 Emoji，并为每张手牌绘制独立技能徽章卡画；3) 重写 `web/src/components/spire-tower.tsx` 与 `web/src/app/cards.css`：构建纵深拱门地牢舞台、错落 3 人 RPG 站位与队伍护盾力场、受击白闪震屏与出招前冲动画、悬停手牌时的动态流动 SVG 贝塞尔瞄准箭头、回合横幅扫光、旋转能量水晶球，以及经典扇形弧度手牌与 STS2 动态描边（可打出泛青光，0 费/回响/爆发/斩杀泛金光，移动端自动平铺触控布局）并同步发布透明性质量证据。",
-        "en": "Major visual & animation overhaul of Endless Spire in `/cards`, inspired by Slay the Spire 2's `VfxCmd` taxonomy and dynamic hand card glow: 1) add 60fps HTML5 Canvas VFX engine `web/src/lib/spire-vfx.ts` rendering curved slashes, starry heavy impacts, jagged lightning arcs, fire bursts, cyan shield domes, emerald heals, buff pillars, enemy claw swipes, shockwave rings, and arcing floating damage numbers; 2) replace flat emoji enemies with animated dark-fantasy SVG monsters & bosses (`web/src/components/spire-monsters.tsx`) featuring idle levitation, rotating arcane rings, pulsing cores, plus custom card art emblems; 3) rebuild `web/src/components/spire-tower.tsx` and `web/src/app/cards.css` with an atmospheric arched dungeon stage, staggered 3-hero RPG pedestals with forcefield shield aura, hero/enemy lunges, hit-flash & camera shake, animated SVG Bezier targeting arrow on card hover, glowing Turn Sweep Banner, rotating Energy Crystal Orb, and an arched Slay-the-Spire card fan with STS2 cyan/gold dynamic hand outline glow (with responsive flat touch fallback on mobile) plus published transparency evidence."
-      },
-      "problemKey": "torchcode-build.spire-card-fan-and-sts2-glow",
-      "problemId": "custom_8a96557d8a675d629ba7e0ddd21055a7"
-    },
-    {
-      "id": "cards-slay-the-spire-endless-spire",
-      "date": "2026-12-07",
-      "title": {
-        "zh-CN": "人类图鉴「无尽尖塔」上线：3 人小队杀戮尖塔风回合制卡牌构筑、2★ 信物被动、12 件流派遗物与无尽指数轮回",
-        "en": "Humanity Cards Endless Spire: Slay-the-Spire 3-Hero Deckbuilder, 2★ Relic Passives, 12 Synergy Relics & Infinite Exponential Loops"
-      },
-      "summary": {
-        "zh-CN": "在 `/cards` 中正式上线零体力、纯策略乐趣的第四标签页「无尽尖塔（Endless Spire）」：1) 新增纯前端零延迟战斗与构筑引擎 `web/src/lib/spire-engine.ts`——挑选 1–3 位已收集角色组成小队，每人的「普通技能 ×2 + 专属技能 ×1」按星级倍率（每星 `+15%`）构成初始牌库，2★ 以上角色自动激活专属信物被动；2) 完整复刻《杀戮尖塔》核心循环：3 能量 / 抽 5 张 / 敌人头顶预告意图 / 实时动态绿红伤害计算（力量、虚弱、易伤、穿甲、灼烧、格挡），每场战后 3 选 1 抓牌或拿遗物（重盾猛击、燃尽催化、双倍回响、黑曜壁垒、永恒余烬、余音共鸣等 8 张联动战术牌 + 12 件流派遗物），每 5 层营火休整/锻造升级 `+`；3) 每 10 层大 Boss、30 层后进入无尽 Loop +1/+2… 指数血攻爬坡与枯萎诅咒（高练度能冲到极高层但永无终点）；4) 后端 `api/cards.py` 与 `api/cards_routes.py` 持久化个人最高层数、最佳阵容与最近战绩（同步支持存档导出/导入/重置），每突破 5 层新纪录一次性赠送 20 星尘。",
-        "en": "Launch the fourth `/cards` tab — Endless Spire, a zero-stamina Slay-the-Spire-inspired roguelike deckbuilder powered by your collected human cards: 1) add client-side zero-latency engine `web/src/lib/spire-engine.ts` where 1–3 owned heroes contribute HP, star-scaled (`+15%/star`) Normal×2 + Special×1 skill decks, and active 2★ Relic passives; 2) implement the full Slay-the-Spire loop (3 Energy, Draw 5, visible enemy intents, live green/red dynamic damage calculation with Strength/Weak/Vulnerable/Pierce/Burn/Block, 1-of-3 post-battle rewards featuring 8 combo tactic cards & 12 synergy relics, plus 5th-floor Campfire Rest/Smith upgrades); 3) scale bosses every 10 floors and infinite exponential Loops past Floor 30 with Blights and Void Static curses so high-star squads climb far yet can never truly beat the endless tower; 4) persist personal best floor, best squad, and run history via `POST /api/cards/tower/record` integrated with archive export/import/reset."
-      },
-      "problemKey": "torchcode-build.spire-dynamic-damage-and-endless-scaling",
-      "problemId": "custom_b31f415d96435ef0ab6cef2220424b53"
-    },
-    {
-      "id": "cards-structured-skill-effects-and-star-scaling",
-      "date": "2026-12-07",
-      "title": {
-        "zh-CN": "技能结构化数值体系（effects）、WebAI 导入校验与角色档案按星级实时放大数值展示",
-        "en": "Structured Slay-the-Spire Skill Effects Schema, Sanitized WebAI Lore Import & Live Star-Scaled Dossier Chips"
-      },
-      "summary": {
-        "zh-CN": "统一了系统内置角色与 WebAI 批量导入角色的技能数值结构：1) 在 `api/cards_seed.py` 中为全部 12 位限定 UR、标志性历史 UR 与 13 大职业默认技能补齐结构化 `effects` 数值（`damage`、`aoe_damage`、`hits`、`block`、`heal`、`draw`、`energy`、`weak`、`vulnerable`、`burn`、`cleanse`、`pierce`）与清晰数值文案；2) 在 `api/cards.py` 新增 `sanitize_skill_effects` 对 WebAI 导入和每日见闻 LLM 自动润色产出的技能数值进行边界校验与存储；3) 在 `web/src/components/cards-studio.tsx` 的角色档案中为每个技能展示按当前星级实时放大（每星 `+15%`）的结构化战斗数值胶囊，让升星提升一目了然；4) 同步升级桌面 `format.md` 至 v2，提供完整的 `effects` 字段表与 SR/SSR/UR 数值预算规范。",
-        "en": "Standardize combat skill values across built-in and WebAI-imported characters: 1) add structured `effects` (`damage`, `aoe_damage`, `hits`, `block`, `heal`, `draw`, `energy`, `weak`, `vulnerable`, `burn`, `cleanse`, `pierce`) and matching numeric descriptions to all 12 Limited UR heroes, flagship historical legends, and 13 role archetypes in `api/cards_seed.py`; 2) add `sanitize_skill_effects` in `api/cards.py` to validate and clamp imported and Daily-Brief-enriched skill values; 3) render live star-scaled (`+15%` per star) combat effect chips on each skill inside the Character Dossier modal; 4) upgrade `format.md` to v2 with explicit `effects` fields and SR/SSR/UR numeric budgets."
-      },
-      "problemKey": "torchcode-build.skill-effect-sanitizer-and-star-scaler",
-      "problemId": "custom_b20a8714810553629ae135a460b14552"
-    },
-    {
-      "id": "cards-05pct-cap-nextday-ac-skills-and-lore-import",
-      "date": "2026-12-07",
-      "title": {
-        "zh-CN": "严控 SSR+UR≤0.5% 爆率上限、已做题次日 AC 加速规则、角色双技能体系、WebAI 台词/技能 JSON 导入与每日见闻自动润色",
-        "en": "Strict <=0.5% SSR+UR Ceiling, Next-Day Solved-Problem AC Speedup Rule, Character-Named Normal & Special Skills, WebAI Lore JSON Importer & Daily Brief Card Enrichment"
-      },
-      "summary": {
-        "zh-CN": "围绕稀有度稀缺感、防刷题机制与角色深度完成 6 项核心升级：1) 在 `api/cards.py` 中通过 `compute_pack_probabilities` 数学硬性封顶所有常驻卡包与限定非保底抽的 `P(SSR) + P(UR) <= 0.5%`（在任意等级下绝不突破 0.5%）；2) 优化解题加速规则：已通过的题目当日重复 AC 不再触发加速，仅首次 AC 或次日（UTC+8 跨日）复刷 AC 时才触发 ≥1 小时随机加速；3) 精简等级界面，移除中二头衔晋升文案，保留清晰数值加成与每 5 级里程碑说明；4) 为全部 12 位限定 UR 及多位标志性历史 UR 写入真实历史名言与基于其真实背景命名的「普通技能 + 专属技能」，并在角色档案弹窗中直接展示；5) 新增 `/api/cards/catalog/import-lore` 接口、存档弹窗「导入台词/技能 JSON」按钮与 `api/seeds/persona_lore_overrides.json` 自动加载机制，配合导出的 `format.md` 与分批名单支持 WebAI 批量润色；6) 在 `api/daily.py` 每日见闻发布流程末尾接入 `enrich_pending_cards_with_daily_model`，每天自动为新题/每日见闻催生的新角色润色专属台词与技能。",
-        "en": "Deliver six precision upgrades to Humanity Cards: 1) enforce a strict mathematical `P(SSR) + P(UR) <= 0.5%` ceiling across every standard pack at every collector level (plus non-pity banner draws) via `compute_pack_probabilities`; 2) gate problem-AC cooldown speedup so a problem already solved today never grants repeat speedup until re-solved on a subsequent UTC+8 day; 3) remove decorative collector rank titles from profile state and Level UI; 4) add authentic real-world quotes and character-named Normal + Special combat skills for all 12 Limited UR heroes and flagship historical legends, displayed in the Character Dossier; 5) add `/api/cards/catalog/import-lore` + browser JSON upload UI + auto-loaded `persona_lore_overrides.json` for bulk WebAI enrichment; 6) hook `enrich_pending_cards_with_daily_model` into Daily Brief publication so newly created cards automatically receive bespoke lore and skills each day."
-      },
-      "problemKey": "torchcode-build.strict-half-percent-cap-and-nextday-ac-gate",
-      "problemId": "custom_e819ececc5c85099aac3426a2c62b122"
-    },
-    {
-      "id": "cards-distinct-words-1card-ac-speedup-archive-and-scroll",
-      "date": "2026-12-07",
-      "title": {
-        "zh-CN": "人类图鉴八项全面升级：千人千面台词、单张高光拆包、1h/8h 冷却与解题随机加速、存档/重置、加题长卡池、图鉴滚动与复刻完整卡面",
-        "en": "Humanity Cards 8-Point Overhaul: Distinct Historical Persona Words, 1-Card Spotlight Reveal, 1h/8h Timers with Solve AC Speedup, Archive Save/Load/Reset, Problem-Fed Pool, Scroll Fix & Rerun Card UI"
-      },
-      "summary": {
-        "zh-CN": "一次性落地图鉴 8 项核心反馈：1) 为 SR/SSR/UR 历史人物构建 13 大职业原典语库及嬴政、梅西、海明威、玻尔、林奈、孔子、莎士比亚、贝多芬等专属台词，并自动刷新已有历史人物文案（N/R 普通人保留日常温暖语库）；2) 所有卡包改为「单包单卡」，彻底移除生硬扇形光束，重构为「柔光爆裂 → 居中 3D 全息单卡逐张高光展示（支持空格翻页与十连总览）」；3) 定时补给调整为常驻 1 小时、限定星票 8 小时，且每次提交解题 AC 自动为双倒计时随机加速 1–3 小时（不少于 1 小时，零强制压力），并在测试结果栏展示轻量加速提示；4) 顶栏 Lv 等级改为可点击弹窗，清晰展示等级头衔、常驻 SSR/UR 幸运加成百分比与每 5 级里程碑金包；5) 新增「存档」管理（导出 JSON、导入读档、二次确认一键重置图鉴且不影响题库）；6) 新建或导入题目时在后台静默向常驻卡池注入对应研究领域的人类学者（仅通过抽卡偶遇）；7) 用 `page-shell` 包裹 `/cards` 路由彻底修复图鉴无法上下滚动的问题；8) 周末复刻 6 位往期限定全部升级为完整雕花全息 `.char-card` 卡面。",
-        "en": "Ship an 8-point Humanity Cards upgrade: 1) add 13 role archetypes plus bespoke lines for iconic SR/SSR/UR figures while keeping everyday wishes for N/R humans, with automatic backfill for existing collections; 2) switch packs to 1 card per pack and replace stiff fan-cone rays with a soft radial bloom and centered 3D holographic 1-card-at-a-time spotlight reveal (with Space advance and multi-pull recap); 3) tune passive timers to 1h normal / 8h limited tickets and add zero-pressure random 1–3h (>=1h) cooldown speedup whenever a coding submission passes AC; 4) make the Lv badge interactive with a clear Collector Level guide (rank title, SSR/UR luck bonus, every-5-levels golden pack milestone); 5) add Save/Load JSON archive export/import and two-step Cards Reset (coding library untouched); 6) silently grow the background gacha pool with domain-inspired human scholars whenever new problems are created or imported; 7) wrap `/cards` in `.page-shell` to restore scrolling and quiet scrollbar; 8) upgrade Weekend Rerun's 6 heroes to full sculpted holographic card tiles."
-      },
-      "problemKey": "torchcode-build.gacha-timer-ac-speedup-and-luck-bonus",
-      "problemId": "custom_31101ec51c985ddd9dddad2b75637910"
-    },
-    {
-      "id": "section-sfx-grand-limited-and-spacious-cards",
-      "date": "2026-12-07",
-      "title": {
-        "zh-CN": "全站分区专属切换音效与去重触感交互、双周限定大舞台重构、3D 开包与翻牌仪式优化及宽敞图鉴网格",
-        "en": "Per-Section Signature Switch SFX & Deduped Tactile Audio, Grand Biweekly Limited Stage, Refined Open-Card Ceremony & Spacious Collection Grid"
-      },
-      "summary": {
-        "zh-CN": "围绕全站听觉体验与图鉴视觉舒展度完成 4 项全面优化：1) 在 `web/src/lib/sound-engine.ts` 与 `web/src/components/ui.tsx` 中为每个一级栏目（题库、题目宇宙、题集、项目库、每日见闻、图鉴、文档、网站架构、个人设置）定制差异化 Web Audio 切换和弦，同时在全局 `ensureGlobalAudioGestures` 中自动解锁音频上下文并为全站标签页、按钮与跳转链接提供 120ms 防重触感音效；2) 放大「双周限定 UP」与「常驻卡包」主舞台（500px 级高对比主舞台、更大 3D 金属箔卡包与 318px 主推卡片、2★ 信物皮肤预告、75 抽软保底刻度线与加大抽卡按钮）；3) 优化开包与翻牌揭晓界面（撕包后平滑淡出刺眼光束改为居中柔和聚光、新增稀有度汇总胶囊、按 1/3/4/6/10 抽自适应居中排布、支持 Escape 快捷跳过/关闭）；4) 将人物图鉴放宽至 `minmax(276px, 1fr)` 与 24px 间距，统一 `box-sizing` 消除右侧裁切，让卡面文字与星级更清晰易读。",
-        "en": "Deliver four targeted audio and UI polish upgrades: 1) add distinct Web Audio section-switch signatures for every top-level TorchCode route (Problems, Universe, Study Plans, Projects, Daily Brief, Cards, Documents, Architecture, Account) plus first-gesture AudioContext unlock and a 120ms-deduped global tactile click listener for tabs, filters, buttons, and links; 2) enlarge both the Biweekly Limited UP banner and Standard 3D Pack Opening stage (tall 500px showcase, larger 3D foil packs & 318px featured card, 2★ Relic Skin teaser, 75-pull soft-pity tick, and larger CTAs); 3) redesign the Gacha Ceremony reveal overlay so tearing rays smoothly cross-fade into a centered spotlight with rarity summary pills, responsive 1/3/4/6/10-pull layouts, and Escape shortcut support; 4) widen the Collection gallery to `minmax(276px, 1fr)` with 24px gutters and enforce `box-sizing: border-box` to eliminate right-edge clipping."
-      },
-      "problemKey": "torchcode-build.section-sfx-dedup-and-reveal-layout",
-      "problemId": "custom_84457c5e6cb354c882004e55b6cbcb64"
-    },
-    {
-      "id": "global-sound-ceremony-rays-and-seed-sync",
-      "date": "2026-12-07",
-      "title": {
-        "zh-CN": "全站 Web Audio 音乐与 100bcards 音效、全卡池 3D 撕包光柱与翻牌仪式、精致双层浮雕卡面并修复 VPS 2000 历史人物底池同步",
-        "en": "Site-Wide Ambient BGM & 100bcards SFX, Full-Screen 3D Tear & Volumetric Light-Ray Gacha Ceremony, Sculpted Holo Cards & VPS Seed Sync Fix"
-      },
-      "summary": {
-        "zh-CN": "一次性解决 4 项核心体验与部署缺陷：1) 将 2000 位历史人类压缩底池从 `api/data/` 移至 `api/seeds/human_seed.json.gz`，彻底避开 `deploy.yml` 的 `rsync --exclude='data/'` 误排除，恢复线上 2000 位常驻历史人物底池；2) 新增全站零外部音频文件的 Web Audio 合成引擎 `web/src/lib/sound-engine.ts`（完整移植 `100bcards` 混响铃音、撕包声、爆裂声、升级乐段与 UR 交响乐，并内置柔和 D 大调五声环境背景音乐），顶栏全局提供「背景音乐 / 音效」一键开关，覆盖题库、做题 AC 提示与抽卡全场景；3) 新增全屏抽卡仪式组件 `web/src/components/gacha-ceremony.tsx`，常驻包 / 双周限定 UP / 周末复刻全部接入 3D 金属箔撕口 + 稀有度光柱与 140 颗星粒爆裂 + 逐张 3D 翻牌揭晓；4) 升级双层金属浮雕卡框与 SSR/UR 虹彩底纹，修复限定/复刻池按钮样式缺失并将周末 6 人复刻对齐为均衡 3×2 网格。",
-        "en": "Ship four high-impact fixes and upgrades: 1) relocate `human_seed.json.gz` from `api/data/` to `api/seeds/` so `deploy.yml`'s `rsync --exclude='data/'` never drops the 2,000-human standard pool on VPS; 2) add zero-asset site-wide Web Audio synthesizer (`web/src/lib/sound-engine.ts`) porting 100bcards's reverb bells, foil tear, burst, and UR fanfare plus calm D-major ambient BGM controlled from the global SiteHeader across all routes including problem library & AC results; 3) add full-screen `GachaCeremonyOverlay` with 3D WebGL foil tear, volumetric rarity light rays, particle bursts, and staggered 3D card-flip reveals across Standard, Biweekly Limited, and Weekend Rerun banners; 4) upgrade cards to ornate double-beveled holographic frames, fix banner pull button styling, and balance the 6-hero rerun roster into a 3x2 grid."
-      },
-      "problemKey": "torchcode-build.voice-budget-and-rarity-ceremony-tier",
-      "problemId": "custom_690d1aa6c576584ab97c88b593104b7f"
-    },
-    {
-      "id": "cards-3d-webgl-packs-and-isometric-portraits",
-      "date": "2026-12-07",
-      "title": {
-        "zh-CN": "人类图鉴全面升级 3D WebGL 金属箔卡包、27 种文化等距动态像素世界、清爽可视化货架与 3D 全息倾斜档案卡",
-        "en": "3D WebGL Metallic Foil Packs, 27-Culture Animated Isometric Pixel Dioramas, Clean Visual Market Shelf & 3D Holo-Tilt Dossier Cards"
-      },
-      "summary": {
-        "zh-CN": "将《1000亿分之一》的核心视觉引擎完整移植进 TorchCode 暗黑「人类图鉴」：1) 新增零图片资源 3D WebGL 金属箔卡包引擎 `web/src/lib/pack3d-engine.ts`（锯齿封口、鼓包枕形法线、菲涅尔金属光泽、自转 3D 地球、各主题包定制徽章与真实 3D 撕口动画），主开包区居中呈现悬浮 3D 卡包 + 10 格等级条 + 凹槽 3D 迷你包托盘；2) 移植 27 种文化 × 年代 × 昼夜动态 84×44 等距像素世界引擎 `web/src/lib/pixel-portrait-engine.ts`（含云朵、繁星、水波、飞鸟、萤火虫、樱花落叶、风车炊烟及会眨眼呼吸的对应年代着装/帽子/手持物人物，并叠加 2★ 信物皮肤专属像素生态），每张卡都独一无二且鲜活；3) 重构「30 分钟货架」为清爽可视化 3 列卡包货架（蓝/紫/金箔大卡包 + 一键领票），档案卡新增随鼠标 3D 倾斜与虹彩全息反光；仅在 `/cards` 懒加载，不影响 `/problems` 首屏速度。",
-        "en": "Upgrade Humanity Cards (`/cards`) with the full visual craft of 1 in 100 Billion in TorchCode's dark theme: 1) zero-asset 3D WebGL metallic foil pack engine (`web/src/lib/pack3d-engine.ts`) with crimped sawtooth seals, pillow normal lighting, rotating 3D Earth, custom emblems, 3D tear-strip physics, and shared offscreen WebGL mini-packs; 2) 27-culture animated 84x44 isometric pixel diorama engine (`web/src/lib/pixel-portrait-engine.ts`) with era-accurate architecture, skies, wildlife, blinking sprites, and bespoke 2★ Relic Skin environments; 3) clean 3-column visual market shelf with 3D foil packs and interactive 3D holo-tilt character dossier cards, isolated to `/cards` so `/problems` speed stays unaffected."
-      },
-      "problemKey": "torchcode-build.isometric-projection-and-culture-resolver",
-      "problemId": "custom_fc88128934ff509a953edbea59141eba"
-    },
-    {
-      "id": "living-human-cards-gacha-and-relic-skins",
-      "date": "2026-12-07",
-      "title": {
-        "zh-CN": "上线暗黑版「人类图鉴」抽卡系统：30 分钟免费货架、双周限定 UP、周末 6 人定轨复刻、升星卡面进化与可切换信物皮肤",
-        "en": "Dark Humanity Cards Gacha: 30-Min Free Market Shelf, Biweekly Limited UP, Weekend 6-Hero Rerun, Star-Up Evolution & Switchable Relic Skins"
-      },
-      "summary": {
-        "zh-CN": "在 TorchCode 新增独立暗黑风人类收藏抽卡模块（`/cards`，顶栏「图鉴」配轻提示点，零做题任务门槛）：1) 后端 SQLite 活角色池（`api/cards.py` + `api/cards_seed.py` + 125 KB 压缩历史底池 `api/data/human_seed.json.gz`，0 KB 增加前端包体）内置 2000 位 Pantheon 2.0 历史人类、无限程序化普通人与 12 位初代限定 UR 传奇人物，并通过 `api/daily.py` 在每日见闻发布时于后台静默向常驻池注入真实人物（仅可抽卡偶遇）；2) 三大卡池严格隔离：常驻池绝不掉落限定角色，双周限定 UP 与周末 6 人自选定轨复刻池均支持 75 抽软保底 / 100 抽跨期继承硬保底；3) 每 30 分钟免费刷新 6 格主题包与星票补给（含每 10 分钟基础包、每日/周末星票礼与满星溢出星尘兑换）；4) 差异化升星上限（N:2★ / R:3★ / SR:4★ / SSR:5★ / UR:6★）驱动 0★~6★ 暗黑流光卡面进化，2★ 解锁独立可切换「信物皮肤」（如牛顿的伍尔索普青苹果，原皮保持纯净不变），前端内置 72×42 像素小场景与六维雷达图。",
-        "en": "Launch TorchCode's dark living human character gacha (`/cards`, zero AC/homework gates): 1) SQLite living entity pool (`api/cards.py`, `api/cards_seed.py`, 125 KB server-only `api/data/human_seed.json.gz` with 0 KB added to client JS) seeded with 2,000 Pantheon 2.0 historical humans, procedural ordinary humans, and 12 inaugural Limited UR figures, plus a silent Daily Brief pool hook in `api/daily.py` (gacha-only discovery); 2) three isolated banners (Standard packs never leak Limiteds; Biweekly Limited UP & Weekend 6-Hero Rerun with target guarantee both use persistent 75 soft / 100 hard pity); 3) 30-minute free shelf refresh for packs & Star Tickets plus overflow Stardust exchange; 4) tiered star caps (N:2★..UR:6★) evolving dark foil borders and unlocking separate switchable Relic Skins at 2★ (leaving Classic cards untouched), rendered with 72x42 pixel dioramas and 6-axis radar charts."
-      },
-      "problemKey": "torchcode-build.gacha-soft-hard-pity-and-star-overflow",
-      "problemId": "custom_755c917d1520593e83ae950e531e48fa"
+      "problemKey": "torchcode-build.retired-table-allowlist",
+      "problemId": "custom_eefe1bca1ed65e4bb0fe5bda7703a778"
     },
     {
       "id": "assert-diff-code-highlight-and-project-ux",

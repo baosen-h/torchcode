@@ -11,6 +11,16 @@ from apply_change_drops import fold_change_drops, stable_problem_id
 
 
 class ChangeDropsTests(unittest.TestCase):
+    def test_retired_feature_paths_stay_removed_when_old_drops_are_folded_again(self):
+        arch = {"requestPath": [{"id": "web", "paths": ["old-game.ts", "current.ts"]}], "services": [], "changes": []}
+        course = {"problems": [], "study_plan": {"sections": []}}
+        old = {"change": {"id": "old", "date": "2026-12-06"}, "paths": {"web": ["old-game.ts"]}}
+        new = {"change": {"id": "new", "date": "2026-12-07"}, "retired_paths": ["old-game.ts"]}
+        drops = [(Path("old.json"), old), (Path("new.json"), new)]
+        self.assertTrue(fold_change_drops(arch, course, drops))
+        self.assertEqual(arch["requestPath"][0]["paths"], ["current.ts"])
+        self.assertFalse(fold_change_drops(arch, course, drops))
+
     def test_apply_change_drops_folds_small_json_cleanly(self):
         arch = {"coursePlanId": "p1", "requestPath": [{"id": "web", "paths": []}], "services": [], "changes": []}
         course = {"problems": [], "study_plan": {"sections": [{"title": "六、实现练习", "keys": []}]}}

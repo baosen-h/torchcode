@@ -1,33 +1,33 @@
 {
   "protocol": 2,
   "date": "2026-12-07",
-  "previous_release": "spire-champions-before-20261207",
-  "current_release": "spire-ssr-champions-and-overlay-screens",
-  "comparison_id": "spire-champions-dialogs-20261207",
+  "previous_release": "before-card-removal",
+  "current_release": "remove-card-system-and-compendium",
+  "comparison_id": "remove-card-system-20261207",
   "profile": "windows-local-v2",
   "runs": 9,
   "dataset_sha256": "9940cfac68f8d6a88e25541e015c3f5cf57e9b065a60d71c32993d025c10918e",
-  "course_sha256": "2320db80d0b2cd46ccd8227879243750fca510e0bddfa4ff7e40984d1b99c40e",
+  "course_sha256": "a72b98f47671a115edf61a3d96e96ddc1a350290b2d9317f0db01a8685aefbdc",
   "metrics": {
     "library-desktop": {
-      "before_ms": 146,
-      "after_ms": 140,
-      "delta_pct": -4.1
+      "before_ms": 144,
+      "after_ms": 148,
+      "delta_pct": 2.8
     },
     "problem-desktop": {
-      "before_ms": 129,
-      "after_ms": 134,
-      "delta_pct": 3.9
+      "before_ms": 130,
+      "after_ms": 141,
+      "delta_pct": 8.5
     },
     "library-mobile": {
-      "before_ms": 1186,
-      "after_ms": 1142,
-      "delta_pct": -3.7
+      "before_ms": 1132,
+      "after_ms": 1208,
+      "delta_pct": 6.7
     },
     "problem-mobile": {
-      "before_ms": 1116,
-      "after_ms": 1170,
-      "delta_pct": 4.8
+      "before_ms": 1112,
+      "after_ms": 1197,
+      "delta_pct": 7.6
     }
   },
   "browser_checks": {
@@ -35,110 +35,96 @@
       {
         "width": 1360,
         "height": 900,
-        "locale": "zh-CN",
-        "reduced_motion": false,
-        "ssr_selection_and_upgrade": true,
-        "ssr_combat": true,
-        "personal_skills": 2,
-        "modal_layout_shift": 0,
-        "relic_tooltip": true,
-        "map_hidden_scrollbar": true,
-        "map_wheel_scroll": true,
-        "map_node_width_min": 54,
-        "page_overflow": 0,
-        "retreat_cancels_turn": true
-      },
-      {
-        "width": 1440,
-        "height": 1000,
         "locale": "en",
-        "reduced_motion": false,
-        "ssr_selection_and_upgrade": true,
-        "ssr_combat": true,
-        "personal_skills": 2,
-        "modal_layout_shift": 0,
-        "relic_tooltip": true,
-        "map_hidden_scrollbar": true,
-        "map_wheel_scroll": true,
-        "map_node_width_min": 54,
-        "page_overflow": 0,
-        "retreat_cancels_turn": true
+        "navigation_links": 6,
+        "card_requests": 0,
+        "retired_page_status": 404,
+        "retired_api_status": 404,
+        "retired_assets_status": 404,
+        "horizontal_overflow": 0,
+        "page_errors": []
       },
       {
-        "width": 390,
-        "height": 844,
+        "width": 1360,
+        "height": 900,
         "locale": "zh-CN",
-        "reduced_motion": false,
-        "ssr_selection_and_upgrade": true,
-        "ssr_combat": true,
-        "personal_skills": 2,
-        "modal_layout_shift": 0,
-        "relic_tooltip": true,
-        "map_hidden_scrollbar": true,
-        "map_wheel_scroll": true,
-        "map_node_width_min": 54,
-        "page_overflow": 0,
-        "retreat_cancels_turn": true
+        "navigation_links": 6,
+        "card_requests": 0,
+        "retired_page_status": 404,
+        "retired_api_status": 404,
+        "retired_assets_status": 404,
+        "horizontal_overflow": 0,
+        "page_errors": []
       },
       {
         "width": 390,
         "height": 844,
         "locale": "en",
-        "reduced_motion": true,
-        "ssr_selection_and_upgrade": true,
-        "ssr_combat": true,
-        "personal_skills": 2,
-        "modal_layout_shift": 0,
-        "relic_tooltip": true,
-        "map_hidden_scrollbar": true,
-        "map_wheel_scroll": true,
-        "map_node_width_min": 54,
-        "page_overflow": 0,
-        "retreat_cancels_turn": true
+        "navigation_links": 6,
+        "card_requests": 0,
+        "retired_page_status": 404,
+        "retired_api_status": 404,
+        "retired_assets_status": 404,
+        "horizontal_overflow": 0,
+        "page_errors": []
+      },
+      {
+        "width": 390,
+        "height": 844,
+        "locale": "zh-CN",
+        "navigation_links": 6,
+        "card_requests": 0,
+        "retired_page_status": 404,
+        "retired_api_status": 404,
+        "retired_assets_status": 404,
+        "horizontal_overflow": 0,
+        "page_errors": []
       }
-    ],
-    "page_errors": []
+    ]
   },
   "validation": {
-    "engine_and_vfx_tests": {
-      "passed": 22,
-      "failed": 0
-    },
-    "seeded_maps_checked": 500,
     "backend_suite": {
-      "passed": 210,
-      "failed": 0
+      "tests": 202,
+      "status": "passed"
     },
-    "course_reference_test_groups": {
-      "passed": 3,
-      "failed": 0
-    },
-    "typescript": "passed",
     "production_build": "passed",
-    "eslint": {
+    "typescript": "passed",
+    "lint": {
       "errors": 0,
-      "existing_warnings": 3
+      "existing_warnings": 3,
+      "file": "web/src/components/backup-dialogs.tsx"
     },
-    "quality_workflows": "passed"
+    "architecture": "passed",
+    "course_audits": {
+      "statement": {
+        "value": 1.0,
+        "count": 53,
+        "failed": []
+      },
+      "examples": {
+        "value": 1.0,
+        "count": 53,
+        "failed": []
+      },
+      "assertions": {
+        "value": 1.0,
+        "count": 53,
+        "failed": []
+      },
+      "reference": {
+        "value": 1.0,
+        "count": 53,
+        "failed": []
+      }
+    },
+    "data_upgrade": "Four retired tables and 15 retired imported exercises are removed idempotently on workspace initialization. Related study-plan items are pruned by exact stable IDs; unrelated problems, progress and notes are preserved.",
+    "removed_surface": "Navigation, badge polling, routes, solve rewards, content seeding, artwork, combat code, dedicated translations, scripts, tests and course/release material.",
+    "retired_exercise_cleanup": {
+      "exercises": 15,
+      "status": "passed",
+      "stable_ids_only": true,
+      "preserves_unrelated_content": true
+    }
   },
-  "notes": [
-    "One matched before/after pair with nine cold-browser samples per load metric and the same frozen workflows. This is not a three-round interleaved causal speed comparison.",
-    "Balance is custom TorchCode gameplay inspired by STS2 mechanics; the tutorial archive is not a canonical balance dataset.",
-    "UI flows checked at 1360px Chinese, 1440px English, and 390px Chinese/English including reduced motion. SSR selection, potion upgrades, personal skills, combat, hidden-scrollbar map scrolling, relic tooltips, independent compendium/pile dialogs, and retreat cancellation passed without page errors or page/page-shell overflow.",
-    "Dialog checks compare battlefield/map geometry and page-shell scroll position before and after opening; no layout shift was observed.",
-    "Upgrade checks cover preview and actual campfire, Neow blessing and event paths, including effect descriptions and preservation of special-rule constants."
-  ],
-  "changed_files": [
-    "api/cards.py",
-    "api/cards_routes.py",
-    "api/tests/test_cards.py",
-    "problem-packs/torchcode-from-zero.json",
-    "scripts/spire-engine.test.cjs",
-    "web/src/app/cards.css",
-    "web/src/components/spire-tower.tsx",
-    "web/src/lib/architecture-map.json",
-    "web/src/lib/quality-reports.json",
-    "web/src/lib/spire-engine.ts",
-    "web/src/lib/translations.ts"
-  ]
+  "scope": "Local implementation and verification; production deployment is not part of this report."
 }
