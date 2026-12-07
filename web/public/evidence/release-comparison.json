@@ -1,51 +1,133 @@
 {
-  "protocol": 1,
+  "protocol": 2,
   "date": "2026-12-07",
-  "previous_release": "spire-standing-pixel-heroes-gate-lobby-and-pagination",
-  "current_release": "spire-sts2-full-loop-pixel-monsters-and-combat-juice",
-  "comparison_id": "universe-vibe-redesign-20261203",
+  "previous_release": "spire-ascension-before-20261207",
+  "current_release": "spire-ascension-map-and-cinema",
+  "comparison_id": "spire-ascension-cinema-20261207",
   "profile": "windows-local-v2",
   "runs": 9,
   "dataset_sha256": "9940cfac68f8d6a88e25541e015c3f5cf57e9b065a60d71c32993d025c10918e",
-  "course_sha256": "a99576c48af814492fe7f9914e69adfcf0957efbb9064b36722c3e5c5ac755ac",
+  "course_sha256": "a28c2dfb83a86610c473b157d0b8d9f4cc9b278dded157582fe9eba5b181a898",
   "metrics": {
     "library-desktop": {
-      "before_ms": 168,
-      "after_ms": 140,
-      "delta_pct": -16.7
+      "before_ms": 177,
+      "after_ms": 148,
+      "delta_pct": -16.4
     },
     "problem-desktop": {
-      "before_ms": 152,
-      "after_ms": 156,
-      "delta_pct": 2.6
+      "before_ms": 171,
+      "after_ms": 139,
+      "delta_pct": -18.7
     },
     "library-mobile": {
-      "before_ms": 1185,
-      "after_ms": 1166,
-      "delta_pct": -1.6
+      "before_ms": 1204,
+      "after_ms": 1163,
+      "delta_pct": -3.4
     },
     "problem-mobile": {
-      "before_ms": 1126,
-      "after_ms": 1169,
-      "delta_pct": 3.8
+      "before_ms": 1237,
+      "after_ms": 1146,
+      "delta_pct": -7.4
     }
   },
+  "browser_checks": {
+    "checks": [
+      {
+        "width": 1360,
+        "locale": "zh-CN",
+        "reduced_motion": false,
+        "map_geometry": {
+          "width": 1238,
+          "content": 1238,
+          "height": 682,
+          "scroll": 309
+        },
+        "opening_keyboard_skip": true,
+        "map_preview": true,
+        "combat_to_reward": true,
+        "draw_pile": true,
+        "card_acquisition": true,
+        "page_overflow": 0
+      },
+      {
+        "width": 390,
+        "locale": "zh-CN",
+        "reduced_motion": false,
+        "map_geometry": {
+          "width": 320,
+          "content": 592,
+          "height": 682,
+          "scroll": 322
+        },
+        "opening_keyboard_skip": true,
+        "map_preview": true,
+        "combat_to_reward": true,
+        "draw_pile": true,
+        "card_acquisition": true,
+        "page_overflow": 0
+      },
+      {
+        "width": 390,
+        "locale": "en",
+        "reduced_motion": true,
+        "map_geometry": {
+          "width": 320,
+          "content": 592,
+          "height": 682,
+          "scroll": 322
+        },
+        "opening_keyboard_skip": true,
+        "map_preview": true,
+        "combat_to_reward": true,
+        "draw_pile": true,
+        "card_acquisition": true,
+        "page_overflow": 0
+      }
+    ],
+    "page_errors": []
+  },
+  "validation": {
+    "engine_and_vfx_tests": {
+      "passed": 18,
+      "failed": 0
+    },
+    "seeded_maps_checked": 500,
+    "cards_api_tests": {
+      "passed": 9,
+      "failed": 0
+    },
+    "typescript": "passed",
+    "production_build": "passed",
+    "eslint": {
+      "errors": 0,
+      "existing_warnings": 3
+    },
+    "quality_workflows": "passed",
+    "backend_suite": {
+      "passed": 207,
+      "failed": 0
+    }
+  },
+  "notes": [
+    "One matched before/after pair with nine cold-browser samples per load metric and the same frozen workflows. This is not a three-round interleaved causal speed comparison.",
+    "Balance is custom TorchCode gameplay inspired by STS2 mechanics; the tutorial archive is not a canonical balance dataset.",
+    "UI flows checked at 1360px Chinese and 390px Chinese/English, including reduced motion, keyboard opening skip, map previews, draw pile inspection, battle victory and acquiring a card. Both page and page-shell horizontal overflow were checked.",
+    "Includes fatal Thorns, Burn-before-enemies, Time Warp locks, in-play drawing, potion immutability and idle VFX regression tests."
+  ],
   "changed_files": [
-    "docs/changes/spire-sts2-full-loop-pixel-monsters-and-combat-juice.json",
-    "docs/reports/spire-sts2-full-loop-pixel-monsters-and-combat-juice-20261207.json",
+    ".github/workflows/ci.yml",
+    "api/tests/test_custom_runner.py",
+    "api/tests/test_images.py",
+    "api/tests/test_library.py",
     "problem-packs/torchcode-from-zero.json",
-    "quality-report.json",
-    "web/public/evidence/architecture-map.json",
-    "web/public/evidence/release-comparison.json",
-    "web/public/evidence/reports/spire-sts2-full-loop-pixel-monsters-and-combat-juice-20261207.json",
+    "web/package.json",
     "web/src/app/cards.css",
-    "web/src/components/cards-studio.tsx",
     "web/src/components/spire-monsters.tsx",
     "web/src/components/spire-tower.tsx",
     "web/src/lib/architecture-map.json",
     "web/src/lib/quality-reports.json",
     "web/src/lib/spire-engine.ts",
-    "web/src/lib/spire-vfx.ts"
-  ],
-  "notes": "Upgraded Endless Spire to the full Slay-the-Spire 2 gameplay loop and pixel-art creature aesthetic while removing the temporary WebAI lore importer button from the Archive modal: added 10 hand-crafted animated pixel-art monsters & 32x32 pixel Bosses (Corpse Slug, Acid Slime, Spectral Knight, Flail Golem, Void Eye, Cinder Alchemist, Clockwork Arbiter, plus 3 Pixel Bosses) with white hit-flash frames; added Neow opening blessings, branching 10-row Act Route Maps, Gold & 3-slot clickable combat Potion Belt, battle Spoils with Skip-Card (+15G), Merchant Shops with Card Removal, 5 Mystery ? Events, Treasure Chests, Deck Drawer, and 12 combo cards; upgraded Canvas VFX with full-arena glowing sweeps, giant spring-pop damage numbers, segmented red chevron targeting arrows, 4 golden STS2 corner target brackets, center-stage card-cast flash, and staged sequential Enemy Turn choreography. All 9 API tests, ESLint, TypeScript, Next.js build, and 9-round Chrome quality workflows passed with 0 failures (desktop 140ms/156ms, mobile 1166ms/1169ms)."
+    "web/src/lib/spire-vfx.ts",
+    "web/src/lib/translations.ts"
+  ]
 }

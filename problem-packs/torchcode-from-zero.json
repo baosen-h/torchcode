@@ -96,7 +96,8 @@
           "torchcode-build.spire-card-fan-and-sts2-glow",
           "torchcode-build.cards-pagination-window-and-sprite-crop",
           "torchcode-build.spire-map-reachability-and-bezier-arrow",
-          "torchcode-build.cards-collection-buffs-and-weekly-ur-track"
+          "torchcode-build.cards-collection-buffs-and-weekly-ur-track",
+          "torchcode-build.spire-non-crossing-edges"
         ]
       },
       {
@@ -2940,6 +2941,55 @@
           "name": "验证奇偶周前沿与历史限定 UR 轮换轨道",
           "code": "f = ['turing', 'curie', 'shannon']\nh = ['newton', 'davinci', 'libai']\nassert select_weekly_ur_track(1, f, h) == ('frontier', 'turing')\nassert select_weekly_ur_track(2, f, h) == ('history', 'newton')\nassert select_weekly_ur_track(3, f, h) == ('frontier', 'curie')\nassert select_weekly_ur_track(4, f, h) == ('history', 'davinci')",
           "enabled": true
+        }
+      ]
+    },
+    {
+      "key": "torchcode-build.spire-non-crossing-edges",
+      "title": "检查尖塔地图相邻楼层的路线交叉",
+      "title_en": "Check Spire routes for crossings between adjacent floors",
+      "difficulty": "Easy",
+      "categories": [
+        "算法与数据结构/图论"
+      ],
+      "description": "实现 `has_crossing(edges)`：输入同一对相邻楼层之间的路线 `(起点列, 终点列)`，返回是否存在交叉。\n\n### Signature\n```python\ndef has_crossing(edges: list[tuple[int, int]]) -> bool:\n    # Columns are integers from 0 to 6.\n```\n\n### Requirements\n- 两条路线起点列为 `a < b`，终点列为 `x > y`：返回 `True`。\n- 共用起点或终点不算交叉。空列表返回 `False`。\n- 输入保证合法，不修改 `edges`。\n\n### Steps\n逐对比较起点顺序与终点顺序 → 发现反序立即返回 → 全部通过返回 `False`。",
+      "description_en": "Implement `has_crossing(edges)`: given routes `(source_column, target_column)` between the same two adjacent floors, return whether any pair crosses.\n\n### Signature\n```python\ndef has_crossing(edges: list[tuple[int, int]]) -> bool:\n    # Columns are integers from 0 to 6.\n```\n\n### Requirements\n- Two routes with sources `a < b` and targets `x > y` cross.\n- Shared sources or targets do not count. Return `False` for an empty list.\n- Inputs are valid. Preserve `edges`.\n\n### Steps\nCompare each pair's source and target ordering → return on an inversion → otherwise return `False`.",
+      "examples": [
+        {
+          "input": "has_crossing([(0, 2), (1, 1)])",
+          "output": "True",
+          "explanation": "起点 0 < 1，但终点 2 > 1。",
+          "explanation_en": "Sources satisfy 0 < 1, but targets satisfy 2 > 1."
+        },
+        {
+          "input": "has_crossing([(0, 1), (2, 1)])",
+          "output": "False",
+          "explanation": "两条路线在同一终点汇合，不算交叉。",
+          "explanation_en": "The routes share a target, which does not count as crossing."
+        }
+      ],
+      "images": [],
+      "initial_code": "# ✏️ YOUR IMPLEMENTATION HERE\n\ndef has_crossing(edges: list[tuple[int, int]]) -> bool:\n    pass\n",
+      "solution": "```python\ndef has_crossing(edges: list[tuple[int, int]]) -> bool:\n    for i, (a, x) in enumerate(edges):\n        for b, y in edges[i + 1:]:\n            if (a - b) * (x - y) < 0:\n                return True\n    return False\n```\n起点差与终点差异号表示顺序反转。共用端点时乘积为零。时间复杂度 $O(n^2)$，切片的额外空间为 $O(n)$。",
+      "solution_en": "```python\ndef has_crossing(edges: list[tuple[int, int]]) -> bool:\n    for i, (a, x) in enumerate(edges):\n        for b, y in edges[i + 1:]:\n            if (a - b) * (x - y) < 0:\n                return True\n    return False\n```\nOpposite signs mean the ordering reverses. A shared endpoint makes the product zero. Time is $O(n^2)$ and slicing uses $O(n)$ extra space.",
+      "test_cases": [
+        {
+          "id": "crossing",
+          "name": "反序与输入顺序",
+          "enabled": true,
+          "code": "assert has_crossing([(0, 2), (1, 1)]) is True\nassert has_crossing([(1, 1), (0, 2)]) is True"
+        },
+        {
+          "id": "shared",
+          "name": "共用端点",
+          "enabled": true,
+          "code": "assert has_crossing([(0, 1), (2, 1)]) is False\nassert has_crossing([(1, 0), (1, 3)]) is False"
+        },
+        {
+          "id": "boundaries",
+          "name": "空图与保持输入",
+          "enabled": true,
+          "code": "assert has_crossing([]) is False\nassert has_crossing([(0, 0), (6, 6)]) is False\nedges = [(0, 6), (6, 0)]\nassert has_crossing(edges) is True\nassert edges == [(0, 6), (6, 0)]"
         }
       ]
     }

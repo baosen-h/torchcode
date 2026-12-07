@@ -1,4 +1,5 @@
 import copy
+from contextlib import closing
 import json
 from pathlib import Path
 import sqlite3
@@ -174,7 +175,7 @@ class CustomTaskApiTests(unittest.TestCase):
 
     def test_existing_database_schema_is_upgraded_without_losing_tasks(self):
         legacy_database = Path(self.directory.name) / "legacy.db"
-        with sqlite3.connect(legacy_database) as connection:
+        with closing(sqlite3.connect(legacy_database)) as connection, connection:
             connection.executescript("""
                 CREATE TABLE metadata (key TEXT PRIMARY KEY, value TEXT NOT NULL);
                 INSERT INTO metadata VALUES ('database_id', 'old-database-id');

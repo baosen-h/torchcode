@@ -1,5 +1,6 @@
 import base64
 import copy
+from contextlib import closing
 from pathlib import Path
 import sqlite3
 import tempfile
@@ -63,7 +64,7 @@ class ImageTests(unittest.TestCase):
         self.assertNotIn('base64', compacted)
         task = self.client.post('/api/tasks', json={'title': 'Legacy image', 'description': inline}).json()
         self.assertEqual(task['description'], compacted)
-        with sqlite3.connect(self.database) as connection:
+        with closing(sqlite3.connect(self.database)) as connection, connection:
             connection.execute('UPDATE custom_tasks SET description = ? WHERE id = ?', (inline, task['id']))
         with TestClient(create_app(self.database)) as restarted:
             self.assertEqual(restarted.get(f"/api/tasks/{task['id']}").json()['description'], compacted)

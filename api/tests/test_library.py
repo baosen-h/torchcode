@@ -1,6 +1,7 @@
 """Run with python -m unittest discover -s api/tests -v."""
 
 import copy
+from contextlib import closing
 import sqlite3
 import tempfile
 import unittest
@@ -156,7 +157,7 @@ class LibraryApiTests(unittest.TestCase):
         self.assertEqual(persisted["title"], task["title"])
 
     def test_category_creation_dates_survive_legacy_upgrade_and_backup(self):
-        with sqlite3.connect(self.database) as connection:
+        with closing(sqlite3.connect(self.database)) as connection, connection:
             connection.execute("ALTER TABLE categories DROP COLUMN created_at")
 
         with TestClient(create_app(self.database)) as upgraded:

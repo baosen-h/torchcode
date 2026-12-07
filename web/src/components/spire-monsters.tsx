@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useRef } from "react";
-import type { SpireDeckCard, SpireEnemy } from "@/lib/spire-engine";
+import type { MapNodeType, SpireDeckCard, SpireEnemy } from "@/lib/spire-engine";
 
 type PixelGrid = readonly string[];
 type Palette = Record<string, string>;
@@ -847,11 +847,73 @@ export function SpireMonsterSvg({ enemy, isHit = false }: { enemy: SpireEnemy; i
  */
 export function SpireCardArtSvg({ card }: { card: SpireDeckCard }) {
   const eff = card.effects || {};
+  if (card.kind === "status") {
+    if (card.specialRule === "status_burn") {
+      return (
+        <svg viewBox="0 0 80 42" className="spire-card-art-svg" aria-hidden="true">
+          <circle cx="40" cy="22" r="15" fill="rgba(239,68,68,0.18)" stroke="#f97316" strokeWidth="1.8" />
+          <path d="M40 5 Q54 17 49 32 Q40 39 31 32 Q26 17 40 5 Z" fill="#ef4444" />
+          <path d="M40 13 Q46 21 44 29 Q40 33 36 29 Q34 21 40 13 Z" fill="#fde047" />
+        </svg>
+      );
+    }
+    if (card.specialRule === "status_slimed") {
+      return (
+        <svg viewBox="0 0 80 42" className="spire-card-art-svg" aria-hidden="true">
+          <path d="M24 28 Q26 12 40 9 Q54 12 56 28 Q50 36 40 34 Q30 36 24 28 Z" fill="#22c55e" opacity="0.88" />
+          <circle cx="34" cy="21" r="2.6" fill="#052e16" />
+          <circle cx="46" cy="21" r="2.6" fill="#052e16" />
+          <circle cx="49" cy="14" r="2" fill="#bbf7d0" />
+        </svg>
+      );
+    }
+    if (card.specialRule === "status_void") {
+      return (
+        <svg viewBox="0 0 80 42" className="spire-card-art-svg" aria-hidden="true">
+          <circle cx="40" cy="21" r="15" fill="#090612" stroke="#a855f7" strokeWidth="2.2" strokeDasharray="5 3" />
+          <circle cx="40" cy="21" r="8" fill="#3b0764" stroke="#e879f9" strokeWidth="1.5" />
+          <circle cx="40" cy="21" r="3" fill="#000000" />
+        </svg>
+      );
+    }
+    return (
+      <svg viewBox="0 0 80 42" className="spire-card-art-svg" aria-hidden="true">
+        <path d="M40 21 m-13 0 a13 13 0 1 0 26 0 a10 10 0 1 0 -20 0 a6 6 0 1 0 12 0" fill="none" stroke="#94a3b8" strokeWidth="2.2" strokeLinecap="round" />
+      </svg>
+    );
+  }
   if (card.kind === "curse") {
     return (
       <svg viewBox="0 0 80 42" className="spire-card-art-svg" aria-hidden="true">
-        <circle cx="40" cy="21" r="14" fill="none" stroke="#71717a" strokeWidth="2" strokeDasharray="4 3" />
-        <path d="M32 13 L48 29 M48 13 L32 29" stroke="#a1a1aa" strokeWidth="2.5" strokeLinecap="round" />
+        <circle cx="40" cy="21" r="14" fill="rgba(24,24,27,0.8)" stroke="#71717a" strokeWidth="2" strokeDasharray="4 3" />
+        <path d="M32 13 L48 29 M48 13 L32 29" stroke="#ef4444" strokeWidth="2.6" strokeLinecap="round" />
+      </svg>
+    );
+  }
+  if (eff.doom) {
+    return (
+      <svg viewBox="0 0 80 42" className="spire-card-art-svg" aria-hidden="true">
+        <circle cx="40" cy="21" r="15" fill="rgba(16,185,129,0.16)" stroke="#34d399" strokeWidth="2" />
+        <path d="M40 21 L32 9 A14 14 0 0 1 48 9 Z M40 21 L53 26 A14 14 0 0 1 44 34 Z M40 21 L36 34 A14 14 0 0 1 27 26 Z" fill="#34d399" />
+        <circle cx="40" cy="21" r="3.4" fill="#ecfdf5" />
+      </svg>
+    );
+  }
+  if (eff.summon || card.specialRule?.startsWith("summon_")) {
+    return (
+      <svg viewBox="0 0 80 42" className="spire-card-art-svg" aria-hidden="true">
+        <circle cx="40" cy="21" r="13" fill="rgba(232,121,249,0.16)" stroke="#e879f9" strokeWidth="2.4" strokeDasharray="5 3" />
+        <polygon points="40,10 49,21 40,32 31,21" fill="#c084fc" stroke="#fdf4ff" strokeWidth="1.4" />
+        <circle cx="40" cy="21" r="3.5" fill="#fef08a" />
+      </svg>
+    );
+  }
+  if (card.specialRule === "soul_draw" || card.specialRule === "add_souls") {
+    return (
+      <svg viewBox="0 0 80 42" className="spire-card-art-svg" aria-hidden="true">
+        <circle cx="40" cy="21" r="14" fill="rgba(56,189,248,0.18)" stroke="#7dd3fc" strokeWidth="1.8" />
+        <polygon points="40,5 44,17 57,21 44,25 40,37 36,25 23,21 36,17" fill="#38bdf8" />
+        <circle cx="40" cy="21" r="4.5" fill="#ffffff" />
       </svg>
     );
   }
@@ -866,8 +928,9 @@ export function SpireCardArtSvg({ card }: { card: SpireDeckCard }) {
   if (eff.aoe_damage || card.kind === "burst") {
     return (
       <svg viewBox="0 0 80 42" className="spire-card-art-svg" aria-hidden="true">
+        <circle cx="40" cy="21" r="15" fill="none" stroke="rgba(245,196,81,0.4)" strokeWidth="1.4" />
         <polygon points="40,3 46,15 60,21 46,27 40,39 34,27 20,21 34,15" fill="#f5c451" />
-        <circle cx="40" cy="21" r="6" fill="#fffbeb" />
+        <circle cx="40" cy="21" r="5.5" fill="#fffbeb" />
       </svg>
     );
   }
@@ -897,9 +960,74 @@ export function SpireCardArtSvg({ card }: { card: SpireDeckCard }) {
   }
   return (
     <svg viewBox="0 0 80 42" className="spire-card-art-svg" aria-hidden="true">
-      <path d="M18 33 Q40 4 62 11" fill="none" stroke="#fb7185" strokeWidth="4" strokeLinecap="round" />
-      <path d="M21 31 Q41 10 59 14" fill="none" stroke="#fff1f2" strokeWidth="1.6" strokeLinecap="round" />
+      <path d="M18 33 Q40 4 62 11" fill="none" stroke="#fb7185" strokeWidth="4.2" strokeLinecap="round" />
+      <path d="M21 31 Q41 10 59 14" fill="none" stroke="#fff1f2" strokeWidth="1.7" strokeLinecap="round" />
       <polygon points="58,11 66,8 61,18" fill="#fde68a" />
     </svg>
   );
+}
+
+/**
+ * Custom Sculpted Slay-the-Spire 2 Cartography Medallion Icons for the 12-Row Spire Map!
+ */
+export function SpireMapMedallionSvg({ type }: { type: MapNodeType }) {
+  switch (type) {
+    case "boss":
+      return (
+        <svg viewBox="0 0 36 36" className="spire-medallion-svg" aria-hidden="true">
+          <path d="M6 25 L9 12 L14 17 L18 8 L22 17 L27 12 L30 25 Z" fill="#f5c451" stroke="#fffbeb" strokeWidth="1.5" strokeLinejoin="round" />
+          <rect x="7" y="26" width="22" height="3.5" rx="1.5" fill="#fde68a" />
+          <circle cx="18" cy="19" r="2.2" fill="#dc2626" />
+        </svg>
+      );
+    case "elite":
+      return (
+        <svg viewBox="0 0 32 32" className="spire-medallion-svg" aria-hidden="true">
+          <path d="M8 13 Q4 6 10 8 L12 11 Q16 9 20 11 L22 8 Q28 6 24 13 Q25 21 20 25 L12 25 Q7 21 8 13 Z" fill="#c084fc" stroke="#fae8ff" strokeWidth="1.3" />
+          <circle cx="13" cy="17" r="2" fill="#1e1b4b" />
+          <circle cx="19" cy="17" r="2" fill="#1e1b4b" />
+          <path d="M13 22 L19 22" stroke="#1e1b4b" strokeWidth="1.6" strokeLinecap="round" />
+        </svg>
+      );
+    case "campfire":
+      return (
+        <svg viewBox="0 0 32 32" className="spire-medallion-svg" aria-hidden="true">
+          <path d="M16 5 Q24 13 21 21 Q16 25 11 21 Q8 13 16 5 Z" fill="#f97316" />
+          <path d="M16 11 Q20 16 18.5 21 Q16 23 13.5 21 Q12 16 16 11 Z" fill="#fde047" />
+          <path d="M8 25 L24 22 M8 22 L24 25" stroke="#a16207" strokeWidth="2.4" strokeLinecap="round" />
+        </svg>
+      );
+    case "shop":
+      return (
+        <svg viewBox="0 0 32 32" className="spire-medallion-svg" aria-hidden="true">
+          <path d="M11 11 L21 11 L24 24 Q24 27 16 27 Q8 27 8 24 Z" fill="#eab308" stroke="#fef9c3" strokeWidth="1.3" />
+          <path d="M13 11 Q16 6 19 11" fill="none" stroke="#fde047" strokeWidth="2" strokeLinecap="round" />
+          <text x="16" y="22" textAnchor="middle" fontSize="10" fontWeight="900" fill="#422006">$</text>
+        </svg>
+      );
+    case "treasure":
+      return (
+        <svg viewBox="0 0 32 32" className="spire-medallion-svg" aria-hidden="true">
+          <rect x="6" y="13" width="20" height="13" rx="2.5" fill="#0284c7" stroke="#bae6fd" strokeWidth="1.4" />
+          <path d="M6 15 L26 15 M16 11 L16 26" stroke="#fde047" strokeWidth="2.2" />
+          <rect x="13.5" y="15.5" width="5" height="5" rx="1" fill="#fef08a" />
+        </svg>
+      );
+    case "event":
+      return (
+        <svg viewBox="0 0 32 32" className="spire-medallion-svg" aria-hidden="true">
+          <polygon points="16,4 27,16 16,28 5,16" fill="rgba(139,92,246,0.28)" stroke="#a78bfa" strokeWidth="1.6" />
+          <text x="16" y="21" textAnchor="middle" fontSize="14" fontWeight="900" fill="#ede9fe">?</text>
+        </svg>
+      );
+    case "combat":
+    default:
+      return (
+        <svg viewBox="0 0 32 32" className="spire-medallion-svg" aria-hidden="true">
+          <path d="M8 24 L23 9 M21 7 L25 11" stroke="#f87171" strokeWidth="2.4" strokeLinecap="round" />
+          <path d="M24 24 L9 9 M11 7 L7 11" stroke="#cbd5e1" strokeWidth="2.4" strokeLinecap="round" />
+          <circle cx="16" cy="16" r="2.4" fill="#fde047" />
+        </svg>
+      );
+  }
 }

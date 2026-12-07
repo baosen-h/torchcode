@@ -9,7 +9,8 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "test:spire": "node --test ../scripts/spire-engine.test.cjs"
   },
   "dependencies": {
     "@monaco-editor/react": "^4.7.0",

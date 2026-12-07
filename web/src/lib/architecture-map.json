@@ -200,6 +200,20 @@
   ],
   "changes": [
     {
+      "id": "spire-ascension-map-and-cinema",
+      "date": "2026-12-07",
+      "title": {
+        "zh-CN": "尖塔难度、分支地图与战斗演出",
+        "en": "Spire difficulty, branching maps and combat presentation"
+      },
+      "summary": {
+        "zh-CN": "以 STS2 教程的怪物行动、状态牌与特效机制为灵感，加入自定义进阶 0–10、10 张基础牌组、怪物固有能力与首领半血觉醒；数值为 TorchCode 自定义。重绘 12 层无交叉分支地图，保留手机端可读节点与路线预览。加入可跳过开场、战斗入场、逐张发牌、分段命中、死亡与收牌飞行动画，并尊重减少动态效果设置。修复荆棘致死、时间扭曲后零费牌续打、抽牌自循环、药水修改旧状态和撤退后的异步回合覆盖。新增确定性战斗回归与 500 张种子地图检查；显式关闭三项旧迁移测试的 SQLite 连接，避免 Windows 清理临时文件失败。",
+        "en": "Inspired by the STS2 tutorials' monster moves, status cards and effects, add custom Ascension 0–10, ten-card starter decks, innate enemy powers and boss phase shifts. Balance values are specific to TorchCode. Redraw twelve-floor non-crossing routes with readable mobile nodes and route previews. Add skippable openings, battle entrances, staggered deals, individual hit feedback, deaths and card-acquisition flights, with reduced-motion support. Fix lethal Thorns, free cards after Time Warp, drawing the card currently being played, potion state mutation and stale turns after retreat. Add deterministic combat regressions and checks over 500 seeded maps. Close SQLite connections explicitly in three legacy migration tests so Windows can remove their temporary databases."
+      },
+      "problemKey": "torchcode-build.spire-non-crossing-edges",
+      "problemId": "custom_45ba19c8566b596391ce7071d54f86d9"
+    },
+    {
       "id": "spire-ur-solo-classes-cover-collection-buffs-and-weekly-banner",
       "date": "2026-12-07",
       "title": {
