@@ -45,9 +45,13 @@ class DataClipInput(BaseModel):
 
 
 class ProjectExportRequest(BaseModel):
+    mode: Literal["existing_tasks", "from_content"] = "existing_tasks"
     project_name: str = Field(default="", max_length=120)
     study_plan_id: str | None = None
     task_ids: list[str] | None = None
+    document_id: str | None = Field(default=None, max_length=120)
+    source_content: str = Field(default="", max_length=120_000)
+    problem_count: int = Field(default=4, ge=1, le=12)
     goal: str = Field(default="", max_length=1000)
     code_source: Literal["draft_or_solution", "solution", "draft_only"] = "draft_or_solution"
     env_mode: Literal["reuse", "venv"] = "reuse"
@@ -59,7 +63,8 @@ class ProjectExportRequest(BaseModel):
 
 
 class ProjectPlanModule(BaseModel):
-    task_id: str = Field(min_length=1, max_length=120)
+    task_id: str = Field(default="", max_length=120)
+    problem_key: str = Field(default="", max_length=120)
     module: str = Field(default="", max_length=80)
     role: str = Field(default="", max_length=240)
 
@@ -78,13 +83,15 @@ class ProjectPlanInput(BaseModel):
     study_plan_id: str | None = Field(default=None, max_length=80)
     env_mode: Literal["reuse", "venv"] = "reuse"
     code_source: Literal["draft_or_solution", "solution", "draft_only"] = "draft_or_solution"
+    problems: list[dict[str, Any]] = Field(default_factory=list)
+    study_plan: dict[str, Any] | None = None
     modules: list[ProjectPlanModule] = Field(default_factory=list)
     files: list[ProjectPlanFile] = Field(default_factory=list)
     commands: dict[str, str] = Field(default_factory=dict)
 
 
 class ProjectPlanRawRequest(BaseModel):
-    raw_text: str = Field(min_length=2, max_length=600_000)
+    raw_text: str = Field(min_length=2, max_length=1_200_000)
     project_id: str | None = Field(default=None, max_length=80)
     study_plan_id: str | None = Field(default=None, max_length=80)
     data_mode: Literal["none", "synthetic", "real"] | None = None
@@ -827,14 +834,230 @@ def build_web_ai_prompt_bundle(
     }
 
 
+def build_content_project_prompt_bundle(
+    request: ProjectExportRequest,
+    *,
+    source_text: str,
+    source_name: str = "",
+    category_hints: list[str] | None = None,
+) -> dict[str, Any]:
+    cleaned_source = (source_text or "").strip()
+    if not cleaned_source:
+        raise ValueError("请选择一份文档或输入项目内容描述。")
+
+    stem_title = Path(source_name).stem if source_name else ""
+    project_name = request.project_name.strip() or stem_title or "TorchCode Content Lab"
+    slug = slugify_name(project_name, fallback="torchcode-content-lab")
+    resolved_goal = (
+        request.goal.strip()
+        or f"基于《{source_name or project_name}》拆解 {request.problem_count} 道核心实战练习题，并组装成可本地运行的端到端项目。"
+    )
+    problem_count = max(1, min(12, request.problem_count))
+    max_source_chars = 48_000
+    is_truncated = len(cleaned_source) > max_source_chars
+    excerpt = cleaned_source[:max_source_chars]
+
+    env_note = (
+        "Reuse the user's active Python/Conda PyTorch environment (never reinstall torch)."
+        if request.env_mode == "reuse"
+        else "Assume an isolated .venv with minimal packages."
+    )
+    parsed_py = normalize_local_python(request.local_python)
+    if parsed_py:
+        env_note += f" Detected local Python interpreter: `{parsed_py}`."
+
+    all_clips: list[DataClipInput] = list(request.data_clips or [])
+    if request.data_clip is not None:
+        all_clips.insert(0, request.data_clip)
+    all_clips = [c for c in all_clips if c.filename.strip() or c.preview_text.strip() or c.local_path.strip()][:8]
+    data_lines = _render_data_strategy_section(request, all_clips)
+
+    category_line = (
+        f"- 现有推荐分类（优先复用 `\"一级领域/二级子类\"` 格式，勿填 `每日见闻`/`技术回顾`）：{', '.join(category_hints[:36])}"
+        if category_hints
+        else '- 分类请使用 `"一级领域/二级子类"` 格式（如 `["注意力与模型结构/注意力机制"]`、`["模型训练与优化/缩放定律"]`）。'
+    )
+
+    schema_example = json.dumps(
+        {
+            "schema_version": "torchcode-project-plan/v1",
+            "title": project_name,
+            "slug": slug,
+            "description": resolved_goal,
+            "env_mode": request.env_mode,
+            "code_source": request.code_source,
+            "problems": [
+                {
+                    "key": f"{slug}.step-1-core-module",
+                    "title": "核心模块中文标题",
+                    "title_en": "Core Module English Title",
+                    "difficulty": "Medium",
+                    "categories": ["模型训练与优化/核心算法"],
+                    "description": "1 句目标说明。\n\n### Signature\n```python\ndef core_fn(x: torch.Tensor) -> torch.Tensor:\n    # x: (B, D) -> out: (B, D)\n```\n\n### Requirements\n- 清晰约束 1\n- 清晰约束 2\n\n> **提示**\n> 1–2 句核心公式或速记。",
+                    "description_en": "One-sentence goal.\n\n### Signature\n```python\ndef core_fn(x: torch.Tensor) -> torch.Tensor:\n    # x: (B, D) -> out: (B, D)\n```\n\n### Requirements\n- Clear constraint 1\n- Clear constraint 2\n\n> **Hint**\n> Concise core formula.",
+                    "examples": [
+                        {"input": "x:(2,4)", "output": "out:(2,4)", "explanation": "简短说明。", "explanation_en": "Short explanation."},
+                        {"input": "x:(1,8)", "output": "out:(1,8)", "explanation": "边界样例。", "explanation_en": "Boundary case."},
+                    ],
+                    "images": [],
+                    "initial_code": "import torch\n\n# ✏️ YOUR IMPLEMENTATION HERE\n\ndef core_fn(x):\n    pass  # Implement core logic",
+                    "solution": "```python\nimport torch\n\ndef core_fn(x):\n    return x\n```",
+                    "solution_en": "```python\nimport torch\n\ndef core_fn(x):\n    return x\n```",
+                    "test_cases": [
+                        {"id": "basic", "name": "基础形状与数值", "code": "import torch\nout = core_fn(torch.ones(2, 4))\nassert out.shape == (2, 4)", "enabled": True},
+                        {"id": "grad", "name": "梯度可反传", "code": "import torch\nx = torch.randn(2, 4, requires_grad=True)\ncore_fn(x).sum().backward()\nassert x.grad is not None", "enabled": True},
+                        {"id": "edge", "name": "边界输入", "code": "import torch\nout = core_fn(torch.zeros(1, 2))\nassert torch.isfinite(out).all()", "enabled": True},
+                    ],
+                }
+            ],
+            "modules": [
+                {
+                    "problem_key": f"{slug}.step-1-core-module",
+                    "module": "m01_core_module",
+                    "role": "Core module role in the experiment",
+                }
+            ],
+            "files": [
+                {
+                    "path": "experiment.py",
+                    "content": "# CLI entry invoked by `python run.py smoke` / `python run.py full`\n# Import each module directly via `from modules.m01_core_module import ...`\n",
+                }
+            ],
+            "commands": {
+                "check": "python run.py check",
+                "test": "python run.py test",
+                "smoke": "python run.py smoke",
+                "full": "python run.py full",
+            },
+        },
+        ensure_ascii=False,
+        indent=2,
+    )
+
+    bundle_md = "\n".join(
+        [
+            f"# TorchCode Web AI：基于文档/内容一键生成「题目 + 可运行项目」",
+            "",
+            f"> **项目名称**：{project_name}",
+            f"> **实验目标**：{resolved_goal}",
+            *([f"> **参考文档**：`{source_name}`"] if source_name else []),
+            "",
+            f"请阅读下方资料，设计 **{problem_count} 道循序渐进的 TorchCode 编程题**（每道题对应一个核心模块），并同时产出将这些模块串联起来的**可运行实验项目**。**只输出一个合法 JSON 代码块**（不要输出多余解释），我会直接粘贴回 TorchCode，系统将一次性自动导入题目到题库并创建关联项目。",
+            "",
+            "## 硬性要求",
+            f"1. **`problems` 数组（共 {problem_count} 题，严格遵循 TorchCode 原生风格）**：",
+            "   - 每题必须包含唯一稳定 `key`、`title`（简体中文）、`title_en`（英文）、`difficulty`（`Easy`/`Medium`/`Hard`）、`categories`、`description`、`description_en`、`examples`（>=2 组）、`images: []`、`initial_code`、`solution`、`solution_en`、`test_cases`（>=3 条确定性 `assert`）。",
+            "   - `description` / `description_en` 简洁精准，统一小节名 `### Signature`、`### Requirements`（必要时加 `### Steps` / `### Key Idea`）及可选 `> **提示**` / `> **Hint**`；`initial_code` 仅含必要 `import` + `# ✏️ YOUR IMPLEMENTATION HERE` + 紧凑骨架与 `pass`。",
+            category_line,
+            "2. **`modules` 数组与 `problems` 一一对应**：",
+            "   - 每条模块用 `problem_key` 精确引用上方 `problems` 中的 `key`，并指定清晰的 Python 模块名 `module`（如 `m01_...`）与 `role`。",
+            "3. **`files` 数组（至少包含 `experiment.py`，不写 `run.py` / `check_env.py` / `manifest.json` / `modules/*`）**：",
+            "   - `experiment.py` 必须直接 `from modules.<module> import ...` 调用上面题目导出的函数/类，绝不重写核心算法；",
+            "   - 支持 `argparse` 参数 `--preset {smoke,full}`、`--device {auto,cpu,cuda,mps}` 与可选 `--data <path>`：",
+            "     - `--preset smoke`：纯 CPU **30 秒内**跑通全流程并输出 `outputs/metrics.json`；",
+            "     - `--preset full`：`auto` 选设备跑完整实验规模。",
+            f"4. **本地环境**：{env_note} 所有 `.py` 文件与 `solution`/`test_cases` 必须通过 Python 3.10+ 语法检查。",
+            "",
+            *data_lines,
+            "## 输出 JSON 模板（单次返回同时包含 `problems` + `modules` + `files`）",
+            "```json",
+            schema_example,
+            "```",
+            "",
+            f"## 参考资料内容" + ("（已截取前 48,000 字符）" if is_truncated else ""),
+            "```text",
+            excerpt,
+            "```",
+            "",
+        ]
+    )
+
+    return {
+        "filename": f"{slug}-from-content-web-ai.md",
+        "project_name": project_name,
+        "slug": slug,
+        "module_count": problem_count,
+        "draft_count": 0,
+        "mode": "from_content",
+        "source_name": source_name,
+        "bundle_markdown": bundle_md,
+    }
+
+
+def _render_data_strategy_section(request: ProjectExportRequest, all_clips: list[DataClipInput]) -> list[str]:
+    if request.data_mode == "none":
+        return [
+            "## 数据策略：无外部数据集 (`none`)",
+            "- 仅验证算法/模型前向与反向数值逻辑，不要求加载外部数据集文件。",
+            "",
+        ]
+    if request.data_mode == "real" and (all_clips or request.data_dir.strip()):
+        data_section = [
+            f"## 数据策略：真实本地数据集（共 {len(all_clips)} 个文件，均仅由浏览器本地截取前 <=4 KB 切片）",
+            *([f"- 本地数据目录提示：`{request.data_dir.strip()}`"] if request.data_dir.strip() else []),
+            "- `experiment.py` 必须接受可选 `--data <dir_or_file>` 参数并自动扫描 `./data/`：只要 `--data` 或 `./data/` 下存在真实文件，**`smoke` 模式取真实文件前几批小切片验证（30 秒内），`full` 模式用 `memmap`/流式读取完整全量数据集训练评测**；仅在无任何本地文件时才回退迷你合成数据。",
+        ]
+        if all_clips:
+            data_section.append("")
+            data_section.append("| # | 文件名 | 原始大小 | 本地路径提示 |")
+            data_section.append("| --- | --- | --- | --- |")
+            for idx_c, clip in enumerate(all_clips, start=1):
+                size_label = (
+                    f"{round(clip.total_bytes / (1024 * 1024), 1)} MB"
+                    if clip.total_bytes >= 1024 * 1024
+                    else f"{round(clip.total_bytes / 1024.0, 1)} KB"
+                    if clip.total_bytes
+                    else "—"
+                )
+                clean_dir = request.data_dir.strip().rstrip("/\\")
+                resolved_path = clip.local_path.strip() or (
+                    f"{clean_dir}/{clip.filename}"
+                    if clean_dir and clip.filename.strip()
+                    else ""
+                )
+                data_section.append(
+                    f"| {idx_c} | `{clip.filename or f'file_{idx_c}'}` | `{size_label}` | `{resolved_path or '—'}` |"
+                )
+            for idx_c, clip in enumerate(all_clips, start=1):
+                if clip.preview_text.strip():
+                    data_section.extend([
+                        "",
+                        f"### 样本切片 {idx_c}：`{clip.filename or f'file_{idx_c}'}`",
+                        "```text",
+                        clip.preview_text[:4096].rstrip(),
+                        "```",
+                    ])
+        data_section.append("")
+        return data_section
+    return [
+        "## 数据策略：模拟/合成数据 (`synthetic`)",
+        "- 在 `experiment.py` 中内置可复现的合成数据生成（支持可选 `--data <path>` 覆盖为本地真实文件/目录），确保 `smoke` 30 秒内零外网依赖直接跑通。",
+        "",
+    ]
+
+
 def validate_project_plan(
     plan: ProjectPlanInput,
     *,
     task_reader: Callable[[str], dict[str, Any]],
+    pending_tasks: dict[str, dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
-    if not plan.modules:
+    pending_lookup = pending_tasks or {}
+    plan_modules = list(plan.modules)
+    if not plan_modules and plan.problems:
+        for idx, prob in enumerate(plan.problems, start=1):
+            key = str(prob.get("key") or "").strip()
+            if key:
+                plan_modules.append(
+                    ProjectPlanModule(
+                        problem_key=key,
+                        module="",
+                        role=str(prob.get("title") or key)[:240],
+                    )
+                )
+    if not plan_modules:
         raise ValueError("项目蓝图至少需要关联 1 个题目模块（modules 不能为空）。")
-    if len(plan.modules) > MAX_PROJECT_TASKS:
+    if len(plan_modules) > MAX_PROJECT_TASKS:
         raise ValueError(f"单个项目最多关联 {MAX_PROJECT_TASKS} 个模块。")
     if not plan.files:
         raise ValueError("项目蓝图至少需要包含 1 个组装脚本文件（如 experiment.py）。")
@@ -846,11 +1069,19 @@ def validate_project_plan(
     normalized_modules: list[dict[str, Any]] = []
     solved_count = 0
     draft_count = 0
-    for idx, mod in enumerate(plan.modules, start=1):
-        if mod.task_id in seen_tasks:
+    for idx, mod in enumerate(plan_modules, start=1):
+        raw_ref = (mod.task_id or "").strip() or (mod.problem_key or "").strip()
+        if not raw_ref:
+            raise ValueError(f"第 {idx} 个模块缺少 task_id 或 problem_key。")
+        if raw_ref in pending_lookup:
+            task = pending_lookup[raw_ref]
+            resolved_task_id = str(task["id"])
+        else:
+            resolved_task_id = raw_ref
+            task = task_reader(resolved_task_id)
+        if resolved_task_id in seen_tasks:
             continue
-        seen_tasks.add(mod.task_id)
-        task = task_reader(mod.task_id)
+        seen_tasks.add(resolved_task_id)
         default_stem = module_slug(task, idx)
         stem = _clean_module_stem(mod.module, default_stem)
         if stem in seen_stems:
@@ -864,10 +1095,11 @@ def validate_project_plan(
             draft_count += 1
         normalized_modules.append(
             {
-                "task_id": mod.task_id,
+                "task_id": resolved_task_id,
                 "module": stem,
-                "role": mod.role.strip() or str(task.get("title") or mod.task_id),
-                "title": str(task.get("title") or mod.task_id),
+                "role": mod.role.strip() or str(task.get("title") or resolved_task_id),
+                "title": str(task.get("title") or resolved_task_id),
+                "title_en": str(task.get("title_en") or ""),
                 "status": str(progress.get("status") or "todo"),
                 "code_source": source_label,
             }

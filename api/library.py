@@ -243,6 +243,8 @@ class LibraryStore:
             document_columns = {row["name"] for row in connection.execute("PRAGMA table_info(documents)")}
             if "scroll_top" not in document_columns:
                 connection.execute("ALTER TABLE documents ADD COLUMN scroll_top INTEGER NOT NULL DEFAULT 0")
+            if "annotations_json" not in document_columns:
+                connection.execute("ALTER TABLE documents ADD COLUMN annotations_json TEXT NOT NULL DEFAULT '{}'")
             migrate_document_organization(connection)
             columns = {row["name"] for row in connection.execute("PRAGMA table_info(custom_tasks)")}
             for field in ("title_en", "description_en", "solution_en"):

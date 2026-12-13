@@ -85,7 +85,8 @@
           "torchcode-build.tree-toggle-and-return-path-guard",
           "torchcode-build.parse-venv-activate-to-python",
           "torchcode-build.inspect-assert-compare-diff",
-          "torchcode-build.retired-table-allowlist"
+          "torchcode-build.retired-table-allowlist",
+          "torchcode-build.normalized-svg-stroke-path"
         ]
       },
       {
@@ -2457,6 +2458,55 @@
       ],
       "solution": "```python\ndef retired_tables(existing: list[str], retired: list[str]) -> list[str]:\n    allowed = set(retired)\n    return list(dict.fromkeys(name for name in existing if name in allowed))\n```",
       "solution_en": "```python\ndef retired_tables(existing: list[str], retired: list[str]) -> list[str]:\n    allowed = set(retired)\n    return list(dict.fromkeys(name for name in existing if name in allowed))\n```"
+    },
+    {
+      "key": "torchcode-build.normalized-svg-stroke-path",
+      "title": "实现缩放无关的归一化贝塞尔涂鸦路径生成器",
+      "title_en": "Implement Zoom-Safe Normalized Quadratic SVG Stroke Path Builder",
+      "difficulty": "Easy",
+      "categories": [
+        "Web 开发与数据工程/数据管线、备份与发布"
+      ],
+      "description": "实现文档涂鸦批注层中的平滑路径构建函数 `build_smooth_svg_path(points, width, height)`：将归一化 `[0, 1]` 坐标点列按当前页面渲染宽高缩放，并生成二次贝塞尔中点平滑的 SVG `d` 路径字符串，确保 PDF 任意缩放后笔迹依然锐利对齐。\n\n### Signature\n```python\ndef build_smooth_svg_path(points: list[tuple[float, float]], width: float, height: float) -> str:\n    # points: [(nx, ny), ...] in [0, 1] -> SVG path string\n```\n\n### Requirements\n- `if not points`: 返回空字符串 `\"\"`\n- `if len(points) == 1`: 缩放到 `(x, y)`，返回 `f\"M {x:.2f} {y:.2f} L {x + 0.01:.2f} {y:.2f}\"`（保证单点点击也能画出圆点）\n- `if len(points) >= 2`: 起点 `M x0 y0`，对每个中间点 `i`（`1 <= i < len - 1`）追加二次贝塞尔段 `Q xi yi mx my`（`mx = (xi + x_{i+1}) / 2`, `my = (yi + y_{i+1}) / 2`），末尾接 `L x_last y_last`\n- 所有坐标格式化保留 2 位小数（`:.2f`）\n\n### Steps\n- 校验空列表 → 归一化坐标乘 `(width, height)` → 单点退化处理 → 中点二次贝塞尔拼接 → 返回 `d` 字符串\n\n> **提示**\n> 存归一化坐标 `[0, 1]` 而非像素坐标，能让同一份 PDF 批注在手机、2K 屏和 250% 缩放下毫秒级精准对齐。",
+      "description_en": "Implement `build_smooth_svg_path(points, width, height)` from TorchCode's document painting layer: scale normalized `[0, 1]` points to the current rendered page size and emit a quadratic Bézier midpoint-smoothed SVG `d` path string.\n\n### Signature\n```python\ndef build_smooth_svg_path(points: list[tuple[float, float]], width: float, height: float) -> str:\n    # points: [(nx, ny), ...] in [0, 1] -> SVG path string\n```\n\n### Requirements\n- `if not points`: return `\"\"`\n- `if len(points) == 1`: scale to `(x, y)` and return `f\"M {x:.2f} {y:.2f} L {x + 0.01:.2f} {y:.2f}\"`\n- `if len(points) >= 2`: start with `M x0 y0`, append `Q xi yi mx my` for each interior point `1 <= i < len - 1` where `(mx, my)` is the midpoint to point `i + 1`, and end with `L x_last y_last`\n- Format all numeric coordinates to 2 decimal places (`:.2f`)\n\n### Steps\n- Guard empty input -> scale normalized coords by `(width, height)` -> handle single-dot stroke -> chain midpoint `Q` segments -> append final `L`\n\n> **Hint**\n> Storing normalized `[0, 1]` coordinates keeps PDF annotations crisp and perfectly anchored across mobile screens, Retina displays, and 50%–250% zoom.",
+      "examples": [
+        {
+          "input": "build_smooth_svg_path([(0.5, 0.5)], 100, 200)",
+          "output": "'M 50.00 100.00 L 50.01 100.00'",
+          "explanation": "单点点击生成 0.01px 短线段，配合 round linecap 渲染为圆点。",
+          "explanation_en": "Single tap creates a 0.01px segment so round linecap renders a clean dot."
+        },
+        {
+          "input": "build_smooth_svg_path([(0.0, 0.0), (0.5, 1.0), (1.0, 0.0)], 100, 100)",
+          "output": "'M 0.00 0.00 Q 50.00 100.00 75.00 50.00 L 100.00 0.00'",
+          "explanation": "中间点 (50, 100) 作为控制点，连向下一段中点 (75, 50)，末尾直连 (100, 0)。",
+          "explanation_en": "Uses (50, 100) as control point toward midpoint (75, 50), then closes to (100, 0)."
+        }
+      ],
+      "images": [],
+      "initial_code": "# ✏️ YOUR IMPLEMENTATION HERE\n\ndef build_smooth_svg_path(points: list[tuple[float, float]], width: float, height: float) -> str:\n    pass  # Scale normalized points and return quadratic Bezier SVG path\n",
+      "solution": "```python\ndef build_smooth_svg_path(points: list[tuple[float, float]], width: float, height: float) -> str:\n    if not points:\n        return \"\"\n    if len(points) == 1:\n        x = points[0][0] * width\n        y = points[0][1] * height\n        return f\"M {x:.2f} {y:.2f} L {x + 0.01:.2f} {y:.2f}\"\n    coords = [(nx * width, ny * height) for nx, ny in points]\n    parts = [f\"M {coords[0][0]:.2f} {coords[0][1]:.2f}\"]\n    for i in range(1, len(coords) - 1):\n        x0, y0 = coords[i]\n        x1, y1 = coords[i + 1]\n        mx, my = (x0 + x1) / 2.0, (y0 + y1) / 2.0\n        parts.append(f\"Q {x0:.2f} {y0:.2f} {mx:.2f} {my:.2f}\")\n    lx, ly = coords[-1]\n    parts.append(f\"L {lx:.2f} {ly:.2f}\")\n    return \" \".join(parts)\n```",
+      "solution_en": "```python\ndef build_smooth_svg_path(points: list[tuple[float, float]], width: float, height: float) -> str:\n    if not points:\n        return \"\"\n    if len(points) == 1:\n        x = points[0][0] * width\n        y = points[0][1] * height\n        return f\"M {x:.2f} {y:.2f} L {x + 0.01:.2f} {y:.2f}\"\n    coords = [(nx * width, ny * height) for nx, ny in points]\n    parts = [f\"M {coords[0][0]:.2f} {coords[0][1]:.2f}\"]\n    for i in range(1, len(coords) - 1):\n        x0, y0 = coords[i]\n        x1, y1 = coords[i + 1]\n        mx, my = (x0 + x1) / 2.0, (y0 + y1) / 2.0\n        parts.append(f\"Q {x0:.2f} {y0:.2f} {mx:.2f} {my:.2f}\")\n    lx, ly = coords[-1]\n    parts.append(f\"L {lx:.2f} {ly:.2f}\")\n    return \" \".join(parts)\n```",
+      "test_cases": [
+        {
+          "id": "empty-and-single",
+          "name": "空点列与单点圆点",
+          "code": "assert build_smooth_svg_path([], 100, 100) == ''\nassert build_smooth_svg_path([(0.5, 0.5)], 100, 200) == 'M 50.00 100.00 L 50.01 100.00'",
+          "enabled": true
+        },
+        {
+          "id": "two-and-three-points",
+          "name": "两点直线与三点二次贝塞尔平滑",
+          "code": "assert build_smooth_svg_path([(0.0, 0.0), (1.0, 1.0)], 200, 100) == 'M 0.00 0.00 L 200.00 100.00'\nassert build_smooth_svg_path([(0.0, 0.0), (0.5, 1.0), (1.0, 0.0)], 100, 100) == 'M 0.00 0.00 Q 50.00 100.00 75.00 50.00 L 100.00 0.00'",
+          "enabled": true
+        },
+        {
+          "id": "zoom-invariance",
+          "name": "2 倍缩放后坐标严格同比放大",
+          "code": "p1 = build_smooth_svg_path([(0.25, 0.5), (0.75, 0.25)], 400, 200)\np2 = build_smooth_svg_path([(0.25, 0.5), (0.75, 0.25)], 800, 400)\nassert p1 == 'M 100.00 100.00 L 300.00 50.00'\nassert p2 == 'M 200.00 200.00 L 600.00 100.00'",
+          "enabled": true
+        }
+      ]
     }
   ]
 }

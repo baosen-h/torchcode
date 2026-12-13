@@ -19,21 +19,60 @@ export type SfxKind =
   | "success"
   | "pop";
 
+export type AudioPrefs = {
+  sfx: boolean;
+  bgm: boolean;
+  sfxVolume: number;
+  bgmVolume: number;
+};
+
 const SFX_STORAGE_KEY = "torchcode.audio.sfx";
 const BGM_STORAGE_KEY = "torchcode.audio.bgm";
+const SFX_VOLUME_KEY = "torchcode.audio.sfxVolume";
+const BGM_VOLUME_KEY = "torchcode.audio.bgmVolume";
+const DEFAULT_SFX_VOLUME = 0.75;
+const DEFAULT_BGM_VOLUME = 0.65;
+
+type AudioChannel = "sfx" | "bgm";
 
 let ac: AudioContext | null = null;
 let master: GainNode | null = null;
-let verbIn: ConvolverNode | null = null;
+let sfxMaster: GainNode | null = null;
+let bgmMaster: GainNode | null = null;
+let sfxVerbIn: ConvolverNode | null = null;
+let bgmVerbIn: ConvolverNode | null = null;
 let noiseBuf: AudioBuffer | null = null;
 const voiceEnds: number[] = [];
 
 let sfxEnabled = true;
 let bgmEnabled = false;
+let sfxVolume = DEFAULT_SFX_VOLUME;
+let bgmVolume = DEFAULT_BGM_VOLUME;
 let bgmTimer = 0;
 let bgmStep = 0;
 let initializedPrefs = false;
 const listeners = new Set<() => void>();
+
+function clampVolume(value: number): number {
+  if (!Number.isFinite(value)) return DEFAULT_SFX_VOLUME;
+  return Math.max(0, Math.min(1, Math.round(value * 100) / 100));
+}
+
+function perceptualGain(volume: number, enabled: boolean): number {
+  if (!enabled || volume <= 0) return 0;
+  return Math.pow(clampVolume(volume), 1.55);
+}
+
+function syncBusGains() {
+  if (!ac) return;
+  const now = ac.currentTime;
+  if (sfxMaster) {
+    sfxMaster.gain.setTargetAtTime(perceptualGain(sfxVolume, sfxEnabled), now, 0.015);
+  }
+  if (bgmMaster) {
+    bgmMaster.gain.setTargetAtTime(perceptualGain(bgmVolume, bgmEnabled), now, 0.03);
+  }
+}
 
 function loadPrefs() {
   if (initializedPrefs || typeof window === "undefined") return;
@@ -43,6 +82,10 @@ function loadPrefs() {
     if (savedSfx !== null) sfxEnabled = savedSfx === "1";
     const savedBgm = window.localStorage.getItem(BGM_STORAGE_KEY);
     if (savedBgm !== null) bgmEnabled = savedBgm === "1";
+    const savedSfxVol = window.localStorage.getItem(SFX_VOLUME_KEY);
+    if (savedSfxVol !== null) sfxVolume = clampVolume(Number(savedSfxVol));
+    const savedBgmVol = window.localStorage.getItem(BGM_VOLUME_KEY);
+    if (savedBgmVol !== null) bgmVolume = clampVolume(Number(savedBgmVol));
   } catch {
     // ignore storage restrictions
   }
@@ -58,9 +101,14 @@ export function subscribeAudioPrefs(fn: () => void): () => void {
   return () => listeners.delete(fn);
 }
 
-export function getAudioPrefs(): { sfx: boolean; bgm: boolean } {
+export function getAudioPrefs(): AudioPrefs {
   loadPrefs();
-  return { sfx: sfxEnabled, bgm: bgmEnabled };
+  return {
+    sfx: sfxEnabled,
+    bgm: bgmEnabled,
+    sfxVolume,
+    bgmVolume,
+  };
 }
 
 function ensureContext(): AudioContext | null {
@@ -69,7 +117,10 @@ function ensureContext(): AudioContext | null {
     if (ac?.state === "closed") {
       ac = null;
       master = null;
-      verbIn = null;
+      sfxMaster = null;
+      bgmMaster = null;
+      sfxVerbIn = null;
+      bgmVerbIn = null;
       noiseBuf = null;
     }
     if (!ac) {
@@ -77,15 +128,23 @@ function ensureContext(): AudioContext | null {
       if (!Ctor) return null;
       ac = new Ctor();
       const comp = ac.createDynamicsCompressor();
-      comp.threshold.value = -16;
+      comp.threshold.value = -14;
       comp.knee.value = 12;
-      comp.ratio.value = 3.5;
+      comp.ratio.value = 3.2;
       comp.attack.value = 0.004;
       comp.release.value = 0.2;
       master = ac.createGain();
-      master.gain.value = 0.8;
+      master.gain.value = 1.2;
       master.connect(comp);
       comp.connect(ac.destination);
+
+      sfxMaster = ac.createGain();
+      sfxMaster.gain.value = perceptualGain(sfxVolume, sfxEnabled);
+      sfxMaster.connect(master);
+
+      bgmMaster = ac.createGain();
+      bgmMaster.gain.value = perceptualGain(bgmVolume, bgmEnabled);
+      bgmMaster.connect(master);
 
       const len = Math.floor(ac.sampleRate * 2.4);
       const ir = ac.createBuffer(2, len, ac.sampleRate);
@@ -95,12 +154,19 @@ function ensureContext(): AudioContext | null {
           d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2.6) * (i < 400 ? i / 400 : 1);
         }
       }
-      verbIn = ac.createConvolver();
-      verbIn.buffer = ir;
-      const wet = ac.createGain();
-      wet.gain.value = 0.42;
-      verbIn.connect(wet);
-      wet.connect(master);
+      sfxVerbIn = ac.createConvolver();
+      sfxVerbIn.buffer = ir;
+      const sfxWet = ac.createGain();
+      sfxWet.gain.value = 0.42;
+      sfxVerbIn.connect(sfxWet);
+      sfxWet.connect(sfxMaster);
+
+      bgmVerbIn = ac.createConvolver();
+      bgmVerbIn.buffer = ir;
+      const bgmWet = ac.createGain();
+      bgmWet.gain.value = 0.48;
+      bgmVerbIn.connect(bgmWet);
+      bgmWet.connect(bgmMaster);
 
       const n = ac.sampleRate * 2;
       noiseBuf = ac.createBuffer(1, n, ac.sampleRate);
@@ -116,14 +182,16 @@ function ensureContext(): AudioContext | null {
   }
 }
 
-function route(node: AudioNode, wet: number) {
-  if (!ac || !master || !verbIn) return;
-  node.connect(master);
+function route(node: AudioNode, wet: number, channel: AudioChannel = "sfx") {
+  const bus = channel === "bgm" ? bgmMaster : sfxMaster;
+  const verb = channel === "bgm" ? bgmVerbIn : sfxVerbIn;
+  if (!ac || !bus || !verb) return;
+  node.connect(bus);
   if (wet > 0) {
     const send = ac.createGain();
     send.gain.value = wet;
     node.connect(send);
-    send.connect(verbIn);
+    send.connect(verb);
   }
 }
 
@@ -144,7 +212,7 @@ function addVoice(end: number) {
   voiceEnds.splice(i, 0, end);
 }
 
-function bell(freq: number, t: number, decay: number, volume: number, wet = 0.55) {
+function bell(freq: number, t: number, decay: number, volume: number, wet = 0.55, channel: AudioChannel = "sfx") {
   if (!ac) return;
   const busy = voicesAt(t);
   if (busy >= 95 && volume < 0.06) return;
@@ -158,13 +226,13 @@ function bell(freq: number, t: number, decay: number, volume: number, wet = 0.55
     osc.frequency.value = freq * ratio;
     shape(gain, t, 0.004, decay / Math.sqrt(ratio), volume * level);
     osc.connect(gain);
-    route(gain, wet);
+    route(gain, wet, channel);
     osc.start(t);
     osc.stop(t + decay + 0.1);
   }
 }
 
-function pad(freqs: number[], t: number, duration: number, volume: number, cutoff = 1400) {
+function pad(freqs: number[], t: number, duration: number, volume: number, cutoff = 1400, channel: AudioChannel = "sfx") {
   if (!ac) return;
   const filter = ac.createBiquadFilter();
   filter.type = "lowpass";
@@ -174,7 +242,7 @@ function pad(freqs: number[], t: number, duration: number, volume: number, cutof
   gain.gain.linearRampToValueAtTime(volume, t + duration * 0.32);
   gain.gain.linearRampToValueAtTime(0.0001, t + duration);
   filter.connect(gain);
-  route(gain, 0.72);
+  route(gain, 0.72, channel);
   for (const f of freqs) {
     for (const cents of [-6, 6]) {
       const osc = ac.createOscillator();
@@ -213,7 +281,7 @@ function hiss(
 }
 
 function thump(t: number, f0: number, f1: number, duration: number, volume: number) {
-  if (!ac || !master) return;
+  if (!ac || !sfxMaster) return;
   const osc = ac.createOscillator();
   const gain = ac.createGain();
   osc.type = "sine";
@@ -221,7 +289,7 @@ function thump(t: number, f0: number, f1: number, duration: number, volume: numb
   osc.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + duration);
   shape(gain, t, 0.006, duration, volume);
   osc.connect(gain);
-  gain.connect(master);
+  gain.connect(sfxMaster);
   osc.start(t);
   osc.stop(t + duration + 0.08);
 }
@@ -237,9 +305,10 @@ function markSoundPlayed() {
 
 export function playSfx(kind: SfxKind) {
   loadPrefs();
-  if (!sfxEnabled) return;
+  if (!sfxEnabled || sfxVolume <= 0) return;
   const ctx = ensureContext();
   if (!ctx) return;
+  syncBusGains();
   markSoundPlayed();
 
   try {
@@ -294,20 +363,21 @@ const BGM_CHORDS: number[][] = [
 const BGM_MELODY = ["D5", "E5", "Fs5", "A5", "D6", "E6", "Fs6"];
 
 function scheduleBgmBar() {
-  if (!bgmEnabled || document.hidden) return;
+  if (!bgmEnabled || bgmVolume <= 0 || document.hidden) return;
   const ctx = ensureContext();
   if (!ctx || ctx.state !== "running") return;
+  syncBusGains();
   const t = ctx.currentTime + 0.05;
   const chord = BGM_CHORDS[bgmStep % BGM_CHORDS.length];
-  pad(chord, t, 5.2, 0.022, 920);
+  pad(chord, t, 5.2, 0.022, 920, "bgm");
   // 2–3 sparse gentle harp/bell notes per bar
   const pick1 = BGM_MELODY[(bgmStep * 3 + 1) % BGM_MELODY.length];
   const pick2 = BGM_MELODY[(bgmStep * 5 + 2) % BGM_MELODY.length];
-  bell(NOTE[pick1], t + 0.8, 2.2, 0.022, 0.8);
-  bell(NOTE[pick2], t + 2.7, 2.4, 0.018, 0.82);
+  bell(NOTE[pick1], t + 0.8, 2.2, 0.022, 0.8, "bgm");
+  bell(NOTE[pick2], t + 2.7, 2.4, 0.018, 0.82, "bgm");
   if (bgmStep % 2 === 1) {
     const pick3 = BGM_MELODY[(bgmStep * 2 + 4) % BGM_MELODY.length];
-    bell(NOTE[pick3], t + 3.9, 1.8, 0.015, 0.85);
+    bell(NOTE[pick3], t + 3.9, 1.8, 0.015, 0.85, "bgm");
   }
   bgmStep++;
 }
@@ -328,19 +398,43 @@ function stopBgmLoop() {
 export function toggleSfx(): boolean {
   loadPrefs();
   sfxEnabled = !sfxEnabled;
+  if (sfxEnabled && sfxVolume <= 0) {
+    sfxVolume = DEFAULT_SFX_VOLUME;
+    try { window.localStorage.setItem(SFX_VOLUME_KEY, String(sfxVolume)); } catch { /* ignore */ }
+  }
   try {
     window.localStorage.setItem(SFX_STORAGE_KEY, sfxEnabled ? "1" : "0");
   } catch {
     // ignore
   }
+  syncBusGains();
   if (sfxEnabled) playSfx("tick");
   notify();
   return sfxEnabled;
 }
 
+export function setSfxVolume(nextVolume: number): number {
+  loadPrefs();
+  sfxVolume = clampVolume(nextVolume);
+  sfxEnabled = sfxVolume > 0;
+  try {
+    window.localStorage.setItem(SFX_VOLUME_KEY, String(sfxVolume));
+    window.localStorage.setItem(SFX_STORAGE_KEY, sfxEnabled ? "1" : "0");
+  } catch {
+    // ignore
+  }
+  syncBusGains();
+  notify();
+  return sfxVolume;
+}
+
 export function toggleBgm(): boolean {
   loadPrefs();
   bgmEnabled = !bgmEnabled;
+  if (bgmEnabled && bgmVolume <= 0) {
+    bgmVolume = DEFAULT_BGM_VOLUME;
+    try { window.localStorage.setItem(BGM_VOLUME_KEY, String(bgmVolume)); } catch { /* ignore */ }
+  }
   try {
     window.localStorage.setItem(BGM_STORAGE_KEY, bgmEnabled ? "1" : "0");
   } catch {
@@ -348,14 +442,39 @@ export function toggleBgm(): boolean {
   }
   if (bgmEnabled) {
     ensureContext();
+    syncBusGains();
     startBgmLoop();
     playSfx("nav");
   } else {
+    syncBusGains();
     stopBgmLoop();
     playSfx("tick");
   }
   notify();
   return bgmEnabled;
+}
+
+export function setBgmVolume(nextVolume: number): number {
+  loadPrefs();
+  bgmVolume = clampVolume(nextVolume);
+  const wasEnabled = bgmEnabled;
+  bgmEnabled = bgmVolume > 0;
+  try {
+    window.localStorage.setItem(BGM_VOLUME_KEY, String(bgmVolume));
+    window.localStorage.setItem(BGM_STORAGE_KEY, bgmEnabled ? "1" : "0");
+  } catch {
+    // ignore
+  }
+  if (bgmEnabled) {
+    ensureContext();
+    syncBusGains();
+    if (!wasEnabled || !bgmTimer) startBgmLoop();
+  } else {
+    syncBusGains();
+    stopBgmLoop();
+  }
+  notify();
+  return bgmVolume;
 }
 
 export function sectionKeyForPath(pathname: string): string {
@@ -369,7 +488,7 @@ export function sectionKeyForPath(pathname: string): string {
  */
 export function playSectionSfx(pathname: string) {
   loadPrefs();
-  if (!sfxEnabled) return;
+  if (!sfxEnabled || sfxVolume <= 0) return;
   const key = sectionKeyForPath(pathname);
   const nowMs = typeof performance !== "undefined" ? performance.now() : Date.now();
   if (key === lastSectionKey && nowMs - lastSectionAt < 260) return;
@@ -378,6 +497,7 @@ export function playSectionSfx(pathname: string) {
 
   const ctx = ensureContext();
   if (!ctx) return;
+  syncBusGains();
   markSoundPlayed();
 
   try {

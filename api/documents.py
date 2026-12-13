@@ -1,12 +1,14 @@
 """Private document storage and bounded legacy Word conversion."""
 
 from io import BytesIO
+import json
 import os
 from pathlib import Path
 import re
 import shutil
 import subprocess
 import tempfile
+from typing import Literal
 from urllib.parse import quote
 from uuid import uuid4
 from zipfile import BadZipFile, ZipFile
@@ -26,6 +28,7 @@ from api.library import timestamp
 
 MAX_DOCUMENT_BYTES = 30 * 1024 * 1024
 MAX_DOCUMENT_TEXT = 120_000
+MAX_ANNOTATIONS_BYTES = 2 * 1024 * 1024
 WORD_NAMESPACE = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
 DOCUMENT_QUOTA_BYTES = 500 * 1024 * 1024
 FORMATS = {"pdf": "application/pdf", "doc": "application/msword",
@@ -38,6 +41,19 @@ class ReadingProgress(BaseModel):
     page: int = Field(default=1, ge=1, le=100000)
     zoom: int = Field(default=100, ge=50, le=250)
     scroll_top: int = Field(default=0, ge=0, le=100_000_000)
+
+
+class DrawingStroke(BaseModel):
+    id: str = Field(min_length=1, max_length=64)
+    tool: Literal["pen", "highlighter"] = "pen"
+    color: str = Field(min_length=3, max_length=32)
+    size: float = Field(ge=0.5, le=48.0)
+    opacity: float = Field(default=1.0, ge=0.05, le=1.0)
+    points: list[list[float]] = Field(min_length=1, max_length=4000)
+
+
+class DocumentAnnotationsPayload(BaseModel):
+    pages: dict[str, list[DrawingStroke]] = Field(default_factory=dict)
 
 
 class DocumentRename(BaseModel):
@@ -269,6 +285,54 @@ def create_document_router(workspace):
             database.execute("UPDATE documents SET page = ?, zoom = ?, scroll_top = ?, last_opened_at = ? WHERE id = ?",
                              (body.page, body.zoom, body.scroll_top, timestamp(), identifier))
         return {"saved": True}
+
+    @router.get("/{identifier}/annotations")
+    def get_annotations(identifier: str):
+        with workspace().connection() as database:
+            row = find_document(database, identifier, "annotations_json")
+        raw = row["annotations_json"] or "{}"
+        try:
+            parsed = json.loads(raw)
+        except json.JSONDecodeError:
+            parsed = {}
+        pages = parsed.get("pages") if isinstance(parsed, dict) and isinstance(parsed.get("pages"), dict) else {}
+        return JSONResponse({"pages": pages}, headers={"Cache-Control": "private, no-store"})
+
+    @router.put("/{identifier}/annotations")
+    def save_annotations(identifier: str, body: DocumentAnnotationsPayload):
+        cleaned_pages: dict[str, list[dict]] = {}
+        stroke_count = 0
+        for page_key, strokes in body.pages.items():
+            key = str(page_key).strip()
+            if not key or len(key) > 16 or not strokes:
+                continue
+            compact_strokes = []
+            for stroke in strokes[:500]:
+                compact_points = [
+                    [round(max(0.0, min(1.0, float(pt[0]))), 5), round(max(0.0, min(1.0, float(pt[1]))), 5)]
+                    for pt in stroke.points
+                    if len(pt) >= 2
+                ]
+                if not compact_points:
+                    continue
+                compact_strokes.append({
+                    "id": stroke.id,
+                    "tool": stroke.tool,
+                    "color": stroke.color,
+                    "size": round(stroke.size, 2),
+                    "opacity": round(stroke.opacity, 2),
+                    "points": compact_points,
+                })
+            if compact_strokes:
+                cleaned_pages[key] = compact_strokes
+                stroke_count += len(compact_strokes)
+        encoded = json.dumps({"pages": cleaned_pages}, ensure_ascii=False, separators=(",", ":"))
+        if len(encoded.encode("utf-8")) > MAX_ANNOTATIONS_BYTES:
+            raise HTTPException(413, "文档涂鸦数据超过 2 MB 上限，请清理部分批注后重试。")
+        with workspace().connection() as database:
+            find_document(database, identifier, "id")
+            database.execute("UPDATE documents SET annotations_json = ? WHERE id = ?", (encoded, identifier))
+        return {"saved": True, "stroke_count": stroke_count}
 
     @router.patch("/{identifier}")
     def rename_document(identifier: str, body: DocumentRename):

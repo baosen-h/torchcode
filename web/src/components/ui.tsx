@@ -5,10 +5,10 @@ import { useLanguage } from "@/lib/i18n";
 import { useEffect, useId, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { AlertCircle, BookOpen, ChevronDown, Files, FolderKanban, FolderTree, Layers, LogOut, Music, Newspaper, Orbit, Settings2, UserRound, Volume2, VolumeX, X } from "lucide-react";
+import { AlertCircle, BookOpen, ChevronDown, Files, FolderKanban, FolderTree, Layers, LogOut, Music, Newspaper, Orbit, Settings2, UserRound, Volume1, Volume2, VolumeX, X } from "lucide-react";
 import { api, errorMessage, Difficulty } from "@/lib/api";
 import { categoryKind, categoryTagClass, findCategories, groupCategoriesByLayer, sortCategoriesByLayer } from "@/lib/categories";
-import { ensureGlobalAudioGestures, getAudioPrefs, playSectionSfx, playSfx, sectionKeyForPath, subscribeAudioPrefs, toggleBgm, toggleSfx } from "@/lib/sound-engine";
+import { ensureGlobalAudioGestures, getAudioPrefs, playSectionSfx, playSfx, sectionKeyForPath, setBgmVolume, setSfxVolume, subscribeAudioPrefs, toggleBgm, toggleSfx, type AudioPrefs } from "@/lib/sound-engine";
 import { CategorySearch } from "./category-search";
 import { AccountAvatar } from "./account-avatar";
 import { CommandPalette } from "./command-palette";
@@ -20,8 +20,9 @@ export function SiteHeader() {
   const { account, warning } = useLibraryIdentity();
   const [isSigningOut, setIsSigningOut] = useState(false);
   const [signOutError, setSignOutError] = useState("");
-  const [audioPrefs, setAudioPrefs] = useState<{ sfx: boolean; bgm: boolean }>({ sfx: true, bgm: false });
+  const [audioPrefs, setAudioPrefs] = useState<AudioPrefs>({ sfx: true, bgm: false, sfxVolume: 0.75, bgmVolume: 0.65 });
   const accountMenu = useRef<HTMLDetailsElement>(null);
+  const audioMenu = useRef<HTMLDetailsElement>(null);
   const prevSectionRef = useRef<string | null>(null);
 
   useEffect(() => {
@@ -46,6 +47,9 @@ export function SiteHeader() {
     function closeOutside(event: PointerEvent) {
       if (event.target instanceof Node && !accountMenu.current?.contains(event.target) && accountMenu.current) {
         accountMenu.current.open = false;
+      }
+      if (event.target instanceof Node && !audioMenu.current?.contains(event.target) && audioMenu.current) {
+        audioMenu.current.open = false;
       }
     }
     document.addEventListener("pointerdown", closeOutside);
@@ -80,24 +84,75 @@ export function SiteHeader() {
       </nav>
       <div className="site-account-controls">
         <CommandPalette />
-        <button
-          type="button"
-          className={`header-audio-btn ${audioPrefs.bgm ? "is-on" : ""}`}
-          title={audioPrefs.bgm ? t("关闭背景音乐") : t("开启背景音乐")}
-          aria-label={audioPrefs.bgm ? t("关闭背景音乐") : t("开启背景音乐")}
-          onClick={() => toggleBgm()}
+        <details
+          className="header-audio-menu"
+          ref={audioMenu}
+          onKeyDown={(event) => {
+            if (event.key !== "Escape" || !audioMenu.current?.open) return;
+            audioMenu.current.open = false;
+            audioMenu.current.querySelector("summary")?.focus();
+          }}
         >
-          <Music size={15} />
-        </button>
-        <button
-          type="button"
-          className={`header-audio-btn ${audioPrefs.sfx ? "is-on" : ""}`}
-          title={audioPrefs.sfx ? t("关闭音效") : t("开启音效")}
-          aria-label={audioPrefs.sfx ? t("关闭音效") : t("开启音效")}
-          onClick={() => toggleSfx()}
-        >
-          {audioPrefs.sfx ? <Volume2 size={15} /> : <VolumeX size={15} />}
-        </button>
+          <summary
+            className={`header-audio-btn ${audioPrefs.sfx || audioPrefs.bgm ? "is-on" : ""}`}
+            title={t("音量与音效设置")}
+            aria-label={t("音量与音效设置")}
+          >
+            {!audioPrefs.sfx || audioPrefs.sfxVolume <= 0
+              ? <VolumeX size={15} />
+              : audioPrefs.sfxVolume < 0.45
+                ? <Volume1 size={15} />
+                : <Volume2 size={15} />}
+            {audioPrefs.bgm && <span className="header-audio-bgm-dot" aria-hidden="true" />}
+          </summary>
+          <div className="header-audio-popover" role="group" aria-label={t("音量与音效设置")}>
+            <div className="header-audio-row">
+              <button
+                type="button"
+                className={`header-audio-toggle ${audioPrefs.sfx ? "is-on" : ""}`}
+                onClick={() => toggleSfx()}
+              >
+                {audioPrefs.sfx ? <Volume2 size={14} /> : <VolumeX size={14} />}
+                <span>{t("交互音效")}</span>
+              </button>
+              <span className="header-audio-pct">{audioPrefs.sfx ? `${Math.round(audioPrefs.sfxVolume * 100)}%` : t("静音")}</span>
+            </div>
+            <input
+              type="range"
+              className="header-audio-slider"
+              min={0}
+              max={100}
+              step={5}
+              aria-label={t("音效音量")}
+              value={audioPrefs.sfx ? Math.round(audioPrefs.sfxVolume * 100) : 0}
+              onChange={(event) => setSfxVolume(Number(event.target.value) / 100)}
+              onPointerUp={() => { if (audioPrefs.sfx && audioPrefs.sfxVolume > 0) playSfx("tick"); }}
+              onKeyUp={() => { if (audioPrefs.sfx && audioPrefs.sfxVolume > 0) playSfx("tick"); }}
+            />
+            <div className="header-audio-divider" />
+            <div className="header-audio-row">
+              <button
+                type="button"
+                className={`header-audio-toggle ${audioPrefs.bgm ? "is-on" : ""}`}
+                onClick={() => toggleBgm()}
+              >
+                <Music size={14} />
+                <span>{t("背景音乐")}</span>
+              </button>
+              <span className="header-audio-pct">{audioPrefs.bgm ? `${Math.round(audioPrefs.bgmVolume * 100)}%` : t("已关")}</span>
+            </div>
+            <input
+              type="range"
+              className="header-audio-slider"
+              min={0}
+              max={100}
+              step={5}
+              aria-label={t("背景音乐音量")}
+              value={audioPrefs.bgm ? Math.round(audioPrefs.bgmVolume * 100) : 0}
+              onChange={(event) => setBgmVolume(Number(event.target.value) / 100)}
+            />
+          </div>
+        </details>
         <label className="language-picker"><span className="visually-hidden">{t("切换界面语言")}</span><select aria-label={t("切换界面语言")} value={locale} onChange={(event) => { playSfx("tick"); setLocale(event.target.value as "en" | "zh-CN"); }}><option value="zh-CN">中文</option><option value="en">English</option></select></label>
         {account && account.role !== "guest" && <details className="account-menu" ref={accountMenu} onKeyDown={(event) => {
           if (event.key !== "Escape" || !accountMenu.current?.open) return;

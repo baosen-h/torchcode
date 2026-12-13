@@ -27,9 +27,9 @@ from api.auth import AccountStore, add_authentication, configured_origin
 from api.custom_runner import run_custom_code, run_builtin_code as execute_code
 from api.environments import EnvironmentManager, EnvironmentBusyError
 from api.environment_routes import create_environment_router
-from api.documents import create_document_router
+from api.documents import create_document_router, read_document_text
 from api.daily import create_daily_router
-from api.library import LibraryStore, TestCasesConflictError, empty_progress, timestamp
+from api.library import LibraryStore, TestCasesConflictError, empty_progress, imported_task_id, timestamp
 from api.library_view import library_summaries
 from api.learning_review import LearningReview, ReviewInput, ReviewConflictError, record_review
 from api.parser import get_all_templates
@@ -40,6 +40,7 @@ from api.project_export import (
     ProjectPlanRawRequest,
     ProjectSettingsPatchRequest,
     SavedProjectExportRequest,
+    build_content_project_prompt_bundle,
     build_project_zip,
     build_saved_project_zip,
     build_web_ai_prompt_bundle,
@@ -992,6 +993,46 @@ def create_app(database_path=None, environment_manager=None):
     @application.post("/api/projects/prompt-bundle")
     def generate_project_prompt_bundle(request: ProjectExportRequest):
         current = workspace()
+        if request.mode == "from_content":
+            source_name = ""
+            parts: list[str] = []
+            if request.document_id:
+                doc_name, doc_text = read_document_text(current, request.document_id, limit=60_000)
+                source_name = doc_name
+                if doc_text.strip():
+                    parts.append(doc_text.strip())
+            if request.source_content.strip():
+                if parts:
+                    parts.append("---\n用户补充说明 / 选段重点：\n" + request.source_content.strip())
+                else:
+                    parts.append(request.source_content.strip())
+            combined_source = "\n\n".join(parts)
+            categories = current.list_snapshot().get("categories", [])
+            by_id = {c["id"]: c for c in categories}
+            hints: list[str] = []
+            for c in categories:
+                kind = c.get("kind") or ("topic" if c.get("parent_id") else "domain")
+                if kind == "track":
+                    continue
+                if kind == "topic" and c.get("parent_id") in by_id:
+                    parent_name = by_id[c["parent_id"]].get("name_zh") or by_id[c["parent_id"]].get("name") or ""
+                    child_name = c.get("name_zh") or c.get("name") or ""
+                    if parent_name and child_name:
+                        hints.append(f"{parent_name}/{child_name}")
+                elif kind == "domain":
+                    d_name = c.get("name_zh") or c.get("name") or ""
+                    if d_name:
+                        hints.append(d_name)
+            try:
+                return build_content_project_prompt_bundle(
+                    request,
+                    source_text=combined_source,
+                    source_name=source_name,
+                    category_hints=hints,
+                )
+            except ValueError as exc:
+                raise HTTPException(status_code=422, detail=str(exc)) from exc
+
         plan = None
         if request.study_plan_id:
             plan = current.get_study_plan(request.study_plan_id)
@@ -1008,6 +1049,7 @@ def create_app(database_path=None, environment_manager=None):
 
     @application.post("/api/projects/plan")
     def preview_or_save_project_plan(request: ProjectPlanRawRequest, apply: bool = False):
+        current = workspace()
         try:
             raw_obj = extract_json_object(request.raw_text)
             if request.project_id and not raw_obj.get("project_id"):
@@ -1015,12 +1057,72 @@ def create_app(database_path=None, environment_manager=None):
             if request.study_plan_id and not raw_obj.get("study_plan_id"):
                 raw_obj["study_plan_id"] = request.study_plan_id
             plan = ProjectPlanInput.model_validate(raw_obj)
-            validated = validate_project_plan(plan, task_reader=lambda task_id: task_details(task_id, record_open=False))
+
+            problem_pack_payload: dict | None = None
+            problem_preview_report: dict | None = None
+            pending_tasks: dict[str, dict] = {}
+            new_problem_summaries: list[dict] = []
+
+            if plan.problems:
+                pack_input = {
+                    "format": "torchcode-problems",
+                    "version": 1,
+                    "problems": plan.problems,
+                }
+                if plan.study_plan:
+                    pack_input["study_plan"] = plan.study_plan
+                validated_pack = ProblemPack.model_validate(pack_input)
+                problem_pack_payload = validated_pack.model_dump()
+                problem_preview_report = current.import_problem_pack(problem_pack_payload, apply=False)
+                for prob in problem_pack_payload["problems"]:
+                    key = prob["key"]
+                    tid = imported_task_id(key)
+                    virtual_task = {
+                        "id": tid,
+                        "title": prob["title"],
+                        "title_en": prob.get("title_en") or "",
+                        "description": prob.get("description") or "",
+                        "description_en": prob.get("description_en") or "",
+                        "initial_code": prob.get("initial_code") or "",
+                        "solution": prob.get("solution") or "",
+                        "solution_en": prob.get("solution_en") or "",
+                        "difficulty": prob.get("difficulty") or "",
+                        "progress": empty_progress(),
+                        "source": "custom",
+                    }
+                    pending_tasks[key] = virtual_task
+                    pending_tasks[tid] = virtual_task
+                    new_problem_summaries.append({
+                        "key": key,
+                        "task_id": tid,
+                        "title": prob["title"],
+                        "title_en": prob.get("title_en") or "",
+                        "difficulty": prob.get("difficulty") or "",
+                    })
+
+            validated = validate_project_plan(
+                plan,
+                task_reader=lambda task_id: task_details(task_id, record_open=False),
+                pending_tasks=pending_tasks,
+            )
         except (ValueError, ValidationError) as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+        preview_payload = {
+            **validated["preview"],
+            "new_problems": new_problem_summaries,
+            "problem_import": problem_preview_report,
+        }
         if not apply:
-            return {"applied": False, "preview": validated["preview"]}
+            return {"applied": False, "preview": preview_payload}
+
+        applied_import = None
+        if problem_pack_payload is not None:
+            applied_import = current.import_problem_pack(problem_pack_payload, apply=True)
+
         values = dict(validated["values"])
+        if applied_import and applied_import.get("study_plan") and not values.get("study_plan_id"):
+            values["study_plan_id"] = applied_import["study_plan"].get("id")
         if request.data_mode is not None:
             values["data_mode"] = request.data_mode
         if request.data_dir is not None:
@@ -1029,8 +1131,13 @@ def create_app(database_path=None, environment_manager=None):
             values["data_clips"] = [c.model_dump() for c in request.data_clips]
         if request.local_python is not None:
             values["local_python"] = request.local_python.strip()
-        saved = workspace().save_project(values, identifier=plan.project_id)
-        return {"applied": True, "project": saved, "preview": validated["preview"]}
+        saved = current.save_project(values, identifier=plan.project_id)
+        return {
+            "applied": True,
+            "project": saved,
+            "preview": {**preview_payload, "problem_import": applied_import or problem_preview_report},
+            "problem_import": applied_import,
+        }
 
     @application.patch("/api/projects/{project_id}")
     def patch_saved_project(project_id: str, request: ProjectSettingsPatchRequest):

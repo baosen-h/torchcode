@@ -87,6 +87,47 @@ export async function loadDocumentPreview(id: string, format: StoredDocument["fo
   return { kind: "html", value };
 }
 
+export type DrawingTool = "pen" | "highlighter" | "eraser";
+
+export type DrawingStroke = {
+  id: string;
+  tool: "pen" | "highlighter";
+  color: string;
+  size: number;
+  opacity: number;
+  points: [number, number][];
+};
+
+export type DocumentAnnotations = {
+  pages: Record<string, DrawingStroke[]>;
+};
+
+export type DocumentProjectSource = {
+  documentId: string;
+  documentName: string;
+  documentTitle: string;
+  selection?: string;
+};
+
+export function buildSmoothSvgPath(points: [number, number][], width: number, height: number): string {
+  if (!points.length) return "";
+  if (points.length === 1) {
+    const x = points[0][0] * width;
+    const y = points[0][1] * height;
+    return `M ${x.toFixed(2)} ${y.toFixed(2)} L ${(x + 0.01).toFixed(2)} ${(y + 0.01).toFixed(2)}`;
+  }
+  const coords = points.map(([nx, ny]) => [nx * width, ny * height] as const);
+  let path = `M ${coords[0][0].toFixed(2)} ${coords[0][1].toFixed(2)}`;
+  for (let i = 1; i < coords.length - 1; i++) {
+    const midX = (coords[i][0] + coords[i + 1][0]) / 2;
+    const midY = (coords[i][1] + coords[i + 1][1]) / 2;
+    path += ` Q ${coords[i][0].toFixed(2)} ${coords[i][1].toFixed(2)} ${midX.toFixed(2)} ${midY.toFixed(2)}`;
+  }
+  const last = coords[coords.length - 1];
+  path += ` L ${last[0].toFixed(2)} ${last[1].toFixed(2)}`;
+  return path;
+}
+
 export function fileSize(bytes: number) {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)} KB`;

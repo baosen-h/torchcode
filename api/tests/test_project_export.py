@@ -216,6 +216,103 @@ class ProjectExportTests(unittest.TestCase):
                 self.assertEqual(del_resp.status_code, 200)
                 self.assertEqual(client.get("/api/projects").json()["projects"], [])
 
+    def test_create_project_and_problems_simultaneously_from_document_content(self):
+        with tempfile.TemporaryDirectory() as directory:
+            db_path = Path(directory) / "library.db"
+            app = create_app(db_path)
+            with TestClient(app) as client:
+                # 1. Upload a document to the bookshelf
+                doc_resp = client.post(
+                    "/api/documents?name=scaling-laws.md",
+                    content="# Scaling Laws\n\nFit Chinchilla IsoFLOPs power laws C = 6ND.".encode("utf-8"),
+                )
+                self.assertEqual(doc_resp.status_code, 201, doc_resp.text)
+                doc_id = doc_resp.json()["id"]
+
+                # 2. Request a content-based prompt bundle referencing the document + extra note
+                bundle_resp = client.post(
+                    "/api/projects/prompt-bundle",
+                    json={
+                        "mode": "from_content",
+                        "document_id": doc_id,
+                        "source_content": "Focus on power-law fitting and IsoFLOPs frontier",
+                        "problem_count": 2,
+                        "project_name": "Scaling Laws Lab",
+                    },
+                )
+                self.assertEqual(bundle_resp.status_code, 200, bundle_resp.text)
+                bundle = bundle_resp.json()
+                self.assertEqual(bundle["mode"], "from_content")
+                self.assertIn("Chinchilla IsoFLOPs", bundle["bundle_markdown"])
+                self.assertIn("problem_key", bundle["bundle_markdown"])
+                self.assertIn("problems", bundle["bundle_markdown"])
+
+                # 3. Paste a unified JSON containing BOTH new problems AND the project wiring
+                unified_plan = {
+                    "schema_version": "torchcode-project-plan/v1",
+                    "title": "Scaling Laws Lab",
+                    "slug": "scaling-laws-lab",
+                    "description": "Fit IsoFLOPs power laws from scratch",
+                    "problems": [
+                        {
+                            "key": "scaling.isoflops-fit",
+                            "title": "IsoFLOPs 幂律拟合",
+                            "title_en": "IsoFLOPs Power-Law Fit",
+                            "difficulty": "Medium",
+                            "categories": ["模型训练与优化"],
+                            "description": "实现 log-log 线性回归拟合 $N_{opt} = a C^b$。",
+                            "description_en": "Implement log-log linear regression to fit $N_{opt} = a C^b$.",
+                            "examples": [
+                                {"input": "C=[1,10], N=[2,20]", "output": "(2.0, 1.0)", "explanation": "精确幂律。", "explanation_en": "Exact power law."}
+                            ],
+                            "images": [],
+                            "initial_code": "import math\n\n# ✏️ YOUR IMPLEMENTATION HERE\n\ndef fit_power_law(cs, ns):\n    pass\n",
+                            "solution": "```python\nimport math\n\ndef fit_power_law(cs, ns):\n    xs = [math.log(c) for c in cs]\n    ys = [math.log(n) for n in ns]\n    mx = sum(xs) / len(xs)\n    my = sum(ys) / len(ys)\n    b = sum((x - mx) * (y - my) for x, y in zip(xs, ys)) / sum((x - mx) ** 2 for x in xs)\n    a = math.exp(my - b * mx)\n    return a, b\n```",
+                            "solution_en": "```python\nimport math\n\ndef fit_power_law(cs, ns):\n    xs = [math.log(c) for c in cs]\n    ys = [math.log(n) for n in ns]\n    mx = sum(xs) / len(xs)\n    my = sum(ys) / len(ys)\n    b = sum((x - mx) * (y - my) for x, y in zip(xs, ys)) / sum((x - mx) ** 2 for x in xs)\n    a = math.exp(my - b * mx)\n    return a, b\n```",
+                            "test_cases": [
+                                {"id": "basic", "name": "Basic fit", "code": "a, b = fit_power_law([1.0, 10.0], [2.0, 20.0])\nassert abs(a - 2.0) < 1e-6 and abs(b - 1.0) < 1e-6", "enabled": True}
+                            ],
+                        }
+                    ],
+                    "modules": [
+                        {"problem_key": "scaling.isoflops-fit", "module": "m01_isoflops_fit", "role": "Power-law fitter"}
+                    ],
+                    "files": [
+                        {
+                            "path": "experiment.py",
+                            "content": "from modules.m01_isoflops_fit import fit_power_law\nprint(fit_power_law([1.0, 10.0], [2.0, 20.0]))\n",
+                        }
+                    ],
+                }
+
+                # Preview first (must NOT mutate DB yet)
+                prev_resp = client.post("/api/projects/plan?apply=false", json={"raw_text": json.dumps(unified_plan)})
+                self.assertEqual(prev_resp.status_code, 200, prev_resp.text)
+                prev_data = prev_resp.json()["preview"]
+                self.assertEqual(len(prev_data["new_problems"]), 1)
+                self.assertEqual(prev_data["module_count"], 1)
+                self.assertEqual(client.get("/api/projects").json()["projects"], [])
+
+                # Apply -> imports problem AND creates project atomically
+                apply_resp = client.post("/api/projects/plan?apply=true", json={"raw_text": json.dumps(unified_plan)})
+                self.assertEqual(apply_resp.status_code, 200, apply_resp.text)
+                body = apply_resp.json()
+                self.assertEqual(body["problem_import"]["added"], 1)
+                project_id = body["project"]["id"]
+                linked_task_id = body["project"]["modules"][0]["task_id"]
+
+                # Verify the newly created problem actually exists in /api/tasks/{id}
+                task_resp = client.get(f"/api/tasks/{linked_task_id}")
+                self.assertEqual(task_resp.status_code, 200, task_resp.text)
+                self.assertEqual(task_resp.json()["title"], "IsoFLOPs 幂律拟合")
+
+                # Verify exporting the project ZIP embeds the newly imported problem's reference solution
+                zip_resp = client.post(f"/api/projects/{project_id}/export", json={})
+                self.assertEqual(zip_resp.status_code, 200, zip_resp.text)
+                with zipfile.ZipFile(io.BytesIO(zip_resp.content), "r") as zf:
+                    mod_src = zf.read("scaling-laws-lab/modules/m01_isoflops_fit.py").decode("utf-8")
+                    self.assertIn("def fit_power_law", mod_src)
+
 
 if __name__ == "__main__":
     unittest.main()

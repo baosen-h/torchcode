@@ -1,0 +1,40 @@
+{
+  "protocol": 2,
+  "date": "2026-12-14",
+  "previous_release": "remove-card-system-and-compendium",
+  "current_release": "bookshelf-pdf-painting-volume-and-project-ux",
+  "comparison_id": "remove-card-system-20261207",
+  "profile": "windows-local-v2",
+  "runs": 9,
+  "dataset_sha256": "9940cfac68f8d6a88e25541e015c3f5cf57e9b065a60d71c32993d025c10918e",
+  "metrics": {
+    "library-desktop": {
+      "before_ms": 148,
+      "after_ms": 133,
+      "delta_pct": -10.1
+    },
+    "problem-desktop": {
+      "before_ms": 141,
+      "after_ms": 128,
+      "delta_pct": -9.2
+    },
+    "library-mobile": {
+      "before_ms": 1208,
+      "after_ms": 1086,
+      "delta_pct": -10.1
+    },
+    "problem-mobile": {
+      "before_ms": 1197,
+      "after_ms": 1094,
+      "delta_pct": -8.6
+    }
+  },
+  "validation": {
+    "typescript": "passed",
+    "production_build": "passed",
+    "architecture": "passed",
+    "ui_ux_audit": "passed",
+    "workflows_failures": 0
+  },
+  "scope": "Document bookshelf, Chrome-style crisp PDF reader with thumbnails/outline/painting, SFX & BGM volume controls, simultaneous content-to-project+problems creation, and redesigned Projects UI."
+}

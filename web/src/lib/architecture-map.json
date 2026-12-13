@@ -68,7 +68,12 @@
         "web/src/components/markdown-content.tsx",
         "web/src/app/projects.css",
         "web/src/lib/translations.ts",
-        "web/src/lib/sound-engine.ts"
+        "web/src/lib/sound-engine.ts",
+        "web/src/lib/documents.ts",
+        "web/src/components/document-drawing-panel.tsx",
+        "web/src/components/pdf-reader.tsx",
+        "web/src/components/document-reader.tsx",
+        "web/src/components/document-library.tsx"
       ]
     },
     {
@@ -92,7 +97,8 @@
         "api/daily_pipeline.py",
         "api/daily_classic_topics.py",
         "api/execution_worker.py",
-        "api/feature_retirement.py"
+        "api/feature_retirement.py",
+        "api/documents.py"
       ]
     }
   ],
@@ -184,6 +190,20 @@
     }
   ],
   "changes": [
+    {
+      "id": "bookshelf-pdf-painting-volume-and-project-ux",
+      "date": "2026-12-14",
+      "title": {
+        "zh-CN": "文档书架与高清 PDF 涂鸦批注、交互音效音量调节、以及从文档一键生成「项目 + 题目」",
+        "en": "Document Bookshelf & Crisp PDF Painting, SFX/BGM Volume Controls, and One-Shot Content-to-Project+Problems Creation"
+      },
+      "summary": {
+        "zh-CN": "围绕文档阅读、听觉交互与项目创建落地 4 项体验升级：1) `/documents` 重构为「文档书架 + 专注阅读器」双态体验，书架支持分类标签、继续阅读条、拖拽上传与列表/书架双视图，点开即进入全宽 Chrome 风格单栏高清阅读器（支持高 DPI 渲染、页宽适配、旋转、左侧可折叠缩略图与 PDF 目录大纲）；2) 新增缩放无关的归一化 SVG 矢量涂鸦批注层与右侧 Chrome 风格画板（画笔 / 荧光笔 / 橡皮擦、5 档粗细、20 色板、Ctrl+Z/Y 撤销重做），经 `GET/PUT /api/documents/{id}/annotations` 自动持久化到 SQLite；3) `sound-engine.ts` 拆分独立 `sfxMaster`/`bgmMaster` 增益与混响总线，顶栏新增实时音量滑块（0–100%）与静音开关，支持持久化和即时试听；4) 后端 `/api/projects/prompt-bundle` 与 `/api/projects/plan` 支持 `mode=\"from_content\"` 和含 `problems` 的联合 JSON，阅读文档或打开 `/projects` 可一键复制提示词并在单次回贴中同时导入新题并创建可运行项目，同时重构项目库卡片为「练习模块 / 运行与脚本 / 迭代与环境」三标签清爽布局并新增 3 步新手引导条。",
+        "en": "Deliver four major usability upgrades across documents, audio, and projects: 1) redesign `/documents` into a Bookshelf + Distraction-Free Chrome-style Reader (category shelf tabs, continue-reading strip, grid/list toggle, high-DPI PDF rendering, fit-width/rotate, collapsible thumbnails & PDF outline tree); 2) add zoom-safe normalized SVG freehand painting with a Chrome-style right panel (pen, multiply highlighter, eraser, 5 stroke widths, 20 colors, Ctrl+Z/Y undo/redo) persisted via `GET/PUT /api/documents/{id}/annotations`; 3) upgrade `sound-engine.ts` with separate perceptual `sfxMaster`/`bgmMaster` gain and reverb buses plus a header volume mixer popover (0–100% sliders); 4) extend `/api/projects/prompt-bundle` and `/api/projects/plan` to support creating companion practice problems and a runnable project simultaneously from any document or pasted content, paired with a cleaner 3-tab Projects card UI and beginner 3-step guide."
+      },
+      "problemKey": "torchcode-build.normalized-svg-stroke-path",
+      "problemId": "custom_6312095656165d51ab270392564d79b0"
+    },
     {
       "id": "remove-card-system-and-compendium",
       "date": "2026-12-07",
