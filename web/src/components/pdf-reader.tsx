@@ -1,7 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
-import { createPortal } from "react-dom";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { PDFDocumentProxy } from "pdfjs-dist";
 import type { PDFLinkService, PDFViewer } from "pdfjs-dist/web/pdf_viewer.mjs";
 import { ChevronDown, ChevronRight, LayoutGrid, ListTree } from "lucide-react";
@@ -13,15 +12,23 @@ import "pdfjs-dist/web/pdf_viewer.css";
 
 const assets = "/pdf-assets/";
 
-type OutlineNode = {
+type RawOutlineNode = {
   title: string;
   dest: string | unknown[] | null;
-  items?: OutlineNode[];
+  items?: RawOutlineNode[];
 };
 
-type MountedPage = {
+type ResolvedOutlineNode = {
+  title: string;
+  dest: string | unknown[] | null;
+  pageNumber: number | null;
+  items: ResolvedOutlineNode[];
+};
+
+type PageOverlayBox = {
   pageNumber: number;
-  element: HTMLElement;
+  top: number;
+  left: number;
   width: number;
   height: number;
 };
@@ -51,6 +58,48 @@ type Props = {
   onEraseStroke: (pageKey: string, strokeId: string) => void;
 };
 
+async function resolveOutlineTree(
+  pdfDoc: PDFDocumentProxy,
+  nodes: RawOutlineNode[],
+  signal: AbortSignal,
+): Promise<ResolvedOutlineNode[]> {
+  const result: ResolvedOutlineNode[] = [];
+  for (const node of nodes) {
+    if (signal.aborted) return result;
+    let pageNumber: number | null = null;
+    if (node.dest) {
+      try {
+        const explicitDest = typeof node.dest === "string" ? await pdfDoc.getDestination(node.dest) : node.dest;
+        if (Array.isArray(explicitDest) && explicitDest[0]) {
+          const idx = await pdfDoc.getPageIndex(explicitDest[0] as Parameters<PDFDocumentProxy["getPageIndex"]>[0]);
+          if (Number.isInteger(idx) && idx >= 0) pageNumber = idx + 1;
+        }
+      } catch {
+        pageNumber = null;
+      }
+    }
+    const children =
+      Array.isArray(node.items) && node.items.length > 0
+        ? await resolveOutlineTree(pdfDoc, node.items, signal)
+        : [];
+    result.push({
+      title: node.title || "",
+      dest: node.dest,
+      pageNumber,
+      items: children,
+    });
+  }
+  return result;
+}
+
+function flattenOutlinePages(nodes: ResolvedOutlineNode[], acc: number[] = []): number[] {
+  for (const node of nodes) {
+    if (node.pageNumber !== null) acc.push(node.pageNumber);
+    if (node.items.length > 0) flattenOutlinePages(node.items, acc);
+  }
+  return acc;
+}
+
 function PdfThumbnailItem({
   pdfDoc,
   pageNumber,
@@ -75,25 +124,28 @@ function PdfThumbnailItem({
         if (!entries.some((entry) => entry.isIntersecting) || renderedRef.current) return;
         renderedRef.current = true;
         observer.disconnect();
-        void pdfDoc.getPage(pageNumber).then((page) => {
-          if (cancelled || !canvasRef.current) return;
-          const baseViewport = page.getViewport({ scale: 1 });
-          const targetWidth = 128;
-          const cssScale = targetWidth / baseViewport.width;
-          const dpr = Math.min(window.devicePixelRatio || 1, 2);
-          const viewport = page.getViewport({ scale: cssScale });
-          const canvas = canvasRef.current;
-          canvas.width = Math.floor(viewport.width * dpr);
-          canvas.height = Math.floor(viewport.height * dpr);
-          canvas.style.width = `${Math.floor(viewport.width)}px`;
-          canvas.style.height = `${Math.floor(viewport.height)}px`;
-          const ctx = canvas.getContext("2d");
-          if (!ctx) return;
-          ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-          return page.render({ canvasContext: ctx, canvas, viewport }).promise;
-        }).catch(() => undefined);
+        void pdfDoc
+          .getPage(pageNumber)
+          .then((page) => {
+            if (cancelled || !canvasRef.current) return;
+            const baseViewport = page.getViewport({ scale: 1 });
+            const targetWidth = 148;
+            const cssScale = targetWidth / baseViewport.width;
+            const dpr = Math.min(window.devicePixelRatio || 1, 2);
+            const viewport = page.getViewport({ scale: cssScale });
+            const canvas = canvasRef.current;
+            canvas.width = Math.floor(viewport.width * dpr);
+            canvas.height = Math.floor(viewport.height * dpr);
+            canvas.style.width = `${Math.floor(viewport.width)}px`;
+            canvas.style.height = `${Math.floor(viewport.height)}px`;
+            const ctx = canvas.getContext("2d");
+            if (!ctx) return;
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+            return page.render({ canvasContext: ctx, canvas, viewport }).promise;
+          })
+          .catch(() => undefined);
       },
-      { rootMargin: "240px 0px" },
+      { rootMargin: "260px 0px" },
     );
     observer.observe(el);
     return () => {
@@ -127,29 +179,33 @@ function PdfThumbnailItem({
 function PdfOutlineBranch({
   items,
   depth = 0,
+  activePage,
   onNavigate,
 }: {
-  items: OutlineNode[];
+  items: ResolvedOutlineNode[];
   depth?: number;
-  onNavigate: (dest: string | unknown[] | null) => void;
+  activePage: number | null;
+  onNavigate: (item: ResolvedOutlineNode) => void;
 }) {
   const [collapsed, setCollapsed] = useState<Record<number, boolean>>({});
   return (
-    <ul className="pdf-outline-list" style={{ paddingInlineStart: depth ? 12 : 0 }}>
+    <ul className={`pdf-outline-list ${depth > 0 ? "is-nested" : ""}`}>
       {items.map((item, idx) => {
-        const hasChildren = Boolean(item.items && item.items.length > 0);
+        const hasChildren = item.items.length > 0;
         const isClosed = Boolean(collapsed[idx]);
+        const isActive = activePage !== null && item.pageNumber === activePage;
         return (
           <li key={`${depth}-${idx}-${item.title}`} className="pdf-outline-item">
-            <div className="pdf-outline-row">
+            <div className={`pdf-outline-row ${depth === 0 ? "is-top" : "is-sub"} ${isActive ? "is-active" : ""}`}>
               {hasChildren ? (
                 <button
                   type="button"
                   className="pdf-outline-chevron"
                   aria-label={isClosed ? "Expand" : "Collapse"}
+                  aria-expanded={!isClosed}
                   onClick={() => setCollapsed((prev) => ({ ...prev, [idx]: !prev[idx] }))}
                 >
-                  {isClosed ? <ChevronRight size={13} /> : <ChevronDown size={13} />}
+                  {isClosed ? <ChevronRight size={15} /> : <ChevronDown size={15} />}
                 </button>
               ) : (
                 <span className="pdf-outline-spacer" aria-hidden="true" />
@@ -158,13 +214,14 @@ function PdfOutlineBranch({
                 type="button"
                 className="pdf-outline-link"
                 title={item.title}
-                onClick={() => onNavigate(item.dest)}
+                onClick={() => onNavigate(item)}
               >
-                {item.title}
+                <span className="pdf-outline-text">{item.title}</span>
+                {item.pageNumber !== null && <span className="pdf-outline-page">{item.pageNumber}</span>}
               </button>
             </div>
             {hasChildren && !isClosed && (
-              <PdfOutlineBranch items={item.items!} depth={depth + 1} onNavigate={onNavigate} />
+              <PdfOutlineBranch items={item.items} depth={depth + 1} activePage={activePage} onNavigate={onNavigate} />
             )}
           </li>
         );
@@ -188,31 +245,52 @@ export function PdfReader({
   onEraseStroke,
 }: Props) {
   const container = useRef<HTMLDivElement>(null);
+  const viewerHostRef = useRef<HTMLDivElement>(null);
   const viewerRef = useRef<PDFViewer | null>(null);
   const linkServiceRef = useRef<PDFLinkService | null>(null);
   const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
   const [pdfDoc, setPdfDoc] = useState<PDFDocumentProxy | null>(null);
   const [numPages, setNumPages] = useState(0);
-  const [outline, setOutline] = useState<OutlineNode[]>([]);
+  const [outline, setOutline] = useState<ResolvedOutlineNode[]>([]);
   const [sidebarTab, setSidebarTab] = useState<SidebarTab>("thumbnails");
-  const [mountedPages, setMountedPages] = useState<MountedPage[]>([]);
+  const [pageBoxes, setPageBoxes] = useState<PageOverlayBox[]>([]);
   const { t } = useLanguage();
 
-  const syncMountedPages = useCallback(() => {
+  // Compute React-owned overlay boxes without portaling into PDF.js-managed DOM nodes (100% crash-free on unmount)
+  const syncPageBoxes = useCallback(() => {
     const scrollRoot = container.current;
-    if (!scrollRoot) return;
-    const nodes = Array.from(scrollRoot.querySelectorAll<HTMLElement>(".page[data-page-number]"));
-    const next: MountedPage[] = [];
+    const viewerHost = viewerHostRef.current;
+    if (!scrollRoot || !viewerHost) return;
+    const nodes = Array.from(viewerHost.querySelectorAll<HTMLElement>(".page[data-page-number]"));
+    const baseTop = viewerHost.offsetTop;
+    const baseLeft = viewerHost.offsetLeft;
+    const next: PageOverlayBox[] = [];
     for (const el of nodes) {
       const pageNumber = Number(el.dataset.pageNumber);
       const width = el.clientWidth;
       const height = el.clientHeight;
       if (Number.isInteger(pageNumber) && pageNumber >= 1 && width > 20 && height > 20) {
-        next.push({ pageNumber, element: el, width, height });
+        next.push({
+          pageNumber,
+          top: baseTop + el.offsetTop,
+          left: baseLeft + el.offsetLeft,
+          width,
+          height,
+        });
       }
     }
-    setMountedPages(next);
+    setPageBoxes(next);
   }, []);
+
+  useEffect(() => {
+    const scrollRoot = container.current;
+    if (!scrollRoot || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(() => {
+      window.requestAnimationFrame(syncPageBoxes);
+    });
+    observer.observe(scrollRoot);
+    return () => observer.disconnect();
+  }, [syncPageBoxes]);
 
   useEffect(() => {
     if (!container.current) return;
@@ -256,7 +334,11 @@ export function PdfReader({
         enableHWA: true,
       });
       destroy = () => {
-        viewer.setDocument(null);
+        try {
+          viewer.setDocument(null);
+        } catch {
+          // ignore PDF.js cleanup race during fast navigation
+        }
         void loading.destroy().catch(() => undefined);
       };
       const document = await loading.promise;
@@ -264,18 +346,27 @@ export function PdfReader({
       setPdfDoc(document);
       setNumPages(document.numPages);
 
-      void document.getOutline().then((items) => {
-        if (!signal.aborted && Array.isArray(items) && items.length > 0) {
-          setOutline(items as OutlineNode[]);
-        }
-      }).catch(() => undefined);
+      void document
+        .getOutline()
+        .then(async (items) => {
+          if (signal.aborted || !Array.isArray(items) || items.length === 0) return;
+          const resolved = await resolveOutlineTree(document, items as RawOutlineNode[], signal);
+          if (!signal.aborted) setOutline(resolved);
+        })
+        .catch(() => undefined);
 
       const report = () => onView(viewer.currentPageNumber, Math.round(viewer.currentScale * 100), document.numPages);
       const handle: PdfReaderHandle = {
         viewer,
-        setFitWidth: () => { viewer.currentScaleValue = "page-width"; },
-        setFitPage: () => { viewer.currentScaleValue = "page-fit"; },
-        rotateClockwise: () => { viewer.pagesRotation = (viewer.pagesRotation + 90) % 360; },
+        setFitWidth: () => {
+          viewer.currentScaleValue = "page-width";
+        },
+        setFitPage: () => {
+          viewer.currentScaleValue = "page-fit";
+        },
+        rotateClockwise: () => {
+          viewer.pagesRotation = (viewer.pagesRotation + 90) % 360;
+        },
         goToPage: (page: number) => {
           if (Number.isInteger(page) && page >= 1 && page <= document.numPages) {
             viewer.currentPageNumber = page;
@@ -283,30 +374,39 @@ export function PdfReader({
         },
       };
 
-      bus.on("pagesinit", () => {
-        if (initialZoom === 100) {
-          // Comfortable crisp default fit on wide screens while respecting saved custom zoom
-          viewer.currentScale = 1.15;
-        } else {
-          viewer.currentScale = initialZoom / 100;
-        }
-        viewer.currentPageNumber = Math.min(initialPage, document.numPages);
-        report();
-        syncMountedPages();
-        bus.on("pagechanging", report, { signal });
-        bus.on("scalechanging", () => {
+      bus.on(
+        "pagesinit",
+        () => {
+          if (initialZoom === 100) {
+            viewer.currentScale = 1.15;
+          } else {
+            viewer.currentScale = initialZoom / 100;
+          }
+          viewer.currentPageNumber = Math.min(initialPage, document.numPages);
           report();
-          window.requestAnimationFrame(syncMountedPages);
-        }, { signal });
-        bus.on("pagerendered", () => {
-          syncMountedPages();
-        }, { signal });
-        bus.on("rotationchanging", () => {
-          window.requestAnimationFrame(syncMountedPages);
-        }, { signal });
-        onReady(handle);
-        setStatus("ready");
-      }, { signal, once: true });
+          window.requestAnimationFrame(syncPageBoxes);
+          bus.on("pagechanging", report, { signal });
+          bus.on(
+            "scalechanging",
+            () => {
+              report();
+              window.requestAnimationFrame(syncPageBoxes);
+            },
+            { signal },
+          );
+          bus.on("pagerendered", syncPageBoxes, { signal });
+          bus.on(
+            "rotationchanging",
+            () => {
+              window.requestAnimationFrame(syncPageBoxes);
+            },
+            { signal },
+          );
+          onReady(handle);
+          setStatus("ready");
+        },
+        { signal, once: true },
+      );
       linkService.setDocument(document);
       viewer.setDocument(document);
     }
@@ -321,23 +421,40 @@ export function PdfReader({
       linkServiceRef.current = null;
       setPdfDoc(null);
       setOutline([]);
-      setMountedPages([]);
+      setPageBoxes([]);
       onReady(null);
     };
-  }, [url, initialPage, initialZoom, onView, onReady, syncMountedPages]);
+  }, [url, initialPage, initialZoom, onView, onReady, syncPageBoxes]);
 
-  const navigateOutline = useCallback((dest: string | unknown[] | null) => {
-    if (!dest) return;
-    if (linkServiceRef.current) {
-      void linkServiceRef.current.goToDestination(dest as string | unknown[]);
+  const activeOutlinePage = useMemo(() => {
+    const pages = flattenOutlinePages(outline);
+    let best: number | null = null;
+    for (const p of pages) {
+      if (p <= currentPage && (best === null || p > best)) {
+        best = p;
+      }
+    }
+    return best;
+  }, [outline, currentPage]);
+
+  const navigateOutline = useCallback((item: ResolvedOutlineNode) => {
+    if (item.dest && linkServiceRef.current) {
+      void linkServiceRef.current.goToDestination(item.dest as string | unknown[]);
+      return;
+    }
+    if (item.pageNumber !== null && viewerRef.current) {
+      viewerRef.current.currentPageNumber = item.pageNumber;
     }
   }, []);
 
-  const jumpToPage = useCallback((page: number) => {
-    if (viewerRef.current && page >= 1 && page <= numPages) {
-      viewerRef.current.currentPageNumber = page;
-    }
-  }, [numPages]);
+  const jumpToPage = useCallback(
+    (page: number) => {
+      if (viewerRef.current && page >= 1 && page <= numPages) {
+        viewerRef.current.currentPageNumber = page;
+      }
+    },
+    [numPages],
+  );
 
   return (
     <div className="pdf-viewer-shell">
@@ -368,6 +485,10 @@ export function PdfReader({
             </button>
           </div>
           <div className="pdf-nav-panel">
+            <div className="pdf-nav-panel-head">
+              <span>{t(sidebarTab === "thumbnails" ? "页面缩略图" : "文档目录")}</span>
+              {numPages > 0 && <small>{t("共 {0} 页", numPages)}</small>}
+            </div>
             {sidebarTab === "thumbnails" ? (
               <div className="pdf-thumb-list">
                 {Array.from({ length: numPages }, (_, idx) => (
@@ -383,7 +504,11 @@ export function PdfReader({
             ) : (
               <div className="pdf-outline-pane">
                 {outline.length > 0 ? (
-                  <PdfOutlineBranch items={outline} onNavigate={navigateOutline} />
+                  <PdfOutlineBranch
+                    items={outline}
+                    activePage={activeOutlinePage}
+                    onNavigate={navigateOutline}
+                  />
                 ) : (
                   <p className="pdf-outline-empty">{t("此 PDF 未包含内置书签目录")}</p>
                 )}
@@ -395,12 +520,16 @@ export function PdfReader({
 
       <div className="pdf-reader">
         {status === "loading" && (
-          <p className="reader-status pdf-reader-status" role="status">{t("正在加载文档…")}</p>
+          <p className="reader-status pdf-reader-status" role="status">
+            {t("正在加载文档…")}
+          </p>
         )}
         {status === "error" && (
           <div className="reader-status pdf-reader-status" role="alert">
             <p>{t("无法显示 PDF 预览。")}</p>
-            <a className="text-button" href={url} target="_blank" rel="noreferrer">{t("在新标签页打开 PDF")}</a>
+            <a className="text-button" href={url} target="_blank" rel="noreferrer">
+              {t("在新标签页打开 PDF")}
+            </a>
           </div>
         )}
         <div
@@ -409,23 +538,28 @@ export function PdfReader({
           tabIndex={0}
           aria-label={t("PDF 页面")}
         >
-          <div className="pdfViewer" />
+          <div className="pdfViewer" ref={viewerHostRef} />
+          {/* React-owned overlay stage (sibling of .pdfViewer) — never portals into PDF.js DOM */}
+          <div className="pdf-drawing-stage" aria-hidden={!isDrawingActive}>
+            {pageBoxes.map(({ pageNumber, top, left, width, height }) => (
+              <div
+                key={`draw-box-${pageNumber}`}
+                className="pdf-drawing-page-box"
+                style={{ top, left, width, height }}
+              >
+                <PageDrawingLayer
+                  width={width}
+                  height={height}
+                  strokes={annotationsByPage[String(pageNumber)] || []}
+                  isDrawingActive={isDrawingActive}
+                  brush={brush}
+                  onAddStroke={(stroke) => onAddStroke(String(pageNumber), stroke)}
+                  onEraseStroke={(strokeId) => onEraseStroke(String(pageNumber), strokeId)}
+                />
+              </div>
+            ))}
+          </div>
         </div>
-        {mountedPages.map(({ pageNumber, element, width, height }) =>
-          createPortal(
-            <PageDrawingLayer
-              key={`draw-${pageNumber}`}
-              width={width}
-              height={height}
-              strokes={annotationsByPage[String(pageNumber)] || []}
-              isDrawingActive={isDrawingActive}
-              brush={brush}
-              onAddStroke={(stroke) => onAddStroke(String(pageNumber), stroke)}
-              onEraseStroke={(strokeId) => onEraseStroke(String(pageNumber), strokeId)}
-            />,
-            element,
-          ),
-        )}
       </div>
     </div>
   );

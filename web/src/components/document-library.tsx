@@ -6,7 +6,6 @@ import Link from "next/link";
 import {
   BookOpen,
   Clock,
-  FileText,
   FolderKanban,
   FolderOpen,
   LayoutGrid,
@@ -31,6 +30,7 @@ import {
 } from "@/lib/documents";
 import { useLanguage } from "@/lib/i18n";
 import { useLibrary } from "./library-provider";
+import { DocumentBookCover } from "./document-cover";
 import { DocumentReader } from "./document-reader";
 import type { ProblemImportReport } from "./problem-import";
 import type { SavedProject } from "./projects-library";
@@ -86,11 +86,13 @@ export function DocumentLibrary({ initialLibrary = null }: { initialLibrary?: Li
   const fileInput = useRef<HTMLInputElement>(null);
   const previewCache = useRef(new Map<string, DocumentPreview>());
 
-  const documents = library?.documents ?? [];
-  const categories = library?.categories ?? [];
+  const documents = useMemo(() => library?.documents ?? [], [library]);
+  const categories = useMemo(() => library?.categories ?? [], [library]);
   const categoriesById = useMemo(() => new Map(categories.map((category) => [category.id, category])), [categories]);
   const selected = documents.find((item) => item.id === selectedId);
   const usedBytes = library?.used_bytes ?? 0;
+  const quotaBytes = library?.quota_bytes ?? 500 * 1024 * 1024;
+  const quotaPct = Math.min(100, Math.max(usedBytes > 0 ? 2 : 0, Math.round((usedBytes / Math.max(1, quotaBytes)) * 100)));
 
   const recentDocs = useMemo(
     () =>
@@ -327,12 +329,9 @@ export function DocumentLibrary({ initialLibrary = null }: { initialLibrary?: Li
               <div className="bookshelf-header-actions">
                 <div className="bookshelf-quota-pill" title={t("文档存储用量")}>
                   <span>{fileSize(usedBytes)} / 500 MB</span>
-                  <meter
-                    min={0}
-                    max={library?.quota_bytes ?? 500 * 1024 * 1024}
-                    value={usedBytes}
-                    aria-label={t("文档存储用量")}
-                  />
+                  <span className="bookshelf-quota-track" aria-hidden="true">
+                    <span className="bookshelf-quota-fill" style={{ width: `${quotaPct}%` }} />
+                  </span>
                 </div>
                 <button
                   type="button"
@@ -547,27 +546,19 @@ export function DocumentLibrary({ initialLibrary = null }: { initialLibrary?: Li
                     return (
                       <article key={item.id} className={`book-card format-accent-${item.format}`}>
                         <button type="button" className="book-cover-hit document-open" onClick={() => openDocument(item)}>
-                          <div className="book-cover-top">
-                            <span className={`book-format-badge format-${item.format}`}>
-                              <FileText size={13} />
-                              {item.format.toUpperCase()}
-                            </span>
-                            {item.last_opened_at && (
-                              <span className="book-progress-pill">
-                                {item.format === "pdf" || item.format === "doc" ? t("第 {0} 页", item.page) : t("已读")}
+                          <DocumentBookCover document={item} />
+                          <div className="book-card-info">
+                            <h3 className="book-title" title={item.name}>
+                              {documentTitle(item, locale)}
+                            </h3>
+                            <div className="book-meta-row">
+                              <span className="book-category-chip">
+                                {category ? documentCategoryName(category, locale) : t("未分类")}
                               </span>
-                            )}
-                          </div>
-                          <h3 className="book-title" title={item.name}>
-                            {documentTitle(item, locale)}
-                          </h3>
-                          <div className="book-meta-row">
-                            <span className="book-category-chip">
-                              {category ? documentCategoryName(category, locale) : t("未分类")}
-                            </span>
-                            <span className="book-size-date">
-                              {fileSize(item.size)} · {new Date(item.created_at).toLocaleDateString(locale)}
-                            </span>
+                              <span className="book-size-date">
+                                {fileSize(item.size)} · {new Date(item.created_at).toLocaleDateString(locale)}
+                              </span>
+                            </div>
                           </div>
                         </button>
                         <div className="book-card-footer">

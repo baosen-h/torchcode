@@ -7,8 +7,8 @@
       "en": "Document Bookshelf & Crisp PDF Painting, SFX/BGM Volume Controls, and One-Shot Content-to-Project+Problems Creation"
     },
     "summary": {
-      "zh-CN": "围绕文档阅读、听觉交互与项目创建落地 4 项体验升级：1) `/documents` 重构为「文档书架 + 专注阅读器」双态体验，书架支持分类标签、继续阅读条、拖拽上传与列表/书架双视图，点开即进入全宽 Chrome 风格单栏高清阅读器（支持高 DPI 渲染、页宽适配、旋转、左侧可折叠缩略图与 PDF 目录大纲）；2) 新增缩放无关的归一化 SVG 矢量涂鸦批注层与右侧 Chrome 风格画板（画笔 / 荧光笔 / 橡皮擦、5 档粗细、20 色板、Ctrl+Z/Y 撤销重做），经 `GET/PUT /api/documents/{id}/annotations` 自动持久化到 SQLite；3) `sound-engine.ts` 拆分独立 `sfxMaster`/`bgmMaster` 增益与混响总线，顶栏新增实时音量滑块（0–100%）与静音开关，支持持久化和即时试听；4) 后端 `/api/projects/prompt-bundle` 与 `/api/projects/plan` 支持 `mode=\"from_content\"` 和含 `problems` 的联合 JSON，阅读文档或打开 `/projects` 可一键复制提示词并在单次回贴中同时导入新题并创建可运行项目，同时重构项目库卡片为「练习模块 / 运行与脚本 / 迭代与环境」三标签清爽布局并新增 3 步新手引导条。",
-      "en": "Deliver four major usability upgrades across documents, audio, and projects: 1) redesign `/documents` into a Bookshelf + Distraction-Free Chrome-style Reader (category shelf tabs, continue-reading strip, grid/list toggle, high-DPI PDF rendering, fit-width/rotate, collapsible thumbnails & PDF outline tree); 2) add zoom-safe normalized SVG freehand painting with a Chrome-style right panel (pen, multiply highlighter, eraser, 5 stroke widths, 20 colors, Ctrl+Z/Y undo/redo) persisted via `GET/PUT /api/documents/{id}/annotations`; 3) upgrade `sound-engine.ts` with separate perceptual `sfxMaster`/`bgmMaster` gain and reverb buses plus a header volume mixer popover (0–100% sliders); 4) extend `/api/projects/prompt-bundle` and `/api/projects/plan` to support creating companion practice problems and a runnable project simultaneously from any document or pasted content, paired with a cleaner 3-tab Projects card UI and beginner 3-step guide."
+      "zh-CN": "围绕文档阅读、听觉交互、题解质量与项目创建落地 5 项体验升级：1) `/documents` 重构为「文档书架 + 专注阅读器」双态体验，书架支持 PDF 首页真实封面渲染（IndexedDB 缓存 + 懒加载）、分类标签、继续阅读条、拖拽上传与列表/书架双视图，点开即进入全宽 Chrome 风格单栏高清阅读器（支持高 DPI 渲染、页宽适配、旋转、左侧高对比缩略图与带页码高亮的 PDF 目录大纲）；2) 新增零 Portal 冲突的归一化 SVG 矢量涂鸦批注层与右侧 Chrome 风格画板（画笔 / 荧光笔 / 橡皮擦、5 档粗细、20 色板、Ctrl+Z/Y 撤销重做），经 `GET/PUT /api/documents/{id}/annotations` 自动持久化到 SQLite；3) `sound-engine.ts` 拆分独立 `sfxMaster`/`bgmMaster` 增益与混响总线，顶栏新增实时音量滑块（0–100%）与静音开关；4) 后端 `/api/projects/prompt-bundle` 与 `/api/projects/plan` 支持 `mode=\"from_content\"` 和含 `problems` 的联合 JSON，阅读文档或打开 `/projects` 可一键复制提示词并在单次回贴中同时导入新题并创建可运行项目，同时重构项目库卡片为三标签清爽布局并新增 3 步新手引导条；5) 升级 Web AI 出题提示词（`format.md`、`example.json` 与项目提示词），要求 `solution`/`solution_en` 必须包含「核心思路 + 复杂度分析 + 参考实现」而非裸代码。",
+      "en": "Deliver five major usability upgrades across documents, audio, solutions, and projects: 1) redesign `/documents` into a Bookshelf with real cached PDF first-page book covers (IndexedDB + IntersectionObserver) and a distraction-free Chrome-style reader (high-DPI PDF rendering, fit-width/rotate, crisp high-contrast thumbnails & outline with page numbers and active highlight); 2) add a portal-free normalized SVG freehand painting layer + Chrome-style right panel (pen, multiply highlighter, eraser, 5 stroke widths, 20 colors, Ctrl+Z/Y undo/redo) persisted via `GET/PUT /api/documents/{id}/annotations`; 3) upgrade `sound-engine.ts` with separate perceptual `sfxMaster`/`bgmMaster` gain and reverb buses plus a header volume mixer popover (0–100% sliders); 4) extend `/api/projects/prompt-bundle` and `/api/projects/plan` to create companion problems and a runnable project simultaneously from any document or pasted content, paired with a cleaner 3-tab Projects card UI; 5) require structured Approach + Complexity + Reference Implementation explanations in Web AI solution prompts (`format.md`, `example.json`, and project prompt bundles)."
     }
   },
   "section": "六、实现练习",
@@ -23,6 +23,7 @@
       "web/src/lib/sound-engine.ts",
       "web/src/lib/documents.ts",
       "web/src/components/ui.tsx",
+      "web/src/components/document-cover.tsx",
       "web/src/components/document-drawing-panel.tsx",
       "web/src/components/pdf-reader.tsx",
       "web/src/components/document-reader.tsx",
@@ -31,7 +32,9 @@
       "web/src/app/documents.css",
       "web/src/app/projects.css",
       "web/src/app/globals.css",
-      "web/src/lib/translations.ts"
+      "web/src/lib/translations.ts",
+      "web/public/problem-import/format.md",
+      "web/public/problem-import/example.json"
     ]
   },
   "problem": {

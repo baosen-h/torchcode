@@ -1079,4 +1079,6 @@ export const ENGLISH: Record<string, string> = {
   "用 Web AI 迭代代码": "Iterate with Web AI",
   "项目「{0}」已保存，并同时导入 {1} 道配套练习题。": "Project \"{0}\" saved with {1} new companion practice problems.",
   "项目「{0}」已保存到项目库。": "Project \"{0}\" saved to your library.",
+  "加载封面…": "Loading cover…",
+  "共 {0} 页": "{0} pages",
 };

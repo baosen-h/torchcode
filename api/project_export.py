@@ -901,8 +901,8 @@ def build_content_project_prompt_bundle(
                     ],
                     "images": [],
                     "initial_code": "import torch\n\n# ✏️ YOUR IMPLEMENTATION HERE\n\ndef core_fn(x):\n    pass  # Implement core logic",
-                    "solution": "```python\nimport torch\n\ndef core_fn(x):\n    return x\n```",
-                    "solution_en": "```python\nimport torch\n\ndef core_fn(x):\n    return x\n```",
+                    "solution": "### 核心思路\n- 说明核心算法直觉、公式推导与关键边界条件处理。\n\n### 复杂度分析\n- **时间复杂度**：$O(B \\cdot D)$；**空间复杂度**：$O(B \\cdot D)$。\n\n### 参考实现\n```python\nimport torch\n\ndef core_fn(x):\n    return x\n```",
+                    "solution_en": "### Approach\n- Explain the algorithm intuition, key formula, and edge-case handling.\n\n### Complexity\n- **Time**: $O(B \\cdot D)$; **Space**: $O(B \\cdot D)$.\n\n### Reference Implementation\n```python\nimport torch\n\ndef core_fn(x):\n    return x\n```",
                     "test_cases": [
                         {"id": "basic", "name": "基础形状与数值", "code": "import torch\nout = core_fn(torch.ones(2, 4))\nassert out.shape == (2, 4)", "enabled": True},
                         {"id": "grad", "name": "梯度可反传", "code": "import torch\nx = torch.randn(2, 4, requires_grad=True)\ncore_fn(x).sum().backward()\nassert x.grad is not None", "enabled": True},
@@ -948,6 +948,7 @@ def build_content_project_prompt_bundle(
             f"1. **`problems` 数组（共 {problem_count} 题，严格遵循 TorchCode 原生风格）**：",
             "   - 每题必须包含唯一稳定 `key`、`title`（简体中文）、`title_en`（英文）、`difficulty`（`Easy`/`Medium`/`Hard`）、`categories`、`description`、`description_en`、`examples`（>=2 组）、`images: []`、`initial_code`、`solution`、`solution_en`、`test_cases`（>=3 条确定性 `assert`）。",
             "   - `description` / `description_en` 简洁精准，统一小节名 `### Signature`、`### Requirements`（必要时加 `### Steps` / `### Key Idea`）及可选 `> **提示**` / `> **Hint**`；`initial_code` 仅含必要 `import` + `# ✏️ YOUR IMPLEMENTATION HERE` + 紧凑骨架与 `pass`。",
+            "   - `solution` / `solution_en` **禁止只贴裸代码**，必须包含 `### 核心思路` / `### Approach`（讲清原理与边界）+ `### 复杂度分析` / `### Complexity` + `### 参考实现` / `### Reference Implementation`（含完整 ` ```python ... ``` ` 代码块）。",
             category_line,
             "2. **`modules` 数组与 `problems` 一一对应**：",
             "   - 每条模块用 `problem_key` 精确引用上方 `problems` 中的 `key`，并指定清晰的 Python 模块名 `module`（如 `m01_...`）与 `role`。",
