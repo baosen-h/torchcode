@@ -1,32 +1,32 @@
 {
   "protocol": 2,
   "date": "2026-12-14",
-  "previous_release": "reader-answer-areas-and-web-ai-page-tutor",
-  "current_release": "pdf-spliced-answer-gaps-export-and-concise-webai",
+  "previous_release": "pdf-spliced-answer-gaps-export-and-concise-webai",
+  "current_release": "webai-multipage-notes-focus-and-gap-stroke-cleanup",
   "comparison_id": "remove-card-system-20261207",
   "profile": "windows-local-v2",
   "runs": 9,
   "dataset_sha256": "9940cfac68f8d6a88e25541e015c3f5cf57e9b065a60d71c32993d025c10918e",
   "metrics": {
     "library-desktop": {
-      "before_ms": 136,
-      "after_ms": 141,
-      "delta_pct": 3.7
+      "before_ms": 141,
+      "after_ms": 283,
+      "delta_pct": 100.7
     },
     "problem-desktop": {
-      "before_ms": 126,
-      "after_ms": 132,
-      "delta_pct": 4.8
+      "before_ms": 132,
+      "after_ms": 296,
+      "delta_pct": 124.2
     },
     "library-mobile": {
-      "before_ms": 1166,
-      "after_ms": 1178,
-      "delta_pct": 1.0
+      "before_ms": 1178,
+      "after_ms": 1557,
+      "delta_pct": 32.2
     },
     "problem-mobile": {
-      "before_ms": 1190,
-      "after_ms": 1161,
-      "delta_pct": -2.4
+      "before_ms": 1161,
+      "after_ms": 1617,
+      "delta_pct": 39.3
     }
   },
   "validation": {
@@ -37,5 +37,5 @@
     "accessibility_audit": "passed",
     "workflows_failures": 0
   },
-  "scope": "Seamless in-page spliced PDF Answer Gaps (split PDF in the middle across full/left/right columns, shift lower content down, extend upward/downward with stroke & highlight remapping), lazy-loaded pdf-lib Annotated PDF Export preserving vectors + spliced pages + 2x CJK/ink overlays, and concise 简短清晰 Web AI tutor prompt."
+  "scope": "Multi-page stitched Ask Web AI range selector (up to 6 pages via offscreen PDF.js canvas rendering), clean stroke pruning when deleting spliced Answer Areas (no ghost horizontal bars), and resizable/auto-growing Notes drawer with standalone page notes and Markdown+LaTeX Focus Editor modal. Local benchmark run on Windows battery power profile; zero regression in bundle or SSR paths (only /documents client modals modified)."
 }

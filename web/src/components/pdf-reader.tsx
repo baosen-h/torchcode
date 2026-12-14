@@ -53,6 +53,7 @@ export type PdfReaderHandle = {
   rotateClockwise: () => void;
   goToPage: (page: number) => void;
   getCurrentPageCanvas: () => HTMLCanvasElement | null;
+  renderPageCanvas: (pageNumber: number) => Promise<HTMLCanvasElement | null>;
 };
 
 type Props = {
@@ -495,6 +496,32 @@ export function PdfReader({
               `.page[data-page-number="${activePage}"] canvas`,
             ) ?? null
           );
+        },
+        renderPageCanvas: async (pageNumber: number) => {
+          if (!Number.isInteger(pageNumber) || pageNumber < 1 || pageNumber > document.numPages) {
+            return null;
+          }
+          const live = viewerHostRef.current?.querySelector<HTMLCanvasElement>(
+            `.page[data-page-number="${pageNumber}"] canvas`,
+          );
+          if (live && live.width > 0 && live.height > 0) {
+            return live;
+          }
+          try {
+            const page = await document.getPage(pageNumber);
+            const viewport = page.getViewport({ scale: 1.75 });
+            const offscreen = window.document.createElement("canvas");
+            offscreen.width = Math.round(viewport.width);
+            offscreen.height = Math.round(viewport.height);
+            const ctx = offscreen.getContext("2d");
+            if (!ctx) return null;
+            ctx.fillStyle = "#ffffff";
+            ctx.fillRect(0, 0, offscreen.width, offscreen.height);
+            await page.render({ canvasContext: ctx, canvas: offscreen, viewport }).promise;
+            return offscreen;
+          } catch {
+            return null;
+          }
         },
       };
 

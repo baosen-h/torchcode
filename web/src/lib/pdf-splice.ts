@@ -212,6 +212,8 @@ export function mapExpandedYToOriginal(expY: number, expX: number, layout: Splic
 /**
  * Keep every handwritten stroke visually glued to its exact PDF content or answer gap
  * when gaps are inserted, extended upward/downward, moved, or deleted.
+ * Strokes drawn inside a deleted answer area are cleanly removed along with that area
+ * instead of collapsing into a flat horizontal line on the PDF.
  */
 export function remapPageStrokesBetweenLayouts(
   strokes: DrawingStroke[],
@@ -221,14 +223,34 @@ export function remapPageStrokesBetweenLayouts(
 ): DrawingStroke[] {
   if (!strokes.length) return strokes;
   const newGapById = new Map(newLayout.gaps.map((g) => [g.area.id, g]));
+  const deletedGaps = oldLayout.gaps.filter((g) => !newGapById.has(g.area.id));
 
-  return strokes.map((stroke) => ({
-    ...stroke,
-    points: stroke.points.map(([nx, ny]) => {
+  const kept: DrawingStroke[] = [];
+  for (const stroke of strokes) {
+    // If a gap was deleted, drop strokes whose points lived inside that deleted blank area
+    if (deletedGaps.length > 0 && stroke.points.length > 0) {
+      let pointsInDeletedGap = 0;
+      for (const [nx, ny] of stroke.points) {
+        const oldOutY = ny * oldLayout.totalScale;
+        const inDeleted = deletedGaps.some(
+          (g) =>
+            nx >= g.colX0 - 0.01 &&
+            nx <= g.colX1 + 0.01 &&
+            oldOutY >= g.outY0 - 0.01 &&
+            oldOutY <= g.outY1 + 0.01,
+        );
+        if (inDeleted) pointsInDeletedGap++;
+      }
+      if (pointsInDeletedGap / stroke.points.length >= 0.5) {
+        continue;
+      }
+    }
+
+    const mappedPoints = stroke.points.map(([nx, ny]) => {
       const oldOutY = ny * oldLayout.totalScale;
       const col: "left" | "right" = nx < 0.5 ? "left" : "right";
 
-      // 1. Check if point lived inside an old gap
+      // 1. Check if point lived inside an existing (non-deleted) gap
       const oldGap = oldLayout.gaps.find(
         (g) => nx >= g.colX0 - 1e-4 && nx <= g.colX1 + 1e-4 && oldOutY >= g.outY0 - 1e-4 && oldOutY <= g.outY1 + 1e-4,
       );
@@ -241,7 +263,7 @@ export function remapPageStrokesBetweenLayouts(
           const nextNy = Math.max(0, Math.min(1, (nextGap.outY0 + clampedLocal) / newLayout.totalScale));
           return [nx, nextNy] as [number, number];
         }
-        // Gap was deleted: anchor stroke to the cut line where the gap used to sit
+        // Fallback for a stroke that only grazed a deleted gap edge
         const nextNy = mapOriginalYToExpanded(oldGap.area.y, nx, newLayout);
         return [nx, nextNy] as [number, number];
       }
@@ -259,8 +281,11 @@ export function remapPageStrokesBetweenLayouts(
       // Fallback ratio preservation
       const nextNy = Math.max(0, Math.min(1, oldOutY / newLayout.totalScale));
       return [nx, nextNy] as [number, number];
-    }),
-  }));
+    });
+
+    kept.push({ ...stroke, points: mappedPoints });
+  }
+  return kept;
 }
 
 export function drawGapPaperPattern(

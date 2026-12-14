@@ -12,6 +12,8 @@ import {
 } from "@/lib/pdf-splice";
 import { Modal } from "./ui";
 
+const MAX_MULTI_PAGES = 6;
+
 const HIGHLIGHT_FILL: Record<string, string> = {
   yellow: "rgba(250, 204, 21, 0.38)",
   green: "rgba(74, 222, 128, 0.34)",
@@ -89,13 +91,14 @@ function drawWrappedText(
   }
 }
 
-export async function compositePageSnapshot({
+function renderSingleAnnotatedPageCanvas({
   baseCanvas,
   fallbackText,
   documentTitle,
   strokes,
   highlights,
   answerAreas,
+  targetWidth = 1280,
 }: {
   baseCanvas: HTMLCanvasElement | null;
   fallbackText?: string;
@@ -103,7 +106,8 @@ export async function compositePageSnapshot({
   strokes: DrawingStroke[];
   highlights: TextHighlight[];
   answerAreas: AnswerArea[];
-}): Promise<{ blob: Blob; dataUrl: string }> {
+  targetWidth?: number;
+}): HTMLCanvasElement {
   const out = document.createElement("canvas");
   const ctx = out.getContext("2d");
   if (!ctx) throw new Error("Canvas 2D unavailable");
@@ -111,33 +115,24 @@ export async function compositePageSnapshot({
   const layout = computeSplicedLayout(answerAreas);
   const hasSplice = layout.gaps.length > 0;
 
-  let width = 1240;
-  let height = 1600;
-  let baseHeight = 1600;
+  let width = targetWidth;
+  let height = Math.round(targetWidth * 1.28);
+  let baseHeight = height;
+
   if (baseCanvas && baseCanvas.width > 0 && baseCanvas.height > 0) {
+    const source = hasSplice ? document.createElement("canvas") : baseCanvas;
     if (hasSplice) {
-      const spliced = document.createElement("canvas");
-      renderSplicedPdfToCanvas(baseCanvas, spliced, layout);
-      const scale = Math.min(2.0, Math.max(1.0, 1400 / spliced.width));
-      width = Math.round(spliced.width * scale);
-      height = Math.round(spliced.height * scale);
-      baseHeight = Math.round(baseCanvas.height * scale);
-      out.width = width;
-      out.height = height;
-      ctx.fillStyle = "#ffffff";
-      ctx.fillRect(0, 0, width, height);
-      ctx.drawImage(spliced, 0, 0, width, height);
-    } else {
-      const scale = Math.min(2.0, Math.max(1.0, 1400 / baseCanvas.width));
-      width = Math.round(baseCanvas.width * scale);
-      height = Math.round(baseCanvas.height * scale);
-      baseHeight = height;
-      out.width = width;
-      out.height = height;
-      ctx.fillStyle = "#ffffff";
-      ctx.fillRect(0, 0, width, height);
-      ctx.drawImage(baseCanvas, 0, 0, width, height);
+      renderSplicedPdfToCanvas(baseCanvas, source, layout);
     }
+    const scale = Math.min(2.0, Math.max(0.85, targetWidth / source.width));
+    width = Math.round(source.width * scale);
+    height = Math.round(source.height * scale);
+    baseHeight = Math.round(baseCanvas.height * scale);
+    out.width = width;
+    out.height = height;
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, 0, width, height);
+    ctx.drawImage(source, 0, 0, width, height);
   } else {
     out.width = width;
     out.height = height;
@@ -193,21 +188,99 @@ export async function compositePageSnapshot({
 
   // 3. Page-level freehand drawing strokes (continuous across PDF + middle gaps)
   drawStrokesOnCanvas(ctx, strokes, 0, 0, width, height, scaleFactor);
+  return out;
+}
+
+export async function compositeMultiPageSnapshot({
+  pages,
+  isPdf,
+  documentTitle,
+  fallbackText,
+  annotationsByPage,
+  allHighlights,
+  allAnswerAreas,
+  renderPageCanvas,
+}: {
+  pages: number[];
+  isPdf: boolean;
+  documentTitle: string;
+  fallbackText?: string;
+  annotationsByPage: Record<string, DrawingStroke[]>;
+  allHighlights: TextHighlight[];
+  allAnswerAreas: AnswerArea[];
+  renderPageCanvas: (page: number) => Promise<HTMLCanvasElement | null>;
+}): Promise<{ blob: Blob; dataUrl: string }> {
+  const targetWidth = pages.length > 2 ? 1120 : 1280;
+  const pageCanvases: { pageNum: number; canvas: HTMLCanvasElement }[] = [];
+
+  for (const p of pages) {
+    const baseCanvas = isPdf ? await renderPageCanvas(p) : null;
+    const pageKey = isPdf ? String(p) : "text";
+    const strokes = annotationsByPage[pageKey] || [];
+    const highlights = isPdf ? allHighlights.filter((hl) => hl.page === p) : allHighlights;
+    const answerAreas = isPdf ? allAnswerAreas.filter((a) => a.page === p) : allAnswerAreas;
+    const rendered = renderSingleAnnotatedPageCanvas({
+      baseCanvas,
+      fallbackText,
+      documentTitle,
+      strokes,
+      highlights,
+      answerAreas,
+      targetWidth,
+    });
+    pageCanvases.push({ pageNum: p, canvas: rendered });
+  }
+
+  let finalCanvas: HTMLCanvasElement;
+  if (pageCanvases.length === 1) {
+    finalCanvas = pageCanvases[0].canvas;
+  } else {
+    const dividerH = 38;
+    const maxW = Math.max(...pageCanvases.map((item) => item.canvas.width));
+    const totalH =
+      pageCanvases.reduce((sum, item) => sum + item.canvas.height, 0) +
+      dividerH * pageCanvases.length;
+
+    finalCanvas = document.createElement("canvas");
+    finalCanvas.width = maxW;
+    finalCanvas.height = totalH;
+    const ctx = finalCanvas.getContext("2d");
+    if (!ctx) throw new Error("Canvas 2D unavailable");
+
+    ctx.fillStyle = "#e4e4e7";
+    ctx.fillRect(0, 0, maxW, totalH);
+
+    let cursorY = 0;
+    for (const { pageNum, canvas } of pageCanvases) {
+      // Crisp page marker strip so Vision AI knows exact page boundaries
+      ctx.fillStyle = "#27272a";
+      ctx.fillRect(0, cursorY, maxW, dividerH);
+      ctx.fillStyle = "#f4f4f5";
+      ctx.font = "600 18px Inter, 'Microsoft YaHei', sans-serif";
+      ctx.fillText(`— 第 ${pageNum} 页 (P.${pageNum}) —`, 20, cursorY + 25);
+      cursorY += dividerH;
+
+      const offsetX = Math.round((maxW - canvas.width) / 2);
+      ctx.drawImage(canvas, offsetX, cursorY);
+      cursorY += canvas.height;
+    }
+  }
 
   const blob = await new Promise<Blob>((resolve, reject) => {
-    out.toBlob((result) => {
+    finalCanvas.toBlob((result) => {
       if (result) resolve(result);
       else reject(new Error("PNG export failed"));
     }, "image/png");
   });
-  return { blob, dataUrl: out.toDataURL("image/png") };
+  return { blob, dataUrl: finalCanvas.toDataURL("image/png") };
 }
 
-export function buildCurrentPageWebAiPrompt({
+export function buildMultiPageWebAiPrompt({
   documentTitle,
   isPdf,
-  pageNumber,
-  pageText,
+  pages,
+  textByPage,
+  fallbackText,
   highlights,
   answerAreas,
   strokeCount,
@@ -216,55 +289,80 @@ export function buildCurrentPageWebAiPrompt({
 }: {
   documentTitle: string;
   isPdf: boolean;
-  pageNumber: number;
-  pageText: string;
+  pages: number[];
+  textByPage: Record<number, string>;
+  fallbackText?: string;
   highlights: TextHighlight[];
   answerAreas: AnswerArea[];
   strokeCount: number;
   hasCompositeImage: boolean;
   userQuestion: string;
 }): string {
+  const pageLabel = !isPdf
+    ? ""
+    : pages.length === 1
+      ? ` · P.${pages[0]}`
+      : ` · P.${pages[0]}–P.${pages[pages.length - 1]}`;
+
   const lines: string[] = [
-    `# 当前页讲解与批改（${documentTitle}${isPdf ? ` · P.${pageNumber}` : ""}）`,
+    `# 当前页讲解与批改（${documentTitle}${pageLabel}）`,
     "",
     "**回答原则：简短清晰、分点直击本质，禁止客套与长篇铺垫；每条 ≤ 2–3 句，关键结论/公式加粗。**",
     ...(hasCompositeImage
-      ? [`- 已附当前页合成图（含原文、高亮、${strokeCount} 笔涂鸦与 ${answerAreas.length} 处答题区），请结合图中手写一起批改。`]
+      ? [
+          `- 已附${pages.length > 1 ? `跨页（P.${pages[0]}–P.${pages[pages.length - 1]}）` : "当前页"}合成图（含原文、高亮、${strokeCount} 笔涂鸦与 ${answerAreas.length} 处答题区），请结合图中手写一起批改。`,
+        ]
       : []),
     ...(userQuestion.trim() ? ["", `**我的问题**：${userQuestion.trim()}`] : []),
     "",
     "请按 3 点简洁回复：",
-    "1. **核心讲解**：2–4 条点出本页关键概念、题意或公式直觉。",
+    "1. **核心讲解**：2–4 条点出本段关键概念、题意或公式直觉。",
     "2. **笔记与手写批改**：逐条标出我的理解/推导哪里对、哪里有错或漏边界，直接给修正。",
     "3. **下一步引导**：给 2 个由浅入深的追问或提示，带我继续往下推。",
   ];
 
   if (highlights.length) {
-    lines.push("", "## 本页高亮与笔记");
-    highlights.forEach((hl, idx) => {
+    lines.push("", "## 高亮与笔记");
+    const sortedHl = [...highlights].sort((a, b) => a.page - b.page || a.created_at.localeCompare(b.created_at));
+    sortedHl.forEach((hl, idx) => {
       const q = hl.quote.replace(/\n+/g, " ").trim();
-      lines.push(`${idx + 1}. 摘录：「${q}」${hl.note.trim() ? ` ｜ 笔记：${hl.note.trim()}` : ""}`);
+      const prefix = isPdf && pages.length > 1 ? `[P.${hl.page}] ` : "";
+      const quotePart = q ? `摘录：「${q}」` : "页笔记";
+      lines.push(`${idx + 1}. ${prefix}${quotePart}${hl.note.trim() ? ` ｜ 笔记：${hl.note.trim()}` : ""}`);
     });
   }
 
   const typedAreas = answerAreas.filter((a) => a.text.trim() || a.strokes.length > 0);
   if (typedAreas.length) {
-    lines.push("", "## 本页答题区作答");
+    lines.push("", "## 答题区作答");
     typedAreas.forEach((area, idx) => {
+      const prefix = isPdf && pages.length > 1 ? `[P.${area.page}] ` : "";
       const note = area.text.trim();
       const strokeHint = area.strokes.length ? `（含 ${area.strokes.length} 笔手写见附图）` : "";
-      lines.push(`${idx + 1}. ${note || "手写推导"}${strokeHint}`);
+      lines.push(`${idx + 1}. ${prefix}${note || "手写推导"}${strokeHint}`);
     });
   }
 
-  if (pageText.trim()) {
-    lines.push(
-      "",
-      isPdf ? `## 本页原文（P.${pageNumber}）` : "## 文档原文",
-      "```text",
-      pageText.trim().slice(0, 10000),
-      "```",
-    );
+  if (isPdf) {
+    const perPageBudget = Math.max(2500, Math.floor(12000 / Math.max(1, pages.length)));
+    const combinedBlocks: string[] = [];
+    for (const p of pages) {
+      const txt = (textByPage[p] || "").trim();
+      if (txt) {
+        combinedBlocks.push(pages.length > 1 ? `--- P.${p} ---\n${txt.slice(0, perPageBudget)}` : txt.slice(0, perPageBudget));
+      }
+    }
+    if (combinedBlocks.length) {
+      lines.push(
+        "",
+        pages.length > 1 ? `## 原文参考（P.${pages[0]}–P.${pages[pages.length - 1]}）` : `## 本页原文（P.${pages[0]}）`,
+        "```text",
+        combinedBlocks.join("\n\n"),
+        "```",
+      );
+    }
+  } else if (fallbackText?.trim()) {
+    lines.push("", "## 文档原文", "```text", fallbackText.trim().slice(0, 10000), "```");
   }
 
   return lines.join("\n");
@@ -274,92 +372,170 @@ export function DocumentWebAiModal({
   documentId,
   documentTitle,
   isPdf,
-  pageNumber,
+  currentPage,
+  totalPages,
   fallbackText,
-  pageStrokes,
-  pageHighlights,
-  pageAnswerAreas,
-  getBaseCanvas,
+  annotationsByPage,
+  allHighlights,
+  allAnswerAreas,
+  renderPageCanvas,
   onClose,
 }: {
   documentId: string;
   documentTitle: string;
   isPdf: boolean;
-  pageNumber: number;
+  currentPage: number;
+  totalPages: number;
   fallbackText?: string;
-  pageStrokes: DrawingStroke[];
-  pageHighlights: TextHighlight[];
-  pageAnswerAreas: AnswerArea[];
-  getBaseCanvas: () => HTMLCanvasElement | null;
+  annotationsByPage: Record<string, DrawingStroke[]>;
+  allHighlights: TextHighlight[];
+  allAnswerAreas: AnswerArea[];
+  renderPageCanvas: (page: number) => Promise<HTMLCanvasElement | null>;
   onClose: () => void;
 }) {
   const { t } = useLanguage();
-  const [pageText, setPageText] = useState(fallbackText || "");
-  const [isLoadingText, setIsLoadingText] = useState(isPdf);
-  const [snapshot, setSnapshot] = useState<{ blob: Blob; dataUrl: string } | null>(null);
-  const [isCapturing, setIsCapturing] = useState(true);
+  const safeTotal = Math.max(1, totalPages || currentPage || 1);
+  const [startPage, setStartPage] = useState(currentPage);
+  const [endPage, setEndPage] = useState(currentPage);
+  const [textState, setTextState] = useState<{ key: string; byPage: Record<number, string> }>({
+    key: isPdf ? "" : "non-pdf",
+    byPage: {},
+  });
+  const [captureState, setCaptureState] = useState<{
+    key: string;
+    snapshot: { blob: Blob; dataUrl: string } | null;
+  }>({ key: "", snapshot: null });
   const [userQuestion, setUserQuestion] = useState("");
   const [copiedPrompt, setCopiedPrompt] = useState(false);
   const [copiedImage, setCopiedImage] = useState(false);
   const [statusMessage, setStatusMessage] = useState("");
 
-  const totalStrokes = pageStrokes.length + pageAnswerAreas.reduce((sum, a) => sum + a.strokes.length, 0);
+  const selectedPages = useMemo(() => {
+    if (!isPdf) return [1];
+    const lo = Math.max(1, Math.min(safeTotal, startPage));
+    const hi = Math.max(lo, Math.min(safeTotal, Math.min(lo + MAX_MULTI_PAGES - 1, endPage)));
+    const arr: number[] = [];
+    for (let p = lo; p <= hi; p++) arr.push(p);
+    return arr;
+  }, [isPdf, safeTotal, startPage, endPage]);
 
+  const rangeKey = selectedPages.join(",");
+  const isLoadingText = isPdf && textState.key !== rangeKey;
+  const isCapturing = captureState.key !== rangeKey;
+  const snapshot = captureState.key === rangeKey ? captureState.snapshot : null;
+
+  const selectedHighlights = useMemo(() => {
+    if (!isPdf) return allHighlights;
+    const set = new Set(selectedPages);
+    return allHighlights.filter((hl) => set.has(hl.page));
+  }, [allHighlights, isPdf, selectedPages]);
+
+  const selectedAnswerAreas = useMemo(() => {
+    if (!isPdf) return allAnswerAreas;
+    const set = new Set(selectedPages);
+    return allAnswerAreas.filter((a) => set.has(a.page));
+  }, [allAnswerAreas, isPdf, selectedPages]);
+
+  const totalStrokes = useMemo(() => {
+    let count = selectedAnswerAreas.reduce((sum, a) => sum + a.strokes.length, 0);
+    if (!isPdf) {
+      count += (annotationsByPage.text || []).length;
+    } else {
+      for (const p of selectedPages) {
+        count += (annotationsByPage[String(p)] || []).length;
+      }
+    }
+    return count;
+  }, [annotationsByPage, isPdf, selectedAnswerAreas, selectedPages]);
+
+  // Fetch per-page text in parallel for all pages in the selected range
   useEffect(() => {
     if (!isPdf) return;
     const controller = new AbortController();
-    void api<{ text: string }>(`/documents/${documentId}/text?page=${pageNumber}`, { signal: controller.signal })
-      .then((res) => {
-        if (!controller.signal.aborted) setPageText(res.text || "");
-      })
-      .catch(() => {
-        if (!controller.signal.aborted) setPageText("");
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) setIsLoadingText(false);
-      });
+    void Promise.all(
+      selectedPages.map((p) =>
+        api<{ text: string }>(`/documents/${documentId}/text?page=${p}`, { signal: controller.signal })
+          .then((res) => [p, res.text || ""] as const)
+          .catch(() => [p, ""] as const),
+      ),
+    ).then((entries) => {
+      if (controller.signal.aborted) return;
+      const byPage: Record<number, string> = {};
+      for (const [p, txt] of entries) byPage[p] = txt;
+      setTextState({ key: rangeKey, byPage });
+    });
     return () => controller.abort();
-  }, [documentId, isPdf, pageNumber]);
+  }, [documentId, isPdf, rangeKey, selectedPages]);
 
+  // Composite single or multi-page stitched PNG snapshot
   useEffect(() => {
     let cancelled = false;
-    void compositePageSnapshot({
-      baseCanvas: getBaseCanvas(),
-      fallbackText: pageText || fallbackText,
+    void compositeMultiPageSnapshot({
+      pages: selectedPages,
+      isPdf,
       documentTitle,
-      strokes: pageStrokes,
-      highlights: pageHighlights,
-      answerAreas: pageAnswerAreas,
+      fallbackText,
+      annotationsByPage,
+      allHighlights,
+      allAnswerAreas,
+      renderPageCanvas,
     })
       .then((res) => {
-        if (!cancelled) setSnapshot(res);
+        if (!cancelled) setCaptureState({ key: rangeKey, snapshot: res });
       })
       .catch(() => {
-        if (!cancelled) setSnapshot(null);
-      })
-      .finally(() => {
-        if (!cancelled) setIsCapturing(false);
+        if (!cancelled) setCaptureState({ key: rangeKey, snapshot: null });
       });
     return () => {
       cancelled = true;
     };
-  }, [documentTitle, fallbackText, getBaseCanvas, pageAnswerAreas, pageHighlights, pageNumber, pageStrokes, pageText]);
+  }, [
+    allAnswerAreas,
+    allHighlights,
+    annotationsByPage,
+    documentTitle,
+    fallbackText,
+    isPdf,
+    rangeKey,
+    renderPageCanvas,
+    selectedPages,
+  ]);
 
   const prompt = useMemo(
     () =>
-      buildCurrentPageWebAiPrompt({
+      buildMultiPageWebAiPrompt({
         documentTitle,
         isPdf,
-        pageNumber,
-        pageText,
-        highlights: pageHighlights,
-        answerAreas: pageAnswerAreas,
+        pages: selectedPages,
+        textByPage: textState.byPage,
+        fallbackText,
+        highlights: selectedHighlights,
+        answerAreas: selectedAnswerAreas,
         strokeCount: totalStrokes,
         hasCompositeImage: Boolean(snapshot),
         userQuestion,
       }),
-    [documentTitle, isPdf, pageNumber, pageText, pageHighlights, pageAnswerAreas, totalStrokes, snapshot, userQuestion],
+    [
+      documentTitle,
+      isPdf,
+      selectedPages,
+      textState.byPage,
+      fallbackText,
+      selectedHighlights,
+      selectedAnswerAreas,
+      totalStrokes,
+      snapshot,
+      userQuestion,
+    ],
   );
+
+  function applyRange(lo: number, hi: number) {
+    const clampedLo = Math.max(1, Math.min(safeTotal, lo));
+    const clampedHi = Math.max(clampedLo, Math.min(safeTotal, Math.min(clampedLo + MAX_MULTI_PAGES - 1, hi)));
+    setStartPage(clampedLo);
+    setEndPage(clampedHi);
+    setStatusMessage("");
+  }
 
   async function copyImage() {
     if (!snapshot) return;
@@ -370,7 +546,7 @@ export function DocumentWebAiModal({
       }
       await navigator.clipboard.write([new ClipboardItem({ "image/png": snapshot.blob })]);
       setCopiedImage(true);
-      setStatusMessage(t("已复制当前页合成图！去 Web AI 对话框按 Ctrl+V 粘贴图片，再贴入下方提示词即可。"));
+      setStatusMessage(t("已复制合成图！去 Web AI 对话框按 Ctrl+V 粘贴图片，再贴入下方提示词即可。"));
       window.setTimeout(() => setCopiedImage(false), 2500);
     } catch {
       setStatusMessage(t("当前浏览器限制直接复制图片，请点击右侧「下载 PNG」后拖入 Web AI。"));
@@ -381,8 +557,12 @@ export function DocumentWebAiModal({
     if (!snapshot) return;
     const url = URL.createObjectURL(snapshot.blob);
     const a = document.createElement("a");
+    const suffix =
+      selectedPages.length > 1
+        ? `p${selectedPages[0]}-p${selectedPages[selectedPages.length - 1]}`
+        : `p${selectedPages[0]}`;
     a.href = url;
-    a.download = `${documentTitle.replace(/[^\w\u4e00-\u9fa5-]+/g, "_")}_p${pageNumber}.png`;
+    a.download = `${documentTitle.replace(/[^\w\u4e00-\u9fa5-]+/g, "_")}_${suffix}.png`;
     document.body.appendChild(a);
     a.click();
     a.remove();
@@ -404,12 +584,80 @@ export function DocumentWebAiModal({
   return (
     <Modal title={t("问 Web AI · 当前页讲解与批改")} onClose={onClose} wide>
       <div className="doc-webai-modal">
+        {isPdf && safeTotal > 1 && (
+          <div className="doc-webai-range-bar" role="group" aria-label={t("选择跨页范围")}>
+            <div className="doc-webai-range-presets">
+              <button
+                type="button"
+                className={`button button-small ${startPage === currentPage && endPage === currentPage ? "is-active" : ""}`}
+                onClick={() => applyRange(currentPage, currentPage)}
+              >
+                {t("仅第 {0} 页", currentPage)}
+              </button>
+              <button
+                type="button"
+                className={`button button-small ${startPage === currentPage && endPage === currentPage + 1 ? "is-active" : ""}`}
+                disabled={currentPage >= safeTotal}
+                onClick={() => applyRange(currentPage, currentPage + 1)}
+              >
+                {t("+ 下一页")} ({currentPage}–{Math.min(safeTotal, currentPage + 1)})
+              </button>
+              <button
+                type="button"
+                className={`button button-small ${startPage === currentPage - 1 && endPage === currentPage ? "is-active" : ""}`}
+                disabled={currentPage <= 1}
+                onClick={() => applyRange(currentPage - 1, currentPage)}
+              >
+                {t("+ 上一页")} ({Math.max(1, currentPage - 1)}–{currentPage})
+              </button>
+            </div>
+            <div className="doc-webai-range-inputs">
+              <label>
+                <span>{t("从第")}</span>
+                <input
+                  type="number"
+                  min={1}
+                  max={safeTotal}
+                  value={startPage}
+                  aria-label={t("起始页码")}
+                  onChange={(event) => {
+                    const nextStart = Math.max(1, Math.min(safeTotal, Number(event.target.value) || 1));
+                    applyRange(nextStart, Math.max(nextStart, endPage));
+                  }}
+                />
+              </label>
+              <label>
+                <span>{t("到第")}</span>
+                <input
+                  type="number"
+                  min={startPage}
+                  max={Math.min(safeTotal, startPage + MAX_MULTI_PAGES - 1)}
+                  value={endPage}
+                  aria-label={t("结束页码")}
+                  onChange={(event) => {
+                    const nextEnd = Math.max(startPage, Math.min(safeTotal, Number(event.target.value) || startPage));
+                    applyRange(startPage, nextEnd);
+                  }}
+                />
+                <span>{t("页")}</span>
+              </label>
+              <span className="muted">{t("最多 {0} 页", MAX_MULTI_PAGES)}</span>
+            </div>
+          </div>
+        )}
+
         <div className="doc-webai-badges">
-          <span>{isPdf ? t("第 {0} 页", pageNumber) : t("当前文档")}</span>
+          <span>
+            {!isPdf
+              ? t("当前文档")
+              : selectedPages.length > 1
+                ? t("第 {0}–{1} 页（共 {2} 页）", selectedPages[0], selectedPages[selectedPages.length - 1], selectedPages.length)
+                : t("第 {0} 页", selectedPages[0])}
+          </span>
           <span>{t("涂鸦 {0} 笔", totalStrokes)}</span>
-          <span>{t("高亮/笔记 {0} 条", pageHighlights.length)}</span>
-          <span>{t("答题区 {0} 个", pageAnswerAreas.length)}</span>
-          {isLoadingText && <span>{t("提取本页文字中…")}</span>}
+          <span>{t("高亮/笔记 {0} 条", selectedHighlights.length)}</span>
+          <span>{t("答题区 {0} 个", selectedAnswerAreas.length)}</span>
+          {isLoadingText && <span>{t("提取页面文字中…")}</span>}
         </div>
 
         <div className="doc-webai-grid">
@@ -417,7 +665,7 @@ export function DocumentWebAiModal({
             {isCapturing ? (
               <div className="doc-webai-preview-loading">
                 <Loader2 size={18} className="spin" />
-                <span>{t("正在合成当前页画面（含涂鸦、高亮与答题区）…")}</span>
+                <span>{t("正在合成画面（含涂鸦、高亮与答题区）…")}</span>
               </div>
             ) : snapshot ? (
               // eslint-disable-next-line @next/next/no-img-element
@@ -440,7 +688,11 @@ export function DocumentWebAiModal({
             </label>
 
             <div className="doc-webai-step">
-              <span className="doc-webai-step-label">{t("第 1 步：把带涂鸦与答题区的当前页图片贴给 Web AI")}</span>
+              <span className="doc-webai-step-label">
+                {selectedPages.length > 1
+                  ? t("第 1 步：把跨页拼接的带批注长图贴给 Web AI")
+                  : t("第 1 步：把带涂鸦与答题区的当前页图片贴给 Web AI")}
+              </span>
               <div className="doc-webai-btn-row">
                 <button
                   type="button"
@@ -449,7 +701,7 @@ export function DocumentWebAiModal({
                   onClick={() => void copyImage()}
                 >
                   {copiedImage ? <Check size={15} /> : <ImageIcon size={15} />}
-                  {t(copiedImage ? "已复制图片" : "复制当前页图片")}
+                  {t(copiedImage ? "已复制图片" : selectedPages.length > 1 ? "复制跨页长图" : "复制当前页图片")}
                 </button>
                 <button
                   type="button"
@@ -464,7 +716,7 @@ export function DocumentWebAiModal({
             </div>
 
             <div className="doc-webai-step">
-              <span className="doc-webai-step-label">{t("第 2 步：复制提示词（已自动附带本页原文、高亮笔记与答题区文字）")}</span>
+              <span className="doc-webai-step-label">{t("第 2 步：复制提示词（已附带所选页原文、高亮笔记与答题区文字）")}</span>
               <div className="doc-webai-btn-row">
                 <button
                   type="button"

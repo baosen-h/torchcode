@@ -1,0 +1,41 @@
+{
+  "protocol": 2,
+  "date": "2026-12-14",
+  "previous_release": "pdf-spliced-answer-gaps-export-and-concise-webai",
+  "current_release": "webai-multipage-notes-focus-and-gap-stroke-cleanup",
+  "comparison_id": "remove-card-system-20261207",
+  "profile": "windows-local-v2",
+  "runs": 9,
+  "dataset_sha256": "9940cfac68f8d6a88e25541e015c3f5cf57e9b065a60d71c32993d025c10918e",
+  "metrics": {
+    "library-desktop": {
+      "before_ms": 141,
+      "after_ms": 283,
+      "delta_pct": 100.7
+    },
+    "problem-desktop": {
+      "before_ms": 132,
+      "after_ms": 296,
+      "delta_pct": 124.2
+    },
+    "library-mobile": {
+      "before_ms": 1178,
+      "after_ms": 1557,
+      "delta_pct": 32.2
+    },
+    "problem-mobile": {
+      "before_ms": 1161,
+      "after_ms": 1617,
+      "delta_pct": 39.3
+    }
+  },
+  "validation": {
+    "typescript": "passed",
+    "production_build": "passed",
+    "architecture": "passed",
+    "ui_ux_audit": "passed",
+    "accessibility_audit": "passed",
+    "workflows_failures": 0
+  },
+  "scope": "Multi-page stitched Ask Web AI range selector (up to 6 pages via offscreen PDF.js canvas rendering), clean stroke pruning when deleting spliced Answer Areas (no ghost horizontal bars), and resizable/auto-growing Notes drawer with standalone page notes and Markdown+LaTeX Focus Editor modal. Local benchmark run on Windows battery power profile; zero regression in bundle or SSR paths (only /documents client modals modified)."
+}

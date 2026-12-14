@@ -1,0 +1,74 @@
+{
+  "change": {
+    "id": "webai-multipage-notes-focus-and-gap-stroke-cleanup",
+    "date": "2026-12-14",
+    "title": {
+      "zh-CN": "「问 Web AI」支持跨页拼接、修复删除答题区残留笔迹、以及可调宽与 Markdown/公式大编辑笔记体验",
+      "en": "Multi-Page Stitched Ask Web AI, Clean Stroke Removal on Deleted Answer Gaps, and Resizable/Focus Notes Editor"
+    },
+    "summary": {
+      "zh-CN": "针对跨页题目提问、答题区删除残留及长笔记书写痛点完成 3 项精准改进：1) 「问 Web AI」新增跨页范围选择器（`pdf-reader.tsx` 暴露 `renderPageCanvas` 按需离屏渲染 + `document-web-ai-modal.tsx`）：支持一键 `+ 下一页` / `+ 上一页` 或自定义起止页码（最多 6 页），自动将多页 PDF（含裂页答题区、高亮与涂鸦）竖向拼接为带页码分隔条的高清长图，并同步汇总多页原文与笔记生成「简短清晰」提示词；2) 修复删除单个或清空本页答题区后原空白区内手写笔迹被压扁残留为横线的 Bug（`pdf-splice.ts` `remapPageStrokesBetweenLayouts` 在删除空白区时自动剔除主要落在该区域内的笔迹，同时保留正文区域笔迹平滑回移）；3) 升级右侧笔记栏（`document-notes-panel.tsx`）：支持左边缘自由拖拽调宽（`280px–680px` 记忆宽度）与一键加宽、输入框随内容自动增高、新增「写长笔记」独立页笔记、单卡 Markdown/公式预览，以及「放大编辑」大窗分栏编辑/预览器。",
+      "en": "Ship three targeted reading & study workflow improvements: 1) Multi-page range selection in Ask Web AI (`renderPageCanvas` offscreen rendering in `pdf-reader.tsx` + `document-web-ai-modal.tsx`): one-click `+ Next page` / `+ Prev page` or custom page range (up to 6 pages), vertically stitching annotated/spliced pages with crisp page headers into a single Vision-ready PNG alongside merged multi-page text & notes; 2) Fix ghost horizontal strokes left behind when deleting an Answer Area (`remapPageStrokesBetweenLayouts` in `pdf-splice.ts` cleanly prunes strokes residing inside deleted gaps while preserving and shifting PDF body strokes); 3) Upgrade the Notes drawer (`document-notes-panel.tsx`) for long-form writing with a draggable resizable left border (persisted width + 1-click widen), auto-growing textareas, standalone page notes, inline Markdown/LaTeX preview, and a spacious split Edit/Preview Focus Editor modal."
+    }
+  },
+  "section": "六、实现练习",
+  "paths": {
+    "api": [],
+    "web": [
+      "web/src/lib/pdf-splice.ts",
+      "web/src/components/pdf-reader.tsx",
+      "web/src/components/document-web-ai-modal.tsx",
+      "web/src/components/document-notes-panel.tsx",
+      "web/src/components/document-reader.tsx",
+      "web/src/app/documents.css",
+      "web/src/lib/translations.ts"
+    ]
+  },
+  "problem": {
+    "key": "torchcode-build.prune-deleted-gap-strokes",
+    "title": "实现删除 PDF 裂页答题区时精准清理内部笔迹的过滤器",
+    "title_en": "Implement Stroke Pruning When Deleting a Spliced PDF Answer Gap",
+    "difficulty": "Easy",
+    "categories": ["Web 开发与数据工程/数据管线、备份与发布"],
+    "description": "实现 TorchCode 阅读器中的笔迹清理函数 `prune_strokes_in_deleted_gaps(strokes, deleted_boxes, threshold=0.5)`：当用户删除某一个或多个 PDF 裂页空白答题区时，位于被删空白区内的手写笔迹应随答题区一起清除（避免被压扁残留在原页上），而画在 PDF 正文上的笔迹则应完整保留。\n\n### Signature\n```python\ndef prune_strokes_in_deleted_gaps(\n    strokes: list[list[list[float]]],\n    deleted_boxes: list[tuple[float, float, float, float]],\n    threshold: float = 0.5,\n) -> list[list[list[float]]]:\n    # Each box is (x0, y0, x1, y1); keep stroke iff fraction of points inside deleted_boxes < threshold\n```\n\n### Requirements\n- 若 `deleted_boxes` 为空，原样返回 `strokes` 的浅拷贝\n- 对每条非空笔迹，统计落在任意一个被删矩形 `x0 <= x <= x1 and y0 <= y <= y1` 内的点占比 `ratio = inside / len(stroke)`\n- 若 `ratio >= threshold`，判定该笔迹属于被删答题区并丢弃；否则保留\n- 不修改输入 `strokes`\n\n### Steps\n- 若无被删区域则直接返回拷贝 → 遍历每条笔迹统计落入任一被删区域的点数 → 占比 `< threshold` 才保留\n\n> **提示**\n> 用点数占比阈值 `0.5` 而非要求 100% 在框内，可优雅处理用户在空白区写字时略微画出虚线边缘的常见情况。",
+    "description_en": "Implement `prune_strokes_in_deleted_gaps(strokes, deleted_boxes, threshold=0.5)` from TorchCode's spliced PDF reader: when a user deletes one or more blank answer gaps, strokes drawn inside those deleted gaps should be removed cleanly instead of collapsing onto the PDF, while strokes on the PDF body remain intact.\n\n### Signature\n```python\ndef prune_strokes_in_deleted_gaps(\n    strokes: list[list[list[float]]],\n    deleted_boxes: list[tuple[float, float, float, float]],\n    threshold: float = 0.5,\n) -> list[list[list[float]]]:\n    # Each box is (x0, y0, x1, y1); keep stroke iff fraction of points inside deleted_boxes < threshold\n```\n\n### Requirements\n- If `deleted_boxes` is empty, return a fresh copy of `strokes`\n- For each non-empty stroke, compute `ratio = inside / len(stroke)` where a point `(x, y)` is inside if any `(x0, y0, x1, y1)` satisfies `x0 <= x <= x1 and y0 <= y <= y1`\n- Drop strokes with `ratio >= threshold`; keep the rest without mutating input\n\n### Steps\n- Return copy when `deleted_boxes` is empty -> count points inside any deleted box per stroke -> keep strokes with `ratio < threshold`\n\n> **Hint**\n> Using a `0.5` point-fraction threshold cleanly removes strokes that slightly cross a gap's dashed seam while keeping body annotations safe.",
+    "examples": [
+      {
+        "input": "prune_strokes_in_deleted_gaps([[[0.5, 0.5], [0.6, 0.55]], [[0.2, 0.1], [0.3, 0.12]]], [(0.0, 0.4, 1.0, 0.7)])",
+        "output": "[[[0.2, 0.1], [0.3, 0.12]]]",
+        "explanation": "第一条笔迹 100% 落在被删空白区 [0.4, 0.7] 内被清理，第二条在正文区保留。",
+        "explanation_en": "Stroke 1 lies 100% inside deleted gap [0.4, 0.7] and is pruned; stroke 2 on the PDF body stays."
+      },
+      {
+        "input": "prune_strokes_in_deleted_gaps([[[0.5, 0.45], [0.5, 0.55], [0.5, 0.75]]], [(0.0, 0.4, 1.0, 0.7)])",
+        "output": "[]",
+        "explanation": "3 个点中有 2 个在被删空白区内（2/3 >= 0.5），随空白区一并清除。",
+        "explanation_en": "2 of 3 points lie inside the deleted gap (2/3 >= 0.5), so the stroke is removed."
+      }
+    ],
+    "images": [],
+    "initial_code": "# ✏️ YOUR IMPLEMENTATION HERE\n\ndef prune_strokes_in_deleted_gaps(\n    strokes: list[list[list[float]]],\n    deleted_boxes: list[tuple[float, float, float, float]],\n    threshold: float = 0.5,\n) -> list[list[list[float]]]:\n    pass  # Remove strokes belonging to deleted answer gaps while keeping PDF body strokes\n",
+    "solution": "### 核心思路\n- 删除 PDF 中间裂开的空白答题区时，原本画在空白区里的笔迹如果被强行重映射到切开线 `cut_y`，会被压扁成一条残留在正文上的横线。\n- 只需遍历页面笔迹，统计每条笔迹落在任意被删矩形 `(x0, y0, x1, y1)` 内的点占比 `inside / len(stroke)`；占比 `>= threshold`（默认 `0.5`）即视为该答题区笔迹一并删除，其余正文笔迹保留。\n\n### 复杂度分析\n- **时间复杂度**：$O(P \\cdot D)$，其中 $P$ 为页面笔迹总点数，$D$ 为本次被删空白区数量。\n- **空间复杂度**：$O(P)$，构造过滤后的新笔迹列表。\n\n### 参考实现\n```python\ndef prune_strokes_in_deleted_gaps(\n    strokes: list[list[list[float]]],\n    deleted_boxes: list[tuple[float, float, float, float]],\n    threshold: float = 0.5,\n) -> list[list[list[float]]]:\n    if not deleted_boxes:\n        return [[list(pt) for pt in s] for s in strokes]\n    kept: list[list[list[float]]] = []\n    for stroke in strokes:\n        if not stroke:\n            continue\n        inside = sum(\n            1\n            for x, y in stroke\n            if any(x0 <= x <= x1 and y0 <= y <= y1 for x0, y0, x1, y1 in deleted_boxes)\n        )\n        if inside / len(stroke) < threshold:\n            kept.append([list(pt) for pt in stroke])\n    return kept\n```",
+    "solution_en": "### Approach\n- When a spliced blank answer gap is deleted, remapping its interior strokes onto the cut line flattens them into a ghost horizontal bar on the PDF.\n- Count the fraction of points in each stroke falling inside any deleted `(x0, y0, x1, y1)` box; drop strokes with `inside / len(stroke) >= threshold` and keep body strokes untouched.\n\n### Complexity\n- **Time**: $O(P \\cdot D)$ for $P$ total stroke points and $D$ deleted boxes.\n- **Space**: $O(P)$ for the filtered stroke list.\n\n### Reference Implementation\n```python\ndef prune_strokes_in_deleted_gaps(\n    strokes: list[list[list[float]]],\n    deleted_boxes: list[tuple[float, float, float, float]],\n    threshold: float = 0.5,\n) -> list[list[list[float]]]:\n    if not deleted_boxes:\n        return [[list(pt) for pt in s] for s in strokes]\n    kept: list[list[list[float]]] = []\n    for stroke in strokes:\n        if not stroke:\n            continue\n        inside = sum(\n            1\n            for x, y in stroke\n            if any(x0 <= x <= x1 and y0 <= y <= y1 for x0, y0, x1, y1 in deleted_boxes)\n        )\n        if inside / len(stroke) < threshold:\n            kept.append([list(pt) for pt in stroke])\n    return kept\n```",
+    "test_cases": [
+      {
+        "id": "prune-interior-keep-body",
+        "name": "清除空白区内笔迹并保留正文笔迹",
+        "code": "res = prune_strokes_in_deleted_gaps([[[0.5, 0.5], [0.6, 0.55]], [[0.2, 0.1], [0.3, 0.12]]], [(0.0, 0.4, 1.0, 0.7)])\nassert res == [[[0.2, 0.1], [0.3, 0.12]]]",
+        "enabled": true
+      },
+      {
+        "id": "majority-crossing-pruned",
+        "name": "多数点在被删空白区内则一并清除",
+        "code": "res = prune_strokes_in_deleted_gaps([[[0.5, 0.45], [0.5, 0.55], [0.5, 0.75]]], [(0.0, 0.4, 1.0, 0.7)])\nassert res == []",
+        "enabled": true
+      },
+      {
+        "id": "empty-deleted-preserves-all",
+        "name": "无被删空白区时原样保留",
+        "code": "raw = [[[0.1, 0.2]]]\nres = prune_strokes_in_deleted_gaps(raw, [])\nassert res == raw and res is not raw",
+        "enabled": true
+      }
+    ]
+  }
+}

@@ -464,10 +464,13 @@ export function DocumentReader({
     }
   }
 
-  const getBaseCanvasForAi = useCallback(() => {
-    if (!isNativePdf) return null;
-    return pdfHandle.current?.getCurrentPageCanvas() ?? null;
-  }, [isNativePdf]);
+  const renderPageCanvasForAi = useCallback(
+    async (page: number) => {
+      if (!isNativePdf) return null;
+      return (await pdfHandle.current?.renderPageCanvas(page)) ?? null;
+    },
+    [isNativePdf],
+  );
 
   const fallbackTextForAi = useMemo(() => {
     if (isNativePdf) return "";
@@ -522,6 +525,23 @@ export function DocumentReader({
       isNativePdf ? prev.filter((hl) => hl.page !== pdfPage) : [],
     );
   }, [commitHighlights, isNativePdf, pdfPage]);
+
+  const handleCreatePageNote = useCallback(() => {
+    if (isReadOnly) return;
+    const id = createHighlightId();
+    const entry: TextHighlight = {
+      id,
+      page: activePageNumber,
+      color: "blue",
+      quote: "",
+      note: "",
+      rects: [],
+      created_at: new Date().toISOString(),
+    };
+    commitHighlights((prev) => [entry, ...prev]);
+    setFocusedHighlightId(id);
+    return id;
+  }, [activePageNumber, commitHighlights, isReadOnly]);
 
   const handleSelectHighlight = useCallback((id: string) => {
     setIsDrawingOpen(false);
@@ -1453,6 +1473,7 @@ export function DocumentReader({
             focusedHighlightId={focusedHighlightId}
             isReadOnly={isReadOnly}
             onJumpToPage={goToPdfPage}
+            onCreatePageNote={handleCreatePageNote}
             onUpdateHighlight={handleUpdateHighlight}
             onDeleteHighlight={handleDeleteHighlight}
             onClearCurrentPageHighlights={handleClearCurrentPageHighlights}
@@ -1465,12 +1486,13 @@ export function DocumentReader({
             documentId={item.id}
             documentTitle={documentTitle(item, locale)}
             isPdf={isNativePdf}
-            pageNumber={activePageNumber}
+            currentPage={activePageNumber}
+            totalPages={pdfPages || 1}
             fallbackText={fallbackTextForAi}
-            pageStrokes={activePageStrokes}
-            pageHighlights={currentPageHighlights}
-            pageAnswerAreas={currentPageAnswerAreas}
-            getBaseCanvas={getBaseCanvasForAi}
+            annotationsByPage={annotations}
+            allHighlights={highlights}
+            allAnswerAreas={answerAreas}
+            renderPageCanvas={renderPageCanvasForAi}
             onClose={() => setIsWebAiOpen(false)}
           />
         )}

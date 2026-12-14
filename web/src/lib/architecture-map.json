@@ -166,6 +166,20 @@
   ],
   "changes": [
     {
+      "id": "webai-multipage-notes-focus-and-gap-stroke-cleanup",
+      "date": "2026-12-14",
+      "title": {
+        "zh-CN": "「问 Web AI」支持跨页拼接、修复删除答题区残留笔迹、以及可调宽与 Markdown/公式大编辑笔记体验",
+        "en": "Multi-Page Stitched Ask Web AI, Clean Stroke Removal on Deleted Answer Gaps, and Resizable/Focus Notes Editor"
+      },
+      "summary": {
+        "zh-CN": "针对跨页题目提问、答题区删除残留及长笔记书写痛点完成 3 项精准改进：1) 「问 Web AI」新增跨页范围选择器（`pdf-reader.tsx` 暴露 `renderPageCanvas` 按需离屏渲染 + `document-web-ai-modal.tsx`）：支持一键 `+ 下一页` / `+ 上一页` 或自定义起止页码（最多 6 页），自动将多页 PDF（含裂页答题区、高亮与涂鸦）竖向拼接为带页码分隔条的高清长图，并同步汇总多页原文与笔记生成「简短清晰」提示词；2) 修复删除单个或清空本页答题区后原空白区内手写笔迹被压扁残留为横线的 Bug（`pdf-splice.ts` `remapPageStrokesBetweenLayouts` 在删除空白区时自动剔除主要落在该区域内的笔迹，同时保留正文区域笔迹平滑回移）；3) 升级右侧笔记栏（`document-notes-panel.tsx`）：支持左边缘自由拖拽调宽（`280px–680px` 记忆宽度）与一键加宽、输入框随内容自动增高、新增「写长笔记」独立页笔记、单卡 Markdown/公式预览，以及「放大编辑」大窗分栏编辑/预览器。",
+        "en": "Ship three targeted reading & study workflow improvements: 1) Multi-page range selection in Ask Web AI (`renderPageCanvas` offscreen rendering in `pdf-reader.tsx` + `document-web-ai-modal.tsx`): one-click `+ Next page` / `+ Prev page` or custom page range (up to 6 pages), vertically stitching annotated/spliced pages with crisp page headers into a single Vision-ready PNG alongside merged multi-page text & notes; 2) Fix ghost horizontal strokes left behind when deleting an Answer Area (`remapPageStrokesBetweenLayouts` in `pdf-splice.ts` cleanly prunes strokes residing inside deleted gaps while preserving and shifting PDF body strokes); 3) Upgrade the Notes drawer (`document-notes-panel.tsx`) for long-form writing with a draggable resizable left border (persisted width + 1-click widen), auto-growing textareas, standalone page notes, inline Markdown/LaTeX preview, and a spacious split Edit/Preview Focus Editor modal."
+      },
+      "problemKey": "torchcode-build.prune-deleted-gap-strokes",
+      "problemId": "custom_f5eb2c1e7a045887a8274b0183acc587"
+    },
+    {
       "id": "pdf-spliced-answer-gaps-export-and-concise-webai",
       "date": "2026-12-14",
       "title": {
