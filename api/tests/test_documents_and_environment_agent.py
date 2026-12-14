@@ -49,7 +49,7 @@ class DocumentAndAgentTests(unittest.TestCase):
         # Document freehand painting annotations save & load roundtrip
         empty_ann = self.client.get(f"/api/documents/{identifier}/annotations")
         self.assertEqual(empty_ann.status_code, 200)
-        self.assertEqual(empty_ann.json(), {"pages": {}})
+        self.assertEqual(empty_ann.json(), {"pages": {}, "highlights": []})
         strokes_payload = {
             "pages": {
                 "1": [
@@ -345,6 +345,21 @@ class DocumentAndAgentTests(unittest.TestCase):
         self.assertEqual(doc2_cat["name_zh"], "CUDA 内核")
         self.assertIsNotNone(doc2_cat["parent_id"])
         self.assertEqual(cats_by_id[doc2_cat["parent_id"]]["name_zh"], "系统与底层")
+
+        # 5. Verify text highlights + margin notes persist alongside drawing strokes and support clearing a page
+        save_ann = self.client.put(f"/api/documents/{doc1['id']}/annotations", json={
+            "pages": {"1": [{"id": "s1", "tool": "pen", "color": "#3b82f6", "size": 3.0, "opacity": 1.0, "points": [[0.1, 0.2], [0.3, 0.4]]}]},
+            "highlights": [
+                {"id": "hl1", "page": 1, "color": "yellow", "quote": "BPE tokenizer", "note": "Key byte merges", "rects": [[0.1, 0.2, 0.4, 0.03]]},
+                {"id": "hl2", "page": 2, "color": "green", "quote": "FlashAttention", "note": "IO-aware tiling", "rects": [[0.15, 0.3, 0.5, 0.03]]},
+            ],
+        })
+        self.assertEqual(save_ann.status_code, 200, save_ann.text)
+        self.assertEqual(save_ann.json()["highlight_count"], 2)
+        fetched = self.client.get(f"/api/documents/{doc1['id']}/annotations").json()
+        self.assertEqual(len(fetched["pages"]["1"]), 1)
+        self.assertEqual(len(fetched["highlights"]), 2)
+        self.assertEqual(fetched["highlights"][0]["note"], "Key byte merges")
 
     def test_extract_docx_and_report_pdf_without_text(self):
         word = BytesIO()

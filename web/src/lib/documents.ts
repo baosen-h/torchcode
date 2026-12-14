@@ -119,8 +119,22 @@ export type DrawingStroke = {
   points: [number, number][];
 };
 
+export type HighlightColor = "yellow" | "green" | "blue" | "rose";
+export type ReaderTheme = "day" | "sepia" | "night" | "midnight";
+
+export type TextHighlight = {
+  id: string;
+  page: number;
+  color: HighlightColor;
+  quote: string;
+  note: string;
+  rects: [number, number, number, number][];
+  created_at: string;
+};
+
 export type DocumentAnnotations = {
   pages: Record<string, DrawingStroke[]>;
+  highlights?: TextHighlight[];
 };
 
 export type DocumentProjectSource = {

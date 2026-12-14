@@ -34,6 +34,7 @@ from api.learning_review import LearningReview, ReviewInput, ReviewConflictError
 from api.parser import get_all_templates
 from api.problem_agent import create_problem_agent, initialize_problem_agent
 from api.project_export import (
+    ProjectCategoryCreate,
     ProjectExportRequest,
     ProjectPlanInput,
     ProjectPlanRawRequest,
@@ -913,7 +914,20 @@ def create_app(database_path=None, environment_manager=None):
                 "solved_count": solved,
                 "draft_count": drafted,
             })
-        return {"projects": enriched}
+        return JSONResponse(
+            {"projects": enriched, "categories": current.list_project_categories()},
+            headers={"Cache-Control": "private, no-store"},
+        )
+
+    @application.post("/api/projects/categories", status_code=201)
+    def create_project_category(request: ProjectCategoryCreate):
+        return workspace().create_project_category(request.name_zh, request.name_en, request.parent_id)
+
+    @application.delete("/api/projects/categories/{category_id}")
+    def delete_project_category(category_id: str):
+        if not workspace().delete_project_category(category_id):
+            raise HTTPException(status_code=404, detail="项目分类不存在")
+        return {"deleted": True}
 
     @application.post("/api/projects/prompt-bundle")
     def generate_project_prompt_bundle(request: ProjectExportRequest):
@@ -1056,6 +1070,8 @@ def create_app(database_path=None, environment_manager=None):
             values["data_clips"] = [c.model_dump() for c in request.data_clips]
         if request.local_python is not None:
             values["local_python"] = request.local_python.strip()
+        if request.category_id is not None:
+            values["category_id"] = request.category_id.strip() or None
         saved = current.save_project(values, identifier=plan.project_id)
         return {
             "applied": True,
@@ -1072,6 +1088,8 @@ def create_app(database_path=None, environment_manager=None):
             data_mode=request.data_mode,
             data_dir=request.data_dir.strip() if request.data_dir is not None else None,
             data_clips=[c.model_dump() for c in request.data_clips] if request.data_clips is not None else None,
+            category_id=(request.category_id.strip() or None) if "category_id" in request.model_fields_set and request.category_id is not None else None,
+            set_category="category_id" in request.model_fields_set,
         )
         if updated is None:
             raise HTTPException(status_code=404, detail="项目不存在")

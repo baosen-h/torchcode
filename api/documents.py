@@ -63,8 +63,19 @@ class DrawingStroke(BaseModel):
     points: list[list[float]] = Field(min_length=1, max_length=4000)
 
 
+class TextHighlight(BaseModel):
+    id: str = Field(min_length=1, max_length=64)
+    page: int = Field(default=1, ge=1, le=100000)
+    color: Literal["yellow", "green", "blue", "rose"] = "yellow"
+    quote: str = Field(default="", max_length=4000)
+    note: str = Field(default="", max_length=4000)
+    rects: list[list[float]] = Field(default_factory=list, max_length=120)
+    created_at: str = Field(default="", max_length=64)
+
+
 class DocumentAnnotationsPayload(BaseModel):
     pages: dict[str, list[DrawingStroke]] = Field(default_factory=dict)
+    highlights: list[TextHighlight] = Field(default_factory=list, max_length=1000)
 
 
 class DocumentRename(BaseModel):
@@ -338,7 +349,8 @@ def create_document_router(workspace):
         except json.JSONDecodeError:
             parsed = {}
         pages = parsed.get("pages") if isinstance(parsed, dict) and isinstance(parsed.get("pages"), dict) else {}
-        return JSONResponse({"pages": pages}, headers={"Cache-Control": "private, no-store"})
+        highlights = parsed.get("highlights") if isinstance(parsed, dict) and isinstance(parsed.get("highlights"), list) else []
+        return JSONResponse({"pages": pages, "highlights": highlights}, headers={"Cache-Control": "private, no-store"})
 
     @router.put("/{identifier}/annotations")
     def save_annotations(identifier: str, body: DocumentAnnotationsPayload):
@@ -368,13 +380,38 @@ def create_document_router(workspace):
             if compact_strokes:
                 cleaned_pages[key] = compact_strokes
                 stroke_count += len(compact_strokes)
-        encoded = json.dumps({"pages": cleaned_pages}, ensure_ascii=False, separators=(",", ":"))
+        cleaned_highlights = []
+        for hl in body.highlights[:1000]:
+            compact_rects = [
+                [
+                    round(max(0.0, min(1.0, float(r[0]))), 5),
+                    round(max(0.0, min(1.0, float(r[1]))), 5),
+                    round(max(0.0, min(1.0, float(r[2]))), 5),
+                    round(max(0.0, min(1.0, float(r[3]))), 5),
+                ]
+                for r in hl.rects
+                if len(r) >= 4 and float(r[2]) > 0 and float(r[3]) > 0
+            ]
+            cleaned_highlights.append({
+                "id": hl.id,
+                "page": hl.page,
+                "color": hl.color,
+                "quote": hl.quote.strip(),
+                "note": hl.note.strip(),
+                "rects": compact_rects,
+                "created_at": hl.created_at or timestamp(),
+            })
+        encoded = json.dumps(
+            {"pages": cleaned_pages, "highlights": cleaned_highlights},
+            ensure_ascii=False,
+            separators=(",", ":"),
+        )
         if len(encoded.encode("utf-8")) > MAX_ANNOTATIONS_BYTES:
-            raise HTTPException(413, "文档涂鸦数据超过 2 MB 上限，请清理部分批注后重试。")
+            raise HTTPException(413, "文档涂鸦与高亮批注数据超过 2 MB 上限，请清理部分批注后重试。")
         with workspace().connection() as database:
             find_document(database, identifier, "id")
             database.execute("UPDATE documents SET annotations_json = ? WHERE id = ?", (encoded, identifier))
-        return {"saved": True, "stroke_count": stroke_count}
+        return {"saved": True, "stroke_count": stroke_count, "highlight_count": len(cleaned_highlights)}
 
     @router.patch("/{identifier}")
     def rename_document(identifier: str, body: DocumentRename):

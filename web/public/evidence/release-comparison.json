@@ -1,32 +1,32 @@
 {
   "protocol": 2,
   "date": "2026-12-14",
-  "previous_release": "doc-hierarchy-webai-problems-ui-and-retirement",
-  "current_release": "purge-daily-news-fix-doc-cache-and-ui-craft",
+  "previous_release": "purge-daily-news-fix-doc-cache-and-ui-craft",
+  "current_release": "purge-daily-problems-project-categories-reader-highlights-night-mode",
   "comparison_id": "remove-card-system-20261207",
   "profile": "windows-local-v2",
   "runs": 9,
   "dataset_sha256": "9940cfac68f8d6a88e25541e015c3f5cf57e9b065a60d71c32993d025c10918e",
   "metrics": {
     "library-desktop": {
-      "before_ms": 135,
-      "after_ms": 136,
-      "delta_pct": 0.7
+      "before_ms": 136,
+      "after_ms": 143,
+      "delta_pct": 5.1
     },
     "problem-desktop": {
-      "before_ms": 130,
+      "before_ms": 128,
       "after_ms": 128,
-      "delta_pct": -1.5
+      "delta_pct": 0.0
     },
     "library-mobile": {
-      "before_ms": 1079,
-      "after_ms": 1131,
-      "delta_pct": 4.8
+      "before_ms": 1131,
+      "after_ms": 1163,
+      "delta_pct": 2.8
     },
     "problem-mobile": {
-      "before_ms": 1081,
-      "after_ms": 1122,
-      "delta_pct": 3.8
+      "before_ms": 1122,
+      "after_ms": 1146,
+      "delta_pct": 2.1
     }
   },
   "validation": {
@@ -37,5 +37,5 @@
     "accessibility_audit": "passed",
     "workflows_failures": 0
   },
-  "scope": "Purge all remaining Daily News study plans, track categories, scorecard metrics, and architecture paths; fix Document AI save Router-Cache reversion; fix ai-interactive-reliability undefined/0 display; add Linear/Vercel-inspired dark-mode UI craft."
+  "scope": "Backup-assisted purge of all Daily News problems, 2-level Project categories, portal-free Document Text Highlights & Margin Notes with Clear Current Page Highlights & Markdown export, and 4-theme Eye-Care Night Reading Mode + print typography controls."
 }

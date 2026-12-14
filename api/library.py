@@ -92,6 +92,7 @@ def decode_project(row):
         "data_dir": (row["data_dir"] if "data_dir" in keys else None) or "",
         "data_clips": json.loads((row["data_clips_json"] if "data_clips_json" in keys else None) or "[]"),
         "local_python": (row["local_python"] if "local_python" in keys else None) or "",
+        "category_id": (row["category_id"] if "category_id" in keys else None) or None,
         "modules": json.loads(row["modules_json"] or "[]"),
         "files": json.loads(row["files_json"] or "[]"),
         "commands": json.loads(row["commands_json"] or "{}"),
@@ -268,6 +269,15 @@ class LibraryStore:
                 connection.execute("ALTER TABLE custom_tasks ADD COLUMN problem_number INTEGER")
             if "solution" not in columns:
                 connection.execute("ALTER TABLE custom_tasks ADD COLUMN solution TEXT NOT NULL DEFAULT ''")
+            connection.execute("""
+                CREATE TABLE IF NOT EXISTS project_categories (
+                    id TEXT PRIMARY KEY,
+                    name_zh TEXT NOT NULL COLLATE NOCASE,
+                    name_en TEXT NOT NULL COLLATE NOCASE,
+                    parent_id TEXT REFERENCES project_categories(id) ON DELETE SET NULL,
+                    created_at TEXT NOT NULL
+                )
+            """)
             project_columns = {row["name"] for row in connection.execute("PRAGMA table_info(projects)")}
             if "data_mode" not in project_columns:
                 connection.execute("ALTER TABLE projects ADD COLUMN data_mode TEXT NOT NULL DEFAULT 'synthetic'")
@@ -277,6 +287,8 @@ class LibraryStore:
                 connection.execute("ALTER TABLE projects ADD COLUMN data_clips_json TEXT NOT NULL DEFAULT '[]'")
             if "local_python" not in project_columns:
                 connection.execute("ALTER TABLE projects ADD COLUMN local_python TEXT NOT NULL DEFAULT ''")
+            if "category_id" not in project_columns:
+                connection.execute("ALTER TABLE projects ADD COLUMN category_id TEXT REFERENCES project_categories(id) ON DELETE SET NULL")
             progress_columns = {row["name"] for row in connection.execute("PRAGMA table_info(progress)")}
             if "last_opened_at" not in progress_columns:
                 connection.execute("ALTER TABLE progress ADD COLUMN last_opened_at TEXT")
@@ -631,6 +643,60 @@ class LibraryStore:
             row = connection.execute("SELECT * FROM study_plans WHERE id = ?", (identifier,)).fetchone()
             return decode_study_plan(row) if row else None
 
+    def list_project_categories(self):
+        with self.connection() as connection:
+            rows = connection.execute(
+                """
+                SELECT id, name_zh, name_en, parent_id
+                FROM project_categories
+                ORDER BY CASE WHEN parent_id IS NULL THEN 0 ELSE 1 END, name_zh COLLATE NOCASE, id
+                """
+            ).fetchall()
+            return [dict(row) for row in rows]
+
+    def create_project_category(self, name_zh, name_en="", parent_id=None):
+        zh = str(name_zh or "").strip()
+        if not zh:
+            raise ValueError("分类名称不能为空")
+        en = str(name_en or "").strip() or zh
+        with self.connection() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            if parent_id:
+                parent_row = connection.execute(
+                    "SELECT id, parent_id FROM project_categories WHERE id = ?",
+                    (parent_id,),
+                ).fetchone()
+                if parent_row is None:
+                    raise KeyError("上级项目分类不存在")
+                if parent_row["parent_id"]:
+                    raise ValueError("项目分类最多支持两级（一级领域 / 二级子类）")
+                existing = connection.execute(
+                    "SELECT id, name_zh, name_en, parent_id FROM project_categories WHERE parent_id = ? AND (lower(name_zh) = lower(?) OR lower(name_en) = lower(?))",
+                    (parent_id, zh, en),
+                ).fetchone()
+            else:
+                existing = connection.execute(
+                    "SELECT id, name_zh, name_en, parent_id FROM project_categories WHERE parent_id IS NULL AND (lower(name_zh) = lower(?) OR lower(name_en) = lower(?))",
+                    (zh, en),
+                ).fetchone()
+            if existing:
+                return dict(existing)
+            identifier = f"project_category_{uuid4().hex}"
+            connection.execute(
+                "INSERT INTO project_categories (id, name_zh, name_en, parent_id, created_at) VALUES (?, ?, ?, ?, ?)",
+                (identifier, zh, en, parent_id, timestamp()),
+            )
+            row = connection.execute(
+                "SELECT id, name_zh, name_en, parent_id FROM project_categories WHERE id = ?",
+                (identifier,),
+            ).fetchone()
+            return dict(row)
+
+    def delete_project_category(self, category_id):
+        with self.connection() as connection:
+            deleted = connection.execute("DELETE FROM project_categories WHERE id = ?", (category_id,)).rowcount
+            return bool(deleted)
+
     def list_projects(self):
         with self.connection() as connection:
             rows = connection.execute("SELECT * FROM projects ORDER BY updated_at DESC, title COLLATE NOCASE").fetchall()
@@ -655,13 +721,16 @@ class LibraryStore:
             data_dir = values["data_dir"] if "data_dir" in values and values["data_dir"] is not None else existing_decoded.get("data_dir", "")
             data_clips = values["data_clips"] if "data_clips" in values and values["data_clips"] is not None else existing_decoded.get("data_clips", [])
             local_python = values["local_python"] if "local_python" in values and values["local_python"] is not None else existing_decoded.get("local_python", "")
+            category_id = values["category_id"] if "category_id" in values else existing_decoded.get("category_id")
+            if category_id and not connection.execute("SELECT 1 FROM project_categories WHERE id = ?", (category_id,)).fetchone():
+                raise KeyError("项目分类不存在")
             connection.execute(
                 """
                 INSERT INTO projects (
                     id, slug, title, description, study_plan_id, env_mode, code_source,
-                    data_mode, data_dir, data_clips_json, local_python,
+                    data_mode, data_dir, data_clips_json, local_python, category_id,
                     modules_json, files_json, commands_json, created_at, updated_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT(id) DO UPDATE SET
                     slug = excluded.slug,
                     title = excluded.title,
@@ -673,6 +742,7 @@ class LibraryStore:
                     data_dir = excluded.data_dir,
                     data_clips_json = excluded.data_clips_json,
                     local_python = excluded.local_python,
+                    category_id = excluded.category_id,
                     modules_json = excluded.modules_json,
                     files_json = excluded.files_json,
                     commands_json = excluded.commands_json,
@@ -690,6 +760,7 @@ class LibraryStore:
                     data_dir,
                     json.dumps(data_clips, ensure_ascii=False),
                     local_python,
+                    category_id or None,
                     json.dumps(values.get("modules", []), ensure_ascii=False),
                     json.dumps(values.get("files", []), ensure_ascii=False),
                     json.dumps(values.get("commands", {}), ensure_ascii=False),
@@ -700,7 +771,17 @@ class LibraryStore:
             row = connection.execute("SELECT * FROM projects WHERE id = ?", (project_id,)).fetchone()
             return decode_project(row)
 
-    def update_project_settings(self, identifier, *, local_python=None, data_mode=None, data_dir=None, data_clips=None):
+    def update_project_settings(
+        self,
+        identifier,
+        *,
+        local_python=None,
+        data_mode=None,
+        data_dir=None,
+        data_clips=None,
+        category_id=None,
+        set_category=False,
+    ):
         now = timestamp()
         with self.connection() as connection:
             existing = connection.execute("SELECT * FROM projects WHERE id = ?", (identifier,)).fetchone()
@@ -711,13 +792,16 @@ class LibraryStore:
             next_mode = current["data_mode"] if data_mode is None else data_mode
             next_dir = current["data_dir"] if data_dir is None else data_dir
             next_clips = current["data_clips"] if data_clips is None else data_clips
+            next_category = (category_id or None) if set_category else current.get("category_id")
+            if next_category and not connection.execute("SELECT 1 FROM project_categories WHERE id = ?", (next_category,)).fetchone():
+                raise KeyError("项目分类不存在")
             connection.execute(
                 """
                 UPDATE projects
-                SET local_python = ?, data_mode = ?, data_dir = ?, data_clips_json = ?, updated_at = ?
+                SET local_python = ?, data_mode = ?, data_dir = ?, data_clips_json = ?, category_id = ?, updated_at = ?
                 WHERE id = ?
                 """,
-                (next_python, next_mode, next_dir, json.dumps(next_clips, ensure_ascii=False), now, identifier),
+                (next_python, next_mode, next_dir, json.dumps(next_clips, ensure_ascii=False), next_category, now, identifier),
             )
             row = connection.execute("SELECT * FROM projects WHERE id = ?", (identifier,)).fetchone()
             return decode_project(row)

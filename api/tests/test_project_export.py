@@ -336,6 +336,32 @@ class ProjectExportTests(unittest.TestCase):
                     mod_src = zf.read("scaling-laws-lab/modules/m01_isoflops_fit.py").decode("utf-8")
                     self.assertIn("def fit_power_law", mod_src)
 
+                # 4. Verify 2-level project categories creation, assignment, and listing
+                p_cat = client.post("/api/projects/categories", json={"name_zh": "机器学习", "name_en": "Machine Learning"})
+                self.assertEqual(p_cat.status_code, 201, p_cat.text)
+                c_cat = client.post("/api/projects/categories", json={
+                    "name_zh": "CS336",
+                    "name_en": "CS336",
+                    "parent_id": p_cat.json()["id"],
+                })
+                self.assertEqual(c_cat.status_code, 201, c_cat.text)
+                self.assertEqual(c_cat.json()["parent_id"], p_cat.json()["id"])
+
+                # 3rd-level nesting must be rejected
+                too_deep = client.post("/api/projects/categories", json={
+                    "name_zh": "Lab 3",
+                    "parent_id": c_cat.json()["id"],
+                })
+                self.assertEqual(too_deep.status_code, 400)
+
+                patched = client.patch(f"/api/projects/{project_id}", json={"category_id": c_cat.json()["id"]})
+                self.assertEqual(patched.status_code, 200, patched.text)
+                self.assertEqual(patched.json()["project"]["category_id"], c_cat.json()["id"])
+
+                listed = client.get("/api/projects").json()
+                self.assertEqual(len(listed["categories"]), 2)
+                self.assertEqual(listed["projects"][0]["category_id"], c_cat.json()["id"])
+
 
 if __name__ == "__main__":
     unittest.main()

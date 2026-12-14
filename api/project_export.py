@@ -90,10 +90,17 @@ class ProjectPlanInput(BaseModel):
     commands: dict[str, str] = Field(default_factory=dict)
 
 
+class ProjectCategoryCreate(BaseModel):
+    name_zh: str = Field(min_length=1, max_length=60)
+    name_en: str = Field(default="", max_length=80)
+    parent_id: str | None = Field(default=None, max_length=120)
+
+
 class ProjectPlanRawRequest(BaseModel):
     raw_text: str = Field(min_length=2, max_length=1_200_000)
     project_id: str | None = Field(default=None, max_length=80)
     study_plan_id: str | None = Field(default=None, max_length=80)
+    category_id: str | None = Field(default=None, max_length=120)
     data_mode: Literal["none", "synthetic", "real"] | None = None
     data_dir: str | None = Field(default=None, max_length=400)
     data_clips: list[DataClipInput] | None = Field(default=None, max_length=8)
@@ -105,6 +112,7 @@ class ProjectSettingsPatchRequest(BaseModel):
     data_mode: Literal["none", "synthetic", "real"] | None = None
     data_dir: str | None = Field(default=None, max_length=400)
     data_clips: list[DataClipInput] | None = Field(default=None, max_length=8)
+    category_id: str | None = Field(default=None, max_length=120)
 
 
 class SavedProjectExportRequest(BaseModel):

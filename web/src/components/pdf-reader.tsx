@@ -5,7 +5,7 @@ import type { PDFDocumentProxy } from "pdfjs-dist";
 import type { PDFLinkService, PDFViewer } from "pdfjs-dist/web/pdf_viewer.mjs";
 import { ChevronDown, ChevronRight, LayoutGrid, ListTree } from "lucide-react";
 import { apiRequestHeaders } from "@/lib/api";
-import type { DrawingStroke } from "@/lib/documents";
+import type { DrawingStroke, ReaderTheme, TextHighlight } from "@/lib/documents";
 import { useLanguage } from "@/lib/i18n";
 import { PageDrawingLayer, type DrawingBrushState } from "./document-drawing-panel";
 import "pdfjs-dist/web/pdf_viewer.css";
@@ -52,6 +52,10 @@ type Props = {
   onView: (page: number, zoom: number, total: number) => void;
   onReady: (handle: PdfReaderHandle | null) => void;
   annotationsByPage: Record<string, DrawingStroke[]>;
+  highlights?: TextHighlight[];
+  activeHighlightId?: string;
+  onSelectHighlight?: (id: string) => void;
+  readerTheme?: ReaderTheme;
   isDrawingActive: boolean;
   brush: DrawingBrushState;
   onAddStroke: (pageKey: string, stroke: DrawingStroke) => void;
@@ -240,6 +244,10 @@ export function PdfReader({
   onView,
   onReady,
   annotationsByPage,
+  highlights = [],
+  activeHighlightId = "",
+  onSelectHighlight,
+  readerTheme = "day",
   isDrawingActive,
   brush,
   onAddStroke,
@@ -458,7 +466,7 @@ export function PdfReader({
   );
 
   return (
-    <div className="pdf-viewer-shell">
+    <div className="pdf-viewer-shell" data-reader-theme={readerTheme}>
       {isSidebarOpen && status === "ready" && pdfDoc && (
         <aside className="pdf-nav-sidebar" aria-label={t("文档导航")}>
           <div className="pdf-nav-rail" role="tablist" aria-label={t("导航视图")}>
@@ -541,24 +549,50 @@ export function PdfReader({
         >
           <div className="pdfViewer" ref={viewerHostRef} />
           {/* React-owned overlay stage (sibling of .pdfViewer) — never portals into PDF.js DOM */}
-          <div className="pdf-drawing-stage" aria-hidden={!isDrawingActive}>
-            {pageBoxes.map(({ pageNumber, top, left, width, height }) => (
-              <div
-                key={`draw-box-${pageNumber}`}
-                className="pdf-drawing-page-box"
-                style={{ top, left, width, height }}
-              >
-                <PageDrawingLayer
-                  width={width}
-                  height={height}
-                  strokes={annotationsByPage[String(pageNumber)] || []}
-                  isDrawingActive={isDrawingActive}
-                  brush={brush}
-                  onAddStroke={(stroke) => onAddStroke(String(pageNumber), stroke)}
-                  onEraseStroke={(strokeId) => onEraseStroke(String(pageNumber), strokeId)}
-                />
-              </div>
-            ))}
+          <div className="pdf-drawing-stage">
+            {pageBoxes.map(({ pageNumber, top, left, width, height }) => {
+              const pageHighlights = highlights.filter((hl) => hl.page === pageNumber && hl.rects.length > 0);
+              return (
+                <div
+                  key={`draw-box-${pageNumber}`}
+                  className="pdf-drawing-page-box"
+                  style={{ top, left, width, height }}
+                >
+                  {pageHighlights.length > 0 && (
+                    <div className="pdf-highlight-layer" data-reader-theme={readerTheme}>
+                      {pageHighlights.map((hl) =>
+                        hl.rects.map(([rx, ry, rw, rh], idx) => (
+                          <button
+                            key={`${hl.id}-${idx}`}
+                            type="button"
+                            className={`pdf-highlight-rect color-${hl.color} ${activeHighlightId === hl.id ? "is-active" : ""}`}
+                            style={{
+                              left: `${rx * 100}%`,
+                              top: `${ry * 100}%`,
+                              width: `${rw * 100}%`,
+                              height: `${rh * 100}%`,
+                              pointerEvents: isDrawingActive ? "none" : "auto",
+                            }}
+                            title={hl.note ? hl.note : hl.quote}
+                            aria-label={hl.note ? hl.note : hl.quote}
+                            onClick={() => onSelectHighlight?.(hl.id)}
+                          />
+                        )),
+                      )}
+                    </div>
+                  )}
+                  <PageDrawingLayer
+                    width={width}
+                    height={height}
+                    strokes={annotationsByPage[String(pageNumber)] || []}
+                    isDrawingActive={isDrawingActive}
+                    brush={brush}
+                    onAddStroke={(stroke) => onAddStroke(String(pageNumber), stroke)}
+                    onEraseStroke={(strokeId) => onEraseStroke(String(pageNumber), strokeId)}
+                  />
+                </div>
+              );
+            })}
           </div>
         </div>
       </div>

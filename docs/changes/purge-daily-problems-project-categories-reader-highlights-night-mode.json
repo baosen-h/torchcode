@@ -1,0 +1,81 @@
+{
+  "change": {
+    "id": "purge-daily-problems-project-categories-reader-highlights-night-mode",
+    "date": "2026-12-14",
+    "title": {
+      "zh-CN": "清理全部每日见闻题目、项目库两级分类、文档文字高亮与笔记（含清空本页高亮）与四档夜间护眼阅读模式",
+      "en": "Purge All Daily News Problems, Two-Level Project Categories, Document Text Highlights & Margin Notes (with Clear Page), and 4-Theme Eye-Care Night Reading Mode"
+    },
+    "summary": {
+      "zh-CN": "围绕题库精简、项目组织与沉浸式阅读落地 4 项核心升级：1) 扩展 `api/feature_retirement.py` 与部署流程，支持精准识别并清除所有历史「每日见闻 / 技术回顾」题目（含基于部署前滚动备份识别已解绑的旧见闻题并自动清理空分类），同时 100% 保留个人自建题与内置/课程练习；2) 项目库 `/projects` 新增与文档书架一致的「一级领域 / 二级子类」两级分类体系（`project_categories` 表 + `POST/DELETE /api/projects/categories` + `PATCH /api/projects/{id}`），支持顶栏一级聚合筛选、二级子标签条、卡片分类路径徽标及一键新建分类；3) 文档阅读器新增零 Portal 冲突的「文字高亮 + 读书笔记」系统：选中 PDF 或 Markdown/TXT 任意段落即可 4 色高亮（暖黄 / 薄荷绿 / 晴空蓝 / 柔粉）或「记笔记」，持久化至 `annotations_json`，配套右侧「高亮与笔记」抽屉（点击跳页、编辑笔记、一键清空本页高亮、导出 Markdown 笔记）；4) 新增四档护眼阅读主题（纸白 / 护眼米黄 / 夜间护眼 / 午夜暗黑）——PDF 夜间模式仅对 `.canvasWrapper` 施加 `invert + hue-rotate(180deg)` 保护图表与彩色高亮不反色，同时为 Markdown/TXT 新增字体（含纸书衬线）、行距与页宽排版调节。",
+      "en": "Deliver four major upgrades across library cleanup, project organization, and immersive reading: 1) extend `api/feature_retirement.py` and VPS deploy to surgically remove all historical Daily News problems (including backup-assisted detection of previously unlinked daily tasks + empty-category cleanup) while preserving all personal, builtin, and course problems; 2) add 2-level categories (`project_categories` with `parent_id`) to `/projects` mirroring the Document Bookshelf—rolled-up 1st-level shelf tabs, 2nd-level subcategory pills, category badges on cards, and inline 1st/2nd-level creation; 3) add a portal-free Text Highlight & Margin Notes system to the Document Reader (4 highlight colors, instant note capture from selection, unified `annotations_json` persistence, right-side Notes drawer with click-to-jump, one-click Clear Current Page Highlights, and Markdown export); 4) add 4 eye-care reading themes (Paper / Warm Sepia / Night Sky / Midnight) using canvas-only `invert + hue-rotate(180deg)` so PDF charts and highlights stay true-color at night, plus print typography controls (Serif/Sans, line-height, margins) for text/Markdown documents."
+    }
+  },
+  "section": "六、实现练习",
+  "paths": {
+    "api": [
+      "api/feature_retirement.py",
+      "api/library.py",
+      "api/project_export.py",
+      "api/documents.py",
+      "api/main.py"
+    ],
+    "web": [
+      "web/src/lib/documents.ts",
+      "web/src/components/document-notes-panel.tsx",
+      "web/src/components/pdf-reader.tsx",
+      "web/src/components/document-reader.tsx",
+      "web/src/components/projects-library.tsx",
+      "web/src/app/documents.css",
+      "web/src/app/projects.css",
+      "web/src/lib/translations.ts"
+    ]
+  },
+  "problem": {
+    "key": "torchcode-build.merge-line-highlight-rects",
+    "title": "实现阅读器选区高亮矩形的同行合并与归一化",
+    "title_en": "Implement Normalized Same-Line Highlight Rectangle Merging",
+    "difficulty": "Easy",
+    "categories": ["Web 开发与数据工程/数据管线、备份与发布"],
+    "description": "实现 TorchCode 文档阅读器中的高亮矩形合并函数 `merge_highlight_rects(rects, y_tol=0.008, gap_tol=0.012)`：浏览器 `Range.getClientRects()` 对同一行文本常返回多个相邻或重叠的细碎归一化矩形 `[x, y, w, h]`（均在 `[0, 1]` 内），将同一行且水平相邻/重叠的矩形合并为连续高亮条，减少渲染节点并消除拼缝。\n\n### Signature\n```python\ndef merge_highlight_rects(\n    rects: list[list[float]],\n    y_tol: float = 0.008,\n    gap_tol: float = 0.012,\n) -> list[list[float]]:\n    # Each rect is [x, y, w, h] in [0, 1]\n```\n\n### Requirements\n- 过滤掉宽度 `< 0.002` 或高度 `< 0.002` 的噪点矩形\n- 按顺序扫描剩余矩形：若当前矩形 `[x, y, w, h]` 与结果列表中最后一个矩形 `prev = [px, py, pw, ph]` 满足：\n  - `abs(py - y) <= y_tol`\n  - `abs(ph - h) <= 0.01`\n  - `x <= px + pw + gap_tol` 且 `x + w >= px - gap_tol`\n  则将二者合并为一个外包矩形：`nx = min(px, x)`，`nr = max(px + pw, x + w)`，`nw = nr - nx`，`ny = min(py, y)`，`nh = max(ph, h)`\n- 否则作为新矩形追加到结果列表\n- 返回新列表（不修改输入 `rects`）\n\n### Steps\n- 过滤极小噪点 → 顺序与上一条比对同行和水平间距条件 → 满足则合并外包框，否则追加 → 返回结果\n\n> **提示**\n> 合并同一行的碎片矩形不仅能让高亮边缘平滑无重影，还能把跨段选区的 JSON 体积缩小 3–5 倍。",
+    "description_en": "Implement `merge_highlight_rects(rects, y_tol=0.008, gap_tol=0.012)` from TorchCode's document highlight overlay: browser `Range.getClientRects()` often splits a single line of PDF text into many tiny adjacent/overlapping normalized `[x, y, w, h]` boxes. Merge adjacent same-line fragments into clean continuous bars.\n\n### Signature\n```python\ndef merge_highlight_rects(\n    rects: list[list[float]],\n    y_tol: float = 0.008,\n    gap_tol: float = 0.012,\n) -> list[list[float]]:\n    # Each rect is [x, y, w, h] in [0, 1]\n```\n\n### Requirements\n- Drop tiny noise boxes with `w < 0.002` or `h < 0.002`\n- Scan sequentially: if `[x, y, w, h]` and the last merged rect `prev = [px, py, pw, ph]` satisfy `abs(py - y) <= y_tol`, `abs(ph - h) <= 0.01`, `x <= px + pw + gap_tol`, and `x + w >= px - gap_tol`, merge into `[min(px, x), min(py, y), max(px + pw, x + w) - min(px, x), max(ph, h)]`\n- Otherwise append as a new rect\n- Return a new list without mutating the input\n\n### Steps\n- Filter noise rects -> check same-line & horizontal adjacency against previous rect -> merge bounding span or append -> return merged list\n\n> **Hint**\n> Merging same-line text fragments removes double-alpha seams in `multiply` highlights and shrinks persisted annotation JSON by 3–5x.",
+    "examples": [
+      {
+        "input": "merge_highlight_rects([[0.10, 0.20, 0.15, 0.02], [0.255, 0.201, 0.20, 0.02]])",
+        "output": "[[0.1, 0.2, 0.355, 0.02]]",
+        "explanation": "两个同行且间距 0.005 <= 0.012 的片段合并为一条完整高亮。",
+        "explanation_en": "Two same-line fragments separated by 0.005 <= 0.012 merge into one clean bar."
+      },
+      {
+        "input": "merge_highlight_rects([[0.10, 0.20, 0.30, 0.02], [0.10, 0.25, 0.25, 0.02]])",
+        "output": "[[0.1, 0.2, 0.3, 0.02], [0.1, 0.25, 0.25, 0.02]]",
+        "explanation": "两行 y 坐标差 0.05 > 0.008，保持为两条独立高亮。",
+        "explanation_en": "Two different lines (dy = 0.05 > 0.008) remain separate highlight bars."
+      }
+    ],
+    "images": [],
+    "initial_code": "# ✏️ YOUR IMPLEMENTATION HERE\n\ndef merge_highlight_rects(\n    rects: list[list[float]],\n    y_tol: float = 0.008,\n    gap_tol: float = 0.012,\n) -> list[list[float]]:\n    pass  # Filter noise and merge adjacent same-line normalized highlight rects\n",
+    "solution": "### 核心思路\n- 浏览器的 `Range.getClientRects()` 会为 PDF 文本层中每个字形或 `<span>` 切片分别生成矩形，导致同一行出现许多相邻/轻微重叠的小方块。\n- 顺序遍历矩形列表：\n  1. 跳过宽或高 `< 0.002` 的无效微矩形（如换行符空框）。\n  2. 检查当前矩形与结果末尾矩形是否处于同一行（`|py - y| <= y_tol` 且高度差 `<= 0.01`）且在水平容差 `gap_tol` 内相邻或重叠。\n  3. 若满足则原地扩展上一个矩形的外包范围 `[min_x, min_y, max_right - min_x, max_h]`，否则追加新矩形。\n\n### 复杂度分析\n- **时间复杂度**：$O(N)$，单次线性扫描全部选区片段。\n- **空间复杂度**：$O(N)$，存储合并后的高亮矩形列表（通常远小于输入长度）。\n\n### 参考实现\n```python\ndef merge_highlight_rects(\n    rects: list[list[float]],\n    y_tol: float = 0.008,\n    gap_tol: float = 0.012,\n) -> list[list[float]]:\n    merged: list[list[float]] = []\n    for rect in rects:\n        x, y, w, h = rect\n        if w < 0.002 or h < 0.002:\n            continue\n        if merged:\n            px, py, pw, ph = merged[-1]\n            if (\n                abs(py - y) <= y_tol\n                and abs(ph - h) <= 0.01\n                and x <= px + pw + gap_tol\n                and x + w >= px - gap_tol\n            ):\n                nx = min(px, x)\n                nr = max(px + pw, x + w)\n                merged[-1] = [nx, min(py, y), nr - nx, max(ph, h)]\n                continue\n        merged.append([x, y, w, h])\n    return merged\n```",
+    "solution_en": "### Approach\n- `Range.getClientRects()` emits one box per PDF.js text-layer `<span>`, fragmenting a single highlighted line into many tiny boxes.\n- In a single linear pass:\n  1. Discard noise rects with `w < 0.002` or `h < 0.002`.\n  2. Check whether the current rect sits on the same line as `merged[-1]` (`abs(py - y) <= y_tol` and `abs(ph - h) <= 0.01`) and overlaps or falls within `gap_tol` horizontally.\n  3. Expand `merged[-1]` to the combined bounding span, or append a new rect.\n\n### Complexity\n- **Time**: $O(N)$ single linear scan.\n- **Space**: $O(N)$ for the merged output list.\n\n### Reference Implementation\n```python\ndef merge_highlight_rects(\n    rects: list[list[float]],\n    y_tol: float = 0.008,\n    gap_tol: float = 0.012,\n) -> list[list[float]]:\n    merged: list[list[float]] = []\n    for rect in rects:\n        x, y, w, h = rect\n        if w < 0.002 or h < 0.002:\n            continue\n        if merged:\n            px, py, pw, ph = merged[-1]\n            if (\n                abs(py - y) <= y_tol\n                and abs(ph - h) <= 0.01\n                and x <= px + pw + gap_tol\n                and x + w >= px - gap_tol\n            ):\n                nx = min(px, x)\n                nr = max(px + pw, x + w)\n                merged[-1] = [nx, min(py, y), nr - nx, max(ph, h)]\n                continue\n        merged.append([x, y, w, h])\n    return merged\n```",
+    "test_cases": [
+      {
+        "id": "merge-same-line",
+        "name": "合并同行相邻片段",
+        "code": "res = merge_highlight_rects([[0.10, 0.20, 0.15, 0.02], [0.255, 0.201, 0.20, 0.02]])\nassert len(res) == 1\nassert abs(res[0][0] - 0.10) < 1e-6 and abs(res[0][2] - 0.355) < 1e-6",
+        "enabled": true
+      },
+      {
+        "id": "keep-multiline-separate",
+        "name": "不同行保持独立矩形",
+        "code": "res = merge_highlight_rects([[0.10, 0.20, 0.30, 0.02], [0.10, 0.25, 0.25, 0.02]])\nassert len(res) == 2",
+        "enabled": true
+      },
+      {
+        "id": "filter-noise-and-pure",
+        "name": "过滤微噪点且不修改原输入",
+        "code": "raw = [[0.1, 0.2, 0.001, 0.02], [0.1, 0.2, 0.2, 0.02]]\nres = merge_highlight_rects(raw)\nassert res == [[0.1, 0.2, 0.2, 0.02]] and len(raw) == 2",
+        "enabled": true
+      }
+    ]
+  }
+}

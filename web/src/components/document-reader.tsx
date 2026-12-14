@@ -12,6 +12,7 @@ import {
   Copy,
   FileText,
   FolderKanban,
+  Highlighter,
   Maximize,
   Minimize,
   Minus,
@@ -22,7 +23,9 @@ import {
   RotateCw,
   ScanLine,
   Sparkles,
+  StickyNote,
   Sun,
+  Type,
 } from "lucide-react";
 import { api, errorMessage } from "@/lib/api";
 import {
@@ -37,14 +40,95 @@ import {
   type DocumentProblemSource,
   type DocumentProjectSource,
   type DrawingStroke,
+  type HighlightColor,
+  type ReaderTheme,
   type ReadingPosition,
   type StoredDocument,
+  type TextHighlight,
 } from "@/lib/documents";
 import { useLanguage } from "@/lib/i18n";
 import { DrawingToolPanel, PageDrawingLayer, type DrawingBrushState } from "./document-drawing-panel";
+import { DocumentNotesPanel, HIGHLIGHT_COLORS } from "./document-notes-panel";
 import { MarkdownContent } from "./markdown-content";
 import type { PdfReaderHandle } from "./pdf-reader";
 import { ErrorNotice } from "./ui";
+
+const READER_THEME_KEY = "torchcode:reader:theme";
+const READER_TYPO_KEY = "torchcode:reader:typo";
+type ReaderTypo = { lineHeight: number; maxWidth: number; serif: boolean };
+const DEFAULT_TYPO: ReaderTypo = { lineHeight: 1.78, maxWidth: 820, serif: false };
+
+function readStoredTheme(): ReaderTheme {
+  try {
+    const raw = window.localStorage.getItem(READER_THEME_KEY);
+    if (raw === "day" || raw === "sepia" || raw === "night" || raw === "midnight") return raw;
+  } catch { /* optional */ }
+  return "day";
+}
+
+function readStoredTypo(): ReaderTypo {
+  try {
+    const raw = JSON.parse(window.localStorage.getItem(READER_TYPO_KEY) || "null");
+    if (raw && typeof raw.lineHeight === "number" && typeof raw.maxWidth === "number") {
+      return { lineHeight: raw.lineHeight, maxWidth: raw.maxWidth, serif: Boolean(raw.serif) };
+    }
+  } catch { /* optional */ }
+  return DEFAULT_TYPO;
+}
+
+function createHighlightId(): string {
+  return `hl_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
+}
+
+function captureSelectionRects(
+  isNativePdf: boolean,
+  fallbackPage: number,
+  articleEl: HTMLElement | null,
+): { page: number; rects: [number, number, number, number][] } {
+  const sel = window.getSelection();
+  if (!sel || sel.isCollapsed || sel.rangeCount === 0) return { page: fallbackPage, rects: [] };
+  const range = sel.getRangeAt(0);
+  const rawRects = Array.from(range.getClientRects()).filter((r) => r.width >= 2 && r.height >= 2);
+  if (!rawRects.length) return { page: fallbackPage, rects: [] };
+
+  let targetEl: HTMLElement | null = null;
+  let page = fallbackPage;
+  if (isNativePdf) {
+    const anchor = range.startContainer instanceof Element ? range.startContainer : range.startContainer.parentElement;
+    const pageEl = anchor?.closest<HTMLElement>(".page[data-page-number]") ?? null;
+    if (pageEl) {
+      targetEl = pageEl;
+      const parsed = Number(pageEl.dataset.pageNumber);
+      if (Number.isInteger(parsed) && parsed >= 1) page = parsed;
+    }
+  } else {
+    targetEl = articleEl;
+    page = 1;
+  }
+  if (!targetEl) return { page, rects: [] };
+  const bounds = targetEl.getBoundingClientRect();
+  if (bounds.width <= 0 || bounds.height <= 0) return { page, rects: [] };
+
+  const normalized: [number, number, number, number][] = [];
+  for (const r of rawRects) {
+    const x = Math.max(0, Math.min(1, (r.left - bounds.left) / bounds.width));
+    const y = Math.max(0, Math.min(1, (r.top - bounds.top) / bounds.height));
+    const w = Math.max(0, Math.min(1 - x, r.width / bounds.width));
+    const h = Math.max(0, Math.min(1 - y, r.height / bounds.height));
+    if (w < 0.002 || h < 0.002) continue;
+    // Merge adjacent boxes on the same text line
+    const prev = normalized[normalized.length - 1];
+    if (prev && Math.abs(prev[1] - y) < 0.008 && Math.abs(prev[3] - h) < 0.01 && x <= prev[0] + prev[2] + 0.012) {
+      const right = Math.max(prev[0] + prev[2], x + w);
+      prev[0] = Math.min(prev[0], x);
+      prev[2] = right - prev[0];
+      prev[3] = Math.max(prev[3], h);
+    } else {
+      normalized.push([x, y, w, h]);
+    }
+  }
+  return { page, rects: normalized.slice(0, 120) };
+}
 
 type Heading = { id: string; label: string; level: number };
 type ExtractedText = { text: string; truncated: boolean };
@@ -89,27 +173,51 @@ export function DocumentReader({
   const [zoom, setZoom] = useState(initialPosition.zoom);
   const pendingPosition = useRef<ReadingPosition | undefined>(undefined);
   const saveTimer = useRef<number | undefined>(undefined);
-  const [isPaperLight, setIsPaperLight] = useState(true);
+  const [readerTheme, setReaderTheme] = useState<ReaderTheme>(() =>
+    typeof window !== "undefined" ? readStoredTheme() : "day",
+  );
+  const [typo, setTypo] = useState<ReaderTypo>(() =>
+    typeof window !== "undefined" ? readStoredTypo() : DEFAULT_TYPO,
+  );
+  const [isTypoOpen, setIsTypoOpen] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [isNavOpen, setIsNavOpen] = useState(false);
   const [headings, setHeadings] = useState<Heading[]>([]);
   const [downloadError, setDownloadError] = useState("");
   const [progressError, setProgressError] = useState("");
 
-  // Painting / drawing state
+  // Painting / drawing + text highlights & margin notes state
   const [isDrawingOpen, setIsDrawingOpen] = useState(false);
+  const [isNotesOpen, setIsNotesOpen] = useState(false);
+  const [focusedHighlightId, setFocusedHighlightId] = useState("");
   const [brush, setBrush] = useState<DrawingBrushState>({
     tool: "pen",
     color: "#3b82f6",
     size: 4,
   });
   const [annotations, setAnnotations] = useState<Record<string, DrawingStroke[]>>({});
+  const [highlights, setHighlights] = useState<TextHighlight[]>([]);
+  const annotationsRef = useRef<Record<string, DrawingStroke[]>>({});
+  const highlightsRef = useRef<TextHighlight[]>([]);
   const [undoStack, setUndoStack] = useState<Record<string, DrawingStroke[]>[]>([]);
   const [redoStack, setRedoStack] = useState<Record<string, DrawingStroke[]>[]>([]);
   const [annotationStatus, setAnnotationStatus] = useState("");
-  const pendingAnnotationsRef = useRef<Record<string, DrawingStroke[]> | null>(null);
+  const hasPendingAnnotationSaveRef = useRef(false);
   const annotationTimerRef = useRef<number | undefined>(undefined);
   const [articleSize, setArticleSize] = useState({ width: 0, height: 0 });
+
+  function updateReaderTheme(next: ReaderTheme) {
+    setReaderTheme(next);
+    try { window.localStorage.setItem(READER_THEME_KEY, next); } catch { /* optional */ }
+  }
+
+  function updateTypo(patch: Partial<ReaderTypo>) {
+    setTypo((prev) => {
+      const next = { ...prev, ...patch };
+      try { window.localStorage.setItem(READER_TYPO_KEY, JSON.stringify(next)); } catch { /* optional */ }
+      return next;
+    });
+  }
 
   const isPdf = item.format === "pdf" || item.format === "doc";
   const previewError = item.format === "doc" ? item.preview_error : "";
@@ -117,14 +225,20 @@ export function DocumentReader({
   const isNativePdf = isPdf && !isTextView;
   const activePageKey = isNativePdf ? String(pdfPage) : "text";
   const activePageStrokes = annotations[activePageKey] || [];
+  const activePageHighlightCount = highlights.filter((hl) => (!isNativePdf ? true : hl.page === pdfPage)).length;
 
-  // Load saved annotations for this document
+  // Load saved annotations & highlights for this document
   useEffect(() => {
     const controller = new AbortController();
-    void api<DocumentAnnotations>(`/documents/${item.id}/annotations`, { signal: controller.signal })
+    void api<DocumentAnnotations>(`/documents/${item.id}/annotations`, { signal: controller.signal, cache: "no-store" })
       .then((res) => {
-        if (!controller.signal.aborted && res?.pages) {
-          setAnnotations(res.pages);
+        if (!controller.signal.aborted && res) {
+          const loadedPages = res.pages || {};
+          const loadedHighlights = res.highlights || [];
+          annotationsRef.current = loadedPages;
+          highlightsRef.current = loadedHighlights;
+          setAnnotations(loadedPages);
+          setHighlights(loadedHighlights);
         }
       })
       .catch(() => undefined);
@@ -132,17 +246,27 @@ export function DocumentReader({
   }, [item.id]);
 
   const flushAnnotations = useCallback(() => {
-    const pages = pendingAnnotationsRef.current;
-    if (!pages || isReadOnly) return;
-    pendingAnnotationsRef.current = null;
+    if (!hasPendingAnnotationSaveRef.current || isReadOnly) return;
+    hasPendingAnnotationSaveRef.current = false;
     void api(`/documents/${item.id}/annotations`, {
       method: "PUT",
-      body: JSON.stringify({ pages }),
+      body: JSON.stringify({
+        pages: annotationsRef.current,
+        highlights: highlightsRef.current,
+      }),
       keepalive: true,
     })
-      .then(() => setAnnotationStatus(t("涂鸦已保存")))
-      .catch(() => setAnnotationStatus(t("涂鸦暂未保存，请检查连接。")));
+      .then(() => setAnnotationStatus(t("批注与涂鸦已保存")))
+      .catch(() => setAnnotationStatus(t("批注暂未保存，请检查连接。")));
   }, [item.id, isReadOnly, t]);
+
+  const scheduleAnnotationSave = useCallback(() => {
+    if (isReadOnly) return;
+    hasPendingAnnotationSaveRef.current = true;
+    setAnnotationStatus(t("正在保存批注…"));
+    window.clearTimeout(annotationTimerRef.current);
+    annotationTimerRef.current = window.setTimeout(flushAnnotations, 600);
+  }, [flushAnnotations, isReadOnly, t]);
 
   useEffect(() => {
     window.addEventListener("pagehide", flushAnnotations);
@@ -157,19 +281,79 @@ export function DocumentReader({
     (updater: (prev: Record<string, DrawingStroke[]>) => Record<string, DrawingStroke[]>) => {
       setAnnotations((prev) => {
         const next = updater(prev);
+        annotationsRef.current = next;
         setUndoStack((stack) => [...stack.slice(-39), prev]);
         setRedoStack([]);
-        if (!isReadOnly) {
-          pendingAnnotationsRef.current = next;
-          setAnnotationStatus(t("正在保存涂鸦…"));
-          window.clearTimeout(annotationTimerRef.current);
-          annotationTimerRef.current = window.setTimeout(flushAnnotations, 700);
-        }
+        scheduleAnnotationSave();
         return next;
       });
     },
-    [flushAnnotations, isReadOnly, t],
+    [scheduleAnnotationSave],
   );
+
+  const commitHighlights = useCallback(
+    (updater: (prev: TextHighlight[]) => TextHighlight[]) => {
+      setHighlights((prev) => {
+        const next = updater(prev);
+        highlightsRef.current = next;
+        scheduleAnnotationSave();
+        return next;
+      });
+    },
+    [scheduleAnnotationSave],
+  );
+
+  function addHighlightFromSelection(color: HighlightColor, openNoteEditor = false) {
+    if (isReadOnly) return;
+    const quote = selectionText.current.trim();
+    if (!quote) return;
+    const { page, rects } = captureSelectionRects(isNativePdf, pdfPage, articleRef.current);
+    const id = createHighlightId();
+    const entry: TextHighlight = {
+      id,
+      page,
+      color,
+      quote: quote.slice(0, 4000),
+      note: "",
+      rects,
+      created_at: new Date().toISOString(),
+    };
+    commitHighlights((prev) => [entry, ...prev]);
+    window.getSelection()?.removeAllRanges();
+    setHasSelection(false);
+    if (openNoteEditor) {
+      setIsDrawingOpen(false);
+      setIsNotesOpen(true);
+      setFocusedHighlightId(id);
+    }
+  }
+
+  const handleUpdateHighlight = useCallback(
+    (id: string, patch: Partial<Pick<TextHighlight, "note" | "color">>) => {
+      commitHighlights((prev) => prev.map((hl) => (hl.id === id ? { ...hl, ...patch } : hl)));
+    },
+    [commitHighlights],
+  );
+
+  const handleDeleteHighlight = useCallback(
+    (id: string) => {
+      commitHighlights((prev) => prev.filter((hl) => hl.id !== id));
+      setFocusedHighlightId((prev) => (prev === id ? "" : prev));
+    },
+    [commitHighlights],
+  );
+
+  const handleClearCurrentPageHighlights = useCallback(() => {
+    commitHighlights((prev) =>
+      isNativePdf ? prev.filter((hl) => hl.page !== pdfPage) : [],
+    );
+  }, [commitHighlights, isNativePdf, pdfPage]);
+
+  const handleSelectHighlight = useCallback((id: string) => {
+    setIsDrawingOpen(false);
+    setIsNotesOpen(true);
+    setFocusedHighlightId(id);
+  }, []);
 
   const handleAddStroke = useCallback(
     (pageKey: string, stroke: DrawingStroke) => {
@@ -198,34 +382,28 @@ export function DocumentReader({
       if (!stack.length) return stack;
       const previous = stack[stack.length - 1];
       setAnnotations((current) => {
+        annotationsRef.current = previous;
         setRedoStack((r) => [...r.slice(-39), current]);
-        if (!isReadOnly) {
-          pendingAnnotationsRef.current = previous;
-          window.clearTimeout(annotationTimerRef.current);
-          annotationTimerRef.current = window.setTimeout(flushAnnotations, 700);
-        }
+        scheduleAnnotationSave();
         return previous;
       });
       return stack.slice(0, -1);
     });
-  }, [flushAnnotations, isReadOnly]);
+  }, [scheduleAnnotationSave]);
 
   const handleRedo = useCallback(() => {
     setRedoStack((stack) => {
       if (!stack.length) return stack;
       const next = stack[stack.length - 1];
       setAnnotations((current) => {
+        annotationsRef.current = next;
         setUndoStack((u) => [...u.slice(-39), current]);
-        if (!isReadOnly) {
-          pendingAnnotationsRef.current = next;
-          window.clearTimeout(annotationTimerRef.current);
-          annotationTimerRef.current = window.setTimeout(flushAnnotations, 700);
-        }
+        scheduleAnnotationSave();
         return next;
       });
       return stack.slice(0, -1);
     });
-  }, [flushAnnotations, isReadOnly]);
+  }, [scheduleAnnotationSave]);
 
   const handleClearCurrentPage = useCallback(() => {
     commitAnnotations((prev) => {
@@ -316,27 +494,34 @@ export function DocumentReader({
     return () => controller.abort();
   }, [extracted, isTextView, item.id]);
 
-  const attachArticle = useCallback((article: HTMLElement | null) => {
-    articleRef.current = article;
-    if (!article) return;
-    setHeadings(
-      Array.from(article.querySelectorAll("h1, h2, h3")).map((heading, index) => {
-        heading.id = `document-heading-${index}`;
-        return { id: heading.id, label: heading.textContent ?? "", level: Number(heading.tagName.slice(1)) };
-      }),
-    );
-    setArticleSize({ width: article.clientWidth, height: article.clientHeight });
-  }, []);
-
   useEffect(() => {
     const el = articleRef.current;
-    if (!el || isNativePdf || typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(() => {
-      setArticleSize({ width: el.clientWidth, height: el.clientHeight });
+    if (!el || isNativePdf) return;
+    const nextHeadings = Array.from(el.querySelectorAll("h1, h2, h3")).map((heading, index) => {
+      heading.id = `document-heading-${index}`;
+      return { id: heading.id, label: heading.textContent ?? "", level: Number(heading.tagName.slice(1)) };
     });
+    const measure = () => {
+      setArticleSize((prev) =>
+        prev.width === el.clientWidth && prev.height === el.clientHeight
+          ? prev
+          : { width: el.clientWidth, height: el.clientHeight },
+      );
+    };
+    const frame = window.requestAnimationFrame(() => {
+      setHeadings(nextHeadings);
+      measure();
+    });
+    if (typeof ResizeObserver === "undefined") {
+      return () => window.cancelAnimationFrame(frame);
+    }
+    const observer = new ResizeObserver(measure);
     observer.observe(el);
-    return () => observer.disconnect();
-  }, [isNativePdf, preview, extracted, zoom]);
+    return () => {
+      window.cancelAnimationFrame(frame);
+      observer.disconnect();
+    };
+  }, [isNativePdf, preview, extracted, zoom, typo.maxWidth, typo.lineHeight, typo.serif]);
 
   useEffect(() => {
     const update = () => setIsFullscreen(document.fullscreenElement === root.current);
@@ -490,7 +675,8 @@ export function DocumentReader({
 
   return (
     <section
-      className={`document-reader ${isPaperLight ? "reader-light" : "reader-dark"}`}
+      className={`document-reader reader-theme-${readerTheme}`}
+      data-reader-theme={readerTheme}
       ref={root}
       aria-label={t("文档阅读器")}
     >
@@ -619,13 +805,104 @@ export function DocumentReader({
         </div>
 
         <div className="reader-chrome-right">
+          <div className="reader-theme-switcher" role="group" aria-label={t("阅读护眼主题")}>
+            {(
+              [
+                { id: "day", label: "纸白", icon: Sun },
+                { id: "sepia", label: "米黄", icon: null },
+                { id: "night", label: "夜间", icon: Moon },
+                { id: "midnight", label: "午夜", icon: null },
+              ] as const
+            ).map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                className={`reader-theme-pill theme-${opt.id} ${readerTheme === opt.id ? "is-active" : ""}`}
+                aria-pressed={readerTheme === opt.id}
+                title={t(opt.label)}
+                onClick={() => updateReaderTheme(opt.id)}
+              >
+                <span className={`reader-theme-swatch swatch-${opt.id}`} aria-hidden="true" />
+                <span>{t(opt.label)}</span>
+              </button>
+            ))}
+          </div>
+
+          {!isNativePdf && (
+            <div className="reader-typo-wrap">
+              <button
+                type="button"
+                className={`icon-button ${isTypoOpen ? "is-active" : ""}`}
+                title={t("排版设置")}
+                aria-label={t("排版设置")}
+                aria-expanded={isTypoOpen}
+                onClick={() => setIsTypoOpen((open) => !open)}
+              >
+                <Type size={15} />
+              </button>
+              {isTypoOpen && (
+                <div className="reader-typo-popover" role="dialog" aria-label={t("排版设置")}>
+                  <div className="reader-typo-row">
+                    <span>{t("字体")}</span>
+                    <div className="reader-typo-seg">
+                      <button type="button" className={!typo.serif ? "is-active" : ""} onClick={() => updateTypo({ serif: false })}>{t("无衬线")}</button>
+                      <button type="button" className={typo.serif ? "is-active" : ""} onClick={() => updateTypo({ serif: true })}>{t("纸书衬线")}</button>
+                    </div>
+                  </div>
+                  <div className="reader-typo-row">
+                    <span>{t("行距")}</span>
+                    <div className="reader-typo-seg">
+                      {[1.58, 1.78, 2.0].map((lh) => (
+                        <button key={lh} type="button" className={typo.lineHeight === lh ? "is-active" : ""} onClick={() => updateTypo({ lineHeight: lh })}>{lh}</button>
+                      ))}
+                    </div>
+                  </div>
+                  <div className="reader-typo-row">
+                    <span>{t("页宽")}</span>
+                    <div className="reader-typo-seg">
+                      {([
+                        { w: 680, label: "窄" },
+                        { w: 820, label: "适中" },
+                        { w: 980, label: "宽" },
+                      ] as const).map((m) => (
+                        <button key={m.w} type="button" className={typo.maxWidth === m.w ? "is-active" : ""} onClick={() => updateTypo({ maxWidth: m.w })}>{t(m.label)}</button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
+          <button
+            type="button"
+            className={`button button-small reader-notes-toggle ${isNotesOpen ? "is-active" : ""}`}
+            aria-pressed={isNotesOpen}
+            title={t("高亮与读书笔记")}
+            onClick={() => {
+              setIsNotesOpen((open) => {
+                if (!open) setIsDrawingOpen(false);
+                return !open;
+              });
+            }}
+          >
+            <Highlighter size={14} />
+            <span>{t("笔记")}</span>
+            {highlights.length > 0 && <span className="reader-count-badge">{highlights.length}</span>}
+          </button>
+
           {!isReadOnly && (
             <button
               type="button"
               className={`button button-small reader-draw-toggle ${isDrawingOpen ? "is-active" : ""}`}
               aria-pressed={isDrawingOpen}
               title={t("画笔与批注")}
-              onClick={() => setIsDrawingOpen((open) => !open)}
+              onClick={() => {
+                setIsDrawingOpen((open) => {
+                  if (!open) setIsNotesOpen(false);
+                  return !open;
+                });
+              }}
             >
               <PenTool size={14} />
               <span>{t("涂鸦")}</span>
@@ -666,18 +943,6 @@ export function DocumentReader({
             >
               <Sparkles size={14} />
               <span>{t("出题")}</span>
-            </button>
-          )}
-
-          {!isNativePdf && (
-            <button
-              type="button"
-              className="icon-button"
-              title={t(isPaperLight ? "深色阅读" : "浅色阅读")}
-              aria-label={t(isPaperLight ? "深色阅读" : "浅色阅读")}
-              onClick={() => setIsPaperLight(!isPaperLight)}
-            >
-              {isPaperLight ? <Moon size={16} /> : <Sun size={16} />}
             </button>
           )}
 
@@ -736,6 +1001,10 @@ export function DocumentReader({
                     onView={onPdfView}
                     onReady={onPdfReady}
                     annotationsByPage={annotations}
+                    highlights={highlights}
+                    activeHighlightId={focusedHighlightId}
+                    onSelectHighlight={handleSelectHighlight}
+                    readerTheme={readerTheme}
                     isDrawingActive={isDrawingOpen}
                     brush={brush}
                     onAddStroke={handleAddStroke}
@@ -754,10 +1023,40 @@ export function DocumentReader({
               )}
               {!isNativePdf && (!isTextView || extracted) && (
                 <article
-                  ref={attachArticle}
-                  className="document-paper"
-                  style={{ fontSize: `${(16 * zoom) / 100}px`, position: "relative" }}
+                  ref={articleRef}
+                  className={`document-paper ${typo.serif ? "is-serif" : ""}`}
+                  style={{
+                    fontSize: `${(16 * zoom) / 100}px`,
+                    lineHeight: typo.lineHeight,
+                    maxWidth: `${typo.maxWidth}px`,
+                    position: "relative",
+                  }}
                 >
+                  {highlights.filter((hl) => hl.rects.length > 0).length > 0 && (
+                    <div className="pdf-highlight-layer" data-reader-theme={readerTheme}>
+                      {highlights
+                        .filter((hl) => hl.rects.length > 0)
+                        .map((hl) =>
+                          hl.rects.map(([rx, ry, rw, rh], idx) => (
+                            <button
+                              key={`${hl.id}-${idx}`}
+                              type="button"
+                              className={`pdf-highlight-rect color-${hl.color} ${focusedHighlightId === hl.id ? "is-active" : ""}`}
+                              style={{
+                                left: `${rx * 100}%`,
+                                top: `${ry * 100}%`,
+                                width: `${rw * 100}%`,
+                                height: `${rh * 100}%`,
+                                pointerEvents: isDrawingOpen ? "none" : "auto",
+                              }}
+                              title={hl.note || hl.quote}
+                              aria-label={hl.note || hl.quote}
+                              onClick={() => handleSelectHighlight(hl.id)}
+                            />
+                          )),
+                        )}
+                    </div>
+                  )}
                   {isTextView && <pre className="document-plain">{extracted?.text}</pre>}
                   {item.format === "md" && preview && <MarkdownContent preserveHeading>{preview.value}</MarkdownContent>}
                   {item.format === "txt" && preview && <pre className="document-plain">{preview.value}</pre>}
@@ -791,8 +1090,50 @@ export function DocumentReader({
           />
         )}
 
+        {isNotesOpen && (
+          <DocumentNotesPanel
+            documentTitle={documentTitle(item, locale)}
+            currentPage={pdfPage}
+            isPdf={isNativePdf}
+            highlights={highlights}
+            focusedHighlightId={focusedHighlightId}
+            isReadOnly={isReadOnly}
+            onJumpToPage={goToPdfPage}
+            onUpdateHighlight={handleUpdateHighlight}
+            onDeleteHighlight={handleDeleteHighlight}
+            onClearCurrentPageHighlights={handleClearCurrentPageHighlights}
+            onClose={() => setIsNotesOpen(false)}
+          />
+        )}
+
         {hasSelection && !isDrawingOpen && (
           <div className="reader-selection-bar" role="toolbar" aria-label={t("选区快捷操作")}>
+            {!isReadOnly && (
+              <div className="reader-hl-colors" role="group" aria-label={t("高亮颜色")}>
+                {HIGHLIGHT_COLORS.map((c) => (
+                  <button
+                    key={c.id}
+                    type="button"
+                    className="reader-hl-dot"
+                    style={{ backgroundColor: c.hex }}
+                    title={t("高亮（{0}）", t(c.label))}
+                    aria-label={t("高亮（{0}）", t(c.label))}
+                    onMouseDown={(event) => event.preventDefault()}
+                    onClick={() => addHighlightFromSelection(c.id, false)}
+                  />
+                ))}
+                <button
+                  type="button"
+                  className="button button-small"
+                  onMouseDown={(event) => event.preventDefault()}
+                  onClick={() => addHighlightFromSelection("yellow", true)}
+                >
+                  <StickyNote size={14} />
+                  {t("记笔记")}
+                </button>
+              </div>
+            )}
+            <span className="reader-selection-sep" aria-hidden="true" />
             <button
               type="button"
               className="button button-small"
@@ -800,7 +1141,7 @@ export function DocumentReader({
               onClick={() => void copySelection()}
             >
               {isCopied ? <Check size={14} /> : <Copy size={14} />}
-              {t(isCopied ? "已复制" : "复制选中文字")}
+              {t(isCopied ? "已复制" : "复制")}
             </button>
             {onCreateProblems && (
               <button
@@ -832,10 +1173,15 @@ export function DocumentReader({
 
       <footer className="reader-footer">
         <span role="status">
-          {copyError || (isDrawingOpen ? t("涂鸦模式中（支持画笔 / 荧光笔 / 橡皮擦，Ctrl+Z 撤销）") : t(isPdf ? "支持缩略图、目录跳转、选中文字与涂鸦批注" : "支持目录导航、选中文字与涂鸦批注"))}
+          {copyError || (isDrawingOpen ? t("涂鸦模式中（支持画笔 / 荧光笔 / 橡皮擦，Ctrl+Z 撤销）") : t(isPdf ? "选中文字可高亮与记笔记 · 支持夜间护眼与涂鸦批注" : "选中文字可高亮与记笔记 · 支持护眼主题与排版调节"))}
         </span>
-        <span role="status">
-          {isReadOnly ? t("只读模式") : annotationStatus || progressError || t("自动记住阅读位置与涂鸦")}
+        <span className="reader-footer-right" role="status">
+          {!isReadOnly && activePageHighlightCount > 0 && (
+            <button type="button" className="text-button" onClick={handleClearCurrentPageHighlights}>
+              {t("清空本页高亮 ({0})", activePageHighlightCount)}
+            </button>
+          )}
+          <span>{isReadOnly ? t("只读模式") : annotationStatus || progressError || t("自动记住阅读位置与批注")}</span>
         </span>
       </footer>
     </section>

@@ -67,12 +67,20 @@ type ProjectFileView = {
   bytes?: number;
 };
 
+export type ProjectCategory = {
+  id: string;
+  name_zh: string;
+  name_en: string;
+  parent_id?: string | null;
+};
+
 export type SavedProject = {
   id: string;
   slug: string;
   title: string;
   description: string;
   study_plan_id?: string | null;
+  category_id?: string | null;
   env_mode: "reuse" | "venv";
   code_source: "draft_or_solution" | "solution" | "draft_only";
   data_mode?: DataMode;
@@ -958,6 +966,13 @@ export function ProjectsLibrary() {
   const { t, locale } = useLanguage();
   const { account, tasks, categories, study_plans: plans = [], refresh: refreshLibrary } = useLibrary();
   const [projects, setProjects] = useState<SavedProject[]>([]);
+  const [projectCategories, setProjectCategories] = useState<ProjectCategory[]>([]);
+  const [categoryFilter, setCategoryFilter] = useState("");
+  const [isCreatingCategory, setIsCreatingCategory] = useState(false);
+  const [newCatZh, setNewCatZh] = useState("");
+  const [newCatEn, setNewCatEn] = useState("");
+  const [newCatParentId, setNewCatParentId] = useState("");
+  const [isSavingCategory, setIsSavingCategory] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState("");
   const [assemblerTarget, setAssemblerTarget] = useState<SavedProject | null | undefined>(undefined);
@@ -966,18 +981,88 @@ export function ProjectsLibrary() {
   const [activeTabByProject, setActiveTabByProject] = useState<Record<string, ProjectCardTab>>({});
   const [activeFileByProject, setActiveFileByProject] = useState<Record<string, string>>({});
   const [activeClipByProject, setActiveClipByProject] = useState<Record<string, string>>({});
-  const [envDrafts, setEnvDrafts] = useState<Record<string, { local_python: string; data_dir: string }>>({});
+  const [envDrafts, setEnvDrafts] = useState<Record<string, { local_python: string; data_dir: string; category_id: string }>>({});
   const [savedEnvId, setSavedEnvId] = useState("");
   const [copiedCmdId, setCopiedCmdId] = useState("");
   const [statusBanner, setStatusBanner] = useState("");
   const canEdit = account?.role !== "guest";
 
+  const projectCatById = useMemo(
+    () => new Map(projectCategories.map((cat) => [cat.id, cat])),
+    [projectCategories],
+  );
+  const projectCatTree = useMemo(() => {
+    const parents = projectCategories.filter((c) => !c.parent_id);
+    const childrenByParent = new Map<string, ProjectCategory[]>();
+    for (const c of projectCategories) {
+      if (c.parent_id && projectCatById.has(c.parent_id)) {
+        const list = childrenByParent.get(c.parent_id) || [];
+        list.push(c);
+        childrenByParent.set(c.parent_id, list);
+      }
+    }
+    return { parents, childrenByParent };
+  }, [projectCategories, projectCatById]);
+
+  const projectCatCounts = useMemo(() => {
+    const direct = new Map<string, number>();
+    const rollup = new Map<string, number>();
+    let uncategorized = 0;
+    for (const proj of projects) {
+      if (!proj.category_id) {
+        uncategorized += 1;
+        continue;
+      }
+      direct.set(proj.category_id, (direct.get(proj.category_id) || 0) + 1);
+      rollup.set(proj.category_id, (rollup.get(proj.category_id) || 0) + 1);
+      const cat = projectCatById.get(proj.category_id);
+      if (cat?.parent_id) {
+        rollup.set(cat.parent_id, (rollup.get(cat.parent_id) || 0) + 1);
+      }
+    }
+    return { direct, rollup, uncategorized };
+  }, [projects, projectCatById]);
+
+  const activeCategoryObj = categoryFilter && categoryFilter !== "uncategorized"
+    ? projectCatById.get(categoryFilter)
+    : undefined;
+  const activeParentId = activeCategoryObj
+    ? (activeCategoryObj.parent_id && projectCatById.has(activeCategoryObj.parent_id)
+      ? activeCategoryObj.parent_id
+      : activeCategoryObj.id)
+    : "";
+  const activeSubCategories = activeParentId ? (projectCatTree.childrenByParent.get(activeParentId) ?? []) : [];
+
+  const visibleProjects = useMemo(() => {
+    if (!categoryFilter) return projects;
+    if (categoryFilter === "uncategorized") return projects.filter((p) => !p.category_id);
+    const childIds = new Set((projectCatTree.childrenByParent.get(categoryFilter) ?? []).map((c) => c.id));
+    return projects.filter((p) => p.category_id === categoryFilter || (p.category_id && childIds.has(p.category_id)));
+  }, [projects, categoryFilter, projectCatTree]);
+
+  function projectCatName(cat: ProjectCategory): string {
+    return locale === "en" ? cat.name_en || cat.name_zh : cat.name_zh || cat.name_en;
+  }
+
+  function projectCatPath(categoryId: string | null | undefined): string {
+    if (!categoryId) return "";
+    const cat = projectCatById.get(categoryId);
+    if (!cat) return "";
+    const selfName = projectCatName(cat);
+    if (cat.parent_id) {
+      const parent = projectCatById.get(cat.parent_id);
+      if (parent) return `${projectCatName(parent)} · ${selfName}`;
+    }
+    return selfName;
+  }
+
   const loadProjects = useCallback(async () => {
     setIsLoading(true);
     setError("");
     try {
-      const data = await api<{ projects: SavedProject[] }>("/projects");
+      const data = await api<{ projects: SavedProject[]; categories?: ProjectCategory[] }>("/projects", { cache: "no-store" });
       setProjects(data.projects || []);
+      setProjectCategories(data.categories || []);
     } catch (failure) {
       setError(errorMessage(failure));
     } finally {
@@ -997,8 +1082,35 @@ export function ProjectsLibrary() {
         [project.id]: {
           local_python: project.local_python || readLocalPref(LOCAL_PYTHON_KEY),
           data_dir: project.data_dir || "",
+          category_id: project.category_id || "",
         },
       }));
+    }
+  }
+
+  async function createProjectCategoryInline() {
+    if (!newCatZh.trim() || isSavingCategory) return;
+    setIsSavingCategory(true);
+    setError("");
+    try {
+      const created = await api<ProjectCategory>("/projects/categories", {
+        method: "POST",
+        body: JSON.stringify({
+          name_zh: newCatZh.trim(),
+          name_en: (newCatEn.trim() || newCatZh.trim()),
+          parent_id: newCatParentId || null,
+        }),
+      });
+      setProjectCategories((prev) => (prev.some((c) => c.id === created.id) ? prev : [...prev, created]));
+      setNewCatZh("");
+      setNewCatEn("");
+      setNewCatParentId("");
+      setIsCreatingCategory(false);
+      setStatusBanner(t("已创建项目分类「{0}」。", projectCatName(created)));
+    } catch (failure) {
+      setError(errorMessage(failure));
+    } finally {
+      setIsSavingCategory(false);
     }
   }
 
@@ -1013,6 +1125,7 @@ export function ProjectsLibrary() {
         body: JSON.stringify({
           local_python: draft.local_python.trim(),
           data_dir: draft.data_dir.trim(),
+          category_id: draft.category_id || null,
         }),
       });
       setProjects((prev) => prev.map((item) => (item.id === project.id ? { ...item, ...result.project } : item)));
@@ -1105,6 +1218,10 @@ export function ProjectsLibrary() {
         </div>
         {canEdit && (
           <div className="projects-header-actions">
+            <button type="button" className="button" onClick={() => setIsCreatingCategory(true)}>
+              <Plus size={15} />
+              {t("新建分类")}
+            </button>
             <button type="button" className="button button-primary" onClick={() => setAssemblerTarget(null)}>
               <Plus size={16} />
               {t("新建项目")}
@@ -1166,8 +1283,72 @@ export function ProjectsLibrary() {
       )}
 
       {!isLoading && projects.length > 0 && (
+        <>
+          {(projectCategories.length > 0 || projectCatCounts.uncategorized > 0) && (
+            <div className="projects-category-bar">
+              <div className="projects-shelf-tabs" role="tablist" aria-label={t("项目两级分类筛选")}>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={!categoryFilter}
+                  className={`shelf-tab ${!categoryFilter ? "is-active" : ""}`}
+                  onClick={() => setCategoryFilter("")}
+                >
+                  {t("全部")} <span>{projects.length}</span>
+                </button>
+                {projectCatTree.parents.map((parent) => {
+                  const count = projectCatCounts.rollup.get(parent.id) || 0;
+                  const isActive = categoryFilter === parent.id || activeParentId === parent.id;
+                  return (
+                    <button
+                      key={parent.id}
+                      type="button"
+                      role="tab"
+                      aria-selected={isActive}
+                      className={`shelf-tab ${isActive ? "is-active" : ""}`}
+                      onClick={() => setCategoryFilter(parent.id)}
+                    >
+                      {projectCatName(parent)} <span>{count}</span>
+                    </button>
+                  );
+                })}
+                {projectCatCounts.uncategorized > 0 && (
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={categoryFilter === "uncategorized"}
+                    className={`shelf-tab ${categoryFilter === "uncategorized" ? "is-active" : ""}`}
+                    onClick={() => setCategoryFilter("uncategorized")}
+                  >
+                    {t("未分类")} <span>{projectCatCounts.uncategorized}</span>
+                  </button>
+                )}
+              </div>
+              {activeSubCategories.length > 0 && (
+                <div className="projects-sub-pills" role="group" aria-label={t("二级项目子类")}>
+                  <button
+                    type="button"
+                    className={`shelf-sub-pill ${categoryFilter === activeParentId ? "is-active" : ""}`}
+                    onClick={() => setCategoryFilter(activeParentId)}
+                  >
+                    {t("全部")} <span>{projectCatCounts.rollup.get(activeParentId) || 0}</span>
+                  </button>
+                  {activeSubCategories.map((sub) => (
+                    <button
+                      key={sub.id}
+                      type="button"
+                      className={`shelf-sub-pill ${categoryFilter === sub.id ? "is-active" : ""}`}
+                      onClick={() => setCategoryFilter(sub.id)}
+                    >
+                      {projectCatName(sub)} <span>{projectCatCounts.direct.get(sub.id) || 0}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
         <div className="projects-list">
-          {projects.map((project) => {
+          {visibleProjects.map((project) => {
             const pct = project.module_count ? Math.round((project.solved_count / project.module_count) * 100) : 0;
             const hasLocalPython = Boolean(extractPythonExecutable(project.local_python || ""));
             const smokeCmd = hasLocalPython ? ".\\run smoke" : project.commands?.smoke || "python run.py smoke";
@@ -1181,7 +1362,9 @@ export function ProjectsLibrary() {
             const envDraft = envDrafts[project.id] || {
               local_python: project.local_python || "",
               data_dir: project.data_dir || "",
+              category_id: project.category_id || "",
             };
+            const catLabel = projectCatPath(project.category_id);
 
             return (
               <article className="project-card" key={project.id}>
@@ -1193,6 +1376,7 @@ export function ProjectsLibrary() {
                     <div className="project-card-meta">
                       <div className="project-card-title-line">
                         <h2>{project.title}</h2>
+                        {catLabel && <span className="project-category-badge">{catLabel}</span>}
                         {project.data_mode === "real" && (
                           <span className="projects-env-badge is-ready">{t("真实数据 ({0})", clips.length)}</span>
                         )}
@@ -1401,6 +1585,34 @@ export function ProjectsLibrary() {
                     <div className="project-settings-pane">
                       <div className="projects-env-fields">
                         <label className="form-label">
+                          {t("项目两级分类（一级领域 / 二级子类）")}
+                          <select
+                            className="field"
+                            value={envDraft.category_id}
+                            onChange={(event) =>
+                              setEnvDrafts((prev) => ({
+                                ...prev,
+                                [project.id]: { ...envDraft, category_id: event.target.value },
+                              }))
+                            }
+                          >
+                            <option value="">{t("未分类")}</option>
+                            {projectCatTree.parents.map((parent) => {
+                              const children = projectCatTree.childrenByParent.get(parent.id) ?? [];
+                              return (
+                                <optgroup key={parent.id} label={projectCatName(parent)}>
+                                  <option value={parent.id}>{projectCatName(parent)}</option>
+                                  {children.map((child) => (
+                                    <option key={child.id} value={child.id}>
+                                      {`${projectCatName(parent)} / ${projectCatName(child)}`}
+                                    </option>
+                                  ))}
+                                </optgroup>
+                              );
+                            })}
+                          </select>
+                        </label>
+                        <label className="form-label">
                           {t("本项目 Python 路径（写入 run.cmd 免激活）")}
                           <input
                             className="field"
@@ -1462,7 +1674,51 @@ export function ProjectsLibrary() {
               </article>
             );
           })}
+          {!visibleProjects.length && (
+            <p className="muted project-task-empty">{t("当前分类下还没有项目。")}</p>
+          )}
         </div>
+        </>
+      )}
+
+      {isCreatingCategory && (
+        <Modal title={t("新建一级 / 二级项目分类")} onClose={() => setIsCreatingCategory(false)} isBusy={isSavingCategory}>
+          <form
+            className="form-stack"
+            onSubmit={(event) => {
+              event.preventDefault();
+              void createProjectCategoryInline();
+            }}
+          >
+            <label className="form-label">
+              {t("上级分类（留空则创建一级分类）")}
+              <select className="field" value={newCatParentId} onChange={(event) => setNewCatParentId(event.target.value)}>
+                <option value="">{t("作为一级分类（例如：机器学习）")}</option>
+                {projectCatTree.parents.map((parent) => (
+                  <option key={parent.id} value={parent.id}>
+                    {t("挂载到「{0}」下（二级子类）", projectCatName(parent))}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="form-label">
+              {t("中文名称（如：机器学习 或 CS336）")}
+              <input className="field" required maxLength={60} value={newCatZh} onChange={(event) => setNewCatZh(event.target.value)} />
+            </label>
+            <label className="form-label">
+              {t("英文名称（可选，如：Machine Learning）")}
+              <input className="field" maxLength={80} value={newCatEn} onChange={(event) => setNewCatEn(event.target.value)} />
+            </label>
+            <div className="modal-actions">
+              <button type="button" className="button" onClick={() => setIsCreatingCategory(false)} disabled={isSavingCategory}>
+                {t("取消")}
+              </button>
+              <button type="submit" className="button button-primary" disabled={isSavingCategory || !newCatZh.trim()}>
+                {t(isSavingCategory ? "创建中…" : "创建分类")}
+              </button>
+            </div>
+          </form>
+        </Modal>
       )}
 
       {assemblerTarget !== undefined && (

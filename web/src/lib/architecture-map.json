@@ -74,7 +74,8 @@
         "web/public/problem-import/format.md",
         "web/public/problem-import/example.json",
         "web/src/components/command-palette.tsx",
-        "web/src/app/(workspace)/documents/page.tsx"
+        "web/src/app/(workspace)/documents/page.tsx",
+        "web/src/components/document-notes-panel.tsx"
       ]
     },
     {
@@ -158,6 +159,20 @@
     }
   ],
   "changes": [
+    {
+      "id": "purge-daily-problems-project-categories-reader-highlights-night-mode",
+      "date": "2026-12-14",
+      "title": {
+        "zh-CN": "清理全部每日见闻题目、项目库两级分类、文档文字高亮与笔记（含清空本页高亮）与四档夜间护眼阅读模式",
+        "en": "Purge All Daily News Problems, Two-Level Project Categories, Document Text Highlights & Margin Notes (with Clear Page), and 4-Theme Eye-Care Night Reading Mode"
+      },
+      "summary": {
+        "zh-CN": "围绕题库精简、项目组织与沉浸式阅读落地 4 项核心升级：1) 扩展 `api/feature_retirement.py` 与部署流程，支持精准识别并清除所有历史「每日见闻 / 技术回顾」题目（含基于部署前滚动备份识别已解绑的旧见闻题并自动清理空分类），同时 100% 保留个人自建题与内置/课程练习；2) 项目库 `/projects` 新增与文档书架一致的「一级领域 / 二级子类」两级分类体系（`project_categories` 表 + `POST/DELETE /api/projects/categories` + `PATCH /api/projects/{id}`），支持顶栏一级聚合筛选、二级子标签条、卡片分类路径徽标及一键新建分类；3) 文档阅读器新增零 Portal 冲突的「文字高亮 + 读书笔记」系统：选中 PDF 或 Markdown/TXT 任意段落即可 4 色高亮（暖黄 / 薄荷绿 / 晴空蓝 / 柔粉）或「记笔记」，持久化至 `annotations_json`，配套右侧「高亮与笔记」抽屉（点击跳页、编辑笔记、一键清空本页高亮、导出 Markdown 笔记）；4) 新增四档护眼阅读主题（纸白 / 护眼米黄 / 夜间护眼 / 午夜暗黑）——PDF 夜间模式仅对 `.canvasWrapper` 施加 `invert + hue-rotate(180deg)` 保护图表与彩色高亮不反色，同时为 Markdown/TXT 新增字体（含纸书衬线）、行距与页宽排版调节。",
+        "en": "Deliver four major upgrades across library cleanup, project organization, and immersive reading: 1) extend `api/feature_retirement.py` and VPS deploy to surgically remove all historical Daily News problems (including backup-assisted detection of previously unlinked daily tasks + empty-category cleanup) while preserving all personal, builtin, and course problems; 2) add 2-level categories (`project_categories` with `parent_id`) to `/projects` mirroring the Document Bookshelf—rolled-up 1st-level shelf tabs, 2nd-level subcategory pills, category badges on cards, and inline 1st/2nd-level creation; 3) add a portal-free Text Highlight & Margin Notes system to the Document Reader (4 highlight colors, instant note capture from selection, unified `annotations_json` persistence, right-side Notes drawer with click-to-jump, one-click Clear Current Page Highlights, and Markdown export); 4) add 4 eye-care reading themes (Paper / Warm Sepia / Night Sky / Midnight) using canvas-only `invert + hue-rotate(180deg)` so PDF charts and highlights stay true-color at night, plus print typography controls (Serif/Sans, line-height, margins) for text/Markdown documents."
+      },
+      "problemKey": "torchcode-build.merge-line-highlight-rects",
+      "problemId": "custom_7e2e3b8aab14583f83c368de8acc852e"
+    },
     {
       "id": "purge-daily-news-fix-doc-cache-and-ui-craft",
       "date": "2026-12-14",
