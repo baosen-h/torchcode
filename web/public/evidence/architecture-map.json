@@ -81,7 +81,9 @@
         "web/package.json",
         "web/package-lock.json",
         "web/src/lib/pdf-splice.ts",
-        "web/src/lib/pdf-export.ts"
+        "web/src/lib/pdf-export.ts",
+        "web/src/lib/repo-context.ts",
+        "web/src/components/environment-manager.tsx"
       ]
     },
     {
@@ -165,6 +167,20 @@
     }
   ],
   "changes": [
+    {
+      "id": "project-repo-context-wsl2-env-and-ui-polish",
+      "date": "2026-12-14",
+      "title": {
+        "zh-CN": "项目提示词支持上传参考文件与外部仓库目录树、WSL2 / uv 本机环境预设及项目库 UI 优化",
+        "en": "Project Prompt Starter-Repo Tree & File Upload, WSL2/uv Local Env Presets, and Projects UI Polish"
+      },
+      "summary": {
+        "zh-CN": "针对课程作业（如 CS336）结合外部 starter 仓库与本机 WSL2 GPU 的实战场景完成 3 项优化：1) 项目提示词组装器新增「参考外部仓库目录与配置文件」（`web/src/lib/repo-context.ts` + `api/project_export.py`）：支持浏览器本地解析文件夹生成干净的 ASCII 目录树（自动过滤 `.git`/`.venv`/`node_modules`/`__pycache__` 与大体积二进制）并自动读取 `pyproject.toml` / `README.md` 等关键配置，同时支持手动上传单文件与从文件夹勾选任意代码文件，提示词引导 Web AI 对齐依赖并列出需保留复用的外部文件清单；2) 全面支持 PC 本机 WSL2 / `uv run` 环境：在项目创建与迭代弹窗加入 `WSL2 + uv` / `WSL2 .venv` / `Windows .venv` 一键预设并自动记住偏好，后端识别 WSL2/Linux 路径自动生成 POSIX & `uv run` 指令，同时在 `/environments`「添加已有环境」弹窗明确区分 VPS 后端环境与本机 PC WSL2 GPU 环境的用法；3) 优化 `/projects` 与新建/迭代弹窗 UI：精简双步分段条层级、修复配套题数 `1–100` 孤立换行、项目卡片顶部直达「AI 迭代」按钮并自动按 `uv run` / POSIX 展示可复制命令。",
+        "en": "Optimize TorchCode Projects for external starter repositories and local PC WSL2 GPU workflows: 1) Add Reference Starter Repo Tree & Config Files (`web/src/lib/repo-context.ts` + `api/project_export.py`): parse a local folder client-side via `webkitdirectory` into a clean ASCII tree (auto-ignoring `.git`, `.venv`, `node_modules`, `__pycache__`, and binaries), auto-attach key configs like `pyproject.toml`, allow picking additional folder files or uploading standalone files, and instruct Web AI to match dependencies and list starter files to retain; 2) First-class WSL2 / `uv run` support: add 1-click PC env presets (`WSL2 + uv`, `WSL2 .venv`, `Windows .venv`) with `localStorage` persistence, Linux/POSIX command generation on project cards and prompts, plus a clear VPS-vs-PC WSL2 explanation in `/environments`; 3) Polish Projects UI: cleaner segmented stepper, single-row problem count pills (`1–100` no longer wraps awkwardly), and 1-click `AI Iterate` button in every project card header."
+      },
+      "problemKey": "torchcode-build.render-filtered-ascii-tree",
+      "problemId": "custom_ecad0b87b7cf53769bbf11ee7e2b1770"
+    },
     {
       "id": "webai-multipage-notes-focus-and-gap-stroke-cleanup",
       "date": "2026-12-14",

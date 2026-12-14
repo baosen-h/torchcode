@@ -44,6 +44,12 @@ class DataClipInput(BaseModel):
     local_path: str = Field(default="", max_length=400)
 
 
+class ContextFileInput(BaseModel):
+    path: str = Field(min_length=1, max_length=240)
+    content: str = Field(default="", max_length=32_000)
+    total_bytes: int = Field(default=0, ge=0)
+
+
 class ProjectExportRequest(BaseModel):
     mode: Literal["existing_tasks", "from_content"] = "existing_tasks"
     project_name: str = Field(default="", max_length=120)
@@ -60,6 +66,8 @@ class ProjectExportRequest(BaseModel):
     data_clip: DataClipInput | None = None
     data_clips: list[DataClipInput] = Field(default_factory=list, max_length=8)
     local_python: str = Field(default="", max_length=400)
+    context_tree: str = Field(default="", max_length=24_000)
+    context_files: list[ContextFileInput] = Field(default_factory=list, max_length=16)
 
 
 class ProjectPlanModule(BaseModel):
@@ -708,16 +716,8 @@ def build_web_ai_prompt_bundle(
             f"```python\n{code.rstrip()}\n```"
         )
 
-    env_note = (
-        "Reuse the user's active Python/Conda PyTorch environment (never reinstall torch)."
-        if request.env_mode == "reuse"
-        else "Assume an isolated .venv with minimal packages."
-    )
-    parsed_py = normalize_local_python(request.local_python)
-    if parsed_py:
-        env_note += f" Detected local Python interpreter: `{parsed_py}` (exported `run.cmd` invokes it directly without Activate.ps1)."
-    elif request.local_python.strip():
-        env_note += f" User's local activation command hint: `{request.local_python.strip()}`."
+    env_note = _format_env_note(request)
+    context_section = _render_context_repo_section(request)
     example_modules = [{"task_id": m["task_id"], "module": m["module"], "role": m["title"][:60]} for m in module_entries]
     schema_example = json.dumps(
         {
@@ -820,6 +820,7 @@ def build_web_ai_prompt_bundle(
             "5. 所有 `.py` 文件内容必须通过 Python 3.10+ 语法检查（无未闭合引号/转义错误）。",
             "",
             *data_section,
+            *context_section,
             "## 输出 JSON 模板",
             "```json",
             schema_example,
@@ -866,14 +867,8 @@ def build_content_project_prompt_bundle(
     is_truncated = len(cleaned_source) > max_source_chars
     excerpt = cleaned_source[:max_source_chars]
 
-    env_note = (
-        "Reuse the user's active Python/Conda PyTorch environment (never reinstall torch)."
-        if request.env_mode == "reuse"
-        else "Assume an isolated .venv with minimal packages."
-    )
-    parsed_py = normalize_local_python(request.local_python)
-    if parsed_py:
-        env_note += f" Detected local Python interpreter: `{parsed_py}`."
+    env_note = _format_env_note(request)
+    context_section = _render_context_repo_section(request)
 
     all_clips: list[DataClipInput] = list(request.data_clips or [])
     if request.data_clip is not None:
@@ -969,6 +964,7 @@ def build_content_project_prompt_bundle(
             f"4. **本地环境**：{env_note} 所有 `.py` 文件与 `solution`/`test_cases` 必须通过 Python 3.10+ 语法检查。",
             "",
             *data_lines,
+            *context_section,
             "## 输出 JSON 模板（单次返回同时包含 `problems` + `modules` + `files`）",
             "```json",
             schema_example,
@@ -992,6 +988,68 @@ def build_content_project_prompt_bundle(
         "source_name": source_name,
         "bundle_markdown": bundle_md,
     }
+
+
+def _format_env_note(request: ProjectExportRequest) -> str:
+    base = (
+        "Reuse the user's active Python/Conda/uv PyTorch environment (never reinstall torch)."
+        if request.env_mode == "reuse"
+        else "Assume an isolated `.venv` (`uv venv` / `python -m venv .venv`) with minimal packages."
+    )
+    hint = (request.local_python or "").strip()
+    if not hint:
+        return base
+    lower = hint.lower()
+    if "uv " in lower or lower.startswith("uv") or "wsl" in lower or hint.startswith("~/") or hint.startswith("/"):
+        return (
+            f"{base} User runs this project on their **local PC WSL2/Linux environment**: `{hint}` "
+            "(prefer Linux/POSIX paths, `uv run python ...` when uv is used, and auto-detect CUDA GPU via `torch.cuda.is_available()`)."
+        )
+    parsed_py = normalize_local_python(hint)
+    if parsed_py:
+        return f"{base} Detected local Python interpreter: `{parsed_py}` (exported `run.cmd` invokes it directly without Activate.ps1)."
+    return f"{base} User's local environment / activation hint: `{hint}`."
+
+
+def _render_context_repo_section(request: ProjectExportRequest) -> list[str]:
+    tree = (request.context_tree or "").strip()
+    files = [f for f in (request.context_files or []) if f.path.strip() and f.content.strip()][:16]
+    if not tree and not files:
+        return []
+    lines: list[str] = [
+        "## 参考外部仓库结构与配置文件（供复用与环境对齐）",
+        "- 请阅读下方外部仓库目录树与配置文件（如 `pyproject.toml`）：",
+        "  1. **直接对齐外部仓库的依赖版本、Python 版本与可导入包名**（不要重复造轮子或引入冲突依赖）；",
+        "  2. **明确列出哪些外部仓库已有文件/模块值得保留或复用到本项目中**（在 `README.md` 或 `experiment.py` 顶部用简短清单标明「需从外部仓库保留的文件及作用」，必要适配代码可直接写入 `files`）；",
+        "  3. 全程保持 **简短清晰**，只输出合法 JSON。",
+        "",
+    ]
+    if tree:
+        lines.extend([
+            "### 外部仓库目录结构",
+            "```text",
+            tree[:20_000],
+            "```",
+            "",
+        ])
+    budget = 48_000
+    used = 0
+    for idx, item in enumerate(files, start=1):
+        snippet = item.content.strip()
+        remaining = budget - used
+        if remaining <= 200:
+            break
+        if len(snippet) > remaining:
+            snippet = snippet[:remaining] + "\n# ... [truncated]"
+        used += len(snippet)
+        lines.extend([
+            f"### 参考文件 {idx}：`{item.path.strip()}`",
+            "```text",
+            snippet,
+            "```",
+            "",
+        ])
+    return lines
 
 
 def _render_data_strategy_section(request: ProjectExportRequest, all_clips: list[DataClipInput]) -> list[str]:

@@ -88,6 +88,15 @@ class ProjectExportTests(unittest.TestCase):
                         "goal": "Benchmark ReLU+Softmax",
                         "data_mode": "real",
                         "data_dir": r"F:\Desktop\job\agent\assignment1-basics\data",
+                    "local_python": "cd ~/assignment2-systems-main && uv run",
+                    "context_tree": "assignment2-systems-main/\n├── pyproject.toml\n└── cs336-basics/\n    └── pyproject.toml",
+                    "context_files": [
+                        {
+                            "path": "cs336-basics/pyproject.toml",
+                            "content": "[project]\nname = \"cs336-basics\"\nrequires-python = \">=3.12\"\n",
+                            "total_bytes": 56,
+                        }
+                    ],
                         "data_clips": [
                             {
                                 "filename": "TinyStoriesV2-GPT4-train.txt",
@@ -111,6 +120,9 @@ class ProjectExportTests(unittest.TestCase):
                 self.assertIn("TinyStoriesV2-GPT4-valid.txt", bundle["bundle_markdown"])
                 self.assertIn("Once upon a time", bundle["bundle_markdown"])
                 self.assertIn("scared of the loud dog", bundle["bundle_markdown"])
+                self.assertIn("assignment2-systems-main/", bundle["bundle_markdown"])
+                self.assertIn("cs336-basics/pyproject.toml", bundle["bundle_markdown"])
+                self.assertIn("WSL2/Linux", bundle["bundle_markdown"])
 
                 # 2. Invalid syntax in Web AI JSON must be rejected with 422.
                 bad_plan = {

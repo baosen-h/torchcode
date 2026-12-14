@@ -15,7 +15,9 @@ import {
   Eye,
   FileCode2,
   FileText,
+  FileUp,
   FolderKanban,
+  FolderTree,
   Layers,
   Plus,
   RefreshCw,
@@ -31,6 +33,12 @@ import { api, apiResponse, errorMessage, problemTitle, type Category, type Study
 import { matchingCategoryIds } from "@/lib/categories";
 import { documentTitle, type DocumentLibrary, type DocumentProjectSource, type StoredDocument } from "@/lib/documents";
 import { useLanguage } from "@/lib/i18n";
+import {
+  extractFolderContext,
+  readContextFile,
+  type FolderCandidateFile,
+  type RepoContextFile,
+} from "@/lib/repo-context";
 import { CompactCategoryFilter } from "./compact-category-filter";
 import { useLibrary } from "./library-provider";
 import { LoadingState } from "./loading-state";
@@ -227,12 +235,26 @@ export function ProjectAssemblerModal({
     initialProject?.code_source || "draft_or_solution",
   );
   const [envMode, setEnvMode] = useState<"reuse" | "venv">(initialProject?.env_mode || "reuse");
-  const [localPython, setLocalPython] = useState(initialProject?.local_python || "");
+  const [localPython, setLocalPython] = useState(
+    () => initialProject?.local_python || (typeof window !== "undefined" ? readLocalPref(LOCAL_PYTHON_KEY) : ""),
+  );
   const [dataMode, setDataMode] = useState<DataMode>(initialProject?.data_mode || "synthetic");
   const [dataClips, setDataClips] = useState<DataClipDraft[]>(() => initialProject?.data_clips || []);
   const [dataLocalPath, setDataLocalPath] = useState(initialProject?.data_dir || "");
   const [expandedClipName, setExpandedClipName] = useState("");
   const clipInputRef = useRef<HTMLInputElement>(null);
+
+  // External reference repository directory tree & uploaded config/source files (e.g., pyproject.toml)
+  const [contextTree, setContextTree] = useState("");
+  const [contextTreeRoot, setContextTreeRoot] = useState("");
+  const [contextTreeCount, setContextTreeCount] = useState(0);
+  const [showTreePreview, setShowTreePreview] = useState(false);
+  const [contextFiles, setContextFiles] = useState<RepoContextFile[]>([]);
+  const [folderCandidates, setFolderCandidates] = useState<FolderCandidateFile[]>([]);
+  const [showFolderPicker, setShowFolderPicker] = useState(false);
+  const [folderPickerQuery, setFolderPickerQuery] = useState("");
+  const folderInputRef = useRef<HTMLInputElement>(null);
+  const singleContextInputRef = useRef<HTMLInputElement>(null);
 
   const [selectedIds, setSelectedIds] = useState<string[]>(() => {
     if (initialProject?.modules?.length) return initialProject.modules.map((m) => m.task_id).slice(0, 40);
@@ -279,7 +301,7 @@ export function ProjectAssemblerModal({
 
   const canGeneratePrompt =
     creationMode === "from_content"
-      ? Boolean(selectedDocId || sourceContent.trim())
+      ? Boolean(selectedDocId || sourceContent.trim() || contextTree.trim() || contextFiles.length > 0)
       : selectedIds.length > 0;
 
   function applyStudyPlan(planId: string) {
@@ -305,6 +327,69 @@ export function ProjectAssemblerModal({
     setSelectedIds((prev) =>
       prev.includes(taskId) ? prev.filter((id) => id !== taskId) : prev.length >= 100 ? prev : [...prev, taskId],
     );
+  }
+
+  async function handleSelectContextFolder(event: ChangeEvent<HTMLInputElement>) {
+    const files = event.target.files;
+    if (!files || !files.length) return;
+    setError("");
+    try {
+      const extracted = await extractFolderContext(files);
+      setContextTree(extracted.treeText);
+      setContextTreeRoot(extracted.rootName);
+      setContextTreeCount(extracted.totalEntries);
+      setFolderCandidates(extracted.candidates);
+      if (extracted.autoFiles.length > 0) {
+        setContextFiles((prev) => {
+          const byPath = new Map(prev.map((item) => [item.path, item]));
+          for (const f of extracted.autoFiles) byPath.set(f.path, f);
+          return Array.from(byPath.values()).slice(0, 16);
+        });
+      }
+      if (!projectName.trim() && extracted.rootName && extracted.rootName !== "folder") {
+        setProjectName(extracted.rootName);
+      }
+    } catch (failure) {
+      setError(errorMessage(failure));
+    } finally {
+      event.target.value = "";
+    }
+  }
+
+  async function handleSelectContextFiles(event: ChangeEvent<HTMLInputElement>) {
+    const files = Array.from(event.target.files ?? []);
+    event.target.value = "";
+    if (!files.length) return;
+    setError("");
+    try {
+      const parsed = (await Promise.all(files.slice(0, 12).map((f) => readContextFile(f)))).filter(
+        (item): item is RepoContextFile => Boolean(item),
+      );
+      if (!parsed.length) {
+        setError(t("所选文件为二进制格式，请上传文本或配置文件（如 pyproject.toml、.py、.md、.json）。"));
+        return;
+      }
+      setContextFiles((prev) => {
+        const byPath = new Map(prev.map((item) => [item.path, item]));
+        for (const f of parsed) byPath.set(f.path, f);
+        return Array.from(byPath.values()).slice(0, 16);
+      });
+    } catch (failure) {
+      setError(errorMessage(failure));
+    }
+  }
+
+  async function toggleFolderCandidate(cand: FolderCandidateFile) {
+    const exists = contextFiles.some((f) => f.path === cand.path);
+    if (exists) {
+      setContextFiles((prev) => prev.filter((f) => f.path !== cand.path));
+      return;
+    }
+    if (contextFiles.length >= 16) return;
+    const parsed = await readContextFile(cand.file, cand.path);
+    if (parsed) {
+      setContextFiles((prev) => [...prev.filter((f) => f.path !== parsed.path), parsed].slice(0, 16));
+    }
   }
 
   async function handleSelectDataFiles(event: ChangeEvent<HTMLInputElement>) {
@@ -348,6 +433,10 @@ export function ProjectAssemblerModal({
               local_path: clip.local_path.trim(),
             }))
           : [];
+      const pyClean = localPython.trim();
+      if (pyClean) {
+        try { window.localStorage.setItem(LOCAL_PYTHON_KEY, pyClean); } catch { /* optional */ }
+      }
       const payload =
         creationMode === "from_content"
           ? {
@@ -362,7 +451,9 @@ export function ProjectAssemblerModal({
               data_mode: dataMode,
               data_dir: dataMode === "real" ? dirClean : "",
               data_clips: clipsPayload,
-              local_python: localPython.trim(),
+              local_python: pyClean,
+              context_tree: contextTree,
+              context_files: contextFiles,
             }
           : {
               mode: "existing_tasks",
@@ -375,7 +466,9 @@ export function ProjectAssemblerModal({
               data_mode: dataMode,
               data_dir: dataMode === "real" ? dirClean : "",
               data_clips: clipsPayload,
-              local_python: localPython.trim(),
+              local_python: pyClean,
+              context_tree: contextTree,
+              context_files: contextFiles,
             };
 
       const result = await api<{ filename: string; module_count: number; draft_count: number; bundle_markdown: string }>(
@@ -716,6 +809,158 @@ export function ProjectAssemblerModal({
               </div>
             )}
 
+            {/* External starter repo directory tree & config/source files (e.g., pyproject.toml) */}
+            <div className="project-context-card">
+              <div className="project-context-head">
+                <div className="project-context-title">
+                  <FolderTree size={14} aria-hidden="true" />
+                  <span>{t("参考外部仓库目录与配置文件（可选）")}</span>
+                  <small>{t("上传目录结构或 pyproject.toml，让 Web AI 对齐依赖并标出可保留复用文件")}</small>
+                </div>
+                <div className="project-context-actions">
+                  <input
+                    ref={folderInputRef}
+                    type="file"
+                    multiple
+                    {...({ webkitdirectory: "", directory: "" } as Record<string, string>)}
+                    className="visually-hidden"
+                    onChange={(event) => void handleSelectContextFolder(event)}
+                  />
+                  <input
+                    ref={singleContextInputRef}
+                    type="file"
+                    multiple
+                    className="visually-hidden"
+                    onChange={(event) => void handleSelectContextFiles(event)}
+                  />
+                  <button
+                    type="button"
+                    className="button button-small"
+                    onClick={() => folderInputRef.current?.click()}
+                  >
+                    <FolderTree size={13} />
+                    {contextTree ? t("重选目录树") : t("上传文件夹目录树")}
+                  </button>
+                  <button
+                    type="button"
+                    className="button button-small"
+                    onClick={() => singleContextInputRef.current?.click()}
+                  >
+                    <FileUp size={13} />
+                    {t("添加参考文件")}
+                  </button>
+                </div>
+              </div>
+
+              {(contextTree || contextFiles.length > 0) && (
+                <div className="project-context-body">
+                  {contextTree && (
+                    <div className="project-context-tree-bar">
+                      <button
+                        type="button"
+                        className="project-data-clip-toggle"
+                        aria-expanded={showTreePreview}
+                        onClick={() => setShowTreePreview((open) => !open)}
+                      >
+                        <Eye size={13} aria-hidden="true" />
+                        <span>
+                          <strong>{contextTreeRoot}/</strong> · {t("已提取目录树（{0} 项，已自动忽略 .venv/.git）", contextTreeCount)}
+                        </span>
+                        {showTreePreview ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
+                      </button>
+                      <div className="project-context-tree-btns">
+                        {folderCandidates.length > 0 && (
+                          <button
+                            type="button"
+                            className="text-button"
+                            onClick={() => setShowFolderPicker((open) => !open)}
+                          >
+                            {t(showFolderPicker ? "收起文件勾选" : "勾选文件夹内代码 ({0})", folderCandidates.length)}
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          className="icon-button"
+                          aria-label={t("移除目录树")}
+                          onClick={() => {
+                            setContextTree("");
+                            setContextTreeRoot("");
+                            setContextTreeCount(0);
+                            setFolderCandidates([]);
+                            setShowTreePreview(false);
+                            setShowFolderPicker(false);
+                          }}
+                        >
+                          <X size={13} />
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
+                  {showTreePreview && contextTree && (
+                    <pre className="project-context-tree-pre">
+                      <code>{contextTree}</code>
+                    </pre>
+                  )}
+
+                  {showFolderPicker && folderCandidates.length > 0 && (
+                    <div className="project-context-picker">
+                      <input
+                        type="search"
+                        className="field"
+                        value={folderPickerQuery}
+                        placeholder={t("筛选文件夹内的 .toml / .py / .md 文件…")}
+                        onChange={(event) => setFolderPickerQuery(event.target.value)}
+                      />
+                      <div className="project-context-picker-list">
+                        {folderCandidates
+                          .filter(
+                            (c) =>
+                              !folderPickerQuery.trim() ||
+                              c.path.toLowerCase().includes(folderPickerQuery.trim().toLowerCase()),
+                          )
+                          .slice(0, 60)
+                          .map((cand) => {
+                            const checked = contextFiles.some((f) => f.path === cand.path);
+                            return (
+                              <label key={cand.path} className={`project-context-picker-row ${checked ? "is-checked" : ""}`}>
+                                <input
+                                  type="checkbox"
+                                  checked={checked}
+                                  onChange={() => void toggleFolderCandidate(cand)}
+                                />
+                                <code>{cand.path}</code>
+                                <span className="muted">{formatFileSize(cand.size)}</span>
+                              </label>
+                            );
+                          })}
+                      </div>
+                    </div>
+                  )}
+
+                  {contextFiles.length > 0 && (
+                    <div className="project-context-chips">
+                      {contextFiles.map((cf) => (
+                        <span key={cf.path} className="project-context-chip">
+                          <FileCode2 size={12} aria-hidden="true" />
+                          <code title={cf.path}>{cf.path}</code>
+                          <small>{formatFileSize(cf.total_bytes)}</small>
+                          <button
+                            type="button"
+                            className="icon-button"
+                            aria-label={t("移除文件")}
+                            onClick={() => setContextFiles((prev) => prev.filter((item) => item.path !== cf.path))}
+                          >
+                            <X size={12} />
+                          </button>
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+
             {/* Progressive disclosure for Data Mode, Local Python & Advanced Options */}
             <details className="project-advanced-details" open={dataMode === "real"}>
               <summary className="project-advanced-summary">
@@ -814,14 +1059,37 @@ export function ProjectAssemblerModal({
 
                 <div className="project-export-grid">
                   <label className="form-label">
-                    {t("本机 Python / 激活命令（可选）")}
+                    {t("本机 Python / WSL2 运行命令（可选，自动记住）")}
                     <input
                       className="field project-mono-input"
                       value={localPython}
-                      placeholder={t("粘贴 python.exe 路径或 Activate.ps1 激活命令")}
+                      placeholder={t("如：cd ~/assignment2-systems-main && uv run、~/.../.venv/bin/python 或 python.exe")}
                       onChange={(event) => setLocalPython(event.target.value)}
                       maxLength={400}
                     />
+                    <div className="project-env-presets">
+                      <button
+                        type="button"
+                        className="project-preset-chip"
+                        onClick={() => setLocalPython("cd ~/assignment2-systems-main && uv run")}
+                      >
+                        {t("WSL2 + uv")}
+                      </button>
+                      <button
+                        type="button"
+                        className="project-preset-chip"
+                        onClick={() => setLocalPython("~/assignment2-systems-main/.venv/bin/python")}
+                      >
+                        {t("WSL2 .venv")}
+                      </button>
+                      <button
+                        type="button"
+                        className="project-preset-chip"
+                        onClick={() => setLocalPython(".\\.venv\\Scripts\\python.exe")}
+                      >
+                        {t("Windows .venv")}
+                      </button>
+                    </div>
                     {localPython.trim() && extractPythonExecutable(localPython) && extractPythonExecutable(localPython) !== localPython.trim() && (
                       <span className="project-parsed-hint">
                         <Check size={12} aria-hidden="true" />
@@ -1350,9 +1618,24 @@ export function ProjectsLibrary() {
         <div className="projects-list">
           {visibleProjects.map((project) => {
             const pct = project.module_count ? Math.round((project.solved_count / project.module_count) * 100) : 0;
-            const hasLocalPython = Boolean(extractPythonExecutable(project.local_python || ""));
-            const smokeCmd = hasLocalPython ? ".\\run smoke" : project.commands?.smoke || "python run.py smoke";
-            const fullCmd = hasLocalPython ? ".\\run full" : project.commands?.full || "python run.py full";
+            const rawLocalPy = (project.local_python || "").trim();
+            const isUvCmd = /\buv\s+run\b/i.test(rawLocalPy);
+            const isPosixPy = rawLocalPy.startsWith("~/") || rawLocalPy.startsWith("/");
+            const hasLocalPython = Boolean(extractPythonExecutable(rawLocalPy));
+            const smokeCmd = isUvCmd
+              ? "uv run python run.py smoke"
+              : isPosixPy
+                ? `${rawLocalPy} run.py smoke`
+                : hasLocalPython
+                  ? ".\\run smoke"
+                  : project.commands?.smoke || "python run.py smoke";
+            const fullCmd = isUvCmd
+              ? "uv run python run.py full"
+              : isPosixPy
+                ? `${rawLocalPy} run.py full`
+                : hasLocalPython
+                  ? ".\\run full"
+                  : project.commands?.full || "python run.py full";
             const activeTab: ProjectCardTab = activeTabByProject[project.id] || "modules";
             const activePath = activeFileByProject[project.id] || "";
             const activeFile = project.files.find((f) => f.path === activePath) || null;
@@ -1396,6 +1679,16 @@ export function ProjectsLibrary() {
                     </div>
                   </div>
                   <div className="project-card-primary-action">
+                    {canEdit && (
+                      <button
+                        type="button"
+                        className="button button-small"
+                        onClick={() => setAssemblerTarget(project)}
+                      >
+                        <RefreshCw size={13} />
+                        {t("AI 迭代")}
+                      </button>
+                    )}
                     <button
                       type="button"
                       className="button button-primary"
@@ -1613,11 +1906,11 @@ export function ProjectsLibrary() {
                           </select>
                         </label>
                         <label className="form-label">
-                          {t("本项目 Python 路径（写入 run.cmd 免激活）")}
+                          {t("本项目本机 Python / WSL2 命令")}
                           <input
                             className="field"
                             value={envDraft.local_python}
-                            placeholder={t("粘贴 python.exe 路径或 Activate.ps1 激活命令")}
+                            placeholder={t("如：cd ~/assignment2-systems-main && uv run、~/.../.venv/bin/python 或 python.exe")}
                             onChange={(event) =>
                               setEnvDrafts((prev) => ({
                                 ...prev,

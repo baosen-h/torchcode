@@ -92,7 +92,8 @@
           "torchcode-build.merge-line-highlight-rects",
           "torchcode-build.remap-answer-area-strokes",
           "torchcode-build.compute-spliced-pdf-layout",
-          "torchcode-build.prune-deleted-gap-strokes"
+          "torchcode-build.prune-deleted-gap-strokes",
+          "torchcode-build.render-filtered-ascii-tree"
         ]
       },
       {
@@ -2804,6 +2805,55 @@
           "id": "empty-deleted-preserves-all",
           "name": "无被删空白区时原样保留",
           "code": "raw = [[[0.1, 0.2]]]\nres = prune_strokes_in_deleted_gaps(raw, [])\nassert res == raw and res is not raw",
+          "enabled": true
+        }
+      ]
+    },
+    {
+      "key": "torchcode-build.render-filtered-ascii-tree",
+      "title": "实现忽略虚拟环境与缓存目录的 ASCII 文件夹目录树生成器",
+      "title_en": "Implement Filtered ASCII Directory Tree Renderer (Ignoring .git/.venv)",
+      "difficulty": "Easy",
+      "categories": [
+        "Web 开发与数据工程/数据管线、备份与发布"
+      ],
+      "description": "实现 TorchCode 项目外部仓库上传中的目录树过滤与格式化函数 `build_filtered_ascii_tree(paths, ignored_dirs=('.git', '.venv', 'node_modules', '__pycache__'))`：给定一组相对文件路径字符串（使用 `/` 分隔），过滤掉路径中任意段属于 `ignored_dirs` 的文件，将剩余路径构建为按「目录优先、同级字典序升序」排序的 ASCII 目录树字符串。\n\n### Signature\n```python\ndef build_filtered_ascii_tree(\n    paths: list[str],\n    ignored_dirs: tuple[str, ...] = (\".git\", \".venv\", \"node_modules\", \"__pycache__\"),\n) -> str:\n    # Return newline-joined ASCII tree (directories end with '/', use '├── ' / '└── ')\n```\n\n### Requirements\n- 忽略空路径以及任意路径段命中 `ignored_dirs` 的路径\n- 同一层级排序规则：目录排在文件前面，同类型按名称字典序升序\n- 顶层节点不加前缀，子节点使用标准缩进 `├── `（非末尾）/ `└── `（末尾）与竖线延续 `│   ` / `    `\n- 所有目录名末尾带 `/`；若过滤后无任何路径，返回空字符串 `\"\"`\n\n### Steps\n- 拆分路径并过滤忽略目录 → 插入嵌套树节点 → 递归按目录优先+字典序输出带树枝前缀的行 → 用 `\\n` 拼接返回\n\n> **提示**\n> 客户端先过滤掉 `.venv`、`node_modules` 和 `.git`，可把上万个无关文件瞬间压缩为几十行高信噪比结构发给 Web AI。",
+      "description_en": "Implement `build_filtered_ascii_tree(paths, ignored_dirs=('.git', '.venv', 'node_modules', '__pycache__'))` from TorchCode's starter-repo context extractor: given `/`-separated relative file paths, filter out any path containing an ignored directory segment and render a sorted ASCII tree (directories first, then lexicographical).\n\n### Signature\n```python\ndef build_filtered_ascii_tree(\n    paths: list[str],\n    ignored_dirs: tuple[str, ...] = (\".git\", \".venv\", \"node_modules\", \"__pycache__\"),\n) -> str:\n    # Return newline-joined ASCII tree (directories end with '/', use '├── ' / '└── ')\n```\n\n### Requirements\n- Skip empty paths and any path where a segment is in `ignored_dirs`\n- Sort siblings with directories before files, then lexicographically by name\n- Top-level entries have no branch prefix; nested entries use `├── ` / `└── ` with `│   ` / `    ` continuation; append `/` to directory names\n- Return `\"\"` if no paths remain\n\n### Steps\n- Filter ignored segments -> insert into nested dict tree -> DFS sorted children with ASCII prefixes -> join with `\\n`\n\n> **Hint**\n> Filtering `.venv`, `node_modules`, and `.git` upfront compresses huge starter repos into a concise, token-efficient tree for Web AI.",
+      "examples": [
+        {
+          "input": "build_filtered_ascii_tree(['repo/pyproject.toml', 'repo/.venv/bin/python', 'repo/src/main.py'])",
+          "output": "'repo/\\n├── src/\\n│   └── main.py\\n└── pyproject.toml'",
+          "explanation": ".venv 被自动忽略，目录 src/ 排在文件 pyproject.toml 之前。",
+          "explanation_en": ".venv is ignored; directory src/ sorts before file pyproject.toml."
+        },
+        {
+          "input": "build_filtered_ascii_tree(['.git/HEAD', 'proj/__pycache__/a.pyc'])",
+          "output": "''",
+          "explanation": "全部路径命中忽略目录，返回空字符串。",
+          "explanation_en": "All paths hit ignored dirs, returning an empty string."
+        }
+      ],
+      "images": [],
+      "initial_code": "# ✏️ YOUR IMPLEMENTATION HERE\n\ndef build_filtered_ascii_tree(\n    paths: list[str],\n    ignored_dirs: tuple[str, ...] = (\".git\", \".venv\", \"node_modules\", \"__pycache__\"),\n) -> str:\n    pass  # Filter ignored directories and render sorted ASCII directory tree\n",
+      "solution": "### 核心思路\n- 将每条相对路径按 `/` 拆分；只要任意一段出现在 `ignored_dirs` 集合中就跳过，避免把 `.venv`、`.git` 等无关目录带入树中。\n- 用嵌套字典表示目录树（值为 `dict` 代表目录，值为 `None` 代表文件）。\n- 深度优先遍历输出：同级按 `(not is_dir, name)` 排序（目录优先、字典序升序），第 0 层直接输出名称，第 1 层起按是否末尾拼接 `├── ` / `└── ` 与 `│   ` / `    ` 前缀。\n\n### 复杂度分析\n- **时间复杂度**：$O(N \\log N)$，其中 $N$ 为过滤后的路径与节点总数（排序同级目录项）。\n- **空间复杂度**：$O(N)$，存储内存树结构与输出行列表。\n\n### 参考实现\n```python\ndef build_filtered_ascii_tree(\n    paths: list[str],\n    ignored_dirs: tuple[str, ...] = (\".git\", \".venv\", \"node_modules\", \"__pycache__\"),\n) -> str:\n    ignored = set(ignored_dirs)\n    root: dict = {}\n    for raw in paths:\n        parts = [p for p in raw.replace(\"\\\\\", \"/\").split(\"/\") if p]\n        if not parts or any(p in ignored for p in parts):\n            continue\n        cur = root\n        for idx, part in enumerate(parts):\n            is_last = idx == len(parts) - 1\n            if is_last:\n                cur.setdefault(part, None)\n            else:\n                if cur.get(part) is None:\n                    cur[part] = {}\n                cur = cur[part]\n    lines: list[str] = []\n\n    def walk(node: dict, prefix: str, depth: int) -> None:\n        items = sorted(node.items(), key=lambda kv: (kv[1] is None, kv[0]))\n        for i, (name, child) in enumerate(items):\n            is_dir = child is not None\n            is_last = i == len(items) - 1\n            branch = \"\" if depth == 0 else (\"└── \" if is_last else \"├── \")\n            lines.append(f\"{prefix}{branch}{name}{'/' if is_dir else ''}\")\n            if is_dir:\n                next_prefix = \"\" if depth == 0 else prefix + (\"    \" if is_last else \"│   \")\n                walk(child, next_prefix, depth + 1)\n\n    walk(root, \"\", 0)\n    return \"\\n\".join(lines)\n```",
+      "solution_en": "### Approach\n- Split each relative path by `/` and skip any path containing a segment in `ignored_dirs`.\n- Build a nested dict tree (`dict` for directories, `None` for files).\n- Traverse DFS sorting each level by `(child is None, name)` (directories first, then lexicographical), formatting nested levels with `├── ` / `└── ` and `│   ` / `    `.\n\n### Complexity\n- **Time**: $O(N \\log N)$ over the $N$ retained tree nodes.\n- **Space**: $O(N)$ for the in-memory tree and output lines.\n\n### Reference Implementation\n```python\ndef build_filtered_ascii_tree(\n    paths: list[str],\n    ignored_dirs: tuple[str, ...] = (\".git\", \".venv\", \"node_modules\", \"__pycache__\"),\n) -> str:\n    ignored = set(ignored_dirs)\n    root: dict = {}\n    for raw in paths:\n        parts = [p for p in raw.replace(\"\\\\\", \"/\").split(\"/\") if p]\n        if not parts or any(p in ignored for p in parts):\n            continue\n        cur = root\n        for idx, part in enumerate(parts):\n            is_last = idx == len(parts) - 1\n            if is_last:\n                cur.setdefault(part, None)\n            else:\n                if cur.get(part) is None:\n                    cur[part] = {}\n                cur = cur[part]\n    lines: list[str] = []\n\n    def walk(node: dict, prefix: str, depth: int) -> None:\n        items = sorted(node.items(), key=lambda kv: (kv[1] is None, kv[0]))\n        for i, (name, child) in enumerate(items):\n            is_dir = child is not None\n            is_last = i == len(items) - 1\n            branch = \"\" if depth == 0 else (\"└── \" if is_last else \"├── \")\n            lines.append(f\"{prefix}{branch}{name}{'/' if is_dir else ''}\")\n            if is_dir:\n                next_prefix = \"\" if depth == 0 else prefix + (\"    \" if is_last else \"│   \")\n                walk(child, next_prefix, depth + 1)\n\n    walk(root, \"\", 0)\n    return \"\\n\".join(lines)\n```",
+      "test_cases": [
+        {
+          "id": "basic-tree-and-ignore",
+          "name": "忽略 .venv 且目录优先排序",
+          "code": "res = build_filtered_ascii_tree(['repo/pyproject.toml', 'repo/.venv/bin/python', 'repo/src/main.py'])\nassert res == 'repo/\\n├── src/\\n│   └── main.py\\n└── pyproject.toml'",
+          "enabled": true
+        },
+        {
+          "id": "all-ignored-empty",
+          "name": "全部命中忽略目录返回空串",
+          "code": "assert build_filtered_ascii_tree(['.git/HEAD', 'proj/__pycache__/a.pyc']) == ''",
+          "enabled": true
+        },
+        {
+          "id": "nested-multiple-branches",
+          "name": "多层目录与多文件前缀正确",
+          "code": "res = build_filtered_ascii_tree(['a/b/c.py', 'a/b/d.py', 'a/e.py'])\nassert '├── b/' in res and '│   ├── c.py' in res and '└── e.py' in res",
           "enabled": true
         }
       ]

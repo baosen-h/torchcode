@@ -260,6 +260,7 @@ export function EnvironmentManager() {
         <label className="form-label">{t("项目或环境路径")}<input className="field" value={pathToAdd} autoFocus required maxLength={1024} spellCheck={false}
           onChange={(event) => setPathToAdd(event.target.value)} disabled={isBusy} aria-describedby="registered-env-help" /></label>
         <p id="registered-env-help" className="muted">{t("可粘贴含 .venv 的项目目录、环境目录、Python 路径或激活脚本路径。")}</p>
+        <p className="muted runtime-form-note">{t("提示：此列表管理的是运行后端所在机器（当前服务器）的 Python。若你在远程 VPS 网页端使用自己电脑的 Windows / WSL2 GPU（如 uv run 或 ~/.venv），请到「项目 → 本机环境选项」填写并导出到本机 WSL2 运行。")}</p>
         <ErrorNotice message={registrationError} />
         <div className="modal-actions"><button type="button" className="button" disabled={isBusy} onClick={() => setIsRegistering(false)}>{t("取消")}</button>
           <button type="submit" className="button button-primary" disabled={isBusy || !pathToAdd.trim()}>{t("添加")}</button></div>
