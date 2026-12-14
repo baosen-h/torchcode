@@ -1,11 +1,12 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import {
   AlignLeft,
   ArrowDownToLine,
   ArrowLeft,
+  Bot,
   Check,
   ChevronLeft,
   ChevronRight,
@@ -23,8 +24,10 @@ import {
   RotateCw,
   ScanLine,
   Sparkles,
+  SquarePen,
   StickyNote,
   Sun,
+  Trash2,
   Type,
 } from "lucide-react";
 import { api, errorMessage } from "@/lib/api";
@@ -35,6 +38,8 @@ import {
   documentTitle,
   loadDocumentPreview,
   restoreReadingPosition,
+  type AnswerArea,
+  type AnswerAreaPaper,
   type DocumentAnnotations,
   type DocumentPreview,
   type DocumentProblemSource,
@@ -47,8 +52,10 @@ import {
   type TextHighlight,
 } from "@/lib/documents";
 import { useLanguage } from "@/lib/i18n";
+import { AnswerAreaOverlay } from "./document-answer-area";
 import { DrawingToolPanel, PageDrawingLayer, type DrawingBrushState } from "./document-drawing-panel";
 import { DocumentNotesPanel, HIGHLIGHT_COLORS } from "./document-notes-panel";
+import { DocumentWebAiModal } from "./document-web-ai-modal";
 import { MarkdownContent } from "./markdown-content";
 import type { PdfReaderHandle } from "./pdf-reader";
 import { ErrorNotice } from "./ui";
@@ -78,6 +85,10 @@ function readStoredTypo(): ReaderTypo {
 
 function createHighlightId(): string {
   return `hl_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
+}
+
+function createAnswerAreaId(): string {
+  return `aa_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
 }
 
 function captureSelectionRects(
@@ -186,9 +197,14 @@ export function DocumentReader({
   const [downloadError, setDownloadError] = useState("");
   const [progressError, setProgressError] = useState("");
 
-  // Painting / drawing + text highlights & margin notes state
+  // Painting / drawing + text highlights & margin notes + expandable answer areas state
   const [isDrawingOpen, setIsDrawingOpen] = useState(false);
   const [isNotesOpen, setIsNotesOpen] = useState(false);
+  const [isAnswerMenuOpen, setIsAnswerMenuOpen] = useState(false);
+  const [answerColPreset, setAnswerColPreset] = useState<"full" | "left" | "right">("full");
+  const [answerInitHeight, setAnswerInitHeight] = useState(0.22);
+  const [answerPaper, setAnswerPaper] = useState<AnswerAreaPaper>("grid");
+  const [isWebAiOpen, setIsWebAiOpen] = useState(false);
   const [focusedHighlightId, setFocusedHighlightId] = useState("");
   const [brush, setBrush] = useState<DrawingBrushState>({
     tool: "pen",
@@ -197,8 +213,10 @@ export function DocumentReader({
   });
   const [annotations, setAnnotations] = useState<Record<string, DrawingStroke[]>>({});
   const [highlights, setHighlights] = useState<TextHighlight[]>([]);
+  const [answerAreas, setAnswerAreas] = useState<AnswerArea[]>([]);
   const annotationsRef = useRef<Record<string, DrawingStroke[]>>({});
   const highlightsRef = useRef<TextHighlight[]>([]);
+  const answerAreasRef = useRef<AnswerArea[]>([]);
   const [undoStack, setUndoStack] = useState<Record<string, DrawingStroke[]>[]>([]);
   const [redoStack, setRedoStack] = useState<Record<string, DrawingStroke[]>[]>([]);
   const [annotationStatus, setAnnotationStatus] = useState("");
@@ -224,10 +242,20 @@ export function DocumentReader({
   const isLoading = !isPdf && !preview && !error;
   const isNativePdf = isPdf && !isTextView;
   const activePageKey = isNativePdf ? String(pdfPage) : "text";
-  const activePageStrokes = annotations[activePageKey] || [];
-  const activePageHighlightCount = highlights.filter((hl) => (!isNativePdf ? true : hl.page === pdfPage)).length;
+  const activePageNumber = isNativePdf ? pdfPage : 1;
+  const activePageStrokes = useMemo(() => annotations[activePageKey] || [], [annotations, activePageKey]);
+  const currentPageHighlights = useMemo(
+    () => highlights.filter((hl) => (!isNativePdf ? true : hl.page === pdfPage)),
+    [highlights, isNativePdf, pdfPage],
+  );
+  const currentPageAnswerAreas = useMemo(
+    () => answerAreas.filter((area) => (!isNativePdf ? true : area.page === pdfPage)),
+    [answerAreas, isNativePdf, pdfPage],
+  );
+  const activePageHighlightCount = currentPageHighlights.length;
+  const activePageAnswerAreaCount = currentPageAnswerAreas.length;
 
-  // Load saved annotations & highlights for this document
+  // Load saved annotations, highlights & answer areas for this document
   useEffect(() => {
     const controller = new AbortController();
     void api<DocumentAnnotations>(`/documents/${item.id}/annotations`, { signal: controller.signal, cache: "no-store" })
@@ -235,10 +263,13 @@ export function DocumentReader({
         if (!controller.signal.aborted && res) {
           const loadedPages = res.pages || {};
           const loadedHighlights = res.highlights || [];
+          const loadedAnswerAreas = res.answer_areas || [];
           annotationsRef.current = loadedPages;
           highlightsRef.current = loadedHighlights;
+          answerAreasRef.current = loadedAnswerAreas;
           setAnnotations(loadedPages);
           setHighlights(loadedHighlights);
+          setAnswerAreas(loadedAnswerAreas);
         }
       })
       .catch(() => undefined);
@@ -253,6 +284,7 @@ export function DocumentReader({
       body: JSON.stringify({
         pages: annotationsRef.current,
         highlights: highlightsRef.current,
+        answer_areas: answerAreasRef.current,
       }),
       keepalive: true,
     })
@@ -302,6 +334,76 @@ export function DocumentReader({
     },
     [scheduleAnnotationSave],
   );
+
+  const commitAnswerAreas = useCallback(
+    (updater: (prev: AnswerArea[]) => AnswerArea[]) => {
+      setAnswerAreas((prev) => {
+        const next = updater(prev);
+        answerAreasRef.current = next;
+        scheduleAnnotationSave();
+        return next;
+      });
+    },
+    [scheduleAnnotationSave],
+  );
+
+  function insertAnswerArea() {
+    if (isReadOnly) return;
+    const x = answerColPreset === "full" ? 0.04 : answerColPreset === "left" ? 0.03 : 0.52;
+    const width = answerColPreset === "full" ? 0.92 : 0.45;
+    const height = Math.max(0.12, Math.min(0.55, answerInitHeight));
+    const existingOnPage = answerAreasRef.current.filter((a) => a.page === activePageNumber);
+    const baseY = 0.24 + (existingOnPage.length % 4) * 0.14;
+    const y = Math.max(0.06, Math.min(1 - height - 0.02, baseY));
+    const entry: AnswerArea = {
+      id: createAnswerAreaId(),
+      page: activePageNumber,
+      x,
+      y,
+      width,
+      height,
+      paper: answerPaper,
+      text: "",
+      strokes: [],
+      collapsed: false,
+    };
+    commitAnswerAreas((prev) => [...prev, entry]);
+    setIsAnswerMenuOpen(false);
+  }
+
+  const handleUpdateAnswerArea = useCallback(
+    (id: string, patch: Partial<AnswerArea>) => {
+      commitAnswerAreas((prev) => prev.map((a) => (a.id === id ? { ...a, ...patch } : a)));
+    },
+    [commitAnswerAreas],
+  );
+
+  const handleDeleteAnswerArea = useCallback(
+    (id: string) => {
+      commitAnswerAreas((prev) => prev.filter((a) => a.id !== id));
+    },
+    [commitAnswerAreas],
+  );
+
+  const handleClearCurrentPageAnswerAreas = useCallback(() => {
+    commitAnswerAreas((prev) =>
+      isNativePdf ? prev.filter((a) => a.page !== pdfPage) : [],
+    );
+    setIsAnswerMenuOpen(false);
+  }, [commitAnswerAreas, isNativePdf, pdfPage]);
+
+  const getBaseCanvasForAi = useCallback(() => {
+    if (!isNativePdf) return null;
+    return pdfHandle.current?.getCurrentPageCanvas() ?? null;
+  }, [isNativePdf]);
+
+  const fallbackTextForAi = useMemo(() => {
+    if (isNativePdf) return "";
+    if (isTextView) return extracted?.text ?? "";
+    if (!preview) return "";
+    if (preview.kind === "html") return preview.value.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+    return preview.value;
+  }, [extracted, isNativePdf, isTextView, preview]);
 
   function addHighlightFromSelection(color: HighlightColor, openNoteEditor = false) {
     if (isReadOnly) return;
@@ -892,6 +994,124 @@ export function DocumentReader({
           </button>
 
           {!isReadOnly && (
+            <div className="reader-answer-wrap">
+              <button
+                type="button"
+                className={`button button-small reader-answer-toggle ${isAnswerMenuOpen ? "is-active" : ""}`}
+                aria-expanded={isAnswerMenuOpen}
+                title={t("插入可上下延展的答题区（支持分栏、打字与手写）")}
+                onClick={() => {
+                  setIsAnswerMenuOpen((open) => !open);
+                  setIsTypoOpen(false);
+                }}
+              >
+                <SquarePen size={14} />
+                <span>{t("答题区")}</span>
+                {activePageAnswerAreaCount > 0 && (
+                  <span className="reader-count-badge">{activePageAnswerAreaCount}</span>
+                )}
+              </button>
+              {isAnswerMenuOpen && (
+                <div className="reader-answer-popover" role="dialog" aria-label={t("划分答题区")}>
+                  <div className="reader-answer-pop-title">{t("划分答题区")}</div>
+                  <p className="reader-answer-pop-hint">
+                    {t("插入后可拖动上下边缘自由向上/向下延展，支持分栏书写与手写推导。")}
+                  </p>
+                  <div className="reader-typo-row">
+                    <span>{t("分栏设置")}</span>
+                    <div className="reader-typo-seg">
+                      {(
+                        [
+                          { id: "full", label: "全宽" },
+                          { id: "left", label: "左栏" },
+                          { id: "right", label: "右栏" },
+                        ] as const
+                      ).map((opt) => (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          className={answerColPreset === opt.id ? "is-active" : ""}
+                          onClick={() => setAnswerColPreset(opt.id)}
+                        >
+                          {t(opt.label)}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <div className="reader-typo-row">
+                    <span>{t("纸张底纹")}</span>
+                    <div className="reader-typo-seg">
+                      {(
+                        [
+                          { id: "grid", label: "点阵" },
+                          { id: "lined", label: "横线" },
+                          { id: "blank", label: "空白" },
+                        ] as const
+                      ).map((opt) => (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          className={answerPaper === opt.id ? "is-active" : ""}
+                          onClick={() => setAnswerPaper(opt.id)}
+                        >
+                          {t(opt.label)}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <label className="reader-answer-slider-row">
+                    <span>
+                      {t("答题区高度")}
+                      <strong>{Math.round(answerInitHeight * 100)}%</strong>
+                    </span>
+                    <input
+                      type="range"
+                      min={12}
+                      max={55}
+                      step={2}
+                      value={Math.round(answerInitHeight * 100)}
+                      onChange={(event) => setAnswerInitHeight(Number(event.target.value) / 100)}
+                    />
+                  </label>
+                  <div className="reader-answer-pop-actions">
+                    <button type="button" className="button button-small" onClick={() => setIsAnswerMenuOpen(false)}>
+                      {t("取消")}
+                    </button>
+                    <button type="button" className="button button-small button-primary" onClick={insertAnswerArea}>
+                      {t("确认划分")}
+                    </button>
+                  </div>
+                  {activePageAnswerAreaCount > 0 && (
+                    <button
+                      type="button"
+                      className="reader-answer-clear-btn"
+                      onClick={handleClearCurrentPageAnswerAreas}
+                    >
+                      <Trash2 size={13} />
+                      <span>{t("清空本页全部答题区 ({0})", activePageAnswerAreaCount)}</span>
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+
+          <button
+            type="button"
+            className="button button-small reader-webai-toggle"
+            disabled={isLoading || !!error || !!previewError}
+            title={t("复制当前页（含涂鸦、笔记与答题区）并生成 Web AI 讲解批改提示词")}
+            onClick={() => {
+              setIsAnswerMenuOpen(false);
+              setIsTypoOpen(false);
+              setIsWebAiOpen(true);
+            }}
+          >
+            <Bot size={14} />
+            <span>{t("问 Web AI")}</span>
+          </button>
+
+          {!isReadOnly && (
             <button
               type="button"
               className={`button button-small reader-draw-toggle ${isDrawingOpen ? "is-active" : ""}`}
@@ -1002,8 +1222,12 @@ export function DocumentReader({
                     onReady={onPdfReady}
                     annotationsByPage={annotations}
                     highlights={highlights}
+                    answerAreas={answerAreas}
+                    isReadOnly={isReadOnly}
                     activeHighlightId={focusedHighlightId}
                     onSelectHighlight={handleSelectHighlight}
+                    onUpdateAnswerArea={handleUpdateAnswerArea}
+                    onDeleteAnswerArea={handleDeleteAnswerArea}
                     readerTheme={readerTheme}
                     isDrawingActive={isDrawingOpen}
                     brush={brush}
@@ -1070,6 +1294,20 @@ export function DocumentReader({
                     onAddStroke={(stroke) => handleAddStroke("text", stroke)}
                     onEraseStroke={(strokeId) => handleEraseStroke("text", strokeId)}
                   />
+                  {currentPageAnswerAreas.map((area) => (
+                    <AnswerAreaOverlay
+                      key={area.id}
+                      area={area}
+                      pageWidth={articleSize.width}
+                      pageHeight={articleSize.height}
+                      readerTheme={readerTheme}
+                      brush={brush}
+                      isReadOnly={isReadOnly}
+                      isGlobalDrawing={isDrawingOpen}
+                      onChange={handleUpdateAnswerArea}
+                      onDelete={handleDeleteAnswerArea}
+                    />
+                  ))}
                 </article>
               )}
             </div>
@@ -1103,6 +1341,21 @@ export function DocumentReader({
             onDeleteHighlight={handleDeleteHighlight}
             onClearCurrentPageHighlights={handleClearCurrentPageHighlights}
             onClose={() => setIsNotesOpen(false)}
+          />
+        )}
+
+        {isWebAiOpen && (
+          <DocumentWebAiModal
+            documentId={item.id}
+            documentTitle={documentTitle(item, locale)}
+            isPdf={isNativePdf}
+            pageNumber={activePageNumber}
+            fallbackText={fallbackTextForAi}
+            pageStrokes={activePageStrokes}
+            pageHighlights={currentPageHighlights}
+            pageAnswerAreas={currentPageAnswerAreas}
+            getBaseCanvas={getBaseCanvasForAi}
+            onClose={() => setIsWebAiOpen(false)}
           />
         )}
 
@@ -1176,6 +1429,11 @@ export function DocumentReader({
           {copyError || (isDrawingOpen ? t("涂鸦模式中（支持画笔 / 荧光笔 / 橡皮擦，Ctrl+Z 撤销）") : t(isPdf ? "选中文字可高亮与记笔记 · 支持夜间护眼与涂鸦批注" : "选中文字可高亮与记笔记 · 支持护眼主题与排版调节"))}
         </span>
         <span className="reader-footer-right" role="status">
+          {!isReadOnly && activePageAnswerAreaCount > 0 && (
+            <button type="button" className="text-button" onClick={handleClearCurrentPageAnswerAreas}>
+              {t("清空本页答题区 ({0})", activePageAnswerAreaCount)}
+            </button>
+          )}
           {!isReadOnly && activePageHighlightCount > 0 && (
             <button type="button" className="text-button" onClick={handleClearCurrentPageHighlights}>
               {t("清空本页高亮 ({0})", activePageHighlightCount)}

@@ -5,8 +5,9 @@ import type { PDFDocumentProxy } from "pdfjs-dist";
 import type { PDFLinkService, PDFViewer } from "pdfjs-dist/web/pdf_viewer.mjs";
 import { ChevronDown, ChevronRight, LayoutGrid, ListTree } from "lucide-react";
 import { apiRequestHeaders } from "@/lib/api";
-import type { DrawingStroke, ReaderTheme, TextHighlight } from "@/lib/documents";
+import type { AnswerArea, DrawingStroke, ReaderTheme, TextHighlight } from "@/lib/documents";
 import { useLanguage } from "@/lib/i18n";
+import { AnswerAreaOverlay } from "./document-answer-area";
 import { PageDrawingLayer, type DrawingBrushState } from "./document-drawing-panel";
 import "pdfjs-dist/web/pdf_viewer.css";
 
@@ -41,6 +42,7 @@ export type PdfReaderHandle = {
   setFitPage: () => void;
   rotateClockwise: () => void;
   goToPage: (page: number) => void;
+  getCurrentPageCanvas: () => HTMLCanvasElement | null;
 };
 
 type Props = {
@@ -53,8 +55,12 @@ type Props = {
   onReady: (handle: PdfReaderHandle | null) => void;
   annotationsByPage: Record<string, DrawingStroke[]>;
   highlights?: TextHighlight[];
+  answerAreas?: AnswerArea[];
+  isReadOnly?: boolean;
   activeHighlightId?: string;
   onSelectHighlight?: (id: string) => void;
+  onUpdateAnswerArea?: (id: string, patch: Partial<AnswerArea>) => void;
+  onDeleteAnswerArea?: (id: string) => void;
   readerTheme?: ReaderTheme;
   isDrawingActive: boolean;
   brush: DrawingBrushState;
@@ -245,8 +251,12 @@ export function PdfReader({
   onReady,
   annotationsByPage,
   highlights = [],
+  answerAreas = [],
+  isReadOnly = false,
   activeHighlightId = "",
   onSelectHighlight,
+  onUpdateAnswerArea,
+  onDeleteAnswerArea,
   readerTheme = "day",
   isDrawingActive,
   brush,
@@ -380,6 +390,14 @@ export function PdfReader({
           if (Number.isInteger(page) && page >= 1 && page <= document.numPages) {
             viewer.currentPageNumber = page;
           }
+        },
+        getCurrentPageCanvas: () => {
+          const activePage = viewer.currentPageNumber || 1;
+          return (
+            viewerHostRef.current?.querySelector<HTMLCanvasElement>(
+              `.page[data-page-number="${activePage}"] canvas`,
+            ) ?? null
+          );
         },
       };
 
@@ -552,6 +570,7 @@ export function PdfReader({
           <div className="pdf-drawing-stage">
             {pageBoxes.map(({ pageNumber, top, left, width, height }) => {
               const pageHighlights = highlights.filter((hl) => hl.page === pageNumber && hl.rects.length > 0);
+              const pageAnswerAreas = answerAreas.filter((area) => area.page === pageNumber);
               return (
                 <div
                   key={`draw-box-${pageNumber}`}
@@ -590,6 +609,20 @@ export function PdfReader({
                     onAddStroke={(stroke) => onAddStroke(String(pageNumber), stroke)}
                     onEraseStroke={(strokeId) => onEraseStroke(String(pageNumber), strokeId)}
                   />
+                  {pageAnswerAreas.map((area) => (
+                    <AnswerAreaOverlay
+                      key={area.id}
+                      area={area}
+                      pageWidth={width}
+                      pageHeight={height}
+                      readerTheme={readerTheme}
+                      brush={brush}
+                      isReadOnly={isReadOnly}
+                      isGlobalDrawing={isDrawingActive}
+                      onChange={(id, patch) => onUpdateAnswerArea?.(id, patch)}
+                      onDelete={(id) => onDeleteAnswerArea?.(id)}
+                    />
+                  ))}
                 </div>
               );
             })}

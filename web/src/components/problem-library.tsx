@@ -94,12 +94,30 @@ export function ProblemLibrary({ initialLibrary = null }: { initialLibrary?: Lib
   const fileInput = useRef<HTMLInputElement>(null);
   const scrollContainer = useRef<HTMLElement>(null);
   const problemPanel = useRef<HTMLElement>(null);
+  const searchInputRef = useRef<HTMLInputElement>(null);
   const didRestoreScroll = useRef(false);
-  const query = searchParams.get("q") || "";
+  const urlQuery = searchParams.get("q") || "";
+  const [localQuery, setLocalQuery] = useState<string | null>(null);
+  const query = localQuery ?? urlQuery;
   const searchTerm = useDeferredValue(query.trim().toLocaleLowerCase());
   useEffect(() => {
     if (query.trim()) void ensureSearchView().catch(() => undefined);
   }, [query, ensureSearchView]);
+  // Preserve any keystrokes typed into the SSR search input before React hydration completed
+  useEffect(() => {
+    const domVal = searchInputRef.current?.value || "";
+    if (!domVal || domVal === urlQuery) return;
+    const frame = window.requestAnimationFrame(() => {
+      setLocalQuery(domVal);
+      void ensureSearchView().catch(() => undefined);
+      const next = new URLSearchParams(window.location.search);
+      next.set("q", domVal);
+      next.delete("page");
+      window.history.replaceState(null, "", problemListPath(next));
+    });
+    return () => window.cancelAnimationFrame(frame);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const categoryId = searchParams.get("category") || "";
   const source = searchParams.get("source") || "";
   const difficulty = searchParams.get("difficulty") || "";
@@ -215,6 +233,8 @@ export function ProblemLibrary({ initialLibrary = null }: { initialLibrary?: Lib
       for (const problem of result.problems) {
         if (problem.status === "replaced") clearTaskCache(problem.id);
       }
+      setLocalQuery(null);
+      if (searchInputRef.current) searchInputRef.current.value = "";
       window.history.replaceState(null, "", "/problems?source=custom");
       scrollContainer.current?.scrollTo({ top: 0 });
     }
@@ -416,7 +436,7 @@ export function ProblemLibrary({ initialLibrary = null }: { initialLibrary?: Lib
         </aside>
         <section className="problem-panel" aria-label={t("题目列表")} ref={problemPanel} tabIndex={-1}>
           <div className="source-tabs">{[{ value: "", label: t("全部题目"), count: tasks.length }, { value: "builtin", label: t("内置练习"), count: tasks.length - customCount }, { value: "custom", label: t("我的问题"), count: customCount }].map((tab) => <button key={tab.value} className={source === tab.value ? "active" : ""} onClick={() => filter("source", tab.value)}>{tab.label}<span>{tab.count}</span></button>)}</div>
-          <div className="filter-bar"><label className="search-field"><Search size={17} /><input aria-label={t("搜索问题")} placeholder={t("搜索标题、问题描述或个人解法…")} value={query} onFocus={() => { void ensureSearchView().catch(() => undefined); }} onChange={(event) => { if (event.target.value.trim()) void ensureSearchView().catch(() => undefined); filter("q", event.target.value); }} /></label>
+          <div className="filter-bar"><label className="search-field"><Search size={17} /><input ref={searchInputRef} aria-label={t("搜索问题")} placeholder={t("搜索标题、问题描述或个人解法…")} defaultValue={urlQuery} onFocus={() => { void ensureSearchView().catch(() => undefined); }} onChange={(event) => { const nextVal = event.target.value; setLocalQuery(nextVal); if (nextVal.trim()) void ensureSearchView().catch(() => undefined); filter("q", nextVal); }} /></label>
             <select className="field filter-select" aria-label={t("按状态筛选")} value={status} onChange={(event) => filter("status", event.target.value)}><option value="">{t("全部状态")}</option><option value="unexplored">{locale === "zh-CN" ? "未探索（新内容）" : "Unexplored (Fresh)"}</option><option value="todo">{t("未开始")}</option><option value="attempted">{t("进行中")}</option><option value="solved">{t("已解决")}</option></select>
             <select className="field filter-select" aria-label={t("按难度筛选")} value={difficulty} onChange={(event) => filter("difficulty", event.target.value)}><option value="">{t("全部难度")}</option><option>Easy</option><option>Medium</option><option>Hard</option><option value="unset">{t("未设置")}</option></select>
           </div>
@@ -479,7 +499,7 @@ export function ProblemLibrary({ initialLibrary = null }: { initialLibrary?: Lib
               <td className="time-column" title={stamped?.full || undefined}>{stamped ? stamped.short : "—"}</td>
             </tr>;
             })}
-          </tbody></table>{!filteredTasks.length && <div className="empty-state"><Search size={30} /><h3>{tasks.length ? t("没有找到匹配的问题") : t("从第一个问题开始")}</h3><p>{tasks.length ? t("试试其他关键词，或清除筛选条件。") : t("点击右上角新增问题，记录你的学习与实践。")}</p>{hasFilters && <button className="button" onClick={() => window.history.replaceState(null, "", "/problems")}>{t("清除筛选")}</button>}</div>}</div>}
+          </tbody></table>{!filteredTasks.length && <div className="empty-state"><Search size={30} /><h3>{tasks.length ? t("没有找到匹配的问题") : t("从第一个问题开始")}</h3><p>{tasks.length ? t("试试其他关键词，或清除筛选条件。") : t("点击右上角新增问题，记录你的学习与实践。")}</p>{hasFilters && <button className="button" onClick={() => { setLocalQuery(null); if (searchInputRef.current) searchInputRef.current.value = ""; window.history.replaceState(null, "", "/problems"); }}>{t("清除筛选")}</button>}</div>}</div>}
           {!isLoading && <ListPagination
             label={t("题目分页")}
             summary={t("第 {0}–{1} 题，共 {2} 题", firstTaskIndex + 1, firstTaskIndex + pageTasks.length, filteredTasks.length)}

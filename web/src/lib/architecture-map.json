@@ -75,7 +75,9 @@
         "web/public/problem-import/example.json",
         "web/src/components/command-palette.tsx",
         "web/src/app/(workspace)/documents/page.tsx",
-        "web/src/components/document-notes-panel.tsx"
+        "web/src/components/document-notes-panel.tsx",
+        "web/src/components/document-answer-area.tsx",
+        "web/src/components/document-web-ai-modal.tsx"
       ]
     },
     {
@@ -159,6 +161,20 @@
     }
   ],
   "changes": [
+    {
+      "id": "reader-answer-areas-and-web-ai-page-tutor",
+      "date": "2026-12-14",
+      "title": {
+        "zh-CN": "文档阅读器「可上下延展多栏答题区」与「问 Web AI 当前页带图讲解与批改」",
+        "en": "Expandable Multi-Column Answer Areas & Ask Web AI Current-Page Visual Tutor/Critique"
+      },
+      "summary": {
+        "zh-CN": "面向深度学习论文推导、习题演草与 AI 伴读落地两项高频能力：1) 新增「答题区」插入与持久化系统（`api/documents.py` 扩展 `answer_areas` schema + `document-answer-area.tsx`）：支持在 PDF 或文本/Markdown 任意页按全宽 / 左栏 / 右栏插入可自由拖动位置的空白答题区（点阵 / 横线 / 空白 3 种底纹，适配日间/米黄/夜间/午夜 4 档主题），支持上下边缘拖拽或一键按钮向上/向下延展空白空间且自动重映射已有手写笔迹不拉伸变形，内置键盘打字与手写画图双模式切换、折叠偷看原文、单块精准删除以及「清空本页全部答题区」；2) 新增「问 Web AI · 当前页讲解与批改」（`document-web-ai-modal.tsx` + `GET /api/documents/{id}/text?page=N`）：利用 Canvas 2D 合成当前页高清 PNG（自动叠合原页画面、文字高亮、手写涂鸦与答题区文字/手写，且在夜间模式下仍输出清晰白底图便于多模态 AI 识图），支持一键复制合成图片或下载 PNG，并生成结构化三段式批改提示词（核心讲解 → 批改与纠偏笔记/答题区/手写 → 下一步思考引导）。",
+        "en": "Ship two high-frequency active-reading workflows in the Document Reader: 1) Expandable Multi-Column Answer Areas (`answer_areas` persisted in `api/documents.py` + `document-answer-area.tsx`): insert blank scratchpads on any PDF or text/Markdown page in Full / Left / Right column layouts with Dot Grid, Lined, or Blank paper styles adapted to all 4 reading themes; extend upward or downward by dragging the top/bottom edge (or quick extend buttons) while preserving existing freehand strokes via vertical coordinate remapping; switch seamlessly between typing and freehand drawing, collapse to peek original text, delete any single area, or clear all areas on the current page; 2) Ask Web AI Current-Page Visual Tutor & Critique (`document-web-ai-modal.tsx` + per-page `GET /api/documents/{id}/text?page=N`): composites the current page (base PDF canvas or text fallback + translucent highlights + page strokes + Answer Areas) into a crisp white-background high-DPI PNG (even when reading in Night Mode) for one-click clipboard copy or PNG download, paired with a structured 3-part Web AI prompt covering core explanation, critique/correction of the user's notes and handwriting, and next-step thinking guidance."
+      },
+      "problemKey": "torchcode-build.remap-answer-area-strokes",
+      "problemId": "custom_6e9ec2b5bb7c5031946c06461a21351c"
+    },
     {
       "id": "purge-daily-problems-project-categories-reader-highlights-night-mode",
       "date": "2026-12-14",

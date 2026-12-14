@@ -89,7 +89,8 @@
           "torchcode-build.normalized-svg-stroke-path",
           "torchcode-build.two-level-category-rollup",
           "torchcode-build.retire-feature-preserve-progress",
-          "torchcode-build.merge-line-highlight-rects"
+          "torchcode-build.merge-line-highlight-rects",
+          "torchcode-build.remap-answer-area-strokes"
         ]
       },
       {
@@ -2654,6 +2655,55 @@
           "id": "filter-noise-and-pure",
           "name": "过滤微噪点且不修改原输入",
           "code": "raw = [[0.1, 0.2, 0.001, 0.02], [0.1, 0.2, 0.2, 0.02]]\nres = merge_highlight_rects(raw)\nassert res == [[0.1, 0.2, 0.2, 0.02]] and len(raw) == 2",
+          "enabled": true
+        }
+      ]
+    },
+    {
+      "key": "torchcode-build.remap-answer-area-strokes",
+      "title": "实现答题区上下延展时的手写笔迹坐标重映射",
+      "title_en": "Implement Vertical Stroke Coordinate Remapping on Answer Area Resize",
+      "difficulty": "Easy",
+      "categories": [
+        "Web 开发与数据工程/数据管线、备份与发布"
+      ],
+      "description": "实现 TorchCode 文档阅读器答题区中的笔迹坐标重映射函数 `remap_strokes_vertically(strokes, old_y, old_h, new_y, new_h)`：答题区内的每条手写笔迹由若干相对于答题区自身归一化的点 `[nx, ny]`（`0 <= nx, ny <= 1`）组成。当用户向上或向下延展答题区高度（`old_y, old_h` 变为 `new_y, new_h`）时，将每条笔迹的 `ny` 重新映射到新坐标系中，使已写内容在页面上的物理位置保持不变而不被纵向拉伸。\n\n### Signature\n```python\ndef remap_strokes_vertically(\n    strokes: list[list[list[float]]],\n    old_y: float,\n    old_h: float,\n    new_y: float,\n    new_h: float,\n) -> list[list[list[float]]]:\n    # Each stroke is a list of [nx, ny] points normalized to [0, 1]\n```\n\n### Requirements\n- 若 `strokes` 为空，或 `old_h <= 0` 或 `new_h <= 0`，直接返回原笔迹的浅拷贝列表\n- 对每个点 `[nx, ny]`：\n  - 计算其在页面中的绝对归一化纵坐标：`page_y = old_y + ny * old_h`\n  - 计算其在新答题区中的局部纵坐标：`mapped_y = (page_y - new_y) / new_h`\n  - 将 `mapped_y` 截断到 `[0.0, 1.0]` 区间内，`nx` 保持不变\n- 返回新结构，不修改输入 `strokes`\n\n### Steps\n- 校验高度边界 → 遍历每条笔迹的每个点 → 还原页面纵坐标 `page_y` → 换算新局部纵坐标并 clamp 到 `[0, 1]` → 返回新笔迹列表\n\n> **提示**\n> 向上延展时 `new_y < old_y` 且 `new_h > old_h`，`mapped_y` 会自然下移，从而在视觉上“把顶部空白拉开、旧笔迹原地不动”。",
+      "description_en": "Implement `remap_strokes_vertically(strokes, old_y, old_h, new_y, new_h)` from TorchCode's expandable Answer Area: strokes inside an answer area store box-relative normalized points `[nx, ny]` in `[0, 1]`. When the user extends the box upward or downward (`(old_y, old_h) -> (new_y, new_h)`), remap every point's `ny` so existing handwriting stays pinned in place on the page instead of stretching vertically.\n\n### Signature\n```python\ndef remap_strokes_vertically(\n    strokes: list[list[list[float]]],\n    old_y: float,\n    old_h: float,\n    new_y: float,\n    new_h: float,\n) -> list[list[list[float]]]:\n    # Each stroke is a list of [nx, ny] points normalized to [0, 1]\n```\n\n### Requirements\n- If `strokes` is empty or `old_h <= 0` or `new_h <= 0`, return a fresh copy without modifying points\n- For each `[nx, ny]`:\n  - Convert to page-space y: `page_y = old_y + ny * old_h`\n  - Convert into new box-space y: `mapped_y = (page_y - new_y) / new_h`\n  - Clamp `mapped_y` to `[0.0, 1.0]`, keeping `nx` unchanged\n- Return a new nested list without mutating `strokes`\n\n### Steps\n- Guard invalid heights -> map each point to page-space y -> re-normalize into `(new_y, new_h)` and clamp to `[0, 1]` -> return remapped strokes\n\n> **Hint**\n> Extending upward lowers `new_y` while raising `new_h`, shifting `mapped_y` downward so new blank space opens above your existing writing.",
+      "examples": [
+        {
+          "input": "remap_strokes_vertically([[[0.2, 0.5]]], old_y=0.4, old_h=0.2, new_y=0.2, new_h=0.4)",
+          "output": "[[[0.2, 0.75]]]",
+          "explanation": "页面位置 0.4 + 0.5*0.2 = 0.5，向上延展后新范围 [0.2, 0.6]，相对位置为 (0.5 - 0.2) / 0.4 = 0.75。",
+          "explanation_en": "Page-space y is 0.4 + 0.5*0.2 = 0.5; in the expanded box [0.2, 0.6], its new local y is (0.5 - 0.2) / 0.4 = 0.75."
+        },
+        {
+          "input": "remap_strokes_vertically([[[0.5, 0.5]]], old_y=0.2, old_h=0.2, new_y=0.2, new_h=0.4)",
+          "output": "[[[0.5, 0.25]]]",
+          "explanation": "向下延展一倍高度后，原本居中的笔迹映射到新高度的 0.25 处，视觉位置完全不变。",
+          "explanation_en": "Doubling height downward maps the midpoint to 0.25 so handwriting stays pinned visually."
+        }
+      ],
+      "images": [],
+      "initial_code": "# ✏️ YOUR IMPLEMENTATION HERE\n\ndef remap_strokes_vertically(\n    strokes: list[list[list[float]]],\n    old_y: float,\n    old_h: float,\n    new_y: float,\n    new_h: float,\n) -> list[list[list[float]]]:\n    pass  # Remap box-relative stroke y coordinates so handwriting stays pinned on resize\n",
+      "solution": "### 核心思路\n- 答题区内笔迹存的是相对于盒子的归一化坐标 `[nx, ny]`，这样随页面缩放不会失真；但当用户拖动上边或下边改变盒子高度时，若不重映射，`ny` 会随盒子被纵向拉长或挤扁。\n- 重映射只需两步仿射变换：\n  1. **还原页面坐标**：`page_y = old_y + ny * old_h`。\n  2. **投影回新盒子并截断**：`mapped_y = max(0.0, min(1.0, (page_y - new_y) / new_h))`。\n- 无论向上延展（`new_y` 变小、`new_h` 变大）还是向下延展（`new_y` 不变、`new_h` 变大），同一公式均可精确保持笔迹在页面中的绝对位置。\n\n### 复杂度分析\n- **时间复杂度**：$O(P)$，其中 $P$ 为答题区内所有笔迹的点总数。\n- **空间复杂度**：$O(P)$，构造全新的笔迹坐标列表以保证纯函数不污染旧状态。\n\n### 参考实现\n```python\ndef remap_strokes_vertically(\n    strokes: list[list[list[float]]],\n    old_y: float,\n    old_h: float,\n    new_y: float,\n    new_h: float,\n) -> list[list[list[float]]]:\n    if not strokes or old_h <= 0 or new_h <= 0:\n        return [[list(pt) for pt in stroke] for stroke in strokes]\n    remapped: list[list[list[float]]] = []\n    for stroke in strokes:\n        next_stroke: list[list[float]] = []\n        for nx, ny in stroke:\n            page_y = old_y + ny * old_h\n            mapped_y = max(0.0, min(1.0, (page_y - new_y) / new_h))\n            next_stroke.append([nx, mapped_y])\n        remapped.append(next_stroke)\n    return remapped\n```",
+      "solution_en": "### Approach\n- Strokes inside an Answer Area are normalized to the box `[0, 1]` so they scale cleanly with zoom, but resizing the box vertically would stretch them unless coordinates are remapped.\n- A two-step affine transform keeps every point pinned to its true page position:\n  1. Recover page-space coordinate: `page_y = old_y + ny * old_h`.\n  2. Re-project into the resized box and clamp: `mapped_y = max(0.0, min(1.0, (page_y - new_y) / new_h))`.\n\n### Complexity\n- **Time**: $O(P)$ across all $P$ points in all strokes.\n- **Space**: $O(P)$ for the newly allocated stroke list.\n\n### Reference Implementation\n```python\ndef remap_strokes_vertically(\n    strokes: list[list[list[float]]],\n    old_y: float,\n    old_h: float,\n    new_y: float,\n    new_h: float,\n) -> list[list[list[float]]]:\n    if not strokes or old_h <= 0 or new_h <= 0:\n        return [[list(pt) for pt in stroke] for stroke in strokes]\n    remapped: list[list[list[float]]] = []\n    for stroke in strokes:\n        next_stroke: list[list[float]] = []\n        for nx, ny in stroke:\n            page_y = old_y + ny * old_h\n            mapped_y = max(0.0, min(1.0, (page_y - new_y) / new_h))\n            next_stroke.append([nx, mapped_y])\n        remapped.append(next_stroke)\n    return remapped\n```",
+      "test_cases": [
+        {
+          "id": "extend-upward",
+          "name": "向上延展保持笔迹原地不动",
+          "code": "res = remap_strokes_vertically([[[0.2, 0.5]]], 0.4, 0.2, 0.2, 0.4)\nassert abs(res[0][0][0] - 0.2) < 1e-6 and abs(res[0][0][1] - 0.75) < 1e-6",
+          "enabled": true
+        },
+        {
+          "id": "extend-downward",
+          "name": "向下延展保持笔迹原地不动",
+          "code": "res = remap_strokes_vertically([[[0.5, 0.5]]], 0.2, 0.2, 0.2, 0.4)\nassert abs(res[0][0][1] - 0.25) < 1e-6",
+          "enabled": true
+        },
+        {
+          "id": "clamp-and-pure",
+          "name": "越界点截断且不修改原输入",
+          "code": "raw = [[[0.1, 0.0], [0.9, 1.0]]]\nres = remap_strokes_vertically(raw, 0.1, 0.8, 0.3, 0.4)\nassert res[0][0][1] == 0.0 and res[0][1][1] == 1.0 and raw[0][0][1] == 0.0",
           "enabled": true
         }
       ]

@@ -46,10 +46,10 @@ class DocumentAndAgentTests(unittest.TestCase):
         self.assertTrue(saved["last_opened_at"])
         self.assertEqual(self.client.patch(f"/api/documents/{identifier}", json={"name": "改名.md"}).status_code, 200)
         self.assertEqual(self.client.patch(f"/api/documents/{identifier}", json={"name": "改名.html"}).status_code, 400)
-        # Document freehand painting annotations save & load roundtrip
+        # Document freehand painting, highlights & answer areas save & load roundtrip
         empty_ann = self.client.get(f"/api/documents/{identifier}/annotations")
         self.assertEqual(empty_ann.status_code, 200)
-        self.assertEqual(empty_ann.json(), {"pages": {}, "highlights": []})
+        self.assertEqual(empty_ann.json(), {"pages": {}, "highlights": [], "answer_areas": []})
         strokes_payload = {
             "pages": {
                 "1": [
@@ -70,14 +70,45 @@ class DocumentAndAgentTests(unittest.TestCase):
                         "points": [[0.2, 0.5], [0.8, 0.5]],
                     },
                 ]
-            }
+            },
+            "answer_areas": [
+                {
+                    "id": "aa_1",
+                    "page": 1,
+                    "x": 0.04,
+                    "y": 0.25,
+                    "width": 0.92,
+                    "height": 0.28,
+                    "paper": "grid",
+                    "text": "Step 1: apply Cauchy-Schwarz",
+                    "strokes": [
+                        {
+                            "id": "as1",
+                            "tool": "pen",
+                            "color": "#111114",
+                            "size": 3,
+                            "opacity": 0.95,
+                            "points": [[0.1, 0.1], [0.5, 0.6]],
+                        }
+                    ],
+                    "collapsed": False,
+                }
+            ],
         }
         put_ann = self.client.put(f"/api/documents/{identifier}/annotations", json=strokes_payload)
         self.assertEqual(put_ann.status_code, 200, put_ann.text)
         self.assertEqual(put_ann.json()["stroke_count"], 2)
+        self.assertEqual(put_ann.json()["answer_area_count"], 1)
         loaded_ann = self.client.get(f"/api/documents/{identifier}/annotations").json()
         self.assertEqual(len(loaded_ann["pages"]["1"]), 2)
         self.assertEqual(loaded_ann["pages"]["1"][0]["tool"], "pen")
+        self.assertEqual(len(loaded_ann["answer_areas"]), 1)
+        self.assertEqual(loaded_ann["answer_areas"][0]["text"], "Step 1: apply Cauchy-Schwarz")
+        self.assertEqual(len(loaded_ann["answer_areas"][0]["strokes"]), 1)
+        # Single-page text extraction parameter works cleanly on non-PDF docs too
+        page_text = self.client.get(f"/api/documents/{identifier}/text", params={"page": 1})
+        self.assertEqual(page_text.status_code, 200)
+        self.assertIn("学习笔记", page_text.json()["text"])
         self.assertEqual(self.client.delete(f"/api/documents/{identifier}").status_code, 200)
         self.assertEqual(self.client.get(f"/api/documents/{identifier}/content").status_code, 404)
 

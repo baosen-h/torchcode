@@ -73,9 +73,23 @@ class TextHighlight(BaseModel):
     created_at: str = Field(default="", max_length=64)
 
 
+class AnswerArea(BaseModel):
+    id: str = Field(min_length=1, max_length=64)
+    page: int = Field(default=1, ge=1, le=100000)
+    x: float = Field(default=0.04, ge=0.0, le=0.95)
+    y: float = Field(default=0.35, ge=0.0, le=0.95)
+    width: float = Field(default=0.92, ge=0.12, le=1.0)
+    height: float = Field(default=0.22, ge=0.06, le=0.95)
+    paper: Literal["grid", "lined", "blank"] = "grid"
+    text: str = Field(default="", max_length=12000)
+    strokes: list[DrawingStroke] = Field(default_factory=list, max_length=400)
+    collapsed: bool = False
+
+
 class DocumentAnnotationsPayload(BaseModel):
     pages: dict[str, list[DrawingStroke]] = Field(default_factory=dict)
     highlights: list[TextHighlight] = Field(default_factory=list, max_length=1000)
+    answer_areas: list[AnswerArea] = Field(default_factory=list, max_length=200)
 
 
 class DocumentRename(BaseModel):
@@ -200,7 +214,7 @@ def collect_document_text(sections, limit):
     return "".join(parts)
 
 
-def read_document_text(store, identifier, *, limit=MAX_DOCUMENT_TEXT):
+def read_document_text(store, identifier, *, limit=MAX_DOCUMENT_TEXT, page: int | None = None):
     with store.connection() as database:
         row = database.execute("SELECT name, format, content, preview, preview_error FROM documents WHERE id = ?",
                                (identifier,)).fetchone()
@@ -214,7 +228,18 @@ def read_document_text(store, identifier, *, limit=MAX_DOCUMENT_TEXT):
         elif row["format"] == "docx":
             text = collect_document_text(word_paragraphs(row["content"]), limit)
         else:
-            text = collect_document_text(pdf_pages(row["preview"] if row["format"] == "doc" else row["content"]), limit)
+            raw_pdf = row["preview"] if row["format"] == "doc" else row["content"]
+            if page is not None:
+                pdf = PdfReader(BytesIO(raw_pdf))
+                if pdf.is_encrypted and not pdf.decrypt(""):
+                    raise HTTPException(422, "此 PDF 需要密码，请上传已解锁的副本。")
+                if page < 1 or page > len(pdf.pages):
+                    raise HTTPException(404, f"第 {page} 页超出文档总页数（共 {len(pdf.pages)} 页）。")
+                text = (pdf.pages[page - 1].extract_text() or "").strip()[:limit + 1]
+                return row["name"], text
+            text = collect_document_text(pdf_pages(raw_pdf), limit)
+    except HTTPException:
+        raise
     except (ValueError, KeyError, TypeError, IndexError, OverflowError, RecursionError,
             BadZipFile, ParseError, DefusedXmlException, PyPdfError) as error:
         raise HTTPException(422, "无法提取此文档的文字。") from error
@@ -326,8 +351,8 @@ def create_document_router(workspace):
             return Response(content, media_type=media_type, headers=headers)
 
     @router.get("/{identifier}/text")
-    def get_document_text(identifier: str):
-        _, text = read_document_text(workspace(), identifier)
+    def get_document_text(identifier: str, page: int | None = Query(default=None, ge=1, le=100000)):
+        _, text = read_document_text(workspace(), identifier, page=page)
         return JSONResponse({"text": text[:MAX_DOCUMENT_TEXT], "truncated": len(text) > MAX_DOCUMENT_TEXT},
                             headers={"Cache-Control": "private, no-store"})
 
@@ -350,18 +375,17 @@ def create_document_router(workspace):
             parsed = {}
         pages = parsed.get("pages") if isinstance(parsed, dict) and isinstance(parsed.get("pages"), dict) else {}
         highlights = parsed.get("highlights") if isinstance(parsed, dict) and isinstance(parsed.get("highlights"), list) else []
-        return JSONResponse({"pages": pages, "highlights": highlights}, headers={"Cache-Control": "private, no-store"})
+        answer_areas = parsed.get("answer_areas") if isinstance(parsed, dict) and isinstance(parsed.get("answer_areas"), list) else []
+        return JSONResponse(
+            {"pages": pages, "highlights": highlights, "answer_areas": answer_areas},
+            headers={"Cache-Control": "private, no-store"},
+        )
 
     @router.put("/{identifier}/annotations")
     def save_annotations(identifier: str, body: DocumentAnnotationsPayload):
-        cleaned_pages: dict[str, list[dict]] = {}
-        stroke_count = 0
-        for page_key, strokes in body.pages.items():
-            key = str(page_key).strip()
-            if not key or len(key) > 16 or not strokes:
-                continue
-            compact_strokes = []
-            for stroke in strokes[:500]:
+        def compact_stroke_list(raw_strokes):
+            result = []
+            for stroke in raw_strokes[:500]:
                 compact_points = [
                     [round(max(0.0, min(1.0, float(pt[0]))), 5), round(max(0.0, min(1.0, float(pt[1]))), 5)]
                     for pt in stroke.points
@@ -369,7 +393,7 @@ def create_document_router(workspace):
                 ]
                 if not compact_points:
                     continue
-                compact_strokes.append({
+                result.append({
                     "id": stroke.id,
                     "tool": stroke.tool,
                     "color": stroke.color,
@@ -377,6 +401,15 @@ def create_document_router(workspace):
                     "opacity": round(stroke.opacity, 2),
                     "points": compact_points,
                 })
+            return result
+
+        cleaned_pages: dict[str, list[dict]] = {}
+        stroke_count = 0
+        for page_key, strokes in body.pages.items():
+            key = str(page_key).strip()
+            if not key or len(key) > 16 or not strokes:
+                continue
+            compact_strokes = compact_stroke_list(strokes)
             if compact_strokes:
                 cleaned_pages[key] = compact_strokes
                 stroke_count += len(compact_strokes)
@@ -401,17 +434,40 @@ def create_document_router(workspace):
                 "rects": compact_rects,
                 "created_at": hl.created_at or timestamp(),
             })
+        cleaned_areas = []
+        for area in body.answer_areas[:200]:
+            ax = round(max(0.0, min(0.92, float(area.x))), 5)
+            ay = round(max(0.0, min(0.92, float(area.y))), 5)
+            aw = round(max(0.12, min(1.0 - ax, float(area.width))), 5)
+            ah = round(max(0.06, min(1.0 - ay, float(area.height))), 5)
+            cleaned_areas.append({
+                "id": area.id,
+                "page": area.page,
+                "x": ax,
+                "y": ay,
+                "width": aw,
+                "height": ah,
+                "paper": area.paper,
+                "text": area.text,
+                "strokes": compact_stroke_list(area.strokes),
+                "collapsed": bool(area.collapsed),
+            })
         encoded = json.dumps(
-            {"pages": cleaned_pages, "highlights": cleaned_highlights},
+            {"pages": cleaned_pages, "highlights": cleaned_highlights, "answer_areas": cleaned_areas},
             ensure_ascii=False,
             separators=(",", ":"),
         )
         if len(encoded.encode("utf-8")) > MAX_ANNOTATIONS_BYTES:
-            raise HTTPException(413, "文档涂鸦与高亮批注数据超过 2 MB 上限，请清理部分批注后重试。")
+            raise HTTPException(413, "文档涂鸦、高亮与答题区数据超过 2 MB 上限，请清理部分批注后重试。")
         with workspace().connection() as database:
             find_document(database, identifier, "id")
             database.execute("UPDATE documents SET annotations_json = ? WHERE id = ?", (encoded, identifier))
-        return {"saved": True, "stroke_count": stroke_count, "highlight_count": len(cleaned_highlights)}
+        return {
+            "saved": True,
+            "stroke_count": stroke_count,
+            "highlight_count": len(cleaned_highlights),
+            "answer_area_count": len(cleaned_areas),
+        }
 
     @router.patch("/{identifier}")
     def rename_document(identifier: str, body: DocumentRename):

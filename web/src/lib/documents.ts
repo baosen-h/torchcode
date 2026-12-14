@@ -132,9 +132,25 @@ export type TextHighlight = {
   created_at: string;
 };
 
+export type AnswerAreaPaper = "grid" | "lined" | "blank";
+
+export type AnswerArea = {
+  id: string;
+  page: number;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  paper: AnswerAreaPaper;
+  text: string;
+  strokes: DrawingStroke[];
+  collapsed?: boolean;
+};
+
 export type DocumentAnnotations = {
   pages: Record<string, DrawingStroke[]>;
   highlights?: TextHighlight[];
+  answer_areas?: AnswerArea[];
 };
 
 export type DocumentProjectSource = {

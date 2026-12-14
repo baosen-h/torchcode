@@ -1,32 +1,32 @@
 {
   "protocol": 2,
   "date": "2026-12-14",
-  "previous_release": "purge-daily-news-fix-doc-cache-and-ui-craft",
-  "current_release": "purge-daily-problems-project-categories-reader-highlights-night-mode",
+  "previous_release": "purge-daily-problems-project-categories-reader-highlights-night-mode",
+  "current_release": "reader-answer-areas-and-web-ai-page-tutor",
   "comparison_id": "remove-card-system-20261207",
   "profile": "windows-local-v2",
   "runs": 9,
   "dataset_sha256": "9940cfac68f8d6a88e25541e015c3f5cf57e9b065a60d71c32993d025c10918e",
   "metrics": {
     "library-desktop": {
-      "before_ms": 136,
-      "after_ms": 143,
-      "delta_pct": 5.1
+      "before_ms": 143,
+      "after_ms": 136,
+      "delta_pct": -4.9
     },
     "problem-desktop": {
       "before_ms": 128,
-      "after_ms": 128,
-      "delta_pct": 0.0
+      "after_ms": 126,
+      "delta_pct": -1.6
     },
     "library-mobile": {
-      "before_ms": 1131,
-      "after_ms": 1163,
-      "delta_pct": 2.8
+      "before_ms": 1163,
+      "after_ms": 1166,
+      "delta_pct": 0.3
     },
     "problem-mobile": {
-      "before_ms": 1122,
-      "after_ms": 1146,
-      "delta_pct": 2.1
+      "before_ms": 1146,
+      "after_ms": 1190,
+      "delta_pct": 3.8
     }
   },
   "validation": {
@@ -37,5 +37,5 @@
     "accessibility_audit": "passed",
     "workflows_failures": 0
   },
-  "scope": "Backup-assisted purge of all Daily News problems, 2-level Project categories, portal-free Document Text Highlights & Margin Notes with Clear Current Page Highlights & Markdown export, and 4-theme Eye-Care Night Reading Mode + print typography controls."
+  "scope": "Expandable multi-column Answer Areas (extend upward/downward with vertical stroke remapping, typing + freehand drawing, 3 paper styles, single & page-clear deletion), Ask Web AI current-page composite PNG + 3-part tutor/critique prompt with per-page PDF text extraction, and SSR pre-hydration search keystroke preservation on /problems."
 }
