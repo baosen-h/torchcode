@@ -6,6 +6,13 @@ import { API_BASE, api, errorMessage, problemTitle, type Task } from "@/lib/api"
 import { groupCategoriesByLayer } from "@/lib/categories";
 import { useLanguage } from "@/lib/i18n";
 import { useLibrary } from "./library-provider";
+import {
+  ProblemQualityBadge,
+  ProblemQualityMissingLine,
+  QualitySummaryBanner,
+  type PackQualitySummary,
+  type ProblemQualityReport,
+} from "./problem-quality-bar";
 import { ErrorNotice, Modal } from "./ui";
 
 const MAX_FILE_BYTES = 5 * 1024 * 1024;
@@ -23,6 +30,7 @@ export type ProblemImportItem = {
   categories: string[];
   test_count: number;
   has_solution: boolean;
+  quality?: ProblemQualityReport | null;
 };
 
 export type ProblemImportReport = {
@@ -34,6 +42,7 @@ export type ProblemImportReport = {
   new_categories: string[];
   study_plan?: { id: string; title: string; added: number; created: boolean };
   problems: ProblemImportItem[];
+  quality_summary?: PackQualitySummary | null;
 };
 
 function submitPack(content: string, endpoint: string) {
@@ -98,6 +107,7 @@ export function ProblemPackPreview({
     </div>
     {preview.study_plan && <p className="muted">{t("题集「{0}」将新增 {1} 道题。", preview.study_plan.title, preview.study_plan.added)}</p>}
     {!!preview.new_categories.length && <p className="muted">{t("将创建分类：{0}", preview.new_categories.join(" · "))}</p>}
+    <QualitySummaryBanner summary={preview.quality_summary} />
     <ol className="problem-import-list">
       {preview.problems.map((problem) => {
         const isKeyExisting = problem.status === "skipped" || problem.status === "replace";
@@ -128,8 +138,10 @@ export function ProblemPackPreview({
               onChange={() => onSelectTarget(problem.key, selectedTargetId ? "" : autoTargetId)}
             />}
             <strong title={problem.title}>{problem.title}</strong>
+            <ProblemQualityBadge quality={problem.quality} />
             <span className={`backup-status-pill ${pillClass}`}>{metadata}</span>
           </div>
+          <ProblemQualityMissingLine quality={problem.quality} />
           {onSelectTarget && sortedExistingTasks.length > 0 && <select
             className="field problem-import-target-select"
             aria-label={t("选择替换目标：{0}", problem.title)}

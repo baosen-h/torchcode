@@ -33,6 +33,7 @@ from api.library_view import library_summaries
 from api.learning_review import LearningReview, ReviewInput, ReviewConflictError, record_review
 from api.parser import get_all_templates
 from api.problem_agent import create_problem_agent, initialize_problem_agent
+from api.problem_content import inspect_problem_quality, summarize_pack_quality
 from api.project_export import (
     ProjectCategoryCreate,
     ProjectExportRequest,
@@ -1037,6 +1038,7 @@ def create_app(database_path=None, environment_manager=None):
                         "title": prob["title"],
                         "title_en": prob.get("title_en") or "",
                         "difficulty": prob.get("difficulty") or "",
+                        "quality": inspect_problem_quality(prob),
                     })
 
             validated = validate_project_plan(
@@ -1051,6 +1053,7 @@ def create_app(database_path=None, environment_manager=None):
             **validated["preview"],
             "new_problems": new_problem_summaries,
             "problem_import": problem_preview_report,
+            "quality_summary": summarize_pack_quality(new_problem_summaries, context="project") if new_problem_summaries else None,
         }
         if not apply:
             return {"applied": False, "preview": preview_payload}

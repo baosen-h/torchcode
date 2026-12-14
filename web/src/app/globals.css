@@ -824,3 +824,74 @@ body {
   animation: palettePopIn 120ms cubic-bezier(0.16, 1, 0.3, 1);
   box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.08), 0 24px 60px rgba(0, 0, 0, 0.65);
 }
+
+/* Shared JSON Import Quality Health Bar */
+.quality-health-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  padding: 9px 12px;
+  border-radius: 8px;
+  font-size: 12.5px;
+  line-height: 1.45;
+  margin-top: 8px;
+}
+.quality-health-bar.is-ok {
+  border: 1px solid rgba(74, 222, 128, 0.34);
+  background: rgba(74, 222, 128, 0.09);
+  color: #bbf7d0;
+}
+.quality-health-bar.is-warn {
+  border: 1px solid rgba(237, 137, 57, 0.42);
+  background: rgba(237, 137, 57, 0.11);
+  color: #ffd9b5;
+}
+.quality-health-main {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  flex: 1 1 220px;
+}
+.quality-health-main svg {
+  flex-shrink: 0;
+}
+.quality-repair-btn {
+  flex-shrink: 0;
+  border-color: rgba(237, 137, 57, 0.55);
+  background: rgba(237, 137, 57, 0.16);
+  color: #ffe2c6;
+}
+.quality-repair-btn:hover {
+  border-color: #ed8939;
+  background: rgba(237, 137, 57, 0.28);
+  color: #fff;
+}
+.quality-score-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-family: var(--font-mono), ui-monospace, monospace;
+  font-size: 12px;
+  font-weight: 560;
+  flex-shrink: 0;
+}
+.quality-score-pill.is-ok {
+  color: #86efac;
+  background: rgba(74, 222, 128, 0.14);
+}
+.quality-score-pill.is-warn {
+  color: #fdba74;
+  background: rgba(237, 137, 57, 0.16);
+}
+.quality-missing-line {
+  display: block;
+  font-size: 12px;
+  color: #f6b57f;
+  line-height: 1.4;
+  margin-top: 2px;
+}

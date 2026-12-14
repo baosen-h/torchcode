@@ -23,7 +23,9 @@ from api.problem_content import (
     append_images,
     append_published_content,
     extract_examples,
+    inspect_problem_quality,
     remove_content_section,
+    summarize_pack_quality,
 )
 from api.learning_review import write_review
 
@@ -581,6 +583,7 @@ class LibraryStore:
                     "categories": problem["categories"],
                     "test_count": len(problem["test_cases"]),
                     "has_solution": bool((problem.get("solution", "") if (not existing or should_replace) else existing["solution"]).strip()),
+                    "quality": inspect_problem_quality(problem),
                 }
                 if not existing:
                     item.update(self._prepare_import_problem(connection, problem, task_id, categories, new_categories, apply))
@@ -602,6 +605,7 @@ class LibraryStore:
                 "skipped": skipped,
                 "new_categories": list(new_categories.values()),
                 "problems": results,
+                "quality_summary": summarize_pack_quality(results, context="problem_pack"),
                 **({"study_plan": plan} if plan else {}),
             }
 

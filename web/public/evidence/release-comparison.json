@@ -1,32 +1,32 @@
 {
   "protocol": 2,
-  "date": "2026-12-14",
-  "previous_release": "project-repo-context-wsl2-env-and-ui-polish",
-  "current_release": "project-external-sync-runsh-and-in-project-outputs",
+  "date": "2026-12-15",
+  "previous_release": "project-external-sync-runsh-and-in-project-outputs",
+  "current_release": "projects-run-ui-fix-and-json-quality-healthbar",
   "comparison_id": "remove-card-system-20261207",
   "profile": "windows-local-v2",
   "runs": 9,
   "dataset_sha256": "9940cfac68f8d6a88e25541e015c3f5cf57e9b065a60d71c32993d025c10918e",
   "metrics": {
     "library-desktop": {
-      "before_ms": 343,
+      "before_ms": 141,
       "after_ms": 141,
-      "delta_pct": -58.9
+      "delta_pct": 0.0
     },
     "problem-desktop": {
-      "before_ms": 293,
-      "after_ms": 129,
-      "delta_pct": -56.0
-    },
-    "library-mobile": {
-      "before_ms": 1176,
-      "after_ms": 1157,
+      "before_ms": 129,
+      "after_ms": 127,
       "delta_pct": -1.6
     },
+    "library-mobile": {
+      "before_ms": 1157,
+      "after_ms": 1164,
+      "delta_pct": 0.6
+    },
     "problem-mobile": {
-      "before_ms": 1171,
-      "after_ms": 1141,
-      "delta_pct": -2.6
+      "before_ms": 1141,
+      "after_ms": 1131,
+      "delta_pct": -0.9
     }
   },
   "validation": {
@@ -37,5 +37,5 @@
     "accessibility_audit": "passed",
     "workflows_failures": 0
   },
-  "scope": "Unified single-source-of-truth Problem & 6-part Deep Solution Web AI prompt standard (api/problem_content.py, api/project_export.py, web/public/problem-import/format.md, docs/prompt-and-learnability-standard.md) with canonical few-shot anchoring matching #262 gold standard; zero-upload external starter-repo auto-copy commands (external_source_dir + external_files + run.py sync-external); executable WSL2 run.sh using cd $SCRIPT_DIR + uv run --project; strict in-project outputs/ enforcement across run.py, run.sh, and run.cmd."
+  "scope": "Fixed Projects Run & Scripts tab overlapping/stretched 4-column grid (now clean 2-column Smoke/Full command grid + dedicated full-width External Sync card with wrapping collapsible file pills + real inline <code> outputs/ hint) and added shared 8-point JSON Problem/Solution Quality Health Bar + 1-click AI Repair Prompt across both Projects Step 2 preview and Problem Library JSON import."
 }

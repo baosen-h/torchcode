@@ -505,6 +505,64 @@ class ProjectExportTests(unittest.TestCase):
         for tc in example["test_cases"]:
             compile(tc["code"], f"<canonical_test_{tc['id']}>", "exec")
 
+    def test_problem_quality_health_check_and_repair_prompt_in_preview(self):
+        from api.problem_content import build_canonical_example_problem, inspect_problem_quality
+
+        gold = build_canonical_example_problem("gold")
+        gold_q = inspect_problem_quality(gold)
+        self.assertTrue(gold_q["ok"], gold_q)
+        self.assertEqual(gold_q["passed"], gold_q["total"])
+
+        weak = {
+            "key": "weak.demo",
+            "title": "极简占位题",
+            "title_en": "Weak Demo",
+            "difficulty": "Easy",
+            "categories": ["基础算子"],
+            "description": "实现 f(x)。",
+            "description_en": "Implement f(x).",
+            "examples": [{"input": "1", "output": "1", "explanation": "ok", "explanation_en": "ok"}],
+            "images": [],
+            "initial_code": "def f(x):\n    pass\n",
+            "solution": "```python\ndef f(x):\n    return x\n```",
+            "solution_en": "```python\ndef f(x):\n    return x\n```",
+            "test_cases": [{"id": "t1", "name": "t1", "code": "assert f(1) == 1", "enabled": True}],
+        }
+        weak_q = inspect_problem_quality(weak)
+        self.assertFalse(weak_q["ok"])
+        self.assertIn("Signature 签名", weak_q["missing_zh"])
+        self.assertIn("常见误区 + 一句话记住", weak_q["missing_zh"])
+
+        with tempfile.TemporaryDirectory() as directory:
+            app = create_app(Path(directory) / "library.db")
+            with TestClient(app) as client:
+                # 1. /api/problem-import preview exposes quality_summary & repair_prompt
+                imp_resp = client.post(
+                    "/api/problem-import?apply=false",
+                    json={"format": "torchcode-problems", "version": 1, "problems": [gold, weak]},
+                )
+                self.assertEqual(imp_resp.status_code, 200, imp_resp.text)
+                imp_body = imp_resp.json()
+                self.assertEqual(imp_body["quality_summary"]["total_problems"], 2)
+                self.assertEqual(imp_body["quality_summary"]["passed_problems"], 1)
+                self.assertFalse(imp_body["quality_summary"]["all_ok"])
+                self.assertIn("weak.demo", imp_body["quality_summary"]["repair_prompt"])
+
+                # 2. /api/projects/plan preview also returns per-problem quality & repair_prompt
+                plan = {
+                    "schema_version": "torchcode-project-plan/v1",
+                    "title": "Quality Preview Lab",
+                    "problems": [weak],
+                    "modules": [{"problem_key": "weak.demo", "module": "m01_weak", "role": "demo"}],
+                    "files": [{"path": "experiment.py", "content": "from modules.m01_weak import f\nprint(f(1))\n"}],
+                }
+                plan_resp = client.post("/api/projects/plan?apply=false", json={"raw_text": json.dumps(plan)})
+                self.assertEqual(plan_resp.status_code, 200, plan_resp.text)
+                preview = plan_resp.json()["preview"]
+                self.assertFalse(preview["quality_summary"]["all_ok"])
+                self.assertIn("weak.demo", preview["quality_summary"]["repair_prompt"])
+                self.assertFalse(preview["new_problems"][0]["quality"]["ok"])
+
 
 if __name__ == "__main__":
     unittest.main()

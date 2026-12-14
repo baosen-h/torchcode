@@ -83,7 +83,9 @@
         "web/src/lib/pdf-splice.ts",
         "web/src/lib/pdf-export.ts",
         "web/src/lib/repo-context.ts",
-        "web/src/components/environment-manager.tsx"
+        "web/src/components/environment-manager.tsx",
+        "web/src/components/problem-quality-bar.tsx",
+        "web/src/components/problem-import.tsx"
       ]
     },
     {
@@ -168,6 +170,20 @@
     }
   ],
   "changes": [
+    {
+      "id": "projects-run-ui-fix-and-json-quality-healthbar",
+      "date": "2026-12-15",
+      "title": {
+        "zh-CN": "修复项目「运行与脚本」卡片排版重叠，并上线 JSON 导入「题面/题解质量即时体检条」与一键补全提示词",
+        "en": "Fix Projects Run & Scripts Layout Overlap and Add Instant JSON Problem/Solution Quality Health Bar + 1-Click AI Repair Prompt"
+      },
+      "summary": {
+        "zh-CN": "解决两项直接影响日常流畅度的问题：1) 导入 JSON 时的「题面/题解质量即时体检条」（`api/problem_content.py` 新增 `inspect_problem_quality` / `summarize_pack_quality` + `api/library.py` + `api/main.py` + `problem-quality-bar.tsx` + `projects-library.tsx` + `problem-import.tsx`）：在项目创建第 2 步预览与题库批量导入预览中实时检查每道题的 8 项金标准指标（`Signature`、`Requirements`、`Steps/Components`、`≥2 样例`、`≥3 断言`、`背景直觉+手算推演`、`完整代码+复杂度`、`常见误区+一句话记住`），展示 `8/8` 绿标或黄标缺项清单，并提供一键「复制补全提示词」直接回贴给 Web AI 定向补全；2) 彻底修复项目卡片「运行与脚本」排版错位重叠（`projects-library.tsx` + `projects.css`）：把原先 4 列相互挤压拉伸的 grid 拆分为「快检/全量」双列等高命令条 + 全宽独立外部同步卡片（文件标签自动换行、超过 5 项可折叠展开）+ 真实 `<code>` 渲染的输出路径提示行。",
+        "en": "Resolve two workflow-critical UX issues: 1) Instant JSON Problem & Solution Quality Health Bar (`inspect_problem_quality` / `summarize_pack_quality` in `api/problem_content.py`, wired into `/api/problem-import` and `/api/projects/plan`, rendered via shared `problem-quality-bar.tsx` in both Projects Step 2 and Problem Import): inspects every incoming problem against 8 gold-standard checks (`Signature`, `Requirements`, `Steps/Components`, `>=2 examples`, `>=3 tests`, `Context+Trace`, `Code+Complexity`, `Pitfalls+Key Takeaway`), displays `8/8` pass/warn pills with exact missing items, and provides a 1-click Copy Repair Prompt button; 2) Fix the overlapping/stretched 4-column grid in Projects Run & Scripts (`projects-library.tsx` + `projects.css`): separate into a clean 2-column Smoke/Full command grid, a dedicated full-width External Sync card with wrapping collapsible file pills (>5), and a clean `outputs/` info bar with real inline `<code>`."
+      },
+      "problemKey": "torchcode-build.inspect-problem-quality-health",
+      "problemId": "custom_38840487c84e5dedb1495f98f589f6af"
+    },
     {
       "id": "project-external-sync-runsh-and-in-project-outputs",
       "date": "2026-12-14",

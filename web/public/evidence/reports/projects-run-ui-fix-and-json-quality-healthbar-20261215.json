@@ -1,0 +1,41 @@
+{
+  "protocol": 2,
+  "date": "2026-12-15",
+  "previous_release": "project-external-sync-runsh-and-in-project-outputs",
+  "current_release": "projects-run-ui-fix-and-json-quality-healthbar",
+  "comparison_id": "remove-card-system-20261207",
+  "profile": "windows-local-v2",
+  "runs": 9,
+  "dataset_sha256": "9940cfac68f8d6a88e25541e015c3f5cf57e9b065a60d71c32993d025c10918e",
+  "metrics": {
+    "library-desktop": {
+      "before_ms": 141,
+      "after_ms": 141,
+      "delta_pct": 0.0
+    },
+    "problem-desktop": {
+      "before_ms": 129,
+      "after_ms": 127,
+      "delta_pct": -1.6
+    },
+    "library-mobile": {
+      "before_ms": 1157,
+      "after_ms": 1164,
+      "delta_pct": 0.6
+    },
+    "problem-mobile": {
+      "before_ms": 1141,
+      "after_ms": 1131,
+      "delta_pct": -0.9
+    }
+  },
+  "validation": {
+    "typescript": "passed",
+    "production_build": "passed",
+    "architecture": "passed",
+    "ui_ux_audit": "passed",
+    "accessibility_audit": "passed",
+    "workflows_failures": 0
+  },
+  "scope": "Fixed Projects Run & Scripts tab overlapping/stretched 4-column grid (now clean 2-column Smoke/Full command grid + dedicated full-width External Sync card with wrapping collapsible file pills + real inline <code> outputs/ hint) and added shared 8-point JSON Problem/Solution Quality Health Bar + 1-click AI Repair Prompt across both Projects Step 2 preview and Problem Library JSON import."
+}

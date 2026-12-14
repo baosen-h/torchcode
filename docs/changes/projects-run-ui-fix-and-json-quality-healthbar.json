@@ -1,0 +1,77 @@
+{
+  "change": {
+    "id": "projects-run-ui-fix-and-json-quality-healthbar",
+    "date": "2026-12-15",
+    "title": {
+      "zh-CN": "修复项目「运行与脚本」卡片排版重叠，并上线 JSON 导入「题面/题解质量即时体检条」与一键补全提示词",
+      "en": "Fix Projects Run & Scripts Layout Overlap and Add Instant JSON Problem/Solution Quality Health Bar + 1-Click AI Repair Prompt"
+    },
+    "summary": {
+      "zh-CN": "解决两项直接影响日常流畅度的问题：1) 导入 JSON 时的「题面/题解质量即时体检条」（`api/problem_content.py` 新增 `inspect_problem_quality` / `summarize_pack_quality` + `api/library.py` + `api/main.py` + `problem-quality-bar.tsx` + `projects-library.tsx` + `problem-import.tsx`）：在项目创建第 2 步预览与题库批量导入预览中实时检查每道题的 8 项金标准指标（`Signature`、`Requirements`、`Steps/Components`、`≥2 样例`、`≥3 断言`、`背景直觉+手算推演`、`完整代码+复杂度`、`常见误区+一句话记住`），展示 `8/8` 绿标或黄标缺项清单，并提供一键「复制补全提示词」直接回贴给 Web AI 定向补全；2) 彻底修复项目卡片「运行与脚本」排版错位重叠（`projects-library.tsx` + `projects.css`）：把原先 4 列相互挤压拉伸的 grid 拆分为「快检/全量」双列等高命令条 + 全宽独立外部同步卡片（文件标签自动换行、超过 5 项可折叠展开）+ 真实 `<code>` 渲染的输出路径提示行。",
+      "en": "Resolve two workflow-critical UX issues: 1) Instant JSON Problem & Solution Quality Health Bar (`inspect_problem_quality` / `summarize_pack_quality` in `api/problem_content.py`, wired into `/api/problem-import` and `/api/projects/plan`, rendered via shared `problem-quality-bar.tsx` in both Projects Step 2 and Problem Import): inspects every incoming problem against 8 gold-standard checks (`Signature`, `Requirements`, `Steps/Components`, `>=2 examples`, `>=3 tests`, `Context+Trace`, `Code+Complexity`, `Pitfalls+Key Takeaway`), displays `8/8` pass/warn pills with exact missing items, and provides a 1-click Copy Repair Prompt button; 2) Fix the overlapping/stretched 4-column grid in Projects Run & Scripts (`projects-library.tsx` + `projects.css`): separate into a clean 2-column Smoke/Full command grid, a dedicated full-width External Sync card with wrapping collapsible file pills (>5), and a clean `outputs/` info bar with real inline `<code>`."
+    }
+  },
+  "section": "六、实现练习",
+  "paths": {
+    "api": [
+      "api/problem_content.py",
+      "api/library.py",
+      "api/main.py"
+    ],
+    "web": [
+      "web/src/components/problem-quality-bar.tsx",
+      "web/src/components/projects-library.tsx",
+      "web/src/components/problem-import.tsx",
+      "web/src/app/projects.css",
+      "web/src/app/globals.css",
+      "web/src/lib/translations.ts"
+    ]
+  },
+  "problem": {
+    "key": "torchcode-build.inspect-problem-quality-health",
+    "title": "实现导入题包 JSON 的 8 项金标准体检与定向补全提示词生成",
+    "title_en": "Implement 8-Point Gold-Standard Quality Inspection for Imported Problem JSON",
+    "difficulty": "Easy",
+    "categories": ["Web 开发与数据工程/数据管线、备份与发布"],
+    "description": "实现 TorchCode JSON 导入预览前的质量体检函数 `check_problem_sections(problem)`：检查单道题是否具备 `Signature`、`Requirements`、`Steps/Components`、`≥2` 组示例、`≥3` 条启用的测试断言，以及 6 段深透题解的核心小节（背景与直觉+手算推演、完整代码+复杂度、常见误区+一句话记住），返回得分与缺项列表。\n\n### Signature\n```python\ndef check_problem_sections(problem: dict) -> dict:\n    # Returns: {'passed': int, 'total': 8, 'ok': bool, 'missing': list[str]}\n```\n\n### Requirements\n- 同时兼容中英文标题关键字（如 `背景与直觉` / `Context & Intuition`、`常见误区` / `Common Pitfalls`、`一句话记住` / `Key Takeaway`）\n- `examples` 数量 `>= 2` 视为通过；`test_cases` 仅统计 `enabled` 不为 `False` 的项，数量 `>= 3` 视为通过\n- 顺序固定返回 8 项检查中的缺失项名列表 `missing`，且 `passed == 8 - len(missing)`、`ok == (passed == 8)`\n\n### Steps\n1. 合并 `description`/`description_en` 与 `solution`/`solution_en` → 依次执行 8 项正则与数量判定\n2. 收集未通过项的标识到 `missing` → 返回 `{'passed', 'total', 'ok', 'missing'}`\n\n> **提示**\n> 在预览阶段用零开销的确定性正则做即时体检，就能在导入前拦截大模型偷懒漏写题解或测试的问题。",
+    "description_en": "Implement `check_problem_sections(problem)` used in TorchCode's JSON import preview: check 8 gold-standard criteria (`Signature`, `Requirements`, `Steps/Components`, `>=2` examples, `>=3` enabled tests, context+trace, code+complexity, pitfalls+key takeaway) and return score plus missing section labels.\n\n### Signature\n```python\ndef check_problem_sections(problem: dict) -> dict:\n    # Returns: {'passed': int, 'total': 8, 'ok': bool, 'missing': list[str]}\n```\n\n### Requirements\n- Accept both Chinese and English section headings (e.g., `背景与直觉` / `Context & Intuition`, `常见误区` / `Common Pitfalls`, `一句话记住` / `Key Takeaway`)\n- Pass `examples` when `len(examples) >= 2`; count only enabled `test_cases` (`enabled != False`) and pass when `>= 3`\n- Return `missing` in fixed order with `passed == 8 - len(missing)` and `ok == (passed == 8)`\n\n### Steps\n1. Combine bilingual `description` and `solution` strings -> run the 8 deterministic checks\n2. Collect failed labels in `missing` -> return `{'passed', 'total', 'ok', 'missing'}`\n\n> **Hint**\n> Fast regex checks during JSON preview catch lazy LLM omissions before saving to the library.",
+    "examples": [
+      {
+        "input": "check_problem_sections({'description': '### Signature\\n### Requirements\\n### Steps', 'examples': [{}, {}], 'test_cases': [{}, {}, {}], 'solution': '### 背景与直觉\\n### 核心思路与手算推演\\n```python\\npass\\n```\\n### 复杂度分析\\n### 常见误区\\n一句话记住：好'})",
+        "output": "{'passed': 8, 'total': 8, 'ok': True, 'missing': []}",
+        "explanation": "8 项题面、示例、测试与 6 段深透题解全部命中，得 8/8 且 ok=True。",
+        "explanation_en": "All 8 checks match, yielding 8/8 with ok=True."
+      },
+      {
+        "input": "check_problem_sections({'description': 'impl f', 'examples': [{}], 'test_cases': [{}], 'solution': '```python\\npass\\n```'})",
+        "output": "{'passed': 0, 'total': 8, 'ok': False, 'missing': ['signature', 'requirements', 'steps', 'examples', 'tests', 'solution_trace', 'solution_code', 'solution_pitfalls']}",
+        "explanation": "仅贴裸代码且缺少题面小节、复杂度与误区，8 项均未通过。",
+        "explanation_en": "Bare code with missing headings, complexity, and pitfalls fails all 8 checks."
+      }
+    ],
+    "images": [],
+    "initial_code": "import re\n\n# ✏️ YOUR IMPLEMENTATION HERE\n\ndef check_problem_sections(problem: dict) -> dict:\n    pass  # Evaluate 8 gold-standard quality checks and return summary\n",
+    "solution": "### 背景与直觉\n即使用统一的 Web AI 提示词，不同模型偶尔仍会偷懒漏掉 `### Components`、测试断言或题解里的 `常见误区`。如果等到导入数据库、点进题目页才发现再返工，体验非常割裂；在 JSON 预览层加一道确定性体检，就能在入库前秒级标出缺项并生成定向补全提示词。\n\n### 核心思路与手算推演\n不变量：`total` 恒为 8，`passed + len(missing) == 8`，且每项判定只依赖当前 `problem` 字典，无副作用。\n手算样例：当题面仅含 `### Signature` 与 `### Requirements`，示例 2 个、启用测试 3 个，题解只有裸代码时：命中 `signature`、`requirements`、`examples`、`tests` 共 4 项，缺失 `steps`、`solution_trace`、`solution_code`（缺复杂度）、`solution_pitfalls` 共 4 项 → 返回 `passed=4, ok=False`。\n\n### 完整代码\n```python\nimport re\n\ndef check_problem_sections(problem: dict) -> dict:\n    desc = f\"{problem.get('description') or ''}\\n{problem.get('description_en') or ''}\"\n    sol = f\"{problem.get('solution') or ''}\\n{problem.get('solution_en') or ''}\"\n    examples = problem.get('examples') or []\n    tests = [tc for tc in (problem.get('test_cases') or []) if not isinstance(tc, dict) or tc.get('enabled', True)]\n    checks = [\n        ('signature', bool(re.search(r'(?m)^#{2,4}\\s*Signature\\b', desc, re.I))),\n        ('requirements', bool(re.search(r'(?m)^#{2,4}\\s*Requirements\\b', desc, re.I))),\n        ('steps', bool(re.search(r'(?m)^#{2,4}\\s*(?:Steps|Key Idea|Components|Helpers)\\b', desc, re.I))),\n        ('examples', len(examples) >= 2),\n        ('tests', len(tests) >= 3),\n        ('solution_trace', bool(re.search(r'(背景与直觉|Context\\s*&\\s*Intuition|Background\\s*&\\s*Intuition)', sol, re.I) and re.search(r'(手算推演|Hand-Worked Trace|Step-by-Step Trace)', sol, re.I))),\n        ('solution_code', bool('`' * 3 in sol and re.search(r'(复杂度|Complexity)', sol, re.I))),\n        ('solution_pitfalls', bool(re.search(r'(常见误区|Common Pitfalls|易错)', sol, re.I) and re.search(r'(一句话记住|Key Takeaway)', sol, re.I))),\n    ]\n    missing = [name for name, ok in checks if not ok]\n    passed = len(checks) - len(missing)\n    return {'passed': passed, 'total': len(checks), 'ok': passed == len(checks), 'missing': missing}\n```\n\n### 复杂度分析\n设 `M` 为 `description` 与 `solution` 总字符数、`K` 为测试用例数。时间复杂度 $O(M + K)$；额外空间复杂度 $O(M)$（用于拼接双语文本）。\n\n### 常见误区\n- **统计 `test_cases` 时未过滤 `enabled=False`**：被禁用的占位用例被误算为有效测试。\n- **正则忘记加 `(?m)` 多行标志**：`^###` 只能匹配字符串开头，导致位于正文中间的 `### Signature` 误判缺失。\n- **只检查中文关键词**：纯英文题包 `Context & Intuition` 会被误报缺项。\n\n**一句话记住**：多行正则 + 中英双语关键词 + 启用用例计数，让 JSON 导入预览拥有零延迟体检。",
+    "solution_en": "### Context & Intuition\nEven with a unified prompt, LLMs occasionally skip `### Components` or `Common Pitfalls`. Running a fast deterministic health check during JSON preview catches omissions immediately before saving.\n\n### Core Idea & Hand-Worked Trace\nInvariant: `total == 8` and `passed + len(missing) == 8`.\nTrace: a problem with `Signature`, `Requirements`, 2 examples, 3 enabled tests, and bare code passes 4 checks and flags `steps`, `solution_trace`, `solution_code`, and `solution_pitfalls` (`passed=4, ok=False`).\n\n### Complete Code\n```python\nimport re\n\ndef check_problem_sections(problem: dict) -> dict:\n    desc = f\"{problem.get('description') or ''}\\n{problem.get('description_en') or ''}\"\n    sol = f\"{problem.get('solution') or ''}\\n{problem.get('solution_en') or ''}\"\n    examples = problem.get('examples') or []\n    tests = [tc for tc in (problem.get('test_cases') or []) if not isinstance(tc, dict) or tc.get('enabled', True)]\n    checks = [\n        ('signature', bool(re.search(r'(?m)^#{2,4}\\s*Signature\\b', desc, re.I))),\n        ('requirements', bool(re.search(r'(?m)^#{2,4}\\s*Requirements\\b', desc, re.I))),\n        ('steps', bool(re.search(r'(?m)^#{2,4}\\s*(?:Steps|Key Idea|Components|Helpers)\\b', desc, re.I))),\n        ('examples', len(examples) >= 2),\n        ('tests', len(tests) >= 3),\n        ('solution_trace', bool(re.search(r'(背景与直觉|Context\\s*&\\s*Intuition|Background\\s*&\\s*Intuition)', sol, re.I) and re.search(r'(手算推演|Hand-Worked Trace|Step-by-Step Trace)', sol, re.I))),\n        ('solution_code', bool('`' * 3 in sol and re.search(r'(复杂度|Complexity)', sol, re.I))),\n        ('solution_pitfalls', bool(re.search(r'(常见误区|Common Pitfalls|易错)', sol, re.I) and re.search(r'(一句话记住|Key Takeaway)', sol, re.I))),\n    ]\n    missing = [name for name, ok in checks if not ok]\n    passed = len(checks) - len(missing)\n    return {'passed': passed, 'total': len(checks), 'ok': passed == len(checks), 'missing': missing}\n```\n\n### Complexity Analysis\nWith total markdown length `M` and `K` test cases: time $O(M + K)$; extra space $O(M)$.\n\n### Common Pitfalls\n- **Counting disabled tests**: ignoring `enabled=False` inflates test coverage.\n- **Missing multiline flag `(?m)`**: `^###` fails on headings past line 1.\n- **Checking only Chinese headings**: English-only packs get false warnings.\n\n**Key Takeaway**: Multiline bilingual regex checks plus enabled-test filtering give instant, zero-cost JSON preview diagnostics.",
+    "test_cases": [
+      {
+        "id": "gold-passes-all",
+        "name": "金标准全通过",
+        "code": "res = check_problem_sections({'description': '### Signature\\n### Requirements\\n### Steps', 'examples': [{}, {}], 'test_cases': [{}, {}, {}], 'solution': '### 背景与直觉\\n### 核心思路与手算推演\\n```python\\npass\\n```\\n### 复杂度分析\\n### 常见误区\\n一句话记住：ok'})\nassert res == {'passed': 8, 'total': 8, 'ok': True, 'missing': []}",
+        "enabled": true
+      },
+      {
+        "id": "disabled-test-filtered",
+        "name": "过滤禁用测试与缺失题解",
+        "code": "res = check_problem_sections({'description': '### Signature\\n### Requirements', 'examples': [{}, {}], 'test_cases': [{'enabled': True}, {'enabled': True}, {'enabled': False}], 'solution': '```python\\npass\\n```'})\nassert res['ok'] is False and 'tests' in res['missing'] and 'solution_pitfalls' in res['missing']",
+        "enabled": true
+      },
+      {
+        "id": "english-headings-supported",
+        "name": "兼容英文小节标题",
+        "code": "res = check_problem_sections({'description_en': '### Signature\\n### Requirements\\n### Components', 'examples': [{}, {}], 'test_cases': [{}, {}, {}], 'solution_en': '### Context & Intuition\\n### Core Idea & Hand-Worked Trace\\n```python\\npass\\n```\\n### Complexity Analysis\\n### Common Pitfalls\\nKey Takeaway: fast'})\nassert res['ok'] is True and res['passed'] == 8",
+        "enabled": true
+      }
+    ]
+  }
+}

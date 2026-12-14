@@ -42,6 +42,13 @@ import {
 import { CompactCategoryFilter } from "./compact-category-filter";
 import { useLibrary } from "./library-provider";
 import { LoadingState } from "./loading-state";
+import {
+  ProblemQualityBadge,
+  ProblemQualityMissingLine,
+  QualitySummaryBanner,
+  type PackQualitySummary,
+  type ProblemQualityReport,
+} from "./problem-quality-bar";
 import { DifficultyBadge, ErrorNotice, Modal } from "./ui";
 
 export const LOCAL_PYTHON_KEY = "torchcode:local_python";
@@ -120,6 +127,7 @@ type NewProblemSummary = {
   title: string;
   title_en?: string;
   difficulty?: string;
+  quality?: ProblemQualityReport | null;
 };
 
 type ProjectPreview = {
@@ -139,7 +147,8 @@ type ProjectPreview = {
   draft_count: number;
   has_experiment_entry: boolean;
   new_problems?: NewProblemSummary[];
-  problem_import?: { added?: number; skipped?: number; ready?: number } | null;
+  problem_import?: { added?: number; skipped?: number; ready?: number; quality_summary?: PackQualitySummary | null } | null;
+  quality_summary?: PackQualitySummary | null;
 };
 
 function formatFileSize(bytes: number): string {
@@ -1220,11 +1229,18 @@ export function ProjectAssemblerModal({
                         preview.problem_import?.skipped ?? 0,
                       )}
                     </span>
+                    <QualitySummaryBanner summary={preview.quality_summary ?? preview.problem_import?.quality_summary} />
                     <ul className="project-preview-problem-list">
                       {preview.new_problems.map((prob) => (
                         <li key={prob.key}>
-                          <span>{(locale === "en" && prob.title_en) || prob.title}</span>
-                          {prob.difficulty && <DifficultyBadge difficulty={prob.difficulty as "Easy" | "Medium" | "Hard"} />}
+                          <div className="project-preview-problem-row">
+                            <span>{(locale === "en" && prob.title_en) || prob.title}</span>
+                            <span className="project-preview-problem-badges">
+                              <ProblemQualityBadge quality={prob.quality} />
+                              {prob.difficulty && <DifficultyBadge difficulty={prob.difficulty as "Easy" | "Medium" | "Hard"} />}
+                            </span>
+                          </div>
+                          <ProblemQualityMissingLine quality={prob.quality} />
                         </li>
                       ))}
                     </ul>
@@ -1296,6 +1312,7 @@ export function ProjectsLibrary() {
   const [activeTabByProject, setActiveTabByProject] = useState<Record<string, ProjectCardTab>>({});
   const [activeFileByProject, setActiveFileByProject] = useState<Record<string, string>>({});
   const [activeClipByProject, setActiveClipByProject] = useState<Record<string, string>>({});
+  const [expandedExtByProject, setExpandedExtByProject] = useState<Record<string, boolean>>({});
   const [envDrafts, setEnvDrafts] = useState<
     Record<string, { local_python: string; external_source_dir: string; data_dir: string; category_id: string }>
   >({});
@@ -1824,36 +1841,16 @@ export function ProjectsLibrary() {
                     </ul>
                   )}
 
-                  {activeTab === "scripts" && (
+                  {activeTab === "scripts" && (() => {
+                    const extExpanded = Boolean(expandedExtByProject[project.id]);
+                    const visibleExtFiles = extExpanded ? extFiles : extFiles.slice(0, 5);
+                    const hiddenExtCount = Math.max(0, extFiles.length - visibleExtFiles.length);
+                    return (
                     <div className="project-scripts-pane">
-                      <div className="project-run-steps">
-                        {extFiles.length > 0 && (
-                          <div className="project-ext-sync-box">
-                            <div className="project-cmd-bar">
-                              <span className="project-cmd-tag is-sync">{t("同步外部文件")}</span>
-                              <code>{syncCmd}</code>
-                              <button
-                                type="button"
-                                className="text-button project-cmd-copy"
-                                onClick={() => void copyCommand(`${project.id}:sync`, syncCmd)}
-                              >
-                                {copiedCmdId === `${project.id}:sync` ? <Check size={12} /> : <Copy size={12} />}
-                                {copiedCmdId === `${project.id}:sync` ? t("已复制") : t("复制")}
-                              </button>
-                            </div>
-                            <div className="project-context-chips">
-                              {extFiles.map((ef) => (
-                                <span key={ef.dst} className="project-context-chip" title={ef.reason || ef.src}>
-                                  <FolderTree size={11} aria-hidden="true" />
-                                  <code>{ef.src === ef.dst ? ef.dst : `${ef.src} → ${ef.dst}`}</code>
-                                </span>
-                              ))}
-                            </div>
-                          </div>
-                        )}
+                      <div className="project-run-grid">
                         <div className="project-cmd-bar">
                           <span className="project-cmd-tag">{t("快检")}</span>
-                          <code>{smokeCmd}</code>
+                          <code title={smokeCmd}>{smokeCmd}</code>
                           <button
                             type="button"
                             className="text-button project-cmd-copy"
@@ -1865,7 +1862,7 @@ export function ProjectsLibrary() {
                         </div>
                         <div className="project-cmd-bar">
                           <span className="project-cmd-tag">{t("全量")}</span>
-                          <code>{fullCmd}</code>
+                          <code title={fullCmd}>{fullCmd}</code>
                           <button
                             type="button"
                             className="text-button project-cmd-copy"
@@ -1875,10 +1872,62 @@ export function ProjectsLibrary() {
                             {copiedCmdId === `${project.id}:full` ? t("已复制") : t("复制")}
                           </button>
                         </div>
-                        <p className="muted project-output-hint">
-                          {t("所有实验输出自动写入项目内 `{0}/outputs/`；缺失的外部依赖文件会在首次运行前自动拷贝。", project.slug)}
-                        </p>
                       </div>
+
+                      {extFiles.length > 0 && (
+                        <div className="project-ext-sync-card">
+                          <div className="project-cmd-bar">
+                            <span className="project-cmd-tag is-sync">{t("同步外部文件")}</span>
+                            <code title={syncCmd}>{syncCmd}</code>
+                            <button
+                              type="button"
+                              className="text-button project-cmd-copy"
+                              onClick={() => void copyCommand(`${project.id}:sync`, syncCmd)}
+                            >
+                              {copiedCmdId === `${project.id}:sync` ? <Check size={12} /> : <Copy size={12} />}
+                              {copiedCmdId === `${project.id}:sync` ? t("已复制") : t("复制")}
+                            </button>
+                          </div>
+                          <div className="project-ext-file-strip">
+                            {visibleExtFiles.map((ef) => (
+                              <span key={ef.dst} className="project-ext-file-pill" title={ef.reason ? `${ef.src} — ${ef.reason}` : ef.src}>
+                                <FolderTree size={11} aria-hidden="true" />
+                                <code>{ef.src === ef.dst ? ef.dst : `${ef.src} → ${ef.dst}`}</code>
+                              </span>
+                            ))}
+                            {hiddenExtCount > 0 && (
+                              <button
+                                type="button"
+                                className="project-ext-more-btn"
+                                onClick={() =>
+                                  setExpandedExtByProject((prev) => ({ ...prev, [project.id]: true }))
+                                }
+                              >
+                                {t("+{0} 个文件", hiddenExtCount)}
+                              </button>
+                            )}
+                            {extExpanded && extFiles.length > 5 && (
+                              <button
+                                type="button"
+                                className="project-ext-more-btn"
+                                onClick={() =>
+                                  setExpandedExtByProject((prev) => ({ ...prev, [project.id]: false }))
+                                }
+                              >
+                                {t("收起")}
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      )}
+
+                      <p className="project-output-hint">
+                        {t("所有实验输出自动写入项目内")}{" "}
+                        <code>{`${project.slug}/outputs/`}</code>
+                        {extFiles.length > 0
+                          ? t("；缺失的外部依赖文件会在首次运行前自动拷贝。")
+                          : t("。")}
+                      </p>
 
                       {(project.files.length > 0 || clips.length > 0) && (
                         <div className="project-file-tabs" role="tablist" aria-label={t("预览生成脚本")}>
@@ -1957,7 +2006,8 @@ export function ProjectsLibrary() {
                         </div>
                       )}
                     </div>
-                  )}
+                    );
+                  })()}
 
                   {activeTab === "settings" && canEdit && (
                     <div className="project-settings-pane">

@@ -265,6 +265,105 @@ def build_canonical_example_problem(key_prefix: str = "attention") -> dict:
     }
 
 
+def inspect_problem_quality(problem: dict) -> dict:
+    """Deterministic gold-standard quality inspection for an incoming Web AI problem JSON."""
+    desc_zh = str(problem.get("description") or "")
+    desc_en = str(problem.get("description_en") or "")
+    desc = f"{desc_zh}\n{desc_en}"
+    sol_zh = str(problem.get("solution") or "")
+    sol_en = str(problem.get("solution_en") or "")
+    sol = f"{sol_zh}\n{sol_en}"
+    examples = problem.get("examples") or []
+    test_cases = [tc for tc in (problem.get("test_cases") or []) if not isinstance(tc, dict) or tc.get("enabled", True)]
+
+    has_signature = bool(re.search(r"(?m)^#{2,4}\s*Signature\b", desc, re.I))
+    has_requirements = bool(re.search(r"(?m)^#{2,4}\s*Requirements\b", desc, re.I))
+    has_steps = bool(re.search(r"(?m)^#{2,4}\s*(?:Steps|Key Idea|Components|Helpers)\b", desc, re.I))
+    has_examples = len(examples) >= 2 or desc_zh.count("### 示例") >= 2 or desc_en.count("### Examples") >= 2
+    has_tests = len(test_cases) >= 3
+    has_sol_trace = bool(
+        re.search(r"(背景与直觉|Context\s*&\s*Intuition|Background\s*&\s*Intuition)", sol, re.I)
+        and re.search(r"(核心思路与手算推演|手算推演|Core Idea\s*&\s*Hand-Worked Trace|Step-by-Step Trace)", sol, re.I)
+    )
+    has_sol_code_complex = bool(
+        "```" in sol
+        and re.search(r"(复杂度分析|Complexity Analysis|Complexity|时间复杂度)", sol, re.I)
+    )
+    has_sol_pitfalls = bool(
+        re.search(r"(常见误区|Common Pitfalls|易错)", sol, re.I)
+        and re.search(r"(一句话记住|Key Takeaway)", sol, re.I)
+    )
+
+    checks = [
+        {"id": "signature", "label_zh": "Signature 签名", "label_en": "Signature", "ok": has_signature},
+        {"id": "requirements", "label_zh": "Requirements 约束", "label_en": "Requirements", "ok": has_requirements},
+        {"id": "steps", "label_zh": "Steps / Components 步骤", "label_en": "Steps / Components", "ok": has_steps},
+        {"id": "examples", "label_zh": "≥2 组手算微样例", "label_en": "≥2 concrete examples", "ok": has_examples},
+        {"id": "tests", "label_zh": "≥3 条断言测试", "label_en": "≥3 test assertions", "ok": has_tests},
+        {"id": "solution_trace", "label_zh": "背景直觉 + 手算推演", "label_en": "Context + Hand Trace", "ok": has_sol_trace},
+        {"id": "solution_code", "label_zh": "完整代码 + 复杂度", "label_en": "Code + Complexity", "ok": has_sol_code_complex},
+        {"id": "solution_pitfalls", "label_zh": "常见误区 + 一句话记住", "label_en": "Pitfalls + Key Takeaway", "ok": has_sol_pitfalls},
+    ]
+    passed = sum(1 for c in checks if c["ok"])
+    total = len(checks)
+    missing_zh = [c["label_zh"] for c in checks if not c["ok"]]
+    missing_en = [c["label_en"] for c in checks if not c["ok"]]
+    return {
+        "passed": passed,
+        "total": total,
+        "ok": passed == total,
+        "checks": checks,
+        "missing_zh": missing_zh,
+        "missing_en": missing_en,
+    }
+
+
+def summarize_pack_quality(items: list[dict], *, context: str = "problem_pack") -> dict:
+    """Aggregate per-problem quality inspections and generate a targeted 1-click Web AI repair prompt."""
+    total_problems = len(items)
+    passed_problems = 0
+    needs_fix: list[tuple[str, str, list[str]]] = []
+    for item in items:
+        q = item.get("quality")
+        if not isinstance(q, dict):
+            continue
+        if q.get("ok"):
+            passed_problems += 1
+        else:
+            needs_fix.append((
+                str(item.get("key") or ""),
+                str(item.get("title") or item.get("key") or ""),
+                list(q.get("missing_zh") or []),
+            ))
+
+    repair_prompt = ""
+    if needs_fix:
+        scope_hint = (
+            "保持整个 `torchcode-project-plan/v1` JSON 结构、`modules`、`files`、`external_files` 及已有测试契约不变"
+            if context == "project"
+            else "保持整个 `torchcode-problems` JSON 结构、题目 `key`、函数/类签名及已有测试契约不变"
+        )
+        lines = [
+            "请按 TorchCode 金标准**仅补齐下面缺失的题面/题解小节**，然后重新输出完整合法的 JSON 代码块（不要多余解释）：",
+            "",
+            f"- 约束：{scope_hint}；全程简短清晰，每条 `### Requirements` 单事实，有子模块时补全 `### Components`。",
+            "- 题解统一 6 段式：`### 背景与直觉`、`### 核心思路与手算推演`（给不变量+微型数值手算）、`### 完整代码`（` ```python `）、`### 复杂度分析`、`### 常见误区`（2–3 条）、`**一句话记住**：...`（英文 `solution_en` 同步补齐）。",
+            "",
+            "### 需要补齐的题目清单",
+        ]
+        for key, title, missing in needs_fix:
+            lines.append(f"- `{key}`（{title}）：缺少 **{'、'.join(missing)}**")
+        repair_prompt = "\n".join(lines)
+
+    return {
+        "total_problems": total_problems,
+        "passed_problems": passed_problems,
+        "all_ok": total_problems > 0 and passed_problems == total_problems,
+        "issue_count": len(needs_fix),
+        "repair_prompt": repair_prompt,
+    }
+
+
 class ProblemExample(BaseModel):
     model_config = ConfigDict(extra="forbid")
     input: str = Field(min_length=1, max_length=6000)
