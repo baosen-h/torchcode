@@ -57,10 +57,9 @@ def main():
         report = redact_paths(json.loads(path.read_text(encoding="utf-8")))
         (report_root / path.name).write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8", newline="\n")
     source_root = public_root / "source"
-    for relative in ("api/universe_coach.py", "api/capability_evidence.py", "api/daily.py", "api/daily_lessons.py", "api/daily_pipeline.py",
-                     "api/daily_classic_topics.py", "api/daily_revision.py", "api/model_usage.py", "api/model_generation.py", "api/problem_agent.py", "scripts/measure_quality.py",
+    for relative in ("api/document_organization.py", "api/project_export.py", "api/model_usage.py", "api/model_generation.py", "api/problem_agent.py", "scripts/measure_quality.py",
                      "scripts/check_release_evidence.py", "scripts/audit_saturated_standards.py", "scripts/audit_live_standards.py", "scripts/audit_ui_and_ux.py", "scripts/backup_database.py", "scripts/verify_backup_rto.py", "scripts/check_accessibility.py", "scripts/publish_transparency.py",
-                     "scripts/benchmark_database_workload.py", "deploy/torchcode-daily-supplement.timer"):
+                     "scripts/benchmark_database_workload.py"):
         destination = source_root / relative
         destination.parent.mkdir(parents=True, exist_ok=True)
         destination.write_bytes((ROOT / relative).read_bytes())

@@ -1,0 +1,91 @@
+{
+  "change": {
+    "id": "purge-daily-news-fix-doc-cache-and-ui-craft",
+    "date": "2026-12-14",
+    "title": {
+      "zh-CN": "彻底清理每日见闻残留数据与指标、修复文档 AI 整理离开页面回退、并升级暗色工作台质感",
+      "en": "Complete Daily News Cleanup, Fix Document AI Save Router-Cache Reversion, Standards Refresh & Dark-Mode UI Craft"
+    },
+    "summary": {
+      "zh-CN": "完成 4 项修复与体验精修：1) 彻底清除「每日见闻」全部残留——自动清理 `category='daily'` 的 14 期每日练习题集、`每日见闻`/`技术回顾` 来源专栏分类及服务端历史见闻表数据（完整保留全部已做题目与进度），同步移除 `/study-plans` 每日练习分组、`/problems` 来源专栏栏位、`/architecture` 中的 `api/daily*` 节点路径以及 `/architecture/standards` 中的 `daily-source-runway`/`daily-review-efficiency` 过期指标；2) 根治文档书架应用 AI 两级分类后离开页面又变回「未分类」的问题——为 `GET /api/documents` 添加 `Cache-Control: private, no-store`，为 `/documents` 页启用 `force-dynamic`，并在客户端挂载强制 `no-store` 刷新叠加 `router.refresh()`，彻底消除 Next.js Router Cache 陈旧快照；3) 修复标准看板 `ai-interactive-reliability` 在 0 调用时显示 `undefined/0` 的缺陷，并更新架构透明披露源码链接；4) 借鉴 Linear / Vercel 暗色工作台细节，为顶栏与 `Ctrl+K` 命令面板加入毛玻璃与弹出微动效，为卡片、侧栏与书架封面叠加 1px 顶部内高光与轻按缩放反馈。",
+      "en": "Ship four targeted fixes and visual polish: 1) completely purge remaining Daily News artifacts—automatically removing `daily` study plans, `每日见闻`/`技术回顾` track categories, and server daily issue rows during workspace init/deploy (preserving all personal problems and solved progress), and removing Daily sections from `/study-plans`, `/problems`, `/architecture`, and `/architecture/standards`; 2) permanently fix document AI organization reverting to Uncategorized after navigating away by adding `Cache-Control: private, no-store` to `GET /api/documents`, marking `/documents` `force-dynamic`, and forcing `no-store` mount revalidation + `router.refresh()` after mutations; 3) fix the `undefined/0` display bug on `ai-interactive-reliability` when 0 direct API calls occurred and refresh Architecture & Standards disclosure links; 4) add Linear/Vercel-inspired dark-mode craft (frosted header & command palette pop-in, subtle 1px top specular inner bevels on cards/sidebars, and snappy tactile press microinteractions)."
+    }
+  },
+  "section": "六、实现练习",
+  "retired_paths": [
+    "api/daily.py",
+    "api/daily_pipeline.py",
+    "api/daily_classic_topics.py",
+    "api/daily_lessons.py",
+    "api/daily_revision.py",
+    "deploy/torchcode-daily.timer",
+    "deploy/torchcode-daily.service",
+    "deploy/torchcode-daily-recovery.service",
+    "deploy/torchcode-daily-supplement.service",
+    "deploy/torchcode-daily-supplement.timer",
+    "scripts/publish_daily.py"
+  ],
+  "paths": {
+    "api": [
+      "api/documents.py",
+      "api/feature_retirement.py",
+      "api/main.py"
+    ],
+    "web": [
+      "web/src/app/(workspace)/documents/page.tsx",
+      "web/src/components/document-library.tsx",
+      "web/src/components/study-plans.tsx",
+      "web/src/components/problem-library.tsx",
+      "web/src/components/standards-overview.tsx",
+      "web/src/app/globals.css",
+      "web/src/app/documents.css"
+    ]
+  },
+  "problem": {
+    "key": "torchcode-build.retire-feature-preserve-progress",
+    "title": "实现功能下线时的数据清理与学习进度保留策略",
+    "title_en": "Implement Feature Retirement Cleanup While Preserving User Progress",
+    "difficulty": "Easy",
+    "categories": ["Web 开发与数据工程/数据管线、备份与发布"],
+    "description": "实现 TorchCode 功能下线迁移的核心过滤函数 `plan_retirement_cleanup(study_plans, categories, task_categories)`：当下线「每日见闻」等旧功能时，识别需要删除的 `category == 'daily'` 题集和 `kind == 'track'`（或名称属于下线来源专栏）的分类，并从 `task_categories` 中移除指向被删分类的关联记录，同时**严格保留**所有技术领域分类及其上的题目关联。\n\n### Signature\n```python\ndef plan_retirement_cleanup(\n    study_plans: list[dict[str, str]],\n    categories: list[dict[str, str]],\n    task_categories: list[tuple[str, str]],\n) -> dict[str, list]:\n    # Returns {'keep_plan_ids': [...], 'keep_category_ids': [...], 'keep_links': [...]}\n```\n\n### Requirements\n- 过滤掉 `study_plans` 中 `plan.get('category') == 'daily'` 的项，按原顺序返回保留的 `plan['id']` 列表 `keep_plan_ids`\n- 过滤掉 `categories` 中 `cat.get('kind') == 'track'` 或 `cat.get('name', '').strip().lower() in {'每日见闻', 'daily brief', '技术回顾', 'technology revisited'}` 的项，按原顺序返回保留的 `cat['id']` 列表 `keep_category_ids`\n- 仅保留 `task_categories` 中 `category_id` 属于 `keep_category_ids` 的 `(task_id, category_id)` 关联元组，按原顺序返回 `keep_links`\n- 函数必须为纯函数，不修改输入列表\n\n### Steps\n- 筛选保留题集 ID → 筛选保留分类 ID 并转为集合 → 按保留分类集合过滤题目-分类关联 → 返回结果字典\n\n> **提示**\n> 把下线清理写成幂等、无副作用的纯策略，能确保反复迁移和部署都不误删用户已完成的个人练习。",
+    "description_en": "Implement `plan_retirement_cleanup(study_plans, categories, task_categories)` from TorchCode's feature retirement migration: drop `category == 'daily'` study plans and retired track categories (`kind == 'track'` or retired Daily Brief/Technology Revisited labels), cascade-filter `task_categories` links pointing to removed categories, and preserve all technical domain categories and user task links.\n\n### Signature\n```python\ndef plan_retirement_cleanup(\n    study_plans: list[dict[str, str]],\n    categories: list[dict[str, str]],\n    task_categories: list[tuple[str, str]],\n) -> dict[str, list]:\n    # Returns {'keep_plan_ids': [...], 'keep_category_ids': [...], 'keep_links': [...]}\n```\n\n### Requirements\n- Drop any plan with `plan.get('category') == 'daily'` and return remaining IDs in original order as `keep_plan_ids`\n- Drop any category with `cat.get('kind') == 'track'` or `cat.get('name', '').strip().lower() in {'每日见闻', 'daily brief', '技术回顾', 'technology revisited'}` and return remaining IDs in original order as `keep_category_ids`\n- Retain only `(task_id, category_id)` tuples whose `category_id` is in `keep_category_ids`, preserving order as `keep_links`\n- Must not mutate the input lists\n\n### Steps\n- Filter surviving plan IDs -> filter surviving category IDs into list + set -> filter task-category links against surviving set -> return dict\n\n> **Hint**\n> Keeping retirement cleanup idempotent and strictly scoped to retired metadata guarantees user progress is never harmed across repeated deploys.",
+    "examples": [
+      {
+        "input": "study_plans=[{'id':'p1','category':'daily'},{'id':'p2','category':'personal'}], categories=[{'id':'c1','name':'每日见闻','kind':'track'},{'id':'c2','name':'机器学习','kind':'domain'}], task_categories=[('t1','c1'),('t1','c2')]",
+        "output": "{'keep_plan_ids': ['p2'], 'keep_category_ids': ['c2'], 'keep_links': [('t1', 'c2')]}",
+        "explanation": "移除每日题集与来源专栏标签，保留个人题集与技术领域分类关联。",
+        "explanation_en": "Removes daily plan & track label while keeping the personal plan and domain link."
+      },
+      {
+        "input": "study_plans=[], categories=[{'id':'c1','name':'Daily Brief','kind':'domain'}], task_categories=[('t1','c1')]",
+        "output": "{'keep_plan_ids': [], 'keep_category_ids': [], 'keep_links': []}",
+        "explanation": "即使 kind 为 domain，按名称大小写不敏感匹配仍会清理 Daily Brief。",
+        "explanation_en": "Case-insensitive name matching removes Daily Brief even if its kind is domain."
+      }
+    ],
+    "images": [],
+    "initial_code": "# ✏️ YOUR IMPLEMENTATION HERE\n\ndef plan_retirement_cleanup(\n    study_plans: list[dict[str, str]],\n    categories: list[dict[str, str]],\n    task_categories: list[tuple[str, str]],\n) -> dict[str, list]:\n    pass  # Return surviving plan IDs, category IDs, and task-category links\n",
+    "solution": "### 核心思路\n- 将功能下线清理拆成三段线性过滤，保证幂等且不破坏输入：\n  1. 过滤题集：保留 `plan.get(\"category\") != \"daily\"` 的 `id`。\n  2. 过滤分类：定义退役名称集合 `RETIRED_NAMES`（统一小写比较），排除 `kind == \"track\"` 或名称命中的分类，并将保留 ID 同时存入列表（保序）和集合（$O(1)$ 查找）。\n  3. 级联过滤关联：只保留 `category_id` 位于保留分类集合中的 `(task_id, category_id)` 边。\n- 这样无论旧表是否残留重复名称或大小写变体，用户的个人题目与技术领域分类关联都能完好保留。\n\n### 复杂度分析\n- **时间复杂度**：$O(|P| + |C| + |E|)$，其中 $|P|$ 为题集数、$|C|$ 为分类数、$|E|$ 为题目-分类关联数。\n- **空间复杂度**：$O(|P| + |C| + |E|)$，用于保存过滤后的结果列表与分类查找集合。\n\n### 参考实现\n```python\nRETIRED_NAMES = {\"每日见闻\", \"daily brief\", \"技术回顾\", \"technology revisited\"}\n\ndef plan_retirement_cleanup(\n    study_plans: list[dict[str, str]],\n    categories: list[dict[str, str]],\n    task_categories: list[tuple[str, str]],\n) -> dict[str, list]:\n    keep_plan_ids = [plan[\"id\"] for plan in study_plans if plan.get(\"category\") != \"daily\"]\n    keep_category_ids = [\n        cat[\"id\"]\n        for cat in categories\n        if cat.get(\"kind\") != \"track\" and cat.get(\"name\", \"\").strip().lower() not in RETIRED_NAMES\n    ]\n    kept_cat_set = set(keep_category_ids)\n    keep_links = [link for link in task_categories if link[1] in kept_cat_set]\n    return {\n        \"keep_plan_ids\": keep_plan_ids,\n        \"keep_category_ids\": keep_category_ids,\n        \"keep_links\": keep_links,\n    }\n```",
+    "solution_en": "### Approach\n- Split retirement cleanup into three linear, pure filters:\n  1. Plans: retain IDs whose `category != 'daily'`.\n  2. Categories: drop any `kind == 'track'` or case-insensitive match in `RETIRED_NAMES`, keeping both an ordered list and an $O(1)$ lookup set.\n  3. Links: retain `(task_id, category_id)` pairs whose `category_id` survives in the set.\n- This cleanly strips retired metadata while preserving every user problem and technical domain assignment.\n\n### Complexity\n- **Time**: $O(|P| + |C| + |E|)$ across plans, categories, and task-category links.\n- **Space**: $O(|P| + |C| + |E|)$ for the filtered lists and category lookup set.\n\n### Reference Implementation\n```python\nRETIRED_NAMES = {\"每日见闻\", \"daily brief\", \"技术回顾\", \"technology revisited\"}\n\ndef plan_retirement_cleanup(\n    study_plans: list[dict[str, str]],\n    categories: list[dict[str, str]],\n    task_categories: list[tuple[str, str]],\n) -> dict[str, list]:\n    keep_plan_ids = [plan[\"id\"] for plan in study_plans if plan.get(\"category\") != \"daily\"]\n    keep_category_ids = [\n        cat[\"id\"]\n        for cat in categories\n        if cat.get(\"kind\") != \"track\" and cat.get(\"name\", \"\").strip().lower() not in RETIRED_NAMES\n    ]\n    kept_cat_set = set(keep_category_ids)\n    keep_links = [link for link in task_categories if link[1] in kept_cat_set]\n    return {\n        \"keep_plan_ids\": keep_plan_ids,\n        \"keep_category_ids\": keep_category_ids,\n        \"keep_links\": keep_links,\n    }\n```",
+    "test_cases": [
+      {
+        "id": "filter-daily-and-tracks",
+        "name": "移除每日题集与来源专栏并保留个人数据",
+        "code": "res = plan_retirement_cleanup([{'id': 'p1', 'category': 'daily'}, {'id': 'p2', 'category': 'personal'}], [{'id': 'c1', 'name': '每日见闻', 'kind': 'track'}, {'id': 'c2', 'name': '机器学习', 'kind': 'domain'}], [('t1', 'c1'), ('t1', 'c2')])\nassert res == {'keep_plan_ids': ['p2'], 'keep_category_ids': ['c2'], 'keep_links': [('t1', 'c2')]}",
+        "enabled": true
+      },
+      {
+        "id": "case-insensitive-and-classic",
+        "name": "大小写不敏感匹配 Daily Brief 与技术回顾",
+        "code": "res = plan_retirement_cleanup([], [{'id': 'a', 'name': ' Daily Brief ', 'kind': 'domain'}, {'id': 'b', 'name': '技术回顾', 'kind': 'domain'}, {'id': 'c', 'name': '系统', 'kind': 'domain'}], [('t1', 'a'), ('t1', 'b'), ('t1', 'c')])\nassert res == {'keep_plan_ids': [], 'keep_category_ids': ['c'], 'keep_links': [('t1', 'c')]}",
+        "enabled": true
+      },
+      {
+        "id": "pure-and-empty",
+        "name": "空输入与不修改原输入",
+        "code": "plans = [{'id': 'p1', 'category': 'daily'}]\ncats = [{'id': 'c1', 'name': 'x', 'kind': 'track'}]\nlinks = [('t1', 'c1')]\nres = plan_retirement_cleanup(plans, cats, links)\nassert res == {'keep_plan_ids': [], 'keep_category_ids': [], 'keep_links': []}\nassert len(plans) == 1 and len(cats) == 1 and len(links) == 1",
+        "enabled": true
+      }
+    ]
+  }
+}

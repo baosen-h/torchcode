@@ -1,0 +1,1271 @@
+"""Assemble selected TorchCode problems into a runnable local project ZIP bundle."""
+
+from __future__ import annotations
+
+import ast
+import io
+import json
+from pathlib import Path
+import re
+from typing import Any, Callable, Literal
+import zipfile
+
+from pydantic import BaseModel, Field
+
+ROOT = Path(__file__).resolve().parents[1]
+SOLUTIONS_DIR = ROOT / "solutions"
+MAX_PROJECT_TASKS = 100
+MAX_PROJECT_FILES = 20
+MAX_PROJECT_FILE_BYTES = 200_000
+RESERVED_PROJECT_PATHS = {"run.py", "check_env.py", "manifest.json"}
+SAFE_REL_PATH_RE = re.compile(r"^[a-zA-Z0-9._/-]{1,140}$")
+FENCED_PYTHON_RE = re.compile(r"```python\s*\n(.*?)```", re.DOTALL | re.IGNORECASE)
+FENCED_JSON_RE = re.compile(r"```(?:json)?\s*\n(.*?)```", re.DOTALL | re.IGNORECASE)
+STDLIB_HINT = {
+    "abc", "argparse", "ast", "collections", "contextlib", "copy", "csv", "dataclasses", "datetime",
+    "functools", "glob", "gzip", "hashlib", "heapq", "inspect", "io", "itertools", "json", "logging",
+    "math", "os", "pathlib", "pickle", "platform", "random", "re", "shutil", "sqlite3", "statistics",
+    "string", "struct", "subprocess", "sys", "tempfile", "time", "typing", "unittest", "urllib", "uuid", "zipfile",
+}
+PIP_PACKAGE_ALIASES = {
+    "PIL": "pillow",
+    "yaml": "pyyaml",
+    "sklearn": "scikit-learn",
+    "cv2": "opencv-python",
+    "bs4": "beautifulsoup4",
+    "dotenv": "python-dotenv",
+}
+
+
+class DataClipInput(BaseModel):
+    filename: str = Field(default="", max_length=200)
+    total_bytes: int = Field(default=0, ge=0)
+    preview_text: str = Field(default="", max_length=4200)
+    local_path: str = Field(default="", max_length=400)
+
+
+class ProjectExportRequest(BaseModel):
+    mode: Literal["existing_tasks", "from_content"] = "existing_tasks"
+    project_name: str = Field(default="", max_length=120)
+    study_plan_id: str | None = None
+    task_ids: list[str] | None = None
+    document_id: str | None = Field(default=None, max_length=120)
+    source_content: str = Field(default="", max_length=120_000)
+    problem_count: int | None = Field(default=None, ge=1, le=100)
+    goal: str = Field(default="", max_length=1000)
+    code_source: Literal["draft_or_solution", "solution", "draft_only"] = "draft_or_solution"
+    env_mode: Literal["reuse", "venv"] = "reuse"
+    data_mode: Literal["none", "synthetic", "real"] = "synthetic"
+    data_dir: str = Field(default="", max_length=400)
+    data_clip: DataClipInput | None = None
+    data_clips: list[DataClipInput] = Field(default_factory=list, max_length=8)
+    local_python: str = Field(default="", max_length=400)
+
+
+class ProjectPlanModule(BaseModel):
+    task_id: str = Field(default="", max_length=120)
+    problem_key: str = Field(default="", max_length=120)
+    module: str = Field(default="", max_length=80)
+    role: str = Field(default="", max_length=240)
+
+
+class ProjectPlanFile(BaseModel):
+    path: str = Field(min_length=1, max_length=140)
+    content: str = Field(default="", max_length=MAX_PROJECT_FILE_BYTES)
+
+
+class ProjectPlanInput(BaseModel):
+    schema_version: str = Field(default="torchcode-project-plan/v1", max_length=60)
+    project_id: str | None = Field(default=None, max_length=80)
+    title: str = Field(min_length=1, max_length=120)
+    slug: str = Field(default="", max_length=60)
+    description: str = Field(default="", max_length=2000)
+    study_plan_id: str | None = Field(default=None, max_length=80)
+    env_mode: Literal["reuse", "venv"] = "reuse"
+    code_source: Literal["draft_or_solution", "solution", "draft_only"] = "draft_or_solution"
+    problems: list[dict[str, Any]] = Field(default_factory=list)
+    study_plan: dict[str, Any] | None = None
+    modules: list[ProjectPlanModule] = Field(default_factory=list)
+    files: list[ProjectPlanFile] = Field(default_factory=list)
+    commands: dict[str, str] = Field(default_factory=dict)
+
+
+class ProjectPlanRawRequest(BaseModel):
+    raw_text: str = Field(min_length=2, max_length=1_200_000)
+    project_id: str | None = Field(default=None, max_length=80)
+    study_plan_id: str | None = Field(default=None, max_length=80)
+    data_mode: Literal["none", "synthetic", "real"] | None = None
+    data_dir: str | None = Field(default=None, max_length=400)
+    data_clips: list[DataClipInput] | None = Field(default=None, max_length=8)
+    local_python: str | None = Field(default=None, max_length=400)
+
+
+class ProjectSettingsPatchRequest(BaseModel):
+    local_python: str | None = Field(default=None, max_length=400)
+    data_mode: Literal["none", "synthetic", "real"] | None = None
+    data_dir: str | None = Field(default=None, max_length=400)
+    data_clips: list[DataClipInput] | None = Field(default=None, max_length=8)
+
+
+class SavedProjectExportRequest(BaseModel):
+    code_source: Literal["draft_or_solution", "solution", "draft_only"] | None = None
+    env_mode: Literal["reuse", "venv"] | None = None
+    local_python: str = Field(default="", max_length=400)
+    data_path: str = Field(default="", max_length=400)
+
+
+def slugify_name(text: str, fallback: str = "torchcode-project") -> str:
+    ascii_part = re.sub(r"[^a-zA-Z0-9]+", "-", (text or "").strip().lower()).strip("-")
+    if ascii_part:
+        return ascii_part[:48].strip("-") or fallback
+    return fallback
+
+
+def module_slug(task: dict[str, Any], index: int) -> str:
+    raw = str(task.get("title_en") or task.get("id") or f"module_{index}")
+    cleaned = re.sub(r"[^a-zA-Z0-9]+", "_", raw.strip().lower()).strip("_")
+    cleaned = cleaned[:36].strip("_") or f"task_{index}"
+    return f"m{index:02d}_{cleaned}"
+
+
+def extract_solution_python(solution: str) -> str:
+    text = (solution or "").strip()
+    if not text:
+        return ""
+    blocks = FENCED_PYTHON_RE.findall(text)
+    if blocks:
+        return "\n\n".join(block.strip() for block in blocks if block.strip())
+    return text
+
+
+def load_builtin_solution_python(task_id: str) -> str:
+    if not SOLUTIONS_DIR.is_dir():
+        return ""
+    suffix = f"_{task_id}_solution.ipynb"
+    for notebook_path in sorted(SOLUTIONS_DIR.glob("*.ipynb")):
+        if not notebook_path.name.endswith(suffix):
+            continue
+        try:
+            nb = json.loads(notebook_path.read_text(encoding="utf-8"))
+        except Exception:
+            return ""
+        code_cells = [
+            "".join(cell.get("source", [])).strip()
+            for cell in nb.get("cells", [])
+            if cell.get("cell_type") == "code"
+        ]
+        # Keep definition cells (skip bare test/assert-only cells when multiple cells exist).
+        defs = [c for c in code_cells if c and ("def " in c or "class " in c)]
+        return "\n\n".join(defs or [c for c in code_cells if c])
+    return ""
+
+
+def select_task_code(task: dict[str, Any], mode: str) -> tuple[str, str]:
+    progress = task.get("progress") or {}
+    draft = str(progress.get("code") or "")
+    starter = str(task.get("initial_code") or "")
+    has_meaningful_draft = bool(draft.strip()) and draft.strip() != starter.strip()
+    ref_code = extract_solution_python(str(task.get("solution") or task.get("solution_en") or ""))
+    if not ref_code and task.get("source") == "builtin":
+        ref_code = load_builtin_solution_python(str(task.get("id") or ""))
+
+    if mode == "draft_only":
+        return (draft if draft.strip() else starter), ("draft" if has_meaningful_draft else "starter")
+    if mode == "solution":
+        return (ref_code or starter), ("reference" if ref_code else "starter")
+    if has_meaningful_draft:
+        return draft, "draft"
+    if ref_code:
+        return ref_code, "reference"
+    return starter, "starter"
+
+
+def extract_signature_summary(description: str) -> str:
+    text = (description or "").strip()
+    if not text:
+        return ""
+    sig_match = re.search(r"###\s*Signature\s*\n```python\s*\n(.*?)```", text, re.DOTALL | re.IGNORECASE)
+    if sig_match:
+        return sig_match.group(1).strip()
+    first_para = text.split("\n\n", 1)[0].strip()
+    return first_para[:240]
+
+
+def detect_top_level_imports(code: str) -> list[str]:
+    try:
+        tree = ast.parse(code)
+    except SyntaxError:
+        return []
+    found: set[str] = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            for alias in node.names:
+                found.add(alias.name.split(".", 1)[0])
+        elif isinstance(node, ast.ImportFrom) and node.module and node.level == 0:
+            found.add(node.module.split(".", 1)[0])
+    return sorted(found)
+
+
+def _render_module_file(task: dict[str, Any], code: str, source_label: str) -> str:
+    title = str(task.get("title") or task.get("id") or "")
+    title_en = str(task.get("title_en") or "")
+    status = str((task.get("progress") or {}).get("status") or "todo")
+    sig = extract_signature_summary(str(task.get("description") or task.get("description_en") or ""))
+    header = [
+        f'"""TorchCode module: {title}' + (f" ({title_en})" if title_en and title_en != title else ""),
+        f"task_id: {task.get('id', '')} | status: {status} | code_source: {source_label}",
+    ]
+    if sig:
+        header.append("")
+        header.append("Reference signature / summary:")
+        header.append(sig)
+    header.append('"""')
+    return "\n".join(header) + "\n\n" + code.rstrip() + "\n"
+
+
+def _render_requirements_txt(third_party: list[str]) -> str:
+    lines = [
+        "# Auto-generated external dependencies for TorchCode exported project.",
+        "# Install lightweight packages without overwriting an existing GPU PyTorch:",
+        "#   pip install -r requirements.txt",
+        "",
+    ]
+    has_torch = "torch" in third_party
+    if has_torch:
+        lines.append("# torch is intentionally commented out so pip won't replace your CUDA/CPU build.")
+        lines.append("# Install manually if missing: https://pytorch.org/get-started/locally/")
+        lines.append("# torch")
+    others = sorted({PIP_PACKAGE_ALIASES.get(pkg, pkg) for pkg in third_party if pkg != "torch"})
+    lines.extend(others)
+    if not others and not has_torch:
+        lines.append("# No third-party packages required (Python standard library only).")
+    return "\n".join(lines) + "\n"
+
+
+def normalize_local_python(raw: str) -> str:
+    """Extract a clean python executable path from either a direct path or a pasted Activate.ps1/terminal command."""
+    text = (raw or "").strip().replace("\r", " ").replace("\n", " ")
+    if not text:
+        return ""
+    # Windows venv activation script: ...\.venv\Scripts\Activate.ps1 or activate.bat
+    win_act = re.search(
+        r"([A-Za-z]:[\\/][^\"';)>\r\n]+?)[\\/]Scripts[\\/](?:Activate\.ps1|activate(?:\.bat)?)",
+        text,
+        re.IGNORECASE,
+    )
+    if win_act:
+        root = win_act.group(1).strip().strip('"').strip("'").replace("/", "\\").rstrip("\\")
+        return f"{root}\\Scripts\\python.exe"
+    # POSIX venv activation script: .../bin/activate
+    posix_act = re.search(r"(/[^\s\"';)>\r\n]+?)/bin/activate\b", text)
+    if posix_act:
+        return f"{posix_act.group(1).rstrip('/')}/bin/python"
+    # Direct Windows python.exe path inside a longer pasted command
+    win_py = re.search(r"([A-Za-z]:[\\/][^\"';)>\r\n]+?python(?:\d+(?:\.\d+)?)?\.exe)", text, re.IGNORECASE)
+    if win_py:
+        return win_py.group(1).strip().strip('"').strip("'").replace("/", "\\")
+    # Direct POSIX python path
+    posix_py = re.search(r"(/[^\s\"';)>\r\n]+?/python(?:\d+(?:\.\d+)?)?)\b", text)
+    if posix_py:
+        return posix_py.group(1).strip()
+    # If the user pasted a shell command without a concrete path (e.g. conda activate foo), don't put garbage in run.cmd
+    if any(ch in text for ch in (";", ">", "(", ")", "&")):
+        return ""
+    return text.strip('"').strip("'")
+
+
+def _render_run_cmd(local_python: str = "") -> str:
+    cleaned = normalize_local_python(local_python)
+    py_expr = f'"{cleaned}"' if cleaned else "python"
+    return (
+        "@echo off\r\n"
+        "setlocal\r\n"
+        f'{py_expr} "%~dp0run.py" %*\r\n'
+        "exit /b %ERRORLEVEL%\r\n"
+    )
+
+
+def _render_check_env_py(third_party: list[str]) -> str:
+    pkgs_literal = json.dumps(third_party, ensure_ascii=False)
+    alias_literal = json.dumps(PIP_PACKAGE_ALIASES, ensure_ascii=False)
+    return f'''"""Zero-dependency pre-flight environment checker for TorchCode exported projects."""
+
+from __future__ import annotations
+
+import importlib
+import os
+from pathlib import Path
+import platform
+import sys
+
+ROOT = Path(__file__).resolve().parent
+REQUIRED_HINT = {pkgs_literal}
+PIP_ALIASES = {alias_literal}
+
+
+def main() -> int:
+    env_label = os.environ.get("VIRTUAL_ENV") or os.environ.get("CONDA_DEFAULT_ENV") or "system/default"
+    print(f"Python : {{sys.version.split()[0]}} ({{sys.executable}})")
+    print(f"Env    : {{env_label}}")
+    print(f"OS     : {{platform.platform()}}")
+    missing = []
+    for pkg in REQUIRED_HINT:
+        try:
+            mod = importlib.import_module(pkg)
+            ver = getattr(mod, "__version__", "installed")
+            print(f"  [OK] {{pkg}} ({{ver}})")
+        except Exception:
+            print(f"  [MISSING] {{pkg}}")
+            missing.append(pkg)
+
+    try:
+        import torch
+        cuda_ok = torch.cuda.is_available()
+        mps_ok = bool(getattr(torch.backends, "mps", None) and torch.backends.mps.is_available())
+        device = "cuda (" + torch.cuda.get_device_name(0) + ")" if cuda_ok else ("mps" if mps_ok else "cpu")
+        print(f"Device : {{device}}")
+    except Exception:
+        print("Device : cpu (PyTorch not detected in this interpreter)")
+
+    data_dir = ROOT / "data"
+    data_files = [p.name for p in sorted(data_dir.iterdir()) if p.is_file() and not p.name.startswith(".")] if data_dir.is_dir() else []
+    print(f"Data   : {{', '.join(data_files) if data_files else '(none in data/ — pass --data <path> or use smoke mode)'}}")
+
+    if missing:
+        non_torch = [PIP_ALIASES.get(p, p) for p in missing if p != "torch"]
+        if "torch" in missing:
+            print("\\nTip: Run via your existing PyTorch interpreter (or `.\\\\run check`) instead of reinstalling torch.")
+        if non_torch:
+            print("Install missing packages: pip install " + " ".join(non_torch))
+        return 1
+    print("\\nEnvironment looks ready!")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
+'''
+
+
+def _render_run_py(project_name: str, module_names: list[str], default_data_path: str = "") -> str:
+    mods_literal = json.dumps(module_names, ensure_ascii=False)
+    data_literal = json.dumps((default_data_path or "").strip(), ensure_ascii=False)
+    return f'''"""Cross-platform single-command launcher for {project_name} (PowerShell & POSIX safe)."""
+
+from __future__ import annotations
+
+import argparse
+import importlib
+from pathlib import Path
+import subprocess
+import sys
+
+ROOT = Path(__file__).resolve().parent
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+MODULES = {mods_literal}
+DEFAULT_DATA = {data_literal}
+
+
+def cmd_check() -> int:
+    return subprocess.call([sys.executable, str(ROOT / "check_env.py")])
+
+
+def cmd_test() -> int:
+    failed = 0
+    for name in MODULES:
+        try:
+            importlib.import_module(f"modules.{{name}}")
+            print(f"[PASS] import modules.{{name}}")
+        except Exception as exc:
+            print(f"[FAIL] import modules.{{name}}: {{exc}}")
+            failed += 1
+    return 1 if failed else 0
+
+
+def cmd_experiment(preset: str, device: str, data_path: str) -> int:
+    entry = ROOT / "experiment.py"
+    if not entry.is_file():
+        print("No experiment.py assembled yet.")
+        print("Next step: hand this folder + COMPOSE_PROMPT.md to your AI to generate experiment.py.")
+        return 0
+    cmd = [sys.executable, str(entry), "--preset", preset, "--device", device]
+    resolved_data = (data_path or DEFAULT_DATA).strip()
+    if not resolved_data:
+        local_data_dir = ROOT / "data"
+        if local_data_dir.is_dir() and any(p.is_file() and not p.name.startswith(".") for p in local_data_dir.iterdir()):
+            resolved_data = str(local_data_dir)
+    if resolved_data:
+        cmd.extend(["--data", resolved_data])
+    return subprocess.call(cmd)
+
+
+def main() -> int:
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8")
+    parser = argparse.ArgumentParser(description="{project_name} runner")
+    parser.add_argument("command", choices=["check", "test", "smoke", "full"], help="Stage to run")
+    parser.add_argument("--device", default="auto", choices=["auto", "cpu", "cuda", "mps"])
+    parser.add_argument("--data", default="", help="Optional local dataset file or directory path")
+    args = parser.parse_args()
+    (ROOT / "outputs").mkdir(exist_ok=True)
+    (ROOT / "data").mkdir(exist_ok=True)
+    if args.command == "check":
+        return cmd_check()
+    if args.command == "test":
+        return cmd_test()
+    return cmd_experiment(args.command, args.device, args.data)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
+'''
+
+
+def _render_compose_prompt(
+    project_name: str,
+    goal: str,
+    env_mode: str,
+    module_rows: list[dict[str, Any]],
+) -> str:
+    env_rule = (
+        "Reuse the user's currently active Python/Conda PyTorch environment — NEVER reinstall or overwrite PyTorch."
+        if env_mode == "reuse"
+        else "Use an isolated `.venv` (`uv venv` or `python -m venv .venv`) and install only minimal required packages."
+    )
+    table_lines = [
+        "| File | Problem | Status | Code Source | Imports |",
+        "| --- | --- | --- | --- | --- |",
+    ]
+    for row in module_rows:
+        imports_text = ", ".join(row["imports"]) if row["imports"] else "stdlib"
+        table_lines.append(
+            f"| `{row['file']}` | {row['title']} | `{row['status']}` | `{row['code_source']}` | `{imports_text}` |"
+        )
+    resolved_goal = goal.strip() or (
+        f"Assemble the {len(module_rows)} modules below into a clean runnable experiment (`experiment.py`) "
+        "with a fast CPU smoke test and an optional full-scale run."
+    )
+    return "\n".join([
+        f"# Project Assembly Brief: {project_name}",
+        "",
+        f"> **Goal**: {resolved_goal}",
+        "",
+        "## 1. Included TorchCode Modules",
+        "",
+        *table_lines,
+        "",
+        "## 2. Hard Assembly Rules",
+        "",
+        "1. **Preserve Learner Implementations**: Import directly from `modules/*.py`. If two modules have slightly different signatures, write thin glue/adapters in `adapters.py` — **NEVER rewrite or bypass the learner's core algorithm**.",
+        "2. **Two Presets in `experiment.py`** (invoked by `python run.py smoke` and `python run.py full`):",
+        "   - `--preset smoke` (default): runs end-to-end on **CPU in <= 30s** with tiny dimensions/synthetic or mini data so every module executes cleanly.",
+        "   - `--preset full`: auto-selects `cuda`/`mps` when available (or `--device`) and runs full experiment scale.",
+        f"3. **Local Environment**: {env_rule} Keep all commands Windows PowerShell & POSIX compatible via `python run.py ...`.",
+        "4. **Structured Outputs**: Write all metrics, checkpoints, and generated samples to `outputs/` (`outputs/metrics.json`, `outputs/checkpoints/`, `outputs/samples.txt`).",
+        "",
+        "## 3. Definition of Done",
+        "",
+        "- `python run.py check` passes.",
+        "- `python run.py test` imports every module cleanly.",
+        "- `python run.py smoke` runs end-to-end with 0 errors and writes `outputs/metrics.json`.",
+        "",
+    ])
+
+
+def _render_readme(project_name: str, slug: str, goal: str, env_mode: str, module_count: int) -> str:
+    env_block = (
+        "```powershell\n"
+        "# Activate your existing PyTorch Conda/venv environment first, then:\n"
+        "python run.py check\n"
+        "python run.py test\n"
+        "```"
+        if env_mode == "reuse"
+        else "```powershell\n"
+        "python -m venv .venv\n"
+        ".\\.venv\\Scripts\\Activate.ps1\n"
+        "python run.py check\n"
+        "python run.py test\n"
+        "```"
+    )
+    return "\n".join([
+        f"# {project_name}",
+        "",
+        f"> Exported from TorchCode ({module_count} modules)." + (f" {goal.strip()}" if goal.strip() else ""),
+        "",
+        "## Quick Start",
+        "",
+        env_block,
+        "",
+        "## Assemble & Run Locally",
+        "",
+        f"1. Open `{slug}/` in your coding AI (e.g. Antigravity) and say: **\"Follow `COMPOSE_PROMPT.md` to build `experiment.py` and verify `python run.py smoke`.\"**",
+        "2. Run the 30-second CPU smoke verification:",
+        "   ```powershell",
+        "   python run.py smoke",
+        "   ```",
+        "3. Run full-scale training/evaluation (auto CUDA/MPS when available):",
+        "   ```powershell",
+        "   python run.py full",
+        "   ```",
+        "",
+    ])
+
+
+def build_project_zip(
+    request: ProjectExportRequest,
+    *,
+    task_reader: Callable[[str], dict[str, Any]],
+    study_plan: dict[str, Any] | None = None,
+) -> tuple[str, bytes]:
+    raw_ids = list(request.task_ids or [])
+    if not raw_ids and study_plan is not None:
+        raw_ids = [item["task_id"] for item in study_plan.get("items", []) if item.get("task_id")]
+    # Deduplicate while preserving order.
+    seen: set[str] = set()
+    ordered_ids: list[str] = []
+    for task_id in raw_ids:
+        if task_id not in seen:
+            seen.add(task_id)
+            ordered_ids.append(task_id)
+    if not ordered_ids:
+        raise ValueError("请至少选择一道要导出的题目。")
+    if len(ordered_ids) > MAX_PROJECT_TASKS:
+        raise ValueError(f"单次最多导出 {MAX_PROJECT_TASKS} 道题目。")
+
+    project_name = (
+        request.project_name.strip()
+        or (study_plan.get("title") if study_plan else "")
+        or "TorchCode Local Project"
+    )
+    slug = slugify_name(
+        request.project_name.strip()
+        or (study_plan.get("title_en") if study_plan else "")
+        or (study_plan.get("title") if study_plan else "")
+        or "torchcode-project"
+    )
+    goal = request.goal.strip() or (str(study_plan.get("description") or "").strip() if study_plan else "")
+
+    module_rows: list[dict[str, Any]] = []
+    module_files: list[tuple[str, str]] = []
+    all_third_party: set[str] = set()
+
+    for idx, task_id in enumerate(ordered_ids, start=1):
+        task = task_reader(task_id)
+        code, source_label = select_task_code(task, request.code_source)
+        mod_name = module_slug(task, idx)
+        rel_path = f"modules/{mod_name}.py"
+        imports = detect_top_level_imports(code)
+        third_party = [pkg for pkg in imports if pkg not in STDLIB_HINT and not pkg.startswith("_")]
+        all_third_party.update(third_party)
+        module_files.append((rel_path, _render_module_file(task, code, source_label)))
+        module_rows.append(
+            {
+                "module": mod_name,
+                "file": rel_path,
+                "task_id": task_id,
+                "title": str(task.get("title") or task_id),
+                "title_en": str(task.get("title_en") or ""),
+                "status": str((task.get("progress") or {}).get("status") or "todo"),
+                "code_source": source_label,
+                "imports": third_party,
+            }
+        )
+
+    manifest = {
+        "schema": "torchcode-project-bundle/v1",
+        "project_name": project_name,
+        "slug": slug,
+        "study_plan_id": request.study_plan_id,
+        "goal": goal,
+        "code_source_mode": request.code_source,
+        "env_mode": request.env_mode,
+        "modules": module_rows,
+    }
+
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+        def add_text(rel: str, content: str) -> None:
+            archive.writestr(f"{slug}/{rel}", content.encode("utf-8"))
+
+        add_text("modules/__init__.py", '"""Exported TorchCode modules."""\n')
+        for rel_path, content in module_files:
+            add_text(rel_path, content)
+        add_text("check_env.py", _render_check_env_py(sorted(all_third_party)))
+        default_data_hint = (
+            request.data_dir.strip()
+            or (request.data_clips[0].local_path.strip() if request.data_clips else "")
+            or (request.data_clip.local_path.strip() if request.data_clip else "")
+        )
+        add_text("requirements.txt", _render_requirements_txt(sorted(all_third_party)))
+        add_text("run.py", _render_run_py(project_name, [row["module"] for row in module_rows], default_data_hint))
+        add_text("run.cmd", _render_run_cmd(request.local_python))
+        add_text("manifest.json", json.dumps(manifest, ensure_ascii=False, indent=2) + "\n")
+        add_text("COMPOSE_PROMPT.md", _render_compose_prompt(project_name, goal, request.env_mode, module_rows))
+        add_text("README.md", _render_readme(project_name, slug, goal, request.env_mode, len(module_rows)))
+        add_text("data/.gitkeep", "")
+        add_text("outputs/.gitkeep", "")
+
+    return f"{slug}.zip", buffer.getvalue()
+
+
+def extract_json_object(raw_text: str) -> dict[str, Any]:
+    text = (raw_text or "").strip()
+    if not text:
+        raise ValueError("请粘贴 Web AI 返回的 JSON 内容。")
+    candidates = [text]
+    for match in FENCED_JSON_RE.findall(text):
+        cleaned = match.strip()
+        if cleaned:
+            candidates.insert(0, cleaned)
+    first_brace = text.find("{")
+    last_brace = text.rfind("}")
+    if first_brace != -1 and last_brace > first_brace:
+        candidates.append(text[first_brace : last_brace + 1])
+    for candidate in candidates:
+        try:
+            parsed = json.loads(candidate)
+            if isinstance(parsed, dict):
+                return parsed
+        except json.JSONDecodeError:
+            continue
+    raise ValueError("无法解析 JSON，请确认粘贴的是完整的 torchcode-project-plan/v1 JSON 对象。")
+
+
+def _validate_project_file_path(raw_path: str) -> str:
+    cleaned = (raw_path or "").strip().replace("\\", "/").lstrip("/")
+    if not cleaned or cleaned.endswith("/") or ".." in cleaned.split("/") or not SAFE_REL_PATH_RE.fullmatch(cleaned):
+        raise ValueError(f"非法项目文件路径：{raw_path}")
+    if cleaned in RESERVED_PROJECT_PATHS or cleaned.startswith("modules/") or cleaned.startswith("outputs/"):
+        raise ValueError(f"路径 {cleaned} 为系统保留路径；请把组装代码写入 experiment.py、adapters.py 或子目录中。")
+    return cleaned
+
+
+def _clean_module_stem(raw: str, fallback: str) -> str:
+    cleaned = re.sub(r"[^a-zA-Z0-9_]+", "_", (raw or "").strip().removesuffix(".py")).strip("_")
+    if not cleaned:
+        return fallback
+    if cleaned[0].isdigit():
+        cleaned = f"m{cleaned}"
+    return cleaned[:48]
+
+
+def build_web_ai_prompt_bundle(
+    request: ProjectExportRequest,
+    *,
+    task_reader: Callable[[str], dict[str, Any]],
+    study_plan: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    raw_ids = list(request.task_ids or [])
+    if not raw_ids and study_plan is not None:
+        raw_ids = [item["task_id"] for item in study_plan.get("items", []) if item.get("task_id")]
+    seen: set[str] = set()
+    ordered_ids = [tid for tid in raw_ids if not (tid in seen or seen.add(tid))]
+    if not ordered_ids:
+        raise ValueError("请至少选择一道要组装的题目。")
+    if len(ordered_ids) > MAX_PROJECT_TASKS:
+        raise ValueError(f"单次最多组装 {MAX_PROJECT_TASKS} 道题目。")
+
+    project_name = (
+        request.project_name.strip()
+        or (study_plan.get("title") if study_plan else "")
+        or "TorchCode Local Project"
+    )
+    slug = slugify_name(
+        request.project_name.strip()
+        or (study_plan.get("title_en") if study_plan else "")
+        or (study_plan.get("title") if study_plan else "")
+        or "torchcode-project"
+    )
+    goal = request.goal.strip() or (str(study_plan.get("description") or "").strip() if study_plan else "")
+    resolved_goal = goal or f"将以下 {len(ordered_ids)} 个 TorchCode 模块组装成可本地运行的端到端实验项目。"
+
+    module_blocks: list[str] = []
+    module_entries: list[dict[str, Any]] = []
+    draft_count = 0
+    for idx, task_id in enumerate(ordered_ids, start=1):
+        task = task_reader(task_id)
+        code, source_label = select_task_code(task, request.code_source)
+        if source_label == "draft":
+            draft_count += 1
+        mod_name = module_slug(task, idx)
+        title = str(task.get("title") or task_id)
+        module_entries.append({"task_id": task_id, "module": mod_name, "title": title, "code_source": source_label})
+        module_blocks.append(
+            f"### `{mod_name}` — {title}\n"
+            f"- `task_id`: `{task_id}`\n"
+            f"- `import path`: `modules/{mod_name}.py`（可直接 `from modules.{mod_name} import ...`）\n"
+            f"- `code_source`: `{source_label}`\n\n"
+            f"```python\n{code.rstrip()}\n```"
+        )
+
+    env_note = (
+        "Reuse the user's active Python/Conda PyTorch environment (never reinstall torch)."
+        if request.env_mode == "reuse"
+        else "Assume an isolated .venv with minimal packages."
+    )
+    parsed_py = normalize_local_python(request.local_python)
+    if parsed_py:
+        env_note += f" Detected local Python interpreter: `{parsed_py}` (exported `run.cmd` invokes it directly without Activate.ps1)."
+    elif request.local_python.strip():
+        env_note += f" User's local activation command hint: `{request.local_python.strip()}`."
+    example_modules = [{"task_id": m["task_id"], "module": m["module"], "role": m["title"][:60]} for m in module_entries]
+    schema_example = json.dumps(
+        {
+            "schema_version": "torchcode-project-plan/v1",
+            "title": project_name,
+            "slug": slug,
+            "description": resolved_goal,
+            "study_plan_id": request.study_plan_id,
+            "env_mode": request.env_mode,
+            "code_source": request.code_source,
+            "modules": example_modules,
+            "files": [
+                {
+                    "path": "experiment.py",
+                    "content": "# CLI entry invoked by `python run.py smoke` / `python run.py full`\n...",
+                }
+            ],
+            "commands": {
+                "check": "python run.py check",
+                "test": "python run.py test",
+                "smoke": "python run.py smoke",
+                "full": "python run.py full",
+            },
+        },
+        ensure_ascii=False,
+        indent=2,
+    )
+
+    all_clips: list[DataClipInput] = list(request.data_clips or [])
+    if request.data_clip is not None:
+        all_clips.insert(0, request.data_clip)
+    all_clips = [c for c in all_clips if c.filename.strip() or c.preview_text.strip() or c.local_path.strip()][:8]
+
+    data_section: list[str] = []
+    if request.data_mode == "none":
+        data_section = [
+            "## 数据策略：无外部数据集 (`none`)",
+            "- 仅验证算法/模型前向与反向数值逻辑，不要求加载外部数据集文件。",
+            "",
+        ]
+    elif request.data_mode == "real" and (all_clips or request.data_dir.strip()):
+        data_section = [
+            f"## 数据策略：真实本地数据集（共 {len(all_clips)} 个文件，均仅由浏览器本地截取前 <=4 KB 切片）",
+            *([f"- 本地数据目录提示：`{request.data_dir.strip()}`"] if request.data_dir.strip() else []),
+            "- `experiment.py` 必须接受可选 `--data <dir_or_file>` 参数并自动扫描 `./data/`：只要 `--data` 或 `./data/` 下存在真实文件，**`smoke` 模式取真实文件前几批小切片验证（30 秒内），`full` 模式用 `memmap`/流式读取完整全量数据集训练评测**；仅在无任何本地文件时才回退迷你合成数据。",
+        ]
+        if all_clips:
+            data_section.append("")
+            data_section.append("| # | 文件名 | 原始大小 | 本地路径提示 |")
+            data_section.append("| --- | --- | --- | --- |")
+            for idx_c, clip in enumerate(all_clips, start=1):
+                size_label = (
+                    f"{round(clip.total_bytes / (1024 * 1024), 1)} MB"
+                    if clip.total_bytes >= 1024 * 1024
+                    else f"{round(clip.total_bytes / 1024.0, 1)} KB"
+                    if clip.total_bytes
+                    else "—"
+                )
+                clean_dir = request.data_dir.strip().rstrip("/\\")
+                resolved_path = clip.local_path.strip() or (
+                    f"{clean_dir}/{clip.filename}"
+                    if clean_dir and clip.filename.strip()
+                    else ""
+                )
+                data_section.append(
+                    f"| {idx_c} | `{clip.filename or f'file_{idx_c}'}` | `{size_label}` | `{resolved_path or '—'}` |"
+                )
+            for idx_c, clip in enumerate(all_clips, start=1):
+                if clip.preview_text.strip():
+                    data_section.extend([
+                        "",
+                        f"### 样本切片 {idx_c}：`{clip.filename or f'file_{idx_c}'}`",
+                        "```text",
+                        clip.preview_text[:4096].rstrip(),
+                        "```",
+                    ])
+        data_section.append("")
+    else:
+        data_section = [
+            "## 数据策略：模拟/合成数据 (`synthetic`)",
+            "- 在 `experiment.py` 中内置可复现的合成数据生成（支持可选 `--data <path>` 覆盖为本地真实文件/目录），确保 `smoke` 30 秒内零外网依赖直接跑通。",
+            "",
+        ]
+
+    bundle_md = "\n".join(
+        [
+            f"# TorchCode Web AI 项目组装任务：{project_name}",
+            "",
+            f"> **实验目标**：{resolved_goal}",
+            "",
+            "请阅读下方所有 TorchCode 模块代码，**只输出一个合法 JSON 代码块**（不要输出多余解释），格式严格遵循 `torchcode-project-plan/v1`，我会直接粘贴回 TorchCode 保存到我的项目库并导出本地运行。",
+            "",
+            "## 硬性要求",
+            "1. **绝不重写 `modules/` 中的核心算法**：在 `experiment.py`（及可选 `adapters.py`）中直接 `from modules.<module> import ...` 导入下方模块；若签名略有差异，只写薄适配层。",
+            "2. **`experiment.py` 必须支持 `argparse` 参数 `--preset {smoke,full}`、`--device {auto,cpu,cuda,mps}` 与可选 `--data <path>`**：",
+            "   - `--preset smoke`：纯 CPU **30 秒内**跑通完整流水线（迷你维度 + 迷你/合成数据），验证全部模块串联无误；",
+            "   - `--preset full`：`auto` 自动选 `cuda`/`mps`/`cpu`，优先读 `--data` 跑完整实验规模。",
+            f"3. **本地环境**：{env_note} 所有输出写入 `outputs/`（`outputs/metrics.json`、`outputs/samples.txt`、`outputs/checkpoints/`）。",
+            "4. **保留原始 `task_id` 与 `module` 名称**，不要编造不存在的 `task_id`，也不要写入 `run.py` / `check_env.py` / `manifest.json` / `modules/*`（这些由 TorchCode 导出时实时自动生成并挂载用户最新草稿）。",
+            "5. 所有 `.py` 文件内容必须通过 Python 3.10+ 语法检查（无未闭合引号/转义错误）。",
+            "",
+            *data_section,
+            "## 输出 JSON 模板",
+            "```json",
+            schema_example,
+            "```",
+            "",
+            "## 待组装模块源码",
+            "",
+            *module_blocks,
+            "",
+        ]
+    )
+
+    return {
+        "filename": f"{slug}-web-ai-bundle.md",
+        "project_name": project_name,
+        "slug": slug,
+        "module_count": len(module_entries),
+        "draft_count": draft_count,
+        "bundle_markdown": bundle_md,
+    }
+
+
+def build_content_project_prompt_bundle(
+    request: ProjectExportRequest,
+    *,
+    source_text: str,
+    source_name: str = "",
+    category_hints: list[str] | None = None,
+) -> dict[str, Any]:
+    cleaned_source = (source_text or "").strip()
+    if not cleaned_source:
+        raise ValueError("请选择一份文档或输入项目内容描述。")
+
+    stem_title = Path(source_name).stem if source_name else ""
+    project_name = request.project_name.strip() or stem_title or "TorchCode Content Lab"
+    slug = slugify_name(project_name, fallback="torchcode-content-lab")
+    problem_count = max(1, min(100, request.problem_count)) if request.problem_count is not None else None
+    count_phrase = f"{problem_count} 道" if problem_count is not None else "最合适数量（可 1–N 道，按资料自然拆解）的"
+    resolved_goal = (
+        request.goal.strip()
+        or f"基于《{source_name or project_name}》拆解{count_phrase}核心实战练习题，并组装成可本地运行的端到端项目。"
+    )
+    max_source_chars = 48_000
+    is_truncated = len(cleaned_source) > max_source_chars
+    excerpt = cleaned_source[:max_source_chars]
+
+    env_note = (
+        "Reuse the user's active Python/Conda PyTorch environment (never reinstall torch)."
+        if request.env_mode == "reuse"
+        else "Assume an isolated .venv with minimal packages."
+    )
+    parsed_py = normalize_local_python(request.local_python)
+    if parsed_py:
+        env_note += f" Detected local Python interpreter: `{parsed_py}`."
+
+    all_clips: list[DataClipInput] = list(request.data_clips or [])
+    if request.data_clip is not None:
+        all_clips.insert(0, request.data_clip)
+    all_clips = [c for c in all_clips if c.filename.strip() or c.preview_text.strip() or c.local_path.strip()][:8]
+    data_lines = _render_data_strategy_section(request, all_clips)
+
+    category_line = (
+        f"- 现有推荐分类（优先复用 `\"一级领域/二级子类\"` 格式，勿填 `每日见闻`/`技术回顾`）：{', '.join(category_hints[:36])}"
+        if category_hints
+        else '- 分类请使用 `"一级领域/二级子类"` 格式（如 `["注意力与模型结构/注意力机制"]`、`["模型训练与优化/缩放定律"]`）。'
+    )
+
+    schema_example = json.dumps(
+        {
+            "schema_version": "torchcode-project-plan/v1",
+            "title": project_name,
+            "slug": slug,
+            "description": resolved_goal,
+            "env_mode": request.env_mode,
+            "code_source": request.code_source,
+            "problems": [
+                {
+                    "key": f"{slug}.step-1-core-module",
+                    "title": "核心模块中文标题",
+                    "title_en": "Core Module English Title",
+                    "difficulty": "Medium",
+                    "categories": ["模型训练与优化/核心算法"],
+                    "description": "1 句目标说明。\n\n### Signature\n```python\ndef core_fn(x: torch.Tensor) -> torch.Tensor:\n    # x: (B, D) -> out: (B, D)\n```\n\n### Requirements\n- 清晰约束 1\n- 清晰约束 2\n\n> **提示**\n> 1–2 句核心公式或速记。",
+                    "description_en": "One-sentence goal.\n\n### Signature\n```python\ndef core_fn(x: torch.Tensor) -> torch.Tensor:\n    # x: (B, D) -> out: (B, D)\n```\n\n### Requirements\n- Clear constraint 1\n- Clear constraint 2\n\n> **Hint**\n> Concise core formula.",
+                    "examples": [
+                        {"input": "x:(2,4)", "output": "out:(2,4)", "explanation": "简短说明。", "explanation_en": "Short explanation."},
+                        {"input": "x:(1,8)", "output": "out:(1,8)", "explanation": "边界样例。", "explanation_en": "Boundary case."},
+                    ],
+                    "images": [],
+                    "initial_code": "import torch\n\n# ✏️ YOUR IMPLEMENTATION HERE\n\ndef core_fn(x):\n    pass  # Implement core logic",
+                    "solution": "### 核心思路\n- 说明核心算法直觉、公式推导与关键边界条件处理。\n\n### 复杂度分析\n- **时间复杂度**：$O(B \\cdot D)$；**空间复杂度**：$O(B \\cdot D)$。\n\n### 参考实现\n```python\nimport torch\n\ndef core_fn(x):\n    return x\n```",
+                    "solution_en": "### Approach\n- Explain the algorithm intuition, key formula, and edge-case handling.\n\n### Complexity\n- **Time**: $O(B \\cdot D)$; **Space**: $O(B \\cdot D)$.\n\n### Reference Implementation\n```python\nimport torch\n\ndef core_fn(x):\n    return x\n```",
+                    "test_cases": [
+                        {"id": "basic", "name": "基础形状与数值", "code": "import torch\nout = core_fn(torch.ones(2, 4))\nassert out.shape == (2, 4)", "enabled": True},
+                        {"id": "grad", "name": "梯度可反传", "code": "import torch\nx = torch.randn(2, 4, requires_grad=True)\ncore_fn(x).sum().backward()\nassert x.grad is not None", "enabled": True},
+                        {"id": "edge", "name": "边界输入", "code": "import torch\nout = core_fn(torch.zeros(1, 2))\nassert torch.isfinite(out).all()", "enabled": True},
+                    ],
+                }
+            ],
+            "modules": [
+                {
+                    "problem_key": f"{slug}.step-1-core-module",
+                    "module": "m01_core_module",
+                    "role": "Core module role in the experiment",
+                }
+            ],
+            "files": [
+                {
+                    "path": "experiment.py",
+                    "content": "# CLI entry invoked by `python run.py smoke` / `python run.py full`\n# Import each module directly via `from modules.m01_core_module import ...`\n",
+                }
+            ],
+            "commands": {
+                "check": "python run.py check",
+                "test": "python run.py test",
+                "smoke": "python run.py smoke",
+                "full": "python run.py full",
+            },
+        },
+        ensure_ascii=False,
+        indent=2,
+    )
+
+    bundle_md = "\n".join(
+        [
+            f"# TorchCode Web AI：基于文档/内容一键生成「题目 + 可运行项目」",
+            "",
+            f"> **项目名称**：{project_name}",
+            f"> **实验目标**：{resolved_goal}",
+            *([f"> **参考文档**：`{source_name}`"] if source_name else []),
+            "",
+            f"请阅读下方资料，设计 **{count_phrase}循序渐进的 TorchCode 编程题**（每道题对应一个核心模块），并同时产出将这些模块串联起来的**可运行实验项目**。**只输出一个合法 JSON 代码块**（不要输出多余解释），我会直接粘贴回 TorchCode，系统将一次性自动导入题目到题库并创建关联项目。",
+            "",
+            "## 硬性要求",
+            f"1. **`problems` 数组（{f'共 {problem_count} 题' if problem_count is not None else '数量按资料体量自行决定'}，严格遵循 TorchCode 原生风格）**：",
+            "   - 每题必须包含唯一稳定 `key`、`title`（简体中文）、`title_en`（英文）、`difficulty`（`Easy`/`Medium`/`Hard`）、`categories`、`description`、`description_en`、`examples`（>=2 组）、`images: []`、`initial_code`、`solution`、`solution_en`、`test_cases`（>=3 条确定性 `assert`）。",
+            "   - `description` / `description_en` 简洁精准，统一小节名 `### Signature`、`### Requirements`（必要时加 `### Steps` / `### Key Idea`）及可选 `> **提示**` / `> **Hint**`；`initial_code` 仅含必要 `import` + `# ✏️ YOUR IMPLEMENTATION HERE` + 紧凑骨架与 `pass`。",
+            "   - `solution` / `solution_en` **禁止只贴裸代码**，必须包含 `### 核心思路` / `### Approach`（讲清原理与边界）+ `### 复杂度分析` / `### Complexity` + `### 参考实现` / `### Reference Implementation`（含完整 ` ```python ... ``` ` 代码块）。",
+            category_line,
+            "2. **`modules` 数组与 `problems` 一一对应**：",
+            "   - 每条模块用 `problem_key` 精确引用上方 `problems` 中的 `key`，并指定清晰的 Python 模块名 `module`（如 `m01_...`）与 `role`。",
+            "3. **`files` 数组（至少包含 `experiment.py`，不写 `run.py` / `check_env.py` / `manifest.json` / `modules/*`）**：",
+            "   - `experiment.py` 必须直接 `from modules.<module> import ...` 调用上面题目导出的函数/类，绝不重写核心算法；",
+            "   - 支持 `argparse` 参数 `--preset {smoke,full}`、`--device {auto,cpu,cuda,mps}` 与可选 `--data <path>`：",
+            "     - `--preset smoke`：纯 CPU **30 秒内**跑通全流程并输出 `outputs/metrics.json`；",
+            "     - `--preset full`：`auto` 选设备跑完整实验规模。",
+            f"4. **本地环境**：{env_note} 所有 `.py` 文件与 `solution`/`test_cases` 必须通过 Python 3.10+ 语法检查。",
+            "",
+            *data_lines,
+            "## 输出 JSON 模板（单次返回同时包含 `problems` + `modules` + `files`）",
+            "```json",
+            schema_example,
+            "```",
+            "",
+            f"## 参考资料内容" + ("（已截取前 48,000 字符）" if is_truncated else ""),
+            "```text",
+            excerpt,
+            "```",
+            "",
+        ]
+    )
+
+    return {
+        "filename": f"{slug}-from-content-web-ai.md",
+        "project_name": project_name,
+        "slug": slug,
+        "module_count": problem_count or 0,
+        "draft_count": 0,
+        "mode": "from_content",
+        "source_name": source_name,
+        "bundle_markdown": bundle_md,
+    }
+
+
+def _render_data_strategy_section(request: ProjectExportRequest, all_clips: list[DataClipInput]) -> list[str]:
+    if request.data_mode == "none":
+        return [
+            "## 数据策略：无外部数据集 (`none`)",
+            "- 仅验证算法/模型前向与反向数值逻辑，不要求加载外部数据集文件。",
+            "",
+        ]
+    if request.data_mode == "real" and (all_clips or request.data_dir.strip()):
+        data_section = [
+            f"## 数据策略：真实本地数据集（共 {len(all_clips)} 个文件，均仅由浏览器本地截取前 <=4 KB 切片）",
+            *([f"- 本地数据目录提示：`{request.data_dir.strip()}`"] if request.data_dir.strip() else []),
+            "- `experiment.py` 必须接受可选 `--data <dir_or_file>` 参数并自动扫描 `./data/`：只要 `--data` 或 `./data/` 下存在真实文件，**`smoke` 模式取真实文件前几批小切片验证（30 秒内），`full` 模式用 `memmap`/流式读取完整全量数据集训练评测**；仅在无任何本地文件时才回退迷你合成数据。",
+        ]
+        if all_clips:
+            data_section.append("")
+            data_section.append("| # | 文件名 | 原始大小 | 本地路径提示 |")
+            data_section.append("| --- | --- | --- | --- |")
+            for idx_c, clip in enumerate(all_clips, start=1):
+                size_label = (
+                    f"{round(clip.total_bytes / (1024 * 1024), 1)} MB"
+                    if clip.total_bytes >= 1024 * 1024
+                    else f"{round(clip.total_bytes / 1024.0, 1)} KB"
+                    if clip.total_bytes
+                    else "—"
+                )
+                clean_dir = request.data_dir.strip().rstrip("/\\")
+                resolved_path = clip.local_path.strip() or (
+                    f"{clean_dir}/{clip.filename}"
+                    if clean_dir and clip.filename.strip()
+                    else ""
+                )
+                data_section.append(
+                    f"| {idx_c} | `{clip.filename or f'file_{idx_c}'}` | `{size_label}` | `{resolved_path or '—'}` |"
+                )
+            for idx_c, clip in enumerate(all_clips, start=1):
+                if clip.preview_text.strip():
+                    data_section.extend([
+                        "",
+                        f"### 样本切片 {idx_c}：`{clip.filename or f'file_{idx_c}'}`",
+                        "```text",
+                        clip.preview_text[:4096].rstrip(),
+                        "```",
+                    ])
+        data_section.append("")
+        return data_section
+    return [
+        "## 数据策略：模拟/合成数据 (`synthetic`)",
+        "- 在 `experiment.py` 中内置可复现的合成数据生成（支持可选 `--data <path>` 覆盖为本地真实文件/目录），确保 `smoke` 30 秒内零外网依赖直接跑通。",
+        "",
+    ]
+
+
+def validate_project_plan(
+    plan: ProjectPlanInput,
+    *,
+    task_reader: Callable[[str], dict[str, Any]],
+    pending_tasks: dict[str, dict[str, Any]] | None = None,
+) -> dict[str, Any]:
+    pending_lookup = pending_tasks or {}
+    plan_modules = list(plan.modules)
+    if not plan_modules and plan.problems:
+        for idx, prob in enumerate(plan.problems, start=1):
+            key = str(prob.get("key") or "").strip()
+            if key:
+                plan_modules.append(
+                    ProjectPlanModule(
+                        problem_key=key,
+                        module="",
+                        role=str(prob.get("title") or key)[:240],
+                    )
+                )
+    if not plan_modules:
+        raise ValueError("项目蓝图至少需要关联 1 个题目模块（modules 不能为空）。")
+    if len(plan_modules) > MAX_PROJECT_TASKS:
+        raise ValueError(f"单个项目最多关联 {MAX_PROJECT_TASKS} 个模块。")
+    if not plan.files:
+        raise ValueError("项目蓝图至少需要包含 1 个组装脚本文件（如 experiment.py）。")
+    if len(plan.files) > MAX_PROJECT_FILES:
+        raise ValueError(f"单个项目最多包含 {MAX_PROJECT_FILES} 个自定义脚本文件。")
+
+    seen_tasks: set[str] = set()
+    seen_stems: set[str] = set()
+    normalized_modules: list[dict[str, Any]] = []
+    solved_count = 0
+    draft_count = 0
+    for idx, mod in enumerate(plan_modules, start=1):
+        raw_ref = (mod.task_id or "").strip() or (mod.problem_key or "").strip()
+        if not raw_ref:
+            raise ValueError(f"第 {idx} 个模块缺少 task_id 或 problem_key。")
+        if raw_ref in pending_lookup:
+            task = pending_lookup[raw_ref]
+            resolved_task_id = str(task["id"])
+        else:
+            resolved_task_id = raw_ref
+            task = task_reader(resolved_task_id)
+        if resolved_task_id in seen_tasks:
+            continue
+        seen_tasks.add(resolved_task_id)
+        default_stem = module_slug(task, idx)
+        stem = _clean_module_stem(mod.module, default_stem)
+        if stem in seen_stems:
+            stem = f"{idx:02d}_{stem}"
+        seen_stems.add(stem)
+        progress = task.get("progress") or {}
+        if progress.get("status") == "solved":
+            solved_count += 1
+        _, source_label = select_task_code(task, plan.code_source)
+        if source_label == "draft":
+            draft_count += 1
+        normalized_modules.append(
+            {
+                "task_id": resolved_task_id,
+                "module": stem,
+                "role": mod.role.strip() or str(task.get("title") or resolved_task_id),
+                "title": str(task.get("title") or resolved_task_id),
+                "title_en": str(task.get("title_en") or ""),
+                "status": str(progress.get("status") or "todo"),
+                "code_source": source_label,
+            }
+        )
+
+    seen_paths: set[str] = set()
+    normalized_files: list[dict[str, str]] = []
+    syntax_checked: list[str] = []
+    has_python_entry = False
+    for file_item in plan.files:
+        clean_path = _validate_project_file_path(file_item.path)
+        if clean_path in seen_paths:
+            raise ValueError(f"重复的项目文件路径：{clean_path}")
+        seen_paths.add(clean_path)
+        content = file_item.content
+        if clean_path.endswith(".py"):
+            has_python_entry = True
+            try:
+                ast.parse(content, filename=clean_path)
+            except SyntaxError as exc:
+                raise ValueError(f"{clean_path} 第 {exc.lineno} 行存在 Python 语法错误：{exc.msg}") from exc
+            syntax_checked.append(clean_path)
+        normalized_files.append({"path": clean_path, "content": content})
+
+    if not has_python_entry:
+        raise ValueError("项目蓝图至少需要包含 1 个 .py 文件（建议为 experiment.py）。")
+
+    slug = slugify_name(plan.slug or plan.title)
+    commands = {
+        "check": "python run.py check",
+        "test": "python run.py test",
+        "smoke": "python run.py smoke",
+        "full": "python run.py full",
+        **{str(k).strip(): str(v).strip() for k, v in (plan.commands or {}).items() if str(k).strip() and str(v).strip()},
+    }
+    stored_values = {
+        "slug": slug,
+        "title": plan.title.strip(),
+        "description": plan.description.strip(),
+        "study_plan_id": plan.study_plan_id,
+        "env_mode": plan.env_mode,
+        "code_source": plan.code_source,
+        "modules": [{"task_id": m["task_id"], "module": m["module"], "role": m["role"]} for m in normalized_modules],
+        "files": normalized_files,
+        "commands": commands,
+    }
+    file_tree = (
+        [f"modules/{m['module']}.py" for m in normalized_modules]
+        + [f["path"] for f in normalized_files]
+        + ["check_env.py", "run.py", "manifest.json", "README.md", "outputs/"]
+    )
+    return {
+        "values": stored_values,
+        "preview": {
+            "title": stored_values["title"],
+            "slug": slug,
+            "description": stored_values["description"],
+            "env_mode": stored_values["env_mode"],
+            "code_source": stored_values["code_source"],
+            "modules": normalized_modules,
+            "files": [{"path": f["path"], "lines": len(f["content"].splitlines()), "bytes": len(f["content"].encode("utf-8"))} for f in normalized_files],
+            "commands": commands,
+            "file_tree": file_tree,
+            "syntax_checked_files": syntax_checked,
+            "module_count": len(normalized_modules),
+            "solved_count": solved_count,
+            "draft_count": draft_count,
+            "has_experiment_entry": any(f["path"] == "experiment.py" for f in normalized_files),
+        },
+    }
+
+
+def build_saved_project_zip(
+    project: dict[str, Any],
+    *,
+    task_reader: Callable[[str], dict[str, Any]],
+    code_source: str | None = None,
+    env_mode: str | None = None,
+    local_python: str = "",
+    data_path: str = "",
+) -> tuple[str, bytes]:
+    resolved_code_source = code_source or project.get("code_source") or "draft_or_solution"
+    resolved_env_mode = env_mode or project.get("env_mode") or "reuse"
+    project_name = str(project.get("title") or "TorchCode Project")
+    slug = slugify_name(str(project.get("slug") or project_name))
+    goal = str(project.get("description") or "")
+
+    custom_files: list[dict[str, str]] = project.get("files", [])
+    local_top_names = {"modules", "run", "check_env"}
+    for file_item in custom_files:
+        clean_p = str(file_item.get("path") or "").strip().replace("\\", "/").lstrip("/")
+        if clean_p:
+            first_part = clean_p.split("/", 1)[0]
+            local_top_names.add(first_part.removesuffix(".py"))
+
+    module_rows: list[dict[str, Any]] = []
+    module_files: list[tuple[str, str]] = []
+    all_third_party: set[str] = set()
+    for idx, entry in enumerate(project.get("modules", []), start=1):
+        task_id = str(entry["task_id"])
+        task = task_reader(task_id)
+        code, source_label = select_task_code(task, resolved_code_source)
+        mod_name = _clean_module_stem(str(entry.get("module") or ""), module_slug(task, idx))
+        rel_path = f"modules/{mod_name}.py"
+        imports = detect_top_level_imports(code)
+        third_party = [pkg for pkg in imports if pkg not in STDLIB_HINT and pkg not in local_top_names and not pkg.startswith("_")]
+        all_third_party.update(third_party)
+        module_files.append((rel_path, _render_module_file(task, code, source_label)))
+        module_rows.append(
+            {
+                "module": mod_name,
+                "file": rel_path,
+                "task_id": task_id,
+                "title": str(task.get("title") or task_id),
+                "role": str(entry.get("role") or ""),
+                "status": str((task.get("progress") or {}).get("status") or "todo"),
+                "code_source": source_label,
+                "imports": third_party,
+            }
+        )
+
+    for file_item in custom_files:
+        if str(file_item.get("path", "")).endswith(".py"):
+            imports = detect_top_level_imports(str(file_item.get("content") or ""))
+            all_third_party.update(
+                pkg for pkg in imports
+                if pkg not in STDLIB_HINT and pkg not in local_top_names and not pkg.startswith("_")
+            )
+
+    manifest = {
+        "schema": "torchcode-project-bundle/v1",
+        "project_id": project.get("id"),
+        "project_name": project_name,
+        "slug": slug,
+        "study_plan_id": project.get("study_plan_id"),
+        "goal": goal,
+        "code_source_mode": resolved_code_source,
+        "env_mode": resolved_env_mode,
+        "assembled": True,
+        "modules": module_rows,
+        "files": [f["path"] for f in custom_files],
+        "commands": project.get("commands") or {},
+    }
+
+    effective_local_python = local_python.strip() or str(project.get("local_python") or "").strip()
+    effective_data_path = data_path.strip() or str(project.get("data_dir") or "").strip()
+
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+        def add_text(rel: str, content: str) -> None:
+            archive.writestr(f"{slug}/{rel}", content.encode("utf-8"))
+
+        add_text("modules/__init__.py", '"""Exported TorchCode modules (live synced from user drafts)."""\n')
+        for rel_path, content in module_files:
+            add_text(rel_path, content)
+        for file_item in custom_files:
+            add_text(_validate_project_file_path(file_item["path"]), str(file_item.get("content") or ""))
+        add_text("check_env.py", _render_check_env_py(sorted(all_third_party)))
+        add_text("requirements.txt", _render_requirements_txt(sorted(all_third_party)))
+        add_text("run.py", _render_run_py(project_name, [row["module"] for row in module_rows], effective_data_path))
+        add_text("run.cmd", _render_run_cmd(effective_local_python))
+        add_text("manifest.json", json.dumps(manifest, ensure_ascii=False, indent=2) + "\n")
+        add_text("README.md", _render_readme(project_name, slug, goal, resolved_env_mode, len(module_rows)))
+        add_text("data/.gitkeep", "")
+        add_text("outputs/.gitkeep", "")
+
+    return f"{slug}.zip", buffer.getvalue()

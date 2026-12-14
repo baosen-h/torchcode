@@ -4,7 +4,7 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Check, Circle, FileCode2, FolderArchive, FolderKanban, FolderOpen, Layers, Newspaper, Pencil, Play, Plus, Search, Sparkles, Trash2, X } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Check, Circle, FileCode2, FolderArchive, FolderKanban, FolderOpen, Layers, Pencil, Play, Plus, Search, Sparkles, Trash2, X } from "lucide-react";
 import { api, apiResponse, errorMessage, problemTitle, STATUS_LABELS, type Category, type StudyPlan, type StudyPlanCategory, type StudyPlanInput, type Task } from "@/lib/api";
 import { matchingCategoryIds } from "@/lib/categories";
 import { useLanguage } from "@/lib/i18n";
@@ -25,7 +25,6 @@ const ProjectAssemblerModal = dynamic(
 
 type PlanEntry = { task: Task; section: string; position: number };
 const planGroups = [
-  { category: "daily", label: "每日练习", icon: Newspaper },
   { category: "course", label: "专题课程", icon: Layers },
   { category: "personal", label: "个人题集", icon: FolderOpen },
 ] as const;
@@ -185,12 +184,12 @@ export function StudyPlans({ id }: { id?: string }) {
   const [actionError, setActionError] = useState("");
   const [planQuery, setPlanQuery] = useState("");
   const [planFilter, setPlanFilter] = useState<"" | StudyPlanCategory>("");
-  const [showAllDaily, setShowAllDaily] = useState(false);
   const canEdit = account?.role !== "guest";
-  const plan = plans.find((item) => item.id === id);
+  const visiblePlans = useMemo(() => plans.filter((item) => item.category !== "daily"), [plans]);
+  const plan = visiblePlans.find((item) => item.id === id);
   const tasksById = useMemo(() => new Map(tasks.map((task) => [task.id, task])), [tasks]);
   const normalizedPlanQuery = planQuery.trim().toLocaleLowerCase();
-  const filteredPlans = useMemo(() => plans.filter((item) => {
+  const filteredPlans = useMemo(() => visiblePlans.filter((item) => {
     const category = item.category ?? "personal";
     if (planFilter && category !== planFilter) return false;
     if (!normalizedPlanQuery) return true;
@@ -203,7 +202,7 @@ export function StudyPlans({ id }: { id?: string }) {
       .join(" ")
       .toLocaleLowerCase();
     return haystack.includes(normalizedPlanQuery);
-  }), [plans, planFilter, normalizedPlanQuery, tasksById]);
+  }), [visiblePlans, planFilter, normalizedPlanQuery, tasksById]);
 
   const entries = useMemo(() => (plan ? planEntries(plan, tasksById, locale) : []), [plan, tasksById, locale]);
   const planTitle = (locale === "en" && plan?.title_en) || plan?.title;
@@ -256,13 +255,13 @@ export function StudyPlans({ id }: { id?: string }) {
           <button type="button" className="button button-primary" onClick={() => setIsEditing(true)}><Plus size={16} />{t("新建题集")}</button>
         </div>}
       </header>
-      {plans.length > 0 && <div className="study-toolbar" role="search">
+      {visiblePlans.length > 0 && <div className="study-toolbar" role="search">
         <label className="search-field study-search-field">
           <Search size={16} aria-hidden="true" />
           <input
             type="search"
-            aria-label={locale === "zh-CN" ? "搜索题集名称、日期或包含题目" : "Search study plans, dates, or problems"}
-            placeholder={locale === "zh-CN" ? "搜索题集名称、日期或包含题目…" : "Search plans, dates, or included problems…"}
+            aria-label={locale === "zh-CN" ? "搜索题集名称或包含题目" : "Search study plans or problems"}
+            placeholder={locale === "zh-CN" ? "搜索题集名称或包含题目…" : "Search plans or included problems…"}
             value={planQuery}
             onChange={(event) => setPlanQuery(event.target.value)}
           />
@@ -270,10 +269,10 @@ export function StudyPlans({ id }: { id?: string }) {
         </label>
         <div className="study-filter-pills" role="group" aria-label={locale === "zh-CN" ? "按分组筛选题集" : "Filter plan group"}>
           <button type="button" className={planFilter === "" ? "is-active" : ""} onClick={() => setPlanFilter("")}>
-            {locale === "zh-CN" ? `全部 (${plans.length})` : `All (${plans.length})`}
+            {locale === "zh-CN" ? `全部 (${visiblePlans.length})` : `All (${visiblePlans.length})`}
           </button>
           {planGroups.map(({ category, label }) => {
-            const count = plans.filter((item) => (item.category ?? "personal") === category).length;
+            const count = visiblePlans.filter((item) => (item.category ?? "personal") === category).length;
             if (!count) return null;
             return <button key={category} type="button" className={planFilter === category ? "is-active" : ""} onClick={() => setPlanFilter(category)}>
               {t(label)} ({count})
@@ -284,20 +283,11 @@ export function StudyPlans({ id }: { id?: string }) {
       {planGroups.map(({ category, label, icon: Icon }) => {
         const groupPlans = filteredPlans.filter((item) => (item.category ?? "personal") === category);
         if (!groupPlans.length) return null;
-        const shouldCollapseDaily = category === "daily" && !normalizedPlanQuery && !showAllDaily && groupPlans.length > 6;
-        const shownPlans = shouldCollapseDaily ? groupPlans.slice(0, 6) : groupPlans;
         return <section className="study-group" key={category} aria-labelledby={`study-group-${category}`}>
           <div className="study-group-header">
             <h2 id={`study-group-${category}`}>{t(label)} <span>({groupPlans.length})</span></h2>
-            {category === "daily" && !normalizedPlanQuery && groupPlans.length > 6 && (
-              <button type="button" className="text-button" onClick={() => setShowAllDaily((prev) => !prev)}>
-                {showAllDaily
-                  ? (locale === "zh-CN" ? "收起较早期数" : "Show fewer")
-                  : (locale === "zh-CN" ? `展开全部 ${groupPlans.length} 期` : `Show all ${groupPlans.length}`)}
-              </button>
-            )}
           </div>
-          <div className="study-card-grid">{shownPlans.map((item) => {
+          <div className="study-card-grid">{groupPlans.map((item) => {
             const totalCount = item.items.length;
             const solvedCount = item.items.reduce(
               (count, entry) => count + (tasksById.get(entry.task_id)?.progress.status === "solved" ? 1 : 0),
@@ -321,8 +311,8 @@ export function StudyPlans({ id }: { id?: string }) {
           })}</div>
         </section>;
       })}
-      {plans.length > 0 && !filteredPlans.length && <p className="study-empty" role="status">{locale === "zh-CN" ? "没有匹配的题集，换个关键词或日期试试。" : "No matching study plans found."}</p>}
-      {!plans.length && !error && <p className="study-empty">{t("这里还没有题集。")}</p>}
+      {visiblePlans.length > 0 && !filteredPlans.length && <p className="study-empty" role="status">{locale === "zh-CN" ? "没有匹配的题集，换个关键词试试。" : "No matching study plans found."}</p>}
+      {!visiblePlans.length && !error && <p className="study-empty">{t("这里还没有题集。")}</p>}
     </>}
     {id && !isLoading && !plan && !error && <p className="study-empty">{t("题集不存在，可能已被删除")}</p>}
     {plan && <div className="study-layout">

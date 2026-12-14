@@ -45,18 +45,15 @@ function statusLabel(item: Standard, live: LiveCheck | undefined, zh: boolean) {
 function liveMetricSummary(live: LiveCheck, zh: boolean) {
   const m = live.measured;
   switch (live.standard_id) {
-    case "daily-source-runway":
-      return zh
-        ? `实测：${m.unused_slots}/${m.total_slots} 未用槽位（约 ${m.runway_days} 天续航，${m.base_classics} 篇经典）`
-        : `Live: ${m.unused_slots}/${m.total_slots} unused slots (~${m.runway_days}d runway across ${m.base_classics} classics)`;
-    case "daily-review-efficiency":
-      return zh
-        ? `近 ${m.window_days} 天拒绝率 ${Math.round(Number(m.review_reject_rate || 0) * 1000) / 10}%（low 审稿 ${m.low_effort_review_calls ?? 0} 次，拒绝率 ${m.low_effort_reject_rate !== null && m.low_effort_reject_rate !== undefined ? `${Math.round(Number(m.low_effort_reject_rate) * 1000) / 10}%` : "—"}）`
-        : `${m.window_days}d reject ${Math.round(Number(m.review_reject_rate || 0) * 1000) / 10}% (${m.low_effort_review_calls ?? 0} low-effort reviews, ${m.low_effort_reject_rate !== null && m.low_effort_reject_rate !== undefined ? `${Math.round(Number(m.low_effort_reject_rate) * 1000) / 10}%` : "—"})`;
     case "ai-interactive-reliability":
+      if (!Number(m.calls)) {
+        return zh
+          ? `近 ${m.window_days} 天暂无直连 API 调用（当前主要使用免 Key Web AI 流程）`
+          : `No direct API calls in ${m.window_days}d (using key-free Web AI workflow)`;
+      }
       return zh
-        ? `近 ${m.window_days} 天交互成功率 ${Math.round(Number(m.success_rate || 0) * 1000) / 10}%（${m.succeeded}/${m.calls}，截断 ${m.truncated ?? 0}）`
-        : `${m.window_days}d interactive success ${Math.round(Number(m.success_rate || 0) * 1000) / 10}% (${m.succeeded}/${m.calls}, ${m.truncated ?? 0} truncated)`;
+        ? `近 ${m.window_days} 天交互成功率 ${Math.round(Number(m.success_rate || 0) * 1000) / 10}%（${m.succeeded ?? 0}/${m.calls}，截断 ${m.truncated ?? 0}）`
+        : `${m.window_days}d interactive success ${Math.round(Number(m.success_rate || 0) * 1000) / 10}% (${m.succeeded ?? 0}/${m.calls}, ${m.truncated ?? 0} truncated)`;
     case "library-category-coverage":
       return zh
         ? `实测：${Math.round(Number(m.categorized_ratio || 0) * 1000) / 10}%（${m.categorized_custom_problems}/${m.total_custom_problems} 已归类）`
@@ -255,7 +252,7 @@ export function StandardsOverview() {
           "Architecture changes, course exercises, measurement fixtures, database protocols, prompt boundaries, and model usage standards are linked from the architecture page. Keys, private code, private notes, and raw model responses stay private; other evidence is disclosed through reproducible summaries, versions, statuses, and report paths."}</p>
         <p><Link href="/architecture/quality">{zh ? "查看质量实测" : "View quality measurements"}</Link> · <Link href="/architecture/database">{zh ? "查看数据库标准" : "View database standards"}</Link> · <Link href="/architecture#changes">{zh ? "查看实现变更" : "View implementation changes"}</Link></p>
         <p><a href="/evidence/standards-registry.json">{zh ? "标准清单 JSON" : "Registry JSON"}</a> · <a href="/evidence/architecture-map.json">{zh ? "架构与版本清单" : "Architecture and releases"}</a> · <a href="/evidence/quality-course-v2.json">{zh ? "冻结性能数据集" : "Frozen performance fixture"}</a></p>
-        <p><a href="/evidence/source/api/universe_coach.py">{zh ? "能力分析提示词与校验" : "Assessment prompts and validation"}</a> · <a href="/evidence/source/api/daily_lessons.py">{zh ? "每日生成提示词" : "Daily generation prompts"}</a> · <a href="/evidence/source/scripts/measure_quality.py">{zh ? "完整测量方法" : "Measurement implementation"}</a> · <a href="/evidence/release-comparison.json">{zh ? "前后版本文件变更与证据" : "Before/after files and evidence"}</a></p>
+        <p><a href="/evidence/source/api/document_organization.py">{zh ? "文档两级分类与整理提示词" : "Document 2-level organizer & prompts"}</a> · <a href="/evidence/source/api/project_export.py">{zh ? "项目生成与导出管线" : "Project generation & export pipeline"}</a> · <a href="/evidence/source/scripts/measure_quality.py">{zh ? "完整测量方法" : "Measurement implementation"}</a> · <a href="/evidence/release-comparison.json">{zh ? "前后版本文件变更与证据" : "Before/after files and evidence"}</a></p>
       </section>
     </div>
   </main>;

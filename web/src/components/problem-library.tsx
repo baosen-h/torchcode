@@ -410,17 +410,6 @@ export function ProblemLibrary({ initialLibrary = null }: { initialLibrary?: Lib
                   <span>{count?.solved ?? 0}/{count?.total ?? 0}</span>
                 </button>;
               })}
-              {groupedCategories.tracks.length > 0 && <>
-                <div className="sidebar-section-divider">{t("来源专栏")}</div>
-                {groupedCategories.tracks.map((category) => {
-                  const count = categoryCounts.get(category.id);
-                  const isActive = categoryId === category.id;
-                  return <button key={category.id} className={`category-link category-link-track ${isActive ? "active" : ""}`} aria-pressed={isActive} onClick={() => filter("category", category.id)}>
-                    <span className="category-link-label">{categoryLabel(category)}</span>
-                    <span>{count?.solved ?? 0}/{count?.total ?? 0}</span>
-                  </button>;
-                })}
-              </>}
             </>}
           </div>
           </div>

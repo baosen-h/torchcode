@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   BookOpen,
   Clock,
@@ -57,6 +58,7 @@ type ShelfLayout = "shelf" | "list";
 
 export function DocumentLibrary({ initialLibrary = null }: { initialLibrary?: Library | null }) {
   const { t, locale } = useLanguage();
+  const router = useRouter();
   const { account, tasks, categories: problemCategories, study_plans: plans = [], refresh: refreshProblems } = useLibrary();
   const isReadOnly = account?.role === "guest";
   const canCreateProblems = !account || account.role === "owner";
@@ -196,20 +198,24 @@ export function DocumentLibrary({ initialLibrary = null }: { initialLibrary?: Li
     });
   }, [documents, categoriesById, categoryTree, format, categoryFilter, query, sortBy, locale]);
 
-  const refresh = useCallback(async () => setLibrary(await api<Library>("/documents")), []);
+  const refresh = useCallback(async () => {
+    const fresh = await api<Library>("/documents", { cache: "no-store" });
+    setLibrary(fresh);
+    router.refresh();
+  }, [router]);
 
   useEffect(() => {
     const controller = new AbortController();
     const requested = new URLSearchParams(window.location.search).get("id");
     if (requested) setSelectedId(requested);
-    if (initialLibrary) return () => controller.abort();
-    void api<Library>("/documents", { signal: controller.signal })
+    // Always revalidate fresh server state on mount so Next.js Router Cache never resurrects stale categories/titles.
+    void api<Library>("/documents", { signal: controller.signal, cache: "no-store" })
       .then((result) => {
         if (controller.signal.aborted) return;
         setLibrary(result);
       })
       .catch((failure) => {
-        if (!controller.signal.aborted) setError(errorMessage(failure));
+        if (!controller.signal.aborted && !initialLibrary) setError(errorMessage(failure));
       });
     return () => controller.abort();
   }, [initialLibrary]);

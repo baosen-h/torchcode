@@ -867,8 +867,6 @@ def audit_database(
     connection = sqlite3.connect(str(db_path))
     try:
         checks = [
-            measure_classic_runway(connection),
-            measure_daily_review_efficiency(connection, window_days, since=since),
             measure_interactive_ai_reliability(connection, window_days, since=since),
             measure_category_coverage(connection),
             measure_taxonomy_health(connection),

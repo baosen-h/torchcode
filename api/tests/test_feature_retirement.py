@@ -109,3 +109,33 @@ class FeatureRetirementTests(unittest.TestCase):
             with closing(sqlite3.connect(database)) as connection:
                 tables = {row[0] for row in connection.execute("SELECT name FROM sqlite_master WHERE type='table'")}
             self.assertFalse(any(table.startswith("card_") for table in tables))
+
+    def test_daily_news_study_plans_and_track_categories_are_removed_while_keeping_user_problems(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = LibraryStore(Path(directory) / "library.db")
+            store.initialize(set())
+            with store.connection() as connection:
+                connection.execute(
+                    "INSERT INTO custom_tasks (id, title, description, difficulty, initial_code, source_url, created_at, updated_at) "
+                    "VALUES ('custom_keep1', 'Keep solved task', 'desc', 'Easy', '', '', '2026-12-01', '2026-12-01')"
+                )
+                connection.execute("INSERT INTO progress (task_id, status, notes, updated_at) VALUES ('custom_keep1', 'solved', 'great', '2026-12-01')")
+                connection.execute("INSERT INTO categories (id, name, position, name_zh, name_en, kind) VALUES ('cat_daily', '每日见闻', 1, '每日见闻', 'Daily Brief', 'track')")
+                connection.execute("INSERT INTO categories (id, name, position, name_zh, name_en, kind) VALUES ('cat_classic', '技术回顾', 2, '技术回顾', 'Technology Revisited', 'track')")
+                connection.execute("INSERT INTO categories (id, name, position, name_zh, name_en, kind) VALUES ('cat_domain', '机器学习', 3, '机器学习', 'Machine Learning', 'domain')")
+                connection.execute("INSERT INTO task_categories VALUES ('custom_keep1', 'cat_daily')")
+                connection.execute("INSERT INTO task_categories VALUES ('custom_keep1', 'cat_domain')")
+                connection.execute("INSERT INTO study_plans (id, title, description, category, items_json) VALUES ('plan_daily', '每日见闻 · 2026-12-12', '', 'daily', '[]')")
+                connection.execute("INSERT INTO study_plans (id, title, description, category, items_json) VALUES ('plan_personal', '个人题集', '', 'personal', '[]')")
+            store.initialize(set())
+            with store.connection() as connection:
+                plan_ids = {row[0] for row in connection.execute("SELECT id FROM study_plans")}
+                self.assertEqual(plan_ids, {"plan_personal"})
+                cat_ids = {row[0] for row in connection.execute("SELECT id FROM categories")}
+                self.assertNotIn("cat_daily", cat_ids)
+                self.assertNotIn("cat_classic", cat_ids)
+                self.assertIn("cat_domain", cat_ids)
+                # User's solved task and its technical domain assignment survive untouched
+                self.assertEqual(connection.execute("SELECT status FROM progress WHERE task_id='custom_keep1'").fetchone()[0], "solved")
+                task_cats = {row[0] for row in connection.execute("SELECT category_id FROM task_categories WHERE task_id='custom_keep1'")}
+                self.assertEqual(task_cats, {"cat_domain"})

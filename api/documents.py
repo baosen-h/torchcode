@@ -251,7 +251,10 @@ def create_document_router(workspace):
             categories = document_categories(database)
             documents = [dict(row) for row in database.execute(f"SELECT {METADATA_COLUMNS} FROM documents ORDER BY created_at DESC, id")]
             used_bytes = database.execute("SELECT COALESCE(SUM(size + COALESCE(length(preview), 0)), 0) FROM documents").fetchone()[0]
-        return {"documents": documents, "categories": categories, "max_file_bytes": MAX_DOCUMENT_BYTES, "quota_bytes": DOCUMENT_QUOTA_BYTES, "used_bytes": used_bytes}
+        return JSONResponse(
+            {"documents": documents, "categories": categories, "max_file_bytes": MAX_DOCUMENT_BYTES, "quota_bytes": DOCUMENT_QUOTA_BYTES, "used_bytes": used_bytes},
+            headers={"Cache-Control": "private, no-store"},
+        )
 
     @router.post("/categories", status_code=201)
     def add_document_category(body: DocumentCategoryCreate):

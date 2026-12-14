@@ -441,7 +441,6 @@ def create_app(database_path=None, environment_manager=None):
             os.chmod(library.path.parent, 0o700)
         library.initialize(set(TASKS))
         synchronize_course(library)
-        library.sync_daily_content(store)
         if os.name != "nt":
             os.chmod(library.path, 0o600)
         return library
@@ -451,7 +450,6 @@ def create_app(database_path=None, environment_manager=None):
         library = LibraryStore(store.path.with_suffix(".guest.db"))
         library.initialize(set(TASKS))
         synchronize_course(library)
-        library.sync_daily_content(store)
         return library
 
     def workspace_for(account):
@@ -551,7 +549,7 @@ def create_app(database_path=None, environment_manager=None):
         now = _time.monotonic()
         if now - standards_audit_cache["at"] > 30.0 or standards_audit_cache["owner"] is None:
             full = audit_database(store.path, disk_path=store.path.parent)
-            public_ids = {"daily-source-runway", "library-category-coverage", "db-rpo", "db-rto"}
+            public_ids = {"library-category-coverage", "db-rpo", "db-rto"}
             public_checks = [item for item in full["checks"] if item["standard_id"] in public_ids]
             standards_audit_cache["owner"] = full
             standards_audit_cache["public"] = {

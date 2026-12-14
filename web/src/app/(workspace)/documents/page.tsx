@@ -4,6 +4,8 @@ import { DocumentLibrary } from "@/components/document-library";
 import { serverApi } from "@/lib/auth-server";
 import type { DocumentLibrary as DocLibraryData } from "@/lib/documents";
 
+export const dynamic = "force-dynamic";
+
 export default async function DocumentsPage() {
   const initialLibrary = await serverApi<DocLibraryData>("/documents");
   return <DocumentLibrary initialLibrary={initialLibrary} />;

@@ -79,7 +79,9 @@ class LiveStandardsAndBackupTests(unittest.TestCase):
                 self.assertEqual(response.status_code, 200, response.text)
                 payload = response.json()
                 ids = {item["standard_id"] for item in payload["checks"]}
-                self.assertIn("daily-source-runway", ids)
+                self.assertNotIn("daily-source-runway", ids)
+                self.assertNotIn("daily-review-efficiency", ids)
+                self.assertIn("library-category-coverage", ids)
                 self.assertIn("learning-discovery-flow", ids)
                 self.assertIn("ops-disk-headroom", ids)
 

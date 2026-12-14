@@ -25,6 +25,7 @@ RETIRED_EXERCISE_KEYS = (
 def remove_retired_feature_data(connection, imported_task_id):
     _drop_retired_tables(connection)
     _remove_retired_exercises(connection, tuple(imported_task_id(key) for key in RETIRED_EXERCISE_KEYS))
+    _remove_retired_daily_news_data(connection)
 
 
 def _drop_retired_tables(connection):
@@ -32,6 +33,28 @@ def _drop_retired_tables(connection):
     connection.execute("DROP TABLE IF EXISTS card_collection")
     connection.execute("DROP TABLE IF EXISTS card_profile")
     connection.execute("DROP TABLE IF EXISTS card_entities")
+
+
+def _remove_retired_daily_news_data(connection):
+    """Remove retired Daily News study plans and track categories while keeping all user problems & progress."""
+    connection.execute("DELETE FROM study_plans WHERE category = 'daily'")
+    category_columns = {row[1] for row in connection.execute("PRAGMA table_info(categories)").fetchall()}
+    if "kind" in category_columns and "name_zh" in category_columns:
+        connection.execute(
+            """
+            DELETE FROM categories
+            WHERE kind = 'track'
+               OR lower(name) IN ('每日见闻', 'daily brief', '技术回顾', 'technology revisited')
+               OR lower(name_zh) IN ('每日见闻', '技术回顾')
+            """
+        )
+    else:
+        connection.execute(
+            """
+            DELETE FROM categories
+            WHERE lower(name) IN ('每日见闻', 'daily brief', '技术回顾', 'technology revisited')
+            """
+        )
 
 
 def _remove_retired_exercises(connection, task_ids):

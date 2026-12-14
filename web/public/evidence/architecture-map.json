@@ -73,7 +73,8 @@
         "web/src/components/document-organization-agent.tsx",
         "web/public/problem-import/format.md",
         "web/public/problem-import/example.json",
-        "web/src/components/command-palette.tsx"
+        "web/src/components/command-palette.tsx",
+        "web/src/app/(workspace)/documents/page.tsx"
       ]
     },
     {
@@ -93,9 +94,6 @@
         "scripts/apply_change_drops.py",
         "api/project_export.py",
         "api/library.py",
-        "api/daily.py",
-        "api/daily_pipeline.py",
-        "api/daily_classic_topics.py",
         "api/execution_worker.py",
         "api/feature_retirement.py",
         "api/documents.py",
@@ -160,6 +158,20 @@
     }
   ],
   "changes": [
+    {
+      "id": "purge-daily-news-fix-doc-cache-and-ui-craft",
+      "date": "2026-12-14",
+      "title": {
+        "zh-CN": "彻底清理每日见闻残留数据与指标、修复文档 AI 整理离开页面回退、并升级暗色工作台质感",
+        "en": "Complete Daily News Cleanup, Fix Document AI Save Router-Cache Reversion, Standards Refresh & Dark-Mode UI Craft"
+      },
+      "summary": {
+        "zh-CN": "完成 4 项修复与体验精修：1) 彻底清除「每日见闻」全部残留——自动清理 `category='daily'` 的 14 期每日练习题集、`每日见闻`/`技术回顾` 来源专栏分类及服务端历史见闻表数据（完整保留全部已做题目与进度），同步移除 `/study-plans` 每日练习分组、`/problems` 来源专栏栏位、`/architecture` 中的 `api/daily*` 节点路径以及 `/architecture/standards` 中的 `daily-source-runway`/`daily-review-efficiency` 过期指标；2) 根治文档书架应用 AI 两级分类后离开页面又变回「未分类」的问题——为 `GET /api/documents` 添加 `Cache-Control: private, no-store`，为 `/documents` 页启用 `force-dynamic`，并在客户端挂载强制 `no-store` 刷新叠加 `router.refresh()`，彻底消除 Next.js Router Cache 陈旧快照；3) 修复标准看板 `ai-interactive-reliability` 在 0 调用时显示 `undefined/0` 的缺陷，并更新架构透明披露源码链接；4) 借鉴 Linear / Vercel 暗色工作台细节，为顶栏与 `Ctrl+K` 命令面板加入毛玻璃与弹出微动效，为卡片、侧栏与书架封面叠加 1px 顶部内高光与轻按缩放反馈。",
+        "en": "Ship four targeted fixes and visual polish: 1) completely purge remaining Daily News artifacts—automatically removing `daily` study plans, `每日见闻`/`技术回顾` track categories, and server daily issue rows during workspace init/deploy (preserving all personal problems and solved progress), and removing Daily sections from `/study-plans`, `/problems`, `/architecture`, and `/architecture/standards`; 2) permanently fix document AI organization reverting to Uncategorized after navigating away by adding `Cache-Control: private, no-store` to `GET /api/documents`, marking `/documents` `force-dynamic`, and forcing `no-store` mount revalidation + `router.refresh()` after mutations; 3) fix the `undefined/0` display bug on `ai-interactive-reliability` when 0 direct API calls occurred and refresh Architecture & Standards disclosure links; 4) add Linear/Vercel-inspired dark-mode craft (frosted header & command palette pop-in, subtle 1px top specular inner bevels on cards/sidebars, and snappy tactile press microinteractions)."
+      },
+      "problemKey": "torchcode-build.retire-feature-preserve-progress",
+      "problemId": "custom_f29749dc18d850ad94104b729a782e40"
+    },
     {
       "id": "doc-hierarchy-webai-problems-ui-and-retirement",
       "date": "2026-12-14",

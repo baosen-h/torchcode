@@ -138,6 +138,11 @@ jobs:
           from api.main import ProblemPack
 
           store = LibraryStore("/var/lib/torchcode/library.db")
+          store.initialize(set())
+          with store.connection() as conn:
+              for tbl in ("daily_issues", "daily_lesson_drafts", "daily_publication_jobs", "daily_publication_attempts"):
+                  if conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", (tbl,)).fetchone():
+                      conn.execute(f"DELETE FROM {tbl}")
           pack = json.loads(Path("problem-packs/torchcode-from-zero.json").read_text(encoding="utf-8"))
           report = store.import_problem_pack(ProblemPack.model_validate(pack).model_dump(), True)
           print("COURSE_SYNC:", {"added": report["added"], "skipped": report["skipped"], "study_plan": report.get("study_plan")})

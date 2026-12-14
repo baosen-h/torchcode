@@ -1,32 +1,32 @@
 {
   "protocol": 2,
   "date": "2026-12-14",
-  "previous_release": "bookshelf-pdf-painting-volume-and-project-ux",
-  "current_release": "doc-hierarchy-webai-problems-ui-and-retirement",
+  "previous_release": "doc-hierarchy-webai-problems-ui-and-retirement",
+  "current_release": "purge-daily-news-fix-doc-cache-and-ui-craft",
   "comparison_id": "remove-card-system-20261207",
   "profile": "windows-local-v2",
   "runs": 9,
   "dataset_sha256": "9940cfac68f8d6a88e25541e015c3f5cf57e9b065a60d71c32993d025c10918e",
   "metrics": {
     "library-desktop": {
-      "before_ms": 133,
-      "after_ms": 135,
-      "delta_pct": 1.5
+      "before_ms": 135,
+      "after_ms": 136,
+      "delta_pct": 0.7
     },
     "problem-desktop": {
-      "before_ms": 128,
-      "after_ms": 130,
-      "delta_pct": 1.6
+      "before_ms": 130,
+      "after_ms": 128,
+      "delta_pct": -1.5
     },
     "library-mobile": {
-      "before_ms": 1086,
-      "after_ms": 1079,
-      "delta_pct": -0.6
+      "before_ms": 1079,
+      "after_ms": 1131,
+      "delta_pct": 4.8
     },
     "problem-mobile": {
-      "before_ms": 1094,
-      "after_ms": 1081,
-      "delta_pct": -1.2
+      "before_ms": 1081,
+      "after_ms": 1122,
+      "delta_pct": 3.8
     }
   },
   "validation": {
@@ -37,5 +37,5 @@
     "accessibility_audit": "passed",
     "workflows_failures": 0
   },
-  "scope": "Collapsed reader default, 2-level document categories with inline creator & Web AI Copy Prompt organizer, retiring Universe & Daily News (including VPS daily timers), Problems library & workspace UI polish, and flexible 1-100 / AI-auto project problem count."
+  "scope": "Purge all remaining Daily News study plans, track categories, scorecard metrics, and architecture paths; fix Document AI save Router-Cache reversion; fix ai-interactive-reliability undefined/0 display; add Linear/Vercel-inspired dark-mode UI craft."
 }
