@@ -28,4 +28,5 @@
 
 - **`initial_code`**：仅保留精简 `import`（不写 `from __future__ import annotations`、`typing` 竖排墙），紧接 `# ✏️ YOUR IMPLEMENTATION HERE`，为所有主类/辅助类给出紧凑骨架与 `pass  # <简短提示>`（不用 `raise NotImplementedError`）。
 - **`categories`**：采用两级写法 `"一级领域/二级子类"`（如 `["算法与数据结构/DFS"]`、`["注意力与模型结构/KV Cache"]`），优先复用现有领域与子类，不填来源专栏（如 `每日见闻`）。
-- **`examples`**：≥2 组手算微样例（系统自动渲染）；**`solution` / `solution_en`**：禁止只贴裸代码，必须包含 `### 核心思路` / `### Approach` + `### 复杂度分析` / `### Complexity` + `### 参考实现` / `### Reference Implementation`（` ```python ``` `）；**`test_cases`**：≥3 条确定性 `assert`。
+- **`examples`**：≥2 组具体可手算微样例（系统自动渲染）；**`solution` / `solution_en`**：统一采用 6 段式深透题解（禁止只贴裸代码），包含 `### 背景与直觉` / `### Context & Intuition` + `### 核心思路与手算推演` / `### Core Idea & Hand-Worked Trace` + `### 完整代码` / `### Complete Code`（` ```python ``` `）+ `### 复杂度分析` / `### Complexity Analysis` + `### 常见误区` / `### Common Pitfalls` + `**一句话记住**` / `**Key Takeaway**`；**`test_cases`**：≥3 条确定性 `assert`。
+- **单一事实源（SSOT）**：`api/problem_content.py`（`QUALITY_RULES`、`PROBLEM_AUTHORING_SPEC_ZH`、`build_canonical_example_problem`）与 `web/public/problem-import/format.md` 同源，供题库出题助手、题库 Web AI 格式指南与「从文档/内容创建项目」共用。

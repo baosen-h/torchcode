@@ -106,7 +106,8 @@
         "api/execution_worker.py",
         "api/feature_retirement.py",
         "api/documents.py",
-        "api/document_organization.py"
+        "api/document_organization.py",
+        "api/problem_content.py"
       ]
     }
   ],
@@ -167,6 +168,20 @@
     }
   ],
   "changes": [
+    {
+      "id": "project-external-sync-runsh-and-in-project-outputs",
+      "date": "2026-12-14",
+      "title": {
+        "zh-CN": "统一项目与题库 Web AI 金标准出题/6 段题解规范、外部文件自动拷贝命令与项目内 `outputs/`",
+        "en": "Unified Canonical Problem/Deep-Solution Web AI Prompt, Zero-Upload External File Auto-Copy, WSL2 run.sh & Project-Scoped outputs/"
+      },
+      "summary": {
+        "zh-CN": "落地 3 项项目创建与本地执行核心改进：1) 统一项目与题库 Web AI 出题规范（单一事实源 `api/problem_content.py` + `api/project_export.py` + `web/public/problem-import/format.md` + `docs/prompt-and-learnability-standard.md`）：修复「从文档/内容创建项目」提示词与 `#262` 金标准题面/题解脱节的问题，提取共享 `PROBLEM_AUTHORING_SPEC_ZH`、`QUALITY_RULES` 与高质量 few-shot 示范题 `build_canonical_example_problem`，强制 `Architecture`/`Signature`/`Requirements`/`Components`/`Steps` 完整题面与 6 段深透题解（背景与直觉、核心思路与手算推演、完整代码、复杂度分析、常见误区、一句话记住）；2) 零网页上传的外部文件自动拷贝同步（`api/library.py` 新增 `external_source_dir` / `external_files_json` + `api/project_export.py` + `projects-library.tsx`）：填写外部仓库本机路径后，Web AI 在 JSON 的 `external_files` 中声明相对路径，卡片提供一键复制 `sync-external` 命令，导出 `run.py` 执行前自动拷贝缺失文件进项目；3) 严格锁定 `outputs/` 在项目目录内部 + 新增可执行 `run.sh`（`cd \"$SCRIPT_DIR\"` + `uv run --project`、`cwd=ROOT`、`TORCHCODE_OUTPUT_DIR=ROOT/outputs`、`run.cmd` 强制 `cd /d \"%~dp0\"`）。",
+        "en": "Deliver three core project-authoring and execution upgrades: 1) Single-source-of-truth Problem & 6-Part Deep Solution Prompt (`api/problem_content.py`, `api/project_export.py`, `web/public/problem-import/format.md`, `docs/prompt-and-learnability-standard.md`): unify project-creation Web AI prompts with TorchCode's gold-standard `#262` structure (`Architecture`/`Signature`/`Requirements`/`Components`/`Steps` + 6-part deep solution with Context & Intuition, Hand-Worked Trace, Complete Code, Complexity Analysis, Common Pitfalls, and Key Takeaway) anchored by a shared canonical few-shot example; 2) Zero-upload external file auto-copy (`external_source_dir` + `external_files_json` in `api/library.py`, `api/project_export.py`, `projects-library.tsx`) with 1-click `sync-external` commands and automatic pre-run copy in `run.py`; 3) Strict project-scoped `outputs/` + executable `run.sh` (`cd \"$SCRIPT_DIR\"` + `uv run --project`, `cwd=ROOT`, `TORCHCODE_OUTPUT_DIR=ROOT/outputs`, `run.cmd` `cd /d \"%~dp0\"`)."
+      },
+      "problemKey": "torchcode-build.normalize-external-copy-specs",
+      "problemId": "custom_65cac8e4858d5683ab52d099ec1fa7c6"
+    },
     {
       "id": "project-repo-context-wsl2-env-and-ui-polish",
       "date": "2026-12-14",

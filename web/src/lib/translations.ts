@@ -1291,4 +1291,11 @@ export const ENGLISH: Record<string, string> = {
   "AI 迭代": "AI Iterate",
   "本项目本机 Python / WSL2 命令": "Project Local Python / WSL2 Command",
   "提示：此列表管理的是运行后端所在机器（当前服务器）的 Python。若你在远程 VPS 网页端使用自己电脑的 Windows / WSL2 GPU（如 uv run 或 ~/.venv），请到「项目 → 本机环境选项」填写并导出到本机 WSL2 运行。": "Note: This page manages Python on the server hosting the backend. To use your own PC's Windows/WSL2 GPU (e.g. uv run or ~/.venv) while browsing the VPS site, set it under Projects → Local Environment Options and run the exported project in WSL2.",
+  "只需传目录树或 pyproject.toml，Web AI 会把需保留的外部文件写进自动拷贝命令，无需上传源码": "Upload just the folder tree or pyproject.toml—Web AI lists needed starter files for local auto-copy without uploading source code",
+  "外部仓库本机路径（用于生成一键拷贝命令，可选）": "Local path to starter repo (for auto-copy command, optional)",
+  "如：~/assignment2-systems-main 或 F:\\Desktop\\job\\agent\\assignment2-systems-main": "e.g., ~/assignment2-systems-main or F:\\Desktop\\job\\agent\\assignment2-systems-main",
+  "将在本地运行前自动从外部仓库拷贝 {0} 项文件（零网页上传）": "Will auto-copy {0} file(s) from your local starter repo before running (zero web upload)",
+  "同步外部文件": "Sync External",
+  "所有实验输出自动写入项目内 `{0}/outputs/`；缺失的外部依赖文件会在首次运行前自动拷贝。": "All outputs are written strictly inside `{0}/outputs/`; missing external files auto-copy on first run.",
+  "外部仓库本机路径（自动拷贝所需文件）": "Local starter repo path (auto-copy needed files)",
 };

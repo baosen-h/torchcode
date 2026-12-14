@@ -12,12 +12,14 @@ import zipfile
 
 from pydantic import BaseModel, Field
 
+from api.problem_content import PROBLEM_AUTHORING_SPEC_ZH, build_canonical_example_problem
+
 ROOT = Path(__file__).resolve().parents[1]
 SOLUTIONS_DIR = ROOT / "solutions"
 MAX_PROJECT_TASKS = 100
 MAX_PROJECT_FILES = 20
 MAX_PROJECT_FILE_BYTES = 200_000
-RESERVED_PROJECT_PATHS = {"run.py", "check_env.py", "manifest.json"}
+RESERVED_PROJECT_PATHS = {"run.py", "run.sh", "run.cmd", "check_env.py", "manifest.json"}
 SAFE_REL_PATH_RE = re.compile(r"^[a-zA-Z0-9._/-]{1,140}$")
 FENCED_PYTHON_RE = re.compile(r"```python\s*\n(.*?)```", re.DOTALL | re.IGNORECASE)
 FENCED_JSON_RE = re.compile(r"```(?:json)?\s*\n(.*?)```", re.DOTALL | re.IGNORECASE)
@@ -66,6 +68,7 @@ class ProjectExportRequest(BaseModel):
     data_clip: DataClipInput | None = None
     data_clips: list[DataClipInput] = Field(default_factory=list, max_length=8)
     local_python: str = Field(default="", max_length=400)
+    external_source_dir: str = Field(default="", max_length=400)
     context_tree: str = Field(default="", max_length=24_000)
     context_files: list[ContextFileInput] = Field(default_factory=list, max_length=16)
 
@@ -95,6 +98,8 @@ class ProjectPlanInput(BaseModel):
     study_plan: dict[str, Any] | None = None
     modules: list[ProjectPlanModule] = Field(default_factory=list)
     files: list[ProjectPlanFile] = Field(default_factory=list)
+    external_source_dir: str = Field(default="", max_length=400)
+    external_files: list[str | dict[str, Any]] = Field(default_factory=list, max_length=64)
     commands: dict[str, str] = Field(default_factory=dict)
 
 
@@ -113,10 +118,12 @@ class ProjectPlanRawRequest(BaseModel):
     data_dir: str | None = Field(default=None, max_length=400)
     data_clips: list[DataClipInput] | None = Field(default=None, max_length=8)
     local_python: str | None = Field(default=None, max_length=400)
+    external_source_dir: str | None = Field(default=None, max_length=400)
 
 
 class ProjectSettingsPatchRequest(BaseModel):
     local_python: str | None = Field(default=None, max_length=400)
+    external_source_dir: str | None = Field(default=None, max_length=400)
     data_mode: Literal["none", "synthetic", "real"] | None = None
     data_dir: str | None = Field(default=None, max_length=400)
     data_clips: list[DataClipInput] | None = Field(default=None, max_length=8)
@@ -290,15 +297,73 @@ def normalize_local_python(raw: str) -> str:
     return text.strip('"').strip("'")
 
 
+def _extract_uv_project_dir(local_python: str) -> str:
+    text = (local_python or "").strip()
+    if not text or "uv" not in text.lower():
+        return ""
+    proj_flag = re.search(r"--project\s+[\"']?([^\"'\s;&|]+)[\"']?", text)
+    if proj_flag:
+        return proj_flag.group(1).strip()
+    cd_match = re.search(r"\bcd\s+[\"']?([^\"'\s;&|]+)[\"']?", text)
+    if cd_match:
+        return cd_match.group(1).strip()
+    return ""
+
+
 def _render_run_cmd(local_python: str = "") -> str:
     cleaned = normalize_local_python(local_python)
     py_expr = f'"{cleaned}"' if cleaned else "python"
     return (
         "@echo off\r\n"
         "setlocal\r\n"
+        'cd /d "%~dp0"\r\n'
         f'{py_expr} "%~dp0run.py" %*\r\n'
         "exit /b %ERRORLEVEL%\r\n"
     )
+
+
+def _render_run_sh(local_python: str = "", external_source_dir: str = "") -> str:
+    hint = (local_python or "").strip()
+    uv_dir = _extract_uv_project_dir(hint) or (external_source_dir.strip() if "uv" in hint.lower() else "")
+    posix_py = ""
+    if hint.startswith("~/") or hint.startswith("/"):
+        posix_py = hint.split()[0]
+    lines = [
+        "#!/usr/bin/env bash",
+        "set -euo pipefail",
+        'SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"',
+        'cd "$SCRIPT_DIR"',
+        "",
+    ]
+    if "uv" in hint.lower():
+        if uv_dir:
+            escaped_dir = uv_dir.replace('"', '\\"')
+            # Expand leading ~ safely in bash so uv --project resolves ~/... while keeping CWD inside $SCRIPT_DIR
+            if escaped_dir.startswith("~/"):
+                lines.append(f'UV_PROJECT_DIR="$HOME/{escaped_dir[2:]}"')
+            else:
+                lines.append(f'UV_PROJECT_DIR="{escaped_dir}"')
+            lines.append('exec uv run --project "$UV_PROJECT_DIR" python "$SCRIPT_DIR/run.py" "$@"')
+        else:
+            lines.append('exec uv run python "$SCRIPT_DIR/run.py" "$@"')
+    elif posix_py:
+        escaped_py = posix_py.replace('"', '\\"')
+        if escaped_py.startswith("~/"):
+            lines.append(f'PY_BIN="$HOME/{escaped_py[2:]}"')
+        else:
+            lines.append(f'PY_BIN="{escaped_py}"')
+        lines.append('exec "$PY_BIN" "$SCRIPT_DIR/run.py" "$@"')
+    else:
+        lines.extend([
+            'if [ -x "$SCRIPT_DIR/.venv/bin/python" ]; then',
+            '  exec "$SCRIPT_DIR/.venv/bin/python" "$SCRIPT_DIR/run.py" "$@"',
+            'elif command -v uv >/dev/null 2>&1 && [ -f "$SCRIPT_DIR/pyproject.toml" ]; then',
+            '  exec uv run python "$SCRIPT_DIR/run.py" "$@"',
+            "else",
+            '  exec python3 "$SCRIPT_DIR/run.py" "$@"',
+            "fi",
+        ])
+    return "\n".join(lines) + "\n"
 
 
 def _render_check_env_py(third_party: list[str]) -> str:
@@ -363,32 +428,99 @@ if __name__ == "__main__":
 '''
 
 
-def _render_run_py(project_name: str, module_names: list[str], default_data_path: str = "") -> str:
+def _render_run_py(
+    project_name: str,
+    module_names: list[str],
+    default_data_path: str = "",
+    external_source_dir: str = "",
+    external_files: list[dict[str, str]] | None = None,
+) -> str:
     mods_literal = json.dumps(module_names, ensure_ascii=False)
     data_literal = json.dumps((default_data_path or "").strip(), ensure_ascii=False)
-    return f'''"""Cross-platform single-command launcher for {project_name} (PowerShell & POSIX safe)."""
+    ext_dir_literal = json.dumps((external_source_dir or "").strip(), ensure_ascii=False)
+    ext_files_literal = json.dumps(external_files or [], ensure_ascii=False)
+    return f'''"""Cross-platform single-command launcher for {project_name} (PowerShell & WSL2/POSIX safe)."""
 
 from __future__ import annotations
 
 import argparse
 import importlib
+import os
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 
 ROOT = Path(__file__).resolve().parent
+OUTPUT_DIR = ROOT / "outputs"
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 MODULES = {mods_literal}
 DEFAULT_DATA = {data_literal}
+EXTERNAL_SOURCE_DIR = {ext_dir_literal}
+EXTERNAL_FILES = {ext_files_literal}
+
+
+def _child_env() -> dict[str, str]:
+    env = dict(os.environ)
+    env["TORCHCODE_PROJECT_ROOT"] = str(ROOT)
+    env["TORCHCODE_OUTPUT_DIR"] = str(OUTPUT_DIR)
+    return env
+
+
+def sync_external_files(source_dir_override: str = "", force: bool = False, quiet_if_present: bool = False) -> int:
+    if not EXTERNAL_FILES:
+        if not quiet_if_present:
+            print("No external files declared for this project.")
+        return 0
+    missing = [item for item in EXTERNAL_FILES if force or not (ROOT / item["dst"]).exists()]
+    if not missing:
+        if not quiet_if_present:
+            print(f"[OK] All {{len(EXTERNAL_FILES)}} external files already exist inside {{ROOT}}.")
+        return 0
+
+    raw_src = (source_dir_override or os.environ.get("TORCHCODE_EXTERNAL_DIR", "") or EXTERNAL_SOURCE_DIR).strip()
+    if not raw_src:
+        print("[WARN] Missing external files inside project, and no external source directory is configured:")
+        for item in missing:
+            print(f"  - {{item['src']}} -> {{item['dst']}}")
+        print("Run: python run.py sync-external --from <path-to-starter-repo>")
+        return 1 if not quiet_if_present else 0
+
+    src_root = Path(raw_src).expanduser()
+    if not src_root.exists():
+        print(f"[WARN] External source directory not found: {{src_root}}")
+        print("Pass the correct local path with: python run.py sync-external --from <path-to-starter-repo>")
+        return 1 if not quiet_if_present else 0
+
+    copied = 0
+    errors = 0
+    for item in missing:
+        src_path = src_root / item["src"]
+        dst_path = ROOT / item["dst"]
+        if not src_path.exists():
+            print(f"[MISSING] {{src_path}} (needed at {{item['dst']}})")
+            errors += 1
+            continue
+        dst_path.parent.mkdir(parents=True, exist_ok=True)
+        if src_path.is_dir():
+            shutil.copytree(src_path, dst_path, dirs_exist_ok=True)
+        else:
+            shutil.copy2(src_path, dst_path)
+        print(f"[COPY] {{src_path}} -> {{dst_path.relative_to(ROOT)}}")
+        copied += 1
+
+    print(f"Synced {{copied}} external item(s) into {{ROOT}}.")
+    return 1 if errors else 0
 
 
 def cmd_check() -> int:
-    return subprocess.call([sys.executable, str(ROOT / "check_env.py")])
+    return subprocess.call([sys.executable, str(ROOT / "check_env.py")], cwd=str(ROOT), env=_child_env())
 
 
-def cmd_test() -> int:
+def cmd_test(from_dir: str) -> int:
+    sync_external_files(from_dir, quiet_if_present=True)
     failed = 0
     for name in MODULES:
         try:
@@ -400,7 +532,8 @@ def cmd_test() -> int:
     return 1 if failed else 0
 
 
-def cmd_experiment(preset: str, device: str, data_path: str) -> int:
+def cmd_experiment(preset: str, device: str, data_path: str, from_dir: str) -> int:
+    sync_external_files(from_dir, quiet_if_present=True)
     entry = ROOT / "experiment.py"
     if not entry.is_file():
         print("No experiment.py assembled yet.")
@@ -414,24 +547,28 @@ def cmd_experiment(preset: str, device: str, data_path: str) -> int:
             resolved_data = str(local_data_dir)
     if resolved_data:
         cmd.extend(["--data", resolved_data])
-    return subprocess.call(cmd)
+    return subprocess.call(cmd, cwd=str(ROOT), env=_child_env())
 
 
 def main() -> int:
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
     parser = argparse.ArgumentParser(description="{project_name} runner")
-    parser.add_argument("command", choices=["check", "test", "smoke", "full"], help="Stage to run")
+    parser.add_argument("command", choices=["check", "test", "smoke", "full", "sync-external"], help="Stage to run")
     parser.add_argument("--device", default="auto", choices=["auto", "cpu", "cuda", "mps"])
     parser.add_argument("--data", default="", help="Optional local dataset file or directory path")
+    parser.add_argument("--from", dest="from_dir", default="", help="External starter repo directory for copying needed files")
+    parser.add_argument("--force", action="store_true", help="Overwrite existing copied external files during sync-external")
     args = parser.parse_args()
-    (ROOT / "outputs").mkdir(exist_ok=True)
-    (ROOT / "data").mkdir(exist_ok=True)
+    OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
+    (ROOT / "data").mkdir(parents=True, exist_ok=True)
+    if args.command == "sync-external":
+        return sync_external_files(args.from_dir, force=args.force, quiet_if_present=False)
     if args.command == "check":
         return cmd_check()
     if args.command == "test":
-        return cmd_test()
-    return cmd_experiment(args.command, args.device, args.data)
+        return cmd_test(args.from_dir)
+    return cmd_experiment(args.command, args.device, args.data, args.from_dir)
 
 
 if __name__ == "__main__":
@@ -615,8 +752,11 @@ def build_project_zip(
             or (request.data_clip.local_path.strip() if request.data_clip else "")
         )
         add_text("requirements.txt", _render_requirements_txt(sorted(all_third_party)))
-        add_text("run.py", _render_run_py(project_name, [row["module"] for row in module_rows], default_data_hint))
+        add_text("run.py", _render_run_py(project_name, [row["module"] for row in module_rows], default_data_hint, request.external_source_dir))
         add_text("run.cmd", _render_run_cmd(request.local_python))
+        sh_info = zipfile.ZipInfo(f"{slug}/run.sh")
+        sh_info.external_attr = 0o100755 << 16
+        archive.writestr(sh_info, _render_run_sh(request.local_python, request.external_source_dir).encode("utf-8"))
         add_text("manifest.json", json.dumps(manifest, ensure_ascii=False, indent=2) + "\n")
         add_text("COMPOSE_PROMPT.md", _render_compose_prompt(project_name, goal, request.env_mode, module_rows))
         add_text("README.md", _render_readme(project_name, slug, goal, request.env_mode, len(module_rows)))
@@ -647,6 +787,35 @@ def extract_json_object(raw_text: str) -> dict[str, Any]:
         except json.JSONDecodeError:
             continue
     raise ValueError("无法解析 JSON，请确认粘贴的是完整的 torchcode-project-plan/v1 JSON 对象。")
+
+
+def _normalize_external_files(raw_items: list[str | dict[str, Any]]) -> list[dict[str, str]]:
+    normalized: list[dict[str, str]] = []
+    seen: set[str] = set()
+    for item in (raw_items or [])[:64]:
+        if isinstance(item, str):
+            src_raw, dst_raw, reason = item, item, ""
+        elif isinstance(item, dict):
+            src_raw = str(item.get("src") or item.get("path") or "").strip()
+            dst_raw = str(item.get("dst") or src_raw).strip()
+            reason = str(item.get("reason") or "").strip()[:240]
+        else:
+            continue
+        src = src_raw.replace("\\", "/").strip("/")
+        dst = dst_raw.replace("\\", "/").strip("/")
+        if not src or not dst:
+            continue
+        if ".." in src.split("/") or ".." in dst.split("/") or ":" in src or ":" in dst:
+            continue
+        if not SAFE_REL_PATH_RE.fullmatch(src) or not SAFE_REL_PATH_RE.fullmatch(dst):
+            continue
+        if dst in RESERVED_PROJECT_PATHS or dst.startswith("modules/") or dst.startswith("outputs/"):
+            continue
+        if dst in seen:
+            continue
+        seen.add(dst)
+        normalized.append({"src": src, "dst": dst, "reason": reason})
+    return normalized
 
 
 def _validate_project_file_path(raw_path: str) -> str:
@@ -732,8 +901,11 @@ def build_web_ai_prompt_bundle(
             "files": [
                 {
                     "path": "experiment.py",
-                    "content": "# CLI entry invoked by `python run.py smoke` / `python run.py full`\n...",
+                    "content": "# CLI entry invoked by `python run.py smoke` / `python run.py full`\n# Always write outputs under Path(__file__).resolve().parent / 'outputs'\n...",
                 }
+            ],
+            "external_files": [
+                {"src": "pyproject.toml", "dst": "pyproject.toml", "reason": "Optional: files to auto-copy locally from starter repo (omit or [] if none)"}
             ],
             "commands": {
                 "check": "python run.py check",
@@ -815,7 +987,7 @@ def build_web_ai_prompt_bundle(
             "2. **`experiment.py` 必须支持 `argparse` 参数 `--preset {smoke,full}`、`--device {auto,cpu,cuda,mps}` 与可选 `--data <path>`**：",
             "   - `--preset smoke`：纯 CPU **30 秒内**跑通完整流水线（迷你维度 + 迷你/合成数据），验证全部模块串联无误；",
             "   - `--preset full`：`auto` 自动选 `cuda`/`mps`/`cpu`，优先读 `--data` 跑完整实验规模。",
-            f"3. **本地环境**：{env_note} 所有输出写入 `outputs/`（`outputs/metrics.json`、`outputs/samples.txt`、`outputs/checkpoints/`）。",
+            f"3. **本地环境与项目内输出**：{env_note} **所有输出必须严格写在项目目录内部的 `outputs/` 下**（在 `experiment.py` 中使用 `OUTPUT_DIR = Path(__file__).resolve().parent / \"outputs\"` 或 `os.environ.get(\"TORCHCODE_OUTPUT_DIR\")`，绝不写到项目外目录）。",
             "4. **保留原始 `task_id` 与 `module` 名称**，不要编造不存在的 `task_id`，也不要写入 `run.py` / `check_env.py` / `manifest.json` / `modules/*`（这些由 TorchCode 导出时实时自动生成并挂载用户最新草稿）。",
             "5. 所有 `.py` 文件内容必须通过 Python 3.10+ 语法检查（无未闭合引号/转义错误）。",
             "",
@@ -882,6 +1054,7 @@ def build_content_project_prompt_bundle(
         else '- 分类请使用 `"一级领域/二级子类"` 格式（如 `["注意力与模型结构/注意力机制"]`、`["模型训练与优化/缩放定律"]`）。'
     )
 
+    canonical_problem = build_canonical_example_problem(slug)
     schema_example = json.dumps(
         {
             "schema_version": "torchcode-project-plan/v1",
@@ -890,43 +1063,21 @@ def build_content_project_prompt_bundle(
             "description": resolved_goal,
             "env_mode": request.env_mode,
             "code_source": request.code_source,
-            "problems": [
-                {
-                    "key": f"{slug}.step-1-core-module",
-                    "title": "核心模块中文标题",
-                    "title_en": "Core Module English Title",
-                    "difficulty": "Medium",
-                    "categories": ["模型训练与优化/核心算法"],
-                    "description": "1 句目标说明。\n\n### Signature\n```python\ndef core_fn(x: torch.Tensor) -> torch.Tensor:\n    # x: (B, D) -> out: (B, D)\n```\n\n### Requirements\n- 清晰约束 1\n- 清晰约束 2\n\n> **提示**\n> 1–2 句核心公式或速记。",
-                    "description_en": "One-sentence goal.\n\n### Signature\n```python\ndef core_fn(x: torch.Tensor) -> torch.Tensor:\n    # x: (B, D) -> out: (B, D)\n```\n\n### Requirements\n- Clear constraint 1\n- Clear constraint 2\n\n> **Hint**\n> Concise core formula.",
-                    "examples": [
-                        {"input": "x:(2,4)", "output": "out:(2,4)", "explanation": "简短说明。", "explanation_en": "Short explanation."},
-                        {"input": "x:(1,8)", "output": "out:(1,8)", "explanation": "边界样例。", "explanation_en": "Boundary case."},
-                    ],
-                    "images": [],
-                    "initial_code": "import torch\n\n# ✏️ YOUR IMPLEMENTATION HERE\n\ndef core_fn(x):\n    pass  # Implement core logic",
-                    "solution": "### 核心思路\n- 说明核心算法直觉、公式推导与关键边界条件处理。\n\n### 复杂度分析\n- **时间复杂度**：$O(B \\cdot D)$；**空间复杂度**：$O(B \\cdot D)$。\n\n### 参考实现\n```python\nimport torch\n\ndef core_fn(x):\n    return x\n```",
-                    "solution_en": "### Approach\n- Explain the algorithm intuition, key formula, and edge-case handling.\n\n### Complexity\n- **Time**: $O(B \\cdot D)$; **Space**: $O(B \\cdot D)$.\n\n### Reference Implementation\n```python\nimport torch\n\ndef core_fn(x):\n    return x\n```",
-                    "test_cases": [
-                        {"id": "basic", "name": "基础形状与数值", "code": "import torch\nout = core_fn(torch.ones(2, 4))\nassert out.shape == (2, 4)", "enabled": True},
-                        {"id": "grad", "name": "梯度可反传", "code": "import torch\nx = torch.randn(2, 4, requires_grad=True)\ncore_fn(x).sum().backward()\nassert x.grad is not None", "enabled": True},
-                        {"id": "edge", "name": "边界输入", "code": "import torch\nout = core_fn(torch.zeros(1, 2))\nassert torch.isfinite(out).all()", "enabled": True},
-                    ],
-                }
-            ],
+            "problems": [canonical_problem],
             "modules": [
                 {
-                    "problem_key": f"{slug}.step-1-core-module",
-                    "module": "m01_core_module",
-                    "role": "Core module role in the experiment",
+                    "problem_key": canonical_problem["key"],
+                    "module": "m01_rmsnorm_block",
+                    "role": "Pre-Norm RMSNorm SwiGLU residual block used by experiment.py",
                 }
             ],
             "files": [
                 {
                     "path": "experiment.py",
-                    "content": "# CLI entry invoked by `python run.py smoke` / `python run.py full`\n# Import each module directly via `from modules.m01_core_module import ...`\n",
+                    "content": "# CLI entry invoked by `python run.py smoke` / `python run.py full`\n# Always import from modules.<module> and write outputs under Path(__file__).resolve().parent / 'outputs'\n",
                 }
             ],
+            "external_files": [],
             "commands": {
                 "check": "python run.py check",
                 "test": "python run.py test",
@@ -949,10 +1100,8 @@ def build_content_project_prompt_bundle(
             f"请阅读下方资料，设计 **{count_phrase}循序渐进的 TorchCode 编程题**（每道题对应一个核心模块），并同时产出将这些模块串联起来的**可运行实验项目**。**只输出一个合法 JSON 代码块**（不要输出多余解释），我会直接粘贴回 TorchCode，系统将一次性自动导入题目到题库并创建关联项目。",
             "",
             "## 硬性要求",
-            f"1. **`problems` 数组（{f'共 {problem_count} 题' if problem_count is not None else '数量按资料体量自行决定'}，严格遵循 TorchCode 原生风格）**：",
-            "   - 每题必须包含唯一稳定 `key`、`title`（简体中文）、`title_en`（英文）、`difficulty`（`Easy`/`Medium`/`Hard`）、`categories`、`description`、`description_en`、`examples`（>=2 组）、`images: []`、`initial_code`、`solution`、`solution_en`、`test_cases`（>=3 条确定性 `assert`）。",
-            "   - `description` / `description_en` 简洁精准，统一小节名 `### Signature`、`### Requirements`（必要时加 `### Steps` / `### Key Idea`）及可选 `> **提示**` / `> **Hint**`；`initial_code` 仅含必要 `import` + `# ✏️ YOUR IMPLEMENTATION HERE` + 紧凑骨架与 `pass`。",
-            "   - `solution` / `solution_en` **禁止只贴裸代码**，必须包含 `### 核心思路` / `### Approach`（讲清原理与边界）+ `### 复杂度分析` / `### Complexity` + `### 参考实现` / `### Reference Implementation`（含完整 ` ```python ... ``` ` 代码块）。",
+            f"1. **`problems` 数组（{f'共 {problem_count} 题' if problem_count is not None else '数量按资料体量自行决定'}，统一采用 TorchCode 金标准出题与 6 段式深透题解规范）**：",
+            f"   {PROBLEM_AUTHORING_SPEC_ZH}",
             category_line,
             "2. **`modules` 数组与 `problems` 一一对应**：",
             "   - 每条模块用 `problem_key` 精确引用上方 `problems` 中的 `key`，并指定清晰的 Python 模块名 `module`（如 `m01_...`）与 `role`。",
@@ -961,11 +1110,11 @@ def build_content_project_prompt_bundle(
             "   - 支持 `argparse` 参数 `--preset {smoke,full}`、`--device {auto,cpu,cuda,mps}` 与可选 `--data <path>`：",
             "     - `--preset smoke`：纯 CPU **30 秒内**跑通全流程并输出 `outputs/metrics.json`；",
             "     - `--preset full`：`auto` 选设备跑完整实验规模。",
-            f"4. **本地环境**：{env_note} 所有 `.py` 文件与 `solution`/`test_cases` 必须通过 Python 3.10+ 语法检查。",
+            f"4. **本地环境与项目内输出**：{env_note} **`experiment.py` 所有输出必须严格写在项目目录内部的 `outputs/` 下**（使用 `OUTPUT_DIR = Path(__file__).resolve().parent / \"outputs\"` 并 `mkdir(parents=True, exist_ok=True)`）。所有 `.py` 文件与 `solution`/`test_cases` 必须通过 Python 3.10+ 语法检查。",
             "",
             *data_lines,
             *context_section,
-            "## 输出 JSON 模板（单次返回同时包含 `problems` + `modules` + `files`）",
+            "## 输出 JSON 模板（严格参照下方完整示范的质量密度，单次返回 `problems` + `modules` + `files`）",
             "```json",
             schema_example,
             "```",
@@ -1014,13 +1163,15 @@ def _format_env_note(request: ProjectExportRequest) -> str:
 def _render_context_repo_section(request: ProjectExportRequest) -> list[str]:
     tree = (request.context_tree or "").strip()
     files = [f for f in (request.context_files or []) if f.path.strip() and f.content.strip()][:16]
-    if not tree and not files:
+    ext_dir = (request.external_source_dir or "").strip()
+    if not tree and not files and not ext_dir:
         return []
     lines: list[str] = [
-        "## 参考外部仓库结构与配置文件（供复用与环境对齐）",
+        "## 参考外部仓库结构与配置文件（供复用与本地自动拷贝）",
+        *([f"- **外部仓库本机路径**：`{ext_dir}`"] if ext_dir else []),
         "- 请阅读下方外部仓库目录树与配置文件（如 `pyproject.toml`）：",
         "  1. **直接对齐外部仓库的依赖版本、Python 版本与可导入包名**（不要重复造轮子或引入冲突依赖）；",
-        "  2. **明确列出哪些外部仓库已有文件/模块值得保留或复用到本项目中**（在 `README.md` 或 `experiment.py` 顶部用简短清单标明「需从外部仓库保留的文件及作用」，必要适配代码可直接写入 `files`）；",
+        "  2. **绝不要把外部仓库已有的大文件源码粘贴进 `files`**（无需上传进 TorchCode 网页）：只需在返回 JSON 的 **`external_files`** 数组中列出需要拷贝进本项目的相对路径（例如 `[{\"src\": \"cs336-basics/pyproject.toml\", \"dst\": \"cs336-basics/pyproject.toml\", \"reason\": \"依赖配置\"}]`），TorchCode 会自动生成本地一键拷贝命令并在 `run.py` 运行前自动同步所需文件！",
         "  3. 全程保持 **简短清晰**，只输出合法 JSON。",
         "",
     ]
@@ -1196,11 +1347,13 @@ def validate_project_plan(
         raise ValueError("项目蓝图至少需要包含 1 个 .py 文件（建议为 experiment.py）。")
 
     slug = slugify_name(plan.slug or plan.title)
+    normalized_external_files = _normalize_external_files(plan.external_files)
     commands = {
         "check": "python run.py check",
         "test": "python run.py test",
         "smoke": "python run.py smoke",
         "full": "python run.py full",
+        **({"sync_external": "python run.py sync-external"} if normalized_external_files else {}),
         **{str(k).strip(): str(v).strip() for k, v in (plan.commands or {}).items() if str(k).strip() and str(v).strip()},
     }
     stored_values = {
@@ -1212,12 +1365,14 @@ def validate_project_plan(
         "code_source": plan.code_source,
         "modules": [{"task_id": m["task_id"], "module": m["module"], "role": m["role"]} for m in normalized_modules],
         "files": normalized_files,
+        "external_files": normalized_external_files,
+        **({"external_source_dir": plan.external_source_dir.strip()} if plan.external_source_dir.strip() else {}),
         "commands": commands,
     }
     file_tree = (
         [f"modules/{m['module']}.py" for m in normalized_modules]
         + [f["path"] for f in normalized_files]
-        + ["check_env.py", "run.py", "manifest.json", "README.md", "outputs/"]
+        + ["check_env.py", "run.py", "run.sh", "run.cmd", "manifest.json", "README.md", "outputs/"]
     )
     return {
         "values": stored_values,
@@ -1229,6 +1384,7 @@ def validate_project_plan(
             "code_source": stored_values["code_source"],
             "modules": normalized_modules,
             "files": [{"path": f["path"], "lines": len(f["content"].splitlines()), "bytes": len(f["content"].encode("utf-8"))} for f in normalized_files],
+            "external_files": normalized_external_files,
             "commands": commands,
             "file_tree": file_tree,
             "syntax_checked_files": syntax_checked,
@@ -1314,6 +1470,10 @@ def build_saved_project_zip(
 
     effective_local_python = local_python.strip() or str(project.get("local_python") or "").strip()
     effective_data_path = data_path.strip() or str(project.get("data_dir") or "").strip()
+    effective_external_dir = str(project.get("external_source_dir") or "").strip()
+    effective_external_files = _normalize_external_files(project.get("external_files") or [])
+    manifest["external_source_dir"] = effective_external_dir
+    manifest["external_files"] = effective_external_files
 
     buffer = io.BytesIO()
     with zipfile.ZipFile(buffer, "w", compression=zipfile.ZIP_DEFLATED) as archive:
@@ -1327,8 +1487,20 @@ def build_saved_project_zip(
             add_text(_validate_project_file_path(file_item["path"]), str(file_item.get("content") or ""))
         add_text("check_env.py", _render_check_env_py(sorted(all_third_party)))
         add_text("requirements.txt", _render_requirements_txt(sorted(all_third_party)))
-        add_text("run.py", _render_run_py(project_name, [row["module"] for row in module_rows], effective_data_path))
+        add_text(
+            "run.py",
+            _render_run_py(
+                project_name,
+                [row["module"] for row in module_rows],
+                effective_data_path,
+                effective_external_dir,
+                effective_external_files,
+            ),
+        )
         add_text("run.cmd", _render_run_cmd(effective_local_python))
+        sh_info = zipfile.ZipInfo(f"{slug}/run.sh")
+        sh_info.external_attr = 0o100755 << 16
+        archive.writestr(sh_info, _render_run_sh(effective_local_python, effective_external_dir).encode("utf-8"))
         add_text("manifest.json", json.dumps(manifest, ensure_ascii=False, indent=2) + "\n")
         add_text("README.md", _render_readme(project_name, slug, goal, resolved_env_mode, len(module_rows)))
         add_text("data/.gitkeep", "")

@@ -1,32 +1,32 @@
 {
   "protocol": 2,
   "date": "2026-12-14",
-  "previous_release": "webai-multipage-notes-focus-and-gap-stroke-cleanup",
-  "current_release": "project-repo-context-wsl2-env-and-ui-polish",
+  "previous_release": "project-repo-context-wsl2-env-and-ui-polish",
+  "current_release": "project-external-sync-runsh-and-in-project-outputs",
   "comparison_id": "remove-card-system-20261207",
   "profile": "windows-local-v2",
   "runs": 9,
   "dataset_sha256": "9940cfac68f8d6a88e25541e015c3f5cf57e9b065a60d71c32993d025c10918e",
   "metrics": {
     "library-desktop": {
-      "before_ms": 283,
-      "after_ms": 343,
-      "delta_pct": 21.2
+      "before_ms": 343,
+      "after_ms": 141,
+      "delta_pct": -58.9
     },
     "problem-desktop": {
-      "before_ms": 296,
-      "after_ms": 293,
-      "delta_pct": -1.0
+      "before_ms": 293,
+      "after_ms": 129,
+      "delta_pct": -56.0
     },
     "library-mobile": {
-      "before_ms": 1557,
-      "after_ms": 1176,
-      "delta_pct": -24.5
+      "before_ms": 1176,
+      "after_ms": 1157,
+      "delta_pct": -1.6
     },
     "problem-mobile": {
-      "before_ms": 1617,
-      "after_ms": 1171,
-      "delta_pct": -27.6
+      "before_ms": 1171,
+      "after_ms": 1141,
+      "delta_pct": -2.6
     }
   },
   "validation": {
@@ -37,5 +37,5 @@
     "accessibility_audit": "passed",
     "workflows_failures": 0
   },
-  "scope": "Project prompt starter-repo directory tree & config/file upload (client-side webkitdirectory filtering + auto-picked pyproject.toml), first-class WSL2/uv local PC environment presets & POSIX command formatting, VPS-vs-PC WSL2 clarity in /environments, and Projects UI polish (segmented stepper, single-row count pills, 1-click AI Iterate)."
+  "scope": "Unified single-source-of-truth Problem & 6-part Deep Solution Web AI prompt standard (api/problem_content.py, api/project_export.py, web/public/problem-import/format.md, docs/prompt-and-learnability-standard.md) with canonical few-shot anchoring matching #262 gold standard; zero-upload external starter-repo auto-copy commands (external_source_dir + external_files + run.py sync-external); executable WSL2 run.sh using cd $SCRIPT_DIR + uv run --project; strict in-project outputs/ enforcement across run.py, run.sh, and run.cmd."
 }

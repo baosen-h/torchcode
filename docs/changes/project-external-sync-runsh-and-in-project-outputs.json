@@ -1,0 +1,76 @@
+{
+  "change": {
+    "id": "project-external-sync-runsh-and-in-project-outputs",
+    "date": "2026-12-14",
+    "title": {
+      "zh-CN": "统一项目与题库 Web AI 金标准出题/6 段题解规范、外部文件自动拷贝命令与项目内 `outputs/`",
+      "en": "Unified Canonical Problem/Deep-Solution Web AI Prompt, Zero-Upload External File Auto-Copy, WSL2 run.sh & Project-Scoped outputs/"
+    },
+    "summary": {
+      "zh-CN": "落地 3 项项目创建与本地执行核心改进：1) 统一项目与题库 Web AI 出题规范（单一事实源 `api/problem_content.py` + `api/project_export.py` + `web/public/problem-import/format.md` + `docs/prompt-and-learnability-standard.md`）：修复「从文档/内容创建项目」提示词与 `#262` 金标准题面/题解脱节的问题，提取共享 `PROBLEM_AUTHORING_SPEC_ZH`、`QUALITY_RULES` 与高质量 few-shot 示范题 `build_canonical_example_problem`，强制 `Architecture`/`Signature`/`Requirements`/`Components`/`Steps` 完整题面与 6 段深透题解（背景与直觉、核心思路与手算推演、完整代码、复杂度分析、常见误区、一句话记住）；2) 零网页上传的外部文件自动拷贝同步（`api/library.py` 新增 `external_source_dir` / `external_files_json` + `api/project_export.py` + `projects-library.tsx`）：填写外部仓库本机路径后，Web AI 在 JSON 的 `external_files` 中声明相对路径，卡片提供一键复制 `sync-external` 命令，导出 `run.py` 执行前自动拷贝缺失文件进项目；3) 严格锁定 `outputs/` 在项目目录内部 + 新增可执行 `run.sh`（`cd \"$SCRIPT_DIR\"` + `uv run --project`、`cwd=ROOT`、`TORCHCODE_OUTPUT_DIR=ROOT/outputs`、`run.cmd` 强制 `cd /d \"%~dp0\"`）。",
+      "en": "Deliver three core project-authoring and execution upgrades: 1) Single-source-of-truth Problem & 6-Part Deep Solution Prompt (`api/problem_content.py`, `api/project_export.py`, `web/public/problem-import/format.md`, `docs/prompt-and-learnability-standard.md`): unify project-creation Web AI prompts with TorchCode's gold-standard `#262` structure (`Architecture`/`Signature`/`Requirements`/`Components`/`Steps` + 6-part deep solution with Context & Intuition, Hand-Worked Trace, Complete Code, Complexity Analysis, Common Pitfalls, and Key Takeaway) anchored by a shared canonical few-shot example; 2) Zero-upload external file auto-copy (`external_source_dir` + `external_files_json` in `api/library.py`, `api/project_export.py`, `projects-library.tsx`) with 1-click `sync-external` commands and automatic pre-run copy in `run.py`; 3) Strict project-scoped `outputs/` + executable `run.sh` (`cd \"$SCRIPT_DIR\"` + `uv run --project`, `cwd=ROOT`, `TORCHCODE_OUTPUT_DIR=ROOT/outputs`, `run.cmd` `cd /d \"%~dp0\"`)."
+    }
+  },
+  "section": "六、实现练习",
+  "paths": {
+    "api": [
+      "api/library.py",
+      "api/problem_content.py",
+      "api/project_export.py",
+      "api/main.py"
+    ],
+    "web": [
+      "web/src/components/projects-library.tsx",
+      "web/src/app/projects.css",
+      "web/src/lib/translations.ts",
+      "web/public/problem-import/format.md"
+    ]
+  },
+  "problem": {
+    "key": "torchcode-build.normalize-external-copy-specs",
+    "title": "实现外部仓库自动拷贝路径清单的规范化与安全校验",
+    "title_en": "Implement Safe Normalization for External Repo File Copy Specs",
+    "difficulty": "Easy",
+    "categories": ["Web 开发与数据工程/数据管线、备份与发布"],
+    "description": "实现 TorchCode 项目导出器中的路径校验函数 `normalize_external_copy_specs(items, reserved=('run.py', 'run.sh', 'run.cmd', 'check_env.py', 'manifest.json'))`：Web AI 返回的 `external_files` 列表既可以是字符串（如 `'cs336-basics/pyproject.toml'`）也可以是字典（如 `{'src': 'a/b.py', 'dst': 'b.py', 'reason': 'helper'}`）。将其规范化为去重且安全的 `{'src', 'dst', 'reason'}` 列表，拦截路径穿越（`..`）、绝对盘符路径（含 `:`）以及覆盖系统保留文件或 `modules/`、`outputs/` 目录的非法项。\n\n### Signature\n```python\ndef normalize_external_copy_specs(\n    items: list[str | dict],\n    reserved: tuple[str, ...] = (\"run.py\", \"run.sh\", \"run.cmd\", \"check_env.py\", \"manifest.json\"),\n) -> list[dict[str, str]]:\n    # Return deduplicated safe [{'src': ..., 'dst': ..., 'reason': ...}] specs\n```\n\n### Requirements\n- 统一将 `\\` 转为 `/` 并去掉首尾 `/`；若字典未提供 `dst`，默认 `dst = src`；缺失 `reason` 时为空字符串\n- 拒绝空路径、路径段包含 `..`、包含冒号 `:`、命中 `reserved`、或 `dst` 以 `modules/` 或 `outputs/` 开头的项\n- 按 `dst` 去重（保留首次出现的项）并保持原有顺序\n\n### Steps\n- 解析字符串或字典项 → 统一斜杠并裁剪首尾 → 过滤越界与保留路径 → 按 `dst` 去重返回列表\n\n> **提示**\n> 严格校验外部拷贝目标路径可以防止 AI 幻觉路径意外覆盖项目的 `run.py`、`modules/` 草稿或向项目外写入文件。",
+    "description_en": "Implement `normalize_external_copy_specs(items, reserved=('run.py', 'run.sh', 'run.cmd', 'check_env.py', 'manifest.json'))` from TorchCode's project exporter: Web AI may return `external_files` as plain relative path strings or dicts (`{'src', 'dst?', 'reason?'}`). Normalize them into safe, deduplicated `{'src', 'dst', 'reason'}` specs while blocking path traversal (`..`), drive letters (`:`), and reserved project paths (`reserved`, `modules/`, `outputs/`).\n\n### Signature\n```python\ndef normalize_external_copy_specs(\n    items: list[str | dict],\n    reserved: tuple[str, ...] = (\"run.py\", \"run.sh\", \"run.cmd\", \"check_env.py\", \"manifest.json\"),\n) -> list[dict[str, str]]:\n    # Return deduplicated safe [{'src': ..., 'dst': ..., 'reason': ...}] specs\n```\n\n### Requirements\n- Convert `\\` to `/` and strip leading/trailing `/`; default `dst` to `src` and `reason` to `''`\n- Reject empty paths, any `..` segment, any `:`, `dst in reserved`, or `dst` starting with `modules/` or `outputs/`\n- Deduplicate by `dst` preserving first occurrence order\n\n### Steps\n- Parse str or dict entry -> normalize slashes -> reject unsafe/reserved paths -> deduplicate by `dst` and return\n\n> **Hint**\n> Validating copy targets prevents LLM-hallucinated paths from escaping the project root or clobbering `run.py` / `modules/`.",
+    "examples": [
+      {
+        "input": "normalize_external_copy_specs(['cs336-basics\\\\pyproject.toml', {'src': 'a/util.py', 'dst': 'util.py', 'reason': 'helper'}])",
+        "output": "[{'src': 'cs336-basics/pyproject.toml', 'dst': 'cs336-basics/pyproject.toml', 'reason': ''}, {'src': 'a/util.py', 'dst': 'util.py', 'reason': 'helper'}]",
+        "explanation": "反斜杠统一为正斜杠，字符串项自动补齐 dst 与空 reason。",
+        "explanation_en": "Backslashes normalize to forward slashes; string entries default dst to src."
+      },
+      {
+        "input": "normalize_external_copy_specs(['../secret.txt', 'run.py', 'outputs/x.txt', 'ok.py', 'ok.py'])",
+        "output": "[{'src': 'ok.py', 'dst': 'ok.py', 'reason': ''}]",
+        "explanation": "拦截 ..、保留文件 run.py、outputs/ 以及重复项，仅保留合法的 ok.py。",
+        "explanation_en": "Unsafe/reserved entries and duplicates are filtered out, leaving only ok.py."
+      }
+    ],
+    "images": [],
+    "initial_code": "# ✏️ YOUR IMPLEMENTATION HERE\n\ndef normalize_external_copy_specs(\n    items: list[str | dict],\n    reserved: tuple[str, ...] = (\"run.py\", \"run.sh\", \"run.cmd\", \"check_env.py\", \"manifest.json\"),\n) -> list[dict[str, str]]:\n    pass  # Normalize and validate external file copy specs safely\n",
+    "solution": "### 背景与直觉\nWeb AI 生成项目配置时可能把 Windows 反斜杠、绝对盘符或 `../` 相对越界路径写进 `external_files`。最朴素的写法直接 `shutil.copy(src_dir / src, dst_dir / dst)`，一旦 AI 幻觉出 `../.bashrc` 或 `run.py`，就会覆盖系统文件或写到项目外部。\n\n### 核心思路与手算推演\n不变量：返回的每条 `{src, dst, reason}` 均仅含安全相对正斜杠路径，且 `dst` 互不重复、永不命中保留文件或 `modules/`、`outputs/`。\n手算样例：`['cs336-basics\\\\pyproject.toml', '../secret.txt', 'run.py', 'ok.py', 'ok.py']` → 第 1 项转正斜杠入列；第 2 项含 `..` 丢弃；第 3 项命中 `reserved` 丢弃；第 4 项入列并加入 `seen`；第 5 项命中 `seen` 去重 → 共返回 2 项。\n\n### 完整代码\n```python\ndef normalize_external_copy_specs(\n    items: list[str | dict],\n    reserved: tuple[str, ...] = (\"run.py\", \"run.sh\", \"run.cmd\", \"check_env.py\", \"manifest.json\"),\n) -> list[dict[str, str]]:\n    reserved_set = set(reserved)\n    seen: set[str] = set()\n    result: list[dict[str, str]] = []\n    for item in items:\n        if isinstance(item, str):\n            src_raw, dst_raw, reason = item, item, \"\"\n        elif isinstance(item, dict):\n            src_raw = str(item.get(\"src\") or item.get(\"path\") or \"\").strip()\n            dst_raw = str(item.get(\"dst\") or src_raw).strip()\n            reason = str(item.get(\"reason\") or \"\").strip()\n        else:\n            continue\n        src = src_raw.replace(\"\\\\\", \"/\").strip(\"/\")\n        dst = dst_raw.replace(\"\\\\\", \"/\").strip(\"/\")\n        if not src or not dst:\n            continue\n        if \"..\" in src.split(\"/\") or \"..\" in dst.split(\"/\") or \":\" in src or \":\" in dst:\n            continue\n        if dst in reserved_set or dst.startswith(\"modules/\") or dst.startswith(\"outputs/\"):\n            continue\n        if dst in seen:\n            continue\n        seen.add(dst)\n        result.append({\"src\": src, \"dst\": dst, \"reason\": reason})\n    return result\n```\n\n### 复杂度分析\n设 `N` 为输入项数、`L` 为平均路径长度。时间复杂度 $O(N \\cdot L)$（线性扫描与字符串规范化）；额外空间复杂度 $O(N \\cdot L)$（保存输出列表与 `seen` 集合）。\n\n### 常见误区\n- **用 `\"..\" in path` 代替分段检查 `\"..\" in path.split(\"/\")`**：会误杀合法文件名如 `v1..v2.py`。\n- **只校验 `dst` 漏校验 `src`**：攻击性或幻觉 `src` 含 `../` 仍可能把外部仓库之外的隐私文件拷入项目。\n- **忘记把 `\\` 归一化为 `/`**：Windows 路径在 WSL2/Linux 下无法按 `split(\"/\")` 切分，会漏检 `..`。\n\n**一句话记住**：先统一斜杠再按段拦 `..`、冒号与保留路径，最后按 `dst` 去重。",
+    "solution_en": "### Context & Intuition\nWhen Web AI lists starter-repo files to copy in `external_files`, a naive `shutil.copy(src_dir / src, dst_dir / dst)` trusts untrusted paths—allowing `../` traversal, drive letters, or clobbering `run.py` / `modules/`.\n\n### Core Idea & Hand-Worked Trace\nInvariant: every output entry has normalized forward-slash relative paths with unique `dst` outside reserved files and `modules/` / `outputs/`.\nTrace on `['cs336-basics\\\\pyproject.toml', '../secret.txt', 'run.py', 'ok.py', 'ok.py']`: normalize #1 -> keep; #2 has `..` -> drop; #3 in `reserved` -> drop; #4 -> keep & record in `seen`; #5 duplicate `dst` -> drop; returns 2 entries.\n\n### Complete Code\n```python\ndef normalize_external_copy_specs(\n    items: list[str | dict],\n    reserved: tuple[str, ...] = (\"run.py\", \"run.sh\", \"run.cmd\", \"check_env.py\", \"manifest.json\"),\n) -> list[dict[str, str]]:\n    reserved_set = set(reserved)\n    seen: set[str] = set()\n    result: list[dict[str, str]] = []\n    for item in items:\n        if isinstance(item, str):\n            src_raw, dst_raw, reason = item, item, \"\"\n        elif isinstance(item, dict):\n            src_raw = str(item.get(\"src\") or item.get(\"path\") or \"\").strip()\n            dst_raw = str(item.get(\"dst\") or src_raw).strip()\n            reason = str(item.get(\"reason\") or \"\").strip()\n        else:\n            continue\n        src = src_raw.replace(\"\\\\\", \"/\").strip(\"/\")\n        dst = dst_raw.replace(\"\\\\\", \"/\").strip(\"/\")\n        if not src or not dst:\n            continue\n        if \"..\" in src.split(\"/\") or \"..\" in dst.split(\"/\") or \":\" in src or \":\" in dst:\n            continue\n        if dst in reserved_set or dst.startswith(\"modules/\") or dst.startswith(\"outputs/\"):\n            continue\n        if dst in seen:\n            continue\n        seen.add(dst)\n        result.append({\"src\": src, \"dst\": dst, \"reason\": reason})\n    return result\n```\n\n### Complexity Analysis\nFor `N` items of average length `L`: time $O(N \\cdot L)$; extra space $O(N \\cdot L)$ for output and `seen`.\n\n### Common Pitfalls\n- **Substring check `\"..\" in path`**: falsely rejects valid names like `v1..v2.py`; always check path segments.\n- **Checking only `dst`**: an unvalidated `src` with `../` could still copy files outside the starter repo.\n- **Skipping slash normalization**: Windows backslashes bypass `split(\"/\")` on POSIX.\n\n**Key Takeaway**: Normalize slashes first, reject `..` segments, colons, and reserved targets on both ends, then deduplicate by `dst`.",
+    "test_cases": [
+      {
+        "id": "normalize-str-and-dict",
+        "name": "规范化字符串与字典项",
+        "code": "res = normalize_external_copy_specs(['cs336-basics\\\\pyproject.toml', {'src': 'a/util.py', 'dst': 'util.py', 'reason': 'helper'}])\nassert res == [{'src': 'cs336-basics/pyproject.toml', 'dst': 'cs336-basics/pyproject.toml', 'reason': ''}, {'src': 'a/util.py', 'dst': 'util.py', 'reason': 'helper'}]",
+        "enabled": true
+      },
+      {
+        "id": "reject-unsafe-and-reserved",
+        "name": "拦截越界、保留路径与重复项",
+        "code": "res = normalize_external_copy_specs(['../secret.txt', 'C:/abs.py', 'run.py', 'run.sh', 'modules/x.py', 'outputs/y.txt', 'ok.py', 'ok.py'])\nassert res == [{'src': 'ok.py', 'dst': 'ok.py', 'reason': ''}]",
+        "enabled": true
+      },
+      {
+        "id": "empty-input",
+        "name": "空输入返回空列表",
+        "code": "assert normalize_external_copy_specs([]) == []",
+        "enabled": true
+      }
+    ]
+  }
+}

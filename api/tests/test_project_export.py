@@ -374,6 +374,137 @@ class ProjectExportTests(unittest.TestCase):
                 self.assertEqual(len(listed["categories"]), 2)
                 self.assertEqual(listed["projects"][0]["category_id"], c_cat.json()["id"])
 
+    def test_exported_project_auto_syncs_external_files_and_keeps_outputs_inside_project(self):
+        import subprocess
+        import sys
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            external_repo = root / "starter-repo"
+            (external_repo / "cs336-basics").mkdir(parents=True)
+            (external_repo / "cs336-basics" / "pyproject.toml").write_text(
+                '[project]\nname = "cs336-basics"\n', encoding="utf-8"
+            )
+            outside_cwd = root / "unrelated-cwd"
+            outside_cwd.mkdir()
+
+            app = create_app(root / "library.db")
+            with TestClient(app) as client:
+                plan = {
+                    "schema_version": "torchcode-project-plan/v1",
+                    "title": "External Sync Lab",
+                    "slug": "external-sync-lab",
+                    "description": "Verify local auto-copy and in-project outputs/",
+                    "modules": [{"task_id": "relu", "module": "m01_relu", "role": "ReLU"}],
+                    "external_files": [
+                        {
+                            "src": "cs336-basics/pyproject.toml",
+                            "dst": "cs336-basics/pyproject.toml",
+                            "reason": "Keep starter dependency metadata",
+                        }
+                    ],
+                    "files": [
+                        {
+                            "path": "experiment.py",
+                            "content": (
+                                "import os\nfrom pathlib import Path\n"
+                                "out = Path('outputs') / 'marker.txt'\n"
+                                "out.parent.mkdir(parents=True, exist_ok=True)\n"
+                                "out.write_text(os.environ.get('TORCHCODE_OUTPUT_DIR', ''), encoding='utf-8')\n"
+                            ),
+                        }
+                    ],
+                }
+                saved_resp = client.post(
+                    "/api/projects/plan?apply=true",
+                    json={
+                        "raw_text": json.dumps(plan),
+                        "local_python": "cd ~/assignment2-systems-main && uv run",
+                        "external_source_dir": str(external_repo),
+                    },
+                )
+                self.assertEqual(saved_resp.status_code, 200, saved_resp.text)
+                project = saved_resp.json()["project"]
+                self.assertEqual(project["external_source_dir"], str(external_repo))
+                self.assertEqual(len(project["external_files"]), 1)
+
+                zip_resp = client.post(f"/api/projects/{project['id']}/export")
+                self.assertEqual(zip_resp.status_code, 200, zip_resp.text)
+
+                unzip_root = root / "unzipped"
+                with zipfile.ZipFile(io.BytesIO(zip_resp.content), "r") as zf:
+                    names = set(zf.namelist())
+                    self.assertIn("external-sync-lab/run.sh", names)
+                    self.assertIn("external-sync-lab/outputs/.gitkeep", names)
+                    run_sh = zf.read("external-sync-lab/run.sh").decode("utf-8")
+                    self.assertIn("uv run --project", run_sh)
+                    self.assertIn('cd "$SCRIPT_DIR"', run_sh)
+                    zf.extractall(unzip_root)
+
+                proj_dir = unzip_root / "external-sync-lab"
+                proc = subprocess.run(
+                    [sys.executable, str(proj_dir / "run.py"), "smoke"],
+                    cwd=str(outside_cwd),
+                    capture_output=True,
+                    text=True,
+                )
+                self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+                # 1. External starter file was auto-copied into the project folder
+                copied_toml = proj_dir / "cs336-basics" / "pyproject.toml"
+                self.assertTrue(copied_toml.is_file(), proc.stdout)
+                self.assertIn('name = "cs336-basics"', copied_toml.read_text(encoding="utf-8"))
+                # 2. outputs/ was written strictly INSIDE the project folder, never in outside_cwd
+                self.assertTrue((proj_dir / "outputs" / "marker.txt").is_file())
+                self.assertFalse((outside_cwd / "outputs").exists())
+
+    def test_content_project_prompt_unified_with_canonical_problem_and_deep_solution_standard(self):
+        from api.problem_content import QUALITY_RULES, build_canonical_example_problem
+        from api.project_export import ProjectExportRequest, build_content_project_prompt_bundle, extract_solution_python
+
+        bundle = build_content_project_prompt_bundle(
+            ProjectExportRequest(
+                mode="from_content",
+                project_name="CS336 Systems Lab",
+                source_content="Implement FlashAttention-2 forward and backward kernels in PyTorch/Triton.",
+            ),
+            source_text="Implement FlashAttention-2 forward and backward kernels in PyTorch/Triton.",
+            source_name="cs336_assignment2_systems.pdf",
+        )
+        md = bundle["bundle_markdown"]
+        for expected_marker in (
+            "### Architecture",
+            "### Signature",
+            "### Requirements",
+            "### Components",
+            "### Steps",
+            "### 背景与直觉",
+            "### 核心思路与手算推演",
+            "### 完整代码",
+            "### 复杂度分析",
+            "### 常见误区",
+            "一句话记住",
+            "### Context & Intuition",
+            "### Core Idea & Hand-Worked Trace",
+            "### Complete Code",
+            "### Complexity Analysis",
+            "### Common Pitfalls",
+            "Key Takeaway",
+        ):
+            self.assertIn(expected_marker, md, f"Missing unified section marker: {expected_marker}")
+
+        # Verify web/public/problem-import/format.md and QUALITY_RULES share the same 6-part deep solution standard
+        format_md = (Path(__file__).resolve().parents[2] / "web/public/problem-import/format.md").read_text(encoding="utf-8")
+        for heading in ("### 背景与直觉", "### 核心思路与手算推演", "### 完整代码", "### 复杂度分析", "### 常见误区", "一句话记住"):
+            self.assertIn(heading, format_md)
+            self.assertIn(heading, QUALITY_RULES)
+
+        # Verify the canonical few-shot example's solution & test cases are valid Python
+        example = build_canonical_example_problem("demo")
+        sol_code = extract_solution_python(example["solution"])
+        compile(sol_code, "<canonical_solution>", "exec")
+        for tc in example["test_cases"]:
+            compile(tc["code"], f"<canonical_test_{tc['id']}>", "exec")
+
 
 if __name__ == "__main__":
     unittest.main()

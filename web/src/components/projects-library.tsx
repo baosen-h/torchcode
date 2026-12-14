@@ -45,6 +45,7 @@ import { LoadingState } from "./loading-state";
 import { DifficultyBadge, ErrorNotice, Modal } from "./ui";
 
 export const LOCAL_PYTHON_KEY = "torchcode:local_python";
+export const EXTERNAL_SOURCE_DIR_KEY = "torchcode:external_source_dir";
 const MAX_DATA_CLIP_BYTES = 4096;
 
 type DataMode = "none" | "synthetic" | "real";
@@ -82,6 +83,12 @@ export type ProjectCategory = {
   parent_id?: string | null;
 };
 
+type ExternalFileSpec = {
+  src: string;
+  dst: string;
+  reason?: string;
+};
+
 export type SavedProject = {
   id: string;
   slug: string;
@@ -95,6 +102,8 @@ export type SavedProject = {
   data_dir?: string;
   data_clips?: DataClipDraft[];
   local_python?: string;
+  external_source_dir?: string;
+  external_files?: ExternalFileSpec[];
   modules: ProjectModuleView[];
   files: ProjectFileView[];
   commands: Record<string, string>;
@@ -121,6 +130,7 @@ type ProjectPreview = {
   code_source: string;
   modules: ProjectModuleView[];
   files: { path: string; lines: number; bytes: number }[];
+  external_files?: ExternalFileSpec[];
   commands: Record<string, string>;
   file_tree: string[];
   syntax_checked_files: string[];
@@ -245,6 +255,9 @@ export function ProjectAssemblerModal({
   const clipInputRef = useRef<HTMLInputElement>(null);
 
   // External reference repository directory tree & uploaded config/source files (e.g., pyproject.toml)
+  const [externalSourceDir, setExternalSourceDir] = useState(
+    () => initialProject?.external_source_dir || (typeof window !== "undefined" ? readLocalPref(EXTERNAL_SOURCE_DIR_KEY) : ""),
+  );
   const [contextTree, setContextTree] = useState("");
   const [contextTreeRoot, setContextTreeRoot] = useState("");
   const [contextTreeCount, setContextTreeCount] = useState(0);
@@ -434,8 +447,12 @@ export function ProjectAssemblerModal({
             }))
           : [];
       const pyClean = localPython.trim();
+      const extDirClean = externalSourceDir.trim();
       if (pyClean) {
         try { window.localStorage.setItem(LOCAL_PYTHON_KEY, pyClean); } catch { /* optional */ }
+      }
+      if (extDirClean) {
+        try { window.localStorage.setItem(EXTERNAL_SOURCE_DIR_KEY, extDirClean); } catch { /* optional */ }
       }
       const payload =
         creationMode === "from_content"
@@ -452,6 +469,7 @@ export function ProjectAssemblerModal({
               data_dir: dataMode === "real" ? dirClean : "",
               data_clips: clipsPayload,
               local_python: pyClean,
+              external_source_dir: extDirClean,
               context_tree: contextTree,
               context_files: contextFiles,
             }
@@ -467,6 +485,7 @@ export function ProjectAssemblerModal({
               data_dir: dataMode === "real" ? dirClean : "",
               data_clips: clipsPayload,
               local_python: pyClean,
+              external_source_dir: extDirClean,
               context_tree: contextTree,
               context_files: contextFiles,
             };
@@ -485,7 +504,8 @@ export function ProjectAssemblerModal({
             data_mode: dataMode,
             data_dir: dataMode === "real" ? dirClean : "",
             data_clips: clipsPayload,
-            local_python: localPython.trim(),
+            local_python: pyClean,
+            external_source_dir: extDirClean,
           }),
         }).catch(() => undefined);
       }
@@ -570,6 +590,7 @@ export function ProjectAssemblerModal({
           data_dir: dataMode === "real" ? dirClean : "",
           data_clips: clipsPayload,
           local_python: localPython.trim(),
+          external_source_dir: externalSourceDir.trim(),
         }),
       });
       onSaved(result.project, result.problem_import?.added ?? 0);
@@ -815,7 +836,7 @@ export function ProjectAssemblerModal({
                 <div className="project-context-title">
                   <FolderTree size={14} aria-hidden="true" />
                   <span>{t("参考外部仓库目录与配置文件（可选）")}</span>
-                  <small>{t("上传目录结构或 pyproject.toml，让 Web AI 对齐依赖并标出可保留复用文件")}</small>
+                  <small>{t("只需传目录树或 pyproject.toml，Web AI 会把需保留的外部文件写进自动拷贝命令，无需上传源码")}</small>
                 </div>
                 <div className="project-context-actions">
                   <input
@@ -851,6 +872,17 @@ export function ProjectAssemblerModal({
                   </button>
                 </div>
               </div>
+
+              <label className="form-label project-ext-dir-row">
+                <span>{t("外部仓库本机路径（用于生成一键拷贝命令，可选）")}</span>
+                <input
+                  className="field project-mono-input"
+                  value={externalSourceDir}
+                  placeholder={t("如：~/assignment2-systems-main 或 F:\\Desktop\\job\\agent\\assignment2-systems-main")}
+                  onChange={(event) => setExternalSourceDir(event.target.value)}
+                  maxLength={400}
+                />
+              </label>
 
               {(contextTree || contextFiles.length > 0) && (
                 <div className="project-context-body">
@@ -1198,6 +1230,21 @@ export function ProjectAssemblerModal({
                     </ul>
                   </div>
                 )}
+                {preview.external_files && preview.external_files.length > 0 && (
+                  <div className="project-preview-external">
+                    <span className="project-preview-sub">
+                      <FolderTree size={13} />
+                      {t("将在本地运行前自动从外部仓库拷贝 {0} 项文件（零网页上传）", preview.external_files.length)}
+                    </span>
+                    <div className="project-context-chips">
+                      {preview.external_files.map((ef) => (
+                        <span key={ef.dst} className="project-context-chip" title={ef.reason || ef.src}>
+                          <code>{ef.src === ef.dst ? ef.dst : `${ef.src} → ${ef.dst}`}</code>
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                )}
                 <div className="project-preview-tree">
                   {preview.file_tree.map((entry) => (
                     <code key={entry}>{entry}</code>
@@ -1249,7 +1296,9 @@ export function ProjectsLibrary() {
   const [activeTabByProject, setActiveTabByProject] = useState<Record<string, ProjectCardTab>>({});
   const [activeFileByProject, setActiveFileByProject] = useState<Record<string, string>>({});
   const [activeClipByProject, setActiveClipByProject] = useState<Record<string, string>>({});
-  const [envDrafts, setEnvDrafts] = useState<Record<string, { local_python: string; data_dir: string; category_id: string }>>({});
+  const [envDrafts, setEnvDrafts] = useState<
+    Record<string, { local_python: string; external_source_dir: string; data_dir: string; category_id: string }>
+  >({});
   const [savedEnvId, setSavedEnvId] = useState("");
   const [copiedCmdId, setCopiedCmdId] = useState("");
   const [statusBanner, setStatusBanner] = useState("");
@@ -1349,6 +1398,7 @@ export function ProjectsLibrary() {
         ...prev,
         [project.id]: {
           local_python: project.local_python || readLocalPref(LOCAL_PYTHON_KEY),
+          external_source_dir: project.external_source_dir || readLocalPref(EXTERNAL_SOURCE_DIR_KEY),
           data_dir: project.data_dir || "",
           category_id: project.category_id || "",
         },
@@ -1392,6 +1442,7 @@ export function ProjectsLibrary() {
         method: "PATCH",
         body: JSON.stringify({
           local_python: draft.local_python.trim(),
+          external_source_dir: draft.external_source_dir.trim(),
           data_dir: draft.data_dir.trim(),
           category_id: draft.category_id || null,
         }),
@@ -1622,20 +1673,26 @@ export function ProjectsLibrary() {
             const isUvCmd = /\buv\s+run\b/i.test(rawLocalPy);
             const isPosixPy = rawLocalPy.startsWith("~/") || rawLocalPy.startsWith("/");
             const hasLocalPython = Boolean(extractPythonExecutable(rawLocalPy));
-            const smokeCmd = isUvCmd
-              ? "uv run python run.py smoke"
-              : isPosixPy
-                ? `${rawLocalPy} run.py smoke`
-                : hasLocalPython
-                  ? ".\\run smoke"
-                  : project.commands?.smoke || "python run.py smoke";
-            const fullCmd = isUvCmd
-              ? "uv run python run.py full"
-              : isPosixPy
-                ? `${rawLocalPy} run.py full`
-                : hasLocalPython
-                  ? ".\\run full"
-                  : project.commands?.full || "python run.py full";
+            const useShellRunner = isUvCmd || isPosixPy;
+            const extSourceDir = (project.external_source_dir || "").trim();
+            const extFiles = project.external_files || [];
+            const smokeCmd = useShellRunner
+              ? "bash run.sh smoke"
+              : hasLocalPython
+                ? ".\\run smoke"
+                : project.commands?.smoke || "python run.py smoke";
+            const fullCmd = useShellRunner
+              ? "bash run.sh full"
+              : hasLocalPython
+                ? ".\\run full"
+                : project.commands?.full || "python run.py full";
+            const syncCmd = useShellRunner
+              ? extSourceDir
+                ? `bash run.sh sync-external --from "${extSourceDir}"`
+                : "bash run.sh sync-external --from <外部仓库路径>"
+              : extSourceDir
+                ? `python run.py sync-external --from "${extSourceDir}"`
+                : "python run.py sync-external --from <外部仓库路径>";
             const activeTab: ProjectCardTab = activeTabByProject[project.id] || "modules";
             const activePath = activeFileByProject[project.id] || "";
             const activeFile = project.files.find((f) => f.path === activePath) || null;
@@ -1644,6 +1701,7 @@ export function ProjectsLibrary() {
             const activeClip = clips.find((c) => c.filename === activeClipName) || null;
             const envDraft = envDrafts[project.id] || {
               local_python: project.local_python || "",
+              external_source_dir: project.external_source_dir || "",
               data_dir: project.data_dir || "",
               category_id: project.category_id || "",
             };
@@ -1769,6 +1827,30 @@ export function ProjectsLibrary() {
                   {activeTab === "scripts" && (
                     <div className="project-scripts-pane">
                       <div className="project-run-steps">
+                        {extFiles.length > 0 && (
+                          <div className="project-ext-sync-box">
+                            <div className="project-cmd-bar">
+                              <span className="project-cmd-tag is-sync">{t("同步外部文件")}</span>
+                              <code>{syncCmd}</code>
+                              <button
+                                type="button"
+                                className="text-button project-cmd-copy"
+                                onClick={() => void copyCommand(`${project.id}:sync`, syncCmd)}
+                              >
+                                {copiedCmdId === `${project.id}:sync` ? <Check size={12} /> : <Copy size={12} />}
+                                {copiedCmdId === `${project.id}:sync` ? t("已复制") : t("复制")}
+                              </button>
+                            </div>
+                            <div className="project-context-chips">
+                              {extFiles.map((ef) => (
+                                <span key={ef.dst} className="project-context-chip" title={ef.reason || ef.src}>
+                                  <FolderTree size={11} aria-hidden="true" />
+                                  <code>{ef.src === ef.dst ? ef.dst : `${ef.src} → ${ef.dst}`}</code>
+                                </span>
+                              ))}
+                            </div>
+                          </div>
+                        )}
                         <div className="project-cmd-bar">
                           <span className="project-cmd-tag">{t("快检")}</span>
                           <code>{smokeCmd}</code>
@@ -1793,6 +1875,9 @@ export function ProjectsLibrary() {
                             {copiedCmdId === `${project.id}:full` ? t("已复制") : t("复制")}
                           </button>
                         </div>
+                        <p className="muted project-output-hint">
+                          {t("所有实验输出自动写入项目内 `{0}/outputs/`；缺失的外部依赖文件会在首次运行前自动拷贝。", project.slug)}
+                        </p>
                       </div>
 
                       {(project.files.length > 0 || clips.length > 0) && (
@@ -1915,6 +2000,21 @@ export function ProjectsLibrary() {
                               setEnvDrafts((prev) => ({
                                 ...prev,
                                 [project.id]: { ...envDraft, local_python: event.target.value },
+                              }))
+                            }
+                            maxLength={400}
+                          />
+                        </label>
+                        <label className="form-label">
+                          {t("外部仓库本机路径（自动拷贝所需文件）")}
+                          <input
+                            className="field"
+                            value={envDraft.external_source_dir}
+                            placeholder={t("如：~/assignment2-systems-main 或 F:\\Desktop\\job\\agent\\assignment2-systems-main")}
+                            onChange={(event) =>
+                              setEnvDrafts((prev) => ({
+                                ...prev,
+                                [project.id]: { ...envDraft, external_source_dir: event.target.value },
                               }))
                             }
                             maxLength={400}

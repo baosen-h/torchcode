@@ -1070,6 +1070,8 @@ def create_app(database_path=None, environment_manager=None):
             values["data_clips"] = [c.model_dump() for c in request.data_clips]
         if request.local_python is not None:
             values["local_python"] = request.local_python.strip()
+        if request.external_source_dir is not None:
+            values["external_source_dir"] = request.external_source_dir.strip()
         if request.category_id is not None:
             values["category_id"] = request.category_id.strip() or None
         saved = current.save_project(values, identifier=plan.project_id)
@@ -1085,6 +1087,7 @@ def create_app(database_path=None, environment_manager=None):
         updated = workspace().update_project_settings(
             project_id,
             local_python=request.local_python.strip() if request.local_python is not None else None,
+            external_source_dir=request.external_source_dir.strip() if request.external_source_dir is not None else None,
             data_mode=request.data_mode,
             data_dir=request.data_dir.strip() if request.data_dir is not None else None,
             data_clips=[c.model_dump() for c in request.data_clips] if request.data_clips is not None else None,

@@ -92,6 +92,8 @@ def decode_project(row):
         "data_dir": (row["data_dir"] if "data_dir" in keys else None) or "",
         "data_clips": json.loads((row["data_clips_json"] if "data_clips_json" in keys else None) or "[]"),
         "local_python": (row["local_python"] if "local_python" in keys else None) or "",
+        "external_source_dir": (row["external_source_dir"] if "external_source_dir" in keys else None) or "",
+        "external_files": json.loads((row["external_files_json"] if "external_files_json" in keys else None) or "[]"),
         "category_id": (row["category_id"] if "category_id" in keys else None) or None,
         "modules": json.loads(row["modules_json"] or "[]"),
         "files": json.loads(row["files_json"] or "[]"),
@@ -287,6 +289,10 @@ class LibraryStore:
                 connection.execute("ALTER TABLE projects ADD COLUMN data_clips_json TEXT NOT NULL DEFAULT '[]'")
             if "local_python" not in project_columns:
                 connection.execute("ALTER TABLE projects ADD COLUMN local_python TEXT NOT NULL DEFAULT ''")
+            if "external_source_dir" not in project_columns:
+                connection.execute("ALTER TABLE projects ADD COLUMN external_source_dir TEXT NOT NULL DEFAULT ''")
+            if "external_files_json" not in project_columns:
+                connection.execute("ALTER TABLE projects ADD COLUMN external_files_json TEXT NOT NULL DEFAULT '[]'")
             if "category_id" not in project_columns:
                 connection.execute("ALTER TABLE projects ADD COLUMN category_id TEXT REFERENCES project_categories(id) ON DELETE SET NULL")
             progress_columns = {row["name"] for row in connection.execute("PRAGMA table_info(progress)")}
@@ -721,6 +727,8 @@ class LibraryStore:
             data_dir = values["data_dir"] if "data_dir" in values and values["data_dir"] is not None else existing_decoded.get("data_dir", "")
             data_clips = values["data_clips"] if "data_clips" in values and values["data_clips"] is not None else existing_decoded.get("data_clips", [])
             local_python = values["local_python"] if "local_python" in values and values["local_python"] is not None else existing_decoded.get("local_python", "")
+            external_source_dir = values["external_source_dir"] if "external_source_dir" in values and values["external_source_dir"] is not None else existing_decoded.get("external_source_dir", "")
+            external_files = values["external_files"] if "external_files" in values and values["external_files"] is not None else existing_decoded.get("external_files", [])
             category_id = values["category_id"] if "category_id" in values else existing_decoded.get("category_id")
             if category_id and not connection.execute("SELECT 1 FROM project_categories WHERE id = ?", (category_id,)).fetchone():
                 raise KeyError("项目分类不存在")
@@ -728,9 +736,9 @@ class LibraryStore:
                 """
                 INSERT INTO projects (
                     id, slug, title, description, study_plan_id, env_mode, code_source,
-                    data_mode, data_dir, data_clips_json, local_python, category_id,
+                    data_mode, data_dir, data_clips_json, local_python, external_source_dir, external_files_json, category_id,
                     modules_json, files_json, commands_json, created_at, updated_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT(id) DO UPDATE SET
                     slug = excluded.slug,
                     title = excluded.title,
@@ -742,6 +750,8 @@ class LibraryStore:
                     data_dir = excluded.data_dir,
                     data_clips_json = excluded.data_clips_json,
                     local_python = excluded.local_python,
+                    external_source_dir = excluded.external_source_dir,
+                    external_files_json = excluded.external_files_json,
                     category_id = excluded.category_id,
                     modules_json = excluded.modules_json,
                     files_json = excluded.files_json,
@@ -760,6 +770,8 @@ class LibraryStore:
                     data_dir,
                     json.dumps(data_clips, ensure_ascii=False),
                     local_python,
+                    external_source_dir,
+                    json.dumps(external_files, ensure_ascii=False),
                     category_id or None,
                     json.dumps(values.get("modules", []), ensure_ascii=False),
                     json.dumps(values.get("files", []), ensure_ascii=False),
@@ -776,6 +788,7 @@ class LibraryStore:
         identifier,
         *,
         local_python=None,
+        external_source_dir=None,
         data_mode=None,
         data_dir=None,
         data_clips=None,
@@ -789,6 +802,7 @@ class LibraryStore:
                 return None
             current = decode_project(existing)
             next_python = current["local_python"] if local_python is None else local_python
+            next_external_dir = current.get("external_source_dir", "") if external_source_dir is None else external_source_dir
             next_mode = current["data_mode"] if data_mode is None else data_mode
             next_dir = current["data_dir"] if data_dir is None else data_dir
             next_clips = current["data_clips"] if data_clips is None else data_clips
@@ -798,10 +812,10 @@ class LibraryStore:
             connection.execute(
                 """
                 UPDATE projects
-                SET local_python = ?, data_mode = ?, data_dir = ?, data_clips_json = ?, category_id = ?, updated_at = ?
+                SET local_python = ?, external_source_dir = ?, data_mode = ?, data_dir = ?, data_clips_json = ?, category_id = ?, updated_at = ?
                 WHERE id = ?
                 """,
-                (next_python, next_mode, next_dir, json.dumps(next_clips, ensure_ascii=False), next_category, now, identifier),
+                (next_python, next_external_dir, next_mode, next_dir, json.dumps(next_clips, ensure_ascii=False), next_category, now, identifier),
             )
             row = connection.execute("SELECT * FROM projects WHERE id = ?", (identifier,)).fetchone()
             return decode_project(row)
