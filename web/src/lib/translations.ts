@@ -1307,4 +1307,5 @@ export const ENGLISH: Record<string, string> = {
   "已复制补全提示词": "Repair prompt copied",
   "复制补全提示词": "Copy Repair Prompt",
   "缺：{0}": "Missing: {0}",
+  "去填路径 →": "Set path →",
 };

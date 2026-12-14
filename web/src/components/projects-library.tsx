@@ -181,6 +181,22 @@ function extractPythonExecutable(raw: string): string {
   return text.replace(/^["']|["']$/g, "");
 }
 
+function inferExternalSourceDir(localPython: string, externalSourceDir: string = ""): string {
+  const explicit = (externalSourceDir || "").trim();
+  if (explicit) return explicit;
+  const hint = (localPython || "").trim();
+  if (!hint) return "";
+  const projFlag = hint.match(/--project\s+["']?([^"'\s;&|]+)["']?/i);
+  if (projFlag) return projFlag[1].trim();
+  const cdMatch = hint.match(/\bcd\s+["']?([^"'\s;&|]+)["']?/i);
+  if (cdMatch) return cdMatch[1].trim();
+  const posixVenv = hint.match(/(~?\/[^\s"';&|]+?)\/\.venv(?:\/|$)/);
+  if (posixVenv) return posixVenv[1].replace(/\/+$/, "");
+  const winVenv = hint.match(/([A-Za-z]:[\\/][^"';)>\r\n]+?)[\\/]\.venv(?:[\\/]|$)/i);
+  if (winVenv) return winVenv[1].replace(/[\\/]+$/, "");
+  return "";
+}
+
 async function readBrowserClip(file: File): Promise<string> {
   const slice = file.slice(0, MAX_DATA_CLIP_BYTES);
   const buffer = await slice.arrayBuffer();
@@ -599,7 +615,7 @@ export function ProjectAssemblerModal({
           data_dir: dataMode === "real" ? dirClean : "",
           data_clips: clipsPayload,
           local_python: localPython.trim(),
-          external_source_dir: externalSourceDir.trim(),
+          external_source_dir: inferExternalSourceDir(localPython, externalSourceDir),
         }),
       });
       onSaved(result.project, result.problem_import?.added ?? 0);
@@ -1112,14 +1128,20 @@ export function ProjectAssemblerModal({
                       <button
                         type="button"
                         className="project-preset-chip"
-                        onClick={() => setLocalPython("cd ~/assignment2-systems-main && uv run")}
+                        onClick={() => {
+                          setLocalPython("cd ~/assignment2-systems-main && uv run");
+                          if (!externalSourceDir.trim()) setExternalSourceDir("~/assignment2-systems-main");
+                        }}
                       >
                         {t("WSL2 + uv")}
                       </button>
                       <button
                         type="button"
                         className="project-preset-chip"
-                        onClick={() => setLocalPython("~/assignment2-systems-main/.venv/bin/python")}
+                        onClick={() => {
+                          setLocalPython("~/assignment2-systems-main/.venv/bin/python");
+                          if (!externalSourceDir.trim()) setExternalSourceDir("~/assignment2-systems-main");
+                        }}
                       >
                         {t("WSL2 .venv")}
                       </button>
@@ -1415,7 +1437,10 @@ export function ProjectsLibrary() {
         ...prev,
         [project.id]: {
           local_python: project.local_python || readLocalPref(LOCAL_PYTHON_KEY),
-          external_source_dir: project.external_source_dir || readLocalPref(EXTERNAL_SOURCE_DIR_KEY),
+          external_source_dir: inferExternalSourceDir(
+            project.local_python || readLocalPref(LOCAL_PYTHON_KEY),
+            project.external_source_dir || readLocalPref(EXTERNAL_SOURCE_DIR_KEY),
+          ),
           data_dir: project.data_dir || "",
           category_id: project.category_id || "",
         },
@@ -1691,7 +1716,7 @@ export function ProjectsLibrary() {
             const isPosixPy = rawLocalPy.startsWith("~/") || rawLocalPy.startsWith("/");
             const hasLocalPython = Boolean(extractPythonExecutable(rawLocalPy));
             const useShellRunner = isUvCmd || isPosixPy;
-            const extSourceDir = (project.external_source_dir || "").trim();
+            const extSourceDir = inferExternalSourceDir(rawLocalPy, project.external_source_dir || "");
             const extFiles = project.external_files || [];
             const smokeCmd = useShellRunner
               ? "bash run.sh smoke"
@@ -1706,10 +1731,10 @@ export function ProjectsLibrary() {
             const syncCmd = useShellRunner
               ? extSourceDir
                 ? `bash run.sh sync-external --from "${extSourceDir}"`
-                : "bash run.sh sync-external --from <外部仓库路径>"
+                : 'bash run.sh sync-external --from "~/your-starter-repo"'
               : extSourceDir
                 ? `python run.py sync-external --from "${extSourceDir}"`
-                : "python run.py sync-external --from <外部仓库路径>";
+                : 'python run.py sync-external --from "C:\\path\\to\\starter-repo"';
             const activeTab: ProjectCardTab = activeTabByProject[project.id] || "modules";
             const activePath = activeFileByProject[project.id] || "";
             const activeFile = project.files.find((f) => f.path === activePath) || null;
@@ -1887,6 +1912,15 @@ export function ProjectsLibrary() {
                               {copiedCmdId === `${project.id}:sync` ? <Check size={12} /> : <Copy size={12} />}
                               {copiedCmdId === `${project.id}:sync` ? t("已复制") : t("复制")}
                             </button>
+                            {!extSourceDir && canEdit && (
+                              <button
+                                type="button"
+                                className="text-button project-cmd-copy"
+                                onClick={() => selectCardTab(project, "settings")}
+                              >
+                                {t("去填路径 →")}
+                              </button>
+                            )}
                           </div>
                           <div className="project-ext-file-strip">
                             {visibleExtFiles.map((ef) => (

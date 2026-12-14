@@ -310,7 +310,65 @@ def _extract_uv_project_dir(local_python: str) -> str:
     return ""
 
 
+def _infer_external_source_dir(local_python: str = "", external_source_dir: str = "") -> str:
+    """Resolve the local starter repo directory from explicit config or local_python hints."""
+    explicit = (external_source_dir or "").strip()
+    if explicit:
+        return explicit
+    hint = (local_python or "").strip()
+    if not hint:
+        return ""
+    uv_dir = _extract_uv_project_dir(hint)
+    if uv_dir:
+        return uv_dir
+    posix_venv = re.search(r"(~?\/[^\s\"';&|]+?)\/\.venv(?:\/|$)", hint)
+    if posix_venv:
+        return posix_venv.group(1).rstrip("/")
+    win_venv = re.search(r"([A-Za-z]:[\\/][^\"';)>\r\n]+?)[\\/]\.venv(?:[\\/]|$)", hint, re.IGNORECASE)
+    if win_venv:
+        return win_venv.group(1).rstrip("\\/")
+    return ""
+
+
+def _is_wsl_or_posix_hint(local_python: str = "") -> bool:
+    hint = (local_python or "").strip()
+    if not hint:
+        return False
+    lower = hint.lower()
+    return (
+        "uv " in lower
+        or lower.startswith("uv")
+        or "wsl" in lower
+        or hint.startswith("~/")
+        or hint.startswith("/")
+    )
+
+
+def _to_bash_path_expr(raw_path: str) -> str:
+    """Convert a POSIX, ~/, or Windows drive path into a double-quoted bash path expression."""
+    cleaned = (raw_path or "").strip()
+    win_match = re.match(r"^([A-Za-z]):[\\/](.*)$", cleaned)
+    if win_match:
+        drive = win_match.group(1).lower()
+        rest = win_match.group(2).replace("\\", "/").replace('"', '\\"')
+        return f'"/mnt/{drive}/{rest}"'
+    escaped = cleaned.replace('"', '\\"')
+    if escaped.startswith("~/"):
+        return f'"$HOME/{escaped[2:]}"'
+    if escaped == "~":
+        return '"$HOME"'
+    return f'"{escaped}"'
+
+
 def _render_run_cmd(local_python: str = "") -> str:
+    if _is_wsl_or_posix_hint(local_python):
+        return (
+            "@echo off\r\n"
+            "setlocal\r\n"
+            'cd /d "%~dp0"\r\n'
+            "wsl.exe bash ./run.sh %*\r\n"
+            "exit /b %ERRORLEVEL%\r\n"
+        )
     cleaned = normalize_local_python(local_python)
     py_expr = f'"{cleaned}"' if cleaned else "python"
     return (
@@ -324,34 +382,46 @@ def _render_run_cmd(local_python: str = "") -> str:
 
 def _render_run_sh(local_python: str = "", external_source_dir: str = "") -> str:
     hint = (local_python or "").strip()
-    uv_dir = _extract_uv_project_dir(hint) or (external_source_dir.strip() if "uv" in hint.lower() else "")
+    inferred_ext = _infer_external_source_dir(hint, external_source_dir)
+    uv_dir = _extract_uv_project_dir(hint) or (inferred_ext if "uv" in hint.lower() else "")
     posix_py = ""
     if hint.startswith("~/") or hint.startswith("/"):
         posix_py = hint.split()[0]
     lines = [
         "#!/usr/bin/env bash",
         "set -euo pipefail",
+        "# Ensure user tool bins (uv, cargo, conda) are on PATH even in non-login shells (e.g. `bash run.sh` from PowerShell)",
+        'export PATH="$HOME/.local/bin:$HOME/.cargo/bin:$HOME/.rye/shims:$HOME/miniconda3/bin:$HOME/anaconda3/bin:/usr/local/bin:$PATH"',
         'SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"',
         'cd "$SCRIPT_DIR"',
         "",
     ]
     if "uv" in hint.lower():
         if uv_dir:
-            escaped_dir = uv_dir.replace('"', '\\"')
-            # Expand leading ~ safely in bash so uv --project resolves ~/... while keeping CWD inside $SCRIPT_DIR
-            if escaped_dir.startswith("~/"):
-                lines.append(f'UV_PROJECT_DIR="$HOME/{escaped_dir[2:]}"')
-            else:
-                lines.append(f'UV_PROJECT_DIR="{escaped_dir}"')
-            lines.append('exec uv run --project "$UV_PROJECT_DIR" python "$SCRIPT_DIR/run.py" "$@"')
+            lines.append(f"UV_PROJECT_DIR={_to_bash_path_expr(uv_dir)}")
+            lines.extend([
+                'if command -v uv >/dev/null 2>&1; then',
+                '  exec uv run --project "$UV_PROJECT_DIR" python "$SCRIPT_DIR/run.py" "$@"',
+                'elif [ -x "$UV_PROJECT_DIR/.venv/bin/python" ]; then',
+                '  exec "$UV_PROJECT_DIR/.venv/bin/python" "$SCRIPT_DIR/run.py" "$@"',
+                "else",
+                '  echo "[ERROR] Neither uv nor $UV_PROJECT_DIR/.venv/bin/python was found in WSL2 PATH." >&2',
+                '  echo "Install uv or pass your Python path in TorchCode Projects -> Iterate & Env." >&2',
+                "  exit 127",
+                "fi",
+            ])
         else:
-            lines.append('exec uv run python "$SCRIPT_DIR/run.py" "$@"')
+            lines.extend([
+                'if command -v uv >/dev/null 2>&1; then',
+                '  exec uv run python "$SCRIPT_DIR/run.py" "$@"',
+                'elif [ -x "$SCRIPT_DIR/.venv/bin/python" ]; then',
+                '  exec "$SCRIPT_DIR/.venv/bin/python" "$SCRIPT_DIR/run.py" "$@"',
+                "else",
+                '  exec python3 "$SCRIPT_DIR/run.py" "$@"',
+                "fi",
+            ])
     elif posix_py:
-        escaped_py = posix_py.replace('"', '\\"')
-        if escaped_py.startswith("~/"):
-            lines.append(f'PY_BIN="$HOME/{escaped_py[2:]}"')
-        else:
-            lines.append(f'PY_BIN="{escaped_py}"')
+        lines.append(f"PY_BIN={_to_bash_path_expr(posix_py)}")
         lines.append('exec "$PY_BIN" "$SCRIPT_DIR/run.py" "$@"')
     else:
         lines.extend([
@@ -469,6 +539,17 @@ def _child_env() -> dict[str, str]:
     return env
 
 
+def _resolve_source_dir(raw: str) -> Path:
+    text = (raw or "").strip().strip('"').strip("'")
+    if os.name == "posix" and len(text) >= 3 and text[1] == ":" and text[2] in ("\\\\", "/"):
+        drive = text[0].lower()
+        rest = text[3:].replace("\\\\", "/")
+        wsl_path = Path(f"/mnt/{{drive}}/{{rest}}")
+        if wsl_path.exists():
+            return wsl_path
+    return Path(text).expanduser()
+
+
 def sync_external_files(source_dir_override: str = "", force: bool = False, quiet_if_present: bool = False) -> int:
     if not EXTERNAL_FILES:
         if not quiet_if_present:
@@ -485,13 +566,13 @@ def sync_external_files(source_dir_override: str = "", force: bool = False, quie
         print("[WARN] Missing external files inside project, and no external source directory is configured:")
         for item in missing:
             print(f"  - {{item['src']}} -> {{item['dst']}}")
-        print("Run: python run.py sync-external --from <path-to-starter-repo>")
+        print('Run: bash run.sh sync-external --from "~/your-starter-repo"')
         return 1 if not quiet_if_present else 0
 
-    src_root = Path(raw_src).expanduser()
+    src_root = _resolve_source_dir(raw_src)
     if not src_root.exists():
         print(f"[WARN] External source directory not found: {{src_root}}")
-        print("Pass the correct local path with: python run.py sync-external --from <path-to-starter-repo>")
+        print('Pass the correct local path with: bash run.sh sync-external --from "~/your-starter-repo"')
         return 1 if not quiet_if_present else 0
 
     copied = 0
@@ -751,12 +832,13 @@ def build_project_zip(
             or (request.data_clips[0].local_path.strip() if request.data_clips else "")
             or (request.data_clip.local_path.strip() if request.data_clip else "")
         )
+        inferred_ext = _infer_external_source_dir(request.local_python, request.external_source_dir)
         add_text("requirements.txt", _render_requirements_txt(sorted(all_third_party)))
-        add_text("run.py", _render_run_py(project_name, [row["module"] for row in module_rows], default_data_hint, request.external_source_dir))
+        add_text("run.py", _render_run_py(project_name, [row["module"] for row in module_rows], default_data_hint, inferred_ext))
         add_text("run.cmd", _render_run_cmd(request.local_python))
         sh_info = zipfile.ZipInfo(f"{slug}/run.sh")
         sh_info.external_attr = 0o100755 << 16
-        archive.writestr(sh_info, _render_run_sh(request.local_python, request.external_source_dir).encode("utf-8"))
+        archive.writestr(sh_info, _render_run_sh(request.local_python, inferred_ext).encode("utf-8"))
         add_text("manifest.json", json.dumps(manifest, ensure_ascii=False, indent=2) + "\n")
         add_text("COMPOSE_PROMPT.md", _render_compose_prompt(project_name, goal, request.env_mode, module_rows))
         add_text("README.md", _render_readme(project_name, slug, goal, request.env_mode, len(module_rows)))
@@ -1470,7 +1552,10 @@ def build_saved_project_zip(
 
     effective_local_python = local_python.strip() or str(project.get("local_python") or "").strip()
     effective_data_path = data_path.strip() or str(project.get("data_dir") or "").strip()
-    effective_external_dir = str(project.get("external_source_dir") or "").strip()
+    effective_external_dir = _infer_external_source_dir(
+        effective_local_python,
+        str(project.get("external_source_dir") or "").strip(),
+    )
     effective_external_files = _normalize_external_files(project.get("external_files") or [])
     manifest["external_source_dir"] = effective_external_dir
     manifest["external_files"] = effective_external_files

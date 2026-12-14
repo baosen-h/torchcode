@@ -563,6 +563,34 @@ class ProjectExportTests(unittest.TestCase):
                 self.assertIn("weak.demo", preview["quality_summary"]["repair_prompt"])
                 self.assertFalse(preview["new_problems"][0]["quality"]["ok"])
 
+    def test_wsl_run_sh_sets_uv_path_and_infers_external_dir_from_local_python(self):
+        from api.project_export import _infer_external_source_dir, _render_run_cmd, _render_run_py, _render_run_sh
+
+        self.assertEqual(
+            _infer_external_source_dir("cd ~/assignment2-systems-main && uv run", ""),
+            "~/assignment2-systems-main",
+        )
+        self.assertEqual(
+            _infer_external_source_dir("~/assignment2-systems-main/.venv/bin/python", ""),
+            "~/assignment2-systems-main",
+        )
+        self.assertEqual(
+            _infer_external_source_dir(r"F:\Desktop\job\agent\assignment2-systems-main\.venv\Scripts\python.exe", ""),
+            r"F:\Desktop\job\agent\assignment2-systems-main",
+        )
+
+        run_sh = _render_run_sh("cd ~/assignment2-systems-main && uv run", "")
+        self.assertIn("$HOME/.local/bin", run_sh)
+        self.assertIn('UV_PROJECT_DIR="$HOME/assignment2-systems-main"', run_sh)
+        self.assertIn('$UV_PROJECT_DIR/.venv/bin/python', run_sh)
+
+        run_cmd = _render_run_cmd("cd ~/assignment2-systems-main && uv run")
+        self.assertIn("wsl.exe bash ./run.sh %*", run_cmd)
+
+        run_py = _render_run_py("Demo", ["m01"], "", "~/assignment2-systems-main", [{"src": "a.py", "dst": "a.py"}])
+        self.assertIn('EXTERNAL_SOURCE_DIR = "~/assignment2-systems-main"', run_py)
+        self.assertNotIn("<path-to-starter-repo>", run_py)
+
 
 if __name__ == "__main__":
     unittest.main()

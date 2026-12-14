@@ -1,0 +1,71 @@
+{
+  "change": {
+    "id": "wsl-runsh-path-uv-fallback-and-extdir-auto-infer",
+    "date": "2026-12-15",
+    "title": {
+      "zh-CN": "修复 PowerShell 下 `bash run.sh` 找不到 `uv`、自动从 WSL2 环境推导外部仓库路径并消除 `<...>` 语法报错",
+      "en": "Fix `uv: not found` in Non-Login WSL2 `run.sh`, Auto-Infer External Repo Dir, and Remove PowerShell `<...>` Syntax Errors"
+    },
+    "summary": {
+      "zh-CN": "彻底解决从 Windows PowerShell 直接运行导出项目时的 3 个痛点（`api/project_export.py` + `projects-library.tsx`）：1) `run.sh` 顶部自动补充 `$HOME/.local/bin:$HOME/.cargo/bin` 等 PATH，并在 `uv` 不在 PATH 时自动回退到 `$UV_PROJECT_DIR/.venv/bin/python`，彻底消除 PowerShell 调起非登录 WSL2 Shell 报 `exec: uv: not found` 的问题；同时 `run.cmd` 检测到 WSL2 环境时自动代理到 `wsl.exe bash ./run.sh %*`，`run.py` 自动把 `F:\\...` 转为 `/mnt/f/...`；2) 自动从 `local_python`（如 `cd ~/assignment2-systems-main && uv run` 或 `.venv` 路径）推导并写入 `external_source_dir`，导出后无需手动补填路径即可直接自动拷贝外部文件；3) 项目卡片同步命令彻底移除会触发 PowerShell `ParserError` 的 `<外部仓库路径>` 尖括号占位符，未填路径时给出安全引号示例和一键「去填路径 →」直达按钮。",
+      "en": "Fix three real-world Windows PowerShell + WSL2 project runner friction points (`api/project_export.py` + `projects-library.tsx`): 1) Prepend `$HOME/.local/bin:$HOME/.cargo/bin` to `PATH` inside exported `run.sh` and fall back to `$UV_PROJECT_DIR/.venv/bin/python` when `uv` is missing in non-login WSL2 shells (`exec: uv: not found`), delegate WSL2 `run.cmd` to `wsl.exe bash ./run.sh %*`, and auto-translate Windows drive paths to `/mnt/<drive>/...` inside `run.py`; 2) Auto-infer `external_source_dir` from `local_python` (`cd ~/... && uv run`, `--project`, or `.venv` paths) so exported projects auto-sync external files without re-entering paths; 3) Replace PowerShell-breaking `<外部仓库路径>` placeholders with quoted paths and a 1-click jump button to configure the path."
+    }
+  },
+  "section": "六、实现练习",
+  "paths": {
+    "api": [
+      "api/project_export.py"
+    ],
+    "web": [
+      "web/src/components/projects-library.tsx",
+      "web/src/lib/translations.ts"
+    ]
+  },
+  "problem": {
+    "key": "torchcode-build.infer-starter-repo-and-wsl-path",
+    "title": "实现从本地运行命令自动推导外部仓库路径与 WSL2 挂载路径转换",
+    "title_en": "Infer Starter Repo Directory from Run Command & Translate Windows Paths to WSL2",
+    "difficulty": "Easy",
+    "categories": ["Web 开发与数据工程/数据管线、备份与发布"],
+    "description": "实现 TorchCode 项目导出器中的路径推导与转换函数 `resolve_starter_repo_for_wsl(local_python, explicit_dir='')`：当用户未单独填写外部仓库路径时，从 `local_python`（如 `cd ~/assignment2-systems-main && uv run`、`uv run --project /opt/lab` 或 `F:\\repo\\.venv\\Scripts\\python.exe`）自动提取项目根目录；若提取结果是 Windows 盘符路径（如 `F:\\Desktop\\repo`），自动转换为 WSL2 挂载路径 `/mnt/f/Desktop/repo`。\n\n### Signature\n```python\ndef resolve_starter_repo_for_wsl(local_python: str, explicit_dir: str = \"\") -> str:\n    # Return explicit_dir or inferred root directory, converting Windows drive paths to /mnt/<drive>/...\n```\n\n### Requirements\n- 优先使用非空 `explicit_dir`；为空时依次从 `--project <dir>`、`cd <dir>`、`.../.venv/...`（兼容 POSIX 与 Windows）中提取目录\n- 若最终路径匹配 `^[A-Za-z]:[\\\\/]`，将盘符转为小写并输出 `/mnt/<drive>/<rest>`（`\\` 统一转为 `/` 且去除末尾多余 `/`）\n- 无法推导时返回空字符串 `\"\"`\n\n### Steps\n1. 取 `explicit_dir.strip()`；若为空则按 `--project` → `cd` → `.venv` 顺序正则提取\n2. 去除首尾引号与尾部斜杠 → 若为 Windows 盘符路径则转为 `/mnt/<drive>/...` 并返回\n\n> **提示**\n> 把仓库路径自动从 `uv run` / `.venv` 命令里提取出来并转成 WSL2 路径，可以避免用户在界面和终端里重复输入路径或踩 PowerShell 语法坑。",
+    "description_en": "Implement `resolve_starter_repo_for_wsl(local_python, explicit_dir='')`: prefer `explicit_dir`, otherwise infer the starter repo root from `local_python` (`--project`, `cd`, or `.venv` paths), and translate Windows drive paths (`F:\\Desktop\\repo`) into WSL2 mount paths (`/mnt/f/Desktop/repo`).\n\n### Signature\n```python\ndef resolve_starter_repo_for_wsl(local_python: str, explicit_dir: str = \"\") -> str:\n    # Return explicit_dir or inferred root directory, converting Windows drive paths to /mnt/<drive>/...\n```\n\n### Requirements\n- Prefer non-empty `explicit_dir`; otherwise infer in order from `--project <dir>`, `cd <dir>`, or `.../.venv/...` (POSIX or Windows)\n- If the resolved path starts with a Windows drive (`[A-Za-z]:\\` or `/`), convert to `/mnt/<lower-drive>/<posix-rest>` without trailing slash\n- Return `\"\"` when nothing can be inferred\n\n### Steps\n1. Use `explicit_dir.strip()` if present; else extract via `--project` -> `cd` -> `.venv`\n2. Strip quotes and trailing slashes -> convert Windows drive paths to `/mnt/<drive>/...` and return\n\n> **Hint**\n> Inferring the repo root directly from `uv run` or `.venv` commands eliminates repetitive path entry across Windows and WSL2.",
+    "examples": [
+      {
+        "input": "resolve_starter_repo_for_wsl('cd ~/assignment2-systems-main && uv run')",
+        "output": "'~/assignment2-systems-main'",
+        "explanation": "从 `cd ... && uv run` 自动提取出 WSL2 仓库路径 `~/assignment2-systems-main`。",
+        "explanation_en": "Extracts `~/assignment2-systems-main` from `cd ... && uv run`."
+      },
+      {
+        "input": "resolve_starter_repo_for_wsl(r'F:\\Desktop\\job\\repo\\.venv\\Scripts\\python.exe')",
+        "output": "'/mnt/f/Desktop/job/repo'",
+        "explanation": "从 Windows `.venv` 路径提取项目根目录，并转换为 WSL2 挂载路径 `/mnt/f/Desktop/job/repo`。",
+        "explanation_en": "Extracts the parent directory of `.venv` and converts `F:\\...` to `/mnt/f/...`."
+      }
+    ],
+    "images": [],
+    "initial_code": "import re\n\n# ✏️ YOUR IMPLEMENTATION HERE\n\ndef resolve_starter_repo_for_wsl(local_python: str, explicit_dir: str = \"\") -> str:\n    pass  # Infer repo root from explicit_dir or local_python and convert Windows drive paths to /mnt/<drive>/...\n",
+    "solution": "### 背景与直觉\n用户在 Windows PowerShell 里跑 WSL2 项目时，常只填了 `cd ~/assignment2-systems-main && uv run` 却没单独填「外部仓库路径」，或者填了 Windows 盘符路径 `F:\\Desktop\\...`。最朴素的写法直接要求用户手填 `--from <路径>`，结果既多打字又容易在 PowerShell 里因为 `<` 符号触发语法错误。\n\n### 核心思路与手算推演\n不变量：只要 `explicit_dir` 或 `local_python` 中包含仓库根目录，就优先提取它，并把任何 `X:\\...` 规范化为 WSL2 可直接访问的 `/mnt/x/...`。\n手算样例：`local_python = 'F:\\\\Desktop\\\\repo\\\\.venv\\\\Scripts\\\\python.exe'` → 命中 `.venv` 前缀得 `F:\\Desktop\\repo` → 匹配盘符 `F` 转小写 `f`，反斜杠转 `/` → 输出 `'/mnt/f/Desktop/repo'`。\n\n### 完整代码\n```python\nimport re\n\ndef resolve_starter_repo_for_wsl(local_python: str, explicit_dir: str = \"\") -> str:\n    raw = (explicit_dir or \"\").strip().strip('\"').strip(\"'\")\n    if not raw:\n        hint = (local_python or \"\").strip()\n        for pattern in (\n            r\"--project\\s+[\\\"']?([^\\\"'\\s;&|]+)[\\\"']?\",\n            r\"\\bcd\\s+[\\\"']?([^\\\"'\\s;&|]+)[\\\"']?\",\n            r\"(~?\\/[^\\s\\\"';&|]+?)\\/\\.venv(?:\\/|$)\",\n            r\"([A-Za-z]:[\\\\/][^\\\"';)>\\r\\n]+?)[\\\\/]\\.venv(?:[\\\\/]|$)\",\n        ):\n            match = re.search(pattern, hint, re.IGNORECASE)\n            if match:\n                raw = match.group(1).strip()\n                break\n    if not raw:\n        return \"\"\n    win = re.match(r'^([A-Za-z]):[\\\\/](.*)$', raw)\n    if win:\n        drive = win.group(1).lower()\n        rest = win.group(2).replace('\\\\', '/').rstrip('/')\n        return f'/mnt/{drive}/{rest}' if rest else f'/mnt/{drive}'\n    return raw.rstrip('/') if raw != '/' else '/'\n```\n\n### 复杂度分析\n设 `L` 为输入命令字符串长度。时间复杂度 $O(L)$（最多 4 次线性正则扫描）；额外空间复杂度 $O(L)$。\n\n### 常见误区\n- **把盘符保留为大写 `/mnt/F/...`**：WSL2 挂载点区分大小写，一律为小写 `/mnt/f/...`。\n- **忘记去掉末尾斜杠**：导致输出 `/mnt/f/repo/` 与预期路径拼接或比较不一致。\n- **直接对 POSIX 根 `/` 做 `rstrip('/')`**：会把 `/` 削成空字符串，需特判保留 `'/'`。\n\n**一句话记住**：按 `--project → cd → .venv` 自动提取根目录，Windows 盘符一律小写转 `/mnt/<drive>/...`。",
+    "solution_en": "### Context & Intuition\nUsers running WSL2 projects from Windows PowerShell often configure `cd ~/repo && uv run` without repeating the external repo path—or paste a Windows drive path `F:\\Desktop\\...`. Inferring the root automatically and translating drive paths removes redundant input and PowerShell syntax traps.\n\n### Core Idea & Hand-Worked Trace\nInvariant: extract the root directory from `explicit_dir` or `local_python`, normalizing any `X:\\...` to `/mnt/x/...`.\nTrace: `F:\\Desktop\\repo\\.venv\\Scripts\\python.exe` -> `.venv` prefix `F:\\Desktop\\repo` -> lowercase drive `f` + forward slashes -> `'/mnt/f/Desktop/repo'`.\n\n### Complete Code\n```python\nimport re\n\ndef resolve_starter_repo_for_wsl(local_python: str, explicit_dir: str = \"\") -> str:\n    raw = (explicit_dir or \"\").strip().strip('\"').strip(\"'\")\n    if not raw:\n        hint = (local_python or \"\").strip()\n        for pattern in (\n            r\"--project\\s+[\\\"']?([^\\\"'\\s;&|]+)[\\\"']?\",\n            r\"\\bcd\\s+[\\\"']?([^\\\"'\\s;&|]+)[\\\"']?\",\n            r\"(~?\\/[^\\s\\\"';&|]+?)\\/\\.venv(?:\\/|$)\",\n            r\"([A-Za-z]:[\\\\/][^\\\"';)>\\r\\n]+?)[\\\\/]\\.venv(?:[\\\\/]|$)\",\n        ):\n            match = re.search(pattern, hint, re.IGNORECASE)\n            if match:\n                raw = match.group(1).strip()\n                break\n    if not raw:\n        return \"\"\n    win = re.match(r'^([A-Za-z]):[\\\\/](.*)$', raw)\n    if win:\n        drive = win.group(1).lower()\n        rest = win.group(2).replace('\\\\', '/').rstrip('/')\n        return f'/mnt/{drive}/{rest}' if rest else f'/mnt/{drive}'\n    return raw.rstrip('/') if raw != '/' else '/'\n```\n\n### Complexity Analysis\nFor command length `L`: time $O(L)$; extra space $O(L)$.\n\n### Common Pitfalls\n- **Uppercase drive letter `/mnt/F/...`**: WSL2 mount points are lowercase (`/mnt/f/...`).\n- **Leaving trailing slashes**: breaks exact path matching.\n- **Stripping root `'/'` to `''`**: preserve `'/'` explicitly.\n\n**Key Takeaway**: Infer via `--project -> cd -> .venv` and lowercase-translate Windows drive paths to `/mnt/<drive>/...`.",
+    "test_cases": [
+      {
+        "id": "infer-from-cd-uv",
+        "name": "从 cd && uv run 推导",
+        "code": "assert resolve_starter_repo_for_wsl('cd ~/assignment2-systems-main && uv run') == '~/assignment2-systems-main'",
+        "enabled": true
+      },
+      {
+        "id": "convert-windows-venv",
+        "name": "Windows .venv 转 WSL2 路径",
+        "code": "assert resolve_starter_repo_for_wsl(r'F:\\Desktop\\job\\repo\\.venv\\Scripts\\python.exe') == '/mnt/f/Desktop/job/repo'",
+        "enabled": true
+      },
+      {
+        "id": "explicit-dir-wins",
+        "name": "显式目录优先且转 WSL2",
+        "code": "assert resolve_starter_repo_for_wsl('cd ~/other && uv run', 'D:\\\\labs\\\\cs336\\\\') == '/mnt/d/labs/cs336'",
+        "enabled": true
+      }
+    ]
+  }
+}

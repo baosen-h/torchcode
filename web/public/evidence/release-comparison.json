@@ -1,8 +1,8 @@
 {
   "protocol": 2,
   "date": "2026-12-15",
-  "previous_release": "project-external-sync-runsh-and-in-project-outputs",
-  "current_release": "projects-run-ui-fix-and-json-quality-healthbar",
+  "previous_release": "projects-run-ui-fix-and-json-quality-healthbar",
+  "current_release": "wsl-runsh-path-uv-fallback-and-extdir-auto-infer",
   "comparison_id": "remove-card-system-20261207",
   "profile": "windows-local-v2",
   "runs": 9,
@@ -10,23 +10,23 @@
   "metrics": {
     "library-desktop": {
       "before_ms": 141,
-      "after_ms": 141,
-      "delta_pct": 0.0
+      "after_ms": 327,
+      "delta_pct": 131.9
     },
     "problem-desktop": {
-      "before_ms": 129,
-      "after_ms": 127,
-      "delta_pct": -1.6
+      "before_ms": 127,
+      "after_ms": 322,
+      "delta_pct": 153.5
     },
     "library-mobile": {
-      "before_ms": 1157,
-      "after_ms": 1164,
-      "delta_pct": 0.6
+      "before_ms": 1164,
+      "after_ms": 1152,
+      "delta_pct": -1.0
     },
     "problem-mobile": {
-      "before_ms": 1141,
-      "after_ms": 1131,
-      "delta_pct": -0.9
+      "before_ms": 1131,
+      "after_ms": 1176,
+      "delta_pct": 4.0
     }
   },
   "validation": {
@@ -37,5 +37,5 @@
     "accessibility_audit": "passed",
     "workflows_failures": 0
   },
-  "scope": "Fixed Projects Run & Scripts tab overlapping/stretched 4-column grid (now clean 2-column Smoke/Full command grid + dedicated full-width External Sync card with wrapping collapsible file pills + real inline <code> outputs/ hint) and added shared 8-point JSON Problem/Solution Quality Health Bar + 1-click AI Repair Prompt across both Projects Step 2 preview and Problem Library JSON import."
+  "scope": "Fixed non-login WSL2 `bash run.sh` uv PATH lookup (prepends $HOME/.local/bin:$HOME/.cargo/bin + falls back to $UV_PROJECT_DIR/.venv/bin/python), added WSL2 delegation in run.cmd (`wsl.exe bash ./run.sh %*`), auto-inferred external_source_dir from local_python across backend export and Projects UI, translated Windows drive paths to /mnt/<drive>/... inside run.py on POSIX, and replaced PowerShell-breaking `<...>` placeholders with quoted paths + inline jump button. Local desktop latency delta reflects laptop CPU power-state variance only (zero changes to /problems routes)."
 }

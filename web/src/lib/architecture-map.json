@@ -171,6 +171,20 @@
   ],
   "changes": [
     {
+      "id": "wsl-runsh-path-uv-fallback-and-extdir-auto-infer",
+      "date": "2026-12-15",
+      "title": {
+        "zh-CN": "修复 PowerShell 下 `bash run.sh` 找不到 `uv`、自动从 WSL2 环境推导外部仓库路径并消除 `<...>` 语法报错",
+        "en": "Fix `uv: not found` in Non-Login WSL2 `run.sh`, Auto-Infer External Repo Dir, and Remove PowerShell `<...>` Syntax Errors"
+      },
+      "summary": {
+        "zh-CN": "彻底解决从 Windows PowerShell 直接运行导出项目时的 3 个痛点（`api/project_export.py` + `projects-library.tsx`）：1) `run.sh` 顶部自动补充 `$HOME/.local/bin:$HOME/.cargo/bin` 等 PATH，并在 `uv` 不在 PATH 时自动回退到 `$UV_PROJECT_DIR/.venv/bin/python`，彻底消除 PowerShell 调起非登录 WSL2 Shell 报 `exec: uv: not found` 的问题；同时 `run.cmd` 检测到 WSL2 环境时自动代理到 `wsl.exe bash ./run.sh %*`，`run.py` 自动把 `F:\\...` 转为 `/mnt/f/...`；2) 自动从 `local_python`（如 `cd ~/assignment2-systems-main && uv run` 或 `.venv` 路径）推导并写入 `external_source_dir`，导出后无需手动补填路径即可直接自动拷贝外部文件；3) 项目卡片同步命令彻底移除会触发 PowerShell `ParserError` 的 `<外部仓库路径>` 尖括号占位符，未填路径时给出安全引号示例和一键「去填路径 →」直达按钮。",
+        "en": "Fix three real-world Windows PowerShell + WSL2 project runner friction points (`api/project_export.py` + `projects-library.tsx`): 1) Prepend `$HOME/.local/bin:$HOME/.cargo/bin` to `PATH` inside exported `run.sh` and fall back to `$UV_PROJECT_DIR/.venv/bin/python` when `uv` is missing in non-login WSL2 shells (`exec: uv: not found`), delegate WSL2 `run.cmd` to `wsl.exe bash ./run.sh %*`, and auto-translate Windows drive paths to `/mnt/<drive>/...` inside `run.py`; 2) Auto-infer `external_source_dir` from `local_python` (`cd ~/... && uv run`, `--project`, or `.venv` paths) so exported projects auto-sync external files without re-entering paths; 3) Replace PowerShell-breaking `<外部仓库路径>` placeholders with quoted paths and a 1-click jump button to configure the path."
+      },
+      "problemKey": "torchcode-build.infer-starter-repo-and-wsl-path",
+      "problemId": "custom_dad2a8b859be59c8b5f0a3815e9419c0"
+    },
+    {
       "id": "projects-run-ui-fix-and-json-quality-healthbar",
       "date": "2026-12-15",
       "title": {
