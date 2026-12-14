@@ -75,11 +75,11 @@ class DocumentAndAgentTests(unittest.TestCase):
                 {
                     "id": "aa_1",
                     "page": 1,
-                    "x": 0.04,
-                    "y": 0.25,
-                    "width": 0.92,
-                    "height": 0.28,
-                    "paper": "grid",
+                    "x": 0.0,
+                    "y": 0.52,
+                    "width": 1.0,
+                    "height": 1.25,
+                    "paper": "blank",
                     "text": "Step 1: apply Cauchy-Schwarz",
                     "strokes": [
                         {

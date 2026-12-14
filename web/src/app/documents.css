@@ -1486,7 +1486,8 @@
 .pdf-viewer-shell[data-reader-theme="sepia"] .pdf-reader-scroll {
   background: #24211c;
 }
-.pdf-viewer-shell[data-reader-theme="sepia"] .pdfViewer .page .canvasWrapper {
+.pdf-viewer-shell[data-reader-theme="sepia"] .pdfViewer .page .canvasWrapper,
+.pdf-viewer-shell[data-reader-theme="sepia"] .pdf-spliced-canvas {
   filter: sepia(0.24) contrast(0.97) brightness(0.98);
 }
 .pdf-viewer-shell[data-reader-theme="night"] .pdf-reader-scroll {
@@ -1496,7 +1497,8 @@
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.52);
   border-color: rgba(255, 255, 255, 0.06);
 }
-.pdf-viewer-shell[data-reader-theme="night"] .pdfViewer .page .canvasWrapper {
+.pdf-viewer-shell[data-reader-theme="night"] .pdfViewer .page .canvasWrapper,
+.pdf-viewer-shell[data-reader-theme="night"] .pdf-spliced-canvas {
   filter: invert(0.89) hue-rotate(180deg) contrast(0.96) brightness(0.94);
 }
 .pdf-viewer-shell[data-reader-theme="midnight"] .pdf-reader-scroll {
@@ -1506,7 +1508,8 @@
   box-shadow: 0 12px 36px rgba(0, 0, 0, 0.68);
   border-color: rgba(255, 255, 255, 0.05);
 }
-.pdf-viewer-shell[data-reader-theme="midnight"] .pdfViewer .page .canvasWrapper {
+.pdf-viewer-shell[data-reader-theme="midnight"] .pdfViewer .page .canvasWrapper,
+.pdf-viewer-shell[data-reader-theme="midnight"] .pdf-spliced-canvas {
   filter: invert(0.93) grayscale(0.15) hue-rotate(180deg) contrast(1.06) brightness(0.86);
 }
 
@@ -2209,6 +2212,204 @@
 }
 .doc-answer-body .pdf-drawing-canvas {
   z-index: 3;
+}
+
+/* ==================== Spliced In-Page PDF Answer Gap ==================== */
+.pdf-drawing-page-box.is-spliced {
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.32);
+}
+.pdf-spliced-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  z-index: 1;
+  pointer-events: none;
+}
+.pdf-drawing-page-box .pdf-drawing-canvas {
+  z-index: 3;
+}
+
+.pdf-spliced-gap {
+  position: absolute;
+  z-index: 4;
+  pointer-events: none;
+  border-top: 1px dashed rgba(96, 165, 250, 0.52);
+  border-bottom: 1px dashed rgba(96, 165, 250, 0.52);
+  box-sizing: border-box;
+  transition: border-color 140ms ease;
+}
+.pdf-spliced-gap:hover {
+  border-color: rgba(59, 130, 246, 0.85);
+}
+.pdf-spliced-gap.is-drawing-passthrough {
+  pointer-events: none;
+  border-color: rgba(96, 165, 250, 0.34);
+}
+
+.pdf-gap-seam {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 10px;
+  pointer-events: auto;
+  cursor: ns-resize;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  touch-action: none;
+  z-index: 6;
+}
+.pdf-gap-seam.is-top {
+  top: -5px;
+}
+.pdf-gap-seam.is-bottom {
+  bottom: -5px;
+}
+.pdf-gap-seam span {
+  width: 44px;
+  height: 3.5px;
+  border-radius: 999px;
+  background: rgba(59, 130, 246, 0.45);
+  transition: width 120ms ease, background 120ms ease;
+}
+.pdf-gap-seam:hover span {
+  width: 68px;
+  background: #3b82f6;
+}
+
+.pdf-gap-pill {
+  position: absolute;
+  top: 4px;
+  right: 8px;
+  z-index: 7;
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 6px;
+  border-radius: 8px;
+  border: 1px solid rgba(59, 130, 246, 0.35);
+  background: rgba(255, 255, 255, 0.9);
+  backdrop-filter: blur(6px);
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.14);
+  opacity: 0.72;
+  transition: opacity 120ms ease;
+}
+.pdf-spliced-gap:hover .pdf-gap-pill,
+.pdf-gap-pill:focus-within {
+  opacity: 1;
+}
+.pdf-spliced-gap.theme-night .pdf-gap-pill,
+.pdf-spliced-gap.theme-midnight .pdf-gap-pill {
+  background: rgba(24, 26, 35, 0.92);
+  border-color: rgba(96, 165, 250, 0.4);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.48);
+}
+.pdf-spliced-gap.theme-night .doc-answer-btn,
+.pdf-spliced-gap.theme-midnight .doc-answer-btn,
+.pdf-spliced-gap.theme-night .doc-answer-col-btn,
+.pdf-spliced-gap.theme-midnight .doc-answer-col-btn {
+  color: #cbd5e1;
+}
+.pdf-spliced-gap.theme-night .doc-answer-btn.is-active,
+.pdf-spliced-gap.theme-midnight .doc-answer-btn.is-active,
+.pdf-spliced-gap.theme-night .doc-answer-col-btn.is-active,
+.pdf-spliced-gap.theme-midnight .doc-answer-col-btn.is-active {
+  background: rgba(96, 165, 250, 0.28);
+  color: #ffffff;
+}
+.pdf-gap-move {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding-inline: 3px 4px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #1d4ed8;
+  cursor: ns-resize;
+  touch-action: none;
+  user-select: none;
+  white-space: nowrap;
+}
+.pdf-spliced-gap.theme-night .pdf-gap-move,
+.pdf-spliced-gap.theme-midnight .pdf-gap-move {
+  color: #93c5fd;
+}
+
+.pdf-gap-textarea {
+  position: absolute;
+  inset: 28px 14px 10px 14px;
+  width: calc(100% - 28px);
+  height: calc(100% - 38px);
+  border: 0;
+  resize: none;
+  background: transparent;
+  color: #18181b;
+  font-family: inherit;
+  font-size: 14px;
+  line-height: 1.7;
+  padding: 2px 4px;
+  pointer-events: auto;
+  z-index: 5;
+}
+.pdf-gap-textarea:focus {
+  outline: none;
+}
+.pdf-gap-textarea.is-passthrough {
+  pointer-events: none;
+}
+.pdf-spliced-gap.theme-sepia .pdf-gap-textarea {
+  color: #2b241c;
+}
+.pdf-spliced-gap.theme-night .pdf-gap-textarea,
+.pdf-spliced-gap.theme-midnight .pdf-gap-textarea {
+  color: #ececf2;
+}
+.pdf-gap-textarea::placeholder {
+  color: rgba(100, 116, 139, 0.65);
+}
+
+/* Interactive split-line picker overlay */
+.reader-split-banner {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 7px 14px;
+  background: rgba(59, 130, 246, 0.16);
+  border-bottom: 1px solid rgba(96, 165, 250, 0.42);
+  color: #dbeafe;
+  font-size: 13px;
+}
+.pdf-split-picker-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 8;
+  pointer-events: auto;
+  cursor: crosshair;
+}
+.pdf-split-guide {
+  position: absolute;
+  height: 0;
+  border-top: 2px dashed #3b82f6;
+  pointer-events: none;
+  transform: translateY(-1px);
+  box-shadow: 0 0 10px rgba(59, 130, 246, 0.55);
+}
+.pdf-split-guide span {
+  position: absolute;
+  right: 8px;
+  top: -26px;
+  padding: 3px 9px;
+  border-radius: 6px;
+  background: #2563eb;
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+  box-shadow: 0 4px 12px rgba(37, 99, 235, 0.45);
 }
 
 /* ==================== Ask Web AI Current-Page Modal ==================== */

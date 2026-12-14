@@ -77,7 +77,11 @@
         "web/src/app/(workspace)/documents/page.tsx",
         "web/src/components/document-notes-panel.tsx",
         "web/src/components/document-answer-area.tsx",
-        "web/src/components/document-web-ai-modal.tsx"
+        "web/src/components/document-web-ai-modal.tsx",
+        "web/package.json",
+        "web/package-lock.json",
+        "web/src/lib/pdf-splice.ts",
+        "web/src/lib/pdf-export.ts"
       ]
     },
     {
@@ -161,6 +165,20 @@
     }
   ],
   "changes": [
+    {
+      "id": "pdf-spliced-answer-gaps-export-and-concise-webai",
+      "date": "2026-12-14",
+      "title": {
+        "zh-CN": "PDF 原页裂开式无缝答题区、带批注导出新 PDF（pdf-lib）与「简短清晰」Web AI 提示词",
+        "en": "Seamless In-Page Spliced PDF Answer Gaps, Annotated PDF Export (pdf-lib), and Concise Web AI Tutor Prompt"
+      },
+      "summary": {
+        "zh-CN": "围绕真实纸感演草、带批注归档与 AI 伴读可读性完成 3 项升级：1) 重构答题区为「原页裂开式无缝空白区」（`web/src/lib/pdf-splice.ts` + `document-answer-area.tsx` + `pdf-reader.tsx`）：不再用浮窗遮挡原文，而是按全宽 / 左栏 / 右栏从点击的切开线直接裂开 PDF 页面，将后半段原文顺滑下移并在中间无缝嵌入空白书写区，支持在统一画布上跨 PDF 与中间空白直接涂鸦/打字、拖动上下边缘向上/向下延展（自动重映射原页高亮与全部手写笔迹不拉伸不偏移）、单块删除或一键清空本页还原原页；2) 新增「导出批注 PDF」（`web/src/lib/pdf-export.ts`，动态按需加载 `pdf-lib` 零首屏开销）：对未批注页 100% 无损拷贝矢量原页，对已裂开答题区页物理扩展页面高度并通过 `embedPage` 裁剪拼接上下矢量片段，叠加 2x 高清透明 PNG 批注层（含高亮、涂鸦、底纹与中英文打字笔记）；3) 收紧阅读器「问 Web AI」提示词（`document-web-ai-modal.tsx`），对齐全站「简短清晰」规范，并自动合成裂开后的完整页面截图。",
+        "en": "Deliver three active-reading upgrades: 1) True In-Page Spliced PDF Answer Gaps (`web/src/lib/pdf-splice.ts` + `document-answer-area.tsx` + `pdf-reader.tsx`): splits the PDF page right at a chosen cut line (Full / Left / Right column), shifting lower content smoothly downward and opening seamless blank writing space directly connected to the PDF—write/draw continuously across PDF + middle blank area, extend upward or downward with automatic stroke & highlight coordinate remapping, delete any single split or clear the whole page; 2) Annotated PDF Export (`web/src/lib/pdf-export.ts`, lazy-loaded `pdf-lib` with zero initial bundle cost): lossless vector copy for untouched pages, physical page height expansion with clipped `embedPage` slices for spliced pages, plus a crisp 2x transparent PNG annotation layer (highlights, freehand strokes, paper pattern, and CJK typed notes); 3) Concise Web AI Tutor Prompt (`document-web-ai-modal.tsx`): aligned with TorchCode's 简短清晰 rule and updated to composite the spliced PDF page."
+      },
+      "problemKey": "torchcode-build.compute-spliced-pdf-layout",
+      "problemId": "custom_c645a6d7d4595d638624a9f268469a32"
+    },
     {
       "id": "reader-answer-areas-and-web-ai-page-tutor",
       "date": "2026-12-14",

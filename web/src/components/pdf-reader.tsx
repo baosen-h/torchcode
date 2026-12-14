@@ -7,7 +7,16 @@ import { ChevronDown, ChevronRight, LayoutGrid, ListTree } from "lucide-react";
 import { apiRequestHeaders } from "@/lib/api";
 import type { AnswerArea, DrawingStroke, ReaderTheme, TextHighlight } from "@/lib/documents";
 import { useLanguage } from "@/lib/i18n";
-import { AnswerAreaOverlay } from "./document-answer-area";
+import {
+  columnBounds,
+  computeSplicedLayout,
+  mapExpandedYToOriginal,
+  mapOriginalRectToExpanded,
+  renderSplicedPdfToCanvas,
+  type SpliceColumn,
+  type SplicedPageLayout,
+} from "@/lib/pdf-splice";
+import { SplicedGapOverlay, type AnswerAreaResizeMeta } from "./document-answer-area";
 import { PageDrawingLayer, type DrawingBrushState } from "./document-drawing-panel";
 import "pdfjs-dist/web/pdf_viewer.css";
 
@@ -31,6 +40,7 @@ type PageOverlayBox = {
   top: number;
   left: number;
   width: number;
+  baseHeight: number;
   height: number;
 };
 
@@ -59,8 +69,11 @@ type Props = {
   isReadOnly?: boolean;
   activeHighlightId?: string;
   onSelectHighlight?: (id: string) => void;
-  onUpdateAnswerArea?: (id: string, patch: Partial<AnswerArea>) => void;
+  onUpdateAnswerArea?: (id: string, patch: Partial<AnswerArea>, meta?: AnswerAreaResizeMeta) => void;
   onDeleteAnswerArea?: (id: string) => void;
+  isPickingSplit?: boolean;
+  splitColumn?: SpliceColumn;
+  onPickSplitLine?: (pageNumber: number, cutY: number) => void;
   readerTheme?: ReaderTheme;
   isDrawingActive: boolean;
   brush: DrawingBrushState;
@@ -241,6 +254,40 @@ function PdfOutlineBranch({
   );
 }
 
+function SplicedPdfPageCanvas({
+  pageNumber,
+  viewerHostRef,
+  layout,
+  renderTick,
+}: {
+  pageNumber: number;
+  viewerHostRef: React.RefObject<HTMLDivElement | null>;
+  layout: SplicedPageLayout;
+  renderTick: number;
+}) {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+
+  useEffect(() => {
+    const draw = () => {
+      const dst = canvasRef.current;
+      const host = viewerHostRef.current;
+      if (!dst || !host) return;
+      const src = host.querySelector<HTMLCanvasElement>(`.page[data-page-number="${pageNumber}"] canvas`);
+      if (src && src.width > 0 && src.height > 0) {
+        renderSplicedPdfToCanvas(src, dst, layout);
+      }
+    };
+    const frame = window.requestAnimationFrame(draw);
+    const timer = window.setTimeout(draw, 180);
+    return () => {
+      window.cancelAnimationFrame(frame);
+      window.clearTimeout(timer);
+    };
+  }, [pageNumber, viewerHostRef, layout, renderTick]);
+
+  return <canvas ref={canvasRef} className="pdf-spliced-canvas" aria-hidden="true" />;
+}
+
 export function PdfReader({
   url,
   initialPage,
@@ -257,6 +304,9 @@ export function PdfReader({
   onSelectHighlight,
   onUpdateAnswerArea,
   onDeleteAnswerArea,
+  isPickingSplit = false,
+  splitColumn = "full",
+  onPickSplitLine,
   readerTheme = "day",
   isDrawingActive,
   brush,
@@ -273,7 +323,28 @@ export function PdfReader({
   const [outline, setOutline] = useState<ResolvedOutlineNode[]>([]);
   const [sidebarTab, setSidebarTab] = useState<SidebarTab>("thumbnails");
   const [pageBoxes, setPageBoxes] = useState<PageOverlayBox[]>([]);
+  const [renderTick, setRenderTick] = useState(0);
+  const [hoverSplit, setHoverSplit] = useState<{ pageNumber: number; yNorm: number } | null>(null);
   const { t } = useLanguage();
+
+  const layoutByPage = useMemo(() => {
+    const grouped = new Map<number, AnswerArea[]>();
+    for (const area of answerAreas) {
+      const list = grouped.get(area.page);
+      if (list) list.push(area);
+      else grouped.set(area.page, [area]);
+    }
+    const layouts = new Map<number, SplicedPageLayout>();
+    for (const [pageNum, list] of grouped.entries()) {
+      layouts.set(pageNum, computeSplicedLayout(list));
+    }
+    return layouts;
+  }, [answerAreas]);
+
+  const layoutByPageRef = useRef(layoutByPage);
+  useEffect(() => {
+    layoutByPageRef.current = layoutByPage;
+  }, [layoutByPage]);
 
   // Compute React-owned overlay boxes without portaling into PDF.js-managed DOM nodes (100% crash-free on unmount)
   const syncPageBoxes = useCallback(() => {
@@ -281,25 +352,51 @@ export function PdfReader({
     const viewerHost = viewerHostRef.current;
     if (!scrollRoot || !viewerHost) return;
     const nodes = Array.from(viewerHost.querySelectorAll<HTMLElement>(".page[data-page-number]"));
+    const layouts = layoutByPageRef.current;
+
+    // First pass: apply bottom spacing so subsequent PDF.js pages shift smoothly below any spliced page
+    for (const el of nodes) {
+      const pageNumber = Number(el.dataset.pageNumber);
+      const baseHeight = el.clientHeight;
+      const layout = layouts.get(pageNumber);
+      const extraPx =
+        layout && layout.totalScale > 1.0001 && baseHeight > 20
+          ? Math.round(baseHeight * (layout.totalScale - 1))
+          : 0;
+      const desiredMargin = extraPx > 0 ? `${extraPx + 14}px` : "";
+      if (el.style.marginBottom !== desiredMargin) {
+        el.style.marginBottom = desiredMargin;
+      }
+    }
+
+    // Second pass: read final offsetTop/Left after layout flow so every page overlay aligns pixel-perfectly
     const baseTop = viewerHost.offsetTop;
     const baseLeft = viewerHost.offsetLeft;
     const next: PageOverlayBox[] = [];
     for (const el of nodes) {
       const pageNumber = Number(el.dataset.pageNumber);
       const width = el.clientWidth;
-      const height = el.clientHeight;
-      if (Number.isInteger(pageNumber) && pageNumber >= 1 && width > 20 && height > 20) {
+      const baseHeight = el.clientHeight;
+      if (Number.isInteger(pageNumber) && pageNumber >= 1 && width > 20 && baseHeight > 20) {
+        const layout = layouts.get(pageNumber);
+        const totalScale = layout ? layout.totalScale : 1;
         next.push({
           pageNumber,
           top: baseTop + el.offsetTop,
           left: baseLeft + el.offsetLeft,
           width,
-          height,
+          baseHeight,
+          height: Math.round(baseHeight * totalScale),
         });
       }
     }
     setPageBoxes(next);
   }, []);
+
+  useEffect(() => {
+    const frame = window.requestAnimationFrame(syncPageBoxes);
+    return () => window.cancelAnimationFrame(frame);
+  }, [layoutByPage, syncPageBoxes]);
 
   useEffect(() => {
     const scrollRoot = container.current;
@@ -417,14 +514,23 @@ export function PdfReader({
             "scalechanging",
             () => {
               report();
+              setRenderTick((n) => n + 1);
               window.requestAnimationFrame(syncPageBoxes);
             },
             { signal },
           );
-          bus.on("pagerendered", syncPageBoxes, { signal });
+          bus.on(
+            "pagerendered",
+            () => {
+              setRenderTick((n) => n + 1);
+              syncPageBoxes();
+            },
+            { signal },
+          );
           bus.on(
             "rotationchanging",
             () => {
+              setRenderTick((n) => n + 1);
               window.requestAnimationFrame(syncPageBoxes);
             },
             { signal },
@@ -568,35 +674,50 @@ export function PdfReader({
           <div className="pdfViewer" ref={viewerHostRef} />
           {/* React-owned overlay stage (sibling of .pdfViewer) — never portals into PDF.js DOM */}
           <div className="pdf-drawing-stage">
-            {pageBoxes.map(({ pageNumber, top, left, width, height }) => {
+            {pageBoxes.map(({ pageNumber, top, left, width, baseHeight, height }) => {
               const pageHighlights = highlights.filter((hl) => hl.page === pageNumber && hl.rects.length > 0);
-              const pageAnswerAreas = answerAreas.filter((area) => area.page === pageNumber);
+              const layout = layoutByPage.get(pageNumber) ?? computeSplicedLayout([]);
+              const hasSplice = layout.gaps.length > 0;
+              const splitPreviewBounds = columnBounds(splitColumn);
               return (
                 <div
                   key={`draw-box-${pageNumber}`}
-                  className="pdf-drawing-page-box"
+                  className={`pdf-drawing-page-box ${hasSplice ? "is-spliced" : ""}`}
                   style={{ top, left, width, height }}
                 >
+                  {hasSplice && (
+                    <SplicedPdfPageCanvas
+                      pageNumber={pageNumber}
+                      viewerHostRef={viewerHostRef}
+                      layout={layout}
+                      renderTick={renderTick}
+                    />
+                  )}
                   {pageHighlights.length > 0 && (
                     <div className="pdf-highlight-layer" data-reader-theme={readerTheme}>
                       {pageHighlights.map((hl) =>
-                        hl.rects.map(([rx, ry, rw, rh], idx) => (
-                          <button
-                            key={`${hl.id}-${idx}`}
-                            type="button"
-                            className={`pdf-highlight-rect color-${hl.color} ${activeHighlightId === hl.id ? "is-active" : ""}`}
-                            style={{
-                              left: `${rx * 100}%`,
-                              top: `${ry * 100}%`,
-                              width: `${rw * 100}%`,
-                              height: `${rh * 100}%`,
-                              pointerEvents: isDrawingActive ? "none" : "auto",
-                            }}
-                            title={hl.note ? hl.note : hl.quote}
-                            aria-label={hl.note ? hl.note : hl.quote}
-                            onClick={() => onSelectHighlight?.(hl.id)}
-                          />
-                        )),
+                        hl.rects.map((rawRect, idx) => {
+                          const [rx, ry, rw, rh] = hasSplice
+                            ? mapOriginalRectToExpanded(rawRect, layout)
+                            : rawRect;
+                          return (
+                            <button
+                              key={`${hl.id}-${idx}`}
+                              type="button"
+                              className={`pdf-highlight-rect color-${hl.color} ${activeHighlightId === hl.id ? "is-active" : ""}`}
+                              style={{
+                                left: `${rx * 100}%`,
+                                top: `${ry * 100}%`,
+                                width: `${rw * 100}%`,
+                                height: `${rh * 100}%`,
+                                pointerEvents: isDrawingActive || isPickingSplit ? "none" : "auto",
+                              }}
+                              title={hl.note ? hl.note : hl.quote}
+                              aria-label={hl.note ? hl.note : hl.quote}
+                              onClick={() => onSelectHighlight?.(hl.id)}
+                            />
+                          );
+                        }),
                       )}
                     </div>
                   )}
@@ -604,25 +725,55 @@ export function PdfReader({
                     width={width}
                     height={height}
                     strokes={annotationsByPage[String(pageNumber)] || []}
-                    isDrawingActive={isDrawingActive}
+                    isDrawingActive={isDrawingActive && !isPickingSplit}
                     brush={brush}
                     onAddStroke={(stroke) => onAddStroke(String(pageNumber), stroke)}
                     onEraseStroke={(strokeId) => onEraseStroke(String(pageNumber), strokeId)}
                   />
-                  {pageAnswerAreas.map((area) => (
-                    <AnswerAreaOverlay
-                      key={area.id}
-                      area={area}
-                      pageWidth={width}
-                      pageHeight={height}
+                  {layout.gaps.map((gap) => (
+                    <SplicedGapOverlay
+                      key={gap.area.id}
+                      gap={gap}
+                      basePageHeight={baseHeight}
                       readerTheme={readerTheme}
-                      brush={brush}
                       isReadOnly={isReadOnly}
-                      isGlobalDrawing={isDrawingActive}
-                      onChange={(id, patch) => onUpdateAnswerArea?.(id, patch)}
+                      isGlobalDrawing={isDrawingActive || isPickingSplit}
+                      onChange={(id, patch, meta) => onUpdateAnswerArea?.(id, patch, meta)}
                       onDelete={(id) => onDeleteAnswerArea?.(id)}
                     />
                   ))}
+                  {isPickingSplit && (
+                    <div
+                      className="pdf-split-picker-layer"
+                      onPointerMove={(event) => {
+                        const rect = event.currentTarget.getBoundingClientRect();
+                        const yNorm = Math.max(0.03, Math.min(0.97, (event.clientY - rect.top) / rect.height));
+                        setHoverSplit({ pageNumber, yNorm });
+                      }}
+                      onPointerLeave={() => setHoverSplit((prev) => (prev?.pageNumber === pageNumber ? null : prev))}
+                      onClick={(event) => {
+                        const rect = event.currentTarget.getBoundingClientRect();
+                        const expX = Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width));
+                        const expY = Math.max(0.03, Math.min(0.97, (event.clientY - rect.top) / rect.height));
+                        const origCutY = mapExpandedYToOriginal(expY, expX, layout);
+                        setHoverSplit(null);
+                        onPickSplitLine?.(pageNumber, origCutY);
+                      }}
+                    >
+                      {hoverSplit?.pageNumber === pageNumber && (
+                        <div
+                          className="pdf-split-guide"
+                          style={{
+                            top: `${hoverSplit.yNorm * 100}%`,
+                            left: `${splitPreviewBounds.x * 100}%`,
+                            width: `${splitPreviewBounds.width * 100}%`,
+                          }}
+                        >
+                          <span>{t("点击此处切开 PDF 并插入空白答题区")}</span>
+                        </div>
+                      )}
+                    </div>
+                  )}
                 </div>
               );
             })}

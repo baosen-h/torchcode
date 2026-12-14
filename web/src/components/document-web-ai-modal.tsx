@@ -5,6 +5,11 @@ import { Check, Copy, Download, Image as ImageIcon, Loader2, Sparkles } from "lu
 import { api } from "@/lib/api";
 import type { AnswerArea, DrawingStroke, TextHighlight } from "@/lib/documents";
 import { useLanguage } from "@/lib/i18n";
+import {
+  computeSplicedLayout,
+  mapOriginalRectToExpanded,
+  renderSplicedPdfToCanvas,
+} from "@/lib/pdf-splice";
 import { Modal } from "./ui";
 
 const HIGHLIGHT_FILL: Record<string, string> = {
@@ -88,7 +93,6 @@ export async function compositePageSnapshot({
   baseCanvas,
   fallbackText,
   documentTitle,
-  pageNumber,
   strokes,
   highlights,
   answerAreas,
@@ -96,7 +100,6 @@ export async function compositePageSnapshot({
   baseCanvas: HTMLCanvasElement | null;
   fallbackText?: string;
   documentTitle: string;
-  pageNumber: number;
   strokes: DrawingStroke[];
   highlights: TextHighlight[];
   answerAreas: AnswerArea[];
@@ -105,17 +108,36 @@ export async function compositePageSnapshot({
   const ctx = out.getContext("2d");
   if (!ctx) throw new Error("Canvas 2D unavailable");
 
+  const layout = computeSplicedLayout(answerAreas);
+  const hasSplice = layout.gaps.length > 0;
+
   let width = 1240;
   let height = 1600;
+  let baseHeight = 1600;
   if (baseCanvas && baseCanvas.width > 0 && baseCanvas.height > 0) {
-    const scale = Math.min(2.0, Math.max(1.0, 1400 / baseCanvas.width));
-    width = Math.round(baseCanvas.width * scale);
-    height = Math.round(baseCanvas.height * scale);
-    out.width = width;
-    out.height = height;
-    ctx.fillStyle = "#ffffff";
-    ctx.fillRect(0, 0, width, height);
-    ctx.drawImage(baseCanvas, 0, 0, width, height);
+    if (hasSplice) {
+      const spliced = document.createElement("canvas");
+      renderSplicedPdfToCanvas(baseCanvas, spliced, layout);
+      const scale = Math.min(2.0, Math.max(1.0, 1400 / spliced.width));
+      width = Math.round(spliced.width * scale);
+      height = Math.round(spliced.height * scale);
+      baseHeight = Math.round(baseCanvas.height * scale);
+      out.width = width;
+      out.height = height;
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(0, 0, width, height);
+      ctx.drawImage(spliced, 0, 0, width, height);
+    } else {
+      const scale = Math.min(2.0, Math.max(1.0, 1400 / baseCanvas.width));
+      width = Math.round(baseCanvas.width * scale);
+      height = Math.round(baseCanvas.height * scale);
+      baseHeight = height;
+      out.width = width;
+      out.height = height;
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(0, 0, width, height);
+      ctx.drawImage(baseCanvas, 0, 0, width, height);
+    }
   } else {
     out.width = width;
     out.height = height;
@@ -131,65 +153,46 @@ export async function compositePageSnapshot({
 
   const scaleFactor = width / 820;
 
-  // 1. Highlights
+  // 1. Highlights (mapped cleanly if PDF was spliced)
   for (const hl of highlights) {
     ctx.save();
     ctx.globalCompositeOperation = "multiply";
     ctx.fillStyle = HIGHLIGHT_FILL[hl.color] || HIGHLIGHT_FILL.yellow;
-    for (const [rx, ry, rw, rh] of hl.rects) {
+    for (const rawRect of hl.rects) {
+      const [rx, ry, rw, rh] = hasSplice ? mapOriginalRectToExpanded(rawRect, layout) : rawRect;
       ctx.fillRect(rx * width, ry * height, rw * width, rh * height);
     }
     ctx.restore();
   }
 
-  // 2. Page-level freehand drawing strokes
-  drawStrokesOnCanvas(ctx, strokes, 0, 0, width, height, scaleFactor);
-
-  // 3. Answer areas (paper box + typed notes + strokes inside each answer area)
-  for (const area of answerAreas) {
-    if (area.collapsed) continue;
-    const ax = area.x * width;
-    const ay = area.y * height;
-    const aw = area.width * width;
-    const ah = area.height * height;
-    const headerH = Math.max(24, Math.round(24 * scaleFactor));
-
-    ctx.save();
-    ctx.fillStyle = "#f5f8ff";
-    ctx.fillRect(ax, ay, aw, ah);
-    ctx.strokeStyle = "#60a5fa";
-    ctx.lineWidth = Math.max(1.5, 1.5 * scaleFactor);
-    ctx.setLineDash([6 * scaleFactor, 4 * scaleFactor]);
-    ctx.strokeRect(ax, ay, aw, ah);
-    ctx.setLineDash([]);
-
-    // Header badge
-    ctx.fillStyle = "rgba(59, 130, 246, 0.14)";
-    ctx.fillRect(ax, ay, aw, headerH);
-    ctx.fillStyle = "#1e3a8a";
-    ctx.font = `600 ${Math.round(12 * scaleFactor)}px Inter, 'Microsoft YaHei', sans-serif`;
-    ctx.fillText(`答题区 (P.${pageNumber})`, ax + 10 * scaleFactor, ay + Math.round(16 * scaleFactor));
-
-    const bodyY = ay + headerH;
-    const bodyH = Math.max(10, ah - headerH);
-    if (area.text.trim()) {
+  // 2. Typed notes & legacy strokes inside each spliced gap
+  for (const gap of layout.gaps) {
+    const ax = gap.colX0 * width;
+    const aw = (gap.colX1 - gap.colX0) * width;
+    const ay = gap.outY0 * baseHeight;
+    const ah = (gap.outY1 - gap.outY0) * baseHeight;
+    if (gap.area.text.trim()) {
+      ctx.save();
       ctx.fillStyle = "#18181b";
       ctx.font = `${Math.round(14 * scaleFactor)}px Inter, 'Microsoft YaHei', sans-serif`;
       drawWrappedText(
         ctx,
-        area.text,
-        ax + 12 * scaleFactor,
-        bodyY + Math.round(20 * scaleFactor),
-        aw - 24 * scaleFactor,
-        bodyH - 16 * scaleFactor,
+        gap.area.text,
+        ax + 16 * scaleFactor,
+        ay + 24 * scaleFactor,
+        aw - 32 * scaleFactor,
+        ah - 18 * scaleFactor,
         Math.round(22 * scaleFactor),
       );
+      ctx.restore();
     }
-    if (area.strokes.length) {
-      drawStrokesOnCanvas(ctx, area.strokes, ax, bodyY, aw, bodyH, scaleFactor);
+    if (gap.area.strokes.length) {
+      drawStrokesOnCanvas(ctx, gap.area.strokes, ax, ay, aw, ah, scaleFactor);
     }
-    ctx.restore();
   }
+
+  // 3. Page-level freehand drawing strokes (continuous across PDF + middle gaps)
+  drawStrokesOnCanvas(ctx, strokes, 0, 0, width, height, scaleFactor);
 
   const blob = await new Promise<Blob>((resolve, reject) => {
     out.toBlob((result) => {
@@ -222,39 +225,34 @@ export function buildCurrentPageWebAiPrompt({
   userQuestion: string;
 }): string {
   const lines: string[] = [
-    `# TorchCode 阅读学习助手 · 当前页深度讲解与批改`,
+    `# 当前页讲解与批改（${documentTitle}${isPdf ? ` · P.${pageNumber}` : ""}）`,
     "",
-    `- **文档**：${documentTitle}`,
-    ...(isPdf ? [`- **当前页码**：第 ${pageNumber} 页`] : []),
+    "**回答原则：简短清晰、分点直击本质，禁止客套与长篇铺垫；每条 ≤ 2–3 句，关键结论/公式加粗。**",
     ...(hasCompositeImage
-      ? [
-          `- **附图说明**：我已同时粘贴了当前页的合成截图（包含原页内容、我的高亮标注、手写涂鸦 ${strokeCount} 笔、以及 ${answerAreas.length} 个答题区内的手写/推导内容）。请务必结合截图里的手写与圈画一起批改！`,
-        ]
+      ? [`- 已附当前页合成图（含原文、高亮、${strokeCount} 笔涂鸦与 ${answerAreas.length} 处答题区），请结合图中手写一起批改。`]
       : []),
-    ...(userQuestion.trim() ? ["", `## 我的重点问题 / 当前卡点`, userQuestion.trim()] : []),
+    ...(userQuestion.trim() ? ["", `**我的问题**：${userQuestion.trim()}`] : []),
     "",
-    "## 请按以下 3 个部分回复我",
-    "1. **当前页核心讲解**：用清晰直觉的语言拆解本页的核心概念、公式推导或题目要求（避免空话，直击本质）。",
-    "2. **批改与纠偏（结合我的笔记、答题区与截图手写）**：逐条检查我写下的理解、推导或手写过程——明确指出哪些是对的、哪些存在概念偏差/推导漏洞/边界遗漏，并给出具体修正。",
-    "3. **继续下一步思考引导**：基于我现在已经掌握的部分，给出 2–3 个循序渐进的下一步思考提示或追问，帮我继续独立往下推（先给引导思路，再按需给出关键结论）。",
+    "请按 3 点简洁回复：",
+    "1. **核心讲解**：2–4 条点出本页关键概念、题意或公式直觉。",
+    "2. **笔记与手写批改**：逐条标出我的理解/推导哪里对、哪里有错或漏边界，直接给修正。",
+    "3. **下一步引导**：给 2 个由浅入深的追问或提示，带我继续往下推。",
   ];
 
   if (highlights.length) {
-    lines.push("", "## 我在本页的高亮与笔记");
+    lines.push("", "## 本页高亮与笔记");
     highlights.forEach((hl, idx) => {
-      lines.push(`${idx + 1}. **高亮摘录**：> ${hl.quote.replace(/\n+/g, " ")}`);
-      if (hl.note.trim()) {
-        lines.push(`   - **我的笔记**：${hl.note.trim()}`);
-      }
+      const q = hl.quote.replace(/\n+/g, " ").trim();
+      lines.push(`${idx + 1}. 摘录：「${q}」${hl.note.trim() ? ` ｜ 笔记：${hl.note.trim()}` : ""}`);
     });
   }
 
   const typedAreas = answerAreas.filter((a) => a.text.trim() || a.strokes.length > 0);
   if (typedAreas.length) {
-    lines.push("", "## 我在本页答题区中的作答与思考");
+    lines.push("", "## 本页答题区作答");
     typedAreas.forEach((area, idx) => {
       const note = area.text.trim();
-      const strokeHint = area.strokes.length ? `（含 ${area.strokes.length} 笔手写推导，见附图）` : "";
+      const strokeHint = area.strokes.length ? `（含 ${area.strokes.length} 笔手写见附图）` : "";
       lines.push(`${idx + 1}. ${note || "手写推导"}${strokeHint}`);
     });
   }
@@ -262,9 +260,9 @@ export function buildCurrentPageWebAiPrompt({
   if (pageText.trim()) {
     lines.push(
       "",
-      isPdf ? `## 本页原文参考（第 ${pageNumber} 页提取文本）` : "## 文档内容参考",
+      isPdf ? `## 本页原文（P.${pageNumber}）` : "## 文档原文",
       "```text",
-      pageText.trim().slice(0, 14000),
+      pageText.trim().slice(0, 10000),
       "```",
     );
   }
@@ -329,7 +327,6 @@ export function DocumentWebAiModal({
       baseCanvas: getBaseCanvas(),
       fallbackText: pageText || fallbackText,
       documentTitle,
-      pageNumber,
       strokes: pageStrokes,
       highlights: pageHighlights,
       answerAreas: pageAnswerAreas,

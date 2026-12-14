@@ -76,10 +76,10 @@ class TextHighlight(BaseModel):
 class AnswerArea(BaseModel):
     id: str = Field(min_length=1, max_length=64)
     page: int = Field(default=1, ge=1, le=100000)
-    x: float = Field(default=0.04, ge=0.0, le=0.95)
-    y: float = Field(default=0.35, ge=0.0, le=0.95)
-    width: float = Field(default=0.92, ge=0.12, le=1.0)
-    height: float = Field(default=0.22, ge=0.06, le=0.95)
+    x: float = Field(default=0.0, ge=0.0, le=0.95)
+    y: float = Field(default=0.45, ge=0.02, le=0.98)
+    width: float = Field(default=1.0, ge=0.12, le=1.0)
+    height: float = Field(default=0.26, ge=0.06, le=2.0)
     paper: Literal["grid", "lined", "blank"] = "grid"
     text: str = Field(default="", max_length=12000)
     strokes: list[DrawingStroke] = Field(default_factory=list, max_length=400)
@@ -437,9 +437,9 @@ def create_document_router(workspace):
         cleaned_areas = []
         for area in body.answer_areas[:200]:
             ax = round(max(0.0, min(0.92, float(area.x))), 5)
-            ay = round(max(0.0, min(0.92, float(area.y))), 5)
+            ay = round(max(0.02, min(0.98, float(area.y))), 5)
             aw = round(max(0.12, min(1.0 - ax, float(area.width))), 5)
-            ah = round(max(0.06, min(1.0 - ay, float(area.height))), 5)
+            ah = round(max(0.06, min(2.0, float(area.height))), 5)
             cleaned_areas.append({
                 "id": area.id,
                 "page": area.page,

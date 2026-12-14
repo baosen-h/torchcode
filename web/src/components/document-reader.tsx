@@ -11,9 +11,12 @@ import {
   ChevronLeft,
   ChevronRight,
   Copy,
+  Crosshair,
+  FileDown,
   FileText,
   FolderKanban,
   Highlighter,
+  Loader2,
   Maximize,
   Minimize,
   Minus,
@@ -52,7 +55,13 @@ import {
   type TextHighlight,
 } from "@/lib/documents";
 import { useLanguage } from "@/lib/i18n";
-import { AnswerAreaOverlay } from "./document-answer-area";
+import { exportAnnotatedPdf } from "@/lib/pdf-export";
+import {
+  columnBounds,
+  computeSplicedLayout,
+  remapPageStrokesBetweenLayouts,
+} from "@/lib/pdf-splice";
+import { SplicedGapOverlay, type AnswerAreaResizeMeta } from "./document-answer-area";
 import { DrawingToolPanel, PageDrawingLayer, type DrawingBrushState } from "./document-drawing-panel";
 import { DocumentNotesPanel, HIGHLIGHT_COLORS } from "./document-notes-panel";
 import { DocumentWebAiModal } from "./document-web-ai-modal";
@@ -201,10 +210,13 @@ export function DocumentReader({
   const [isDrawingOpen, setIsDrawingOpen] = useState(false);
   const [isNotesOpen, setIsNotesOpen] = useState(false);
   const [isAnswerMenuOpen, setIsAnswerMenuOpen] = useState(false);
+  const [isPickingSplit, setIsPickingSplit] = useState(false);
   const [answerColPreset, setAnswerColPreset] = useState<"full" | "left" | "right">("full");
-  const [answerInitHeight, setAnswerInitHeight] = useState(0.22);
-  const [answerPaper, setAnswerPaper] = useState<AnswerAreaPaper>("grid");
+  const [answerInitHeight, setAnswerInitHeight] = useState(0.24);
+  const [answerPaper, setAnswerPaper] = useState<AnswerAreaPaper>("blank");
   const [isWebAiOpen, setIsWebAiOpen] = useState(false);
+  const [isExportingPdf, setIsExportingPdf] = useState(false);
+  const [exportProgress, setExportProgress] = useState("");
   const [focusedHighlightId, setFocusedHighlightId] = useState("");
   const [brush, setBrush] = useState<DrawingBrushState>({
     tool: "pen",
@@ -335,62 +347,122 @@ export function DocumentReader({
     [scheduleAnnotationSave],
   );
 
-  const commitAnswerAreas = useCallback(
-    (updater: (prev: AnswerArea[]) => AnswerArea[]) => {
-      setAnswerAreas((prev) => {
-        const next = updater(prev);
-        answerAreasRef.current = next;
-        scheduleAnnotationSave();
-        return next;
-      });
+  const commitAnswerAreasWithStrokeRemap = useCallback(
+    (
+      targetPage: number,
+      updater: (prev: AnswerArea[]) => AnswerArea[],
+      upwardGrowByGapId?: Record<string, number>,
+    ) => {
+      const prevAll = answerAreasRef.current;
+      const nextAll = updater(prevAll);
+      const oldPageAreas = prevAll.filter((a) => a.page === targetPage);
+      const nextPageAreas = nextAll.filter((a) => a.page === targetPage);
+      const pageKey = isNativePdf ? String(targetPage) : "text";
+      const existingStrokes = annotationsRef.current[pageKey] || [];
+
+      if (existingStrokes.length > 0) {
+        const oldLayout = computeSplicedLayout(oldPageAreas);
+        const newLayout = computeSplicedLayout(nextPageAreas);
+        const remapped = remapPageStrokesBetweenLayouts(
+          existingStrokes,
+          oldLayout,
+          newLayout,
+          upwardGrowByGapId,
+        );
+        const nextPages = { ...annotationsRef.current, [pageKey]: remapped };
+        annotationsRef.current = nextPages;
+        setAnnotations(nextPages);
+      }
+
+      answerAreasRef.current = nextAll;
+      setAnswerAreas(nextAll);
+      scheduleAnnotationSave();
     },
-    [scheduleAnnotationSave],
+    [isNativePdf, scheduleAnnotationSave],
+  );
+
+  const insertAnswerAreaAt = useCallback(
+    (targetPage: number, cutY: number) => {
+      if (isReadOnly) return;
+      const { x, width } = columnBounds(answerColPreset);
+      const height = Math.max(0.08, Math.min(1.5, answerInitHeight));
+      const entry: AnswerArea = {
+        id: createAnswerAreaId(),
+        page: targetPage,
+        x,
+        y: Math.max(0.03, Math.min(0.97, cutY)),
+        width,
+        height,
+        paper: answerPaper,
+        text: "",
+        strokes: [],
+        collapsed: false,
+      };
+      commitAnswerAreasWithStrokeRemap(targetPage, (prev) => [...prev, entry]);
+      setIsAnswerMenuOpen(false);
+      setIsPickingSplit(false);
+    },
+    [answerColPreset, answerInitHeight, answerPaper, commitAnswerAreasWithStrokeRemap, isReadOnly],
   );
 
   function insertAnswerArea() {
-    if (isReadOnly) return;
-    const x = answerColPreset === "full" ? 0.04 : answerColPreset === "left" ? 0.03 : 0.52;
-    const width = answerColPreset === "full" ? 0.92 : 0.45;
-    const height = Math.max(0.12, Math.min(0.55, answerInitHeight));
     const existingOnPage = answerAreasRef.current.filter((a) => a.page === activePageNumber);
-    const baseY = 0.24 + (existingOnPage.length % 4) * 0.14;
-    const y = Math.max(0.06, Math.min(1 - height - 0.02, baseY));
-    const entry: AnswerArea = {
-      id: createAnswerAreaId(),
-      page: activePageNumber,
-      x,
-      y,
-      width,
-      height,
-      paper: answerPaper,
-      text: "",
-      strokes: [],
-      collapsed: false,
-    };
-    commitAnswerAreas((prev) => [...prev, entry]);
-    setIsAnswerMenuOpen(false);
+    const defaultCut = Math.min(0.82, 0.48 + (existingOnPage.length % 3) * 0.14);
+    insertAnswerAreaAt(activePageNumber, defaultCut);
   }
 
   const handleUpdateAnswerArea = useCallback(
-    (id: string, patch: Partial<AnswerArea>) => {
-      commitAnswerAreas((prev) => prev.map((a) => (a.id === id ? { ...a, ...patch } : a)));
+    (id: string, patch: Partial<AnswerArea>, meta?: AnswerAreaResizeMeta) => {
+      const target = answerAreasRef.current.find((a) => a.id === id);
+      if (!target) return;
+      const upwardMap = meta?.upwardGrow ? { [id]: meta.upwardGrow } : undefined;
+      commitAnswerAreasWithStrokeRemap(
+        target.page,
+        (prev) => prev.map((a) => (a.id === id ? { ...a, ...patch } : a)),
+        upwardMap,
+      );
     },
-    [commitAnswerAreas],
+    [commitAnswerAreasWithStrokeRemap],
   );
 
   const handleDeleteAnswerArea = useCallback(
     (id: string) => {
-      commitAnswerAreas((prev) => prev.filter((a) => a.id !== id));
+      const target = answerAreasRef.current.find((a) => a.id === id);
+      if (!target) return;
+      commitAnswerAreasWithStrokeRemap(target.page, (prev) => prev.filter((a) => a.id !== id));
     },
-    [commitAnswerAreas],
+    [commitAnswerAreasWithStrokeRemap],
   );
 
   const handleClearCurrentPageAnswerAreas = useCallback(() => {
-    commitAnswerAreas((prev) =>
+    commitAnswerAreasWithStrokeRemap(activePageNumber, (prev) =>
       isNativePdf ? prev.filter((a) => a.page !== pdfPage) : [],
     );
     setIsAnswerMenuOpen(false);
-  }, [commitAnswerAreas, isNativePdf, pdfPage]);
+    setIsPickingSplit(false);
+  }, [activePageNumber, commitAnswerAreasWithStrokeRemap, isNativePdf, pdfPage]);
+
+  async function handleExportAnnotatedPdf() {
+    if (!isPdf || isExportingPdf) return;
+    setIsExportingPdf(true);
+    setDownloadError("");
+    setExportProgress(t("准备导出…"));
+    try {
+      await exportAnnotatedPdf({
+        document: item,
+        annotationsByPage: annotationsRef.current,
+        highlights: highlightsRef.current,
+        answerAreas: answerAreasRef.current,
+        onProgress: (cur, total) => setExportProgress(`${cur}/${total}`),
+      });
+      setAnnotationStatus(t("已导出带批注 PDF"));
+    } catch {
+      setDownloadError(t("导出带批注 PDF 失败，请重试。"));
+    } finally {
+      setIsExportingPdf(false);
+      setExportProgress("");
+    }
+  }
 
   const getBaseCanvasForAi = useCallback(() => {
     if (!isNativePdf) return null;
@@ -523,6 +595,11 @@ export function DocumentReader({
       if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.tagName === "SELECT" || target.isContentEditable)) {
         return;
       }
+      if (event.key === "Escape" && (isPickingSplit || isAnswerMenuOpen)) {
+        setIsPickingSplit(false);
+        setIsAnswerMenuOpen(false);
+        return;
+      }
       if (event.key === "[" && !event.ctrlKey && !event.metaKey && !event.altKey) {
         event.preventDefault();
         setIsNavOpen((open) => !open);
@@ -541,7 +618,7 @@ export function DocumentReader({
     }
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [isDrawingOpen, handleUndo, handleRedo]);
+  }, [isDrawingOpen, isPickingSplit, isAnswerMenuOpen, handleUndo, handleRedo]);
 
   useEffect(() => {
     if (isPdf || isLoading || hasRestoredScroll.current || !viewport.current) return;
@@ -997,25 +1074,29 @@ export function DocumentReader({
             <div className="reader-answer-wrap">
               <button
                 type="button"
-                className={`button button-small reader-answer-toggle ${isAnswerMenuOpen ? "is-active" : ""}`}
+                className={`button button-small reader-answer-toggle ${isAnswerMenuOpen || isPickingSplit ? "is-active" : ""}`}
                 aria-expanded={isAnswerMenuOpen}
-                title={t("插入可上下延展的答题区（支持分栏、打字与手写）")}
+                title={t("从 PDF 页面中间切开并插入无缝空白答题区")}
                 onClick={() => {
+                  if (isPickingSplit) {
+                    setIsPickingSplit(false);
+                    return;
+                  }
                   setIsAnswerMenuOpen((open) => !open);
                   setIsTypoOpen(false);
                 }}
               >
                 <SquarePen size={14} />
-                <span>{t("答题区")}</span>
+                <span>{t(isPickingSplit ? "取消点选" : "答题区")}</span>
                 {activePageAnswerAreaCount > 0 && (
                   <span className="reader-count-badge">{activePageAnswerAreaCount}</span>
                 )}
               </button>
               {isAnswerMenuOpen && (
                 <div className="reader-answer-popover" role="dialog" aria-label={t("划分答题区")}>
-                  <div className="reader-answer-pop-title">{t("划分答题区")}</div>
+                  <div className="reader-answer-pop-title">{t("在 PDF 中间划开答题区")}</div>
                   <p className="reader-answer-pop-hint">
-                    {t("插入后可拖动上下边缘自由向上/向下延展，支持分栏书写与手写推导。")}
+                    {t("从切开线无缝裂开页面，下移后半段原文，在中间直接涂鸦或打字；可拖动上下边自由延展。")}
                   </p>
                   <div className="reader-typo-row">
                     <span>{t("分栏设置")}</span>
@@ -1043,9 +1124,9 @@ export function DocumentReader({
                     <div className="reader-typo-seg">
                       {(
                         [
+                          { id: "blank", label: "空白" },
                           { id: "grid", label: "点阵" },
                           { id: "lined", label: "横线" },
-                          { id: "blank", label: "空白" },
                         ] as const
                       ).map((opt) => (
                         <button
@@ -1061,24 +1142,35 @@ export function DocumentReader({
                   </div>
                   <label className="reader-answer-slider-row">
                     <span>
-                      {t("答题区高度")}
+                      {t("空白高度")}
                       <strong>{Math.round(answerInitHeight * 100)}%</strong>
                     </span>
                     <input
                       type="range"
                       min={12}
-                      max={55}
+                      max={65}
                       step={2}
                       value={Math.round(answerInitHeight * 100)}
                       onChange={(event) => setAnswerInitHeight(Number(event.target.value) / 100)}
                     />
                   </label>
                   <div className="reader-answer-pop-actions">
-                    <button type="button" className="button button-small" onClick={() => setIsAnswerMenuOpen(false)}>
-                      {t("取消")}
-                    </button>
+                    {isNativePdf && (
+                      <button
+                        type="button"
+                        className="button button-small"
+                        onClick={() => {
+                          setIsAnswerMenuOpen(false);
+                          setIsDrawingOpen(false);
+                          setIsPickingSplit(true);
+                        }}
+                      >
+                        <Crosshair size={13} />
+                        {t("点选切开位置")}
+                      </button>
+                    )}
                     <button type="button" className="button button-small button-primary" onClick={insertAnswerArea}>
-                      {t("确认划分")}
+                      {t("页中立即切开")}
                     </button>
                   </div>
                   {activePageAnswerAreaCount > 0 && (
@@ -1166,6 +1258,19 @@ export function DocumentReader({
             </button>
           )}
 
+          {isPdf && (
+            <button
+              type="button"
+              className="button button-small"
+              disabled={isExportingPdf || !!previewError}
+              title={t("导出包含所有高亮、涂鸦与答题区的新 PDF")}
+              onClick={() => void handleExportAnnotatedPdf()}
+            >
+              {isExportingPdf ? <Loader2 size={14} className="spin" /> : <FileDown size={14} />}
+              <span>{isExportingPdf ? t("导出中 {0}", exportProgress) : t("导出批注 PDF")}</span>
+            </button>
+          )}
+
           <a
             className="icon-button"
             href={documentContentUrl(item, "download")}
@@ -1189,6 +1294,16 @@ export function DocumentReader({
       </header>
 
       <ErrorNotice message={error || previewError || downloadError} />
+
+      {isPickingSplit && (
+        <div className="reader-split-banner" role="status">
+          <Crosshair size={14} />
+          <span>{t("在 PDF 页面任意位置点击即可切开并插入无缝空白答题区（Esc 取消）")}</span>
+          <button type="button" className="button button-small" onClick={() => setIsPickingSplit(false)}>
+            {t("取消")}
+          </button>
+        </div>
+      )}
 
       <div className="reader-body">
         {!isNativePdf && isNavOpen && !!headings.length && (
@@ -1228,6 +1343,9 @@ export function DocumentReader({
                     onSelectHighlight={handleSelectHighlight}
                     onUpdateAnswerArea={handleUpdateAnswerArea}
                     onDeleteAnswerArea={handleDeleteAnswerArea}
+                    isPickingSplit={isPickingSplit}
+                    splitColumn={answerColPreset}
+                    onPickSplitLine={insertAnswerAreaAt}
                     readerTheme={readerTheme}
                     isDrawingActive={isDrawingOpen}
                     brush={brush}
@@ -1294,14 +1412,12 @@ export function DocumentReader({
                     onAddStroke={(stroke) => handleAddStroke("text", stroke)}
                     onEraseStroke={(strokeId) => handleEraseStroke("text", strokeId)}
                   />
-                  {currentPageAnswerAreas.map((area) => (
-                    <AnswerAreaOverlay
-                      key={area.id}
-                      area={area}
-                      pageWidth={articleSize.width}
-                      pageHeight={articleSize.height}
+                  {computeSplicedLayout(currentPageAnswerAreas).gaps.map((gap) => (
+                    <SplicedGapOverlay
+                      key={gap.area.id}
+                      gap={gap}
+                      basePageHeight={articleSize.height}
                       readerTheme={readerTheme}
-                      brush={brush}
                       isReadOnly={isReadOnly}
                       isGlobalDrawing={isDrawingOpen}
                       onChange={handleUpdateAnswerArea}

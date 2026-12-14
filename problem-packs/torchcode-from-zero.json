@@ -90,7 +90,8 @@
           "torchcode-build.two-level-category-rollup",
           "torchcode-build.retire-feature-preserve-progress",
           "torchcode-build.merge-line-highlight-rects",
-          "torchcode-build.remap-answer-area-strokes"
+          "torchcode-build.remap-answer-area-strokes",
+          "torchcode-build.compute-spliced-pdf-layout"
         ]
       },
       {
@@ -2704,6 +2705,55 @@
           "id": "clamp-and-pure",
           "name": "越界点截断且不修改原输入",
           "code": "raw = [[[0.1, 0.0], [0.9, 1.0]]]\nres = remap_strokes_vertically(raw, 0.1, 0.8, 0.3, 0.4)\nassert res[0][0][1] == 0.0 and res[0][1][1] == 1.0 and raw[0][0][1] == 0.0",
+          "enabled": true
+        }
+      ]
+    },
+    {
+      "key": "torchcode-build.compute-spliced-pdf-layout",
+      "title": "实现 PDF 原页裂开插入空白答题区的分段坐标映射",
+      "title_en": "Implement Spliced PDF Page Strip & Gap Coordinate Mapping",
+      "difficulty": "Medium",
+      "categories": [
+        "Web 开发与数据工程/数据管线、备份与发布"
+      ],
+      "description": "实现 TorchCode 阅读器中的 PDF 裂页排版函数 `map_original_y_to_spliced(orig_y, gaps)`：给定原页上的归一化纵坐标 `orig_y`（`0.0 <= orig_y <= 1.0`）以及按切开位置插入的一组全宽空白答题区 `gaps`（每项为 `(cut_y, gap_height)`，均以原页高度 `1.0` 为单位），将原页在每个 `cut_y` 处切开并把后半段整体下移 `gap_height`，计算总扩展倍率 `total_scale` 以及 `orig_y` 在扩展后页面中的归一化纵坐标（`[0.0, 1.0]`）。\n\n### Signature\n```python\ndef map_original_y_to_spliced(\n    orig_y: float,\n    gaps: list[tuple[float, float]],\n) -> tuple[float, float]:\n    # Returns (total_scale, mapped_norm_y)\n```\n\n### Requirements\n- 忽略 `gap_height <= 0` 的无效项，其余按 `cut_y` 升序处理\n- `total_scale = 1.0 + sum(gap_height for all valid gaps)`\n- 所有满足 `cut_y <= orig_y` 的空白区都会把 `orig_y` 向下推：`out_y = orig_y + sum(gap_height for cut_y <= orig_y)`\n- 归一化返回 `(total_scale, out_y / total_scale)`（确保在 `[0.0, 1.0]` 内）\n\n### Steps\n- 过滤有效空白区 → 累加总高度得 `total_scale` → 累加 `cut_y <= orig_y` 的位移得 `out_y` → 归一化返回 `(total_scale, out_y / total_scale)`\n\n> **提示**\n> 该映射正是阅读器将原有文字高亮、手写笔迹同步跟随裂开后的下半页 PDF 下移的核心数学模型。",
+      "description_en": "Implement `map_original_y_to_spliced(orig_y, gaps)` from TorchCode's seamless PDF splicing engine: given a normalized vertical coordinate `orig_y` (`[0.0, 1.0]`) on the original PDF page and a list of full-width inserted blank answer gaps `(cut_y, gap_height)` (in original-page-height units), compute `(total_scale, mapped_norm_y)` after splitting the page at each `cut_y` and shifting lower content downward.\n\n### Signature\n```python\ndef map_original_y_to_spliced(\n    orig_y: float,\n    gaps: list[tuple[float, float]],\n) -> tuple[float, float]:\n    # Returns (total_scale, mapped_norm_y)\n```\n\n### Requirements\n- Ignore entries with `gap_height <= 0`\n- `total_scale = 1.0 + sum(h for _, h in valid_gaps)`\n- Every valid gap with `cut_y <= orig_y` shifts `orig_y` downward: `out_y = orig_y + sum(h for cy, h in valid_gaps if cy <= orig_y)`\n- Return `(total_scale, out_y / total_scale)` clamped to `[0.0, 1.0]`\n\n### Steps\n- Filter positive gaps -> compute `total_scale` -> accumulate downward shift for `cut_y <= orig_y` -> normalize and return\n\n> **Hint**\n> This piecewise shift keeps highlights and handwritten strokes aligned with the lower half of a spliced PDF page.",
+      "examples": [
+        {
+          "input": "map_original_y_to_spliced(0.75, [(0.5, 0.5)])",
+          "output": "(1.5, 0.8333333333333334)",
+          "explanation": "在 0.5 处插入 0.5 页高的空白后总高 1.5；原 0.75 处被下推至 1.25，归一化为 1.25 / 1.5。",
+          "explanation_en": "Inserting a 0.5-page gap at 0.5 expands total height to 1.5; y=0.75 shifts to 1.25, normalizing to 1.25 / 1.5."
+        },
+        {
+          "input": "map_original_y_to_spliced(0.25, [(0.5, 0.5)])",
+          "output": "(1.5, 0.16666666666666666)",
+          "explanation": "原 0.25 在切开线上方，不被下推，占新总高 1.5 的 0.25 / 1.5。",
+          "explanation_en": "y=0.25 lies above the cut at 0.5, so it stays at 0.25 out of 1.5."
+        }
+      ],
+      "images": [],
+      "initial_code": "# ✏️ YOUR IMPLEMENTATION HERE\n\ndef map_original_y_to_spliced(\n    orig_y: float,\n    gaps: list[tuple[float, float]],\n) -> tuple[float, float]:\n    pass  # Compute (total_scale, mapped_norm_y) after splicing blank gaps into the PDF page\n",
+      "solution": "### 核心思路\n- 在原页的每个切开线 `cut_y` 插入高为 `gap_height` 的空白区后，整页高度扩展为 `total_scale = 1.0 + sum(gap_height)`。\n- 对原页上的任意纵坐标 `orig_y`：位于其上方（`cut_y <= orig_y`）的所有空白区都会将其向下平移，因此扩展坐标系中的绝对位置为 `out_y = orig_y + sum(h for cy, h in valid if cy <= orig_y)`。\n- 最后除以 `total_scale` 即可得到新页面中的归一化纵坐标。\n\n### 复杂度分析\n- **时间复杂度**：$O(G)$，其中 $G$ 为当前页插入的空白答题区数量。\n- **空间复杂度**：$O(1)$，仅维护两个累加标量。\n\n### 参考实现\n```python\ndef map_original_y_to_spliced(\n    orig_y: float,\n    gaps: list[tuple[float, float]],\n) -> tuple[float, float]:\n    total_extra = 0.0\n    shift = 0.0\n    for cut_y, gap_h in gaps:\n        if gap_h <= 0:\n            continue\n        total_extra += gap_h\n        if cut_y <= orig_y:\n            shift += gap_h\n    total_scale = 1.0 + total_extra\n    mapped_y = max(0.0, min(1.0, (orig_y + shift) / total_scale))\n    return (total_scale, mapped_y)\n```",
+      "solution_en": "### Approach\n- Each inserted blank gap adds `gap_height` to total page height: `total_scale = 1.0 + sum(gap_height)`.\n- Any gap cut at or above `orig_y` (`cut_y <= orig_y`) shifts `orig_y` downward by `gap_height`.\n- Dividing `orig_y + shift` by `total_scale` yields the normalized coordinate in the expanded page.\n\n### Complexity\n- **Time**: $O(G)$ over the $G$ gaps on the page.\n- **Space**: $O(1)$.\n\n### Reference Implementation\n```python\ndef map_original_y_to_spliced(\n    orig_y: float,\n    gaps: list[tuple[float, float]],\n) -> tuple[float, float]:\n    total_extra = 0.0\n    shift = 0.0\n    for cut_y, gap_h in gaps:\n        if gap_h <= 0:\n            continue\n        total_extra += gap_h\n        if cut_y <= orig_y:\n            shift += gap_h\n    total_scale = 1.0 + total_extra\n    mapped_y = max(0.0, min(1.0, (orig_y + shift) / total_scale))\n    return (total_scale, mapped_y)\n```",
+      "test_cases": [
+        {
+          "id": "below-cut-shifts-down",
+          "name": "切开线下方内容顺滑下移",
+          "code": "scale, y = map_original_y_to_spliced(0.75, [(0.5, 0.5)])\nassert abs(scale - 1.5) < 1e-6 and abs(y - 1.25 / 1.5) < 1e-6",
+          "enabled": true
+        },
+        {
+          "id": "above-cut-stays-top",
+          "name": "切开线上方内容不被下推",
+          "code": "scale, y = map_original_y_to_spliced(0.25, [(0.5, 0.5)])\nassert abs(scale - 1.5) < 1e-6 and abs(y - 0.25 / 1.5) < 1e-6",
+          "enabled": true
+        },
+        {
+          "id": "multiple-gaps-and-ignore-zero",
+          "name": "多处切开叠加并忽略零高度项",
+          "code": "scale, y = map_original_y_to_spliced(0.6, [(0.8, 0.4), (0.2, 0.3), (0.5, 0.0)])\nassert abs(scale - 1.7) < 1e-6 and abs(y - 0.9 / 1.7) < 1e-6",
           "enabled": true
         }
       ]
