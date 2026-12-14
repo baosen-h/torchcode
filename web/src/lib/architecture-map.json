@@ -24,15 +24,14 @@
         "en": "Web interface"
       },
       "description": {
-        "zh-CN": "题库、题集、每日见闻、文档阅读与代码编辑器。页面通过同源 /api 请求后端。 架构页展示版本质量实测，题库星图提供主题导航与相似题。",
-        "en": "Renders the problem library, collections, daily reading, documents, and editor. Pages call the API through same-origin requests. The architecture shows release measurements, and the star map connects related problems."
+        "zh-CN": "题库、题集、项目库、文档书架与高清 PDF 阅读涂鸦及代码编辑器。页面通过同源 /api 请求后端，架构页展示版本质量实测。",
+        "en": "Renders the problem library, collections, projects, document bookshelf & crisp PDF reader with painting, and code editor. Pages call the API through same-origin requests."
       },
       "paths": [
         "web/src/app",
         "web/src/components",
         "web/next.config.ts",
         "scripts/measure_quality.py",
-        "web/src/lib/problem-universe.ts",
         "api/capability_evidence.py",
         "docs/ability-frontier-standard.md",
         "web/src/lib/standards-registry.json",
@@ -52,8 +51,6 @@
         "web/src/components/random-problem.tsx",
         "web/src/components/ui.tsx",
         "web/src/app/globals.css",
-        "web/src/components/problem-universe.tsx",
-        "web/src/components/daily-brief.tsx",
         "web/src/components/category-manager.tsx",
         "web/src/app/documents.css",
         "web/src/app/architecture.css",
@@ -62,8 +59,6 @@
         "web/src/components/test-results.tsx",
         "web/src/components/study-plans.tsx",
         "web/src/app/library.css",
-        "web/src/app/daily.css",
-        "web/src/app/universe.css",
         "web/src/lib/code-highlight.ts",
         "web/src/components/markdown-content.tsx",
         "web/src/app/projects.css",
@@ -75,8 +70,10 @@
         "web/src/components/document-reader.tsx",
         "web/src/components/document-library.tsx",
         "web/src/components/document-cover.tsx",
+        "web/src/components/document-organization-agent.tsx",
         "web/public/problem-import/format.md",
-        "web/public/problem-import/example.json"
+        "web/public/problem-import/example.json",
+        "web/src/components/command-palette.tsx"
       ]
     },
     {
@@ -101,7 +98,8 @@
         "api/daily_classic_topics.py",
         "api/execution_worker.py",
         "api/feature_retirement.py",
-        "api/documents.py"
+        "api/documents.py",
+        "api/document_organization.py"
       ]
     }
   ],
@@ -157,42 +155,25 @@
       },
       "paths": [
         "api/problem_agent.py",
-        "docs/torchcode-mcp.md",
-        "api/universe_coach.py",
-        "api/universe_paths.py"
-      ]
-    },
-    {
-      "id": "daily",
-      "name": "systemd timer",
-      "role": {
-        "zh-CN": "每日见闻发布",
-        "en": "Daily publication"
-      },
-      "description": {
-        "zh-CN": "加州每日早上 8 点发布每日见闻，每栏至少 5 篇且合格即发布。每十分钟检查并补充缺稿，保留失败证据和已发布内容。",
-        "en": "Publish at 8 a.m. California time, with at least five verified articles per column. Check and replenish missing content every ten minutes, preserving failure evidence and published work."
-      },
-      "paths": [
-        "deploy/torchcode-daily.timer",
-        "deploy/torchcode-daily.service",
-        "deploy/torchcode-daily-recovery.service",
-        "scripts/publish_daily.py",
-        "api/daily.py",
-        "api/daily_lessons.py",
-        "api/daily_pipeline.py",
-        "deploy/torchcode-daily-supplement.service",
-        "deploy/torchcode-daily-supplement.timer",
-        "api/model_usage.py",
-        "docs/generation-cost-standard.md",
-        "web/src/components/generation-usage.tsx",
-        "api/daily_classic_topics.py",
-        "api/daily_revision.py",
-        "docs/classic-focus-standard.md"
+        "docs/torchcode-mcp.md"
       ]
     }
   ],
   "changes": [
+    {
+      "id": "doc-hierarchy-webai-problems-ui-and-retirement",
+      "date": "2026-12-14",
+      "title": {
+        "zh-CN": "文档两级分类与 Web AI 整理提示词、阅读器默认折叠、题库界面精简优化、项目自定义题数与精简下线宇宙/每日见闻",
+        "en": "Two-Level Document Categories & Web AI Prompt Organizer, Collapsed Reader Default, Cleaner Problems UI, Flexible Project Problem Count & Retiring Universe/Daily News"
+      },
+      "summary": {
+        "zh-CN": "围绕日常阅读、分类管理、做题界面与项目生成落地 6 项精简与体验优化：1) 文档阅读器首次打开默认收起左侧缩略图/目录栏且 PDF 大纲各级分支默认折叠，进入即直达正文；2) 文档书架升级为「一级领域 / 二级子类」两级分类（如 `机器学习 / CS336`），支持手动新建一级/二级分类、书架顶栏一级切换 + 二级子标签条与聚合计数；3)「AI 整理书架」新增免 Key 的「Web AI 复制提示词」双步流程（支持 `parent_category_*` 与 `一级/二级` 斜杠语法自动解析预览与入库）；4) 彻底下线低频使用的「题目宇宙」与「每日见闻」页面、API 路由及 VPS 定时生成任务（保留全部个人题目、草稿、题集与文档），顶栏精简为 4 项核心导航；5) 优化 `/problems` 题库与做题页：加宽左侧分类栏并修复 `#` 孤立换行、隐藏桌面端重复子标签条、移除已解题删除线并将完成来源收进状态提示以统一行高、放宽分类标签宽度并精简题面头部信息区；6) 从文档/内容创建项目支持「AI 自定」任意题数或手动指定 `1–100` 题。",
+        "en": "Deliver six focused usability improvements and feature cleanup: 1) start the document reader with the left thumbnails/outline rail closed and PDF outline branches collapsed by default; 2) add 2-level document categories (`parent_id`, e.g., `Machine Learning / CS336`) with inline 1st/2nd-level creation and rolled-up bookshelf filtering; 3) add a key-free Web AI Copy Prompt + Paste JSON workflow inside Document Organization (supporting explicit parent fields and `Domain / Subcategory` slash syntax); 4) retire the unused Universe (`/universe`) and Daily News (`/daily`) pages, API routes, and VPS background generation timers while preserving all personal problems, drafts, study plans, and documents; 5) refine `/problems` and `/problems/[id]` with a wider 256px category sidebar (fixing `#` wrapping), uniform table row heights without strikethrough on solved titles, wider category tags, and a consolidated 2-row problem header; 6) support flexible AI-decided or custom `1–100` problem counts when creating a project from content."
+      },
+      "problemKey": "torchcode-build.two-level-category-rollup",
+      "problemId": "custom_39379f0131a15b259d9ab8485ac2cb65"
+    },
     {
       "id": "bookshelf-pdf-painting-volume-and-project-ux",
       "date": "2026-12-14",

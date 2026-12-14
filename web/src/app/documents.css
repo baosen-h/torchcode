@@ -142,6 +142,87 @@
 .shelf-tab.is-active span {
   color: #f5b982;
 }
+.bookshelf-subtabs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 10px;
+  border-radius: 9px;
+  border: 1px solid #2b2b34;
+  background: #17171c;
+}
+.shelf-subtab {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 28px;
+  padding: 3px 10px;
+  border-radius: 7px;
+  border: 1px solid #30303a;
+  background: #202027;
+  color: #bcbac8;
+  font-size: 12px;
+  cursor: pointer;
+}
+.shelf-subtab span {
+  color: #848292;
+  font-size: 12px;
+}
+.shelf-subtab:hover {
+  border-color: #5b4c42;
+  color: #fff;
+}
+.shelf-subtab.is-active {
+  border-color: rgba(237, 137, 57, 0.55);
+  background: rgba(237, 137, 57, 0.16);
+  color: #ffdcb8;
+}
+.shelf-subtab.is-active span {
+  color: #f5b982;
+}
+.doc-cat-create-box {
+  border: 1px solid #34343f;
+  border-radius: 9px;
+  background: #19191f;
+  padding: 9px 12px;
+  font-size: 12.5px;
+}
+.doc-cat-create-box summary {
+  cursor: pointer;
+  color: #f5b982;
+  font-weight: 540;
+}
+.doc-cat-create-body {
+  display: grid;
+  gap: 10px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid #2a2a33;
+}
+.doc-cat-create-inputs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.doc-org-step {
+  display: grid;
+  gap: 9px;
+}
+.doc-org-step-title {
+  font-size: 13px;
+  font-weight: 580;
+  color: #eceaf3;
+}
+.doc-org-step-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.doc-org-cat-preview {
+  color: #f5b982 !important;
+  font-weight: 540;
+}
 
 .bookshelf-filter-row {
   display: grid;

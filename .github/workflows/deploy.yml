@@ -151,6 +151,7 @@ jobs:
             fi
 
             TORCHCODE_API_URL=http://127.0.0.1:8002 npm run build
+            systemctl disable --now torchcode-daily.timer torchcode-daily-supplement.timer torchcode-daily.service torchcode-daily-supplement.service torchcode-daily-recovery.service 2>/dev/null || true
             systemctl restart torchcode-account-api torchcode-account-web
             sleep 3
             systemctl is-active torchcode-account-api torchcode-account-web

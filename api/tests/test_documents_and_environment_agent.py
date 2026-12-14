@@ -264,6 +264,88 @@ class DocumentAndAgentTests(unittest.TestCase):
         self.assertEqual(response.status_code, 413, response.text)
         request_model.assert_not_called()
 
+    def test_two_level_document_categories_and_web_ai_organization(self):
+        # 1. Manual 2-level category creation (Machine Learning -> CS336)
+        parent = self.client.post("/api/documents/categories", json={
+            "name_zh": "机器学习",
+            "name_en": "Machine Learning",
+        })
+        self.assertEqual(parent.status_code, 201, parent.text)
+        parent_cat = parent.json()
+        self.assertIsNone(parent_cat["parent_id"])
+
+        child = self.client.post("/api/documents/categories", json={
+            "name_zh": "CS336",
+            "name_en": "CS336",
+            "parent_id": parent_cat["id"],
+        })
+        self.assertEqual(child.status_code, 201, child.text)
+        child_cat = child.json()
+        self.assertEqual(child_cat["parent_id"], parent_cat["id"])
+
+        # 2. Upload two CS336 documents and request Web AI prompt
+        doc1 = self.client.post("/api/documents?name=cs336_assignment1_basics.md", content=b"# BPE Tokenizer\nBuild a BPE tokenizer.").json()
+        doc2 = self.client.post("/api/documents?name=cs336_assignment2_systems.md", content=b"# GPU Kernels\nFlashAttention and DDP.").json()
+
+        prompt_res = self.client.post("/api/documents/organization/prompt", json={"document_ids": [doc1["id"], doc2["id"]]})
+        self.assertEqual(prompt_res.status_code, 200, prompt_res.text)
+        prompt_data = prompt_res.json()
+        self.assertEqual(prompt_data["document_count"], 2)
+        self.assertIn("机器学习", prompt_data["prompt"])
+        self.assertIn("CS336", prompt_data["prompt"])
+
+        # 3. Parse Web AI JSON supporting both explicit parent_category_* and slash syntax
+        web_ai_reply = "```json\n" + json.dumps({
+            "changes": [
+                {
+                    "document_id": doc1["id"],
+                    "title_zh": "CS336 作业 1：基础与 BPE",
+                    "title_en": "CS336 Assignment 1: Basics & BPE",
+                    "parent_category_zh": "机器学习",
+                    "parent_category_en": "Machine Learning",
+                    "category_zh": "CS336",
+                    "category_en": "CS336",
+                    "reason": "Stanford CS336 course assignment.",
+                },
+                {
+                    "document_id": doc2["id"],
+                    "title_zh": "CS336 作业 2：系统优化",
+                    "title_en": "CS336 Assignment 2: Systems",
+                    "category_zh": "系统与底层 / CUDA 内核",
+                    "category_en": "Systems / CUDA Kernels",
+                    "reason": "GPU kernel systems assignment.",
+                },
+            ]
+        }, ensure_ascii=False) + "\n```"
+        parsed = self.client.post("/api/documents/organization/parse", json={
+            "document_ids": [doc1["id"], doc2["id"]],
+            "raw_text": web_ai_reply,
+        })
+        self.assertEqual(parsed.status_code, 200, parsed.text)
+        changes = parsed.json()["changes"]
+        self.assertEqual(len(changes), 2)
+        self.assertEqual(changes[0]["parent_category_zh"], "机器学习")
+        self.assertEqual(changes[0]["category_zh"], "CS336")
+        self.assertEqual(changes[1]["parent_category_zh"], "系统与底层")
+        self.assertEqual(changes[1]["category_zh"], "CUDA 内核")
+
+        # 4. Apply parsed changes and verify 2-level hierarchy persisted in SQLite
+        applied = self.client.post("/api/documents/organization/apply", json={"changes": changes})
+        self.assertEqual(applied.status_code, 200, applied.text)
+        self.assertEqual(applied.json()["updated"], 2)
+
+        listing = self.client.get("/api/documents").json()
+        cats_by_id = {c["id"]: c for c in listing["categories"]}
+        docs_by_id = {d["id"]: d for d in listing["documents"]}
+        doc1_cat = cats_by_id[docs_by_id[doc1["id"]]["category_id"]]
+        self.assertEqual(doc1_cat["id"], child_cat["id"])
+        self.assertEqual(doc1_cat["parent_id"], parent_cat["id"])
+
+        doc2_cat = cats_by_id[docs_by_id[doc2["id"]]["category_id"]]
+        self.assertEqual(doc2_cat["name_zh"], "CUDA 内核")
+        self.assertIsNotNone(doc2_cat["parent_id"])
+        self.assertEqual(cats_by_id[doc2_cat["parent_id"]]["name_zh"], "系统与底层")
+
     def test_extract_docx_and_report_pdf_without_text(self):
         word = BytesIO()
         with ZipFile(word, "w") as archive:

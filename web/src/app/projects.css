@@ -595,7 +595,16 @@
 .project-count-pills {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 6px;
+}
+.project-count-input {
+  width: 78px !important;
+  min-height: 30px;
+  height: 30px;
+  padding: 3px 8px !important;
+  font-size: 12px !important;
+  text-align: center;
 }
 
 .project-advanced-details {

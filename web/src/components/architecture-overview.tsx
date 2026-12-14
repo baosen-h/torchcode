@@ -3,20 +3,19 @@
 import Link from "next/link";
 import { useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { ArrowDown, ArrowLeft, ArrowRight, BookOpen, Braces, ChartNoAxesColumn, Clock3, Database, GitBranch, Globe, Network, PanelsTopLeft, Play, Search, Sparkles } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowRight, BookOpen, Braces, ChartNoAxesColumn, Database, GitBranch, Globe, Network, PanelsTopLeft, Play, Search, Sparkles } from "lucide-react";
 import architecture from "@/lib/architecture-map.json";
 import { useLanguage } from "@/lib/i18n";
 import { studyPlanPath } from "@/lib/study-plans";
 
 const icons = { gateway: Globe, web: PanelsTopLeft, api: Braces, database: Database,
-  runner: Network, agents: Sparkles, daily: Clock3 };
+  runner: Network, agents: Sparkles };
 const destinations: Record<string, { href: string; label: string }> = {
   web: { href: "/problems", label: "打开题库" },
   api: { href: "/architecture/database?domain=accounts", label: "查看账户数据" },
   database: { href: "/architecture/database", label: "查看数据库设计" },
   runner: { href: "/environments", label: "打开运行环境" },
   agents: { href: "/documents", label: "打开文档库" },
-  daily: { href: "/daily", label: "打开每日见闻" },
 };
 
 type ArchitectureNode = typeof architecture.requestPath[number];

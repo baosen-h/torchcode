@@ -20,8 +20,10 @@ import {
 import { api, errorMessage } from "@/lib/api";
 import {
   documentCategoryName,
+  documentCategoryPath,
   documentTitle,
   fileSize,
+  type DocumentCategory,
   type DocumentLibrary as Library,
   type DocumentPreview,
   type DocumentProblemSource,
@@ -77,6 +79,10 @@ export function DocumentLibrary({ initialLibrary = null }: { initialLibrary?: Li
   const [titleChinese, setTitleChinese] = useState("");
   const [titleEnglish, setTitleEnglish] = useState("");
   const [editingCategory, setEditingCategory] = useState("");
+  const [newCatZh, setNewCatZh] = useState("");
+  const [newCatEn, setNewCatEn] = useState("");
+  const [newCatParentId, setNewCatParentId] = useState("");
+  const [isCreatingCat, setIsCreatingCat] = useState(false);
   const [isChanging, setIsChanging] = useState(false);
   const [modalError, setModalError] = useState("");
   const [problemSource, setProblemSource] = useState<DocumentProblemSource | null>(null);
@@ -103,33 +109,78 @@ export function DocumentLibrary({ initialLibrary = null }: { initialLibrary?: Li
     [documents],
   );
 
+  const categoryTree = useMemo(() => {
+    const parents = categories.filter((c) => !c.parent_id);
+    const childrenByParent = new Map<string, DocumentCategory[]>();
+    for (const c of categories) {
+      if (c.parent_id && categoriesById.has(c.parent_id)) {
+        const list = childrenByParent.get(c.parent_id) || [];
+        list.push(c);
+        childrenByParent.set(c.parent_id, list);
+      }
+    }
+    return { parents, childrenByParent };
+  }, [categories, categoriesById]);
+
+  const activeCategoryObj = categoryFilter && categoryFilter !== "recent" && categoryFilter !== "uncategorized"
+    ? categoriesById.get(categoryFilter)
+    : undefined;
+  const activeParentId = activeCategoryObj
+    ? (activeCategoryObj.parent_id && categoriesById.has(activeCategoryObj.parent_id)
+      ? activeCategoryObj.parent_id
+      : activeCategoryObj.id)
+    : "";
+  const activeSubCategories = activeParentId ? (categoryTree.childrenByParent.get(activeParentId) ?? []) : [];
+
   const categoryCounts = useMemo(() => {
-    const counts = new Map<string, number>();
+    const directCounts = new Map<string, number>();
+    const rollupCounts = new Map<string, number>();
     let uncategorized = 0;
     for (const doc of documents) {
       if (!doc.category_id) {
         uncategorized += 1;
-      } else {
-        counts.set(doc.category_id, (counts.get(doc.category_id) || 0) + 1);
+        continue;
+      }
+      directCounts.set(doc.category_id, (directCounts.get(doc.category_id) || 0) + 1);
+      rollupCounts.set(doc.category_id, (rollupCounts.get(doc.category_id) || 0) + 1);
+      const cat = categoriesById.get(doc.category_id);
+      if (cat?.parent_id) {
+        rollupCounts.set(cat.parent_id, (rollupCounts.get(cat.parent_id) || 0) + 1);
       }
     }
-    return { counts, uncategorized };
-  }, [documents]);
+    return { directCounts, rollupCounts, uncategorized };
+  }, [documents, categoriesById]);
 
   const filtered = useMemo(() => {
     const search = query.trim().toLocaleLowerCase();
+    const childIds = new Set(
+      (categoryTree.childrenByParent.get(categoryFilter) ?? []).map((child) => child.id),
+    );
     const list = documents.filter((item) => {
-      const category = item.category_id && categoriesById.get(item.category_id);
+      const category = item.category_id ? categoriesById.get(item.category_id) : undefined;
+      const parentCategory = category?.parent_id ? categoriesById.get(category.parent_id) : undefined;
       if (format && item.format !== format) return false;
       if (categoryFilter === "recent" && !item.last_opened_at) return false;
       if (categoryFilter === "uncategorized" && item.category_id) return false;
-      if (categoryFilter && categoryFilter !== "recent" && categoryFilter !== "uncategorized" && item.category_id !== categoryFilter) {
+      if (
+        categoryFilter &&
+        categoryFilter !== "recent" &&
+        categoryFilter !== "uncategorized" &&
+        item.category_id !== categoryFilter &&
+        !childIds.has(item.category_id ?? "")
+      ) {
         return false;
       }
       if (!search) return true;
-      return [item.name, item.title_zh, item.title_en, category ? category.name_zh : "", category ? category.name_en : ""].some((value) =>
-        value.toLocaleLowerCase().includes(search),
-      );
+      return [
+        item.name,
+        item.title_zh,
+        item.title_en,
+        category ? category.name_zh : "",
+        category ? category.name_en : "",
+        parentCategory ? parentCategory.name_zh : "",
+        parentCategory ? parentCategory.name_en : "",
+      ].some((value) => value.toLocaleLowerCase().includes(search));
     });
     return [...list].sort((a, b) => {
       if (sortBy === "name") {
@@ -143,7 +194,7 @@ export function DocumentLibrary({ initialLibrary = null }: { initialLibrary?: Li
       if (aRecent !== bRecent) return bRecent.localeCompare(aRecent);
       return b.created_at.localeCompare(a.created_at);
     });
-  }, [documents, categoriesById, format, categoryFilter, query, sortBy, locale]);
+  }, [documents, categoriesById, categoryTree, format, categoryFilter, query, sortBy, locale]);
 
   const refresh = useCallback(async () => setLibrary(await api<Library>("/documents")), []);
 
@@ -247,7 +298,35 @@ export function DocumentLibrary({ initialLibrary = null }: { initialLibrary?: Li
     setTitleChinese(item.title_zh);
     setTitleEnglish(item.title_en);
     setEditingCategory(item.category_id ?? "");
+    setNewCatZh("");
+    setNewCatEn("");
+    setNewCatParentId("");
     setModalError("");
+  }
+
+  async function createCategoryInline() {
+    if (!newCatZh.trim() || isCreatingCat) return;
+    setIsCreatingCat(true);
+    setModalError("");
+    try {
+      const created = await api<DocumentCategory>("/documents/categories", {
+        method: "POST",
+        body: JSON.stringify({
+          name_zh: newCatZh.trim(),
+          name_en: newCatEn.trim() || newCatZh.trim(),
+          parent_id: newCatParentId || null,
+        }),
+      });
+      await refresh();
+      setEditingCategory(created.id);
+      setNewCatZh("");
+      setNewCatEn("");
+      setNewCatParentId("");
+    } catch (failure) {
+      setModalError(errorMessage(failure));
+    } finally {
+      setIsCreatingCat(false);
+    }
   }
 
   async function rename() {
@@ -365,6 +444,7 @@ export function DocumentLibrary({ initialLibrary = null }: { initialLibrary?: Li
                   tabIndex={-1}
                   type="file"
                   multiple
+                  aria-label={t("上传文档")}
                   accept=".pdf,.doc,.docx,.md,.txt"
                   ref={fileInput}
                   onChange={(event) => void upload(Array.from(event.target.files ?? []))}
@@ -409,16 +489,16 @@ export function DocumentLibrary({ initialLibrary = null }: { initialLibrary?: Li
                       {t("最近阅读")} <span>{recentDocs.length}</span>
                     </button>
                   )}
-                  {categories.map((category) => (
+                  {categoryTree.parents.map((category) => (
                     <button
                       key={category.id}
                       type="button"
                       role="tab"
-                      aria-selected={categoryFilter === category.id}
-                      className={`shelf-tab ${categoryFilter === category.id ? "is-active" : ""}`}
+                      aria-selected={activeParentId === category.id}
+                      className={`shelf-tab ${activeParentId === category.id ? "is-active" : ""}`}
                       onClick={() => setCategoryFilter(category.id)}
                     >
-                      {documentCategoryName(category, locale)} <span>{categoryCounts.counts.get(category.id) || 0}</span>
+                      {documentCategoryName(category, locale)} <span>{categoryCounts.rollupCounts.get(category.id) || 0}</span>
                     </button>
                   ))}
                   {categoryCounts.uncategorized > 0 && (
@@ -433,6 +513,34 @@ export function DocumentLibrary({ initialLibrary = null }: { initialLibrary?: Li
                     </button>
                   )}
                 </div>
+
+                {activeParentId && activeSubCategories.length > 0 && (
+                  <div className="bookshelf-subtabs" role="tablist" aria-label={t("二级子类")}>
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={categoryFilter === activeParentId}
+                      className={`shelf-subtab ${categoryFilter === activeParentId ? "is-active" : ""}`}
+                      onClick={() => setCategoryFilter(activeParentId)}
+                    >
+                      {t("全部 {0}", documentCategoryName(categoriesById.get(activeParentId)!, locale))}
+                      <span>{categoryCounts.rollupCounts.get(activeParentId) || 0}</span>
+                    </button>
+                    {activeSubCategories.map((sub) => (
+                      <button
+                        key={sub.id}
+                        type="button"
+                        role="tab"
+                        aria-selected={categoryFilter === sub.id}
+                        className={`shelf-subtab ${categoryFilter === sub.id ? "is-active" : ""}`}
+                        onClick={() => setCategoryFilter(sub.id)}
+                      >
+                        {documentCategoryName(sub, locale)}
+                        <span>{categoryCounts.directCounts.get(sub.id) || 0}</span>
+                      </button>
+                    ))}
+                  </div>
+                )}
 
                 <div className="bookshelf-filter-row">
                   <label className="search-field bookshelf-search">
@@ -491,7 +599,7 @@ export function DocumentLibrary({ initialLibrary = null }: { initialLibrary?: Li
                             {item.format === "pdf" || item.format === "doc"
                               ? t("读到第 {0} 页", item.page)
                               : t("上次阅读")}
-                            {category ? ` · ${documentCategoryName(category, locale)}` : ""}
+                            {category ? ` · ${documentCategoryPath(category, categoriesById, locale)}` : ""}
                           </small>
                         </span>
                       </button>
@@ -552,8 +660,8 @@ export function DocumentLibrary({ initialLibrary = null }: { initialLibrary?: Li
                               {documentTitle(item, locale)}
                             </h3>
                             <div className="book-meta-row">
-                              <span className="book-category-chip">
-                                {category ? documentCategoryName(category, locale) : t("未分类")}
+                              <span className="book-category-chip" title={category ? documentCategoryPath(category, categoriesById, locale) : t("未分类")}>
+                                {category ? documentCategoryPath(category, categoriesById, locale) : t("未分类")}
                               </span>
                               <span className="book-size-date">
                                 {fileSize(item.size)} · {new Date(item.created_at).toLocaleDateString(locale)}
@@ -629,7 +737,7 @@ export function DocumentLibrary({ initialLibrary = null }: { initialLibrary?: Li
                                 {documentTitle(item, locale)}
                               </button>
                             </td>
-                            <td>{category ? documentCategoryName(category, locale) : "—"}</td>
+                            <td>{category ? documentCategoryPath(category, categoriesById, locale) : "—"}</td>
                             <td>
                               <span className={`book-format-badge format-${item.format}`}>{item.format.toUpperCase()}</span>
                             </td>
@@ -718,16 +826,61 @@ export function DocumentLibrary({ initialLibrary = null }: { initialLibrary?: Li
               <input className="field" maxLength={200} value={titleEnglish} onChange={(event) => setTitleEnglish(event.target.value)} />
             </label>
             <label className="form-label">
-              {t("文档分类")}
+              {t("文档分类（支持两级：一级领域 / 二级子类）")}
               <select className="field" value={editingCategory} onChange={(event) => setEditingCategory(event.target.value)}>
                 <option value="">{t("未分类")}</option>
-                {categories.map((category) => (
-                  <option key={category.id} value={category.id}>
-                    {documentCategoryName(category, locale)}
-                  </option>
-                ))}
+                {categoryTree.parents.map((parent) => [
+                  <option key={parent.id} value={parent.id}>
+                    {documentCategoryName(parent, locale)}
+                  </option>,
+                  ...(categoryTree.childrenByParent.get(parent.id) ?? []).map((child) => (
+                    <option key={child.id} value={child.id}>
+                      {`  └ ${documentCategoryName(parent, locale)} / ${documentCategoryName(child, locale)}`}
+                    </option>
+                  )),
+                ])}
               </select>
             </label>
+            <details className="doc-cat-create-box">
+              <summary>{t("+ 新建一级 / 二级文档分类")}</summary>
+              <div className="doc-cat-create-body">
+                <label className="form-label">
+                  {t("上级分类（留空则创建一级分类）")}
+                  <select className="field" value={newCatParentId} onChange={(event) => setNewCatParentId(event.target.value)}>
+                    <option value="">{t("作为一级分类（例如：机器学习）")}</option>
+                    {categoryTree.parents.map((parent) => (
+                      <option key={parent.id} value={parent.id}>
+                        {t("挂载到「{0}」下（二级子类）", documentCategoryName(parent, locale))}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <div className="doc-cat-create-inputs">
+                  <input
+                    className="field"
+                    maxLength={60}
+                    placeholder={t("中文名称（如：机器学习 或 CS336）")}
+                    value={newCatZh}
+                    onChange={(event) => setNewCatZh(event.target.value)}
+                  />
+                  <input
+                    className="field"
+                    maxLength={60}
+                    placeholder={t("英文名称（可选，如：Machine Learning）")}
+                    value={newCatEn}
+                    onChange={(event) => setNewCatEn(event.target.value)}
+                  />
+                </div>
+                <button
+                  type="button"
+                  className="button button-small"
+                  disabled={isCreatingCat || !newCatZh.trim()}
+                  onClick={() => void createCategoryInline()}
+                >
+                  {isCreatingCat ? t("创建中…") : t("创建并选中此分类")}
+                </button>
+              </div>
+            </details>
             <ErrorNotice message={modalError} />
             <div className="modal-actions">
               <button className="button" type="button" disabled={isChanging} onClick={() => setPendingRename(null)}>

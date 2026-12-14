@@ -1,0 +1,97 @@
+{
+  "change": {
+    "id": "doc-hierarchy-webai-problems-ui-and-retirement",
+    "date": "2026-12-14",
+    "title": {
+      "zh-CN": "文档两级分类与 Web AI 整理提示词、阅读器默认折叠、题库界面精简优化、项目自定义题数与精简下线宇宙/每日见闻",
+      "en": "Two-Level Document Categories & Web AI Prompt Organizer, Collapsed Reader Default, Cleaner Problems UI, Flexible Project Problem Count & Retiring Universe/Daily News"
+    },
+    "summary": {
+      "zh-CN": "围绕日常阅读、分类管理、做题界面与项目生成落地 6 项精简与体验优化：1) 文档阅读器首次打开默认收起左侧缩略图/目录栏且 PDF 大纲各级分支默认折叠，进入即直达正文；2) 文档书架升级为「一级领域 / 二级子类」两级分类（如 `机器学习 / CS336`），支持手动新建一级/二级分类、书架顶栏一级切换 + 二级子标签条与聚合计数；3)「AI 整理书架」新增免 Key 的「Web AI 复制提示词」双步流程（支持 `parent_category_*` 与 `一级/二级` 斜杠语法自动解析预览与入库）；4) 彻底下线低频使用的「题目宇宙」与「每日见闻」页面、API 路由及 VPS 定时生成任务（保留全部个人题目、草稿、题集与文档），顶栏精简为 4 项核心导航；5) 优化 `/problems` 题库与做题页：加宽左侧分类栏并修复 `#` 孤立换行、隐藏桌面端重复子标签条、移除已解题删除线并将完成来源收进状态提示以统一行高、放宽分类标签宽度并精简题面头部信息区；6) 从文档/内容创建项目支持「AI 自定」任意题数或手动指定 `1–100` 题。",
+      "en": "Deliver six focused usability improvements and feature cleanup: 1) start the document reader with the left thumbnails/outline rail closed and PDF outline branches collapsed by default; 2) add 2-level document categories (`parent_id`, e.g., `Machine Learning / CS336`) with inline 1st/2nd-level creation and rolled-up bookshelf filtering; 3) add a key-free Web AI Copy Prompt + Paste JSON workflow inside Document Organization (supporting explicit parent fields and `Domain / Subcategory` slash syntax); 4) retire the unused Universe (`/universe`) and Daily News (`/daily`) pages, API routes, and VPS background generation timers while preserving all personal problems, drafts, study plans, and documents; 5) refine `/problems` and `/problems/[id]` with a wider 256px category sidebar (fixing `#` wrapping), uniform table row heights without strikethrough on solved titles, wider category tags, and a consolidated 2-row problem header; 6) support flexible AI-decided or custom `1–100` problem counts when creating a project from content."
+    }
+  },
+  "section": "六、实现练习",
+  "retired_paths": [
+    "web/src/components/daily-brief.tsx",
+    "web/src/components/daily-search.tsx",
+    "web/src/components/generation-usage.tsx",
+    "web/src/components/problem-universe.tsx",
+    "web/src/components/universe-coach.tsx",
+    "web/src/components/universe-organizer.tsx",
+    "web/src/lib/problem-universe.ts",
+    "web/src/app/daily.css",
+    "web/src/app/universe.css"
+  ],
+  "paths": {
+    "api": [
+      "api/document_organization.py",
+      "api/documents.py",
+      "api/main.py",
+      "api/project_export.py"
+    ],
+    "web": [
+      "web/src/components/document-reader.tsx",
+      "web/src/components/pdf-reader.tsx",
+      "web/src/components/document-organization-agent.tsx",
+      "web/src/components/document-library.tsx",
+      "web/src/components/projects-library.tsx",
+      "web/src/components/problem-library.tsx",
+      "web/src/components/task-workspace.tsx",
+      "web/src/components/ui.tsx",
+      "web/src/components/command-palette.tsx",
+      "web/src/app/documents.css",
+      "web/src/app/library.css",
+      "web/src/app/projects.css",
+      "web/src/lib/documents.ts",
+      "web/src/lib/translations.ts"
+    ]
+  },
+  "problem": {
+    "key": "torchcode-build.two-level-category-rollup",
+    "title": "实现两级文档分类的解析归一化与聚合计数",
+    "title_en": "Implement Two-Level Document Category Path Normalization and Rollup Counts",
+    "difficulty": "Easy",
+    "categories": ["Web 开发与数据工程/数据管线、备份与发布"],
+    "description": "实现 TorchCode 文档书架中的两级分类聚合函数 `rollup_two_level_categories(categories, document_category_ids)`：给定扁平的分类表（每项含 `id` 与可选 `parent_id`）以及每份文档所属的 `category_id` 列表，计算每个一级分类（`parent_id is None`）及其直接二级子类的文档数量，其中一级分类的计数必须聚合其自身与所有直接子类的文档数。\n\n### Signature\n```python\ndef rollup_two_level_categories(\n    categories: list[dict[str, str | None]],\n    document_category_ids: list[str | None],\n) -> dict[str, int]:\n    # Returns {category_id: rolled_up_document_count}\n```\n\n### Requirements\n- 为 `categories` 中的每个 `id` 在返回字典中输出非负整数计数（无文档时为 `0`）\n- 忽略 `document_category_ids` 中的 `None` 或不存在于 `categories` 中的未知 `id`\n- 对直接挂在一级分类 `P` 下的文档，`counts[P] += 1`\n- 对挂在二级分类 `C`（其 `parent_id == P` 且 `P` 存在）下的文档，`counts[C] += 1` **且** `counts[P] += 1`\n- 时间复杂度 $O(|C| + |D|)$，单次遍历完成聚合\n\n### Steps\n- 构建 `parent_of` 映射并初始化计数为 `0` → 遍历 `document_category_ids` 累加直接计数 → 将每个有效子类的计数向上累加到其 `parent_id` → 返回结果字典\n\n> **提示**\n> 先算直接计数再把子类汇总到父节点，可以清晰解耦「单层统计」和「树形聚合」，避免重复判断。",
+    "description_en": "Implement `rollup_two_level_categories(categories, document_category_ids)` from TorchCode's 2-level document bookshelf: given flat category records (`id`, optional `parent_id`) and each document's `category_id`, return a `{category_id: count}` map where every top-level category rolls up documents assigned directly to itself plus all of its direct 2nd-level subcategories.\n\n### Signature\n```python\ndef rollup_two_level_categories(\n    categories: list[dict[str, str | None]],\n    document_category_ids: list[str | None],\n) -> dict[str, int]:\n    # Returns {category_id: rolled_up_document_count}\n```\n\n### Requirements\n- Include every category `id` from `categories` in the output dictionary (defaulting to `0`)\n- Ignore `None` or unknown IDs in `document_category_ids`\n- A document assigned to top-level category `P` increments `counts[P]` by 1\n- A document assigned to 2nd-level category `C` (with valid `parent_id == P`) increments both `counts[C]` and `counts[P]` by 1\n- Run in $O(|C| + |D|)$ time\n\n### Steps\n- Index `parent_of` and zero-initialize `counts` -> tally direct assignments -> roll each child's count into its parent -> return `counts`\n\n> **Hint**\n> Separating direct counts from the parent rollup pass keeps the logic $O(|C| + |D|)$ and easy to extend.",
+    "examples": [
+      {
+        "input": "categories=[{'id':'ml','parent_id':None},{'id':'cs336','parent_id':'ml'}], document_category_ids=['cs336','cs336','ml',None]",
+        "output": "{'ml': 3, 'cs336': 2}",
+        "explanation": "2 份文档在二级子类 cs336，1 份直接在一级分类 ml，聚合后 ml 共 3 份。",
+        "explanation_en": "2 docs in cs336 + 1 directly in ml roll up to 3 total for ml."
+      },
+      {
+        "input": "categories=[{'id':'sys','parent_id':None},{'id':'cuda','parent_id':'sys'}], document_category_ids=['unknown']",
+        "output": "{'sys': 0, 'cuda': 0}",
+        "explanation": "未知分类被忽略，所有有效分类保持 0。",
+        "explanation_en": "Unknown IDs are ignored and all valid categories remain 0."
+      }
+    ],
+    "images": [],
+    "initial_code": "# ✏️ YOUR IMPLEMENTATION HERE\n\ndef rollup_two_level_categories(\n    categories: list[dict[str, str | None]],\n    document_category_ids: list[str | None],\n) -> dict[str, int]:\n    pass  # Count direct assignments and roll child counts up to parent categories\n",
+    "solution": "### 核心思路\n- 两级分类聚合可以拆成两步线性扫描：\n  1. **直接计数**：用字典 `counts` 为所有合法分类初始化 `0`，同时记录每个分类的 `parent_id`；遍历 `document_category_ids`，只对存在的分类累加直接文档数。\n  2. **向上聚合**：遍历一次 `parent_of`，对于 `parent_id` 存在且不等于自身的二级分类 `cid`，把 `counts[cid]` 累加到 `counts[parent_id]`。\n- 这样无论文档挂在一级领域还是二级子类，一级书架标签都能立刻显示完整聚合数量，且忽略 `None` 和已删除的未知分类 ID。\n\n### 复杂度分析\n- **时间复杂度**：$O(|C| + |D|)$，其中 $|C|$ 为分类数，$|D|$ 为文档数。\n- **空间复杂度**：$O(|C|)$，用于存储计数表与父节点映射。\n\n### 参考实现\n```python\ndef rollup_two_level_categories(\n    categories: list[dict[str, str | None]],\n    document_category_ids: list[str | None],\n) -> dict[str, int]:\n    counts: dict[str, int] = {}\n    parent_of: dict[str, str | None] = {}\n    for cat in categories:\n        cid = cat[\"id\"]\n        if cid is not None:\n            counts[cid] = 0\n            parent_of[cid] = cat.get(\"parent_id\")\n    for cid in document_category_ids:\n        if cid in counts:\n            counts[cid] += 1\n    for cid, pid in parent_of.items():\n        if pid and pid in counts and pid != cid:\n            counts[pid] += counts[cid]\n    return counts\n```",
+    "solution_en": "### Approach\n- Split the 2-level rollup into two linear passes:\n  1. **Direct tally**: initialize `counts[cid] = 0` and record `parent_of[cid]` for every valid category, then count documents whose `category_id` exists in `counts`.\n  2. **Parent rollup**: iterate over `parent_of` once and add each valid child category's count into its `parent_id`.\n- This guarantees top-level bookshelf tabs display exact rolled-up counts while safely ignoring `None` or dangling IDs.\n\n### Complexity\n- **Time**: $O(|C| + |D|)$, where $|C|$ is the number of categories and $|D|$ is the number of documents.\n- **Space**: $O(|C|)$ for the count and parent lookup dictionaries.\n\n### Reference Implementation\n```python\ndef rollup_two_level_categories(\n    categories: list[dict[str, str | None]],\n    document_category_ids: list[str | None],\n) -> dict[str, int]:\n    counts: dict[str, int] = {}\n    parent_of: dict[str, str | None] = {}\n    for cat in categories:\n        cid = cat[\"id\"]\n        if cid is not None:\n            counts[cid] = 0\n            parent_of[cid] = cat.get(\"parent_id\")\n    for cid in document_category_ids:\n        if cid in counts:\n            counts[cid] += 1\n    for cid, pid in parent_of.items():\n        if pid and pid in counts and pid != cid:\n            counts[pid] += counts[cid]\n    return counts\n```",
+    "test_cases": [
+      {
+        "id": "basic-rollup",
+        "name": "一级与二级分类聚合计数",
+        "code": "cats = [{'id': 'ml', 'parent_id': None}, {'id': 'cs336', 'parent_id': 'ml'}, {'id': 'rl', 'parent_id': 'ml'}]\nassert rollup_two_level_categories(cats, ['cs336', 'cs336', 'rl', 'ml']) == {'ml': 4, 'cs336': 2, 'rl': 1}",
+        "enabled": true
+      },
+      {
+        "id": "none-and-unknown",
+        "name": "忽略未分类 None 与未知 ID",
+        "code": "cats = [{'id': 'sys', 'parent_id': None}, {'id': 'cuda', 'parent_id': 'sys'}]\nassert rollup_two_level_categories(cats, [None, 'missing', 'cuda']) == {'sys': 1, 'cuda': 1}",
+        "enabled": true
+      },
+      {
+        "id": "empty-and-orphan",
+        "name": "空文档与孤立父节点容错",
+        "code": "cats = [{'id': 'orphan', 'parent_id': 'gone'}, {'id': 'empty', 'parent_id': None}]\nassert rollup_two_level_categories(cats, ['orphan']) == {'orphan': 1, 'empty': 0}",
+        "enabled": true
+      }
+    ]
+  }
+}

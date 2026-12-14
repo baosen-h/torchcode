@@ -16,9 +16,16 @@ export type StoredDocument = {
   preview_error: string;
 };
 
-export type DocumentCategory = { id: string; name_zh: string; name_en: string };
+export type DocumentCategory = { id: string; name_zh: string; name_en: string; parent_id?: string | null };
 export type DocumentOrganizationChange = {
-  id: string; revision: string; title_zh: string; title_en: string; category_zh: string; category_en: string;
+  id: string;
+  revision: string;
+  title_zh: string;
+  title_en: string;
+  parent_category_zh?: string | null;
+  parent_category_en?: string | null;
+  category_zh: string;
+  category_en: string;
 };
 export type DocumentLibrary = { categories: DocumentCategory[]; documents: StoredDocument[]; max_file_bytes: number; quota_bytes: number; used_bytes: number };
 export type ReadingPosition = Pick<StoredDocument, "page" | "zoom" | "scroll_top">;
@@ -59,6 +66,20 @@ export function documentTitle(item: StoredDocument, locale: string) {
 
 export function documentCategoryName(category: DocumentCategory, locale: string) {
   return locale === "en" ? category.name_en : category.name_zh;
+}
+
+export function documentCategoryPath(
+  category: DocumentCategory | undefined | null,
+  byId: Map<string, DocumentCategory>,
+  locale: string,
+) {
+  if (!category) return "";
+  const selfName = documentCategoryName(category, locale);
+  if (category.parent_id) {
+    const parent = byId.get(category.parent_id);
+    if (parent) return `${documentCategoryName(parent, locale)} · ${selfName}`;
+  }
+  return selfName;
 }
 
 export function documentCollection(name: string) {

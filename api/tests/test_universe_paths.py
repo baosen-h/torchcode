@@ -96,10 +96,7 @@ class UniversePathsTests(unittest.TestCase):
                 c2 = client.post("/api/categories", json={"name": "Custom Tensors"}).json()["id"]
                 c3 = client.post("/api/categories", json={"name": "Custom Deployment"}).json()["id"]
                 all_cats = [item["id"] for item in client.get("/api/library").json()["categories"]]
-
-                initial = client.get("/api/universe/paths").json()
-                self.assertIsNone(initial["layout"])
-                self.assertEqual(initial["saved_paths"], [])
+                self.assertEqual(client.get("/api/universe/paths").status_code, 404)
 
                 mocked_layout = self.sample_layout([c1, c2, c3])
                 with patch("api.problem_agent.complete", return_value=json.dumps(mocked_layout)):
@@ -172,24 +169,7 @@ class UniversePathsTests(unittest.TestCase):
                         json={"provider": "deepseek", "model": "fixture", "locale": "zh-CN", "vibe": "ship-ai", "max_steps": 4},
                     )
                 self.assertEqual(gen_response.status_code, 200, gen_response.text)
-                path_id = gen_response.json()["path"]["id"]
                 self.assertEqual(len(gen_response.json()["saved_paths"]), 1)
-
-                # Direct PUT /api/universe/paths works cleanly.
-                direct_put = client.put(
-                    "/api/universe/paths",
-                    json={"layout": mocked_layout, "sync_category_order": False},
-                )
-                self.assertEqual(direct_put.status_code, 200, direct_put.text)
-
-                # Delete saved path and reset layout back to built-in catalog.
-                deleted = client.delete(f"/api/universe/paths/saved/{path_id}")
-                self.assertEqual(deleted.status_code, 200)
-                self.assertEqual(deleted.json()["saved_paths"], [])
-
-                reset = client.delete("/api/universe/paths")
-                self.assertEqual(reset.status_code, 200)
-                self.assertIsNone(client.get("/api/universe/paths").json()["layout"])
 
 
 if __name__ == "__main__":

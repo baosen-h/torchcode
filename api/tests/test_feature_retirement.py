@@ -86,7 +86,10 @@ class FeatureRetirementTests(unittest.TestCase):
                     self.assertEqual(client.get(f"/api/cards/{endpoint}").status_code, 404)
                 for endpoint in ("open-pack", "pull", "archive/import", "tower/result"):
                     self.assertEqual(client.post(f"/api/cards/{endpoint}", json={}).status_code, 404)
-                self.assertFalse(any(path.startswith("/api/cards") for path in client.get("/openapi.json").json()["paths"]))
+                for retired_path in ("/api/universe/graph", "/api/universe/paths", "/api/daily", "/api/daily/search?q=test"):
+                    self.assertEqual(client.get(retired_path).status_code, 404)
+                openapi_paths = client.get("/openapi.json").json()["paths"]
+                self.assertFalse(any(path.startswith(("/api/cards", "/api/universe", "/api/daily")) for path in openapi_paths))
                 created = client.post("/api/tasks", json={
                     "title": "Keep coding", "description": "A normal exercise", "category_ids": [],
                     "test_cases": [{"id": "one", "name": "one", "code": "assert True", "enabled": True}],

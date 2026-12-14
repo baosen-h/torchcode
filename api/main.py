@@ -28,7 +28,6 @@ from api.custom_runner import run_custom_code, run_builtin_code as execute_code
 from api.environments import EnvironmentManager, EnvironmentBusyError
 from api.environment_routes import create_environment_router
 from api.documents import create_document_router, read_document_text
-from api.daily import create_daily_router
 from api.library import LibraryStore, TestCasesConflictError, empty_progress, imported_task_id, timestamp
 from api.library_view import library_summaries
 from api.learning_review import LearningReview, ReviewInput, ReviewConflictError, record_review
@@ -464,11 +463,6 @@ def create_app(database_path=None, environment_manager=None):
     async def lifespan(application):
         store.initialize(set(TASKS))
         synchronize_course(store)
-        try:
-            from api.daily import backfill_daily_categories
-            backfill_daily_categories(store)
-        except Exception:
-            pass
         initialize_problem_agent(store)
         if accounts is not None:
             accounts.initialize()
@@ -484,7 +478,6 @@ def create_app(database_path=None, environment_manager=None):
     application.state.environments = environments
     application.include_router(create_environment_router(environments))
     application.include_router(create_document_router(workspace))
-    application.include_router(create_daily_router(store, workspace))
     application.include_router(agent_router)
     application.mount("/api/mcp", mcp_app)
 
@@ -621,72 +614,6 @@ def create_app(database_path=None, environment_manager=None):
             library_response_cache.clear()
         library_response_cache[cache_key] = encoded
         return Response(content=encoded, media_type="application/json")
-
-    @application.get("/api/universe/graph")
-    def get_universe_graph(request: Request):
-        account = getattr(request.state, "account", None)
-        include_private = account is None or account.role == "owner"
-        graph = topic_graph.get_graph(include_private)
-        from api.capability_evidence import graph_with_explorations, saved_assessment
-        return graph_with_explorations(graph, saved_assessment(store) if include_private else None)
-
-    @application.get("/api/universe/paths")
-    def get_universe_paths(request: Request):
-        account = getattr(request.state, "account", None)
-        include_private = account is None or account.role == "owner"
-        from api.universe_paths import list_saved_paths, saved_universe_layout
-        active_store = workspace()
-        with active_store.connection() as database:
-            revision, _ = active_store.category_cleanup_snapshot(database)
-        return {
-            "layout": saved_universe_layout(active_store),
-            "saved_paths": list_saved_paths(active_store) if include_private else [],
-            "categories_revision": revision,
-        }
-
-    @application.put("/api/universe/paths")
-    def put_universe_paths(body: dict, request: Request):
-        account = getattr(request.state, "account", None)
-        if account is not None and account.role != "owner":
-            raise HTTPException(status_code=403, detail="仅站点所有者可以更新星图路线布局")
-        from api.universe_paths import (
-            UniverseLayoutSaveRequest,
-            compute_topological_category_order,
-            save_universe_layout,
-        )
-        try:
-            parsed = UniverseLayoutSaveRequest.model_validate(body)
-        except ValueError as error:
-            raise HTTPException(status_code=422, detail=str(error)) from error
-        active_store = workspace()
-        saved = save_universe_layout(active_store, parsed.layout)
-        synced_order = None
-        if parsed.sync_category_order:
-            with active_store.connection() as database:
-                _, categories = active_store.category_cleanup_snapshot(database)
-            current_ids = [
-                cat_id for cat_id, _ in sorted(categories.items(), key=lambda pair: pair[1]["position"])
-            ]
-            synced_order = compute_topological_category_order(parsed.layout, current_ids)
-            active_store.reorder_categories(synced_order)
-        return {"layout": saved, "synced_category_order": synced_order}
-
-    @application.delete("/api/universe/paths")
-    def reset_universe_paths(request: Request):
-        account = getattr(request.state, "account", None)
-        if account is not None and account.role != "owner":
-            raise HTTPException(status_code=403, detail="仅站点所有者可以重置星图布局")
-        from api.universe_paths import delete_universe_layout
-        delete_universe_layout(workspace())
-        return {"reset": True}
-
-    @application.delete("/api/universe/paths/saved/{path_id}")
-    def remove_saved_universe_path(path_id: str, request: Request):
-        account = getattr(request.state, "account", None)
-        if account is not None and account.role != "owner":
-            raise HTTPException(status_code=403, detail="仅站点所有者可以删除已保存路线")
-        from api.universe_paths import delete_saved_path
-        return {"saved_paths": delete_saved_path(workspace(), path_id)}
 
     @application.post("/api/study-plans", status_code=201)
     def create_plan(body: StudyPlanInput):

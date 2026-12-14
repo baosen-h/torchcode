@@ -238,7 +238,7 @@ def open_document(page, base):
 
 def mobile_width(page, base):
     for path, selector in [("/problems", ".problem-title"), ("/architecture", ".architecture-board"),
-                           ("/universe", ".universe-star-list")]:
+                           ("/projects", ".projects-workspace")]:
         open_page(page, base, path, selector)
         if not page.locator("main").first.evaluate("(main) => main.scrollWidth <= main.clientWidth + 1"):
             return False
@@ -250,9 +250,7 @@ def workflow_results(browser, base, problem):
         "random-draw": lambda page: random_draw(page, base),
         "database-link": lambda page: architecture_link(page, base, 'a[href="/architecture/database"]', "/architecture/database", ".database-domains"),
         "course-link": lambda page: architecture_link(page, base, '.architecture-change-link[href*="custom_fd69389368ad550182b6eb86bcc9a8bd"]', "/problems/", ".task-title-row h1"),
-        "universe-return": lambda page: universe_return(page, base, problem),
         "library-search": lambda page: search_library(page, base),
-        "topic-focus": lambda page: topic_focus(page, base),
         "mobile-width": lambda page: mobile_width(page, base),
         "draft-save": lambda page: draft_save(page, base, problem),
         "run-tests": lambda page: run_tests(page, base, problem),

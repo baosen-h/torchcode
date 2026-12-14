@@ -127,26 +127,12 @@ class StudyContentTests(unittest.TestCase):
                 upgrade_study_content(database, imported_task_id)
                 self.assertEqual(database.execute("SELECT description FROM custom_tasks WHERE id = ?", (identifier,)).fetchone()[0], after["description"])
 
-    def test_cross_edition_search_paginates_and_matches_dates_and_both_languages(self):
+    def test_retired_daily_search_route_returns_404(self):
         with TemporaryDirectory() as directory:
             path = Path(directory) / "library.db"
             with patch.dict("os.environ", {"TORCHCODE_AUTH_ORIGIN": "", "TORCHCODE_GUEST_ORIGIN": ""}):
                 with TestClient(create_app(path)) as client:
-                    store = LibraryStore(path)
-                    with store.connection() as database:
-                        for day in range(1, 4):
-                            articles = [{"source_id": str(index), "title": "注意力机制", "title_en": "Attention Python",
-                                         "summary": "算法说明", "summary_en": "Algorithm", "section": "classic"} for index in range(15)]
-                            database.execute("INSERT INTO daily_issues VALUES (?, ?, '{}')", (f"2026-11-{day:02}", json.dumps(articles)))
-                    first = client.get("/api/daily/search?q=注意力").json()
-                    self.assertEqual((first["total"], first["page_count"], len(first["results"])), (45, 3, 20))
-                    last = client.get("/api/daily/search?q=ATTENTION&page=3").json()
-                    self.assertEqual(len(last["results"]), 5)
-                    self.assertEqual(client.get("/api/daily/search?q=2026/11/02%20Python").json()["total"], 15)
-                    self.assertEqual(client.get("/api/daily/search?q=%25").json()["total"], 0)
-                    self.assertEqual(client.get("/api/daily/search?q=%20").json()["total"], 0)
-                    self.assertEqual(client.get("/api/daily/search?q=Python&page=999").json()["page"], 3)
-                    self.assertEqual(client.get("/api/daily/search?q=Python&page=0").status_code, 422)
+                    self.assertEqual(client.get("/api/daily/search?q=Python").status_code, 404)
 
     def test_member_backfill_uses_only_published_daily_content(self):
         with TemporaryDirectory() as directory:

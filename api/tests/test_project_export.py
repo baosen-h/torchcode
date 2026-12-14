@@ -229,7 +229,30 @@ class ProjectExportTests(unittest.TestCase):
                 self.assertEqual(doc_resp.status_code, 201, doc_resp.text)
                 doc_id = doc_resp.json()["id"]
 
-                # 2. Request a content-based prompt bundle referencing the document + extra note
+                # 2. Request content-based prompt bundles: flexible (None), custom > 8 (15), and explicit (2)
+                bundle_auto = client.post(
+                    "/api/projects/prompt-bundle",
+                    json={
+                        "mode": "from_content",
+                        "document_id": doc_id,
+                        "project_name": "Scaling Laws Lab",
+                    },
+                )
+                self.assertEqual(bundle_auto.status_code, 200, bundle_auto.text)
+                self.assertIn("按资料自然拆解", bundle_auto.json()["bundle_markdown"])
+
+                bundle_many = client.post(
+                    "/api/projects/prompt-bundle",
+                    json={
+                        "mode": "from_content",
+                        "document_id": doc_id,
+                        "problem_count": 15,
+                        "project_name": "Scaling Laws Lab",
+                    },
+                )
+                self.assertEqual(bundle_many.status_code, 200, bundle_many.text)
+                self.assertIn("15", bundle_many.json()["bundle_markdown"])
+
                 bundle_resp = client.post(
                     "/api/projects/prompt-bundle",
                     json={

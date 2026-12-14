@@ -18,8 +18,9 @@ ROOT = Path(__file__).resolve().parents[1]
 ROUTES = [
     "/problems",
     "/study-plans",
+    "/projects",
+    "/documents",
     "/categories",
-    "/universe",
     "/architecture",
     "/architecture/quality",
     "/architecture/standards",

@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { BookOpen, Compass, Files, FolderTree, Layers, Newspaper, Orbit, Search, Settings2 } from "lucide-react";
+import { BookOpen, Compass, Files, FolderTree, Layers, Search, Settings2 } from "lucide-react";
 import { problemTitle } from "@/lib/api";
 import { useLanguage } from "@/lib/i18n";
 import { pickFreshProblem } from "@/lib/random-problem";
@@ -46,10 +46,8 @@ function CommandPaletteDialog({ freshSeed, onClose }: { freshSeed: number; onClo
         icon: "fresh" as const,
       }] : []),
       { id: "nav-problems", label: zh ? "题库" : "Problems", hint: "/problems", href: "/problems", icon: "route" },
-      { id: "nav-universe", label: zh ? "题目宇宙" : "Problem Universe", hint: "/universe", href: "/universe", icon: "route" },
       { id: "nav-plans", label: zh ? "题集" : "Study Plans", hint: "/study-plans", href: "/study-plans", icon: "route" },
       { id: "nav-projects", label: zh ? "项目库" : "Projects", hint: "/projects", href: "/projects", icon: "route" },
-      { id: "nav-daily", label: zh ? "每日见闻" : "Daily Brief", hint: "/daily", href: "/daily", icon: "route" },
       { id: "nav-documents", label: zh ? "文档阅读" : "Documents", hint: "/documents", href: "/documents", icon: "route" },
       { id: "nav-categories", label: zh ? "分类管理" : "Categories", hint: "/categories", href: "/categories", icon: "route" },
       ...(account?.role !== "member" && account?.role !== "guest"
@@ -133,9 +131,7 @@ function CommandPaletteDialog({ freshSeed, onClose }: { freshSeed: number; onClo
             >
               <span style={{ display: "inline-flex", alignItems: "center", gap: 9, minWidth: 0 }}>
                 {item.icon === "fresh" ? <Compass size={15} aria-hidden="true" />
-                  : item.id === "nav-universe" ? <Orbit size={15} aria-hidden="true" />
                   : item.id === "nav-plans" ? <Layers size={15} aria-hidden="true" />
-                  : item.id === "nav-daily" ? <Newspaper size={15} aria-hidden="true" />
                   : item.id === "nav-documents" ? <Files size={15} aria-hidden="true" />
                   : item.id === "nav-categories" ? <FolderTree size={15} aria-hidden="true" />
                   : item.id === "nav-env" ? <Settings2 size={15} aria-hidden="true" />

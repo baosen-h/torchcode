@@ -198,7 +198,8 @@ export function ProjectAssemblerModal({
   const [availableDocs, setAvailableDocs] = useState<StoredDocument[]>(providedDocuments ?? []);
   const [selectedDocId, setSelectedDocId] = useState(initialDocument?.documentId || "");
   const [sourceContent, setSourceContent] = useState(initialDocument?.selection || "");
-  const [problemCount, setProblemCount] = useState<number>(4);
+  const [problemCount, setProblemCount] = useState<number | null>(null);
+  const [customCountInput, setCustomCountInput] = useState("");
 
   const [projectName, setProjectName] = useState(
     initialProject?.title ||
@@ -294,7 +295,7 @@ export function ProjectAssemblerModal({
 
   function toggleTask(taskId: string) {
     setSelectedIds((prev) =>
-      prev.includes(taskId) ? prev.filter((id) => id !== taskId) : prev.length >= 40 ? prev : [...prev, taskId],
+      prev.includes(taskId) ? prev.filter((id) => id !== taskId) : prev.length >= 100 ? prev : [...prev, taskId],
     );
   }
 
@@ -392,7 +393,9 @@ export function ProjectAssemblerModal({
         setCopiedBundle(true);
         setBundleNotice(
           creationMode === "from_content"
-            ? t("已复制「项目 + {0} 道配套题目」提示词！发给 Web AI 后，将返回的 JSON 贴回下方即可一次性入库。", result.module_count)
+            ? result.module_count > 0
+              ? t("已复制「项目 + {0} 道配套题目」提示词！发给 Web AI 后，将返回的 JSON 贴回下方即可一次性入库。", result.module_count)
+              : t("已复制「项目 + 自适应配套题目」提示词！发给 Web AI 后，将返回的 JSON 贴回下方即可一次性入库。")
             : t("已复制 {0} 个模块组装包（含 {1} 份个人草稿），去 Web AI 发送后直接贴回下方。", result.module_count, result.draft_count),
         );
         setStep(2);
@@ -585,16 +588,48 @@ export function ProjectAssemblerModal({
                   <label className="form-label">
                     {t("同步生成配套题数")}
                     <div className="project-count-pills" role="radiogroup" aria-label={t("同步生成配套题数")}>
-                      {[3, 4, 6, 8].map((count) => (
+                      <button
+                        type="button"
+                        className={`project-pill ${problemCount === null ? "is-active" : ""}`}
+                        onClick={() => {
+                          setProblemCount(null);
+                          setCustomCountInput("");
+                        }}
+                      >
+                        {t("AI 自定")}
+                      </button>
+                      {[1, 2, 4, 8].map((count) => (
                         <button
                           key={count}
                           type="button"
                           className={`project-pill ${problemCount === count ? "is-active" : ""}`}
-                          onClick={() => setProblemCount(count)}
+                          onClick={() => {
+                            setProblemCount(count);
+                            setCustomCountInput(String(count));
+                          }}
                         >
                           {t("{0} 题", count)}
                         </button>
                       ))}
+                      <input
+                        type="number"
+                        className="field project-count-input"
+                        min={1}
+                        max={100}
+                        placeholder={t("1–100")}
+                        aria-label={t("自定义题数 (1–100)")}
+                        value={customCountInput}
+                        onChange={(event) => {
+                          const raw = event.target.value;
+                          setCustomCountInput(raw);
+                          if (!raw.trim()) {
+                            setProblemCount(null);
+                            return;
+                          }
+                          const parsed = Math.max(1, Math.min(100, Math.round(Number(raw))));
+                          if (Number.isFinite(parsed)) setProblemCount(parsed);
+                        }}
+                      />
                     </div>
                   </label>
                 </div>
@@ -638,7 +673,7 @@ export function ProjectAssemblerModal({
                     />
                   </label>
                   <div className="project-picker-actions">
-                    <span className="muted">{t("已选 {0}/40", selectedIds.length)}</span>
+                    <span className="muted">{t("已选 {0}/100", selectedIds.length)}</span>
                     <button type="button" className="text-button" onClick={() => setSelectedIds([])}>
                       {t("清空")}
                     </button>

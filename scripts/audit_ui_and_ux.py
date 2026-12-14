@@ -119,7 +119,6 @@ def run_ui_and_ux_audit(browser_path: str) -> dict:
                   return {
                     navCount: links.length,
                     hrefs: links.map((l) => l.href),
-                    hasUniverseInNav: links.some((l) => l.href === '/universe'),
                   };
                 }""")
                 palette_t0 = time.perf_counter()
@@ -161,7 +160,7 @@ def run_ui_and_ux_audit(browser_path: str) -> dict:
                 and docs_desktop["minDocControlFontPx"] >= 12.0
                 and ("inter" in typo["bodyFontFamily"].lower())
             )
-            design_ok = tokens["ok"] and nav_info["navCount"] <= 6 and nav_info["hasUniverseInNav"] and palette_open
+            design_ok = tokens["ok"] and nav_info["navCount"] <= 6 and palette_open
             docs_ok = docs_desktop["hasSidebarCollapseToggle"] and docs_mobile_overflow == 0
 
             return {

@@ -127,8 +127,7 @@ class CapabilityEvidenceTests(unittest.TestCase):
                     self.assertIn('records', payload)
                 saved = client.get('/api/problem-agent/universe/assessment').json()['report']
                 self.assertEqual(saved['goals'], body['goals'])
-                graph = client.get('/api/universe/graph').json()
-                self.assertEqual(len(graph['proposed_regions']), 2)
+                self.assertEqual(client.get('/api/universe/graph').status_code, 404)
                 answer['directions'][0]['anchor_regions'] = ['invented']
                 with patch('api.problem_agent.complete', return_value=json.dumps(answer)):
                     self.assertEqual(client.post('/api/problem-agent/universe/coach?update_graph=true', json=body).status_code, 502)

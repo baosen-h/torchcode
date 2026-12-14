@@ -23,7 +23,18 @@ from pypdf.errors import PyPdfError
 from starlette.concurrency import run_in_threadpool
 from xml.etree.ElementTree import ParseError
 
-from api.document_organization import CategoryId, DocumentTitle, document_categories
+from api.document_organization import (
+    CategoryId,
+    DocumentCategoryCreate,
+    DocumentId,
+    DocumentOrganizationApply,
+    DocumentTitle,
+    apply_document_organization,
+    build_document_organization_prompt,
+    create_document_category,
+    document_categories,
+    parse_web_ai_document_organization,
+)
 from api.library import timestamp
 
 MAX_DOCUMENT_BYTES = 30 * 1024 * 1024
@@ -61,6 +72,15 @@ class DocumentRename(BaseModel):
     title_zh: DocumentTitle | None = None
     title_en: DocumentTitle | None = None
     category_id: CategoryId | None = None
+
+
+class DocumentOrganizationPromptRequest(BaseModel):
+    document_ids: list[DocumentId] = Field(min_length=1, max_length=200)
+
+
+class DocumentOrganizationParseRequest(BaseModel):
+    document_ids: list[DocumentId] = Field(min_length=1, max_length=200)
+    raw_text: str = Field(min_length=2, max_length=500_000)
 
 
 def document_name(value):
@@ -232,6 +252,25 @@ def create_document_router(workspace):
             documents = [dict(row) for row in database.execute(f"SELECT {METADATA_COLUMNS} FROM documents ORDER BY created_at DESC, id")]
             used_bytes = database.execute("SELECT COALESCE(SUM(size + COALESCE(length(preview), 0)), 0) FROM documents").fetchone()[0]
         return {"documents": documents, "categories": categories, "max_file_bytes": MAX_DOCUMENT_BYTES, "quota_bytes": DOCUMENT_QUOTA_BYTES, "used_bytes": used_bytes}
+
+    @router.post("/categories", status_code=201)
+    def add_document_category(body: DocumentCategoryCreate):
+        return create_document_category(workspace(), body)
+
+    @router.post("/organization/prompt")
+    def document_organization_prompt(body: DocumentOrganizationPromptRequest):
+        return build_document_organization_prompt(workspace(), body.document_ids, text_reader=read_document_text)
+
+    @router.post("/organization/parse")
+    def document_organization_parse(body: DocumentOrganizationParseRequest):
+        try:
+            return parse_web_ai_document_organization(workspace(), body.raw_text, body.document_ids)
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
+
+    @router.post("/organization/apply")
+    def document_organization_apply(body: DocumentOrganizationApply):
+        return apply_document_organization(workspace(), body.changes)
 
     @router.post("", status_code=201)
     async def upload_document(request: Request, name: str = Query(min_length=1, max_length=200)):

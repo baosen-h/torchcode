@@ -91,7 +91,7 @@ export function DocumentReader({
   const saveTimer = useRef<number | undefined>(undefined);
   const [isPaperLight, setIsPaperLight] = useState(true);
   const [isFullscreen, setIsFullscreen] = useState(false);
-  const [isNavOpen, setIsNavOpen] = useState(true);
+  const [isNavOpen, setIsNavOpen] = useState(false);
   const [headings, setHeadings] = useState<Heading[]>([]);
   const [downloadError, setDownloadError] = useState("");
   const [progressError, setProgressError] = useState("");

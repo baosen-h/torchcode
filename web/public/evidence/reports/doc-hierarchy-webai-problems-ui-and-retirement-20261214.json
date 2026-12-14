@@ -1,0 +1,41 @@
+{
+  "protocol": 2,
+  "date": "2026-12-14",
+  "previous_release": "bookshelf-pdf-painting-volume-and-project-ux",
+  "current_release": "doc-hierarchy-webai-problems-ui-and-retirement",
+  "comparison_id": "remove-card-system-20261207",
+  "profile": "windows-local-v2",
+  "runs": 9,
+  "dataset_sha256": "9940cfac68f8d6a88e25541e015c3f5cf57e9b065a60d71c32993d025c10918e",
+  "metrics": {
+    "library-desktop": {
+      "before_ms": 133,
+      "after_ms": 135,
+      "delta_pct": 1.5
+    },
+    "problem-desktop": {
+      "before_ms": 128,
+      "after_ms": 130,
+      "delta_pct": 1.6
+    },
+    "library-mobile": {
+      "before_ms": 1086,
+      "after_ms": 1079,
+      "delta_pct": -0.6
+    },
+    "problem-mobile": {
+      "before_ms": 1094,
+      "after_ms": 1081,
+      "delta_pct": -1.2
+    }
+  },
+  "validation": {
+    "typescript": "passed",
+    "production_build": "passed",
+    "architecture": "passed",
+    "ui_ux_audit": "passed",
+    "accessibility_audit": "passed",
+    "workflows_failures": 0
+  },
+  "scope": "Collapsed reader default, 2-level document categories with inline creator & Web AI Copy Prompt organizer, retiring Universe & Daily News (including VPS daily timers), Problems library & workspace UI polish, and flexible 1-100 / AI-auto project problem count."
+}

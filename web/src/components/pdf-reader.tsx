@@ -187,12 +187,13 @@ function PdfOutlineBranch({
   activePage: number | null;
   onNavigate: (item: ResolvedOutlineNode) => void;
 }) {
-  const [collapsed, setCollapsed] = useState<Record<number, boolean>>({});
+  // Start collapsed on first open so deep subsections don't flood the sidebar
+  const [expanded, setExpanded] = useState<Record<number, boolean>>({});
   return (
     <ul className={`pdf-outline-list ${depth > 0 ? "is-nested" : ""}`}>
       {items.map((item, idx) => {
         const hasChildren = item.items.length > 0;
-        const isClosed = Boolean(collapsed[idx]);
+        const isOpen = Boolean(expanded[idx]);
         const isActive = activePage !== null && item.pageNumber === activePage;
         return (
           <li key={`${depth}-${idx}-${item.title}`} className="pdf-outline-item">
@@ -201,11 +202,11 @@ function PdfOutlineBranch({
                 <button
                   type="button"
                   className="pdf-outline-chevron"
-                  aria-label={isClosed ? "Expand" : "Collapse"}
-                  aria-expanded={!isClosed}
-                  onClick={() => setCollapsed((prev) => ({ ...prev, [idx]: !prev[idx] }))}
+                  aria-label={isOpen ? "Collapse" : "Expand"}
+                  aria-expanded={isOpen}
+                  onClick={() => setExpanded((prev) => ({ ...prev, [idx]: !prev[idx] }))}
                 >
-                  {isClosed ? <ChevronRight size={15} /> : <ChevronDown size={15} />}
+                  {isOpen ? <ChevronDown size={15} /> : <ChevronRight size={15} />}
                 </button>
               ) : (
                 <span className="pdf-outline-spacer" aria-hidden="true" />
@@ -220,7 +221,7 @@ function PdfOutlineBranch({
                 {item.pageNumber !== null && <span className="pdf-outline-page">{item.pageNumber}</span>}
               </button>
             </div>
-            {hasChildren && !isClosed && (
+            {hasChildren && isOpen && (
               <PdfOutlineBranch items={item.items} depth={depth + 1} activePage={activePage} onNavigate={onNavigate} />
             )}
           </li>

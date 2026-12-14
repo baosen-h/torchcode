@@ -458,13 +458,19 @@ export function ProblemLibrary({ initialLibrary = null }: { initialLibrary?: Lib
               const stamped = formatCompactTime(task.progress.updated_at || task.progress.last_opened_at);
               return <tr role="row" key={task.id}>
               <td className="number-column">{Number.isInteger(task.problem_number) ? String(task.problem_number).padStart(2, "0") : "—"}</td>
-              <td className="status-column">{task.source === "custom" ? <button className={`status-button status-${task.progress.status}`} aria-label={t("{0}：{1}", task.progress.status === "solved" ? t("撤销完成") : t("标记已解决"), task.title)} disabled={!!busyId} onClick={() => void toggleSolved(task)}>{task.progress.status === "solved" ? <Check size={19} /> : task.progress.status === "attempted" ? <Clock3 size={17} /> : <Circle size={17} />}</button> : <span className={`status-button status-${task.progress.status}`} title={t(STATUS_LABELS[task.progress.status])} aria-label={t(STATUS_LABELS[task.progress.status])}>{task.progress.status === "solved" ? <Check size={19} /> : task.progress.status === "attempted" ? <Clock3 size={17} /> : <Circle size={17} />}</span>}</td>
+              <td className="status-column">{(() => {
+                const statusHint = task.progress.status === "solved" && task.progress.completion_source
+                  ? `${t(STATUS_LABELS[task.progress.status])} · ${t(COMPLETION_LABELS[task.progress.completion_source])}`
+                  : t(STATUS_LABELS[task.progress.status]);
+                return task.source === "custom"
+                  ? <button className={`status-button status-${task.progress.status}`} title={statusHint} aria-label={t("{0}：{1}", task.progress.status === "solved" ? t("撤销完成") : t("标记已解决"), task.title)} disabled={!!busyId} onClick={() => void toggleSolved(task)}>{task.progress.status === "solved" ? <Check size={18} /> : task.progress.status === "attempted" ? <Clock3 size={16} /> : <Circle size={16} />}</button>
+                  : <span className={`status-button status-${task.progress.status}`} title={statusHint} aria-label={statusHint}>{task.progress.status === "solved" ? <Check size={18} /> : task.progress.status === "attempted" ? <Clock3 size={16} /> : <Circle size={16} />}</span>;
+              })()}</td>
               <td className="problem-title-cell">
                 <span className="problem-title-inline">
                   <Link href={`/problems/${task.id}?returnTo=${encodeURIComponent(returnPath)}`} onClick={rememberPosition} className={`problem-title ${task.progress.status === "solved" ? "solved" : ""}`}>{problemTitle(task, locale)}</Link>
                   {task.source_url && <a className="problem-inline-source" href={task.source_url} title={sourceHost(task.source_url)} target="_blank" rel="noopener noreferrer" aria-label={t("打开来源链接")}><ExternalLink size={12} /></a>}
                 </span>
-                {task.progress.completion_source && <div className="completion-note">{t(COMPLETION_LABELS[task.progress.completion_source])}</div>}
               </td>
               <td><div className="table-categories">{(() => {
                 const matched = sortCategoriesByLayer(

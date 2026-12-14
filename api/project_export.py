@@ -14,7 +14,7 @@ from pydantic import BaseModel, Field
 
 ROOT = Path(__file__).resolve().parents[1]
 SOLUTIONS_DIR = ROOT / "solutions"
-MAX_PROJECT_TASKS = 40
+MAX_PROJECT_TASKS = 100
 MAX_PROJECT_FILES = 20
 MAX_PROJECT_FILE_BYTES = 200_000
 RESERVED_PROJECT_PATHS = {"run.py", "check_env.py", "manifest.json"}
@@ -51,7 +51,7 @@ class ProjectExportRequest(BaseModel):
     task_ids: list[str] | None = None
     document_id: str | None = Field(default=None, max_length=120)
     source_content: str = Field(default="", max_length=120_000)
-    problem_count: int = Field(default=4, ge=1, le=12)
+    problem_count: int | None = Field(default=None, ge=1, le=100)
     goal: str = Field(default="", max_length=1000)
     code_source: Literal["draft_or_solution", "solution", "draft_only"] = "draft_or_solution"
     env_mode: Literal["reuse", "venv"] = "reuse"
@@ -848,11 +848,12 @@ def build_content_project_prompt_bundle(
     stem_title = Path(source_name).stem if source_name else ""
     project_name = request.project_name.strip() or stem_title or "TorchCode Content Lab"
     slug = slugify_name(project_name, fallback="torchcode-content-lab")
+    problem_count = max(1, min(100, request.problem_count)) if request.problem_count is not None else None
+    count_phrase = f"{problem_count} 道" if problem_count is not None else "最合适数量（可 1–N 道，按资料自然拆解）的"
     resolved_goal = (
         request.goal.strip()
-        or f"基于《{source_name or project_name}》拆解 {request.problem_count} 道核心实战练习题，并组装成可本地运行的端到端项目。"
+        or f"基于《{source_name or project_name}》拆解{count_phrase}核心实战练习题，并组装成可本地运行的端到端项目。"
     )
-    problem_count = max(1, min(12, request.problem_count))
     max_source_chars = 48_000
     is_truncated = len(cleaned_source) > max_source_chars
     excerpt = cleaned_source[:max_source_chars]
@@ -942,10 +943,10 @@ def build_content_project_prompt_bundle(
             f"> **实验目标**：{resolved_goal}",
             *([f"> **参考文档**：`{source_name}`"] if source_name else []),
             "",
-            f"请阅读下方资料，设计 **{problem_count} 道循序渐进的 TorchCode 编程题**（每道题对应一个核心模块），并同时产出将这些模块串联起来的**可运行实验项目**。**只输出一个合法 JSON 代码块**（不要输出多余解释），我会直接粘贴回 TorchCode，系统将一次性自动导入题目到题库并创建关联项目。",
+            f"请阅读下方资料，设计 **{count_phrase}循序渐进的 TorchCode 编程题**（每道题对应一个核心模块），并同时产出将这些模块串联起来的**可运行实验项目**。**只输出一个合法 JSON 代码块**（不要输出多余解释），我会直接粘贴回 TorchCode，系统将一次性自动导入题目到题库并创建关联项目。",
             "",
             "## 硬性要求",
-            f"1. **`problems` 数组（共 {problem_count} 题，严格遵循 TorchCode 原生风格）**：",
+            f"1. **`problems` 数组（{f'共 {problem_count} 题' if problem_count is not None else '数量按资料体量自行决定'}，严格遵循 TorchCode 原生风格）**：",
             "   - 每题必须包含唯一稳定 `key`、`title`（简体中文）、`title_en`（英文）、`difficulty`（`Easy`/`Medium`/`Hard`）、`categories`、`description`、`description_en`、`examples`（>=2 组）、`images: []`、`initial_code`、`solution`、`solution_en`、`test_cases`（>=3 条确定性 `assert`）。",
             "   - `description` / `description_en` 简洁精准，统一小节名 `### Signature`、`### Requirements`（必要时加 `### Steps` / `### Key Idea`）及可选 `> **提示**` / `> **Hint**`；`initial_code` 仅含必要 `import` + `# ✏️ YOUR IMPLEMENTATION HERE` + 紧凑骨架与 `pass`。",
             "   - `solution` / `solution_en` **禁止只贴裸代码**，必须包含 `### 核心思路` / `### Approach`（讲清原理与边界）+ `### 复杂度分析` / `### Complexity` + `### 参考实现` / `### Reference Implementation`（含完整 ` ```python ... ``` ` 代码块）。",
@@ -977,7 +978,7 @@ def build_content_project_prompt_bundle(
         "filename": f"{slug}-from-content-web-ai.md",
         "project_name": project_name,
         "slug": slug,
-        "module_count": problem_count,
+        "module_count": problem_count or 0,
         "draft_count": 0,
         "mode": "from_content",
         "source_name": source_name,
