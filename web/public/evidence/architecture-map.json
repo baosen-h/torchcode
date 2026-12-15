@@ -87,7 +87,9 @@
         "web/src/components/problem-quality-bar.tsx",
         "web/src/components/problem-import.tsx",
         "web/src/lib/local-envs.ts",
-        "web/src/components/local-envs-modal.tsx"
+        "web/src/components/local-envs-modal.tsx",
+        "web/src/components/project-assembler-modal.tsx",
+        "web/src/lib/project-helpers.ts"
       ]
     },
     {
@@ -111,7 +113,8 @@
         "api/feature_retirement.py",
         "api/documents.py",
         "api/document_organization.py",
-        "api/problem_content.py"
+        "api/problem_content.py",
+        "api/project_templates.py"
       ]
     }
   ],
@@ -172,6 +175,20 @@
     }
   ],
   "changes": [
+    {
+      "id": "codebase-cleanup-modular-split-and-problem-paste-import",
+      "date": "2026-12-15",
+      "title": {
+        "zh-CN": "全仓代码精简与模块化重构 + 批量导入题目支持直接粘贴 Web AI 回复",
+        "en": "Codebase Cleanup & Modular Split + Direct JSON Paste in Problem Import"
+      },
+      "summary": {
+        "zh-CN": "系统清理冗余代码并拆分超大单文件，同时补齐高频导入体验：1) 清理 184 条全仓零引用死翻译键（`web/src/lib/translations.ts` 1377 → 1199 行）、移除残留的 `/universe` 与 `/daily` 路由/音效分支及无用 CSS，修复全部 3 处 React Hook ESLint 告警实现 0 error / 0 warning；2) 将 `api/project_export.py`（1907 → 1319 行）中独立脚本模板渲染与路径规范化拆至 `api/project_templates.py`（保持 100% 向后兼容重导出），并去重数据切片合并与保序去重工具函数；3) 将 `web/src/components/projects-library.tsx`（2559 → 1115 行）拆分为纯工具与类型模块 `web/src/lib/project-helpers.ts`、独立弹窗组件 `web/src/components/project-assembler-modal.tsx` 与复用选题器 `<ProjectTaskPicker>`，消除重复 JSX；4) 顺带优化「批量导入题目」弹窗（`web/src/components/problem-import.tsx`）：新增「直接粘贴 JSON（推荐）」模式，支持一键粘贴含 ```json 代码块的完整 Web AI 回复并直接预览体检与入库，无需先保存本地 .json 文件。",
+        "en": "Prune dead code, split oversized monoliths, and streamline problem importing: 1) Removed 184 verified-unused translation keys (`translations.ts` 1,377 -> 1,199 lines), retired `/universe` & `/daily` routing/SFX branches, unused CSS, and all 3 ESLint hook warnings (0 errors, 0 warnings); 2) Extracted standalone script/template renderers and path normalizers from `api/project_export.py` (1,907 -> 1,319 lines) into `api/project_templates.py` with full re-export compatibility, plus deduplicated clip/order helpers; 3) Split `projects-library.tsx` (2,559 -> 1,115 lines) into `web/src/lib/project-helpers.ts` and `web/src/components/project-assembler-modal.tsx` with a single reusable `<ProjectTaskPicker>`; 4) Added a direct Paste JSON mode to Problem Import (`problem-import.tsx`) that auto-strips markdown code fences so Web AI replies can be previewed and imported without saving a local `.json` file."
+      },
+      "problemKey": "torchcode-build.extract-json-from-ai-reply",
+      "problemId": "custom_977dcc62f5f850309cc16482ec738e2f"
+    },
     {
       "id": "project-structure-only-prompt-mode",
       "date": "2026-12-15",

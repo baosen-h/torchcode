@@ -549,12 +549,6 @@
   display: grid;
   gap: 14px;
 }
-.projects-env-fields {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-  gap: 12px;
-}
-.projects-env-fields .field,
 .project-mono-input {
   font-family: var(--font-mono), ui-monospace, monospace;
   font-size: 12px;
@@ -715,15 +709,7 @@
   flex-shrink: 0;
 }
 
-/* External Reference Repo Directory Tree & Config Files Card */
-.project-context-card {
-  display: grid;
-  gap: 10px;
-  padding: 12px 14px;
-  border-radius: 10px;
-  border: 1px solid #2e2e38;
-  background: #17171d;
-}
+/* External Reference Repo Directory Tree & Config Files */
 .project-context-head {
   display: flex;
   flex-wrap: wrap;

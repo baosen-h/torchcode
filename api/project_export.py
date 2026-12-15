@@ -13,6 +13,25 @@ import zipfile
 from pydantic import BaseModel, Field
 
 from api.problem_content import PROBLEM_AUTHORING_SPEC_ZH, build_canonical_example_problem
+from api.project_templates import (
+    PIP_PACKAGE_ALIASES,
+    _extract_uv_project_dir,
+    _infer_external_source_dir,
+    _is_wsl_or_posix_hint,
+    _render_check_env_py,
+    _render_compose_prompt,
+    _render_module_file,
+    _render_readme,
+    _render_requirements_txt,
+    _render_run_cmd,
+    _render_run_py,
+    _render_run_sh,
+    _to_bash_path_expr,
+    _to_wsl_posix_path,
+    extract_signature_summary,
+    normalize_local_python,
+    slugify_name,
+)
 
 ROOT = Path(__file__).resolve().parents[1]
 SOLUTIONS_DIR = ROOT / "solutions"
@@ -28,14 +47,6 @@ STDLIB_HINT = {
     "functools", "glob", "gzip", "hashlib", "heapq", "inspect", "io", "itertools", "json", "logging",
     "math", "os", "pathlib", "pickle", "platform", "random", "re", "shutil", "sqlite3", "statistics",
     "string", "struct", "subprocess", "sys", "tempfile", "time", "typing", "unittest", "urllib", "uuid", "zipfile",
-}
-PIP_PACKAGE_ALIASES = {
-    "PIL": "pillow",
-    "yaml": "pyyaml",
-    "sklearn": "scikit-learn",
-    "cv2": "opencv-python",
-    "bs4": "beautifulsoup4",
-    "dotenv": "python-dotenv",
 }
 
 
@@ -139,11 +150,16 @@ class SavedProjectExportRequest(BaseModel):
     data_path: str = Field(default="", max_length=400)
 
 
-def slugify_name(text: str, fallback: str = "torchcode-project") -> str:
-    ascii_part = re.sub(r"[^a-zA-Z0-9]+", "-", (text or "").strip().lower()).strip("-")
-    if ascii_part:
-        return ascii_part[:48].strip("-") or fallback
-    return fallback
+def _dedupe_preserve_order(items: list[str]) -> list[str]:
+    seen: set[str] = set()
+    return [item for item in items if not (item in seen or seen.add(item))]
+
+
+def _collect_data_clips(request: ProjectExportRequest) -> list[DataClipInput]:
+    clips: list[DataClipInput] = list(request.data_clips or [])
+    if request.data_clip is not None:
+        clips.insert(0, request.data_clip)
+    return [c for c in clips if c.filename.strip() or c.preview_text.strip() or c.local_path.strip()][:8]
 
 
 def module_slug(task: dict[str, Any], index: int) -> str:
@@ -205,17 +221,6 @@ def select_task_code(task: dict[str, Any], mode: str) -> tuple[str, str]:
     return starter, "starter"
 
 
-def extract_signature_summary(description: str) -> str:
-    text = (description or "").strip()
-    if not text:
-        return ""
-    sig_match = re.search(r"###\s*Signature\s*\n```python\s*\n(.*?)```", text, re.DOTALL | re.IGNORECASE)
-    if sig_match:
-        return sig_match.group(1).strip()
-    first_para = text.split("\n\n", 1)[0].strip()
-    return first_para[:240]
-
-
 def detect_top_level_imports(code: str) -> list[str]:
     try:
         tree = ast.parse(code)
@@ -231,586 +236,6 @@ def detect_top_level_imports(code: str) -> list[str]:
     return sorted(found)
 
 
-def _render_module_file(task: dict[str, Any], code: str, source_label: str) -> str:
-    title = str(task.get("title") or task.get("id") or "")
-    title_en = str(task.get("title_en") or "")
-    status = str((task.get("progress") or {}).get("status") or "todo")
-    sig = extract_signature_summary(str(task.get("description") or task.get("description_en") or ""))
-    header = [
-        f'"""TorchCode module: {title}' + (f" ({title_en})" if title_en and title_en != title else ""),
-        f"task_id: {task.get('id', '')} | status: {status} | code_source: {source_label}",
-    ]
-    if sig:
-        header.append("")
-        header.append("Reference signature / summary:")
-        header.append(sig)
-    header.append('"""')
-    return "\n".join(header) + "\n\n" + code.rstrip() + "\n"
-
-
-def _render_requirements_txt(third_party: list[str]) -> str:
-    lines = [
-        "# Auto-generated external dependencies for TorchCode exported project.",
-        "# Install lightweight packages without overwriting an existing GPU PyTorch:",
-        "#   pip install -r requirements.txt",
-        "",
-    ]
-    has_torch = "torch" in third_party
-    if has_torch:
-        lines.append("# torch is intentionally commented out so pip won't replace your CUDA/CPU build.")
-        lines.append("# Install manually if missing: https://pytorch.org/get-started/locally/")
-        lines.append("# torch")
-    others = sorted({PIP_PACKAGE_ALIASES.get(pkg, pkg) for pkg in third_party if pkg != "torch"})
-    lines.extend(others)
-    if not others and not has_torch:
-        lines.append("# No third-party packages required (Python standard library only).")
-    return "\n".join(lines) + "\n"
-
-
-def normalize_local_python(raw: str) -> str:
-    """Extract a clean python executable path from either a direct path or a pasted Activate.ps1/terminal command."""
-    text = (raw or "").strip().replace("\r", " ").replace("\n", " ")
-    if not text:
-        return ""
-    # Windows venv activation script: ...\.venv\Scripts\Activate.ps1 or activate.bat
-    win_act = re.search(
-        r"([A-Za-z]:[\\/][^\"';)>\r\n]+?)[\\/]Scripts[\\/](?:Activate\.ps1|activate(?:\.bat)?)",
-        text,
-        re.IGNORECASE,
-    )
-    if win_act:
-        root = win_act.group(1).strip().strip('"').strip("'").replace("/", "\\").rstrip("\\")
-        return f"{root}\\Scripts\\python.exe"
-    # POSIX venv activation script: .../bin/activate
-    posix_act = re.search(r"(/[^\s\"';)>\r\n]+?)/bin/activate\b", text)
-    if posix_act:
-        return f"{posix_act.group(1).rstrip('/')}/bin/python"
-    # Direct Windows python.exe path inside a longer pasted command
-    win_py = re.search(r"([A-Za-z]:[\\/][^\"';)>\r\n]+?python(?:\d+(?:\.\d+)?)?\.exe)", text, re.IGNORECASE)
-    if win_py:
-        return win_py.group(1).strip().strip('"').strip("'").replace("/", "\\")
-    # Direct POSIX python path
-    posix_py = re.search(r"(/[^\s\"';)>\r\n]+?/python(?:\d+(?:\.\d+)?)?)\b", text)
-    if posix_py:
-        return posix_py.group(1).strip()
-    # If the user pasted a shell command without a concrete path (e.g. conda activate foo), don't put garbage in run.cmd
-    if any(ch in text for ch in (";", ">", "(", ")", "&")):
-        return ""
-    return text.strip('"').strip("'")
-
-
-def _extract_uv_project_dir(local_python: str) -> str:
-    text = (local_python or "").strip()
-    if not text or "uv" not in text.lower():
-        return ""
-    proj_flag = re.search(r"--project\s+[\"']?([^\"'\s;&|]+)[\"']?", text)
-    if proj_flag:
-        return proj_flag.group(1).strip()
-    cd_match = re.search(r"\bcd\s+[\"']?([^\"'\s;&|]+)[\"']?", text)
-    if cd_match:
-        return cd_match.group(1).strip()
-    return ""
-
-
-def _infer_external_source_dir(local_python: str = "", external_source_dir: str = "") -> str:
-    """Resolve the local starter repo directory from explicit config or local_python hints."""
-    explicit = (external_source_dir or "").strip()
-    if explicit:
-        return explicit
-    hint = (local_python or "").strip()
-    if not hint:
-        return ""
-    uv_dir = _extract_uv_project_dir(hint)
-    if uv_dir:
-        return uv_dir
-    posix_venv = re.search(r"(~?\/[^\s\"';&|]+?)\/\.venv(?:\/|$)", hint)
-    if posix_venv:
-        return posix_venv.group(1).rstrip("/")
-    win_venv = re.search(r"([A-Za-z]:[\\/][^\"';)>\r\n]+?)[\\/]\.venv(?:[\\/]|$)", hint, re.IGNORECASE)
-    if win_venv:
-        return win_venv.group(1).rstrip("\\/")
-    return ""
-
-
-def _is_wsl_or_posix_hint(local_python: str = "") -> bool:
-    hint = (local_python or "").strip()
-    if not hint:
-        return False
-    lower = hint.lower()
-    return (
-        lower == "auto:wsl-uv"
-        or "uv " in lower
-        or lower.startswith("uv")
-        or "wsl" in lower
-        or hint.startswith("~/")
-        or hint.startswith("/")
-    )
-
-
-def _to_wsl_posix_path(raw_path: str) -> str:
-    cleaned = (raw_path or "").strip().strip('"').strip("'")
-    win_match = re.match(r"^([A-Za-z]):[\\/](.*)$", cleaned)
-    if win_match:
-        drive = win_match.group(1).lower()
-        rest = win_match.group(2).replace("\\", "/").rstrip("/")
-        return f"/mnt/{drive}/{rest}" if rest else f"/mnt/{drive}"
-    return cleaned
-
-
-def _to_bash_path_expr(raw_path: str) -> str:
-    """Convert a POSIX, ~/, or Windows drive path into a double-quoted bash path expression."""
-    cleaned = _to_wsl_posix_path(raw_path)
-    escaped = cleaned.replace('"', '\\"')
-    if escaped.startswith("~/"):
-        return f'"$HOME/{escaped[2:]}"'
-    if escaped == "~":
-        return '"$HOME"'
-    return f'"{escaped}"'
-
-
-def _render_run_cmd(local_python: str = "") -> str:
-    if _is_wsl_or_posix_hint(local_python):
-        return (
-            "@echo off\r\n"
-            "setlocal\r\n"
-            'cd /d "%~dp0"\r\n'
-            "wsl.exe bash ./run.sh %*\r\n"
-            "exit /b %ERRORLEVEL%\r\n"
-        )
-    cleaned = normalize_local_python(local_python)
-    py_expr = f'"{cleaned}"' if cleaned else "python"
-    return (
-        "@echo off\r\n"
-        "setlocal\r\n"
-        'cd /d "%~dp0"\r\n'
-        f'{py_expr} "%~dp0run.py" %*\r\n'
-        "exit /b %ERRORLEVEL%\r\n"
-    )
-
-
-def _render_run_sh(local_python: str = "", external_source_dir: str = "", slug: str = "torchcode-project") -> str:
-    hint = (local_python or "").strip()
-    lower_hint = hint.lower()
-    safe_slug = slugify_name(slug or "torchcode-project")
-    # Strict separation: UV_PROJECT_DIR comes ONLY from local_python (never from external_source_dir!)
-    uv_dir = _extract_uv_project_dir(hint)
-    ext_dir = (external_source_dir or "").strip()
-    posix_py = ""
-    if hint.startswith("~/") or hint.startswith("/"):
-        posix_py = hint.split()[0]
-    lines = [
-        "#!/usr/bin/env bash",
-        "set -euo pipefail",
-        "# Ensure user tool bins (uv, cargo, conda) are on PATH even in non-login shells (e.g. `bash run.sh` from PowerShell)",
-        'export PATH="$HOME/.local/bin:$HOME/.cargo/bin:$HOME/.rye/shims:$HOME/miniconda3/bin:$HOME/anaconda3/bin:/usr/local/bin:$PATH"',
-        'SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"',
-        'cd "$SCRIPT_DIR"',
-        f'FAST_VENV="$HOME/.local/share/torchcode-venvs/{safe_slug}"',
-        "",
-        "# Fast path: sync-external only copies files using stdlib python3 (never triggers uv / .venv rebuilds)",
-        'if [ "${1:-}" = "sync-external" ]; then',
-        '  exec python3 "$SCRIPT_DIR/run.py" "$@"',
-        "fi",
-        "",
-    ]
-    if lower_hint == "auto:wsl-uv":
-        lines.extend([
-            "# Auto-isolated WSL2 env on fast native Linux disk (never creates .venv on /mnt/ Windows drives)",
-            'python3 "$SCRIPT_DIR/run.py" sync-external --quiet || true',
-            'export UV_PROJECT_ENVIRONMENT="$FAST_VENV"',
-            'if [ -x "$FAST_VENV/bin/python" ] && [ "${TORCHCODE_FORCE_SYNC:-0}" != "1" ]; then',
-            '  exec "$FAST_VENV/bin/python" "$SCRIPT_DIR/run.py" "$@"',
-            "fi",
-            'if command -v uv >/dev/null 2>&1; then',
-            '  if [ -f "$SCRIPT_DIR/pyproject.toml" ]; then',
-            '    exec uv run --project "$SCRIPT_DIR" python "$SCRIPT_DIR/run.py" "$@"',
-        ])
-        if ext_dir:
-            lines.extend([
-                f"  elif [ -f {_to_bash_path_expr(ext_dir)}/pyproject.toml ]; then",
-                f'    exec uv run --project {_to_bash_path_expr(ext_dir)} python "$SCRIPT_DIR/run.py" "$@"',
-            ])
-        lines.extend([
-            "  else",
-            '    uv venv "$FAST_VENV"',
-            '    if [ -f "$SCRIPT_DIR/requirements.txt" ]; then uv pip install --python "$FAST_VENV/bin/python" -r "$SCRIPT_DIR/requirements.txt" || true; fi',
-            '    exec "$FAST_VENV/bin/python" "$SCRIPT_DIR/run.py" "$@"',
-            "  fi",
-            "else",
-            '  echo "[ERROR] uv not found in WSL2 PATH. Install uv or select an existing WSL2 env in TorchCode." >&2',
-            "  exit 127",
-            "fi",
-        ])
-    elif "uv" in lower_hint:
-        if uv_dir:
-            lines.append(f"UV_PROJECT_DIR={_to_bash_path_expr(uv_dir)}")
-            lines.extend([
-                "# Fast path: reuse existing native Linux .venv directly without triggering uv sync/reinstall",
-                'case "$UV_PROJECT_DIR" in',
-                "  /mnt/*)",
-                '    export UV_PROJECT_ENVIRONMENT="$FAST_VENV"',
-                '    if [ -x "$FAST_VENV/bin/python" ] && [ "${TORCHCODE_FORCE_SYNC:-0}" != "1" ]; then',
-                '      exec "$FAST_VENV/bin/python" "$SCRIPT_DIR/run.py" "$@"',
-                "    fi",
-                "    ;;",
-                "  *)",
-                '    if [ -x "$UV_PROJECT_DIR/.venv/bin/python" ] && [ "${TORCHCODE_FORCE_SYNC:-0}" != "1" ]; then',
-                '      exec "$UV_PROJECT_DIR/.venv/bin/python" "$SCRIPT_DIR/run.py" "$@"',
-                "    fi",
-                "    ;;",
-                "esac",
-                'if command -v uv >/dev/null 2>&1; then',
-                '  exec uv run --project "$UV_PROJECT_DIR" python "$SCRIPT_DIR/run.py" "$@"',
-                "else",
-                '  echo "[ERROR] Neither $UV_PROJECT_DIR/.venv/bin/python nor uv was found in WSL2 PATH." >&2',
-                '  echo "Configure your WSL2 env in TorchCode -> Projects -> Local Environments." >&2',
-                "  exit 127",
-                "fi",
-            ])
-        else:
-            lines.extend([
-                'case "$SCRIPT_DIR" in /mnt/*) export UV_PROJECT_ENVIRONMENT="$FAST_VENV" ;; esac',
-                'if [ -x "$FAST_VENV/bin/python" ] && [ "${TORCHCODE_FORCE_SYNC:-0}" != "1" ]; then',
-                '  exec "$FAST_VENV/bin/python" "$SCRIPT_DIR/run.py" "$@"',
-                'elif command -v uv >/dev/null 2>&1; then',
-                '  exec uv run python "$SCRIPT_DIR/run.py" "$@"',
-                'elif [ -x "$SCRIPT_DIR/.venv/bin/python" ]; then',
-                '  exec "$SCRIPT_DIR/.venv/bin/python" "$SCRIPT_DIR/run.py" "$@"',
-                "else",
-                '  exec python3 "$SCRIPT_DIR/run.py" "$@"',
-                "fi",
-            ])
-    elif posix_py:
-        lines.append(f"PY_BIN={_to_bash_path_expr(posix_py)}")
-        lines.append('exec "$PY_BIN" "$SCRIPT_DIR/run.py" "$@"')
-    else:
-        lines.extend([
-            'case "$SCRIPT_DIR" in /mnt/*) export UV_PROJECT_ENVIRONMENT="$FAST_VENV" ;; esac',
-            'if [ -x "$FAST_VENV/bin/python" ]; then',
-            '  exec "$FAST_VENV/bin/python" "$SCRIPT_DIR/run.py" "$@"',
-            'elif [ -x "$SCRIPT_DIR/.venv/bin/python" ]; then',
-            '  exec "$SCRIPT_DIR/.venv/bin/python" "$SCRIPT_DIR/run.py" "$@"',
-            'elif command -v uv >/dev/null 2>&1 && [ -f "$SCRIPT_DIR/pyproject.toml" ]; then',
-            '  exec uv run python "$SCRIPT_DIR/run.py" "$@"',
-            "else",
-            '  exec python3 "$SCRIPT_DIR/run.py" "$@"',
-            "fi",
-        ])
-    return "\n".join(lines) + "\n"
-
-
-def _render_check_env_py(third_party: list[str]) -> str:
-    pkgs_literal = json.dumps(third_party, ensure_ascii=False)
-    alias_literal = json.dumps(PIP_PACKAGE_ALIASES, ensure_ascii=False)
-    return f'''"""Zero-dependency pre-flight environment checker for TorchCode exported projects."""
-
-from __future__ import annotations
-
-import importlib
-import os
-from pathlib import Path
-import platform
-import sys
-
-ROOT = Path(__file__).resolve().parent
-REQUIRED_HINT = {pkgs_literal}
-PIP_ALIASES = {alias_literal}
-
-
-def main() -> int:
-    env_label = os.environ.get("VIRTUAL_ENV") or os.environ.get("CONDA_DEFAULT_ENV") or "system/default"
-    print(f"Python : {{sys.version.split()[0]}} ({{sys.executable}})")
-    print(f"Env    : {{env_label}}")
-    print(f"OS     : {{platform.platform()}}")
-    missing = []
-    for pkg in REQUIRED_HINT:
-        try:
-            mod = importlib.import_module(pkg)
-            ver = getattr(mod, "__version__", "installed")
-            print(f"  [OK] {{pkg}} ({{ver}})")
-        except Exception:
-            print(f"  [MISSING] {{pkg}}")
-            missing.append(pkg)
-
-    try:
-        import torch
-        cuda_ok = torch.cuda.is_available()
-        mps_ok = bool(getattr(torch.backends, "mps", None) and torch.backends.mps.is_available())
-        device = "cuda (" + torch.cuda.get_device_name(0) + ")" if cuda_ok else ("mps" if mps_ok else "cpu")
-        print(f"Device : {{device}}")
-    except Exception:
-        print("Device : cpu (PyTorch not detected in this interpreter)")
-
-    data_dir = ROOT / "data"
-    data_files = [p.name for p in sorted(data_dir.iterdir()) if p.is_file() and not p.name.startswith(".")] if data_dir.is_dir() else []
-    print(f"Data   : {{', '.join(data_files) if data_files else '(none in data/ — pass --data <path> or use smoke mode)'}}")
-
-    if missing:
-        non_torch = [PIP_ALIASES.get(p, p) for p in missing if p != "torch"]
-        if "torch" in missing:
-            print("\\nTip: Run via your existing PyTorch interpreter (or `.\\\\run check`) instead of reinstalling torch.")
-        if non_torch:
-            print("Install missing packages: pip install " + " ".join(non_torch))
-        return 1
-    print("\\nEnvironment looks ready!")
-    return 0
-
-
-if __name__ == "__main__":
-    raise SystemExit(main())
-'''
-
-
-def _render_run_py(
-    project_name: str,
-    module_names: list[str],
-    default_data_path: str = "",
-    external_source_dir: str = "",
-    external_files: list[dict[str, str]] | None = None,
-) -> str:
-    mods_literal = json.dumps(module_names, ensure_ascii=False)
-    data_literal = json.dumps((default_data_path or "").strip(), ensure_ascii=False)
-    ext_dir_literal = json.dumps((external_source_dir or "").strip(), ensure_ascii=False)
-    ext_files_literal = json.dumps(external_files or [], ensure_ascii=False)
-    return f'''"""Cross-platform single-command launcher for {project_name} (PowerShell & WSL2/POSIX safe)."""
-
-from __future__ import annotations
-
-import argparse
-import importlib
-import os
-from pathlib import Path
-import shutil
-import subprocess
-import sys
-
-ROOT = Path(__file__).resolve().parent
-OUTPUT_DIR = ROOT / "outputs"
-if str(ROOT) not in sys.path:
-    sys.path.insert(0, str(ROOT))
-
-MODULES = {mods_literal}
-DEFAULT_DATA = {data_literal}
-EXTERNAL_SOURCE_DIR = {ext_dir_literal}
-EXTERNAL_FILES = {ext_files_literal}
-
-
-def _child_env() -> dict[str, str]:
-    env = dict(os.environ)
-    env["TORCHCODE_PROJECT_ROOT"] = str(ROOT)
-    env["TORCHCODE_OUTPUT_DIR"] = str(OUTPUT_DIR)
-    return env
-
-
-def _resolve_source_dir(raw: str) -> Path:
-    text = (raw or "").strip().strip('"').strip("'")
-    if os.name == "posix" and len(text) >= 3 and text[1] == ":" and text[2] in ("\\\\", "/"):
-        drive = text[0].lower()
-        rest = text[3:].replace("\\\\", "/")
-        wsl_path = Path(f"/mnt/{{drive}}/{{rest}}")
-        if wsl_path.exists():
-            return wsl_path
-    return Path(text).expanduser()
-
-
-def sync_external_files(source_dir_override: str = "", force: bool = False, quiet_if_present: bool = False) -> int:
-    if not EXTERNAL_FILES:
-        if not quiet_if_present:
-            print("No external files declared for this project.")
-        return 0
-    missing = [item for item in EXTERNAL_FILES if force or not (ROOT / item["dst"]).exists()]
-    if not missing:
-        if not quiet_if_present:
-            print(f"[OK] All {{len(EXTERNAL_FILES)}} external files already exist inside {{ROOT}}.")
-        return 0
-
-    raw_src = (source_dir_override or os.environ.get("TORCHCODE_EXTERNAL_DIR", "") or EXTERNAL_SOURCE_DIR).strip()
-    if not raw_src:
-        print("[WARN] Missing external files inside project, and no external source directory is configured:")
-        for item in missing:
-            print(f"  - {{item['src']}} -> {{item['dst']}}")
-        print('Run: bash run.sh sync-external --from "~/your-starter-repo"')
-        return 1 if not quiet_if_present else 0
-
-    src_root = _resolve_source_dir(raw_src)
-    if not src_root.exists():
-        print(f"[WARN] External source directory not found: {{src_root}}")
-        print('Pass the correct local path with: bash run.sh sync-external --from "~/your-starter-repo"')
-        return 1 if not quiet_if_present else 0
-
-    copied = 0
-    errors = 0
-    for item in missing:
-        src_path = src_root / item["src"]
-        dst_path = ROOT / item["dst"]
-        if not src_path.exists():
-            print(f"[MISSING] {{src_path}} (needed at {{item['dst']}})")
-            errors += 1
-            continue
-        dst_path.parent.mkdir(parents=True, exist_ok=True)
-        if src_path.is_dir():
-            shutil.copytree(src_path, dst_path, dirs_exist_ok=True)
-        else:
-            shutil.copy2(src_path, dst_path)
-        print(f"[COPY] {{src_path}} -> {{dst_path.relative_to(ROOT)}}")
-        copied += 1
-
-    print(f"Synced {{copied}} external item(s) into {{ROOT}}.")
-    return 1 if errors else 0
-
-
-def cmd_check() -> int:
-    return subprocess.call([sys.executable, str(ROOT / "check_env.py")], cwd=str(ROOT), env=_child_env())
-
-
-def cmd_test(from_dir: str) -> int:
-    sync_external_files(from_dir, quiet_if_present=True)
-    failed = 0
-    for name in MODULES:
-        try:
-            importlib.import_module(f"modules.{{name}}")
-            print(f"[PASS] import modules.{{name}}")
-        except Exception as exc:
-            print(f"[FAIL] import modules.{{name}}: {{exc}}")
-            failed += 1
-    return 1 if failed else 0
-
-
-def cmd_experiment(preset: str, device: str, data_path: str, from_dir: str) -> int:
-    sync_external_files(from_dir, quiet_if_present=True)
-    entry = ROOT / "experiment.py"
-    if not entry.is_file():
-        print("No experiment.py assembled yet.")
-        print("Next step: hand this folder + COMPOSE_PROMPT.md to your AI to generate experiment.py.")
-        return 0
-    cmd = [sys.executable, str(entry), "--preset", preset, "--device", device]
-    resolved_data = (data_path or DEFAULT_DATA).strip()
-    if not resolved_data:
-        local_data_dir = ROOT / "data"
-        if local_data_dir.is_dir() and any(p.is_file() and not p.name.startswith(".") for p in local_data_dir.iterdir()):
-            resolved_data = str(local_data_dir)
-    if resolved_data:
-        cmd.extend(["--data", resolved_data])
-    return subprocess.call(cmd, cwd=str(ROOT), env=_child_env())
-
-
-def main() -> int:
-    if hasattr(sys.stdout, "reconfigure"):
-        sys.stdout.reconfigure(encoding="utf-8")
-    parser = argparse.ArgumentParser(description="{project_name} runner")
-    parser.add_argument("command", choices=["check", "test", "smoke", "full", "sync-external"], help="Stage to run")
-    parser.add_argument("--device", default="auto", choices=["auto", "cpu", "cuda", "mps"])
-    parser.add_argument("--data", default="", help="Optional local dataset file or directory path")
-    parser.add_argument("--from", dest="from_dir", default="", help="External starter repo directory for copying needed files")
-    parser.add_argument("--force", action="store_true", help="Overwrite existing copied external files during sync-external")
-    parser.add_argument("--quiet", action="store_true", help="Silence output when all external files are already present")
-    args = parser.parse_args()
-    OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
-    (ROOT / "data").mkdir(parents=True, exist_ok=True)
-    if args.command == "sync-external":
-        return sync_external_files(args.from_dir, force=args.force, quiet_if_present=args.quiet)
-    if args.command == "check":
-        return cmd_check()
-    if args.command == "test":
-        return cmd_test(args.from_dir)
-    return cmd_experiment(args.command, args.device, args.data, args.from_dir)
-
-
-if __name__ == "__main__":
-    raise SystemExit(main())
-'''
-
-
-def _render_compose_prompt(
-    project_name: str,
-    goal: str,
-    env_mode: str,
-    module_rows: list[dict[str, Any]],
-) -> str:
-    env_rule = (
-        "Reuse the user's currently active Python/Conda PyTorch environment — NEVER reinstall or overwrite PyTorch."
-        if env_mode == "reuse"
-        else "Use an isolated `.venv` (`uv venv` or `python -m venv .venv`) and install only minimal required packages."
-    )
-    table_lines = [
-        "| File | Problem | Status | Code Source | Imports |",
-        "| --- | --- | --- | --- | --- |",
-    ]
-    for row in module_rows:
-        imports_text = ", ".join(row["imports"]) if row["imports"] else "stdlib"
-        table_lines.append(
-            f"| `{row['file']}` | {row['title']} | `{row['status']}` | `{row['code_source']}` | `{imports_text}` |"
-        )
-    resolved_goal = goal.strip() or (
-        f"Assemble the {len(module_rows)} modules below into a clean runnable experiment (`experiment.py`) "
-        "with a fast CPU smoke test and an optional full-scale run."
-    )
-    return "\n".join([
-        f"# Project Assembly Brief: {project_name}",
-        "",
-        f"> **Goal**: {resolved_goal}",
-        "",
-        "## 1. Included TorchCode Modules",
-        "",
-        *table_lines,
-        "",
-        "## 2. Hard Assembly Rules",
-        "",
-        "1. **Preserve Learner Implementations**: Import directly from `modules/*.py`. If two modules have slightly different signatures, write thin glue/adapters in `adapters.py` — **NEVER rewrite or bypass the learner's core algorithm**.",
-        "2. **Two Presets in `experiment.py`** (invoked by `python run.py smoke` and `python run.py full`):",
-        "   - `--preset smoke` (default): runs end-to-end on **CPU in <= 30s** with tiny dimensions/synthetic or mini data so every module executes cleanly.",
-        "   - `--preset full`: auto-selects `cuda`/`mps` when available (or `--device`) and runs full experiment scale.",
-        f"3. **Local Environment**: {env_rule} Keep all commands Windows PowerShell & POSIX compatible via `python run.py ...`.",
-        "4. **Structured Outputs**: Write all metrics, checkpoints, and generated samples to `outputs/` (`outputs/metrics.json`, `outputs/checkpoints/`, `outputs/samples.txt`).",
-        "",
-        "## 3. Definition of Done",
-        "",
-        "- `python run.py check` passes.",
-        "- `python run.py test` imports every module cleanly.",
-        "- `python run.py smoke` runs end-to-end with 0 errors and writes `outputs/metrics.json`.",
-        "",
-    ])
-
-
-def _render_readme(project_name: str, slug: str, goal: str, env_mode: str, module_count: int) -> str:
-    env_block = (
-        "```powershell\n"
-        "# Activate your existing PyTorch Conda/venv environment first, then:\n"
-        "python run.py check\n"
-        "python run.py test\n"
-        "```"
-        if env_mode == "reuse"
-        else "```powershell\n"
-        "python -m venv .venv\n"
-        ".\\.venv\\Scripts\\Activate.ps1\n"
-        "python run.py check\n"
-        "python run.py test\n"
-        "```"
-    )
-    return "\n".join([
-        f"# {project_name}",
-        "",
-        f"> Exported from TorchCode ({module_count} modules)." + (f" {goal.strip()}" if goal.strip() else ""),
-        "",
-        "## Quick Start",
-        "",
-        env_block,
-        "",
-        "## Assemble & Run Locally",
-        "",
-        f"1. Open `{slug}/` in your coding AI (e.g. Antigravity) and say: **\"Follow `COMPOSE_PROMPT.md` to build `experiment.py` and verify `python run.py smoke`.\"**",
-        "2. Run the 30-second CPU smoke verification:",
-        "   ```powershell",
-        "   python run.py smoke",
-        "   ```",
-        "3. Run full-scale training/evaluation (auto CUDA/MPS when available):",
-        "   ```powershell",
-        "   python run.py full",
-        "   ```",
-        "",
-    ])
-
-
 def build_project_zip(
     request: ProjectExportRequest,
     *,
@@ -820,13 +245,7 @@ def build_project_zip(
     raw_ids = list(request.task_ids or [])
     if not raw_ids and study_plan is not None:
         raw_ids = [item["task_id"] for item in study_plan.get("items", []) if item.get("task_id")]
-    # Deduplicate while preserving order.
-    seen: set[str] = set()
-    ordered_ids: list[str] = []
-    for task_id in raw_ids:
-        if task_id not in seen:
-            seen.add(task_id)
-            ordered_ids.append(task_id)
+    ordered_ids = _dedupe_preserve_order(raw_ids)
     if not ordered_ids:
         raise ValueError("请至少选择一道要导出的题目。")
     if len(ordered_ids) > MAX_PROJECT_TASKS:
@@ -1143,8 +562,7 @@ def build_web_ai_prompt_bundle(
         raw_ids = explicit_ids or existing_ids
     if not raw_ids and study_plan is not None:
         raw_ids = [item["task_id"] for item in study_plan.get("items", []) if item.get("task_id")]
-    seen: set[str] = set()
-    ordered_ids = [tid for tid in raw_ids if not (tid in seen or seen.add(tid))]
+    ordered_ids = _dedupe_preserve_order(raw_ids)
     if not ordered_ids:
         raise ValueError("请至少选择一道要组装的题目。")
     if len(ordered_ids) > MAX_PROJECT_TASKS:
@@ -1282,10 +700,7 @@ def build_web_ai_prompt_bundle(
         ]
     )
 
-    all_clips: list[DataClipInput] = list(request.data_clips or [])
-    if request.data_clip is not None:
-        all_clips.insert(0, request.data_clip)
-    all_clips = [c for c in all_clips if c.filename.strip() or c.preview_text.strip() or c.local_path.strip()][:8]
+    all_clips = _collect_data_clips(request)
     data_section = _render_data_strategy_section(request, all_clips)
 
     heading = (
@@ -1388,10 +803,7 @@ def build_content_project_prompt_bundle(
         include_module_interfaces=True,
     )
 
-    all_clips: list[DataClipInput] = list(request.data_clips or [])
-    if request.data_clip is not None:
-        all_clips.insert(0, request.data_clip)
-    all_clips = [c for c in all_clips if c.filename.strip() or c.preview_text.strip() or c.local_path.strip()][:8]
+    all_clips = _collect_data_clips(request)
     data_lines = _render_data_strategy_section(request, all_clips)
 
     category_line = (

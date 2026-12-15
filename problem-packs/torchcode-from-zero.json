@@ -99,7 +99,8 @@
           "torchcode-build.infer-starter-repo-and-wsl-path",
           "torchcode-build.select-wsl-venv-strategy",
           "torchcode-build.merge-incremental-project-modules",
-          "torchcode-build.extract-ast-module-interface"
+          "torchcode-build.extract-ast-module-interface",
+          "torchcode-build.extract-json-from-ai-reply"
         ]
       },
       {
@@ -3154,6 +3155,55 @@
           "id": "syntax-error-safe",
           "name": "语法错误安全返回空串",
           "code": "assert extract_public_stubs('def broken(:') == ''",
+          "enabled": true
+        }
+      ]
+    },
+    {
+      "key": "torchcode-build.extract-json-from-ai-reply",
+      "title": "从 Web AI 回复中稳健提取 JSON 对象（剥离代码块与前后缀说明）",
+      "title_en": "Extract Valid JSON Object from Raw Web AI Replies",
+      "difficulty": "Easy",
+      "categories": [
+        "Web 开发与数据工程/数据管线、备份与发布"
+      ],
+      "description": "实现 TorchCode 批量导入与项目蓝图入库共用的 JSON 提取函数 `extract_json_object(raw_text)`：Web AI 回复常常在 JSON 外包裹说明文字或 Markdown 代码块，需按优先级稳健解析出顶层 `dict` 对象。\n\n### Signature\n```python\ndef extract_json_object(raw_text: str) -> dict:\n    # Return the parsed top-level JSON dict, or raise ValueError if invalid\n```\n\n### Requirements\n- 优先尝试解析 Markdown 代码块内部内容（支持带 `json` 语言标记或无标记的代码块）；若存在多个代码块，取第一个能解析为 JSON `dict` 的块\n- 若无合法代码块，再依次尝试：整体去空白直接 `json.loads`、以及截取首个 `{` 到最后一个 `}` 之间的子串\n- 顶层 JSON 必须是 `dict`（列表 `[1, 2]`、数字、字符串或空输入均需抛出 `ValueError`）\n\n### Steps\n1. 对输入执行 `.strip()`；空字符串直接抛出 `ValueError`\n2. 构造有序候选列表：先收集所有 Markdown 代码块内容，再加入原文与首 `{` 到尾 `}` 的切片\n3. 顺序调用 `json.loads`，返回第一个 `isinstance(parsed, dict)` 的结果；全部失败则抛出 `ValueError`\n\n> **提示**\n> 把代码块候选排在最前，能避免前后说明文字里出现零散花括号（如 `{name}`）干扰首尾 `{...}` 切片。",
+      "description_en": "Implement `extract_json_object(raw_text)` used by TorchCode's Problem Import and Project Plan paste workflows to robustly parse a top-level JSON `dict` from raw Web AI replies that may include prose or Markdown code fences.\n\n### Signature\n```python\ndef extract_json_object(raw_text: str) -> dict:\n    # Return the parsed top-level JSON dict, or raise ValueError if invalid\n```\n\n### Requirements\n- Prioritize fenced Markdown code blocks (with or without a `json` tag), returning the first block that parses as a JSON `dict`\n- Fall back to parsing the trimmed text directly, then the slice from the first `{` to the last `}`\n- Top-level result must be a `dict`; raise `ValueError` for empty text, JSON arrays/primitives, or malformed JSON\n\n### Steps\n1. Strip input and raise `ValueError` if empty\n2. Build ordered candidates: fenced blocks first, then full text, then first-`{` to last-`}` slice\n3. Return the first candidate whose `json.loads` output is a `dict`, else raise `ValueError`\n\n> **Hint**\n> Checking fenced code blocks before the `{...}` span prevents stray braces in surrounding prose from breaking extraction.",
+      "examples": [
+        {
+          "input": "extract_json_object('Here is your pack:\\n' + '`' * 3 + 'json\\n{\"version\": 1, \"problems\": []}\\n' + '`' * 3)",
+          "output": "{'version': 1, 'problems': []}",
+          "explanation": "自动剥离外层 Markdown 代码块与前缀说明并解析为 dict。",
+          "explanation_en": "Strips leading prose and fenced json block to return the parsed dict."
+        },
+        {
+          "input": "extract_json_object('Result: {\"ok\": true} (done)')",
+          "output": "{'ok': True}",
+          "explanation": "无代码块时通过首尾花括号切片成功提取合法 JSON 对象。",
+          "explanation_en": "Falls back to first-brace to last-brace slice when no code fence exists."
+        }
+      ],
+      "images": [],
+      "initial_code": "import json\nimport re\n\n# ✏️ YOUR IMPLEMENTATION HERE\n\ndef extract_json_object(raw_text: str) -> dict:\n    pass  # Extract and parse the top-level JSON dict, or raise ValueError\n",
+      "solution": "### 背景与直觉\n直接把 Web AI 回复粘贴进表单时，用户几乎总会连带复制前后解释文字或 Markdown 围栏块。如果只做裸 `json.loads`，十有八九会报错；如果只截取第一个 `{` 到最后一个 `}`，一旦说明文字里出现 `{slug}` 占位符又会截坏。按「代码块优先 → 原文 → 首尾花括号切片」分梯队尝试，能覆盖绝大多数真实粘贴场景。\n\n### 核心思路与手算推演\n不变量：所有候选都必须通过严格 `json.loads` 且 `isinstance(parsed, dict)`，绝不用正则手拆字段。\n手算样例：输入 `注：路径 {slug}\\n<fence>json\\n{\"k\": 1}\\n<fence>` → 候选 1 是围栏块内 `{\"k\": 1}`，`json.loads` 直接命中返回 `{'k': 1}`，完全不受前面 `{slug}` 干扰；若输入 `[1, 2]`，虽然是合法 JSON 但非 `dict`，最终抛出 `ValueError`。\n\n### 完整代码\n```python\nimport json\nimport re\n\ndef extract_json_object(raw_text: str) -> dict:\n    text = (raw_text or '').strip()\n    if not text:\n        raise ValueError('Empty input')\n    fence = '`' * 3\n    fence_re = re.compile(fence + r'(?:json)?\\s*\\n(.*?)' + fence, re.DOTALL | re.IGNORECASE)\n    candidates: list[str] = [m.strip() for m in fence_re.findall(text) if m.strip()]\n    candidates.append(text)\n    first_brace = text.find('{')\n    last_brace = text.rfind('}')\n    if first_brace != -1 and last_brace > first_brace:\n        candidates.append(text[first_brace : last_brace + 1])\n    for candidate in candidates:\n        try:\n            parsed = json.loads(candidate)\n        except json.JSONDecodeError:\n            continue\n        if isinstance(parsed, dict):\n            return parsed\n    raise ValueError('No valid JSON object found')\n```\n\n### 复杂度分析\n设输入文本长度为 `N`、候选数为常数级（通常 `<= 3`）。正则匹配与 `json.loads` 均为 $O(N)$ 时间复杂度；候选切片占用 $O(N)$ 额外空间。\n\n### 常见误区\n- **只用 `find('{')` / `rfind('}')` 而忽略代码块**：外层提示文字只要含 `{key}` 就会截出非法 JSON。\n- **忘了校验 `isinstance(parsed, dict)`**：遇到 JSON 数组 `[...]` 或纯数字时误返回非对象，导致后续 `data.get(...)` 崩掉。\n- **使用贪婪匹配 `.*` 匹配多个代码块**：会一口气把两个代码块中间的正文也吞进来，必须用非贪婪 `.*?`。\n\n**一句话记住**：非贪婪围栏块优先 + 首尾 `{...}` 兜底 + 严格校验 `dict`，稳健吃下所有 Web AI 粘贴回复。",
+      "solution_en": "### Context & Intuition\nUsers pasting Web AI replies almost always include surrounding prose or Markdown fences. Raw `json.loads` fails immediately, while a naive first-`{` to last-`}` slice breaks whenever prose mentions `{slug}`. Trying fenced blocks first, then raw text, then brace slicing handles real replies reliably.\n\n### Core Idea & Hand-Worked Trace\nInvariant: every candidate must pass strict `json.loads` and satisfy `isinstance(parsed, dict)`.\nTrace: given `Note {slug}` followed by a fenced `{\"k\": 1}` block, candidate 1 is the fenced block and succeeds immediately without touching `{slug}`. Given `[1, 2]`, `isinstance(..., dict)` is False so `ValueError` is raised.\n\n### Complete Code\n```python\nimport json\nimport re\n\ndef extract_json_object(raw_text: str) -> dict:\n    text = (raw_text or '').strip()\n    if not text:\n        raise ValueError('Empty input')\n    fence = '`' * 3\n    fence_re = re.compile(fence + r'(?:json)?\\s*\\n(.*?)' + fence, re.DOTALL | re.IGNORECASE)\n    candidates: list[str] = [m.strip() for m in fence_re.findall(text) if m.strip()]\n    candidates.append(text)\n    first_brace = text.find('{')\n    last_brace = text.rfind('}')\n    if first_brace != -1 and last_brace > first_brace:\n        candidates.append(text[first_brace : last_brace + 1])\n    for candidate in candidates:\n        try:\n            parsed = json.loads(candidate)\n        except json.JSONDecodeError:\n            continue\n        if isinstance(parsed, dict):\n            return parsed\n    raise ValueError('No valid JSON object found')\n```\n\n### Complexity Analysis\nFor input length `N` and constant candidate count, regex extraction and `json.loads` take $O(N)$ time and $O(N)$ extra space.\n\n### Common Pitfalls\n- **Only slicing `{`..`}`**: stray braces in surrounding prose break parsing.\n- **Skipping `isinstance(parsed, dict)`**: JSON arrays or numbers slip through and crash downstream dict lookups.\n- **Greedy `.*` in fence regex**: swallows text between multiple code blocks; always use non-greedy `.*?`.\n\n**Key Takeaway**: Non-greedy fenced blocks first, brace-slice fallback, and strict `dict` check.",
+      "test_cases": [
+        {
+          "id": "fenced-with-prose-braces",
+          "name": "围栏代码块优先（忽略正文花括号）",
+          "code": "fence = '`' * 3\nreply = 'Note {slug}:\\n' + fence + 'json\\n{\"title\": \"Lab\", \"count\": 2}\\n' + fence + '\\nDone {ok}'\nassert extract_json_object(reply) == {'title': 'Lab', 'count': 2}",
+          "enabled": true
+        },
+        {
+          "id": "brace-fallback",
+          "name": "无围栏时首尾花括号兜底",
+          "code": "assert extract_json_object('Answer: {\"ok\": true, \"items\": [1, 2]}!') == {'ok': True, 'items': [1, 2]}",
+          "enabled": true
+        },
+        {
+          "id": "reject-non-dict",
+          "name": "拒绝数组与空字符串",
+          "code": "caught = 0\nfor bad in ('', '   ', '[1, 2, 3]', 'not json'):\n    try:\n        extract_json_object(bad)\n    except ValueError:\n        caught += 1\nassert caught == 4",
           "enabled": true
         }
       ]

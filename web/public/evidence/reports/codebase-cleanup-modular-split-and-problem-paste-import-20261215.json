@@ -1,0 +1,41 @@
+{
+  "protocol": 2,
+  "date": "2026-12-15",
+  "previous_release": "project-structure-only-prompt-mode",
+  "current_release": "codebase-cleanup-modular-split-and-problem-paste-import",
+  "comparison_id": "remove-card-system-20261207",
+  "profile": "windows-local-v2",
+  "runs": 9,
+  "dataset_sha256": "9940cfac68f8d6a88e25541e015c3f5cf57e9b065a60d71c32993d025c10918e",
+  "metrics": {
+    "library-desktop": {
+      "before_ms": 138,
+      "after_ms": 144,
+      "delta_pct": 4.3
+    },
+    "problem-desktop": {
+      "before_ms": 128,
+      "after_ms": 133,
+      "delta_pct": 3.9
+    },
+    "library-mobile": {
+      "before_ms": 1188,
+      "after_ms": 1170,
+      "delta_pct": -1.5
+    },
+    "problem-mobile": {
+      "before_ms": 1162,
+      "after_ms": 1215,
+      "delta_pct": 4.6
+    }
+  },
+  "validation": {
+    "typescript": "passed",
+    "production_build": "passed",
+    "architecture": "passed",
+    "ui_ux_audit": "passed",
+    "accessibility_audit": "passed",
+    "workflows_failures": 0
+  },
+  "scope": "Pruned 184 verified-unused translation keys, retired /universe & /daily routing/SFX remnants, unused CSS, and all 3 ESLint hook warnings (0 errors, 0 warnings); split api/project_export.py into api/project_templates.py with full re-export compatibility; split web/src/components/projects-library.tsx into web/src/lib/project-helpers.ts and web/src/components/project-assembler-modal.tsx with a single reusable ProjectTaskPicker; added direct JSON Paste mode (auto-stripping markdown fences) to Problem Import."
+}

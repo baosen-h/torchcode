@@ -1,7 +1,7 @@
 "use client";
 
 import { type ChangeEvent, type ReactNode, useMemo, useRef, useState } from "react";
-import { Copy, Download, FileUp, Upload } from "lucide-react";
+import { ClipboardPaste, Copy, Download, FileUp, Sparkles, Upload } from "lucide-react";
 import { API_BASE, api, errorMessage, problemTitle, type Task } from "@/lib/api";
 import { groupCategoriesByLayer } from "@/lib/categories";
 import { useLanguage } from "@/lib/i18n";
@@ -47,6 +47,19 @@ export type ProblemImportReport = {
 
 function submitPack(content: string, endpoint: string) {
   return api<ProblemImportReport>(endpoint, { method: "POST", body: content });
+}
+
+function extractJsonPayload(raw: string): string {
+  const trimmed = raw.trim();
+  if (!trimmed) return "";
+  const fenced = trimmed.match(/```(?:json)?\s*\n([\s\S]*?)```/i);
+  if (fenced?.[1]?.trim()) return fenced[1].trim();
+  const firstBrace = trimmed.indexOf("{");
+  const lastBrace = trimmed.lastIndexOf("}");
+  if (firstBrace !== -1 && lastBrace > firstBrace) {
+    return trimmed.slice(firstBrace, lastBrace + 1);
+  }
+  return trimmed;
 }
 
 function isAutoMatched(problem: ProblemImportItem) {
@@ -174,6 +187,8 @@ export function ProblemImport({ onClose, onImported, existingTasks = [] }: {
   const { t, categoryLabel } = useLanguage();
   const { categories } = useLibrary();
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const [inputMode, setInputMode] = useState<"paste" | "file">("paste");
+  const [pastedText, setPastedText] = useState("");
   const [fileName, setFileName] = useState("");
   const [content, setContent] = useState("");
   const [preview, setPreview] = useState<ProblemImportReport | null>(null);
@@ -219,21 +234,20 @@ export function ProblemImport({ onClose, onImported, existingTasks = [] }: {
     }
   }
 
-  async function selectFile(event: ChangeEvent<HTMLInputElement>) {
-    const file = event.target.files?.[0];
-    event.target.value = "";
-    if (!file) return;
+  async function previewPackContent(rawText: string) {
+    const cleaned = extractJsonPayload(rawText);
+    if (!cleaned) {
+      setError(t("请先粘贴 Web AI 返回的题目 JSON。"));
+      return;
+    }
     setError("");
     setPreview(null);
     setContent("");
     setReplaceTargets(new Map());
-    setFileName(file.name);
     setIsBusy(true);
     try {
-      if (file.size > MAX_FILE_BYTES) throw new Error(t("题目文件不能超过 5 MB"));
-      const text = await file.text();
-      const next = await submitPack(text, "/problem-import");
-      setContent(text);
+      const next = await submitPack(cleaned, "/problem-import");
+      setContent(cleaned);
       setPreview(next);
       setReplaceTargets(
         new Map(
@@ -246,6 +260,23 @@ export function ProblemImport({ onClose, onImported, existingTasks = [] }: {
       setError(errorMessage(caught));
     } finally {
       setIsBusy(false);
+    }
+  }
+
+  async function selectFile(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+    setFileName(file.name);
+    if (file.size > MAX_FILE_BYTES) {
+      setError(t("题目文件不能超过 5 MB"));
+      return;
+    }
+    try {
+      const text = await file.text();
+      await previewPackContent(text);
+    } catch (caught) {
+      setError(errorMessage(caught));
     }
   }
 
@@ -303,27 +334,95 @@ export function ProblemImport({ onClose, onImported, existingTasks = [] }: {
         <a className="button button-small" href={TEMPLATE_PATH} download><Download size={14} />{t("下载 JSON 模板")}</a>
         <a className="text-button" href={API_BASE + "/problem-import/schema"} target="_blank" rel="noreferrer">{t("查看 JSON Schema")}</a>
       </div>
-      <div className="problem-import-filebox">
-        <input
-          ref={fileInputRef}
-          className="visually-hidden"
-          type="file"
-          accept=".json,application/json"
-          disabled={isBusy}
-          aria-label={t("题目文件（JSON）")}
-          onChange={(event) => void selectFile(event)}
-        />
+      <div className="problem-import-mode-tabs" role="tablist" aria-label={t("导入方式")}>
         <button
           type="button"
-          className="problem-import-dropzone"
-          disabled={isBusy}
-          onClick={() => fileInputRef.current?.click()}
+          role="tab"
+          aria-selected={inputMode === "paste"}
+          className={`problem-import-mode-tab ${inputMode === "paste" ? "is-active" : ""}`}
+          onClick={() => setInputMode("paste")}
         >
-          {fileName ? <FileUp size={16} aria-hidden="true" /> : <Upload size={16} aria-hidden="true" />}
-          <span>{fileName || t("点击选择题目 JSON 文件（最大 5 MB）")}</span>
-          {fileName && <span className="muted">{t("重新选择")}</span>}
+          <ClipboardPaste size={14} aria-hidden="true" />
+          {t("直接粘贴 JSON（推荐）")}
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={inputMode === "file"}
+          className={`problem-import-mode-tab ${inputMode === "file" ? "is-active" : ""}`}
+          onClick={() => setInputMode("file")}
+        >
+          <Upload size={14} aria-hidden="true" />
+          {t("上传 .json 文件")}
         </button>
       </div>
+      {inputMode === "paste" ? (
+        <div className="problem-import-paste-box">
+          <textarea
+            className="field code-input"
+            rows={7}
+            disabled={isBusy}
+            value={pastedText}
+            aria-label={t("粘贴题目 JSON")}
+            placeholder={t("直接粘贴 Web AI 返回的回复（自动剥离 ```json 代码块），无需先保存本地文件…")}
+            onChange={(event) => {
+              setPastedText(event.target.value);
+              if (preview) {
+                setPreview(null);
+                setContent("");
+              }
+            }}
+          />
+          <div className="problem-import-paste-actions">
+            {pastedText.trim() && (
+              <button
+                type="button"
+                className="text-button"
+                disabled={isBusy}
+                onClick={() => {
+                  setPastedText("");
+                  setPreview(null);
+                  setContent("");
+                  setError("");
+                }}
+              >
+                {t("清空")}
+              </button>
+            )}
+            <button
+              type="button"
+              className="button button-small"
+              disabled={isBusy || !pastedText.trim()}
+              onClick={() => void previewPackContent(pastedText)}
+            >
+              <Sparkles size={14} aria-hidden="true" />
+              {isBusy ? t("校验中…") : t("预览校验")}
+            </button>
+          </div>
+        </div>
+      ) : (
+        <div className="problem-import-filebox">
+          <input
+            ref={fileInputRef}
+            className="visually-hidden"
+            type="file"
+            accept=".json,application/json"
+            disabled={isBusy}
+            aria-label={t("题目文件（JSON）")}
+            onChange={(event) => void selectFile(event)}
+          />
+          <button
+            type="button"
+            className="problem-import-dropzone"
+            disabled={isBusy}
+            onClick={() => fileInputRef.current?.click()}
+          >
+            {fileName ? <FileUp size={16} aria-hidden="true" /> : <Upload size={16} aria-hidden="true" />}
+            <span>{fileName || t("点击选择题目 JSON 文件（最大 5 MB）")}</span>
+            {fileName && <span className="muted">{t("重新选择")}</span>}
+          </button>
+        </div>
+      )}
       <ErrorNotice message={error} />
       {preview && <ProblemPackPreview
         preview={preview}

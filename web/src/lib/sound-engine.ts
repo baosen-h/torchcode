@@ -484,7 +484,7 @@ export function sectionKeyForPath(pathname: string): string {
 
 /**
  * Play a distinct, tasteful signature sound effect for each top-level section of TorchCode
- * (Problem Library, Universe, Study Plans, Projects, Daily News, Documents, Architecture, Account).
+ * (Problem Library, Study Plans, Projects, Documents, Architecture, Account).
  */
 export function playSectionSfx(pathname: string) {
   loadPrefs();
@@ -509,13 +509,6 @@ export function playSectionSfx(pathname: string) {
         bell(NOTE.D5, t, 0.18, 0.052, 0.28);
         bell(NOTE.A5, t + 0.055, 0.26, 0.048, 0.34);
         break;
-      case "universe":
-        // Ethereal cosmic shimmer (E5 -> B5 -> Fs6)
-        hiss(t, 0.16, 0.032, { type: "highpass", f0: 1600, f1: 4200, wet: 0.45 });
-        bell(NOTE.E5, t, 0.32, 0.042, 0.62);
-        bell(NOTE.B4 * 2, t + 0.06, 0.36, 0.038, 0.68);
-        bell(NOTE.Fs6, t + 0.12, 0.45, 0.032, 0.72);
-        break;
       case "study-plans":
         // Warm layered stack chord (D5 + Fs5 + A5)
         hiss(t, 0.09, 0.03, { type: "lowpass", f0: 1100, f1: 500 });
@@ -528,13 +521,6 @@ export function playSectionSfx(pathname: string) {
         thump(t, 135, 65, 0.11, 0.11);
         bell(NOTE.A4, t + 0.01, 0.2, 0.05, 0.28);
         bell(NOTE.E5, t + 0.065, 0.26, 0.046, 0.34);
-        break;
-      case "daily":
-        // Newspaper page turn + bright morning chime (Fs5 -> A5 -> D6)
-        hiss(t, 0.12, 0.048, { type: "bandpass", f0: 1000, f1: 2800, q: 0.75 });
-        bell(NOTE.Fs5, t + 0.015, 0.2, 0.046, 0.35);
-        bell(NOTE.A5, t + 0.065, 0.24, 0.044, 0.4);
-        bell(NOTE.D6, t + 0.115, 0.32, 0.042, 0.45);
         break;
       case "documents":
         // Soft paper turn + calm reading tone (E5 -> A5)

@@ -1,0 +1,1316 @@
+"use client";
+
+import { ChangeEvent, useEffect, useMemo, useRef, useState } from "react";
+import {
+  Check,
+  ChevronDown,
+  ChevronUp,
+  ClipboardCheck,
+  Copy,
+  Cpu,
+  Database,
+  Download,
+  Eye,
+  FileCode2,
+  FileText,
+  FileUp,
+  FolderKanban,
+  FolderTree,
+  Layers,
+  Search,
+  Settings2,
+  Sparkles,
+  Upload,
+  X,
+} from "lucide-react";
+import { api, errorMessage, problemTitle, type Category, type StudyPlan, type Task } from "@/lib/api";
+import { matchingCategoryIds } from "@/lib/categories";
+import { documentTitle, type DocumentLibrary, type DocumentProjectSource, type StoredDocument } from "@/lib/documents";
+import { useLanguage } from "@/lib/i18n";
+import { getDefaultLocalEnv, loadSavedLocalEnvs, toWslPosixPath, type SavedLocalEnv } from "@/lib/local-envs";
+import {
+  EXTERNAL_SOURCE_DIR_KEY,
+  LOCAL_PYTHON_KEY,
+  extractPythonExecutable,
+  formatFileSize,
+  inferExternalSourceDir,
+  readBrowserClip,
+  readLocalPref,
+  type CreationMode,
+  type DataClipDraft,
+  type DataMode,
+  type ProjectPreview,
+  type SavedProject,
+} from "@/lib/project-helpers";
+import {
+  extractFolderContext,
+  readContextFile,
+  type FolderCandidateFile,
+  type RepoContextFile,
+} from "@/lib/repo-context";
+import { CompactCategoryFilter } from "./compact-category-filter";
+import {
+  ProblemQualityBadge,
+  ProblemQualityMissingLine,
+  QualitySummaryBanner,
+} from "./problem-quality-bar";
+import { DifficultyBadge, ErrorNotice, Modal } from "./ui";
+
+const MAX_SELECTABLE_TASKS = 100;
+
+function ProjectTaskPicker({
+  tasks,
+  selectedSet,
+  selectedCount,
+  query,
+  onQueryChange,
+  onToggle,
+  onClear,
+  categories,
+  categoryFilter,
+  onCategoryChange,
+}: {
+  tasks: Task[];
+  selectedSet: Set<string>;
+  selectedCount: number;
+  query: string;
+  onQueryChange: (value: string) => void;
+  onToggle: (taskId: string) => void;
+  onClear: () => void;
+  categories?: Category[];
+  categoryFilter?: string;
+  onCategoryChange?: (value: string) => void;
+}) {
+  const { t, locale } = useLanguage();
+  return (
+    <>
+      <div className="project-picker-header">
+        <label className="search-field project-picker-search">
+          <Search size={14} aria-hidden="true" />
+          <input
+            type="search"
+            value={query}
+            placeholder={t("筛选题目（已选置顶）…")}
+            onChange={(event) => onQueryChange(event.target.value)}
+          />
+        </label>
+        <div className="project-picker-actions">
+          <span className="muted">{t("已选 {0}/100", selectedCount)}</span>
+          <button type="button" className="text-button" onClick={onClear}>
+            {t("清空")}
+          </button>
+        </div>
+      </div>
+      {categories && onCategoryChange && (
+        <CompactCategoryFilter categories={categories} value={categoryFilter ?? ""} onChange={onCategoryChange} />
+      )}
+      <div className="project-task-list project-task-list-tall">
+        {tasks.slice(0, MAX_SELECTABLE_TASKS).map((task) => {
+          const checked = selectedSet.has(task.id);
+          const hasDraft = Boolean(task.progress.draft_updated_at);
+          return (
+            <label key={task.id} className={`project-task-row ${checked ? "is-checked" : ""}`}>
+              <input type="checkbox" checked={checked} onChange={() => onToggle(task.id)} />
+              <span className="project-task-title">
+                #{task.problem_number} {problemTitle(task, locale)}
+              </span>
+              <span className="project-task-badges">
+                {task.progress.status === "solved" && (
+                  <span className="study-code-pill is-solved">
+                    <Check size={11} />
+                    {t("已通过")}
+                  </span>
+                )}
+                {hasDraft && <span className="study-code-pill is-draft">{t("草稿")}</span>}
+                <DifficultyBadge difficulty={task.difficulty} />
+              </span>
+            </label>
+          );
+        })}
+        {!tasks.length && <p className="muted project-task-empty">{t("没有匹配的题目")}</p>}
+      </div>
+    </>
+  );
+}
+
+export function ProjectAssemblerModal({
+  initialProject,
+  initialPlan,
+  initialDocument,
+  documents: providedDocuments,
+  savedEnvs: providedSavedEnvs,
+  onOpenEnvManager,
+  tasks,
+  categories,
+  plans,
+  onClose,
+  onSaved,
+}: {
+  initialProject?: SavedProject | null;
+  initialPlan?: StudyPlan | null;
+  initialDocument?: DocumentProjectSource | null;
+  documents?: StoredDocument[];
+  savedEnvs?: SavedLocalEnv[];
+  onOpenEnvManager?: () => void;
+  tasks: Task[];
+  categories: Category[];
+  plans: StudyPlan[];
+  onClose: () => void;
+  onSaved: (project: SavedProject, addedProblems?: number) => void;
+}) {
+  const { t, locale } = useLanguage();
+  const [fallbackEnvs] = useState<SavedLocalEnv[]>(() =>
+    typeof window !== "undefined" ? loadSavedLocalEnvs(readLocalPref(LOCAL_PYTHON_KEY)) : [],
+  );
+  const savedEnvs = providedSavedEnvs && providedSavedEnvs.length > 0 ? providedSavedEnvs : fallbackEnvs;
+  const [step, setStep] = useState<1 | 2>(1);
+  const [creationMode, setCreationMode] = useState<CreationMode>(() => {
+    if (initialDocument) return "from_content";
+    if (initialProject || initialPlan) return "existing_tasks";
+    return "from_content";
+  });
+
+  const [availableDocs, setAvailableDocs] = useState<StoredDocument[]>(providedDocuments ?? []);
+  const [selectedDocId, setSelectedDocId] = useState(initialDocument?.documentId || "");
+  const [sourceContent, setSourceContent] = useState(initialDocument?.selection || "");
+  const [problemCount, setProblemCount] = useState<number | null>(null);
+  const [customCountInput, setCustomCountInput] = useState("");
+
+  const [projectName, setProjectName] = useState(
+    initialProject?.title ||
+      initialDocument?.documentTitle.replace(/\.[^.]+$/, "") ||
+      (locale === "en" && initialPlan?.title_en) ||
+      initialPlan?.title ||
+      "",
+  );
+  const [goal, setGoal] = useState(
+    initialProject?.description ||
+      (locale === "en" && initialPlan?.description_en) ||
+      initialPlan?.description ||
+      "",
+  );
+  const [studyPlanId, setStudyPlanId] = useState<string>(initialProject?.study_plan_id || initialPlan?.id || "");
+  const [codeSource, setCodeSource] = useState<"draft_or_solution" | "solution" | "draft_only">(
+    initialProject?.code_source || "draft_or_solution",
+  );
+  const [envMode, setEnvMode] = useState<"reuse" | "venv">(initialProject?.env_mode || "reuse");
+  const [localPython, setLocalPython] = useState(() => {
+    if (initialProject?.local_python) return initialProject.local_python;
+    if (typeof window === "undefined") return "";
+    const envs =
+      providedSavedEnvs && providedSavedEnvs.length > 0
+        ? providedSavedEnvs
+        : loadSavedLocalEnvs(readLocalPref(LOCAL_PYTHON_KEY));
+    return getDefaultLocalEnv(envs)?.command || readLocalPref(LOCAL_PYTHON_KEY);
+  });
+  const [dataMode, setDataMode] = useState<DataMode>(initialProject?.data_mode || "synthetic");
+  const [dataClips, setDataClips] = useState<DataClipDraft[]>(() => initialProject?.data_clips || []);
+  const [dataLocalPath, setDataLocalPath] = useState(initialProject?.data_dir || "");
+  const [expandedClipName, setExpandedClipName] = useState("");
+  const clipInputRef = useRef<HTMLInputElement>(null);
+
+  const [externalSourceDir, setExternalSourceDir] = useState(
+    () => initialProject?.external_source_dir || (typeof window !== "undefined" ? readLocalPref(EXTERNAL_SOURCE_DIR_KEY) : ""),
+  );
+  const [contextTree, setContextTree] = useState("");
+  const [contextTreeRoot, setContextTreeRoot] = useState("");
+  const [contextTreeCount, setContextTreeCount] = useState(0);
+  const [showTreePreview, setShowTreePreview] = useState(false);
+  const [contextFiles, setContextFiles] = useState<RepoContextFile[]>([]);
+  const [folderCandidates, setFolderCandidates] = useState<FolderCandidateFile[]>([]);
+  const [showFolderPicker, setShowFolderPicker] = useState(false);
+  const [folderPickerQuery, setFolderPickerQuery] = useState("");
+  const folderInputRef = useRef<HTMLInputElement>(null);
+  const singleContextInputRef = useRef<HTMLInputElement>(null);
+
+  const [moduleContextMode, setModuleContextMode] = useState<"structure" | "full">(() =>
+    initialProject ? "structure" : "full",
+  );
+  const [selectedIds, setSelectedIds] = useState<string[]>(() => {
+    if (initialProject?.modules?.length) return [];
+    if (initialPlan?.items?.length) return initialPlan.items.map((i) => i.task_id).slice(0, 40);
+    return [];
+  });
+  const [query, setQuery] = useState("");
+  const [categoryFilter, setCategoryFilter] = useState("");
+  const [isBundling, setIsBundling] = useState(false);
+  const [copiedBundle, setCopiedBundle] = useState(false);
+  const [bundleNotice, setBundleNotice] = useState("");
+
+  const [rawJson, setRawJson] = useState("");
+  const [preview, setPreview] = useState<ProjectPreview | null>(null);
+  const [isChecking, setIsChecking] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    if (providedDocuments && providedDocuments.length > 0) return;
+    const controller = new AbortController();
+    void api<DocumentLibrary>("/documents", { signal: controller.signal })
+      .then((res) => {
+        if (!controller.signal.aborted && res?.documents) setAvailableDocs(res.documents);
+      })
+      .catch(() => undefined);
+    return () => controller.abort();
+  }, [providedDocuments]);
+
+  const selectedSet = useMemo(() => new Set(selectedIds), [selectedIds]);
+  const visibleTasks = useMemo(() => {
+    const q = query.trim().toLocaleLowerCase();
+    const catIds = categoryFilter ? matchingCategoryIds(categories, categoryFilter) : null;
+    const filtered = tasks.filter((task) => {
+      if (catIds && !task.category_ids.some((id) => catIds.has(id))) return false;
+      if (!q) return true;
+      return `${task.problem_number} ${task.title} ${task.title_en ?? ""} ${task.id}`.toLocaleLowerCase().includes(q);
+    });
+    return filtered.sort((a, b) => Number(selectedSet.has(b.id)) - Number(selectedSet.has(a.id)));
+  }, [tasks, query, categoryFilter, categories, selectedSet]);
+
+  const canGeneratePrompt =
+    creationMode === "from_content"
+      ? Boolean(selectedDocId || sourceContent.trim() || contextTree.trim() || contextFiles.length > 0)
+      : selectedIds.length > 0 || Boolean(initialProject && moduleContextMode === "structure");
+
+  function applyStudyPlan(planId: string) {
+    setStudyPlanId(planId);
+    if (!planId) return;
+    const found = plans.find((p) => p.id === planId);
+    if (!found) return;
+    setSelectedIds(found.items.map((item) => item.task_id).slice(0, 40));
+    if (!projectName.trim()) setProjectName((locale === "en" && found.title_en) || found.title);
+    if (!goal.trim()) setGoal((locale === "en" && found.description_en) || found.description);
+  }
+
+  function handleDocSelect(docId: string) {
+    setSelectedDocId(docId);
+    if (!docId) return;
+    const doc = availableDocs.find((item) => item.id === docId);
+    if (doc && !projectName.trim()) {
+      setProjectName(documentTitle(doc, locale).replace(/\.[^.]+$/, ""));
+    }
+  }
+
+  function toggleTask(taskId: string) {
+    setSelectedIds((prev) =>
+      prev.includes(taskId)
+        ? prev.filter((id) => id !== taskId)
+        : prev.length >= MAX_SELECTABLE_TASKS
+          ? prev
+          : [...prev, taskId],
+    );
+  }
+
+  function buildDataClipsPayload() {
+    if (dataMode !== "real") return [];
+    return dataClips.map((clip) => ({
+      filename: clip.filename,
+      total_bytes: clip.total_bytes,
+      preview_text: clip.preview_text,
+      local_path: clip.local_path.trim(),
+    }));
+  }
+
+  async function handleSelectContextFolder(event: ChangeEvent<HTMLInputElement>) {
+    const files = event.target.files;
+    if (!files || !files.length) return;
+    setError("");
+    try {
+      const extracted = await extractFolderContext(files);
+      setContextTree(extracted.treeText);
+      setContextTreeRoot(extracted.rootName);
+      setContextTreeCount(extracted.totalEntries);
+      setFolderCandidates(extracted.candidates);
+      if (extracted.autoFiles.length > 0) {
+        setContextFiles((prev) => {
+          const byPath = new Map(prev.map((item) => [item.path, item]));
+          for (const f of extracted.autoFiles) byPath.set(f.path, f);
+          return Array.from(byPath.values()).slice(0, 16);
+        });
+      }
+      if (!projectName.trim() && extracted.rootName && extracted.rootName !== "folder") {
+        setProjectName(extracted.rootName);
+      }
+    } catch (failure) {
+      setError(errorMessage(failure));
+    } finally {
+      event.target.value = "";
+    }
+  }
+
+  async function handleSelectContextFiles(event: ChangeEvent<HTMLInputElement>) {
+    const files = Array.from(event.target.files ?? []);
+    event.target.value = "";
+    if (!files.length) return;
+    setError("");
+    try {
+      const parsed = (await Promise.all(files.slice(0, 12).map((f) => readContextFile(f)))).filter(
+        (item): item is RepoContextFile => Boolean(item),
+      );
+      if (!parsed.length) {
+        setError(t("所选文件为二进制格式，请上传文本或配置文件（如 pyproject.toml、.py、.md、.json）。"));
+        return;
+      }
+      setContextFiles((prev) => {
+        const byPath = new Map(prev.map((item) => [item.path, item]));
+        for (const f of parsed) byPath.set(f.path, f);
+        return Array.from(byPath.values()).slice(0, 16);
+      });
+    } catch (failure) {
+      setError(errorMessage(failure));
+    }
+  }
+
+  async function toggleFolderCandidate(cand: FolderCandidateFile) {
+    if (contextFiles.some((f) => f.path === cand.path)) {
+      setContextFiles((prev) => prev.filter((f) => f.path !== cand.path));
+      return;
+    }
+    if (contextFiles.length >= 16) return;
+    const parsed = await readContextFile(cand.file, cand.path);
+    if (parsed) {
+      setContextFiles((prev) => [...prev.filter((f) => f.path !== parsed.path), parsed].slice(0, 16));
+    }
+  }
+
+  async function handleSelectDataFiles(event: ChangeEvent<HTMLInputElement>) {
+    const files = Array.from(event.target.files ?? []);
+    event.target.value = "";
+    if (!files.length) return;
+    setError("");
+    try {
+      const readList = await Promise.all(
+        files.slice(0, 8).map(async (file) => ({
+          filename: file.name,
+          total_bytes: file.size,
+          preview_text: await readBrowserClip(file),
+          local_path: "",
+        })),
+      );
+      setDataClips((prev) => {
+        const byName = new Map(prev.map((item) => [item.filename, item]));
+        for (const clip of readList) byName.set(clip.filename, clip);
+        return Array.from(byName.values()).slice(0, 8);
+      });
+      if (readList.length > 0) setExpandedClipName(readList[0].filename);
+    } catch (failure) {
+      setError(errorMessage(failure));
+    }
+  }
+
+  async function requestPromptBundle(action: "copy" | "download") {
+    if (!canGeneratePrompt || isBundling) return;
+    setIsBundling(true);
+    setError("");
+    setBundleNotice("");
+    try {
+      const dirClean = dataLocalPath.trim();
+      const clipsPayload = buildDataClipsPayload();
+      const pyClean = localPython.trim();
+      const extDirClean = externalSourceDir.trim();
+      if (pyClean) {
+        try { window.localStorage.setItem(LOCAL_PYTHON_KEY, pyClean); } catch { /* optional */ }
+      }
+      if (extDirClean) {
+        try { window.localStorage.setItem(EXTERNAL_SOURCE_DIR_KEY, extDirClean); } catch { /* optional */ }
+      }
+      const sharedPayload = {
+        project_id: initialProject?.id ?? null,
+        project_name: projectName.trim(),
+        goal: goal.trim(),
+        code_source: codeSource,
+        env_mode: envMode,
+        data_mode: dataMode,
+        data_dir: dataMode === "real" ? dirClean : "",
+        data_clips: clipsPayload,
+        local_python: pyClean,
+        external_source_dir: extDirClean,
+        context_tree: contextTree,
+        context_files: contextFiles,
+      };
+      const payload =
+        creationMode === "from_content"
+          ? {
+              ...sharedPayload,
+              mode: "from_content",
+              document_id: selectedDocId || null,
+              source_content: sourceContent.trim(),
+              problem_count: problemCount,
+            }
+          : {
+              ...sharedPayload,
+              mode: "existing_tasks",
+              study_plan_id: studyPlanId || null,
+              task_ids: selectedIds,
+              module_context_mode: moduleContextMode,
+            };
+
+      const result = await api<{ filename: string; module_count: number; draft_count: number; bundle_markdown: string }>(
+        "/projects/prompt-bundle",
+        { method: "POST", body: JSON.stringify(payload) },
+      );
+      if (initialProject?.id) {
+        void api(`/projects/${encodeURIComponent(initialProject.id)}`, {
+          method: "PATCH",
+          body: JSON.stringify({
+            data_mode: dataMode,
+            data_dir: dataMode === "real" ? dirClean : "",
+            data_clips: clipsPayload,
+            local_python: pyClean,
+            external_source_dir: extDirClean,
+          }),
+        }).catch(() => undefined);
+      }
+      if (action === "copy") {
+        await navigator.clipboard.writeText(result.bundle_markdown);
+        setCopiedBundle(true);
+        setBundleNotice(
+          creationMode === "from_content"
+            ? result.module_count > 0
+              ? t("已复制「项目 + {0} 道配套题目」提示词！发给 Web AI 后，将返回的 JSON 贴回下方即可一次性入库。", result.module_count)
+              : t("已复制「项目 + 自适应配套题目」提示词！发给 Web AI 后，将返回的 JSON 贴回下方即可一次性入库。")
+            : t("已复制 {0} 个模块组装包（含 {1} 份个人草稿），去 Web AI 发送后直接贴回下方。", result.module_count, result.draft_count),
+        );
+        setStep(2);
+        window.setTimeout(() => setCopiedBundle(false), 3000);
+        return;
+      }
+      const blob = new Blob([result.bundle_markdown], { type: "text/markdown;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement("a");
+      anchor.href = url;
+      anchor.download = result.filename;
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+      URL.revokeObjectURL(url);
+      setBundleNotice(t("已下载 {0}，拖给 Web AI 后切到第 2 步粘贴返回的 JSON。", result.filename));
+    } catch (failure) {
+      setError(errorMessage(failure));
+    } finally {
+      setIsBundling(false);
+    }
+  }
+
+  async function runPreview() {
+    if (!rawJson.trim() || isChecking) return;
+    setIsChecking(true);
+    setError("");
+    setPreview(null);
+    try {
+      const result = await api<{ preview: ProjectPreview }>("/projects/plan?apply=false", {
+        method: "POST",
+        body: JSON.stringify({
+          raw_text: rawJson,
+          project_id: initialProject?.id ?? null,
+          study_plan_id: studyPlanId || null,
+        }),
+      });
+      setPreview(result.preview);
+    } catch (failure) {
+      setError(errorMessage(failure));
+    } finally {
+      setIsChecking(false);
+    }
+  }
+
+  async function savePlan() {
+    if (!rawJson.trim() || isSaving) return;
+    setIsSaving(true);
+    setError("");
+    try {
+      const dirClean = dataLocalPath.trim();
+      const result = await api<{
+        project: SavedProject;
+        problem_import?: { added?: number; skipped?: number } | null;
+      }>("/projects/plan?apply=true", {
+        method: "POST",
+        body: JSON.stringify({
+          raw_text: rawJson,
+          project_id: initialProject?.id ?? null,
+          study_plan_id: studyPlanId || null,
+          data_mode: dataMode,
+          data_dir: dataMode === "real" ? dirClean : "",
+          data_clips: buildDataClipsPayload(),
+          local_python: localPython.trim(),
+          external_source_dir: inferExternalSourceDir(localPython, externalSourceDir),
+        }),
+      });
+      onSaved(result.project, result.problem_import?.added ?? 0);
+    } catch (failure) {
+      setError(errorMessage(failure));
+    } finally {
+      setIsSaving(false);
+    }
+  }
+
+  const dataModeLabel =
+    dataMode === "real"
+      ? t("真实数据 ({0})", dataClips.length)
+      : dataMode === "none"
+        ? t("无外部数据")
+        : t("模拟数据");
+
+  return (
+    <Modal
+      title={t(initialProject ? "用 Web AI 迭代项目" : "新建实战项目")}
+      onClose={onClose}
+      wide
+      isBusy={isBundling || isChecking || isSaving}
+    >
+      <div className="form-stack project-modal-stack">
+        <div className="project-step-tabs" role="tablist">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={step === 1}
+            className={`project-step-tab ${step === 1 ? "is-active" : ""}`}
+            onClick={() => setStep(1)}
+          >
+            <span>1</span>
+            {t("配置并复制提示词")}
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={step === 2}
+            className={`project-step-tab ${step === 2 ? "is-active" : ""}`}
+            onClick={() => setStep(2)}
+          >
+            <span>2</span>
+            {t("粘贴 JSON 一键入库")}
+          </button>
+        </div>
+
+        {step === 1 && (
+          <>
+            <div className="project-mode-cards" role="radiogroup" aria-label={t(initialProject ? "项目迭代方式" : "项目创建方式")}>
+              <button
+                type="button"
+                className={`project-mode-card ${creationMode === "from_content" ? "is-active" : ""}`}
+                aria-pressed={creationMode === "from_content"}
+                onClick={() => setCreationMode("from_content")}
+              >
+                <span className="project-mode-icon"><FileText size={16} /></span>
+                <span className="project-mode-copy">
+                  <strong>
+                    {t(initialProject ? "增量追加新题（选文档 / 贴新要求）" : "从文档 / 内容生成（项目 + 题目）")}
+                  </strong>
+                  <small>
+                    {t(
+                      initialProject
+                        ? "保留原项目模块与脚本，基于新文档或作业要求追加新练习题并更新实验"
+                        : "选书架文档或贴入资料，一次同时产出练习题与可运行项目",
+                    )}
+                  </small>
+                </span>
+              </button>
+              <button
+                type="button"
+                className={`project-mode-card ${creationMode === "existing_tasks" ? "is-active" : ""}`}
+                aria-pressed={creationMode === "existing_tasks"}
+                onClick={() => setCreationMode("existing_tasks")}
+              >
+                <span className="project-mode-icon"><Layers size={16} /></span>
+                <span className="project-mode-copy">
+                  <strong>
+                    {t(initialProject ? "基于现有模块迭代（改脚本 / 也可加新题）" : "从现有题库组装")}
+                  </strong>
+                  <small>
+                    {t(
+                      initialProject
+                        ? "带上已有模块与最新 experiment.py，可优化脚本或在目标中要求追加新题"
+                        : "挑选题集或已写草稿的题目，拼装成端到端实验",
+                    )}
+                  </small>
+                </span>
+              </button>
+            </div>
+
+            <div className="project-export-grid">
+              <label className="form-label">
+                {t("项目名称")}
+                <input
+                  className="field"
+                  value={projectName}
+                  placeholder={t("例如：CS336 Scaling Laws Lab")}
+                  onChange={(event) => setProjectName(event.target.value)}
+                  maxLength={120}
+                />
+              </label>
+              <label className="form-label">
+                {t(initialProject ? "本次迭代需求（改脚本 / 新增题目）" : "实验目标（可选）")}
+                <input
+                  className="field"
+                  value={goal}
+                  placeholder={t(
+                    initialProject
+                      ? "例如：新增 Problem (nsys_profile) 题目模块并串联进 experiment.py"
+                      : "一句话说明最终想跑通的实验或效果",
+                  )}
+                  onChange={(event) => setGoal(event.target.value)}
+                  maxLength={1000}
+                />
+              </label>
+            </div>
+
+            {creationMode === "from_content" ? (
+              <div className="project-content-panel">
+                <div className="project-export-grid">
+                  <label className="form-label">
+                    {t("关联书架文档（可选）")}
+                    <select className="field" value={selectedDocId} onChange={(event) => handleDocSelect(event.target.value)}>
+                      <option value="">{t("不选文档，直接粘贴内容…")}</option>
+                      {availableDocs.map((doc) => (
+                        <option key={doc.id} value={doc.id}>
+                          {documentTitle(doc, locale)} ({doc.format.toUpperCase()})
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <label className="form-label">
+                    {t("同步生成配套题数")}
+                    <div className="project-count-pills" role="radiogroup" aria-label={t("同步生成配套题数")}>
+                      <button
+                        type="button"
+                        className={`project-pill ${problemCount === null ? "is-active" : ""}`}
+                        onClick={() => {
+                          setProblemCount(null);
+                          setCustomCountInput("");
+                        }}
+                      >
+                        {t("AI 自定")}
+                      </button>
+                      {[1, 2, 4, 8].map((count) => (
+                        <button
+                          key={count}
+                          type="button"
+                          className={`project-pill ${problemCount === count ? "is-active" : ""}`}
+                          onClick={() => {
+                            setProblemCount(count);
+                            setCustomCountInput(String(count));
+                          }}
+                        >
+                          {t("{0} 题", count)}
+                        </button>
+                      ))}
+                      <input
+                        type="number"
+                        className="field project-count-input"
+                        min={1}
+                        max={100}
+                        placeholder={t("1–100")}
+                        aria-label={t("自定义题数 (1–100)")}
+                        value={customCountInput}
+                        onChange={(event) => {
+                          const raw = event.target.value;
+                          setCustomCountInput(raw);
+                          if (!raw.trim()) {
+                            setProblemCount(null);
+                            return;
+                          }
+                          const parsed = Math.max(1, Math.min(100, Math.round(Number(raw))));
+                          if (Number.isFinite(parsed)) setProblemCount(parsed);
+                        }}
+                      />
+                    </div>
+                  </label>
+                </div>
+
+                <label className="form-label">
+                  {selectedDocId ? t("补充重点 / 选中片段（可选，将与文档全文合并发给 Web AI）") : t("粘贴论文片段、作业要求或项目想法")}
+                  <textarea
+                    className="field"
+                    rows={5}
+                    value={sourceContent}
+                    placeholder={
+                      selectedDocId
+                        ? t("例如：重点聚焦第 2 章 IsoFLOPs 拟合与幂律外推，生成对应练习题与训练脚本…")
+                        : t("粘贴任意论文段落、课程作业或思路，Web AI 会自动拆成配套练习题 + 完整可运行项目…")
+                    }
+                    onChange={(event) => setSourceContent(event.target.value)}
+                  />
+                </label>
+                {initialProject && (
+                  <p className="project-structure-hint">
+                    <Check size={13} aria-hidden="true" />
+                    <span>
+                      {t(
+                        "已自动附带 `{0}/` 项目目录树 + {1} 个已有模块的公开接口签名与当前脚本（不贴各题完整实现，省 Token）",
+                        initialProject.slug,
+                        initialProject.modules.length,
+                      )}
+                    </span>
+                  </p>
+                )}
+              </div>
+            ) : (
+              <div className="project-picker-stack">
+                <div className="project-env-row">
+                  <span className="project-env-label">{t("发送给 Web AI 的模块粒度")}</span>
+                  <button
+                    type="button"
+                    className={`project-pill ${moduleContextMode === "structure" ? "is-active" : ""}`}
+                    onClick={() => setModuleContextMode("structure")}
+                  >
+                    {t("仅发项目结构 + 公开签名（推荐 · 省 Token）")}
+                  </button>
+                  <button
+                    type="button"
+                    className={`project-pill ${moduleContextMode === "full" ? "is-active" : ""}`}
+                    onClick={() => {
+                      setModuleContextMode("full");
+                      if (initialProject?.modules?.length && selectedIds.length === 0) {
+                        setSelectedIds(initialProject.modules.map((m) => m.task_id).slice(0, 40));
+                      }
+                    }}
+                  >
+                    {t("附带所选题目完整源码")}
+                  </button>
+                </div>
+
+                {initialProject && moduleContextMode === "structure" ? (
+                  <div className="project-structure-card">
+                    <div className="project-structure-head">
+                      <strong>
+                        <FolderTree size={14} aria-hidden="true" />
+                        {t("将发送轻量项目结构：`{0}/`（含 {1} 个已有模块签名 + 最新脚本）", initialProject.slug, initialProject.modules.length)}
+                      </strong>
+                      <small>{t("不需要发送全部题目完整代码，Web AI 仍能 100% 掌握项目目录、模块名与所有可导入函数签名。")}</small>
+                    </div>
+                    <div className="project-ext-file-strip">
+                      {initialProject.modules.map((m) => (
+                        <span key={m.task_id} className="project-ext-file-pill" title={m.title || m.role}>
+                          <code>{`modules/${m.module}.py`}</code>
+                        </span>
+                      ))}
+                      {initialProject.files.map((f) => (
+                        <span key={f.path} className="project-ext-file-pill">
+                          <code>{f.path}</code>
+                        </span>
+                      ))}
+                    </div>
+                    <details className="project-structure-extra">
+                      <summary>
+                        {t("可选：额外附带特定题目的完整实现源码（当前已选 {0} 题，0 题也可直接生成）", selectedIds.length)}
+                      </summary>
+                      <div className="project-picker-stack" style={{ marginTop: 8 }}>
+                        <ProjectTaskPicker
+                          tasks={visibleTasks}
+                          selectedSet={selectedSet}
+                          selectedCount={selectedIds.length}
+                          query={query}
+                          onQueryChange={setQuery}
+                          onToggle={toggleTask}
+                          onClear={() => setSelectedIds([])}
+                        />
+                      </div>
+                    </details>
+                  </div>
+                ) : (
+                  <>
+                    <label className="form-label">
+                      {t("从题集快速带入")}
+                      <select className="field" value={studyPlanId} onChange={(event) => applyStudyPlan(event.target.value)}>
+                        <option value="">{t("自由挑选题目…")}</option>
+                        {plans.map((p) => (
+                          <option key={p.id} value={p.id}>
+                            {(locale === "en" && p.title_en) || p.title} ({p.items.length})
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <ProjectTaskPicker
+                      tasks={visibleTasks}
+                      selectedSet={selectedSet}
+                      selectedCount={selectedIds.length}
+                      query={query}
+                      onQueryChange={setQuery}
+                      onToggle={toggleTask}
+                      onClear={() => setSelectedIds([])}
+                      categories={categories}
+                      categoryFilter={categoryFilter}
+                      onCategoryChange={setCategoryFilter}
+                    />
+                  </>
+                )}
+              </div>
+            )}
+
+            <div className="project-sep-card is-source">
+              <div className="project-sep-head">
+                <span className="project-sep-title">
+                  <FolderTree size={14} aria-hidden="true" />
+                  {t("外部参考仓库（只读拷贝源，可选）")}
+                </span>
+                <span className="project-sep-badge is-source">{t("只拷贝所需文件 · 绝不在此建 .venv")}</span>
+              </div>
+              <div className="project-context-head">
+                <div className="project-context-title">
+                  <small>{t("只需传目录树或 pyproject.toml，Web AI 会把需保留的外部文件写进自动拷贝命令，无需上传源码")}</small>
+                </div>
+                <div className="project-context-actions">
+                  <input
+                    ref={folderInputRef}
+                    type="file"
+                    multiple
+                    {...({ webkitdirectory: "", directory: "" } as Record<string, string>)}
+                    className="visually-hidden"
+                    onChange={(event) => void handleSelectContextFolder(event)}
+                  />
+                  <input
+                    ref={singleContextInputRef}
+                    type="file"
+                    multiple
+                    className="visually-hidden"
+                    onChange={(event) => void handleSelectContextFiles(event)}
+                  />
+                  <button
+                    type="button"
+                    className="button button-small"
+                    onClick={() => folderInputRef.current?.click()}
+                  >
+                    <FolderTree size={13} />
+                    {contextTree ? t("重选目录树") : t("上传文件夹目录树")}
+                  </button>
+                  <button
+                    type="button"
+                    className="button button-small"
+                    onClick={() => singleContextInputRef.current?.click()}
+                  >
+                    <FileUp size={13} />
+                    {t("添加参考文件")}
+                  </button>
+                </div>
+              </div>
+
+              <label className="form-label project-ext-dir-row">
+                <span>{t("外部仓库本机路径（填 Windows F:\\... 或 WSL2 ~/... 均可，WSL2 运行时自动映射 /mnt/...）")}</span>
+                <input
+                  className="field project-mono-input"
+                  value={externalSourceDir}
+                  placeholder={t("如：F:\\Desktop\\job\\agent\\assignment2-systems-main 或 ~/assignment2-systems-main")}
+                  onChange={(event) => setExternalSourceDir(event.target.value)}
+                  maxLength={400}
+                />
+                {externalSourceDir.trim() && toWslPosixPath(externalSourceDir) !== externalSourceDir.trim() && (
+                  <span className="project-parsed-hint">
+                    <Check size={12} aria-hidden="true" />
+                    {t("WSL2 自动映射只读路径：{0}", toWslPosixPath(externalSourceDir))}
+                  </span>
+                )}
+              </label>
+
+              {(contextTree || contextFiles.length > 0) && (
+                <div className="project-context-body">
+                  {contextTree && (
+                    <div className="project-context-tree-bar">
+                      <button
+                        type="button"
+                        className="project-data-clip-toggle"
+                        aria-expanded={showTreePreview}
+                        onClick={() => setShowTreePreview((open) => !open)}
+                      >
+                        <Eye size={13} aria-hidden="true" />
+                        <span>
+                          <strong>{contextTreeRoot}/</strong> · {t("已提取目录树（{0} 项，已自动忽略 .venv/.git）", contextTreeCount)}
+                        </span>
+                        {showTreePreview ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
+                      </button>
+                      <div className="project-context-tree-btns">
+                        {folderCandidates.length > 0 && (
+                          <button
+                            type="button"
+                            className="text-button"
+                            onClick={() => setShowFolderPicker((open) => !open)}
+                          >
+                            {t(showFolderPicker ? "收起文件勾选" : "勾选文件夹内代码 ({0})", folderCandidates.length)}
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          className="icon-button"
+                          aria-label={t("移除目录树")}
+                          onClick={() => {
+                            setContextTree("");
+                            setContextTreeRoot("");
+                            setContextTreeCount(0);
+                            setFolderCandidates([]);
+                            setShowTreePreview(false);
+                            setShowFolderPicker(false);
+                          }}
+                        >
+                          <X size={13} />
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
+                  {showTreePreview && contextTree && (
+                    <pre className="project-context-tree-pre">
+                      <code>{contextTree}</code>
+                    </pre>
+                  )}
+
+                  {showFolderPicker && folderCandidates.length > 0 && (
+                    <div className="project-context-picker">
+                      <input
+                        type="search"
+                        className="field"
+                        value={folderPickerQuery}
+                        placeholder={t("筛选文件夹内的 .toml / .py / .md 文件…")}
+                        onChange={(event) => setFolderPickerQuery(event.target.value)}
+                      />
+                      <div className="project-context-picker-list">
+                        {folderCandidates
+                          .filter(
+                            (c) =>
+                              !folderPickerQuery.trim() ||
+                              c.path.toLowerCase().includes(folderPickerQuery.trim().toLowerCase()),
+                          )
+                          .slice(0, 60)
+                          .map((cand) => {
+                            const checked = contextFiles.some((f) => f.path === cand.path);
+                            return (
+                              <label key={cand.path} className={`project-context-picker-row ${checked ? "is-checked" : ""}`}>
+                                <input
+                                  type="checkbox"
+                                  checked={checked}
+                                  onChange={() => void toggleFolderCandidate(cand)}
+                                />
+                                <code>{cand.path}</code>
+                                <span className="muted">{formatFileSize(cand.size)}</span>
+                              </label>
+                            );
+                          })}
+                      </div>
+                    </div>
+                  )}
+
+                  {contextFiles.length > 0 && (
+                    <div className="project-context-chips">
+                      {contextFiles.map((cf) => (
+                        <span key={cf.path} className="project-context-chip">
+                          <FileCode2 size={12} aria-hidden="true" />
+                          <code title={cf.path}>{cf.path}</code>
+                          <small>{formatFileSize(cf.total_bytes)}</small>
+                          <button
+                            type="button"
+                            className="icon-button"
+                            aria-label={t("移除文件")}
+                            onClick={() => setContextFiles((prev) => prev.filter((item) => item.path !== cf.path))}
+                          >
+                            <X size={12} />
+                          </button>
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+
+            <details className="project-advanced-details" open={dataMode === "real"}>
+              <summary className="project-advanced-summary">
+                <span><Settings2 size={14} aria-hidden="true" />{t("数据与本地环境选项")}</span>
+                <span className="project-advanced-badges">
+                  <span>{dataModeLabel}</span>
+                  <span>·</span>
+                  <span>{t(envMode === "reuse" ? "复用当前环境" : "独立 .venv")}</span>
+                </span>
+              </summary>
+              <div className="project-advanced-body">
+                <div className="project-data-box">
+                  <div className="project-env-row">
+                    <span className="project-env-label">
+                      <Database size={13} aria-hidden="true" />
+                      {t("数据模式")}
+                    </span>
+                    <button type="button" className={`project-pill ${dataMode === "none" ? "is-active" : ""}`} onClick={() => setDataMode("none")}>
+                      {t("无数据")}
+                    </button>
+                    <button type="button" className={`project-pill ${dataMode === "synthetic" ? "is-active" : ""}`} onClick={() => setDataMode("synthetic")}>
+                      {t("模拟数据")}
+                    </button>
+                    <button type="button" className={`project-pill ${dataMode === "real" ? "is-active" : ""}`} onClick={() => setDataMode("real")}>
+                      {t("真实数据")}
+                    </button>
+                  </div>
+                  {dataMode === "real" && (
+                    <div className="project-data-real">
+                      <div className="project-data-real-row">
+                        <input
+                          ref={clipInputRef}
+                          type="file"
+                          multiple
+                          className="visually-hidden"
+                          onChange={(event) => void handleSelectDataFiles(event)}
+                        />
+                        <button type="button" className="button button-small" onClick={() => clipInputRef.current?.click()}>
+                          <Upload size={13} />
+                          {dataClips.length ? t("添加文件 ({0}/8)", dataClips.length) : t("选数据文件（可多选）")}
+                        </button>
+                        <input
+                          className="field project-data-path-input"
+                          value={dataLocalPath}
+                          placeholder={t("本地数据目录（可选，如 F:\\...\\data）")}
+                          onChange={(event) => setDataLocalPath(event.target.value)}
+                          maxLength={400}
+                        />
+                      </div>
+                      {dataClips.length > 0 ? (
+                        <div className="project-data-clip-list">
+                          {dataClips.map((clip) => {
+                            const isPreviewOpen = expandedClipName === clip.filename;
+                            return (
+                              <div className="project-data-clip-card" key={clip.filename}>
+                                <div className="project-data-clip-chip">
+                                  <button
+                                    type="button"
+                                    className="project-data-clip-toggle"
+                                    aria-expanded={isPreviewOpen}
+                                    onClick={() => setExpandedClipName(isPreviewOpen ? "" : clip.filename)}
+                                  >
+                                    <Eye size={13} aria-hidden="true" />
+                                    <span>
+                                      <strong>{clip.filename}</strong> · {formatFileSize(clip.total_bytes)}
+                                    </span>
+                                    {isPreviewOpen ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
+                                  </button>
+                                  <button
+                                    type="button"
+                                    className="icon-button"
+                                    aria-label={t("移除样本")}
+                                    onClick={() => {
+                                      setDataClips((prev) => prev.filter((item) => item.filename !== clip.filename));
+                                      if (isPreviewOpen) setExpandedClipName("");
+                                    }}
+                                  >
+                                    <X size={13} />
+                                  </button>
+                                </div>
+                                {isPreviewOpen && (
+                                  <pre className="project-data-clip-preview">
+                                    <code>{clip.preview_text || t("(空切片)")}</code>
+                                  </pre>
+                                )}
+                              </div>
+                            );
+                          })}
+                        </div>
+                      ) : (
+                        <p className="muted project-data-hint">{t("每个文件仅本地截取前 4 KB（0 上传）；点击文件名可预览切片。")}</p>
+                      )}
+                    </div>
+                  )}
+                </div>
+
+                <div className="project-sep-card is-runtime">
+                  <div className="project-sep-head">
+                    <span className="project-sep-title">
+                      <Cpu size={14} aria-hidden="true" />
+                      {t("本机运行环境（决定用哪个 Python / GPU 跑）")}
+                    </span>
+                    {onOpenEnvManager && (
+                      <button type="button" className="text-button" onClick={onOpenEnvManager}>
+                        {t("管理环境列表 →")}
+                      </button>
+                    )}
+                  </div>
+                  <div className="project-env-picker-row" role="group" aria-label={t("选择已保存的本机环境")}>
+                    {savedEnvs.map((env) => {
+                      const active = localPython.trim() === env.command.trim();
+                      return (
+                        <button
+                          key={env.id}
+                          type="button"
+                          className={`project-env-pill-choice ${active ? "is-active" : ""}`}
+                          title={env.note || env.command}
+                          onClick={() => setLocalPython(env.command)}
+                        >
+                          {active && <Check size={12} aria-hidden="true" />}
+                          <span>{env.name}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <div className="project-export-grid">
+                    <label className="form-label">
+                      {t("运行命令或 Python 路径（可选，与外部仓库完全分离）")}
+                      <input
+                        className="field project-mono-input"
+                        value={localPython}
+                        placeholder={t("如：cd ~/assignment2-systems-main && uv run、auto:wsl-uv 或 python.exe")}
+                        onChange={(event) => setLocalPython(event.target.value)}
+                        maxLength={400}
+                      />
+                      {localPython.trim() === "auto:wsl-uv" && (
+                        <span className="project-parsed-hint">
+                          <Check size={12} aria-hidden="true" />
+                          {t("导出 run.sh 将自动在 WSL2 原生盘 ~/.local/share/torchcode-venvs/<slug> 建隔离环境（绝不写 F 盘 .venv）")}
+                        </span>
+                      )}
+                      {localPython.trim() &&
+                        localPython.trim() !== "auto:wsl-uv" &&
+                        extractPythonExecutable(localPython) &&
+                        extractPythonExecutable(localPython) !== localPython.trim() && (
+                          <span className="project-parsed-hint">
+                            <Check size={12} aria-hidden="true" />
+                            {t("已自动解析 Python：{0}", extractPythonExecutable(localPython))}
+                          </span>
+                        )}
+                    </label>
+                    <label className="form-label">
+                      {t("代码来源")}
+                      <select
+                        className="field"
+                        value={codeSource}
+                        onChange={(event) => setCodeSource(event.target.value as "draft_or_solution" | "solution" | "draft_only")}
+                      >
+                        <option value="draft_or_solution">{t("优先我的草稿（未写用参考解）")}</option>
+                        <option value="solution">{t("全部使用参考解")}</option>
+                        <option value="draft_only">{t("仅导出我的草稿")}</option>
+                      </select>
+                    </label>
+                  </div>
+                </div>
+
+                <div className="project-env-row">
+                  <span className="project-env-label">{t("环境策略")}</span>
+                  <button type="button" className={`project-pill ${envMode === "reuse" ? "is-active" : ""}`} onClick={() => setEnvMode("reuse")}>
+                    {t("复用当前环境（推荐）")}
+                  </button>
+                  <button type="button" className={`project-pill ${envMode === "venv" ? "is-active" : ""}`} onClick={() => setEnvMode("venv")}>
+                    {t("独立 .venv")}
+                  </button>
+                </div>
+              </div>
+            </details>
+
+            {bundleNotice && (
+              <p className="project-notice" role="status">
+                {bundleNotice}
+              </p>
+            )}
+            <ErrorNotice message={error} />
+            <div className="modal-actions">
+              <button type="button" className="button" onClick={() => void requestPromptBundle("download")} disabled={!canGeneratePrompt || isBundling}>
+                <Download size={15} />
+                {t("下载 .md")}
+              </button>
+              <button
+                type="button"
+                className="button button-primary"
+                onClick={() => void requestPromptBundle("copy")}
+                disabled={!canGeneratePrompt || isBundling}
+              >
+                {copiedBundle ? <ClipboardCheck size={15} /> : <Copy size={15} />}
+                {copiedBundle ? t("已复制给 Web AI") : t("复制提示词并去第 2 步 →")}
+              </button>
+            </div>
+          </>
+        )}
+
+        {step === 2 && (
+          <>
+            {bundleNotice && (
+              <p className="project-notice" role="status">
+                {bundleNotice}
+              </p>
+            )}
+            <p className="muted project-export-intro">
+              {t("粘贴 Web AI 返回的完整回复（支持 ```json 代码块）。如果 JSON 中带有 problems，系统会一次性同时导入新题目并创建项目。")}
+            </p>
+            <textarea
+              className="field project-json-input"
+              rows={10}
+              value={rawJson}
+              placeholder={'{\n  "schema_version": "torchcode-project-plan/v1",\n  "title": "CS336 Scaling Laws Lab",\n  "problems": [...],\n  "modules": [...],\n  "files": [{"path": "experiment.py", "content": "..."}]\n}'}
+              onChange={(event) => {
+                setRawJson(event.target.value);
+                setPreview(null);
+              }}
+            />
+            {preview && (
+              <div className="project-preview-box">
+                <div className="project-preview-head">
+                  <strong>
+                    <Check size={15} />
+                    {preview.title}
+                  </strong>
+                  <span className="muted">
+                    {t("{0} 个模块 · {1} 个脚本文件 · AST 语法全通过", preview.module_count, preview.files.length)}
+                  </span>
+                </div>
+                {preview.new_problems && preview.new_problems.length > 0 && (
+                  <div className="project-preview-problems">
+                    <span className="project-preview-sub">
+                      <Sparkles size={13} />
+                      {t(
+                        "将同时导入 {0} 道配套练习题（跳过 {1} 道重复）",
+                        preview.problem_import?.ready ?? preview.new_problems.length,
+                        preview.problem_import?.skipped ?? 0,
+                      )}
+                    </span>
+                    <QualitySummaryBanner summary={preview.quality_summary ?? preview.problem_import?.quality_summary} />
+                    <ul className="project-preview-problem-list">
+                      {preview.new_problems.map((prob) => (
+                        <li key={prob.key}>
+                          <div className="project-preview-problem-row">
+                            <span>{(locale === "en" && prob.title_en) || prob.title}</span>
+                            <span className="project-preview-problem-badges">
+                              <ProblemQualityBadge quality={prob.quality} />
+                              {prob.difficulty && <DifficultyBadge difficulty={prob.difficulty as "Easy" | "Medium" | "Hard"} />}
+                            </span>
+                          </div>
+                          <ProblemQualityMissingLine quality={prob.quality} />
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+                {preview.external_files && preview.external_files.length > 0 && (
+                  <div className="project-preview-external">
+                    <span className="project-preview-sub">
+                      <FolderTree size={13} />
+                      {t("将在本地运行前自动从外部仓库拷贝 {0} 项文件（零网页上传）", preview.external_files.length)}
+                    </span>
+                    <div className="project-context-chips">
+                      {preview.external_files.map((ef) => (
+                        <span key={ef.dst} className="project-context-chip" title={ef.reason || ef.src}>
+                          <code>{ef.src === ef.dst ? ef.dst : `${ef.src} → ${ef.dst}`}</code>
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                )}
+                <div className="project-preview-tree">
+                  {preview.file_tree.map((entry) => (
+                    <code key={entry}>{entry}</code>
+                  ))}
+                </div>
+              </div>
+            )}
+            <ErrorNotice message={error} />
+            <div className="modal-actions">
+              <button type="button" className="button" onClick={() => setStep(1)}>
+                {t("← 返回第 1 步")}
+              </button>
+              <button type="button" className="button" onClick={() => void runPreview()} disabled={!rawJson.trim() || isChecking}>
+                <Sparkles size={15} />
+                {isChecking ? t("校验中…") : t("预览校验")}
+              </button>
+              <button type="button" className="button button-primary" onClick={() => void savePlan()} disabled={!rawJson.trim() || isSaving}>
+                <FolderKanban size={15} />
+                {isSaving
+                  ? t("保存中…")
+                  : preview?.new_problems?.length
+                    ? t("导入题目并保存项目")
+                    : t("保存到项目库")}
+              </button>
+            </div>
+          </>
+        )}
+      </div>
+    </Modal>
+  );
+}

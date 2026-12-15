@@ -507,8 +507,8 @@ export function BackupRestoreModal({
 }) {
   const { t, locale } = useLanguage();
   const existingIdSet = useMemo(() => new Set(existingTasks.map((task) => task.id)), [existingTasks]);
-  const customTasks = backup.custom_tasks || [];
-  const [selectedCustomIds, setSelectedCustomIds] = useState<Set<string>>(() => new Set(customTasks.map((task) => task.id)));
+  const customTasks = useMemo(() => backup.custom_tasks || [], [backup.custom_tasks]);
+  const [selectedCustomIds, setSelectedCustomIds] = useState<Set<string>>(() => new Set((backup.custom_tasks || []).map((task) => task.id)));
   const [shouldOverwriteExisting, setShouldOverwriteExisting] = useState(true);
   const [shouldIncludeProgress, setShouldIncludeProgress] = useState(true);
   const [isRestoring, setIsRestoring] = useState(false);
