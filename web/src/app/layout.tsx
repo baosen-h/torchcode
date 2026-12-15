@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
 import { Inter, JetBrains_Mono } from "next/font/google";
-import { Toaster } from "sonner";
 import "./globals.css";
 import "./library.css";
+import "./theme-light.css";
+import { ThemedToaster } from "@/components/themed-toaster";
 import { LanguageProvider } from "@/lib/i18n";
+import { THEME_INIT_SCRIPT, ThemeProvider } from "@/lib/theme";
 
 const inter = Inter({
   subsets: ["latin"],
@@ -32,13 +34,20 @@ export default function RootLayout({
   return (
     <html
       lang="zh-CN"
+      data-theme="dark"
+      suppressHydrationWarning
       className={`h-full antialiased ${inter.variable} ${jetbrainsMono.variable}`}
     >
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
+      </head>
       <body className="app-shell">
-        <LanguageProvider>
-          {children}
-          <Toaster theme="dark" position="bottom-right" closeButton />
-        </LanguageProvider>
+        <ThemeProvider>
+          <LanguageProvider>
+            {children}
+            <ThemedToaster />
+          </LanguageProvider>
+        </ThemeProvider>
       </body>
     </html>
   );

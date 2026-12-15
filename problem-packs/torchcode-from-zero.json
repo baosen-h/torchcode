@@ -102,7 +102,8 @@
           "torchcode-build.extract-ast-module-interface",
           "torchcode-build.extract-json-from-ai-reply",
           "torchcode-build.batch-enrich-projects-without-n-plus-1",
-          "torchcode-build.partition-toolbar-actions-by-priority"
+          "torchcode-build.partition-toolbar-actions-by-priority",
+          "torchcode-build.sync-reader-and-app-theme-state"
         ]
       },
       {
@@ -3304,6 +3305,55 @@
           "id": "zero-and-negative-limit",
           "name": "名额非正时全部溢出",
           "code": "items = [{'id': 'x', 'pinned': True, 'priority': 10}, {'id': 'y', 'priority': 1}]\nassert partition_toolbar_actions(items, 0) == ([], ['x', 'y'])\nassert partition_toolbar_actions(items, -2) == ([], ['x', 'y'])",
+          "enabled": true
+        }
+      ]
+    },
+    {
+      "key": "torchcode-build.sync-reader-and-app-theme-state",
+      "title": "实现全局双主题与文档阅读器主题联动状态机",
+      "title_en": "Implement Dual App-Theme and Reader-Theme Sync Resolver",
+      "difficulty": "Easy",
+      "categories": [
+        "Web 开发与数据工程/数据管线、备份与发布"
+      ],
+      "description": "实现 TorchCode 双主题联动使用的状态解析函数 `resolve_reader_theme(app_theme, stored_reader_theme, app_theme_changed)`：当用户切换全局「冷静石墨黑 (`dark`) / 温暖纸感浅色 (`light`)」主题时，决定 PDF 阅读器应当使用的护眼主题（`day`、`sepia`、`night`、`midnight`）。\n\n### Signature\n```python\ndef resolve_reader_theme(app_theme: str, stored_reader_theme: str | None, app_theme_changed: bool = False) -> str:\n    # Return one of 'day', 'sepia', 'night', 'midnight'\n```\n\n### Requirements\n- 合法全局主题为 `'dark'` / `'light'`（非法或空值回退为 `'dark'`）；合法阅读器主题为 `'day'`、`'sepia'`、`'night'`、`'midnight'`\n- 当 `stored_reader_theme` 为空或非法时，跟随全局主题：`'dark' -> 'night'`，`'light' -> 'day'`\n- 当用户手动固定了 `'sepia'` 或 `'midnight'` 时，即使 `app_theme_changed=True` 也必须保留用户选择\n- 当 `stored_reader_theme` 为 `'day'` 或 `'night'` 且 `app_theme_changed=True` 时，随新全局主题联动为 `'night'`（`dark`）或 `'day'`（`light`）；若 `app_theme_changed=False`，保留已存储值\n\n### Steps\n1. 规范化 `app_theme`（仅 `'light'` 保留，其余回退 `'dark'`）并计算默认映射 `default_reader = 'day' if app == 'light' else 'night'`\n2. 校验 `stored_reader_theme` 是否在合法集合内，不在则直接返回 `default_reader`\n3. 若已存储值为 `'sepia'` 或 `'midnight'`，直接返回它；否则仅在 `app_theme_changed=True` 时返回 `default_reader`\n\n> **提示**\n> 把「首次无存储」「已固定特殊护眼纸色」「随全局切换联动」三种状态拆清，就能做到夜间首次打开 PDF 不刺眼，同时不粗暴覆盖用户的护眼羊皮纸偏好。",
+      "description_en": "Implement `resolve_reader_theme(app_theme, stored_reader_theme, app_theme_changed)` used to coordinate TorchCode's global dual theme (`dark` / `light`) with the PDF reader's 4 themes (`day`, `sepia`, `night`, `midnight`).\n\n### Signature\n```python\ndef resolve_reader_theme(app_theme: str, stored_reader_theme: str | None, app_theme_changed: bool = False) -> str:\n    # Return one of 'day', 'sepia', 'night', 'midnight'\n```\n\n### Requirements\n- Normalize `app_theme` (`'light'` stays `'light'`, anything else falls back to `'dark'`); valid reader themes are `'day'`, `'sepia'`, `'night'`, `'midnight'`\n- If `stored_reader_theme` is `None` or invalid, follow `app_theme`: `'dark' -> 'night'`, `'light' -> 'day'`\n- Preserve explicit `'sepia'` or `'midnight'` pins even when `app_theme_changed=True`\n- If `stored_reader_theme` is `'day'` or `'night'`, sync to `app_theme` only when `app_theme_changed=True`; otherwise preserve it\n\n### Steps\n1. Normalize `app_theme` and compute `default_reader = 'day' if app == 'light' else 'night'`\n2. Validate `stored_reader_theme`; return `default_reader` if missing or invalid\n3. Preserve `'sepia'`/`'midnight'` unconditionally; sync `'day'`/`'night'` only when `app_theme_changed` is `True`\n\n> **Hint**\n> Separating first-open defaults from explicit `sepia`/`midnight` pins avoids blinding white PDF flashes at night without clobbering custom reader preferences.",
+      "examples": [
+        {
+          "input": "resolve_reader_theme('dark', None, False)",
+          "output": "'night'",
+          "explanation": "未设置阅读器主题时，深色模式默认打开护眼暗纸，避免夜间白屏刺眼。",
+          "explanation_en": "Without a stored preference, dark mode opens PDFs in eye-comfort night mode."
+        },
+        {
+          "input": "resolve_reader_theme('light', 'sepia', True)",
+          "output": "'sepia'",
+          "explanation": "用户手动选择的羊皮纸护眼模式在切换全局主题时保持不变。",
+          "explanation_en": "An explicit sepia pin is preserved across global theme toggles."
+        }
+      ],
+      "images": [],
+      "initial_code": "# ✏️ YOUR IMPLEMENTATION HERE\n\ndef resolve_reader_theme(app_theme: str, stored_reader_theme: str | None, app_theme_changed: bool = False) -> str:\n    pass  # Return one of 'day', 'sepia', 'night', 'midnight'\n",
+      "solution": "### 背景与直觉\n网站升级为「冷静石墨黑 + 温暖纸感浅色」双主题后，如果 PDF 阅读器仍硬编码默认 `'day'`，夜间点开文档会瞬间弹出刺眼的纯白整页；而如果全局切换主题时无条件覆盖阅读器状态，用户专门挑的羊皮纸（`sepia`）或深夜模式（`midnight`）又会被强行重置。用一个小而纯的状态解析器就能同时兼顾两者。\n\n### 核心思路与手算推演\n把合法阅读器主题分成两类：基础联动类 `{'day', 'night'}` 与手动固定类 `{'sepia', 'midnight'}`。\n手算样例：\n- `('dark', None, False)` → 无存储，回退 `default_reader='night'`。\n- `('light', 'night', True)` → 基础类且触发了全局切换，联动为 `'day'`。\n- `('dark', 'sepia', True)` → 手动固定类，始终返回 `'sepia'`。\n\n### 完整代码\n```python\nVALID_READER_THEMES = {'day', 'sepia', 'night', 'midnight'}\nPINNED_READER_THEMES = {'sepia', 'midnight'}\n\ndef resolve_reader_theme(app_theme: str, stored_reader_theme: str | None, app_theme_changed: bool = False) -> str:\n    normalized_app = 'light' if app_theme == 'light' else 'dark'\n    default_reader = 'day' if normalized_app == 'light' else 'night'\n    if stored_reader_theme not in VALID_READER_THEMES:\n        return default_reader\n    if stored_reader_theme in PINNED_READER_THEMES:\n        return stored_reader_theme\n    return default_reader if app_theme_changed else stored_reader_theme\n```\n\n### 复杂度分析\n所有判断均为常量次集合查找与字符串比较，时间复杂度 $O(1)$，额外空间复杂度 $O(1)$。\n\n### 常见误区\n- **未校验非法 `stored_reader_theme`**：`localStorage` 偶发脏字符串（如 `'auto'` 或 `''`）时若直接透传，会导致阅读器样式类名失效。\n- **在 `app_theme_changed=False` 时覆盖已有 `'day'`/`'night'`**：用户单独在阅读器里选了暗纸后刷新页面，不应被全局模式强行覆盖。\n- **忘记保护 `'sepia'` 与 `'midnight'`**：全局切换主题时覆盖护眼纸色会打断阅读体验。\n\n**一句话记住**：无存储走全局默认，固定纸色永不覆盖，基础明暗仅在全局切换时联动。",
+      "solution_en": "### Context & Intuition\nWhen an app supports both Calm Graphite Dark and Warm Paper Light themes, defaulting the PDF reader to `'day'` flashes blinding white at night, while blindly overwriting reader preferences clobbers explicit `sepia` or `midnight` choices. A tiny pure resolver handles every transition cleanly.\n\n### Core Idea & Hand-Worked Trace\nPartition valid reader themes into syncable (`{'day', 'night'}`) and pinned (`{'sepia', 'midnight'}`):\n- `('dark', None, False)` -> `'night'`\n- `('light', 'night', True)` -> `'day'`\n- `('dark', 'sepia', True)` -> `'sepia'`\n\n### Complete Code\n```python\nVALID_READER_THEMES = {'day', 'sepia', 'night', 'midnight'}\nPINNED_READER_THEMES = {'sepia', 'midnight'}\n\ndef resolve_reader_theme(app_theme: str, stored_reader_theme: str | None, app_theme_changed: bool = False) -> str:\n    normalized_app = 'light' if app_theme == 'light' else 'dark'\n    default_reader = 'day' if normalized_app == 'light' else 'night'\n    if stored_reader_theme not in VALID_READER_THEMES:\n        return default_reader\n    if stored_reader_theme in PINNED_READER_THEMES:\n        return stored_reader_theme\n    return default_reader if app_theme_changed else stored_reader_theme\n```\n\n### Complexity Analysis\nConstant-time set membership checks: $O(1)$ time and $O(1)$ space.\n\n### Common Pitfalls\n- **Returning corrupted `localStorage` values**: invalid strings like `''` or `'auto'` must fall back cleanly.\n- **Overwriting stored `'day'`/`'night'` when `app_theme_changed=False`**: breaks per-reader choice on reload.\n- **Clobbering `'sepia'`/`'midnight'` on global toggle**: disrupts eye-comfort reading preferences.\n\n**Key Takeaway**: Missing values follow app theme; pinned paper tones stay pinned; `day`/`night` sync only on global toggle.",
+      "test_cases": [
+        {
+          "id": "default-follows-app-theme",
+          "name": "未存储或非法值时跟随全局主题",
+          "code": "assert resolve_reader_theme('dark', None, False) == 'night'\nassert resolve_reader_theme('light', None, False) == 'day'\nassert resolve_reader_theme('unknown', 'invalid', False) == 'night'",
+          "enabled": true
+        },
+        {
+          "id": "pinned-themes-survive-toggle",
+          "name": "手动固定的护眼主题不被全局切换覆盖",
+          "code": "assert resolve_reader_theme('light', 'sepia', True) == 'sepia'\nassert resolve_reader_theme('dark', 'sepia', True) == 'sepia'\nassert resolve_reader_theme('light', 'midnight', True) == 'midnight'",
+          "enabled": true
+        },
+        {
+          "id": "day-night-sync-only-on-change",
+          "name": "基础明暗仅在全局切换时联动",
+          "code": "assert resolve_reader_theme('light', 'night', True) == 'day'\nassert resolve_reader_theme('dark', 'day', True) == 'night'\nassert resolve_reader_theme('dark', 'day', False) == 'day'",
           "enabled": true
         }
       ]

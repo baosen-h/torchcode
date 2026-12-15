@@ -95,7 +95,13 @@
         "web/src/app/(workspace)/projects/page.tsx",
         "web/src/app/layout.tsx",
         "web/src/app/study-plans.css",
-        "web/src/components/problem-agent.tsx"
+        "web/src/components/problem-agent.tsx",
+        "web/src/lib/theme.tsx",
+        "web/src/components/themed-toaster.tsx",
+        "web/src/app/theme-light.css",
+        "web/src/components/workspace-code-editor.tsx",
+        "web/src/app/(workspace)/study-plans/page.tsx",
+        "web/src/app/(workspace)/study-plans/[id]/page.tsx"
       ]
     },
     {
@@ -181,6 +187,20 @@
     }
   ],
   "changes": [
+    {
+      "id": "dual-theme-warm-paper-graphite-and-study-plans-ssr",
+      "date": "2026-12-15",
+      "title": {
+        "zh-CN": "双主题护眼体系（冷静石墨黑 + 温暖纸感浅色）、Monaco/阅读器联动与题集页 SSR 直出",
+        "en": "Dual Eye-Comfort Themes (Calm Graphite + Warm Paper), Monaco & Reader Sync, and Study Plans SSR"
+      },
+      "summary": {
+        "zh-CN": "解决夜间纯白按钮刺眼与全站仅单深色主题的割裂感，并补齐 `/study-plans` 速度短板：1) 校准深色「冷静石墨黑」（`#161615`/`#1e1e1c` 暖石墨底 + `#e5e2db` 柔白字 + `#c96442` 陶土暖橙主按钮），消除夜间纯白反光眩光并恢复 TorchCode 品牌识别度，同时修复 `library.css` 中被后置规则覆盖的工作区色阶串层 bug；2) 新增 Claude / Readwise 风格「温暖纸感浅色」日间模式（`#f5f4ed`/`#faf9f5` 暖纸底 + `#1f1e1b` 深炭墨字 + `#c96442` 陶土主色），通过首屏防闪烁内联脚本、顶栏一键太阳/月亮切换与 `Ctrl+K` 命令面板全站无刷新切换；3) 为 Monaco 编辑器注册 `torchcode-graphite` 与 `torchcode-paper` 双套定制主题并实时联动，PDF 阅读器未手动固定时自动跟随全局主题（夜间默认暗纸、日间默认暖纸，避免夜里开 PDF 闪瞎眼）；4) 为 `/study-plans` 与 `/study-plans/[id]` 补齐服务端 SSR 直出与顶栏 `prefetch`，消除首屏加载转圈。",
+        "en": "Eliminate evening pure-white button glare, introduce a cohesive dual-theme system, and close the `/study-plans` SSR gap: 1) Recalibrated dark mode to Calm Warm Graphite (`#161615`/`#1e1e1c`, soft off-white `#e5e2db` text, warm terracotta `#c96442` primary CTAs, warm ember `Torch` wordmark) and fixed a `library.css` cascade bug overwriting workspace chrome tones; 2) Added a Claude/Readwise-inspired Warm Paper light mode (`#f5f4ed`/`#faf9f5`, charcoal ink `#1f1e1b`, terracotta `#c96442`) with a zero-FOUC inline boot script, header Sun/Moon toggle, `Ctrl+K` command, and live light syntax tokens across all routes; 3) Synced Monaco Editor with custom `torchcode-graphite` and `torchcode-paper` themes and synced the PDF reader's default `night`/`day` theme with global theme switches (preserving manual `sepia`/`midnight` pins); 4) Added SSR (`serverApi`) and nav `prefetch` to `/study-plans` and `/study-plans/[id]` to eliminate initial loading spinners."
+      },
+      "problemKey": "torchcode-build.sync-reader-and-app-theme-state",
+      "problemId": "custom_de5248a4284f568f83b321447ab59bf4"
+    },
     {
       "id": "declutter-reader-toolbar-agent-modal-and-workspace-chrome",
       "date": "2026-12-15",

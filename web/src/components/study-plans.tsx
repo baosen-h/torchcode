@@ -3,9 +3,9 @@
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Check, Circle, FileCode2, FolderArchive, FolderKanban, FolderOpen, Layers, Pencil, Play, Plus, Search, Sparkles, Trash2, X } from "lucide-react";
-import { api, apiResponse, errorMessage, problemTitle, STATUS_LABELS, type Category, type StudyPlan, type StudyPlanCategory, type StudyPlanInput, type Task } from "@/lib/api";
+import { api, apiResponse, errorMessage, type Library, problemTitle, STATUS_LABELS, type Category, type StudyPlan, type StudyPlanCategory, type StudyPlanInput, type Task } from "@/lib/api";
 import { matchingCategoryIds } from "@/lib/categories";
 import { useLanguage } from "@/lib/i18n";
 import { studyPlanPath, studyProblemPath } from "@/lib/study-plans";
@@ -172,10 +172,35 @@ function StudyPlanEditor({ plan, tasks, categories, onClose, onSaved }: {
   </Modal>;
 }
 
-export function StudyPlans({ id }: { id?: string }) {
+export function StudyPlans({ id, initialLibrary = null }: { id?: string; initialLibrary?: Library | null }) {
   const { t, locale } = useLanguage();
   const router = useRouter();
-  const { account, tasks, categories, study_plans: plans = [], error, isLoading, refresh } = useLibrary();
+  const {
+    account,
+    tasks: liveTasks,
+    categories: liveCategories,
+    study_plans: livePlans,
+    error,
+    isLoading: libraryLoading,
+    refresh,
+    seedLibrary,
+  } = useLibrary();
+  useEffect(() => {
+    if (initialLibrary) seedLibrary(initialLibrary);
+  }, [initialLibrary, seedLibrary]);
+  const tasks = useMemo(
+    () => (liveTasks.length || !libraryLoading ? liveTasks : (initialLibrary?.tasks ?? [])),
+    [liveTasks, libraryLoading, initialLibrary],
+  );
+  const categories = useMemo(
+    () => (liveCategories.length || !libraryLoading ? liveCategories : (initialLibrary?.categories ?? [])),
+    [liveCategories, libraryLoading, initialLibrary],
+  );
+  const plans = useMemo(
+    () => (livePlans?.length || !libraryLoading ? (livePlans ?? []) : (initialLibrary?.study_plans ?? [])),
+    [livePlans, libraryLoading, initialLibrary],
+  );
+  const isLoading = libraryLoading && !tasks.length && !plans.length;
   const [isEditing, setIsEditing] = useState(false);
   const [isExportingProject, setIsExportingProject] = useState(false);
   const [isAssemblingProject, setIsAssemblingProject] = useState(false);

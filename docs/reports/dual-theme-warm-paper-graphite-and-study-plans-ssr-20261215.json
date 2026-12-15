@@ -1,0 +1,42 @@
+{
+  "protocol": 2,
+  "date": "2026-12-15",
+  "previous_release": "declutter-reader-toolbar-agent-modal-and-workspace-chrome",
+  "current_release": "dual-theme-warm-paper-graphite-and-study-plans-ssr",
+  "comparison_id": "remove-card-system-20261207",
+  "profile": "windows-local-v2",
+  "runs": 9,
+  "dataset_sha256": "9940cfac68f8d6a88e25541e015c3f5cf57e9b065a60d71c32993d025c10918e",
+  "metrics": {
+    "library-desktop": {
+      "before_ms": 137,
+      "after_ms": 151,
+      "delta_pct": 10.2
+    },
+    "problem-desktop": {
+      "before_ms": 140,
+      "after_ms": 144,
+      "delta_pct": 2.9
+    },
+    "library-mobile": {
+      "before_ms": 1174,
+      "after_ms": 905,
+      "delta_pct": -22.9
+    },
+    "problem-mobile": {
+      "before_ms": 1247,
+      "after_ms": 919,
+      "delta_pct": -26.3
+    }
+  },
+  "validation": {
+    "typescript": "passed",
+    "production_build": "passed",
+    "architecture": "passed",
+    "ui_ux_audit": "passed",
+    "accessibility_audit": "passed",
+    "dual_theme_playwright": "passed",
+    "workflows_failures": 0
+  },
+  "scope": "Dual eye-comfort themes (Calm Warm Graphite dark with terracotta CTAs eliminating evening pure-white halation + Claude/Readwise-style Warm Paper light mode with zero-FOUC boot script), custom Monaco dual themes (torchcode-graphite / torchcode-paper), PDF reader theme sync, Study Plans SSR + nav prefetch, and Projects SSR hydration fix."
+}

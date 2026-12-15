@@ -2,10 +2,11 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { BookOpen, Compass, Files, FolderTree, Layers, Search, Settings2 } from "lucide-react";
+import { BookOpen, Compass, Files, FolderTree, Layers, Moon, Search, Settings2, Sun } from "lucide-react";
 import { problemTitle } from "@/lib/api";
 import { useLanguage } from "@/lib/i18n";
 import { pickFreshProblem } from "@/lib/random-problem";
+import { useAppTheme } from "@/lib/theme";
 import { useLibrary } from "./library-provider";
 
 type PaletteItem = {
@@ -14,11 +15,12 @@ type PaletteItem = {
   hint: string;
   href?: string;
   action?: () => void;
-  icon: "route" | "problem" | "fresh";
+  icon: "route" | "problem" | "fresh" | "theme";
 };
 
 function CommandPaletteDialog({ freshSeed, onClose }: { freshSeed: number; onClose: () => void }) {
   const { locale } = useLanguage();
+  const { theme, toggleTheme } = useAppTheme();
   const zh = locale === "zh-CN";
   const router = useRouter();
   const { tasks, account, ensureSearchView } = useLibrary();
@@ -54,6 +56,15 @@ function CommandPaletteDialog({ freshSeed, onClose }: { freshSeed: number; onClo
         ? [{ id: "nav-env", label: zh ? "运行环境" : "Environments", hint: "/environments", href: "/environments", icon: "route" as const }]
         : []),
       { id: "nav-standards", label: zh ? "标准登记册与实时算分" : "Standards & Live Scorecard", hint: "/architecture/standards", href: "/architecture/standards", icon: "route" },
+      {
+        id: "action-theme",
+        label: theme === "dark"
+          ? (zh ? "切换外观：温暖纸感浅色模式" : "Switch theme: Warm Paper Light")
+          : (zh ? "切换外观：冷静石墨深色模式" : "Switch theme: Calm Graphite Dark"),
+        hint: theme === "dark" ? (zh ? "浅色" : "Light") : (zh ? "深色" : "Dark"),
+        action: toggleTheme,
+        icon: "theme",
+      },
     ];
     const matchingRoutes = q
       ? routes.filter((item) => item.label.toLocaleLowerCase().includes(q) || item.hint.toLocaleLowerCase().includes(q))
@@ -73,7 +84,7 @@ function CommandPaletteDialog({ freshSeed, onClose }: { freshSeed: number; onClo
         icon: "problem",
       }));
     return [...matchingRoutes, ...matchingTasks];
-  }, [account?.role, freshSeed, locale, query, tasks, zh]);
+  }, [account?.role, freshSeed, locale, query, tasks, theme, toggleTheme, zh]);
 
   const activeIndex = items.length ? Math.min(selectedIndex, items.length - 1) : 0;
 
@@ -131,6 +142,7 @@ function CommandPaletteDialog({ freshSeed, onClose }: { freshSeed: number; onClo
             >
               <span style={{ display: "inline-flex", alignItems: "center", gap: 9, minWidth: 0 }}>
                 {item.icon === "fresh" ? <Compass size={15} aria-hidden="true" />
+                  : item.icon === "theme" ? (theme === "dark" ? <Sun size={15} aria-hidden="true" /> : <Moon size={15} aria-hidden="true" />)
                   : item.id === "nav-plans" ? <Layers size={15} aria-hidden="true" />
                   : item.id === "nav-documents" ? <Files size={15} aria-hidden="true" />
                   : item.id === "nav-categories" ? <FolderTree size={15} aria-hidden="true" />

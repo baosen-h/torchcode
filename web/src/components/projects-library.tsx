@@ -88,10 +88,15 @@ export function ProjectsLibrary({
   const [savedEnvId, setSavedEnvId] = useState("");
   const [copiedCmdId, setCopiedCmdId] = useState("");
   const [statusBanner, setStatusBanner] = useState("");
-  const [savedLocalEnvs, setSavedLocalEnvs] = useState<SavedLocalEnv[]>(() =>
-    typeof window !== "undefined" ? loadSavedLocalEnvs(readLocalPref(LOCAL_PYTHON_KEY)) : [],
-  );
+  const [savedLocalEnvs, setSavedLocalEnvs] = useState<SavedLocalEnv[]>([]);
   const [isManagingEnvs, setIsManagingEnvs] = useState(false);
+
+  useEffect(() => {
+    const frame = window.requestAnimationFrame(() => {
+      setSavedLocalEnvs(loadSavedLocalEnvs(readLocalPref(LOCAL_PYTHON_KEY)));
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, []);
   const canEdit = account?.role !== "guest";
 
   function updateSavedLocalEnvs(next: SavedLocalEnv[]) {

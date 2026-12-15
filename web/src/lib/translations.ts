@@ -1223,4 +1223,6 @@ export const ENGLISH: Record<string, string> = {
   "切换为纯文本": "Switch to plain text",
   "退出全屏": "Exit fullscreen",
   "正在校验题包结构与用例。": "Validating pack schema and test cases.",
+  "切换到温暖纸感浅色": "Switch to Warm Paper light theme",
+  "切换到冷静石墨深色": "Switch to Calm Graphite dark theme",
 };

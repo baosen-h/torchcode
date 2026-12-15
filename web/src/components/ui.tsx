@@ -5,10 +5,11 @@ import { useLanguage } from "@/lib/i18n";
 import { useEffect, useId, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { AlertCircle, BookOpen, ChevronDown, Files, FolderKanban, FolderTree, Layers, LogOut, Music, Settings2, UserRound, Volume1, Volume2, VolumeX, X } from "lucide-react";
+import { AlertCircle, BookOpen, ChevronDown, Files, FolderKanban, FolderTree, Layers, LogOut, Moon, Music, Settings2, Sun, UserRound, Volume1, Volume2, VolumeX, X } from "lucide-react";
 import { api, errorMessage, Difficulty } from "@/lib/api";
 import { categoryKind, categoryTagClass, findCategories, groupCategoriesByLayer, sortCategoriesByLayer } from "@/lib/categories";
 import { ensureGlobalAudioGestures, getAudioPrefs, playSectionSfx, playSfx, sectionKeyForPath, setBgmVolume, setSfxVolume, subscribeAudioPrefs, toggleBgm, toggleSfx, type AudioPrefs } from "@/lib/sound-engine";
+import { useAppTheme } from "@/lib/theme";
 import { CategorySearch } from "./category-search";
 import { AccountAvatar } from "./account-avatar";
 import { CommandPalette } from "./command-palette";
@@ -16,6 +17,7 @@ import { useLibrary, useLibraryIdentity } from "./library-provider";
 
 export function SiteHeader() {
   const { t, locale, setLocale } = useLanguage();
+  const { theme, toggleTheme } = useAppTheme();
   const pathname = usePathname();
   const { account, warning } = useLibraryIdentity();
   const [isSigningOut, setIsSigningOut] = useState(false);
@@ -73,15 +75,24 @@ export function SiteHeader() {
   }
   return <>
     <header className="site-header">
-      <Link href="/architecture" className="brand" aria-current={pathname.startsWith("/architecture") ? "page" : undefined} onClick={() => playSectionSfx("/architecture")}>TorchCode<span>{t("网站架构")}</span></Link>
+      <Link href="/architecture" className="brand" aria-current={pathname.startsWith("/architecture") ? "page" : undefined} onClick={() => playSectionSfx("/architecture")}><b className="brand-wordmark"><em className="brand-ember">Torch</em>Code</b><span className="brand-sub">{t("网站架构")}</span></Link>
       <nav aria-label={t("主导航")}>
         <Link href="/problems" prefetch className={pathname.startsWith("/problems") ? "active" : ""} onClick={() => playSectionSfx("/problems")}><BookOpen size={16} />{t("题库")}</Link>
-        <Link href="/study-plans" className={pathname.startsWith("/study-plans") ? "active" : ""} onClick={() => playSectionSfx("/study-plans")}><Layers size={16} />{t("题集")}</Link>
+        <Link href="/study-plans" prefetch className={pathname.startsWith("/study-plans") ? "active" : ""} onClick={() => playSectionSfx("/study-plans")}><Layers size={16} />{t("题集")}</Link>
         <Link href="/projects" prefetch className={pathname.startsWith("/projects") ? "active" : ""} onClick={() => playSectionSfx("/projects")}><FolderKanban size={16} />{t("项目库")}</Link>
         <Link href="/documents" prefetch className={pathname === "/documents" ? "active" : ""} onClick={() => playSectionSfx("/documents")}><Files size={16} />{t("文档")}</Link>
       </nav>
       <div className="site-account-controls">
         <CommandPalette />
+        <button
+          type="button"
+          className="header-theme-btn"
+          onClick={() => { playSfx("tick"); toggleTheme(); }}
+          title={theme === "dark" ? t("切换到温暖纸感浅色") : t("切换到冷静石墨深色")}
+          aria-label={theme === "dark" ? t("切换到温暖纸感浅色") : t("切换到冷静石墨深色")}
+        >
+          {theme === "dark" ? <Sun size={15} /> : <Moon size={15} />}
+        </button>
         <details
           className="header-audio-menu"
           ref={audioMenu}

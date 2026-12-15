@@ -53,6 +53,7 @@ import {
   type TextHighlight,
 } from "@/lib/documents";
 import { useLanguage } from "@/lib/i18n";
+import { useAppTheme, type AppTheme } from "@/lib/theme";
 import { exportAnnotatedPdf } from "@/lib/pdf-export";
 import {
   columnBounds,
@@ -82,12 +83,12 @@ const READER_TYPO_KEY = "torchcode:reader:typo";
 type ReaderTypo = { lineHeight: number; maxWidth: number; serif: boolean };
 const DEFAULT_TYPO: ReaderTypo = { lineHeight: 1.78, maxWidth: 820, serif: false };
 
-function readStoredTheme(): ReaderTheme {
+function readStoredTheme(fallbackAppTheme: AppTheme): ReaderTheme {
   try {
     const raw = window.localStorage.getItem(READER_THEME_KEY);
     if (raw === "day" || raw === "sepia" || raw === "night" || raw === "midnight") return raw;
   } catch { /* optional */ }
-  return "day";
+  return fallbackAppTheme === "dark" ? "night" : "day";
 }
 
 function readStoredTypo(): ReaderTypo {
@@ -180,6 +181,8 @@ export function DocumentReader({
   previews: Map<string, DocumentPreview>;
 }) {
   const { t, locale } = useLanguage();
+  const { theme: appTheme } = useAppTheme();
+  const prevAppThemeRef = useRef<AppTheme>(appTheme);
   const root = useRef<HTMLElement>(null);
   const viewport = useRef<HTMLDivElement>(null);
   const paper = useRef<HTMLDivElement>(null);
@@ -202,7 +205,7 @@ export function DocumentReader({
   const pendingPosition = useRef<ReadingPosition | undefined>(undefined);
   const saveTimer = useRef<number | undefined>(undefined);
   const [readerTheme, setReaderTheme] = useState<ReaderTheme>(() =>
-    typeof window !== "undefined" ? readStoredTheme() : "day",
+    typeof window !== "undefined" ? readStoredTheme(appTheme) : (appTheme === "dark" ? "night" : "day"),
   );
   const [typo, setTypo] = useState<ReaderTypo>(() =>
     typeof window !== "undefined" ? readStoredTypo() : DEFAULT_TYPO,
@@ -247,6 +250,20 @@ export function DocumentReader({
     setReaderTheme(next);
     try { window.localStorage.setItem(READER_THEME_KEY, next); } catch { /* optional */ }
   }
+
+  useEffect(() => {
+    if (prevAppThemeRef.current === appTheme) return;
+    prevAppThemeRef.current = appTheme;
+    const frame = window.requestAnimationFrame(() => {
+      setReaderTheme((current) => {
+        if (current === "sepia" || current === "midnight") return current;
+        const next: ReaderTheme = appTheme === "dark" ? "night" : "day";
+        try { window.localStorage.setItem(READER_THEME_KEY, next); } catch { /* optional */ }
+        return next;
+      });
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [appTheme]);
 
   function updateTypo(patch: Partial<ReaderTypo>) {
     setTypo((prev) => {
