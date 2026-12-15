@@ -653,11 +653,16 @@ def build_web_ai_prompt_bundle(
         if (existing_project and existing_project.get("external_files"))
         else [{"src": "pyproject.toml", "dst": "pyproject.toml", "reason": "Optional: files to auto-copy locally from starter repo (omit or [] if none)"}]
     )
+    preserved_description = (
+        str(existing_project.get("description") or "").strip()
+        if existing_project is not None
+        else ""
+    ) or resolved_goal
     schema_payload: dict[str, Any] = {
         "schema_version": "torchcode-project-plan/v1",
         "title": project_name,
         "slug": slug,
-        "description": resolved_goal,
+        "description": preserved_description,
         "study_plan_id": request.study_plan_id,
         "env_mode": request.env_mode,
         "code_source": request.code_source,
@@ -831,12 +836,17 @@ def build_content_project_prompt_bundle(
             "role": "New companion problem module appended to the project",
         },
     ]
+    preserved_content_desc = (
+        str(existing_project.get("description") or "").strip()
+        if existing_project is not None
+        else ""
+    ) or resolved_goal
     schema_example = json.dumps(
         {
             "schema_version": "torchcode-project-plan/v1",
             "title": project_name,
             "slug": slug,
-            "description": resolved_goal,
+            "description": preserved_content_desc,
             "env_mode": request.env_mode,
             "code_source": request.code_source,
             "problems": [canonical_problem],

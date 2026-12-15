@@ -261,8 +261,8 @@ button { transition: color .15s, background .15s, border-color .15s; }
 .truncate { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .button { background: #333335; color: #dddde3; border: 1px solid #454547; border-radius: 7px; min-height: 38px; padding: 8px 14px; font-size: 13px; font-weight: 500; display: inline-flex; align-items: center; justify-content: center; gap: 7px; white-space: nowrap; }
 .button:hover:not(:disabled) { background: #414144; border-color: #606064; }
-.button-primary { background: #ed8939; border-color: #ed8939; color: #21180f; font-weight: 650; }
-.button-primary:hover:not(:disabled) { background: #fba152; border-color: #fba152; }
+.button-primary { background: #f2f2f5; border-color: #f2f2f5; color: #111114; font-weight: 620; }
+.button-primary:hover:not(:disabled) { background: #ffffff; border-color: #ffffff; }
 .button-small { min-height: 32px; padding: 5px 10px; font-size: 12px; }
 .button-run { background: #327b4d; border-color: #398a57; color: #f1fff4; }
 .button-run:hover:not(:disabled) { background: #3a8e59; }
@@ -772,22 +772,23 @@ html[lang="en"] .category-row-actions { flex-wrap: wrap; }
 .category-assign-tags { display: flex; flex-wrap: wrap; gap: 6px; }
 .tag-new { border-style: dashed; border-color: #63c7a7; color: #9be8cd; }
 
-/* Layered category tags: domain (primary amber) / topic (#technique) / track (dashed source) */
+/* Quiet typographic category tags (replaces noisy bordered pill-soup) */
 .tag-kind-domain {
-  background: rgba(237, 137, 57, 0.14);
-  border-color: rgba(237, 137, 57, 0.42);
-  color: #f4be8c;
-  font-weight: 520;
+  background: rgba(255, 255, 255, 0.055);
+  border-color: rgba(255, 255, 255, 0.09);
+  color: #e2e2ea;
+  font-weight: 500;
 }
 button.tag-kind-domain:hover {
-  background: rgba(237, 137, 57, 0.22);
-  border-color: #ed8939;
-  color: #ffd7b3;
+  background: rgba(255, 255, 255, 0.11);
+  border-color: rgba(255, 255, 255, 0.22);
+  color: #ffffff;
 }
 .tag-kind-topic {
-  background: #27272c;
-  border-color: #44444e;
-  color: #c7c7d3;
+  background: transparent;
+  border-color: transparent;
+  color: #8f8f9e;
+  padding-inline: 4px;
 }
 .tag-kind-topic::before {
   content: "#";
@@ -795,8 +796,9 @@ button.tag-kind-domain:hover {
   margin-right: 2px;
 }
 button.tag-kind-topic:hover {
-  border-color: #7c624d;
-  color: #f0d0b2;
+  background: rgba(255, 255, 255, 0.05);
+  border-color: transparent;
+  color: #e4e4ee;
 }
 .tag-kind-track {
   background: rgba(148, 163, 184, 0.06);

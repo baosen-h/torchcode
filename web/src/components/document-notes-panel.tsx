@@ -1,22 +1,33 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowLeftRight,
-  Check,
   Copy,
   Eye,
-  Highlighter,
+  EyeOff,
   Maximize2,
-  Pencil,
+  MoreHorizontal,
   Plus,
+  Search,
   StickyNote,
   Trash2,
   X,
 } from "lucide-react";
+import { toast } from "sonner";
 import type { HighlightColor, TextHighlight } from "@/lib/documents";
 import { useLanguage } from "@/lib/i18n";
 import { MarkdownContent } from "./markdown-content";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "./primitives";
 import { Modal } from "./ui";
 
 const NOTES_WIDTH_KEY = "torchcode:reader:notes_width";
@@ -40,40 +51,62 @@ export const HIGHLIGHT_COLORS: { id: HighlightColor; hex: string; label: string 
   { id: "rose", hex: "#fb7185", label: "柔粉" },
 ];
 
-function AutoGrowNoteInput({
+const COLOR_HEX: Record<HighlightColor, string> = {
+  yellow: "#facc15",
+  green: "#4ade80",
+  blue: "#60a5fa",
+  rose: "#fb7185",
+};
+
+function hasRichMarkdown(text: string): boolean {
+  return /(^|\n)\s*([-*+]|\d+\.|#{1,4}\s|```)|\$[^$\n]+\$|\*\*[^*\n]+\*\*/.test(text);
+}
+
+function InlineNoteEditor({
   value,
   placeholder,
   readOnly,
-  inputRef,
   onChange,
+  onDone,
 }: {
   value: string;
   placeholder: string;
   readOnly: boolean;
-  inputRef: (node: HTMLTextAreaElement | null) => void;
   onChange: (value: string) => void;
+  onDone: () => void;
 }) {
-  const localRef = useRef<HTMLTextAreaElement | null>(null);
+  const ref = useRef<HTMLTextAreaElement | null>(null);
 
   useEffect(() => {
-    const el = localRef.current;
+    const el = ref.current;
+    if (!el) return;
+    el.focus();
+    el.setSelectionRange(el.value.length, el.value.length);
+  }, []);
+
+  useEffect(() => {
+    const el = ref.current;
     if (!el) return;
     el.style.height = "auto";
-    el.style.height = `${Math.max(64, Math.min(340, el.scrollHeight))}px`;
+    el.style.height = `${Math.max(46, Math.min(280, el.scrollHeight))}px`;
   }, [value]);
 
   return (
     <textarea
-      ref={(node) => {
-        localRef.current = node;
-        inputRef(node);
-      }}
-      className="doc-note-input"
+      ref={ref}
+      className="doc-note-inline-input"
       rows={2}
       readOnly={readOnly}
       placeholder={placeholder}
       value={value}
       onChange={(event) => onChange(event.target.value)}
+      onBlur={onDone}
+      onKeyDown={(event) => {
+        if (event.key === "Escape") {
+          event.preventDefault();
+          onDone();
+        }
+      }}
     />
   );
 }
@@ -107,28 +140,51 @@ export function DocumentNotesPanel({
 }) {
   const { t } = useLanguage();
   const [scope, setScope] = useState<"page" | "all">("all");
-  const [exported, setExported] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [hideQuotes, setHideQuotes] = useState(false);
+  const [editingId, setEditingId] = useState("");
   const [drawerWidth, setDrawerWidth] = useState<number>(() =>
     typeof window !== "undefined" ? readStoredNotesWidth() : DEFAULT_WIDTH,
   );
-  const [previewCards, setPreviewCards] = useState<Record<string, boolean>>({});
   const [expandedId, setExpandedId] = useState("");
   const [editorTab, setEditorTab] = useState<"edit" | "split" | "preview">("split");
-  const noteInputRefs = useRef<Record<string, HTMLTextAreaElement | null>>({});
+  const rowRefs = useRef<Record<string, HTMLElement | null>>({});
   const resizeDragRef = useRef<{ startX: number; startWidth: number } | null>(null);
 
-  const pageHighlights = highlights.filter((hl) => (!isPdf ? true : hl.page === currentPage));
-  const shown = scope === "page" && isPdf ? pageHighlights : highlights;
+  const pageHighlights = useMemo(
+    () => highlights.filter((hl) => (!isPdf ? true : hl.page === currentPage)),
+    [highlights, isPdf, currentPage],
+  );
+  const shown = useMemo(() => {
+    const base = scope === "page" && isPdf ? pageHighlights : highlights;
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return base;
+    return base.filter(
+      (hl) => hl.quote.toLowerCase().includes(q) || hl.note.toLowerCase().includes(q),
+    );
+  }, [scope, isPdf, pageHighlights, highlights, searchQuery]);
+
+  const groupedByPage = useMemo(() => {
+    const groups = new Map<number, TextHighlight[]>();
+    for (const hl of shown) {
+      const pageKey = isPdf ? hl.page : 0;
+      const list = groups.get(pageKey) || [];
+      list.push(hl);
+      groups.set(pageKey, list);
+    }
+    return Array.from(groups.entries());
+  }, [shown, isPdf]);
+
   const expandedNote = expandedId ? highlights.find((hl) => hl.id === expandedId) ?? null : null;
 
   useEffect(() => {
     if (!focusedHighlightId) return;
-    const el = noteInputRefs.current[focusedHighlightId];
-    if (el) {
-      el.scrollIntoView({ behavior: "smooth", block: "nearest" });
-      el.focus();
-    }
-  }, [focusedHighlightId]);
+    const frame = window.requestAnimationFrame(() => {
+      if (!isReadOnly) setEditingId(focusedHighlightId);
+      rowRefs.current[focusedHighlightId]?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [focusedHighlightId, isReadOnly]);
 
   function saveWidth(next: number) {
     const clamped = Math.round(Math.max(MIN_WIDTH, Math.min(MAX_WIDTH, next)));
@@ -147,8 +203,7 @@ export function DocumentNotesPanel({
   function onResizeMove(event: React.PointerEvent<HTMLDivElement>) {
     const drag = resizeDragRef.current;
     if (!drag) return;
-    const delta = drag.startX - event.clientX;
-    saveWidth(drag.startWidth + delta);
+    saveWidth(drag.startWidth + (drag.startX - event.clientX));
   }
 
   function endResize(event: React.PointerEvent<HTMLDivElement>) {
@@ -173,18 +228,13 @@ export function DocumentNotesPanel({
         lines.push(`## ${t("第 {0} 页", hl.page)}`, "");
         lastPage = hl.page;
       }
-      if (hl.quote) {
-        lines.push(`> ${hl.quote.replace(/\n+/g, "\n> ")}`);
-      }
-      if (hl.note) {
-        lines.push("", hl.quote ? `**${t("笔记")}**：${hl.note}` : hl.note);
-      }
+      if (hl.quote) lines.push(`> ${hl.quote.replace(/\n+/g, "\n> ")}`);
+      if (hl.note) lines.push("", hl.quote ? `**${t("笔记")}**：${hl.note}` : hl.note);
       lines.push("");
     }
     try {
       await navigator.clipboard.writeText(lines.join("\n").trim() + "\n");
-      setExported(true);
-      window.setTimeout(() => setExported(false), 2200);
+      toast.success(t("已复制 Markdown 笔记"));
     } catch {
       /* clipboard optional */
     }
@@ -210,185 +260,229 @@ export function DocumentNotesPanel({
 
         <div className="doc-notes-head">
           <div className="doc-notes-title">
-            <Highlighter size={15} />
-            <span>{t("高亮与笔记")}</span>
-            <span className="doc-notes-count">{highlights.length}</span>
+            <span>{t("笔记")}</span>
+            <span className="doc-notes-count">{shown.length}</span>
           </div>
           <div className="doc-notes-head-btns">
-            <button
-              type="button"
-              className={`icon-button ${drawerWidth >= 460 ? "is-active" : ""}`}
-              title={t(drawerWidth >= 460 ? "恢复默认宽度" : "加宽笔记栏方便长文写作")}
-              aria-label={t(drawerWidth >= 460 ? "恢复默认宽度" : "加宽笔记栏")}
-              onClick={toggleWideDrawer}
-            >
-              <ArrowLeftRight size={14} />
-            </button>
-            <button type="button" className="icon-button" aria-label={t("关闭笔记栏")} onClick={onClose}>
-              <X size={15} />
-            </button>
-          </div>
-        </div>
-
-        <div className="doc-notes-toolbar">
-          {isPdf && (
-            <div className="doc-notes-scope" role="tablist">
-              <button
-                type="button"
-                role="tab"
-                aria-selected={scope === "all"}
-                className={scope === "all" ? "is-active" : ""}
-                onClick={() => setScope("all")}
-              >
-                {t("全部")} ({highlights.length})
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={scope === "page"}
-                className={scope === "page" ? "is-active" : ""}
-                onClick={() => setScope("page")}
-              >
-                {t("本页")} ({pageHighlights.length})
-              </button>
-            </div>
-          )}
-          <div className="doc-notes-actions">
+            {isPdf && (
+              <div className="doc-notes-scope-compact" role="tablist">
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={scope === "page"}
+                  className={scope === "page" ? "is-active" : ""}
+                  onClick={() => setScope("page")}
+                >
+                  {t("本页")}
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={scope === "all"}
+                  className={scope === "all" ? "is-active" : ""}
+                  onClick={() => setScope("all")}
+                >
+                  {t("全部")}
+                </button>
+              </div>
+            )}
             {!isReadOnly && onCreatePageNote && (
               <button
                 type="button"
-                className="button button-small"
+                className="doc-notes-add-btn"
                 title={t("新建一条本页独立长笔记（支持 Markdown 与公式）")}
                 onClick={() => {
                   const createdId = onCreatePageNote();
                   if (createdId) setExpandedId(createdId);
                 }}
               >
-                <Plus size={13} />
-                {t("写长笔记")}
+                <Plus size={13} aria-hidden="true" />
+                <span>{t("写笔记")}</span>
               </button>
             )}
-            {!isReadOnly && (
-              <button
-                type="button"
-                className="button button-small"
-                disabled={!pageHighlights.length}
-                title={t("清空本页所有高亮与批注")}
-                onClick={onClearCurrentPageHighlights}
-              >
-                <Trash2 size={13} />
-                {t("清空本页")}
-              </button>
-            )}
-            <button
-              type="button"
-              className="button button-small"
-              disabled={!highlights.length}
-              onClick={() => void exportMarkdown()}
-            >
-              {exported ? <Check size={13} /> : <Copy size={13} />}
-              {t(exported ? "已复制" : "导出 MD")}
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <button type="button" className="icon-button" aria-label={t("更多笔记操作")}>
+                  <MoreHorizontal size={15} />
+                </button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem disabled={!highlights.length} onSelect={() => void exportMarkdown()}>
+                  <Copy size={13} aria-hidden="true" />
+                  <span>{t("导出 Markdown")}</span>
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => setHideQuotes((prev) => !prev)}>
+                  {hideQuotes ? <Eye size={13} aria-hidden="true" /> : <EyeOff size={13} aria-hidden="true" />}
+                  <span>{t(hideQuotes ? "显示原文摘录" : "仅看我的笔记")}</span>
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={toggleWideDrawer}>
+                  <ArrowLeftRight size={13} aria-hidden="true" />
+                  <span>{t(drawerWidth >= 460 ? "恢复默认宽度" : "加宽笔记栏")}</span>
+                </DropdownMenuItem>
+                {!isReadOnly && (
+                  <>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem
+                      disabled={!pageHighlights.length}
+                      className="is-danger"
+                      onSelect={() => {
+                        onClearCurrentPageHighlights();
+                        toast.success(t("已清空本页高亮"));
+                      }}
+                    >
+                      <Trash2 size={13} aria-hidden="true" />
+                      <span>{t("清空本页高亮 ({0})", pageHighlights.length)}</span>
+                    </DropdownMenuItem>
+                  </>
+                )}
+              </DropdownMenuContent>
+            </DropdownMenu>
+            <button type="button" className="icon-button" aria-label={t("关闭笔记栏")} onClick={onClose}>
+              <X size={15} />
             </button>
           </div>
         </div>
 
+        {highlights.length > 0 && (
+          <div className="doc-notes-search-bar">
+            <Search size={13} aria-hidden="true" />
+            <input
+              type="search"
+              value={searchQuery}
+              placeholder={t("筛选摘录或笔记（点击正文原地编辑）…")}
+              aria-label={t("筛选笔记")}
+              onChange={(event) => setSearchQuery(event.target.value)}
+            />
+          </div>
+        )}
+
         <div className="doc-notes-list">
           {!shown.length ? (
             <div className="doc-notes-empty">
-              <StickyNote size={22} />
-              <p>{t("在文档中选中文字高亮记笔记，或点上方「写长笔记」记录整页总结与 AI 解答（支持 Markdown 与公式）。")}</p>
+              <StickyNote size={20} />
+              <p>{t("在文档中选中文字高亮记笔记，或点右上角「写笔记」记录整页总结与 AI 解答。")}</p>
             </div>
           ) : (
-            shown.map((hl) => {
-              const isPreview = Boolean(previewCards[hl.id]);
-              return (
-                <article
-                  key={hl.id}
-                  className={`doc-note-card color-${hl.color} ${focusedHighlightId === hl.id ? "is-focused" : ""}`}
-                >
-                  <div className="doc-note-card-head">
-                    <button
-                      type="button"
-                      className="doc-note-page-jump"
-                      onClick={() => { if (isPdf) onJumpToPage(hl.page); }}
+            groupedByPage.map(([pageKey, items]) => (
+              <section key={pageKey} className="doc-notes-page-group">
+                {isPdf && (
+                  <button
+                    type="button"
+                    className="doc-notes-page-heading"
+                    onClick={() => onJumpToPage(pageKey)}
+                  >
+                    <span>P.{pageKey}</span>
+                    <span>{t("{0} 条", items.length)}</span>
+                  </button>
+                )}
+                {items.map((hl) => {
+                  const isEditing = editingId === hl.id && !isReadOnly;
+                  const showRich = !isEditing && hl.note.trim() && hasRichMarkdown(hl.note);
+                  return (
+                    <article
+                      key={hl.id}
+                      ref={(node) => { rowRefs.current[hl.id] = node; }}
+                      className={`doc-note-row color-${hl.color} ${focusedHighlightId === hl.id ? "is-focused" : ""} ${isEditing ? "is-editing" : ""}`}
                     >
-                      {isPdf ? t("第 {0} 页", hl.page) : t("正文批注")}
-                      {!hl.quote && <span className="doc-note-tag">{t("页笔记")}</span>}
-                    </button>
-                    <div className="doc-note-card-controls">
-                      {!isReadOnly && HIGHLIGHT_COLORS.map((c) => (
+                      <div className="doc-note-row-body">
+                        {hl.quote && !hideQuotes && (
+                          <button
+                            type="button"
+                            className="doc-note-quote-line"
+                            onClick={() => { if (isPdf) onJumpToPage(hl.page); }}
+                          >
+                            {hl.quote}
+                          </button>
+                        )}
+                        {isEditing ? (
+                          <InlineNoteEditor
+                            readOnly={isReadOnly}
+                            placeholder={t("写下理解、疑问或公式推导（Esc 保存）…")}
+                            value={hl.note}
+                            onChange={(value) => onUpdateHighlight(hl.id, { note: value })}
+                            onDone={() => setEditingId("")}
+                          />
+                        ) : (
+                          <div
+                            className={`doc-note-text ${hl.note.trim() ? "" : "is-placeholder"}`}
+                            role="button"
+                            tabIndex={0}
+                            onClick={() => { if (!isReadOnly) setEditingId(hl.id); }}
+                            onKeyDown={(event) => {
+                              if (!isReadOnly && (event.key === "Enter" || event.key === " ")) {
+                                event.preventDefault();
+                                setEditingId(hl.id);
+                              }
+                            }}
+                          >
+                            {showRich ? (
+                              <div className="doc-note-rich">
+                                <MarkdownContent>{hl.note}</MarkdownContent>
+                              </div>
+                            ) : (
+                              hl.note.trim() || t("点击添加笔记…")
+                            )}
+                          </div>
+                        )}
+                      </div>
+
+                      <div className="doc-note-row-actions">
+                        {!isReadOnly && (
+                          <Popover>
+                            <PopoverTrigger asChild>
+                              <button
+                                type="button"
+                                className="doc-note-action-btn"
+                                aria-label={t("更改高亮颜色")}
+                                title={t("更改高亮颜色")}
+                              >
+                                <span
+                                  className="doc-note-swatch-dot"
+                                  style={{ backgroundColor: COLOR_HEX[hl.color] || COLOR_HEX.yellow }}
+                                />
+                              </button>
+                            </PopoverTrigger>
+                            <PopoverContent className="doc-note-color-popover" align="end">
+                              {HIGHLIGHT_COLORS.map((c) => (
+                                <button
+                                  key={c.id}
+                                  type="button"
+                                  className={`doc-note-color-dot ${hl.color === c.id ? "is-active" : ""}`}
+                                  style={{ backgroundColor: c.hex }}
+                                  aria-label={t(c.label)}
+                                  title={t(c.label)}
+                                  onClick={() => onUpdateHighlight(hl.id, { color: c.id })}
+                                />
+                              ))}
+                            </PopoverContent>
+                          </Popover>
+                        )}
                         <button
-                          key={c.id}
                           type="button"
-                          className={`doc-note-color-dot ${hl.color === c.id ? "is-active" : ""}`}
-                          style={{ backgroundColor: c.hex }}
-                          aria-label={t(c.label)}
-                          title={t(c.label)}
-                          onClick={() => onUpdateHighlight(hl.id, { color: c.id })}
-                        />
-                      ))}
-                      {hl.note.trim() && (
-                        <button
-                          type="button"
-                          className={`icon-button ${isPreview ? "is-active" : ""}`}
-                          aria-label={t(isPreview ? "返回编辑" : "Markdown 预览")}
-                          title={t(isPreview ? "返回编辑" : "Markdown / 公式预览")}
-                          onClick={() =>
-                            setPreviewCards((prev) => ({ ...prev, [hl.id]: !prev[hl.id] }))
-                          }
+                          className="doc-note-action-btn"
+                          aria-label={t("放大编辑长笔记")}
+                          title={t("放大编辑长笔记（支持 Markdown / 公式）")}
+                          onClick={() => setExpandedId(hl.id)}
                         >
-                          {isPreview ? <Pencil size={12} /> : <Eye size={12} />}
+                          <Maximize2 size={13} />
                         </button>
-                      )}
-                      <button
-                        type="button"
-                        className="icon-button"
-                        aria-label={t("放大编辑长笔记")}
-                        title={t("放大编辑长笔记（支持 Markdown / 公式分栏预览）")}
-                        onClick={() => setExpandedId(hl.id)}
-                      >
-                        <Maximize2 size={12} />
-                      </button>
-                      {!isReadOnly && (
-                        <button
-                          type="button"
-                          className="icon-button danger"
-                          aria-label={t("删除此高亮")}
-                          title={t("删除此高亮")}
-                          onClick={() => onDeleteHighlight(hl.id)}
-                        >
-                          <Trash2 size={13} />
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                  {hl.quote && (
-                    <blockquote
-                      className="doc-note-quote"
-                      onClick={() => { if (isPdf) onJumpToPage(hl.page); }}
-                    >
-                      {hl.quote}
-                    </blockquote>
-                  )}
-                  {isPreview && hl.note.trim() ? (
-                    <div
-                      className="doc-note-preview"
-                      onDoubleClick={() => setPreviewCards((prev) => ({ ...prev, [hl.id]: false }))}
-                    >
-                      <MarkdownContent>{hl.note}</MarkdownContent>
-                    </div>
-                  ) : (
-                    <AutoGrowNoteInput
-                      inputRef={(node) => { noteInputRefs.current[hl.id] = node; }}
-                      readOnly={isReadOnly}
-                      placeholder={t("写下理解、公式推导或粘贴 AI 解答…（右上角可放大编辑）")}
-                      value={hl.note}
-                      onChange={(value) => onUpdateHighlight(hl.id, { note: value })}
-                    />
-                  )}
-                </article>
-              );
-            })
+                        {!isReadOnly && (
+                          <button
+                            type="button"
+                            className="doc-note-action-btn danger"
+                            aria-label={t("删除此高亮")}
+                            title={t("删除此高亮")}
+                            onClick={() => onDeleteHighlight(hl.id)}
+                          >
+                            <Trash2 size={13} />
+                          </button>
+                        )}
+                      </div>
+                    </article>
+                  );
+                })}
+              </section>
+            ))
           )}
         </div>
       </aside>

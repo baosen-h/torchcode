@@ -132,6 +132,7 @@ export function LibraryProvider({ account, children }: { account: Account | null
       const timer = window.setTimeout(() => { void refresh("compact").catch(() => undefined); }, 1500);
       return () => window.clearTimeout(timer);
     }
+    if (loadedView.current && Date.now() - lastRefreshedAt.current < 30_000) return;
     void refresh().catch(() => undefined);
   }, [isLibraryNeeded, pathname, refresh]);
 

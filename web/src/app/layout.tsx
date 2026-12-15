@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Inter, JetBrains_Mono } from "next/font/google";
+import { Toaster } from "sonner";
 import "./globals.css";
 import "./library.css";
 import { LanguageProvider } from "@/lib/i18n";
@@ -33,7 +34,12 @@ export default function RootLayout({
       lang="zh-CN"
       className={`h-full antialiased ${inter.variable} ${jetbrainsMono.variable}`}
     >
-      <body className="app-shell"><LanguageProvider>{children}</LanguageProvider></body>
+      <body className="app-shell">
+        <LanguageProvider>
+          {children}
+          <Toaster theme="dark" position="bottom-right" closeButton />
+        </LanguageProvider>
+      </body>
     </html>
   );
 }

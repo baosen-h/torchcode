@@ -883,6 +883,8 @@ def create_app(database_path=None, environment_manager=None):
     def list_projects():
         current = workspace()
         projects = current.list_projects()
+        # Batch-load lightweight task summaries (builtin + custom + progress) in one compact query instead of N+1 task_details reads.
+        task_by_id = {t["id"]: t for t in library_summaries(current.list_snapshot("compact"), TASKS, templates, "compact")}
         enriched = []
         for project in projects:
             solved = 0
@@ -890,9 +892,8 @@ def create_app(database_path=None, environment_manager=None):
             modules_view = []
             for mod in project.get("modules", []):
                 tid = mod.get("task_id", "")
-                try:
-                    detail = task_details(tid, record_open=False)
-                except HTTPException:
+                detail = task_by_id.get(tid)
+                if detail is None:
                     modules_view.append({**mod, "title": mod.get("role") or tid, "status": "missing", "has_draft": False})
                     continue
                 prog = detail.get("progress") or {}

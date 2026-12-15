@@ -256,15 +256,10 @@ export function DocumentReader({
   const activePageKey = isNativePdf ? String(pdfPage) : "text";
   const activePageNumber = isNativePdf ? pdfPage : 1;
   const activePageStrokes = useMemo(() => annotations[activePageKey] || [], [annotations, activePageKey]);
-  const currentPageHighlights = useMemo(
-    () => highlights.filter((hl) => (!isNativePdf ? true : hl.page === pdfPage)),
-    [highlights, isNativePdf, pdfPage],
-  );
   const currentPageAnswerAreas = useMemo(
     () => answerAreas.filter((area) => (!isNativePdf ? true : area.page === pdfPage)),
     [answerAreas, isNativePdf, pdfPage],
   );
-  const activePageHighlightCount = currentPageHighlights.length;
   const activePageAnswerAreaCount = currentPageAnswerAreas.length;
 
   // Load saved annotations, highlights & answer areas for this document
@@ -1570,11 +1565,6 @@ export function DocumentReader({
           {!isReadOnly && activePageAnswerAreaCount > 0 && (
             <button type="button" className="text-button" onClick={handleClearCurrentPageAnswerAreas}>
               {t("清空本页答题区 ({0})", activePageAnswerAreaCount)}
-            </button>
-          )}
-          {!isReadOnly && activePageHighlightCount > 0 && (
-            <button type="button" className="text-button" onClick={handleClearCurrentPageHighlights}>
-              {t("清空本页高亮 ({0})", activePageHighlightCount)}
             </button>
           )}
           <span>{isReadOnly ? t("只读模式") : annotationStatus || progressError || t("自动记住阅读位置与批注")}</span>

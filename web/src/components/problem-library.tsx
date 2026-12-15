@@ -241,6 +241,14 @@ export function ProblemLibrary({ initialLibrary = null }: { initialLibrary?: Lib
     if (result.added || replacedCount || result.study_plan?.added) void refresh().catch(() => undefined);
   }
 
+  const courseTaskIds = useMemo(() => {
+    const course = studyPlans.find((plan) => plan.id === "torchcode-from-zero");
+    return new Set((course?.items ?? []).map((item) => item.task_id));
+  }, [studyPlans]);
+  const mlTasks = useMemo(
+    () => (courseTaskIds.size ? tasks.filter((task) => !courseTaskIds.has(task.id)) : tasks),
+    [tasks, courseTaskIds],
+  );
   const categoryById = useMemo(() => new Map(categories.map((category) => [category.id, category])), [categories]);
   const activeCategoryIds = useMemo(
     () => (categoryId && categoryId !== "uncategorized" ? matchingCategoryIds(categories, categoryId) : null),
@@ -250,13 +258,23 @@ export function ProblemLibrary({ initialLibrary = null }: { initialLibrary?: Lib
     task, text: [task.title, task.title_zh, task.title_en, task.search_text].join("\n").toLocaleLowerCase(),
   })), [tasks]);
   const filteredTasks = useMemo(() => searchableTasks.filter(({ task, text }) => {
+    const isCourse = courseTaskIds.has(task.id);
+    // Isolate auto-synced website build course exercises from the default ML problem list unless explicitly requested or searched.
+    const matchesSource =
+      source === "course"
+        ? isCourse
+        : source === "builtin"
+          ? task.source === "builtin"
+          : source === "custom"
+            ? task.source === "custom" && !isCourse
+            : Boolean(searchTerm || categoryId) || !isCourse;
     const matchesCategory = !categoryId || (
       categoryId === "uncategorized"
         ? !task.category_ids.length
         : task.category_ids.some((id) => activeCategoryIds?.has(id))
     );
     const matchesQuery = text.includes(searchTerm);
-    return matchesCategory && matchesQuery && (!source || task.source === source)
+    return matchesCategory && matchesQuery && matchesSource
       && (!difficulty || (difficulty === "unset" ? !task.difficulty : task.difficulty === difficulty))
       && (!status || (status === "unexplored" ? (task.progress.status === "todo" && !task.progress.last_opened_at) : task.progress.status === status));
   }).map(({ task }) => task).sort((first, second) => {
@@ -266,21 +284,25 @@ export function ProblemLibrary({ initialLibrary = null }: { initialLibrary?: Lib
     if (first.source !== second.source) return first.source === "custom" ? -1 : 1;
     if (first.source === "custom") return second.created_at.localeCompare(first.created_at);
     return ({ "": 3, Easy: 0, Medium: 1, Hard: 2 }[first.difficulty] - { "": 3, Easy: 0, Medium: 1, Hard: 2 }[second.difficulty]) || first.title.localeCompare(second.title);
-  }), [searchableTasks, searchTerm, categoryId, activeCategoryIds, source, difficulty, status, sort, locale]);
+  }), [searchableTasks, courseTaskIds, searchTerm, categoryId, activeCategoryIds, source, difficulty, status, sort, locale]);
   const hasFilters = Boolean(query || categoryId || source || difficulty || status);
   const pageCount = Math.max(1, Math.ceil(filteredTasks.length / PROBLEMS_PER_PAGE));
   const currentPage = Number.isSafeInteger(requestedPage) ? Math.min(pageCount, Math.max(1, requestedPage)) : 1;
   const firstTaskIndex = (currentPage - 1) * PROBLEMS_PER_PAGE;
   const pageTasks = filteredTasks.slice(firstTaskIndex, firstTaskIndex + PROBLEMS_PER_PAGE);
-  const { customCount, uncategorizedCount } = useMemo(() => {
-    let custom = 0;
+  const { builtinCount, personalCustomCount, courseCount, uncategorizedCount } = useMemo(() => {
+    let builtin = 0;
+    let personalCustom = 0;
+    let course = 0;
     let uncategorized = 0;
     for (const task of tasks) {
-      if (task.source === "custom") custom++;
+      if (courseTaskIds.has(task.id)) course++;
+      else if (task.source === "custom") personalCustom++;
+      else builtin++;
       if (!task.category_ids.length) uncategorized++;
     }
-    return { customCount: custom, uncategorizedCount: uncategorized };
-  }, [tasks]);
+    return { builtinCount: builtin, personalCustomCount: personalCustom, courseCount: course, uncategorizedCount: uncategorized };
+  }, [tasks, courseTaskIds]);
   const selectedCategory = categoryById.get(categoryId);
   const activeDomainId = selectedCategory
     ? (selectedCategory.parent_id && categoryById.has(selectedCategory.parent_id) ? selectedCategory.parent_id : selectedCategory.id)
@@ -340,7 +362,7 @@ export function ProblemLibrary({ initialLibrary = null }: { initialLibrary?: Lib
           {!isGuest && <input ref={fileInput} type="file" accept="application/json,.json" className="visually-hidden" aria-label={t("选择备份文件")} onChange={(event) => void selectBackup(event)} />}
         </div></div>
       <ErrorNotice message={error || libraryError} onRetry={() => void refresh().catch(() => undefined)} />
-      {!isLoading && !libraryError && tasks.length > 0 && <RandomProblem tasks={tasks} categories={categories} isHidden={hasFilters} />}
+      {!isLoading && !libraryError && mlTasks.length > 0 && <RandomProblem tasks={mlTasks} categories={categories} isHidden={hasFilters} />}
       {message && <div className="success-notice" role="status"><Check size={16} />{t(message)}<button className="icon-button" aria-label={t("关闭提示")} onClick={() => setMessage("")}><X size={15} /></button></div>}
       <div className="library-grid">
         <aside className={`category-sidebar ${showCategories ? "category-sidebar-open" : ""}`} aria-label={t("主题分类")}>
@@ -435,7 +457,12 @@ export function ProblemLibrary({ initialLibrary = null }: { initialLibrary?: Lib
           </div>
         </aside>
         <section className="problem-panel" aria-label={t("题目列表")} ref={problemPanel} tabIndex={-1}>
-          <div className="source-tabs">{[{ value: "", label: t("全部题目"), count: tasks.length }, { value: "builtin", label: t("内置练习"), count: tasks.length - customCount }, { value: "custom", label: t("我的问题"), count: customCount }].map((tab) => <button key={tab.value} className={source === tab.value ? "active" : ""} onClick={() => filter("source", tab.value)}>{tab.label}<span>{tab.count}</span></button>)}</div>
+          <div className="source-tabs">{[
+            { value: "", label: t("ML 练习"), count: mlTasks.length },
+            { value: "builtin", label: t("内置练习"), count: builtinCount },
+            { value: "custom", label: t("我的问题"), count: personalCustomCount },
+            ...(courseCount > 0 ? [{ value: "course", label: t("网站构建课"), count: courseCount }] : []),
+          ].map((tab) => <button key={tab.value} className={source === tab.value ? "active" : ""} onClick={() => filter("source", tab.value)}>{tab.label}<span>{tab.count}</span></button>)}</div>
           <div className="filter-bar"><label className="search-field"><Search size={17} /><input ref={searchInputRef} aria-label={t("搜索问题")} placeholder={t("搜索标题、问题描述或个人解法…")} defaultValue={urlQuery} onFocus={() => { void ensureSearchView().catch(() => undefined); }} onChange={(event) => { const nextVal = event.target.value; setLocalQuery(nextVal); if (nextVal.trim()) void ensureSearchView().catch(() => undefined); filter("q", nextVal); }} /></label>
             <select className="field filter-select" aria-label={t("按状态筛选")} value={status} onChange={(event) => filter("status", event.target.value)}><option value="">{t("全部状态")}</option><option value="unexplored">{locale === "zh-CN" ? "未探索（新内容）" : "Unexplored (Fresh)"}</option><option value="todo">{t("未开始")}</option><option value="attempted">{t("进行中")}</option><option value="solved">{t("已解决")}</option></select>
             <select className="field filter-select" aria-label={t("按难度筛选")} value={difficulty} onChange={(event) => filter("difficulty", event.target.value)}><option value="">{t("全部难度")}</option><option>Easy</option><option>Medium</option><option>Hard</option><option value="unset">{t("未设置")}</option></select>

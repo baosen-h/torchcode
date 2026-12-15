@@ -1,32 +1,32 @@
 {
   "protocol": 2,
   "date": "2026-12-15",
-  "previous_release": "project-structure-only-prompt-mode",
-  "current_release": "codebase-cleanup-modular-split-and-problem-paste-import",
+  "previous_release": "codebase-cleanup-modular-split-and-problem-paste-import",
+  "current_release": "radix-ui-primitives-compact-notes-and-workspace-polish",
   "comparison_id": "remove-card-system-20261207",
   "profile": "windows-local-v2",
   "runs": 9,
   "dataset_sha256": "9940cfac68f8d6a88e25541e015c3f5cf57e9b065a60d71c32993d025c10918e",
   "metrics": {
     "library-desktop": {
-      "before_ms": 138,
-      "after_ms": 144,
-      "delta_pct": 4.3
+      "before_ms": 144,
+      "after_ms": 139,
+      "delta_pct": -3.5
     },
     "problem-desktop": {
-      "before_ms": 128,
-      "after_ms": 133,
-      "delta_pct": 3.9
+      "before_ms": 133,
+      "after_ms": 129,
+      "delta_pct": -3.0
     },
     "library-mobile": {
-      "before_ms": 1188,
-      "after_ms": 1170,
-      "delta_pct": -1.5
+      "before_ms": 1170,
+      "after_ms": 1147,
+      "delta_pct": -2.0
     },
     "problem-mobile": {
-      "before_ms": 1162,
-      "after_ms": 1215,
-      "delta_pct": 4.6
+      "before_ms": 1215,
+      "after_ms": 1147,
+      "delta_pct": -5.6
     }
   },
   "validation": {
@@ -37,5 +37,5 @@
     "accessibility_audit": "passed",
     "workflows_failures": 0
   },
-  "scope": "Pruned 184 verified-unused translation keys, retired /universe & /daily routing/SFX remnants, unused CSS, and all 3 ESLint hook warnings (0 errors, 0 warnings); split api/project_export.py into api/project_templates.py with full re-export compatibility; split web/src/components/projects-library.tsx into web/src/lib/project-helpers.ts and web/src/components/project-assembler-modal.tsx with a single reusable ProjectTaskPicker; added direct JSON Paste mode (auto-stripping markdown fences) to Problem Import."
+  "scope": "Adopted Radix UI Popover & DropdownMenu + Sonner toasts; rebuilt DocumentNotesPanel into a compact Readwise-style page-grouped rail with click-to-edit inline text and hover actions; de-cluttered global workspace styling (high-contrast primary buttons, wider desktop containers, borderless problem tags and project rows, dark-mode PDF cover toning, lazy-loaded DocumentReader, removed duplicate bookshelf strips/buttons); isolated the 68 site-build course tasks into a dedicated tab; fixed GET /api/projects N+1 lookup, added /projects SSR + search, and prevented project iteration from overwriting saved descriptions."
 }

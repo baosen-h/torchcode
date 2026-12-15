@@ -34,11 +34,15 @@ import {
 import { useLanguage } from "@/lib/i18n";
 import { useLibrary } from "./library-provider";
 import { DocumentBookCover } from "./document-cover";
-import { DocumentReader } from "./document-reader";
 import type { ProblemImportReport } from "./problem-import";
 import type { SavedProject } from "./projects-library";
-import { DialogLoading } from "./loading-state";
+import { DialogLoading, LoadingState } from "./loading-state";
 import { ErrorNotice, Modal } from "./ui";
+
+const DocumentReader = dynamic(
+  () => import("./document-reader").then((module) => module.DocumentReader),
+  { loading: () => <LoadingState /> },
+);
 
 const DocumentOrganizationAgent = dynamic(
   () => import("./document-organization-agent").then((module) => module.DocumentOrganizationAgent),
@@ -483,18 +487,6 @@ export function DocumentLibrary({ initialLibrary = null }: { initialLibrary?: Li
                   >
                     {t("全部")} <span>{documents.length}</span>
                   </button>
-                  {recentDocs.length > 0 && (
-                    <button
-                      type="button"
-                      role="tab"
-                      aria-selected={categoryFilter === "recent"}
-                      className={`shelf-tab ${categoryFilter === "recent" ? "is-active" : ""}`}
-                      onClick={() => setCategoryFilter("recent")}
-                    >
-                      <Clock size={13} />
-                      {t("最近阅读")} <span>{recentDocs.length}</span>
-                    </button>
-                  )}
                   {categoryTree.parents.map((category) => (
                     <button
                       key={category.id}
@@ -581,8 +573,8 @@ export function DocumentLibrary({ initialLibrary = null }: { initialLibrary?: Li
               </section>
             )}
 
-            {/* Continue Reading Strip */}
-            {!query.trim() && !format && !categoryFilter && recentDocs.length > 0 && (
+            {/* Continue Reading Strip: only shown when shelf is large & not already sorted by recent, avoiding duplicate cards */}
+            {!query.trim() && !format && !categoryFilter && sortBy !== "recent" && documents.length > 8 && recentDocs.length > 0 && (
               <section className="bookshelf-section" aria-label={t("继续阅读")}>
                 <h2 className="bookshelf-section-title">
                   <Clock size={14} />
@@ -676,12 +668,8 @@ export function DocumentLibrary({ initialLibrary = null }: { initialLibrary?: Li
                           </div>
                         </button>
                         <div className="book-card-footer">
-                          <button type="button" className="button button-small" onClick={() => openDocument(item)}>
-                            <BookOpen size={13} />
-                            {t("阅读")}
-                          </button>
                           {canCreateProblems && (
-                            <button type="button" className="button button-small" onClick={() => startProjectFromBook(item)}>
+                            <button type="button" className="text-button" onClick={() => startProjectFromBook(item)}>
                               <FolderKanban size={13} />
                               {t("建项目")}
                             </button>

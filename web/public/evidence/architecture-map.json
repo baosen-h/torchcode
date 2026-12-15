@@ -89,7 +89,12 @@
         "web/src/lib/local-envs.ts",
         "web/src/components/local-envs-modal.tsx",
         "web/src/components/project-assembler-modal.tsx",
-        "web/src/lib/project-helpers.ts"
+        "web/src/lib/project-helpers.ts",
+        "web/src/components/primitives.tsx",
+        "web/src/components/library-provider.tsx",
+        "web/src/app/(workspace)/projects/page.tsx",
+        "web/src/app/layout.tsx",
+        "web/src/app/study-plans.css"
       ]
     },
     {
@@ -175,6 +180,20 @@
     }
   ],
   "changes": [
+    {
+      "id": "radix-ui-primitives-compact-notes-and-workspace-polish",
+      "date": "2026-12-15",
+      "title": {
+        "zh-CN": "引入 Radix UI 原语与 Sonner 轻提示：重做紧凑阅读笔记栏、去 AI 模板味并优化项目与书架性能",
+        "en": "Adopt Radix UI Primitives & Sonner Toasts: Compact Notes Rail, Modern Workspace Polish, and Projects Speedup"
+      },
+      "summary": {
+        "zh-CN": "引入成熟组件原语（`@radix-ui/react-popover`、`@radix-ui/react-dropdown-menu`、`sonner`）并按原型一次性解决多处 UI 视觉、重复设计与性能短板：1) 重做文档阅读笔记栏（`document-notes-panel.tsx`）：按页分组显示页码、默认纯文本紧凑阅读态（点击正文原地编辑、`Esc` 保存）、悬停才浮现 Radix 色板气泡与删除按钮、低频操作收进 `···` 下拉菜单并移除页脚重复的清空按钮；2) 全站视觉去 AI 模板味与去重复：主按钮升级为高对比纯白深色工作台风格、放宽桌面主容器至 1260–1400px、去掉题库药丸汤与题集/项目棕色图标方块、文档书架暗色压暗 PDF 封面并去掉重复「最近阅读」横条与多余 `[阅读]` 按钮、`DocumentReader` 改 `next/dynamic` 懒加载；3) 题库将 68 道网站构建课日志题独立分流至「网站构建课」Tab，首页与随机推荐回归纯粹 ML 练习；4) 项目库修复迭代覆盖项目简介的 Bug、干掉 `GET /api/projects` 的 N+1 全量读盘改用批量快照查询、为 `/projects` 补齐 SSR 首屏直出、新增搜索框并在已有项目后自动隐藏 3 步新手引导条。",
+        "en": "Adopt mature UI primitives (`@radix-ui/react-popover`, `@radix-ui/react-dropdown-menu`, `sonner`) and resolve major UI, redundancy, and performance issues: 1) Redesigned the document Notes sidebar (`document-notes-panel.tsx`) into a compact Readwise-style rail grouped by page with click-to-edit inline text, hover-revealed Radix color Popover & actions, and a `···` DropdownMenu (removing the duplicate footer clear button); 2) De-cluttered visual hierarchy across all pages with high-contrast primary buttons, wider desktop containers (1260–1400px), quiet borderless problem tags and project module rows, dark-mode-friendly PDF covers, removal of the duplicate Recent shelf strip & redundant Read buttons, and dynamic lazy-loading of `DocumentReader`; 3) Isolated the 68 site-build course problems into a dedicated tab so `/problems` and random recommendations stay focused on ML practice; 4) Eliminated the N+1 task read in `GET /api/projects`, added `/projects` SSR + search bar, hid the onboarding strip once projects exist, and fixed the iteration bug that overwrote project descriptions."
+      },
+      "problemKey": "torchcode-build.batch-enrich-projects-without-n-plus-1",
+      "problemId": "custom_3ee92db727355a8c88612757ed385cca"
+    },
     {
       "id": "codebase-cleanup-modular-split-and-problem-paste-import",
       "date": "2026-12-15",

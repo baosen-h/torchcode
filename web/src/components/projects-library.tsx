@@ -17,12 +17,14 @@ import {
   Package,
   Plus,
   RefreshCw,
+  Search,
   Settings2,
   Sparkles,
   Terminal,
   Trash2,
   X,
 } from "lucide-react";
+import { toast } from "sonner";
 import { api, apiResponse, errorMessage } from "@/lib/api";
 import { useLanguage } from "@/lib/i18n";
 import {
@@ -55,18 +57,23 @@ import { ErrorNotice, Modal } from "./ui";
 export { EXTERNAL_SOURCE_DIR_KEY, LOCAL_PYTHON_KEY, type ProjectCategory, type SavedProject } from "@/lib/project-helpers";
 export { ProjectAssemblerModal } from "./project-assembler-modal";
 
-export function ProjectsLibrary() {
+export function ProjectsLibrary({
+  initialData = null,
+}: {
+  initialData?: { projects: SavedProject[]; categories?: ProjectCategory[] } | null;
+} = {}) {
   const { t, locale } = useLanguage();
   const { account, tasks, categories, study_plans: plans = [], refresh: refreshLibrary } = useLibrary();
-  const [projects, setProjects] = useState<SavedProject[]>([]);
-  const [projectCategories, setProjectCategories] = useState<ProjectCategory[]>([]);
+  const [projects, setProjects] = useState<SavedProject[]>(() => initialData?.projects ?? []);
+  const [projectCategories, setProjectCategories] = useState<ProjectCategory[]>(() => initialData?.categories ?? []);
   const [categoryFilter, setCategoryFilter] = useState("");
+  const [projectQuery, setProjectQuery] = useState("");
   const [isCreatingCategory, setIsCreatingCategory] = useState(false);
   const [newCatZh, setNewCatZh] = useState("");
   const [newCatEn, setNewCatEn] = useState("");
   const [newCatParentId, setNewCatParentId] = useState("");
   const [isSavingCategory, setIsSavingCategory] = useState(false);
-  const [isLoading, setIsLoading] = useState(true);
+  const [isLoading, setIsLoading] = useState(!initialData);
   const [error, setError] = useState("");
   const [assemblerTarget, setAssemblerTarget] = useState<SavedProject | null | undefined>(undefined);
   const [deletingProject, setDeletingProject] = useState<SavedProject | null>(null);
@@ -147,11 +154,24 @@ export function ProjectsLibrary() {
   const activeSubCategories = activeParentId ? (projectCatTree.childrenByParent.get(activeParentId) ?? []) : [];
 
   const visibleProjects = useMemo(() => {
-    if (!categoryFilter) return projects;
-    if (categoryFilter === "uncategorized") return projects.filter((p) => !p.category_id);
-    const childIds = new Set((projectCatTree.childrenByParent.get(categoryFilter) ?? []).map((c) => c.id));
-    return projects.filter((p) => p.category_id === categoryFilter || (p.category_id && childIds.has(p.category_id)));
-  }, [projects, categoryFilter, projectCatTree]);
+    const q = projectQuery.trim().toLowerCase();
+    const childIds =
+      categoryFilter && categoryFilter !== "uncategorized"
+        ? new Set((projectCatTree.childrenByParent.get(categoryFilter) ?? []).map((c) => c.id))
+        : null;
+    return projects.filter((p) => {
+      if (categoryFilter === "uncategorized" && p.category_id) return false;
+      if (childIds && p.category_id !== categoryFilter && !(p.category_id && childIds.has(p.category_id))) return false;
+      if (!q) return true;
+      const haystack = [
+        p.title,
+        p.slug,
+        p.description,
+        ...p.modules.map((m) => `${m.title ?? ""} ${m.title_en ?? ""} ${m.module}`),
+      ].join(" ").toLowerCase();
+      return haystack.includes(q);
+    });
+  }, [projects, categoryFilter, projectCatTree, projectQuery]);
 
   function projectCatName(cat: ProjectCategory): string {
     return locale === "en" ? cat.name_en || cat.name_zh : cat.name_zh || cat.name_en;
@@ -169,23 +189,23 @@ export function ProjectsLibrary() {
     return selfName;
   }
 
-  const loadProjects = useCallback(async () => {
-    setIsLoading(true);
+  const loadProjects = useCallback(async (silent = false) => {
+    if (!silent) setIsLoading(true);
     setError("");
     try {
       const data = await api<{ projects: SavedProject[]; categories?: ProjectCategory[] }>("/projects", { cache: "no-store" });
       setProjects(data.projects || []);
       setProjectCategories(data.categories || []);
     } catch (failure) {
-      setError(errorMessage(failure));
+      if (!silent) setError(errorMessage(failure));
     } finally {
       setIsLoading(false);
     }
   }, []);
 
   useEffect(() => {
-    void loadProjects();
-  }, [loadProjects]);
+    void loadProjects(Boolean(initialData));
+  }, [loadProjects, initialData]);
 
   function selectCardTab(project: SavedProject, tab: ProjectCardTab) {
     setActiveTabByProject((prev) => ({ ...prev, [project.id]: tab }));
@@ -260,6 +280,7 @@ export function ProjectsLibrary() {
     try {
       await navigator.clipboard.writeText(command);
       setCopiedCmdId(projectId);
+      toast.success(t("已复制命令"));
       window.setTimeout(() => setCopiedCmdId((prev) => (prev === projectId ? "" : prev)), 2000);
     } catch {
       /* clipboard optional */
@@ -352,21 +373,23 @@ export function ProjectsLibrary() {
         )}
       </header>
 
-      {/* Clear 3-step visual workflow guide for new users */}
-      <ol className="projects-guide-strip" aria-label={t("使用流程")}>
-        <li>
-          <span className="projects-guide-num">1</span>
-          <span>{t("选文档/内容或题库，一键复制提示词")}</span>
-        </li>
-        <li>
-          <span className="projects-guide-num">2</span>
-          <span>{t("贴回 Web AI 返回的 JSON，自动入库题目与项目")}</span>
-        </li>
-        <li>
-          <span className="projects-guide-num">3</span>
-          <span>{t("点击导出 .zip，本地一条命令直接运行")}</span>
-        </li>
-      </ol>
+      {/* Show 3-step onboarding strip only when the user has not created any projects yet */}
+      {!isLoading && !projects.length && (
+        <ol className="projects-guide-strip" aria-label={t("使用流程")}>
+          <li>
+            <span className="projects-guide-num">1</span>
+            <span>{t("选文档/内容或题库，一键复制提示词")}</span>
+          </li>
+          <li>
+            <span className="projects-guide-num">2</span>
+            <span>{t("贴回 Web AI 返回的 JSON，自动入库题目与项目")}</span>
+          </li>
+          <li>
+            <span className="projects-guide-num">3</span>
+            <span>{t("点击导出 .zip，本地一条命令直接运行")}</span>
+          </li>
+        </ol>
+      )}
 
       {statusBanner && (
         <div className="project-notice projects-status-banner" role="status">
@@ -406,8 +429,18 @@ export function ProjectsLibrary() {
 
       {!isLoading && projects.length > 0 && (
         <>
-          {(projectCategories.length > 0 || projectCatCounts.uncategorized > 0) && (
-            <div className="projects-category-bar">
+          <div className="projects-filter-bar">
+            <label className="search-field projects-search-field">
+              <Search size={14} aria-hidden="true" />
+              <input
+                type="search"
+                value={projectQuery}
+                aria-label={t("搜索项目")}
+                placeholder={t("搜索项目、目录或模块…")}
+                onChange={(event) => setProjectQuery(event.target.value)}
+              />
+            </label>
+            {(projectCategories.length > 0 || projectCatCounts.uncategorized > 0) && (
               <div className="projects-shelf-tabs" role="tablist" aria-label={t("项目两级分类筛选")}>
                 <button
                   type="button"
@@ -446,27 +479,27 @@ export function ProjectsLibrary() {
                   </button>
                 )}
               </div>
-              {activeSubCategories.length > 0 && (
-                <div className="projects-sub-pills" role="group" aria-label={t("二级项目子类")}>
-                  <button
-                    type="button"
-                    className={`shelf-sub-pill ${categoryFilter === activeParentId ? "is-active" : ""}`}
-                    onClick={() => setCategoryFilter(activeParentId)}
-                  >
-                    {t("全部")} <span>{projectCatCounts.rollup.get(activeParentId) || 0}</span>
-                  </button>
-                  {activeSubCategories.map((sub) => (
-                    <button
-                      key={sub.id}
-                      type="button"
-                      className={`shelf-sub-pill ${categoryFilter === sub.id ? "is-active" : ""}`}
-                      onClick={() => setCategoryFilter(sub.id)}
-                    >
-                      {projectCatName(sub)} <span>{projectCatCounts.direct.get(sub.id) || 0}</span>
-                    </button>
-                  ))}
-                </div>
-              )}
+            )}
+          </div>
+          {activeSubCategories.length > 0 && (
+            <div className="projects-sub-pills" role="group" aria-label={t("二级项目子类")}>
+              <button
+                type="button"
+                className={`shelf-sub-pill ${categoryFilter === activeParentId ? "is-active" : ""}`}
+                onClick={() => setCategoryFilter(activeParentId)}
+              >
+                {t("全部")} <span>{projectCatCounts.rollup.get(activeParentId) || 0}</span>
+              </button>
+              {activeSubCategories.map((sub) => (
+                <button
+                  key={sub.id}
+                  type="button"
+                  className={`shelf-sub-pill ${categoryFilter === sub.id ? "is-active" : ""}`}
+                  onClick={() => setCategoryFilter(sub.id)}
+                >
+                  {projectCatName(sub)} <span>{projectCatCounts.direct.get(sub.id) || 0}</span>
+                </button>
+              ))}
             </div>
           )}
         <div className="projects-list">
@@ -514,9 +547,6 @@ export function ProjectsLibrary() {
               <article className="project-card" key={project.id}>
                 <div className="project-card-head">
                   <div className="project-card-title-block">
-                    <span className="project-row-icon">
-                      <FolderKanban size={18} />
-                    </span>
                     <div className="project-card-meta">
                       <div className="project-card-title-line">
                         <h2>{project.title}</h2>
@@ -614,10 +644,10 @@ export function ProjectsLibrary() {
                               className="project-module-row"
                             >
                               <span className="project-module-index">{String(idx + 1).padStart(2, "0")}</span>
+                              <span className={`project-module-dot ${statusClass}`} aria-hidden="true" />
                               <span className="project-module-name">{label}</span>
                               <span className={`project-module-status ${statusClass}`}>{statusLabel}</span>
                               <span className="project-module-go" aria-hidden="true">
-                                {t("去做题")}
                                 <ArrowRight size={13} />
                               </span>
                             </Link>

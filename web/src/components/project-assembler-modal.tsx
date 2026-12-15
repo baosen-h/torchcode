@@ -183,11 +183,13 @@ export function ProjectAssemblerModal({
       initialPlan?.title ||
       "",
   );
+  // Keep iteration request blank when editing an existing project so one-off prompts never overwrite the saved project description.
   const [goal, setGoal] = useState(
-    initialProject?.description ||
-      (locale === "en" && initialPlan?.description_en) ||
-      initialPlan?.description ||
-      "",
+    initialProject
+      ? ""
+      : (locale === "en" && initialPlan?.description_en) ||
+        initialPlan?.description ||
+        "",
   );
   const [studyPlanId, setStudyPlanId] = useState<string>(initialProject?.study_plan_id || initialPlan?.id || "");
   const [codeSource, setCodeSource] = useState<"draft_or_solution" | "solution" | "draft_only">(

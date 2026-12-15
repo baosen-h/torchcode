@@ -100,7 +100,8 @@
           "torchcode-build.select-wsl-venv-strategy",
           "torchcode-build.merge-incremental-project-modules",
           "torchcode-build.extract-ast-module-interface",
-          "torchcode-build.extract-json-from-ai-reply"
+          "torchcode-build.extract-json-from-ai-reply",
+          "torchcode-build.batch-enrich-projects-without-n-plus-1"
         ]
       },
       {
@@ -3204,6 +3205,55 @@
           "id": "reject-non-dict",
           "name": "拒绝数组与空字符串",
           "code": "caught = 0\nfor bad in ('', '   ', '[1, 2, 3]', 'not json'):\n    try:\n        extract_json_object(bad)\n    except ValueError:\n        caught += 1\nassert caught == 4",
+          "enabled": true
+        }
+      ]
+    },
+    {
+      "key": "torchcode-build.batch-enrich-projects-without-n-plus-1",
+      "title": "用单次批量索引消除项目列表接口的 N+1 模块查询",
+      "title_en": "Eliminate N+1 Task Lookups When Enriching Project Summaries",
+      "difficulty": "Easy",
+      "categories": [
+        "Web 开发与数据工程/数据管线、备份与发布"
+      ],
+      "description": "实现 TorchCode `GET /api/projects` 列表汇总函数 `enrich_projects(projects, task_rows)`：将全量轻量题目摘要一次性建成哈希索引 `task_by_id`，在 $O(P + M + T)$ 时间内为每个项目回填模块标题、完成状态、草稿标记以及 `module_count`、`solved_count`、`draft_count`，彻底消除逐模块读盘的 N+1 查询。\n\n### Signature\n```python\ndef enrich_projects(projects: list[dict], task_rows: list[dict]) -> list[dict]:\n    # Enrich each project's modules and summary counts in one pass via an O(1) dict index\n```\n\n### Requirements\n- 为每个项目的每个模块回填 `title`（优先 `task['title']`，缺失时退回 `mod.get('role') or tid`）、`status`（缺失题目记 `'missing'`，否则 `progress.get('status') or 'todo'`）与 `has_draft`（`bool(progress.get('draft_updated_at'))`）\n- 汇总 `module_count`、`solved_count`（`status == 'solved'` 计数）、`draft_count`（`has_draft` 为真计数）\n- 不原地修改传入的 `projects` 或 `task_rows` 字典，且仅遍历 `task_rows` 一次构建索引\n\n### Steps\n1. 先用字典推导 `task_by_id = {row['id']: row for row in task_rows}` 建 $O(1)$ 索引\n2. 遍历每个项目及其 `modules`，查表拼接新的 `modules_view` 并累计 `solved` 与 `drafted`\n3. 返回包含汇总字段的新项目列表\n\n> **提示**\n> 列表页只需要轻量字段（标题与进度），先批量建 dict 索引再 $O(1)$ 查表，可避免对每个模块重复加载完整题解与测试用例。",
+      "description_en": "Implement `enrich_projects(projects, task_rows)` used by TorchCode's `GET /api/projects` endpoint: index lightweight task snapshots once in a dict and enrich every project's modules (`title`, `status`, `has_draft`) and rollup counts (`module_count`, `solved_count`, `draft_count`) in $O(P + M + T)$ without N+1 queries.\n\n### Signature\n```python\ndef enrich_projects(projects: list[dict], task_rows: list[dict]) -> list[dict]:\n    # Enrich each project's modules and summary counts in one pass via an O(1) dict index\n```\n\n### Requirements\n- Populate each module's `title` (`task['title']` or fallback `mod.get('role') or tid`), `status` (`'missing'` if task not found, else `progress.get('status') or 'todo'`), and `has_draft` (`bool(progress.get('draft_updated_at'))`)\n- Compute `module_count`, `solved_count`, and `draft_count` per project\n- Do not mutate input dicts in place; index `task_rows` in a single pass\n\n### Steps\n1. Build `task_by_id = {row['id']: row for row in task_rows}`\n2. For each project and module, look up the task in $O(1)$, build `modules_view`, and accumulate `solved` and `drafted`\n3. Return the list of enriched project dicts\n\n> **Hint**\n> List views only need lightweight metadata; building a single dict index prevents loading full problem descriptions and tests per module.",
+      "examples": [
+        {
+          "input": "enrich_projects([{'id': 'p1', 'modules': [{'task_id': 't1', 'role': 'r1'}, {'task_id': 't2', 'role': 'r2'}]}], [{'id': 't1', 'title': 'RMSNorm', 'progress': {'status': 'solved', 'draft_updated_at': '2026-12-15'}}])",
+          "output": "[{'id': 'p1', 'modules': [{'task_id': 't1', 'role': 'r1', 'title': 'RMSNorm', 'status': 'solved', 'has_draft': True}, {'task_id': 't2', 'role': 'r2', 'title': 'r2', 'status': 'missing', 'has_draft': False}], 'module_count': 2, 'solved_count': 1, 'draft_count': 1}]",
+          "explanation": "存在的模块回填真实标题与通过/草稿计数，缺失模块安全回退为 role 与 status='missing'。",
+          "explanation_en": "Existing modules receive task title/status/draft flags; missing tasks fall back cleanly to role and status='missing'."
+        },
+        {
+          "input": "enrich_projects([{'id': 'p2', 'modules': []}], [])",
+          "output": "[{'id': 'p2', 'modules': [], 'module_count': 0, 'solved_count': 0, 'draft_count': 0}]",
+          "explanation": "空模块项目汇总计数均为 0。",
+          "explanation_en": "Empty module lists produce zero rollup counts."
+        }
+      ],
+      "images": [],
+      "initial_code": "# ✏️ YOUR IMPLEMENTATION HERE\n\ndef enrich_projects(projects: list[dict], task_rows: list[dict]) -> list[dict]:\n    pass  # Index task_rows once and enrich projects without N+1 lookups\n",
+      "solution": "### 背景与直觉\n项目列表接口原本对「每个项目 × 每个模块」都调用一次完整单题详情查询，不仅触发 N+1 次 SQLite 读取，还白白把完整题解、测试用例和代码正文全部加载进内存，只为了取 3 个列表展示字段。改成一次性拉轻量快照并建哈希表，项目数量再多也是线性时间。\n\n### 核心思路与手算推演\n不变量：先 $O(T)$ 建立 `task_by_id`，再对每个项目的每个模块做 $O(1)$ 查找，并用 `{**project, ...}` 返回新字典，绝不污染原输入。\n手算样例：项目 `p1` 含 `t1`（已通过且有草稿）与 `t2`（不存在）→ 查表 `t1` 命中得 `solved=1, drafted=1`，`t2` 未命中回退 `title='r2', status='missing', has_draft=False`，最终 `module_count=2`。\n\n### 完整代码\n```python\ndef enrich_projects(projects: list[dict], task_rows: list[dict]) -> list[dict]:\n    task_by_id = {row['id']: row for row in task_rows if row.get('id')}\n    enriched: list[dict] = []\n    for project in projects:\n        solved = 0\n        drafted = 0\n        modules_view: list[dict] = []\n        for mod in project.get('modules', []):\n            tid = str(mod.get('task_id') or '')\n            detail = task_by_id.get(tid)\n            if detail is None:\n                modules_view.append({\n                    **mod,\n                    'title': mod.get('role') or tid,\n                    'status': 'missing',\n                    'has_draft': False,\n                })\n                continue\n            prog = detail.get('progress') or {}\n            status = prog.get('status') or 'todo'\n            has_draft = bool(prog.get('draft_updated_at'))\n            if status == 'solved':\n                solved += 1\n            if has_draft:\n                drafted += 1\n            modules_view.append({\n                **mod,\n                'title': detail.get('title') or tid,\n                'status': status,\n                'has_draft': has_draft,\n            })\n        enriched.append({\n            **project,\n            'modules': modules_view,\n            'module_count': len(modules_view),\n            'solved_count': solved,\n            'draft_count': drafted,\n        })\n    return enriched\n```\n\n### 复杂度分析\n设题目快照数为 `T`、项目数为 `P`、所有项目模块总数为 `M`。建哈希索引 $O(T)$，汇总遍历 $O(P + M)$，总时间 $O(T + P + M)$；索引表与输出列表占 $O(T + P + M)$ 额外空间。\n\n### 常见误区\n- **在内层循环线性扫描 `task_rows`**：时间退化成 $O(M \times T)$，和 N+1 查询一样慢。\n- **直接 `project['modules'] = ...` 原地修改**：会污染调用方缓存对象，导致二次调用状态错乱。\n- **忘记处理已删除题目（`detail is None`）**：当用户删掉某道题后整个项目列表接口直接 500 报错。\n\n**一句话记住**：列表汇总永远先批量建 `dict` 索引再 $O(1)$ 装配，零 N+1、零原地污染。",
+      "solution_en": "### Context & Intuition\nCalling full single-task reads inside a nested project/module loop causes N+1 database queries and wastes memory loading full solutions and tests just to display list metadata. Indexing lightweight task rows once makes list enrichment strictly linear.\n\n### Core Idea & Hand-Worked Trace\nInvariant: build `task_by_id` in $O(T)$, enrich each module in $O(1)$, and construct fresh dicts without mutating inputs.\nTrace: `p1` has `t1` (solved + draft) and missing `t2` -> `t1` increments `solved=1, drafted=1`; `t2` falls back to `status='missing', has_draft=False`; `module_count=2`.\n\n### Complete Code\n```python\ndef enrich_projects(projects: list[dict], task_rows: list[dict]) -> list[dict]:\n    task_by_id = {row['id']: row for row in task_rows if row.get('id')}\n    enriched: list[dict] = []\n    for project in projects:\n        solved = 0\n        drafted = 0\n        modules_view: list[dict] = []\n        for mod in project.get('modules', []):\n            tid = str(mod.get('task_id') or '')\n            detail = task_by_id.get(tid)\n            if detail is None:\n                modules_view.append({\n                    **mod,\n                    'title': mod.get('role') or tid,\n                    'status': 'missing',\n                    'has_draft': False,\n                })\n                continue\n            prog = detail.get('progress') or {}\n            status = prog.get('status') or 'todo'\n            has_draft = bool(prog.get('draft_updated_at'))\n            if status == 'solved':\n                solved += 1\n            if has_draft:\n                drafted += 1\n            modules_view.append({\n                **mod,\n                'title': detail.get('title') or tid,\n                'status': status,\n                'has_draft': has_draft,\n            })\n        enriched.append({\n            **project,\n            'modules': modules_view,\n            'module_count': len(modules_view),\n            'solved_count': solved,\n            'draft_count': drafted,\n        })\n    return enriched\n```\n\n### Complexity Analysis\nWith `T` tasks, `P` projects, and `M` total modules: $O(T + P + M)$ time and $O(T + P + M)$ extra space.\n\n### Common Pitfalls\n- **Scanning `task_rows` linearly per module**: degrades to $O(M \times T)$.\n- **Mutating `project` dicts in place**: corrupts cached caller state.\n- **Crashing when a referenced task was deleted**: always fall back to `status='missing'`.\n\n**Key Takeaway**: Index lightweight rows once in a dict, then assemble read models in $O(1)$ per item.",
+      "test_cases": [
+        {
+          "id": "existing-and-missing-module",
+          "name": "混合存在与缺失模块汇总",
+          "code": "projects = [{'id': 'p1', 'modules': [{'task_id': 't1', 'role': 'r1'}, {'task_id': 't2', 'role': 'r2'}]}]\ntasks = [{'id': 't1', 'title': 'RMSNorm', 'progress': {'status': 'solved', 'draft_updated_at': '2026-12-15'}}]\nout = enrich_projects(projects, tasks)\nassert out[0]['module_count'] == 2 and out[0]['solved_count'] == 1 and out[0]['draft_count'] == 1\nassert out[0]['modules'][0]['title'] == 'RMSNorm' and out[0]['modules'][1]['status'] == 'missing'",
+          "enabled": true
+        },
+        {
+          "id": "empty-modules",
+          "name": "空模块项目计数归零",
+          "code": "out = enrich_projects([{'id': 'p2', 'modules': []}], [])\nassert out == [{'id': 'p2', 'modules': [], 'module_count': 0, 'solved_count': 0, 'draft_count': 0}]",
+          "enabled": true
+        },
+        {
+          "id": "non-mutating",
+          "name": "不原地修改输入字典",
+          "code": "orig = [{'id': 'p3', 'modules': [{'task_id': 't1'}]}]\ntasks = [{'id': 't1', 'title': 'LoRA', 'progress': {'status': 'attempted'}}]\nout = enrich_projects(orig, tasks)\nassert 'module_count' not in orig[0] and out[0]['modules'][0]['title'] == 'LoRA'",
           "enabled": true
         }
       ]
