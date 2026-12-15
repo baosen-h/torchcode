@@ -151,9 +151,9 @@ body {
   color: #d4d4d4;
 }
 .md-code-block {
-  border: 1px solid #333339;
-  border-radius: 10px;
-  background: #252528;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 9px;
+  background: #17171b;
   overflow: hidden;
   margin-bottom: 1.1em;
 }
@@ -161,12 +161,12 @@ body {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 6px 12px;
-  background: #2c2c30;
-  border-bottom: 1px solid #36363c;
-  font-size: 11.5px;
-  font-weight: 560;
-  color: #a5a5b0;
+  padding: 5px 12px;
+  background: #1c1c21;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  font-size: 12px;
+  font-weight: 520;
+  color: #8f8f9e;
 }
 .md-code-copy {
   display: inline-grid;

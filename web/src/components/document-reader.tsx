@@ -20,7 +20,7 @@ import {
   Maximize,
   Minimize,
   Minus,
-  Moon,
+  MoreHorizontal,
   PanelLeft,
   PenTool,
   Plus,
@@ -29,9 +29,7 @@ import {
   Sparkles,
   SquarePen,
   StickyNote,
-  Sun,
   Trash2,
-  Type,
 } from "lucide-react";
 import { api, errorMessage } from "@/lib/api";
 import {
@@ -67,6 +65,16 @@ import { DocumentNotesPanel, HIGHLIGHT_COLORS } from "./document-notes-panel";
 import { DocumentWebAiModal } from "./document-web-ai-modal";
 import { MarkdownContent } from "./markdown-content";
 import type { PdfReaderHandle } from "./pdf-reader";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "./primitives";
 import { ErrorNotice } from "./ui";
 
 const READER_THEME_KEY = "torchcode:reader:theme";
@@ -199,7 +207,6 @@ export function DocumentReader({
   const [typo, setTypo] = useState<ReaderTypo>(() =>
     typeof window !== "undefined" ? readStoredTypo() : DEFAULT_TYPO,
   );
-  const [isTypoOpen, setIsTypoOpen] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [isNavOpen, setIsNavOpen] = useState(false);
   const [headings, setHeadings] = useState<Heading[]>([]);
@@ -971,106 +978,12 @@ export function DocumentReader({
               <Plus size={15} />
             </button>
           </div>
-
-          {isNativePdf && (
-            <div className="reader-fit-group">
-              <button
-                type="button"
-                className="icon-button"
-                title={t("适应页宽")}
-                aria-label={t("适应页宽")}
-                disabled={!pdfPages}
-                onClick={() => pdfHandle.current?.setFitWidth()}
-              >
-                <ScanLine size={15} />
-              </button>
-              <button
-                type="button"
-                className="icon-button"
-                title={t("顺时针旋转")}
-                aria-label={t("顺时针旋转")}
-                disabled={!pdfPages}
-                onClick={() => pdfHandle.current?.rotateClockwise()}
-              >
-                <RotateCw size={15} />
-              </button>
-            </div>
-          )}
         </div>
 
         <div className="reader-chrome-right">
-          <div className="reader-theme-switcher" role="group" aria-label={t("阅读护眼主题")}>
-            {(
-              [
-                { id: "day", label: "纸白", icon: Sun },
-                { id: "sepia", label: "米黄", icon: null },
-                { id: "night", label: "夜间", icon: Moon },
-                { id: "midnight", label: "午夜", icon: null },
-              ] as const
-            ).map((opt) => (
-              <button
-                key={opt.id}
-                type="button"
-                className={`reader-theme-pill theme-${opt.id} ${readerTheme === opt.id ? "is-active" : ""}`}
-                aria-pressed={readerTheme === opt.id}
-                title={t(opt.label)}
-                onClick={() => updateReaderTheme(opt.id)}
-              >
-                <span className={`reader-theme-swatch swatch-${opt.id}`} aria-hidden="true" />
-                <span>{t(opt.label)}</span>
-              </button>
-            ))}
-          </div>
-
-          {!isNativePdf && (
-            <div className="reader-typo-wrap">
-              <button
-                type="button"
-                className={`icon-button ${isTypoOpen ? "is-active" : ""}`}
-                title={t("排版设置")}
-                aria-label={t("排版设置")}
-                aria-expanded={isTypoOpen}
-                onClick={() => setIsTypoOpen((open) => !open)}
-              >
-                <Type size={15} />
-              </button>
-              {isTypoOpen && (
-                <div className="reader-typo-popover" role="dialog" aria-label={t("排版设置")}>
-                  <div className="reader-typo-row">
-                    <span>{t("字体")}</span>
-                    <div className="reader-typo-seg">
-                      <button type="button" className={!typo.serif ? "is-active" : ""} onClick={() => updateTypo({ serif: false })}>{t("无衬线")}</button>
-                      <button type="button" className={typo.serif ? "is-active" : ""} onClick={() => updateTypo({ serif: true })}>{t("纸书衬线")}</button>
-                    </div>
-                  </div>
-                  <div className="reader-typo-row">
-                    <span>{t("行距")}</span>
-                    <div className="reader-typo-seg">
-                      {[1.58, 1.78, 2.0].map((lh) => (
-                        <button key={lh} type="button" className={typo.lineHeight === lh ? "is-active" : ""} onClick={() => updateTypo({ lineHeight: lh })}>{lh}</button>
-                      ))}
-                    </div>
-                  </div>
-                  <div className="reader-typo-row">
-                    <span>{t("页宽")}</span>
-                    <div className="reader-typo-seg">
-                      {([
-                        { w: 680, label: "窄" },
-                        { w: 820, label: "适中" },
-                        { w: 980, label: "宽" },
-                      ] as const).map((m) => (
-                        <button key={m.w} type="button" className={typo.maxWidth === m.w ? "is-active" : ""} onClick={() => updateTypo({ maxWidth: m.w })}>{t(m.label)}</button>
-                      ))}
-                    </div>
-                  </div>
-                </div>
-              )}
-            </div>
-          )}
-
           <button
             type="button"
-            className={`button button-small reader-notes-toggle ${isNotesOpen ? "is-active" : ""}`}
+            className={`reader-tool-btn ${isNotesOpen ? "is-active" : ""}`}
             aria-pressed={isNotesOpen}
             title={t("高亮与读书笔记")}
             onClick={() => {
@@ -1086,10 +999,28 @@ export function DocumentReader({
           </button>
 
           {!isReadOnly && (
+            <button
+              type="button"
+              className={`reader-tool-btn ${isDrawingOpen ? "is-active" : ""}`}
+              aria-pressed={isDrawingOpen}
+              title={t("画笔与批注")}
+              onClick={() => {
+                setIsDrawingOpen((open) => {
+                  if (!open) setIsNotesOpen(false);
+                  return !open;
+                });
+              }}
+            >
+              <PenTool size={14} />
+              <span>{t("涂鸦")}</span>
+            </button>
+          )}
+
+          {!isReadOnly && (
             <div className="reader-answer-wrap">
               <button
                 type="button"
-                className={`button button-small reader-answer-toggle ${isAnswerMenuOpen || isPickingSplit ? "is-active" : ""}`}
+                className={`reader-tool-btn ${isAnswerMenuOpen || isPickingSplit ? "is-active" : ""}`}
                 aria-expanded={isAnswerMenuOpen}
                 title={t("从 PDF 页面中间切开并插入无缝空白答题区")}
                 onClick={() => {
@@ -1098,7 +1029,6 @@ export function DocumentReader({
                     return;
                   }
                   setIsAnswerMenuOpen((open) => !open);
-                  setIsTypoOpen(false);
                 }}
               >
                 <SquarePen size={14} />
@@ -1205,12 +1135,11 @@ export function DocumentReader({
 
           <button
             type="button"
-            className="button button-small reader-webai-toggle"
+            className="reader-tool-btn"
             disabled={isLoading || !!error || !!previewError}
             title={t("复制当前页（含涂鸦、笔记与答题区）并生成 Web AI 讲解批改提示词")}
             onClick={() => {
               setIsAnswerMenuOpen(false);
-              setIsTypoOpen(false);
               setIsWebAiOpen(true);
             }}
           >
@@ -1218,93 +1147,148 @@ export function DocumentReader({
             <span>{t("问 Web AI")}</span>
           </button>
 
-          {!isReadOnly && (
-            <button
-              type="button"
-              className={`button button-small reader-draw-toggle ${isDrawingOpen ? "is-active" : ""}`}
-              aria-pressed={isDrawingOpen}
-              title={t("画笔与批注")}
-              onClick={() => {
-                setIsDrawingOpen((open) => {
-                  if (!open) setIsNotesOpen(false);
-                  return !open;
-                });
-              }}
-            >
-              <PenTool size={14} />
-              <span>{t("涂鸦")}</span>
-            </button>
-          )}
+          <Popover>
+            <PopoverTrigger asChild>
+              <button
+                type="button"
+                className="reader-tool-btn"
+                title={t("阅读护眼主题与外观")}
+                aria-label={t("阅读护眼主题与外观")}
+              >
+                <span className={`reader-theme-swatch swatch-${readerTheme}`} aria-hidden="true" />
+                <span>{t(readerTheme === "day" ? "纸白" : readerTheme === "sepia" ? "米黄" : readerTheme === "midnight" ? "午夜" : "夜间")}</span>
+              </button>
+            </PopoverTrigger>
+            <PopoverContent align="end" className="reader-appearance-popover">
+              <div className="reader-typo-row">
+                <span>{t("阅读护眼主题")}</span>
+                <div className="reader-theme-grid" role="group" aria-label={t("阅读护眼主题")}>
+                  {(
+                    [
+                      { id: "day", label: "纸白" },
+                      { id: "sepia", label: "米黄" },
+                      { id: "night", label: "夜间" },
+                      { id: "midnight", label: "午夜" },
+                    ] as const
+                  ).map((opt) => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      className={`reader-theme-pill theme-${opt.id} ${readerTheme === opt.id ? "is-active" : ""}`}
+                      aria-pressed={readerTheme === opt.id}
+                      onClick={() => updateReaderTheme(opt.id)}
+                    >
+                      <span className={`reader-theme-swatch swatch-${opt.id}`} aria-hidden="true" />
+                      <span>{t(opt.label)}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+              {!isNativePdf && (
+                <>
+                  <div className="reader-typo-row">
+                    <span>{t("字体")}</span>
+                    <div className="reader-typo-seg">
+                      <button type="button" className={!typo.serif ? "is-active" : ""} onClick={() => updateTypo({ serif: false })}>{t("无衬线")}</button>
+                      <button type="button" className={typo.serif ? "is-active" : ""} onClick={() => updateTypo({ serif: true })}>{t("纸书衬线")}</button>
+                    </div>
+                  </div>
+                  <div className="reader-typo-row">
+                    <span>{t("行距")}</span>
+                    <div className="reader-typo-seg">
+                      {[1.58, 1.78, 2.0].map((lh) => (
+                        <button key={lh} type="button" className={typo.lineHeight === lh ? "is-active" : ""} onClick={() => updateTypo({ lineHeight: lh })}>{lh}</button>
+                      ))}
+                    </div>
+                  </div>
+                  <div className="reader-typo-row">
+                    <span>{t("页宽")}</span>
+                    <div className="reader-typo-seg">
+                      {([
+                        { w: 680, label: "窄" },
+                        { w: 820, label: "适中" },
+                        { w: 980, label: "宽" },
+                      ] as const).map((m) => (
+                        <button key={m.w} type="button" className={typo.maxWidth === m.w ? "is-active" : ""} onClick={() => updateTypo({ maxWidth: m.w })}>{t(m.label)}</button>
+                      ))}
+                    </div>
+                  </div>
+                </>
+              )}
+            </PopoverContent>
+          </Popover>
 
-          {isPdf && (
-            <button
-              type="button"
-              className="button button-small"
-              disabled={!!previewError}
-              aria-pressed={isTextView}
-              onClick={changeReadingView}
-            >
-              <FileText size={14} />
-              <span>{t(isTextView ? "原版 PDF" : "纯文本")}</span>
-            </button>
-          )}
-
-          {onCreateProject && (
-            <button
-              type="button"
-              className="button button-small button-primary"
-              disabled={isLoading || !!error || !!previewError}
-              onClick={() => void startProject(false)}
-            >
-              <FolderKanban size={14} />
-              <span>{t("建项目")}</span>
-            </button>
-          )}
-
-          {onCreateProblems && (
-            <button
-              type="button"
-              className="button button-small"
-              disabled={isLoading || !!error || !!previewError}
-              onClick={() => void startProblems("whole")}
-            >
-              <Sparkles size={14} />
-              <span>{t("出题")}</span>
-            </button>
-          )}
-
-          {isPdf && (
-            <button
-              type="button"
-              className="button button-small"
-              disabled={isExportingPdf || !!previewError}
-              title={t("导出包含所有高亮、涂鸦与答题区的新 PDF")}
-              onClick={() => void handleExportAnnotatedPdf()}
-            >
-              {isExportingPdf ? <Loader2 size={14} className="spin" /> : <FileDown size={14} />}
-              <span>{isExportingPdf ? t("导出中 {0}", exportProgress) : t("导出批注 PDF")}</span>
-            </button>
-          )}
-
-          <a
-            className="icon-button"
-            href={documentContentUrl(item, "download")}
-            download={item.name}
-            title={t("下载原件")}
-            aria-label={t("下载原件")}
-          >
-            <ArrowDownToLine size={16} />
-          </a>
-
-          <button
-            type="button"
-            className="icon-button"
-            title={t("全屏阅读")}
-            aria-label={t("全屏阅读")}
-            onClick={() => void toggleFullscreen()}
-          >
-            {isFullscreen ? <Minimize size={16} /> : <Maximize size={16} />}
-          </button>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <button
+                type="button"
+                className="icon-button"
+                title={t("更多阅读操作")}
+                aria-label={t("更多阅读操作")}
+              >
+                {isExportingPdf ? <Loader2 size={15} className="spin" /> : <MoreHorizontal size={16} />}
+              </button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              {onCreateProject && (
+                <DropdownMenuItem
+                  disabled={isLoading || !!error || !!previewError}
+                  onSelect={() => void startProject(false)}
+                >
+                  <FolderKanban size={14} aria-hidden="true" />
+                  <span>{t("基于此文档建项目")}</span>
+                </DropdownMenuItem>
+              )}
+              {onCreateProblems && (
+                <DropdownMenuItem
+                  disabled={isLoading || !!error || !!previewError}
+                  onSelect={() => void startProblems("whole")}
+                >
+                  <Sparkles size={14} aria-hidden="true" />
+                  <span>{t("整篇出题")}</span>
+                </DropdownMenuItem>
+              )}
+              {(onCreateProject || onCreateProblems) && <DropdownMenuSeparator />}
+              {isPdf && (
+                <DropdownMenuItem disabled={!!previewError} onSelect={changeReadingView}>
+                  <FileText size={14} aria-hidden="true" />
+                  <span>{t(isTextView ? "切换为原版 PDF" : "切换为纯文本")}</span>
+                </DropdownMenuItem>
+              )}
+              {isNativePdf && (
+                <>
+                  <DropdownMenuItem disabled={!pdfPages} onSelect={() => pdfHandle.current?.setFitWidth()}>
+                    <ScanLine size={14} aria-hidden="true" />
+                    <span>{t("适应页宽")}</span>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem disabled={!pdfPages} onSelect={() => pdfHandle.current?.rotateClockwise()}>
+                    <RotateCw size={14} aria-hidden="true" />
+                    <span>{t("顺时针旋转")}</span>
+                  </DropdownMenuItem>
+                </>
+              )}
+              {isPdf && (
+                <DropdownMenuItem
+                  disabled={isExportingPdf || !!previewError}
+                  onSelect={() => void handleExportAnnotatedPdf()}
+                >
+                  <FileDown size={14} aria-hidden="true" />
+                  <span>{isExportingPdf ? t("导出中 {0}", exportProgress) : t("导出批注 PDF")}</span>
+                </DropdownMenuItem>
+              )}
+              <DropdownMenuSeparator />
+              <DropdownMenuItem asChild>
+                <a href={documentContentUrl(item, "download")} download={item.name}>
+                  <ArrowDownToLine size={14} aria-hidden="true" />
+                  <span>{t("下载原件")}</span>
+                </a>
+              </DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => void toggleFullscreen()}>
+                {isFullscreen ? <Minimize size={14} aria-hidden="true" /> : <Maximize size={14} aria-hidden="true" />}
+                <span>{t(isFullscreen ? "退出全屏" : "全屏阅读")}</span>
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
         </div>
       </header>
 

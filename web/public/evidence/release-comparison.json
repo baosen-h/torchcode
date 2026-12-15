@@ -1,32 +1,32 @@
 {
   "protocol": 2,
   "date": "2026-12-15",
-  "previous_release": "codebase-cleanup-modular-split-and-problem-paste-import",
-  "current_release": "radix-ui-primitives-compact-notes-and-workspace-polish",
+  "previous_release": "radix-ui-primitives-compact-notes-and-workspace-polish",
+  "current_release": "declutter-reader-toolbar-agent-modal-and-workspace-chrome",
   "comparison_id": "remove-card-system-20261207",
   "profile": "windows-local-v2",
   "runs": 9,
   "dataset_sha256": "9940cfac68f8d6a88e25541e015c3f5cf57e9b065a60d71c32993d025c10918e",
   "metrics": {
     "library-desktop": {
-      "before_ms": 144,
-      "after_ms": 139,
-      "delta_pct": -3.5
+      "before_ms": 139,
+      "after_ms": 137,
+      "delta_pct": -1.4
     },
     "problem-desktop": {
-      "before_ms": 133,
-      "after_ms": 129,
-      "delta_pct": -3.0
+      "before_ms": 129,
+      "after_ms": 140,
+      "delta_pct": 8.5
     },
     "library-mobile": {
-      "before_ms": 1170,
-      "after_ms": 1147,
-      "delta_pct": -2.0
+      "before_ms": 1147,
+      "after_ms": 1174,
+      "delta_pct": 2.4
     },
     "problem-mobile": {
-      "before_ms": 1215,
-      "after_ms": 1147,
-      "delta_pct": -5.6
+      "before_ms": 1147,
+      "after_ms": 1247,
+      "delta_pct": 8.7
     }
   },
   "validation": {
@@ -37,5 +37,5 @@
     "accessibility_audit": "passed",
     "workflows_failures": 0
   },
-  "scope": "Adopted Radix UI Popover & DropdownMenu + Sonner toasts; rebuilt DocumentNotesPanel into a compact Readwise-style page-grouped rail with click-to-edit inline text and hover actions; de-cluttered global workspace styling (high-contrast primary buttons, wider desktop containers, borderless problem tags and project rows, dark-mode PDF cover toning, lazy-loaded DocumentReader, removed duplicate bookshelf strips/buttons); isolated the 68 site-build course tasks into a dedicated tab; fixed GET /api/projects N+1 lookup, added /projects SSR + search, and prevented project iteration from overwriting saved descriptions."
+  "scope": "Collapsed the 16-control PDF/document reader toolbar into 7 frameless high-frequency controls using Radix Popover (themes & typography) and DropdownMenu (project/problem generation, text mode, fit/rotate, annotated PDF export, download, fullscreen); redesigned ProblemAgent modal to start as a clean single-column dialog without the 50% empty dashed box, floating orange arrow, nested borders, or muddy brown highlights; unified Site Header (54px flush dark bar) and Problem Workspace chrome (quiet ghost Solved toggle so Run Tests is the single crisp primary button, plus softer markdown code blocks)."
 }

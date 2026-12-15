@@ -94,7 +94,8 @@
         "web/src/components/library-provider.tsx",
         "web/src/app/(workspace)/projects/page.tsx",
         "web/src/app/layout.tsx",
-        "web/src/app/study-plans.css"
+        "web/src/app/study-plans.css",
+        "web/src/components/problem-agent.tsx"
       ]
     },
     {
@@ -180,6 +181,20 @@
     }
   ],
   "changes": [
+    {
+      "id": "declutter-reader-toolbar-agent-modal-and-workspace-chrome",
+      "date": "2026-12-15",
+      "title": {
+        "zh-CN": "深度去 AI 模板味：精简阅读器顶栏、重做「出题助手」自适应弹窗与统一做题工作区顶栏",
+        "en": "De-Clutter Reader Toolbar, Adaptive ProblemAgent Modal, and Unified Workspace Chrome"
+      },
+      "summary": {
+        "zh-CN": "针对阅读器顶栏拥挤、出题助手大面积空虚线框、以及全局顶栏/做题工作区厚重灰条等问题做系统减法：1) PDF/文档阅读器顶栏（`document-reader.tsx` + `documents.css`）从 16 个带框按钮精简为 7 个无框高频控件——将 4 个护眼主题与文本排版收进单个 Radix `Popover`，将「建项目 / 整篇出题 / 原版 PDF 与纯文本切换 / 适应页宽 / 旋转 / 导出批注 PDF / 下载原件 / 全屏」收进 `···` Radix `DropdownMenu`；2) 重做「出题助手与 MCP」弹窗（`problem-agent.tsx` + `library.css`）：去掉闲置时占 50% 宽度的空白虚线预览框与橙色箭头，改为默认单栏聚焦布局（仅在生成或解析出题包后平滑展开双栏），并清掉暗棕色选中块与套娃外框，模型数 `<=4` 时自动隐藏冗余搜索框；3) 统一全站顶栏与做题工作区色彩（`library.css` + `globals.css`）：顶栏压低至 54px 深炭底、激活态改纯白极简下划线、做题页「已解决·撤销」弱化为轻量幽灵按钮让「运行测试」成为唯一高对比主按钮，并柔化题面代码块边框。",
+        "en": "Streamline the remaining heavy and repetitive surfaces across the app: 1) Collapsed the 16-control PDF/document reader toolbar (`document-reader.tsx`, `documents.css`) into 7 frameless high-frequency controls by moving reading themes & typography into a single Radix `Popover` and secondary actions (`Create Project`, `Generate Problems`, `Plain Text`, `Fit Width`, `Rotate`, `Export Annotated PDF`, `Download`, `Fullscreen`) into a `···` Radix `DropdownMenu`; 2) Redesigned the ProblemAgent modal (`problem-agent.tsx`, `library.css`) to start as a clean single-column dialog (eliminating the 50% empty dashed preview box, floating orange arrow, nested borders, muddy brown highlights, and search box when `<=4` models exist) and expand to split view only when results arrive; 3) Unified the Site Header (54px dark flush bar with crisp white active indicator) and Problem Workspace chrome (quiet ghost Solved toggle so `Run Tests` is the single high-contrast primary action, plus softer markdown code blocks)."
+      },
+      "problemKey": "torchcode-build.partition-toolbar-actions-by-priority",
+      "problemId": "custom_6553e6d992225bc99fa3559a547650a7"
+    },
     {
       "id": "radix-ui-primitives-compact-notes-and-workspace-polish",
       "date": "2026-12-15",

@@ -101,7 +101,8 @@
           "torchcode-build.merge-incremental-project-modules",
           "torchcode-build.extract-ast-module-interface",
           "torchcode-build.extract-json-from-ai-reply",
-          "torchcode-build.batch-enrich-projects-without-n-plus-1"
+          "torchcode-build.batch-enrich-projects-without-n-plus-1",
+          "torchcode-build.partition-toolbar-actions-by-priority"
         ]
       },
       {
@@ -3254,6 +3255,55 @@
           "id": "non-mutating",
           "name": "不原地修改输入字典",
           "code": "orig = [{'id': 'p3', 'modules': [{'task_id': 't1'}]}]\ntasks = [{'id': 't1', 'title': 'LoRA', 'progress': {'status': 'attempted'}}]\nout = enrich_projects(orig, tasks)\nassert 'module_count' not in orig[0] and out[0]['modules'][0]['title'] == 'LoRA'",
+          "enabled": true
+        }
+      ]
+    },
+    {
+      "key": "torchcode-build.partition-toolbar-actions-by-priority",
+      "title": "按使用频率将工具栏动作拆分为主栏与溢出菜单",
+      "title_en": "Partition Toolbar Actions into Primary Controls and Overflow Menu",
+      "difficulty": "Easy",
+      "categories": [
+        "Web 开发与数据工程/数据管线、备份与发布"
+      ],
+      "description": "实现 TorchCode 阅读器顶栏减法用到的动作分组函数 `partition_toolbar_actions(actions, max_visible)`：给定按定义顺序排列的工具栏动作列表（每项含 `id`、`pinned` 布尔标记与 `priority` 整数，数值越大越优先），选出最多 `max_visible` 个直接展示在顶栏的主动作，其余全部收入 `···` 溢出菜单，且两组各自保持原始相对顺序。\n\n### Signature\n```python\ndef partition_toolbar_actions(actions: list[dict], max_visible: int) -> tuple[list[str], list[str]]:\n    # Return (visible_ids, overflow_ids), preserving original relative order within each list\n```\n\n### Requirements\n- `pinned=True` 的动作优先入选主栏；若 `pinned` 数量不超过 `max_visible`，再按 `priority` 降序（同优先级按出现顺序靠前者优先）补足剩余名额\n- 若 `max_visible <= 0`，返回 `([], [a['id'] for a in actions])`\n- 返回的 `visible_ids` 与 `overflow_ids` 均须严格保持输入列表中的原始相对顺序\n\n### Steps\n1. 若 `max_visible <= 0`，全部动作归入溢出菜单\n2. 按 `(-int(bool(a.get('pinned'))), -int(a.get('priority', 0)), idx)` 排序选出前 `max_visible` 个入选索引集合\n3. 按原始顺序遍历 `actions`，分别收集入选与未入选动作的 `id`\n\n> **提示**\n> 选出入选索引集合后再按原序二次扫描，既能保证优先级淘汰准确，又不会打乱工具栏按钮的视觉位置稳定性。",
+      "description_en": "Implement `partition_toolbar_actions(actions, max_visible)` used to declutter TorchCode's reader toolbar: given toolbar actions with `id`, `pinned`, and `priority` (higher = more important), pick up to `max_visible` actions for the primary bar and place the rest in the `···` overflow menu while preserving original order in both lists.\n\n### Signature\n```python\ndef partition_toolbar_actions(actions: list[dict], max_visible: int) -> tuple[list[str], list[str]]:\n    # Return (visible_ids, overflow_ids), preserving original relative order within each list\n```\n\n### Requirements\n- `pinned=True` actions take precedence; remaining slots are filled by highest `priority` (ties broken by earlier index)\n- If `max_visible <= 0`, return `([], [a['id'] for a in actions])`\n- Both `visible_ids` and `overflow_ids` must preserve original relative order\n\n### Steps\n1. Handle `max_visible <= 0` immediately\n2. Rank indices by `(-int(bool(a.get('pinned'))), -int(a.get('priority', 0)), idx)` and take the top `max_visible` indices\n3. Scan `actions` in original order to build `visible_ids` and `overflow_ids`\n\n> **Hint**\n> Ranking indices first and scanning once in original order keeps toolbar spatial muscle memory intact.",
+      "examples": [
+        {
+          "input": "partition_toolbar_actions([{'id': 'notes', 'pinned': True, 'priority': 5}, {'id': 'export', 'pinned': False, 'priority': 1}, {'id': 'draw', 'pinned': False, 'priority': 9}, {'id': 'rotate', 'pinned': False, 'priority': 2}], 2)",
+          "output": "(['notes', 'draw'], ['export', 'rotate'])",
+          "explanation": "pinned 的 notes 与最高优先级 draw 留主栏，其余收进溢出菜单，各自保序。",
+          "explanation_en": "Pinned 'notes' and highest-priority 'draw' stay visible; 'export' and 'rotate' move to overflow in original order."
+        },
+        {
+          "input": "partition_toolbar_actions([{'id': 'a', 'priority': 1}, {'id': 'b', 'priority': 2}], 0)",
+          "output": "([], ['a', 'b'])",
+          "explanation": "max_visible <= 0 时全部进入溢出菜单。",
+          "explanation_en": "When max_visible <= 0, all actions move to overflow."
+        }
+      ],
+      "images": [],
+      "initial_code": "# ✏️ YOUR IMPLEMENTATION HERE\n\ndef partition_toolbar_actions(actions: list[dict], max_visible: int) -> tuple[list[str], list[str]]:\n    pass  # Return (visible_ids, overflow_ids) preserving original order\n",
+      "solution": "### 背景与直觉\n工具栏按钮不断叠加后（例如 PDF 阅读器塞进 16 个按钮），最直接的减法就是把高频动作留在主栏、低频动作收进 `···` 溢出菜单。但不能把主栏按优先级重新乱排，否则用户每次找按钮的位置记忆会被破坏——必须「按优先级选谁留下，按原序决定摆在哪」。\n\n### 核心思路与手算推演\n不变量：先选出至多 `max_visible` 个胜出下标集合 `kept`，再按 `0..N-1` 原始顺序分流到 `visible` 与 `overflow`。\n手算样例：4 个动作 `[notes(pin,5), export(1), draw(9), rotate(2)]` 且 `max_visible=2` → 排序键得 `notes`（idx 0）与 `draw`（idx 2）胜出 → 原序扫描得 `visible=['notes', 'draw']`、`overflow=['export', 'rotate']`。\n\n### 完整代码\n```python\ndef partition_toolbar_actions(actions: list[dict], max_visible: int) -> tuple[list[str], list[str]]:\n    if max_visible <= 0:\n        return [], [str(a['id']) for a in actions]\n    ranked = sorted(\n        range(len(actions)),\n        key=lambda i: (-int(bool(actions[i].get('pinned'))), -int(actions[i].get('priority', 0)), i),\n    )\n    kept = set(ranked[:max_visible])\n    visible = [str(actions[i]['id']) for i in range(len(actions)) if i in kept]\n    overflow = [str(actions[i]['id']) for i in range(len(actions)) if i not in kept]\n    return visible, overflow\n```\n\n### 复杂度分析\n设动作总数为 `N`。按优先级排序下标时间复杂度 $O(N \\log N)$，二次扫描 $O(N)$；额外集合与结果列表占 $O(N)$ 空间。\n\n### 常见误区\n- **直接返回排序后的前 `max_visible` 项**：会把主栏按钮顺序打乱，破坏用户位置记忆。\n- **忘记在排序键里加 `i` 打破平局**：虽然 Python `sorted` 稳定，显式写出平局键更清晰、避免降序反转时出错。\n- **把 `max_visible <= 0` 当成切片 `ranked[:0]` 但漏判负数**：`ranked[:-1]` 在负数时会意外选中几乎全部元素，必须先用守卫判断 `max_visible <= 0`。\n\n**一句话记住**：排序只用来决定「留谁」，原序扫描决定「摆哪」，负数名额先守卫返回。",
+      "solution_en": "### Context & Intuition\nWhen toolbars accumulate 16 controls, moving low-frequency actions into a `···` overflow menu restores clarity—but reordering visible buttons by priority destroys spatial muscle memory. Rank by priority to select winners, then preserve original order.\n\n### Core Idea & Hand-Worked Trace\nInvariant: select up to `max_visible` winning indices `kept`, then partition `0..N-1` in original order.\nTrace: `[notes(pin,5), export(1), draw(9), rotate(2)]`, `max_visible=2` -> `kept={0, 2}` -> `(['notes', 'draw'], ['export', 'rotate'])`.\n\n### Complete Code\n```python\ndef partition_toolbar_actions(actions: list[dict], max_visible: int) -> tuple[list[str], list[str]]:\n    if max_visible <= 0:\n        return [], [str(a['id']) for a in actions]\n    ranked = sorted(\n        range(len(actions)),\n        key=lambda i: (-int(bool(actions[i].get('pinned'))), -int(actions[i].get('priority', 0)), i),\n    )\n    kept = set(ranked[:max_visible])\n    visible = [str(actions[i]['id']) for i in range(len(actions)) if i in kept]\n    overflow = [str(actions[i]['id']) for i in range(len(actions)) if i not in kept]\n    return visible, overflow\n```\n\n### Complexity Analysis\nFor `N` actions: $O(N \\log N)$ time to rank indices and $O(N)$ extra space.\n\n### Common Pitfalls\n- **Returning the sorted top-K directly**: scrambles button positions.\n- **Passing negative `max_visible` into `ranked[:max_visible]`**: Python negative slicing selects almost everything unless guarded.\n- **Mutating input dicts**: keep index-based selection pure.\n\n**Key Takeaway**: Rank to decide *who stays*; scan in original order to decide *where they sit*.",
+      "test_cases": [
+        {
+          "id": "pinned-and-priority-preserve-order",
+          "name": "固定项优先并保持原序",
+          "code": "items = [{'id': 'notes', 'pinned': True, 'priority': 5}, {'id': 'export', 'pinned': False, 'priority': 1}, {'id': 'draw', 'pinned': False, 'priority': 9}, {'id': 'rotate', 'pinned': False, 'priority': 2}]\nassert partition_toolbar_actions(items, 2) == (['notes', 'draw'], ['export', 'rotate'])",
+          "enabled": true
+        },
+        {
+          "id": "ties-broken-by-earlier-index",
+          "name": "同优先级按先后顺序保留",
+          "code": "items = [{'id': 'a', 'priority': 5}, {'id': 'b', 'priority': 5}, {'id': 'c', 'priority': 5}]\nassert partition_toolbar_actions(items, 2) == (['a', 'b'], ['c'])",
+          "enabled": true
+        },
+        {
+          "id": "zero-and-negative-limit",
+          "name": "名额非正时全部溢出",
+          "code": "items = [{'id': 'x', 'pinned': True, 'priority': 10}, {'id': 'y', 'priority': 1}]\nassert partition_toolbar_actions(items, 0) == ([], ['x', 'y'])\nassert partition_toolbar_actions(items, -2) == ([], ['x', 'y'])",
           "enabled": true
         }
       ]

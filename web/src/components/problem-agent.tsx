@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ArrowRight, ClipboardPaste, Copy, FileCode2, FileText, FlaskConical, LoaderCircle, Sparkles } from "lucide-react";
+import { ClipboardPaste, Copy, FileText, LoaderCircle, Sparkles } from "lucide-react";
 import { api, apiResponse, ApiResponseError } from "@/lib/api";
 import { MAX_DOCUMENT_TEXT, type DocumentProblemSource } from "@/lib/documents";
 import { useLanguage } from "@/lib/i18n";
@@ -85,8 +85,10 @@ function ModelPicker({ models, model, onChange }: {
   const matches = models.filter((name) => name.toLowerCase().includes(query.trim().toLowerCase()));
   return <div className="agent-model-picker">
     <div className="agent-model-heading"><strong>{t("可用模型")}</strong><span className="muted">{t("{0} 个模型", models.length)}</span></div>
-    <input className="field" type="search" aria-label={t("搜索模型")} placeholder={t("搜索模型")}
-      value={query} onChange={(event) => setQuery(event.target.value)} />
+    {models.length > 4 && (
+      <input className="field" type="search" aria-label={t("搜索模型")} placeholder={t("搜索模型")}
+        value={query} onChange={(event) => setQuery(event.target.value)} />
+    )}
     <div className="agent-model-options" role="radiogroup" aria-label={t("可用模型")}>
       {matches.map((name) => <label className="agent-model-option" key={name}>
         <input type="radio" name="agent-model" checked={name === model} onChange={() => onChange(name)} />
@@ -226,7 +228,12 @@ export function ProblemAgent({ onClose, onImported, source, initialPrompt = "", 
   function previewPaste() {
     setParsed(null);
     void perform("preview", async () => {
-      const content = pasted.trim().replace(/^```(?:json)?\s*\n([\s\S]*?)\n```$/i, "$1");
+      const trimmed = pasted.trim();
+      const fenced = trimmed.match(/```(?:json)?\s*\n([\s\S]*?)```/i);
+      const firstBrace = trimmed.indexOf("{");
+      const lastBrace = trimmed.lastIndexOf("}");
+      const content = fenced?.[1]?.trim()
+        || (firstBrace !== -1 && lastBrace > firstBrace ? trimmed.slice(firstBrace, lastBrace + 1) : trimmed);
       const preview = await api<ProblemImportReport>(IMPORT_PATH, { method: "POST", body: content });
       setParsed({ pack: JSON.parse(content) as ProblemPack, preview });
     });
@@ -273,18 +280,19 @@ export function ProblemAgent({ onClose, onImported, source, initialPrompt = "", 
     mcpServers: { torchcode: { url: endpoint, headers: { Authorization: "Bearer " + (token || "YOUR_TORCHCODE_TOKEN") } } },
   }, null, 2);
 
-  return <Modal title={t("出题助手与 MCP")} onClose={onClose} isBusy={!!busy} className="agent-modal">
+  const showResultsPane = Boolean(currentPack || isPreviewing || hasGenerationResponse);
+
+  return <Modal title={t("出题助手与 MCP")} onClose={onClose} isBusy={!!busy} className={`agent-modal ${showResultsPane ? "is-split" : "is-compact"}`}>
     <nav className="agent-tabs" aria-label={t("出题助手与 MCP")}>
       <button type="button" className="button" aria-pressed={section === "agent"} disabled={!!busy}
-        onClick={() => changeSection("agent")}><Sparkles size={15} aria-hidden="true" />{t("AI 出题")}</button>
+        onClick={() => changeSection("agent")}><Sparkles size={14} aria-hidden="true" />{t("AI 出题")}</button>
       <button type="button" className="button" aria-pressed={section === "paste"} disabled={!!busy}
-        onClick={() => changeSection("paste")}><ClipboardPaste size={15} aria-hidden="true" />{t("粘贴题包")}</button>
+        onClick={() => changeSection("paste")}><ClipboardPaste size={14} aria-hidden="true" />{t("粘贴题包")}</button>
       <button type="button" className="button" aria-pressed={section === "mcp"} disabled={!!busy}
         onClick={() => changeSection("mcp")}>{t("MCP 接入")}</button>
     </nav>
-    {section !== "mcp" ? <div className="agent-workspace">
+    {section !== "mcp" ? <div className={`agent-workspace ${showResultsPane ? "is-split" : ""}`}>
     {section === "agent" ? <form className="agent-panel" onSubmit={(event) => { event.preventDefault(); generate(); }}>
-      <header className="agent-panel-heading"><h3><FileText size={17} aria-hidden="true" />{t("出题要求或学习材料")}</h3></header>
       <fieldset className="form-stack" disabled={!!busy}>
         <div className="agent-fields">
           <label className="form-label">{t("模型服务商")}
@@ -348,19 +356,19 @@ export function ProblemAgent({ onClose, onImported, source, initialPrompt = "", 
       {feedback && <p role="status" className="text-success">{feedback}</p>}
     </form> : <form className="agent-panel" onSubmit={(event) => { event.preventDefault(); previewPaste(); }}>
       <header className="agent-panel-heading">
-        <h3><FileCode2 size={17} aria-hidden="true" />{t("JSON 题包")}</h3>
+        <h3>{t("JSON 题包")}</h3>
         <div className="agent-panel-actions">
           <button type="button" className="button button-small" disabled={!!busy} onClick={() => void perform("copy-guide", async () => {
             await navigator.clipboard.writeText(await readExample(GUIDE_PATH));
             setFeedback(t("格式已复制"));
-          })}><Copy size={14} aria-hidden="true" />{t("复制提示词")}</button>
+          })}><Copy size={13} aria-hidden="true" />{t("复制提示词")}</button>
           <button type="button" className="button button-small" disabled={!!busy} onClick={() => void perform("example", async () => {
             setPasted(await readExample(TEMPLATE_PATH));
             setParsed(null);
           })}>{t("填入示例")}</button>
         </div>
       </header>
-      <textarea className="field agent-input agent-paste-input" rows={16} value={pasted} required disabled={!!busy}
+      <textarea className="field agent-input agent-paste-input" rows={12} value={pasted} required disabled={!!busy}
         aria-label={t("JSON 题包")} placeholder={t("把提示词和学习材料发给你的 AI，再把它生成的 JSON 题包粘贴到这里。")}
         onChange={(event) => { setPasted(event.target.value); setParsed(null); }} />
       <div className="agent-panel-actions">
@@ -368,9 +376,8 @@ export function ProblemAgent({ onClose, onImported, source, initialPrompt = "", 
         <button type="submit" className="button button-primary" disabled={!!busy || !pasted.trim()}>{t("解析预览")}</button>
       </div>
     </form>}
-    <ArrowRight className="agent-workspace-arrow" size={23} aria-hidden="true" />
-    <section className="agent-panel agent-results" aria-label={t("题目预览")}>
-      <header className="agent-panel-heading"><h3><FlaskConical size={17} aria-hidden="true" />{t("题目预览")}</h3></header>
+    {showResultsPane && <section className="agent-panel agent-results" aria-label={t("题目预览")}>
+      <header className="agent-panel-heading"><h3>{t("题目预览")}</h3></header>
       {currentPack ? <>
         {!!currentPack.trace?.length && <details className="agent-raw-pack">
           <summary>{t("生成过程")}</summary>
@@ -390,11 +397,11 @@ export function ProblemAgent({ onClose, onImported, source, initialPrompt = "", 
           </button>
         </div>
       </> : hasGenerationResponse ? <ModelError error={error} startsOpen /> : <div className="agent-empty" role="status">
-        {isPreviewing ? <LoaderCircle className="agent-spinner" size={26} aria-hidden="true" /> : <FileText size={26} aria-hidden="true" />}
-        <strong>{t(isPreviewing ? (busy === "generate" ? (isReceiving ? "正在接收题包正文…" : "等待模型输出题包正文…") : "正在解析题包…") : "题目将在这里显示")}</strong>
-        <p>{t(isPreviewing && busy === "generate" ? (isReceiving ? "接收完毕后将校验完整题包。" : "最多等待 5 分钟收到第一段正文。") : "检查题目、初始代码、测试和题解后，再确认导入。")}</p>
+        <LoaderCircle className="agent-spinner" size={22} aria-hidden="true" />
+        <strong>{t(busy === "generate" ? (isReceiving ? "正在接收题包正文…" : "等待模型输出题包正文…") : "正在解析题包…")}</strong>
+        <p>{t(busy === "generate" ? (isReceiving ? "接收完毕后将校验完整题包。" : "最多等待 5 分钟收到第一段正文。") : "正在校验题包结构与用例。")}</p>
       </div>}
-    </section>
+    </section>}
     </div> : <div className="form-stack agent-mcp">
       <p className="muted runtime-form-note">{t("给支持 Streamable HTTP 的客户端复制以下配置。令牌有效期为 90 天。")}</p>
       <form className="agent-fields" onSubmit={(event) => { event.preventDefault(); issueToken(); }}>

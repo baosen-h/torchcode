@@ -1216,4 +1216,11 @@ export const ENGLISH: Record<string, string> = {
   "搜索项目": "Search projects",
   "搜索项目、目录或模块…": "Search projects, folders, or modules…",
   "已复制命令": "Command copied",
+  "阅读护眼主题与外观": "Reading theme & appearance",
+  "更多阅读操作": "More reading actions",
+  "基于此文档建项目": "Create project from document",
+  "切换为原版 PDF": "Switch to original PDF",
+  "切换为纯文本": "Switch to plain text",
+  "退出全屏": "Exit fullscreen",
+  "正在校验题包结构与用例。": "Validating pack schema and test cases.",
 };

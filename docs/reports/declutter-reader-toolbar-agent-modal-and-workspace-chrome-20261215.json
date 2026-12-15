@@ -1,0 +1,41 @@
+{
+  "protocol": 2,
+  "date": "2026-12-15",
+  "previous_release": "radix-ui-primitives-compact-notes-and-workspace-polish",
+  "current_release": "declutter-reader-toolbar-agent-modal-and-workspace-chrome",
+  "comparison_id": "remove-card-system-20261207",
+  "profile": "windows-local-v2",
+  "runs": 9,
+  "dataset_sha256": "9940cfac68f8d6a88e25541e015c3f5cf57e9b065a60d71c32993d025c10918e",
+  "metrics": {
+    "library-desktop": {
+      "before_ms": 139,
+      "after_ms": 137,
+      "delta_pct": -1.4
+    },
+    "problem-desktop": {
+      "before_ms": 129,
+      "after_ms": 140,
+      "delta_pct": 8.5
+    },
+    "library-mobile": {
+      "before_ms": 1147,
+      "after_ms": 1174,
+      "delta_pct": 2.4
+    },
+    "problem-mobile": {
+      "before_ms": 1147,
+      "after_ms": 1247,
+      "delta_pct": 8.7
+    }
+  },
+  "validation": {
+    "typescript": "passed",
+    "production_build": "passed",
+    "architecture": "passed",
+    "ui_ux_audit": "passed",
+    "accessibility_audit": "passed",
+    "workflows_failures": 0
+  },
+  "scope": "Collapsed the 16-control PDF/document reader toolbar into 7 frameless high-frequency controls using Radix Popover (themes & typography) and DropdownMenu (project/problem generation, text mode, fit/rotate, annotated PDF export, download, fullscreen); redesigned ProblemAgent modal to start as a clean single-column dialog without the 50% empty dashed box, floating orange arrow, nested borders, or muddy brown highlights; unified Site Header (54px flush dark bar) and Problem Workspace chrome (quiet ghost Solved toggle so Run Tests is the single crisp primary button, plus softer markdown code blocks)."
+}
