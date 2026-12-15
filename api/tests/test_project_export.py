@@ -579,13 +579,38 @@ class ProjectExportTests(unittest.TestCase):
             r"F:\Desktop\job\agent\assignment2-systems-main",
         )
 
-        run_sh = _render_run_sh("cd ~/assignment2-systems-main && uv run", "")
+        run_sh = _render_run_sh("cd ~/assignment2-systems-main && uv run", r"F:\Desktop\job\agent\other-repo", slug="cs336-2")
         self.assertIn("$HOME/.local/bin", run_sh)
+        self.assertIn('if [ "${1:-}" = "sync-external" ]; then', run_sh)
+        self.assertIn('exec python3 "$SCRIPT_DIR/run.py" "$@"', run_sh)
         self.assertIn('UV_PROJECT_DIR="$HOME/assignment2-systems-main"', run_sh)
         self.assertIn('$UV_PROJECT_DIR/.venv/bin/python', run_sh)
+        self.assertNotIn("other-repo", run_sh)
 
-        run_cmd = _render_run_cmd("cd ~/assignment2-systems-main && uv run")
+        # auto:wsl-uv isolates venv on fast native Linux disk via UV_PROJECT_ENVIRONMENT
+        auto_sh = _render_run_sh("auto:wsl-uv", r"F:\Desktop\job\agent\assignment2-systems-main", slug="cs336-2")
+        self.assertIn('FAST_VENV="$HOME/.local/share/torchcode-venvs/cs336-2"', auto_sh)
+        self.assertIn('export UV_PROJECT_ENVIRONMENT="$FAST_VENV"', auto_sh)
+        self.assertIn('python3 "$SCRIPT_DIR/run.py" sync-external --quiet', auto_sh)
+
+        run_cmd = _render_run_cmd("auto:wsl-uv")
         self.assertIn("wsl.exe bash ./run.sh %*", run_cmd)
+
+        # Prompt clearly separates runtime env vs read-only external copy source
+        from api.project_export import ProjectExportRequest, build_content_project_prompt_bundle
+        prompt_out = build_content_project_prompt_bundle(
+            ProjectExportRequest(
+                mode="from_content",
+                project_name="CS336 A2",
+                local_python="auto:wsl-uv",
+                external_source_dir=r"F:\Desktop\job\agent\assignment2-systems-main",
+                source_content="Benchmark transformer forward/backward.",
+            ),
+            source_text="Benchmark transformer forward/backward.",
+        )["bundle_markdown"]
+        self.assertIn("UV_PROJECT_ENVIRONMENT", prompt_out)
+        self.assertIn("只读拷贝源", prompt_out)
+        self.assertIn("/mnt/f/Desktop/job/agent/assignment2-systems-main", prompt_out)
 
         run_py = _render_run_py("Demo", ["m01"], "", "~/assignment2-systems-main", [{"src": "a.py", "dst": "a.py"}])
         self.assertIn('EXTERNAL_SOURCE_DIR = "~/assignment2-systems-main"', run_py)

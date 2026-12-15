@@ -10,6 +10,7 @@ import {
   ChevronUp,
   ClipboardCheck,
   Copy,
+  Cpu,
   Database,
   Download,
   Eye,
@@ -19,6 +20,7 @@ import {
   FolderKanban,
   FolderTree,
   Layers,
+  Package,
   Plus,
   RefreshCw,
   Search,
@@ -34,6 +36,16 @@ import { matchingCategoryIds } from "@/lib/categories";
 import { documentTitle, type DocumentLibrary, type DocumentProjectSource, type StoredDocument } from "@/lib/documents";
 import { useLanguage } from "@/lib/i18n";
 import {
+  envKindLabel,
+  getDefaultLocalEnv,
+  isWslCommand,
+  loadSavedLocalEnvs,
+  persistSavedLocalEnvs,
+  summarizeRuntimeEnv,
+  toWslPosixPath,
+  type SavedLocalEnv,
+} from "@/lib/local-envs";
+import {
   extractFolderContext,
   readContextFile,
   type FolderCandidateFile,
@@ -42,6 +54,7 @@ import {
 import { CompactCategoryFilter } from "./compact-category-filter";
 import { useLibrary } from "./library-provider";
 import { LoadingState } from "./loading-state";
+import { LocalEnvsModal } from "./local-envs-modal";
 import {
   ProblemQualityBadge,
   ProblemQualityMissingLine,
@@ -221,6 +234,8 @@ export function ProjectAssemblerModal({
   initialPlan,
   initialDocument,
   documents: providedDocuments,
+  savedEnvs: providedSavedEnvs,
+  onOpenEnvManager,
   tasks,
   categories,
   plans,
@@ -231,6 +246,8 @@ export function ProjectAssemblerModal({
   initialPlan?: StudyPlan | null;
   initialDocument?: DocumentProjectSource | null;
   documents?: StoredDocument[];
+  savedEnvs?: SavedLocalEnv[];
+  onOpenEnvManager?: () => void;
   tasks: Task[];
   categories: Category[];
   plans: StudyPlan[];
@@ -238,6 +255,10 @@ export function ProjectAssemblerModal({
   onSaved: (project: SavedProject, addedProblems?: number) => void;
 }) {
   const { t, locale } = useLanguage();
+  const [fallbackEnvs] = useState<SavedLocalEnv[]>(() =>
+    typeof window !== "undefined" ? loadSavedLocalEnvs(readLocalPref(LOCAL_PYTHON_KEY)) : [],
+  );
+  const savedEnvs = providedSavedEnvs && providedSavedEnvs.length > 0 ? providedSavedEnvs : fallbackEnvs;
   const [step, setStep] = useState<1 | 2>(1);
   const [creationMode, setCreationMode] = useState<CreationMode>(() => {
     if (initialDocument) return "from_content";
@@ -270,9 +291,12 @@ export function ProjectAssemblerModal({
     initialProject?.code_source || "draft_or_solution",
   );
   const [envMode, setEnvMode] = useState<"reuse" | "venv">(initialProject?.env_mode || "reuse");
-  const [localPython, setLocalPython] = useState(
-    () => initialProject?.local_python || (typeof window !== "undefined" ? readLocalPref(LOCAL_PYTHON_KEY) : ""),
-  );
+  const [localPython, setLocalPython] = useState(() => {
+    if (initialProject?.local_python) return initialProject.local_python;
+    if (typeof window === "undefined") return "";
+    const envs = providedSavedEnvs && providedSavedEnvs.length > 0 ? providedSavedEnvs : loadSavedLocalEnvs(readLocalPref(LOCAL_PYTHON_KEY));
+    return getDefaultLocalEnv(envs)?.command || readLocalPref(LOCAL_PYTHON_KEY);
+  });
   const [dataMode, setDataMode] = useState<DataMode>(initialProject?.data_mode || "synthetic");
   const [dataClips, setDataClips] = useState<DataClipDraft[]>(() => initialProject?.data_clips || []);
   const [dataLocalPath, setDataLocalPath] = useState(initialProject?.data_dir || "");
@@ -855,12 +879,17 @@ export function ProjectAssemblerModal({
               </div>
             )}
 
-            {/* External starter repo directory tree & config/source files (e.g., pyproject.toml) */}
-            <div className="project-context-card">
+            {/* Visually separated Card ②: Read-Only External Reference Repo (copies files only, NEVER writes .venv) */}
+            <div className="project-sep-card is-source">
+              <div className="project-sep-head">
+                <span className="project-sep-title">
+                  <FolderTree size={14} aria-hidden="true" />
+                  {t("外部参考仓库（只读拷贝源，可选）")}
+                </span>
+                <span className="project-sep-badge is-source">{t("只拷贝所需文件 · 绝不在此建 .venv")}</span>
+              </div>
               <div className="project-context-head">
                 <div className="project-context-title">
-                  <FolderTree size={14} aria-hidden="true" />
-                  <span>{t("参考外部仓库目录与配置文件（可选）")}</span>
                   <small>{t("只需传目录树或 pyproject.toml，Web AI 会把需保留的外部文件写进自动拷贝命令，无需上传源码")}</small>
                 </div>
                 <div className="project-context-actions">
@@ -899,14 +928,20 @@ export function ProjectAssemblerModal({
               </div>
 
               <label className="form-label project-ext-dir-row">
-                <span>{t("外部仓库本机路径（用于生成一键拷贝命令，可选）")}</span>
+                <span>{t("外部仓库本机路径（填 Windows F:\\... 或 WSL2 ~/... 均可，WSL2 运行时自动映射 /mnt/...）")}</span>
                 <input
                   className="field project-mono-input"
                   value={externalSourceDir}
-                  placeholder={t("如：~/assignment2-systems-main 或 F:\\Desktop\\job\\agent\\assignment2-systems-main")}
+                  placeholder={t("如：F:\\Desktop\\job\\agent\\assignment2-systems-main 或 ~/assignment2-systems-main")}
                   onChange={(event) => setExternalSourceDir(event.target.value)}
                   maxLength={400}
                 />
+                {externalSourceDir.trim() && toWslPosixPath(externalSourceDir) !== externalSourceDir.trim() && (
+                  <span className="project-parsed-hint">
+                    <Check size={12} aria-hidden="true" />
+                    {t("WSL2 自动映射只读路径：{0}", toWslPosixPath(externalSourceDir))}
+                  </span>
+                )}
               </label>
 
               {(contextTree || contextFiles.length > 0) && (
@@ -1114,64 +1149,71 @@ export function ProjectAssemblerModal({
                   )}
                 </div>
 
-                <div className="project-export-grid">
-                  <label className="form-label">
-                    {t("本机 Python / WSL2 运行命令（可选，自动记住）")}
-                    <input
-                      className="field project-mono-input"
-                      value={localPython}
-                      placeholder={t("如：cd ~/assignment2-systems-main && uv run、~/.../.venv/bin/python 或 python.exe")}
-                      onChange={(event) => setLocalPython(event.target.value)}
-                      maxLength={400}
-                    />
-                    <div className="project-env-presets">
-                      <button
-                        type="button"
-                        className="project-preset-chip"
-                        onClick={() => {
-                          setLocalPython("cd ~/assignment2-systems-main && uv run");
-                          if (!externalSourceDir.trim()) setExternalSourceDir("~/assignment2-systems-main");
-                        }}
-                      >
-                        {t("WSL2 + uv")}
+                <div className="project-sep-card is-runtime">
+                  <div className="project-sep-head">
+                    <span className="project-sep-title">
+                      <Cpu size={14} aria-hidden="true" />
+                      {t("本机运行环境（决定用哪个 Python / GPU 跑）")}
+                    </span>
+                    {onOpenEnvManager && (
+                      <button type="button" className="text-button" onClick={onOpenEnvManager}>
+                        {t("管理环境列表 →")}
                       </button>
-                      <button
-                        type="button"
-                        className="project-preset-chip"
-                        onClick={() => {
-                          setLocalPython("~/assignment2-systems-main/.venv/bin/python");
-                          if (!externalSourceDir.trim()) setExternalSourceDir("~/assignment2-systems-main");
-                        }}
-                      >
-                        {t("WSL2 .venv")}
-                      </button>
-                      <button
-                        type="button"
-                        className="project-preset-chip"
-                        onClick={() => setLocalPython(".\\.venv\\Scripts\\python.exe")}
-                      >
-                        {t("Windows .venv")}
-                      </button>
-                    </div>
-                    {localPython.trim() && extractPythonExecutable(localPython) && extractPythonExecutable(localPython) !== localPython.trim() && (
-                      <span className="project-parsed-hint">
-                        <Check size={12} aria-hidden="true" />
-                        {t("已自动解析 Python：{0}", extractPythonExecutable(localPython))}
-                      </span>
                     )}
-                  </label>
-                  <label className="form-label">
-                    {t("代码来源")}
-                    <select
-                      className="field"
-                      value={codeSource}
-                      onChange={(event) => setCodeSource(event.target.value as "draft_or_solution" | "solution" | "draft_only")}
-                    >
-                      <option value="draft_or_solution">{t("优先我的草稿（未写用参考解）")}</option>
-                      <option value="solution">{t("全部使用参考解")}</option>
-                      <option value="draft_only">{t("仅导出我的草稿")}</option>
-                    </select>
-                  </label>
+                  </div>
+                  <div className="project-env-picker-row" role="group" aria-label={t("选择已保存的本机环境")}>
+                    {savedEnvs.map((env) => {
+                      const active = localPython.trim() === env.command.trim();
+                      return (
+                        <button
+                          key={env.id}
+                          type="button"
+                          className={`project-env-pill-choice ${active ? "is-active" : ""}`}
+                          title={env.note || env.command}
+                          onClick={() => setLocalPython(env.command)}
+                        >
+                          {active && <Check size={12} aria-hidden="true" />}
+                          <span>{env.name}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <div className="project-export-grid">
+                    <label className="form-label">
+                      {t("运行命令或 Python 路径（可选，与外部仓库完全分离）")}
+                      <input
+                        className="field project-mono-input"
+                        value={localPython}
+                        placeholder={t("如：cd ~/assignment2-systems-main && uv run、auto:wsl-uv 或 python.exe")}
+                        onChange={(event) => setLocalPython(event.target.value)}
+                        maxLength={400}
+                      />
+                      {localPython.trim() === "auto:wsl-uv" && (
+                        <span className="project-parsed-hint">
+                          <Check size={12} aria-hidden="true" />
+                          {t("导出 run.sh 将自动在 WSL2 原生盘 ~/.local/share/torchcode-venvs/<slug> 建隔离环境（绝不写 F 盘 .venv）")}
+                        </span>
+                      )}
+                      {localPython.trim() && localPython.trim() !== "auto:wsl-uv" && extractPythonExecutable(localPython) && extractPythonExecutable(localPython) !== localPython.trim() && (
+                        <span className="project-parsed-hint">
+                          <Check size={12} aria-hidden="true" />
+                          {t("已自动解析 Python：{0}", extractPythonExecutable(localPython))}
+                        </span>
+                      )}
+                    </label>
+                    <label className="form-label">
+                      {t("代码来源")}
+                      <select
+                        className="field"
+                        value={codeSource}
+                        onChange={(event) => setCodeSource(event.target.value as "draft_or_solution" | "solution" | "draft_only")}
+                      >
+                        <option value="draft_or_solution">{t("优先我的草稿（未写用参考解）")}</option>
+                        <option value="solution">{t("全部使用参考解")}</option>
+                        <option value="draft_only">{t("仅导出我的草稿")}</option>
+                      </select>
+                    </label>
+                  </div>
                 </div>
 
                 <div className="project-env-row">
@@ -1341,7 +1383,24 @@ export function ProjectsLibrary() {
   const [savedEnvId, setSavedEnvId] = useState("");
   const [copiedCmdId, setCopiedCmdId] = useState("");
   const [statusBanner, setStatusBanner] = useState("");
+  const [savedLocalEnvs, setSavedLocalEnvs] = useState<SavedLocalEnv[]>(() =>
+    typeof window !== "undefined" ? loadSavedLocalEnvs(readLocalPref(LOCAL_PYTHON_KEY)) : [],
+  );
+  const [isManagingEnvs, setIsManagingEnvs] = useState(false);
   const canEdit = account?.role !== "guest";
+
+  function updateSavedLocalEnvs(next: SavedLocalEnv[]) {
+    setSavedLocalEnvs(next);
+    persistSavedLocalEnvs(next);
+    const def = getDefaultLocalEnv(next);
+    if (def) {
+      try {
+        window.localStorage.setItem(LOCAL_PYTHON_KEY, def.command);
+      } catch {
+        // ignore storage errors
+      }
+    }
+  }
 
   const projectCatById = useMemo(
     () => new Map(projectCategories.map((cat) => [cat.id, cat])),
@@ -1579,6 +1638,10 @@ export function ProjectsLibrary() {
         </div>
         {canEdit && (
           <div className="projects-header-actions">
+            <button type="button" className="button" onClick={() => setIsManagingEnvs(true)}>
+              <Cpu size={15} />
+              {t("本机环境 ({0})", savedLocalEnvs.length)}
+            </button>
             <button type="button" className="button" onClick={() => setIsCreatingCategory(true)}>
               <Plus size={15} />
               {t("新建分类")}
@@ -1712,11 +1775,11 @@ export function ProjectsLibrary() {
           {visibleProjects.map((project) => {
             const pct = project.module_count ? Math.round((project.solved_count / project.module_count) * 100) : 0;
             const rawLocalPy = (project.local_python || "").trim();
-            const isUvCmd = /\buv\s+run\b/i.test(rawLocalPy);
-            const isPosixPy = rawLocalPy.startsWith("~/") || rawLocalPy.startsWith("/");
             const hasLocalPython = Boolean(extractPythonExecutable(rawLocalPy));
-            const useShellRunner = isUvCmd || isPosixPy;
+            const useShellRunner = isWslCommand(rawLocalPy);
             const extSourceDir = inferExternalSourceDir(rawLocalPy, project.external_source_dir || "");
+            const displayExtSource = useShellRunner && extSourceDir ? toWslPosixPath(extSourceDir) : extSourceDir;
+            const runtimeInfo = summarizeRuntimeEnv(rawLocalPy, savedLocalEnvs, locale);
             const extFiles = project.external_files || [];
             const smokeCmd = useShellRunner
               ? "bash run.sh smoke"
@@ -1729,9 +1792,9 @@ export function ProjectsLibrary() {
                 ? ".\\run full"
                 : project.commands?.full || "python run.py full";
             const syncCmd = useShellRunner
-              ? extSourceDir
-                ? `bash run.sh sync-external --from "${extSourceDir}"`
-                : 'bash run.sh sync-external --from "~/your-starter-repo"'
+              ? displayExtSource
+                ? `bash run.sh sync-external --from "${displayExtSource}"`
+                : 'bash run.sh sync-external --from "/mnt/f/path/to/starter-repo"'
               : extSourceDir
                 ? `python run.py sync-external --from "${extSourceDir}"`
                 : 'python run.py sync-external --from "C:\\path\\to\\starter-repo"';
@@ -1872,6 +1935,50 @@ export function ProjectsLibrary() {
                     const hiddenExtCount = Math.max(0, extFiles.length - visibleExtFiles.length);
                     return (
                     <div className="project-scripts-pane">
+                      {/* Visual 3-Part Architecture Strip: Runtime Env | Read-Only Copy Source | Outputs */}
+                      <div className="project-three-pill-bar">
+                        <button
+                          type="button"
+                          className="project-arch-slot is-runtime"
+                          onClick={() => canEdit && selectCardTab(project, "settings")}
+                          title={runtimeInfo.detail}
+                        >
+                          <span className="project-arch-slot-label">
+                            <Cpu size={12} aria-hidden="true" />
+                            {t("① 运行环境")}
+                          </span>
+                          <span className="project-arch-slot-val">{runtimeInfo.title}</span>
+                          <span className="project-arch-slot-sub">{runtimeInfo.detail}</span>
+                        </button>
+                        <button
+                          type="button"
+                          className="project-arch-slot is-source"
+                          onClick={() => canEdit && selectCardTab(project, "settings")}
+                          title={displayExtSource || t("点击配置只读外部仓库路径")}
+                        >
+                          <span className="project-arch-slot-label">
+                            <FolderTree size={12} aria-hidden="true" />
+                            {t("② 外部拷贝源（只读）")}
+                          </span>
+                          <span className="project-arch-slot-val">
+                            {displayExtSource || (extFiles.length > 0 ? t("未填路径（点此配置）") : t("无外部文件依赖"))}
+                          </span>
+                          <span className="project-arch-slot-sub">
+                            {extFiles.length > 0
+                              ? t("纯 python3 拷贝 {0} 项 · 绝不在此建 .venv", extFiles.length)
+                              : t("所有模块已自包含在项目内")}
+                          </span>
+                        </button>
+                        <div className="project-arch-slot is-output" title={`${project.slug}/outputs/`}>
+                          <span className="project-arch-slot-label">
+                            <Package size={12} aria-hidden="true" />
+                            {t("③ 实验输出目录")}
+                          </span>
+                          <span className="project-arch-slot-val">{`${project.slug}/outputs/`}</span>
+                          <span className="project-arch-slot-sub">{t("严格锁定在项目目录内部")}</span>
+                        </div>
+                      </div>
+
                       <div className="project-run-grid">
                         <div className="project-cmd-bar">
                           <span className="project-cmd-tag">{t("快检")}</span>
@@ -2045,80 +2152,137 @@ export function ProjectsLibrary() {
 
                   {activeTab === "settings" && canEdit && (
                     <div className="project-settings-pane">
-                      <div className="projects-env-fields">
-                        <label className="form-label">
-                          {t("项目两级分类（一级领域 / 二级子类）")}
-                          <select
-                            className="field"
-                            value={envDraft.category_id}
-                            onChange={(event) =>
-                              setEnvDrafts((prev) => ({
-                                ...prev,
-                                [project.id]: { ...envDraft, category_id: event.target.value },
-                              }))
-                            }
-                          >
-                            <option value="">{t("未分类")}</option>
-                            {projectCatTree.parents.map((parent) => {
-                              const children = projectCatTree.childrenByParent.get(parent.id) ?? [];
-                              return (
-                                <optgroup key={parent.id} label={projectCatName(parent)}>
-                                  <option value={parent.id}>{projectCatName(parent)}</option>
-                                  {children.map((child) => (
-                                    <option key={child.id} value={child.id}>
-                                      {`${projectCatName(parent)} / ${projectCatName(child)}`}
-                                    </option>
-                                  ))}
-                                </optgroup>
-                              );
-                            })}
-                          </select>
-                        </label>
-                        <label className="form-label">
-                          {t("本项目本机 Python / WSL2 命令")}
-                          <input
-                            className="field"
-                            value={envDraft.local_python}
-                            placeholder={t("如：cd ~/assignment2-systems-main && uv run、~/.../.venv/bin/python 或 python.exe")}
-                            onChange={(event) =>
-                              setEnvDrafts((prev) => ({
-                                ...prev,
-                                [project.id]: { ...envDraft, local_python: event.target.value },
-                              }))
-                            }
-                            maxLength={400}
-                          />
-                        </label>
-                        <label className="form-label">
-                          {t("外部仓库本机路径（自动拷贝所需文件）")}
-                          <input
-                            className="field"
-                            value={envDraft.external_source_dir}
-                            placeholder={t("如：~/assignment2-systems-main 或 F:\\Desktop\\job\\agent\\assignment2-systems-main")}
-                            onChange={(event) =>
-                              setEnvDrafts((prev) => ({
-                                ...prev,
-                                [project.id]: { ...envDraft, external_source_dir: event.target.value },
-                              }))
-                            }
-                            maxLength={400}
-                          />
-                        </label>
-                        <label className="form-label">
-                          {t("本项目本地数据目录（可选）")}
-                          <input
-                            className="field"
-                            value={envDraft.data_dir}
-                            placeholder={t("例如：/path/to/data")}
-                            onChange={(event) =>
-                              setEnvDrafts((prev) => ({
-                                ...prev,
-                                [project.id]: { ...envDraft, data_dir: event.target.value },
-                              }))
-                            }
-                            maxLength={400}
-                          />
-                        </label>
+                      <div className="project-sep-grid">
+                        <section className="project-sep-card is-runtime">
+                          <div className="project-sep-head">
+                            <span className="project-sep-title">
+                              <Cpu size={14} aria-hidden="true" />
+                              {t("① 本机运行环境（Python / GPU）")}
+                            </span>
+                            <button type="button" className="text-button" onClick={() => setIsManagingEnvs(true)}>
+                              {t("管理环境列表 →")}
+                            </button>
+                          </div>
+                          <label className="form-label">
+                            {t("从已保存的环境列表中选择")}
+                            <select
+                              className="field"
+                              value={
+                                savedLocalEnvs.some((e) => e.command.trim() === envDraft.local_python.trim())
+                                  ? envDraft.local_python.trim()
+                                  : "__custom__"
+                              }
+                              onChange={(event) => {
+                                const val = event.target.value;
+                                if (val !== "__custom__") {
+                                  setEnvDrafts((prev) => ({
+                                    ...prev,
+                                    [project.id]: { ...envDraft, local_python: val },
+                                  }));
+                                }
+                              }}
+                            >
+                              {savedLocalEnvs.map((env) => (
+                                <option key={env.id} value={env.command}>
+                                  {`${env.name} (${envKindLabel(env.kind, locale)})`}
+                                </option>
+                              ))}
+                              <option value="__custom__">{t("自定义命令…")}</option>
+                            </select>
+                          </label>
+                          <label className="form-label">
+                            {t("运行命令 / Python 路径")}
+                            <input
+                              className="field project-mono-input"
+                              value={envDraft.local_python}
+                              placeholder={t("如：cd ~/assignment2-systems-main && uv run、auto:wsl-uv 或 python.exe")}
+                              onChange={(event) =>
+                                setEnvDrafts((prev) => ({
+                                  ...prev,
+                                  [project.id]: { ...envDraft, local_python: event.target.value },
+                                }))
+                              }
+                              maxLength={400}
+                            />
+                          </label>
+                        </section>
+
+                        <section className="project-sep-card is-source">
+                          <div className="project-sep-head">
+                            <span className="project-sep-title">
+                              <FolderTree size={14} aria-hidden="true" />
+                              {t("② 外部仓库（只读拷贝源）与分类")}
+                            </span>
+                            <span className="project-sep-badge is-source">{t("只读拷贝 · 不建 .venv")}</span>
+                          </div>
+                          <label className="form-label">
+                            {t("外部仓库本机路径（填 F:\\... 时 WSL2 自动转 /mnt/f/...）")}
+                            <input
+                              className="field project-mono-input"
+                              value={envDraft.external_source_dir}
+                              placeholder={t("如：F:\\Desktop\\job\\agent\\assignment2-systems-main 或 ~/assignment2-systems-main")}
+                              onChange={(event) =>
+                                setEnvDrafts((prev) => ({
+                                  ...prev,
+                                  [project.id]: { ...envDraft, external_source_dir: event.target.value },
+                                }))
+                              }
+                              maxLength={400}
+                            />
+                            {envDraft.external_source_dir.trim() &&
+                              toWslPosixPath(envDraft.external_source_dir) !== envDraft.external_source_dir.trim() && (
+                                <span className="project-parsed-hint">
+                                  <Check size={12} aria-hidden="true" />
+                                  {t("WSL2 映射：{0}", toWslPosixPath(envDraft.external_source_dir))}
+                                </span>
+                              )}
+                          </label>
+                          <div className="project-field-grid">
+                            <label className="form-label">
+                              {t("项目两级分类（一级领域 / 二级子类）")}
+                              <select
+                                className="field"
+                                value={envDraft.category_id}
+                                onChange={(event) =>
+                                  setEnvDrafts((prev) => ({
+                                    ...prev,
+                                    [project.id]: { ...envDraft, category_id: event.target.value },
+                                  }))
+                                }
+                              >
+                                <option value="">{t("未分类")}</option>
+                                {projectCatTree.parents.map((parent) => {
+                                  const children = projectCatTree.childrenByParent.get(parent.id) ?? [];
+                                  return (
+                                    <optgroup key={parent.id} label={projectCatName(parent)}>
+                                      <option value={parent.id}>{projectCatName(parent)}</option>
+                                      {children.map((child) => (
+                                        <option key={child.id} value={child.id}>
+                                          {`${projectCatName(parent)} / ${projectCatName(child)}`}
+                                        </option>
+                                      ))}
+                                    </optgroup>
+                                  );
+                                })}
+                              </select>
+                            </label>
+                            <label className="form-label">
+                              {t("本项目本地数据目录（可选）")}
+                              <input
+                                className="field project-mono-input"
+                                value={envDraft.data_dir}
+                                placeholder={t("例如：/path/to/data")}
+                                onChange={(event) =>
+                                  setEnvDrafts((prev) => ({
+                                    ...prev,
+                                    [project.id]: { ...envDraft, data_dir: event.target.value },
+                                  }))
+                                }
+                                maxLength={400}
+                              />
+                            </label>
+                          </div>
+                        </section>
                       </div>
                       <div className="project-settings-actions">
                         <button type="button" className="button button-small" onClick={() => setAssemblerTarget(project)}>
@@ -2201,6 +2365,8 @@ export function ProjectsLibrary() {
       {assemblerTarget !== undefined && (
         <ProjectAssemblerModal
           initialProject={assemblerTarget}
+          savedEnvs={savedLocalEnvs}
+          onOpenEnvManager={() => setIsManagingEnvs(true)}
           tasks={tasks}
           categories={categories}
           plans={plans}
@@ -2217,6 +2383,14 @@ export function ProjectsLibrary() {
               void refreshLibrary().catch(() => undefined);
             }
           }}
+        />
+      )}
+
+      {isManagingEnvs && (
+        <LocalEnvsModal
+          envs={savedLocalEnvs}
+          onChange={updateSavedLocalEnvs}
+          onClose={() => setIsManagingEnvs(false)}
         />
       )}
 

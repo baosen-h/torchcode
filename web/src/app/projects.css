@@ -1204,3 +1204,284 @@
   font-weight: 500;
   white-space: nowrap;
 }
+
+/* Visual 3-Part Architecture Strip (Runtime Env | Read-Only Copy Source | Outputs) */
+.project-three-pill-bar {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.project-arch-slot {
+  display: grid;
+  gap: 3px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid #2b2b34;
+  border-left-width: 3px;
+  background: #141418;
+  min-width: 0;
+  text-align: left;
+}
+.project-arch-slot.is-runtime {
+  border-left-color: #4ade80;
+}
+.project-arch-slot.is-source {
+  border-left-color: #60a5fa;
+}
+.project-arch-slot.is-output {
+  border-left-color: #ed8939;
+}
+button.project-arch-slot {
+  cursor: pointer;
+  font: inherit;
+  transition: border-color 120ms ease, background 120ms ease;
+}
+button.project-arch-slot:hover {
+  background: #1a1b22;
+  border-color: #3e3e4d;
+}
+.project-arch-slot-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  font-weight: 560;
+  color: #9f9db0;
+}
+.project-arch-slot.is-runtime .project-arch-slot-label {
+  color: #86efac;
+}
+.project-arch-slot.is-source .project-arch-slot-label {
+  color: #93c5fd;
+}
+.project-arch-slot.is-output .project-arch-slot-label {
+  color: #f6b57f;
+}
+.project-arch-slot-val {
+  font-family: var(--font-mono), ui-monospace, monospace;
+  font-size: 12px;
+  color: #e6e4ee;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.project-arch-slot-sub {
+  font-size: 12px;
+  color: #868496;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+@media (max-width: 780px) {
+  .project-three-pill-bar {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Separated Settings Sections inside Project Card & Modal */
+.project-sep-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.project-sep-card {
+  display: grid;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  border: 1px solid #2d2d37;
+  border-top-width: 2px;
+  background: #15151a;
+  min-width: 0;
+  align-content: start;
+}
+.project-sep-card.is-runtime {
+  border-top-color: #4ade80;
+}
+.project-sep-card.is-source {
+  border-top-color: #60a5fa;
+}
+.project-sep-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 10px;
+}
+.project-sep-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #eceaf3;
+}
+.project-sep-card.is-runtime .project-sep-title svg {
+  color: #4ade80;
+}
+.project-sep-card.is-source .project-sep-title svg {
+  color: #60a5fa;
+}
+.project-sep-badge {
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 500;
+}
+.project-sep-badge.is-runtime {
+  background: rgba(74, 222, 128, 0.12);
+  color: #86efac;
+}
+.project-sep-badge.is-source {
+  background: rgba(96, 165, 250, 0.14);
+  color: #93c5fd;
+}
+@media (max-width: 780px) {
+  .project-sep-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Saved Local Environments Modal */
+.project-envs-modal {
+  gap: 14px;
+}
+.project-envs-intro {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+.project-env-cards {
+  display: grid;
+  gap: 8px;
+}
+.project-env-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 9px;
+  border: 1px solid #2e2e38;
+  background: #16161c;
+}
+.project-env-item.is-default {
+  border-color: rgba(74, 222, 128, 0.42);
+  background: rgba(74, 222, 128, 0.06);
+}
+.project-env-item-main {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+  flex: 1 1 240px;
+}
+.project-env-item-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: #f0eef6;
+}
+.project-env-item-cmd {
+  font-family: var(--font-mono), ui-monospace, monospace;
+  font-size: 12px;
+  color: #f6c499;
+  overflow-wrap: anywhere;
+}
+.project-env-item-note {
+  font-size: 12px;
+  color: #9795a8;
+}
+.project-env-item-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+.project-env-kind-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 500;
+}
+.project-env-kind-badge.is-wsl-auto {
+  background: rgba(74, 222, 128, 0.14);
+  color: #86efac;
+}
+.project-env-kind-badge.is-wsl-uv {
+  background: rgba(96, 165, 250, 0.15);
+  color: #93c5fd;
+}
+.project-env-kind-badge.is-wsl-venv {
+  background: rgba(167, 139, 250, 0.15);
+  color: #c4b5fd;
+}
+.project-env-kind-badge.is-windows {
+  background: rgba(237, 137, 57, 0.15);
+  color: #fdba74;
+}
+.project-env-default-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: rgba(74, 222, 128, 0.18);
+  color: #bbf7d0;
+  font-size: 12px;
+}
+.project-env-add-form {
+  display: grid;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  border: 1px dashed #373744;
+  background: #141419;
+}
+.project-env-add-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 13px;
+  color: #eceaf3;
+}
+.project-env-add-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.project-env-picker-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.project-env-pill-choice {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  border-radius: 8px;
+  border: 1px solid #30303b;
+  background: #1a1a22;
+  color: #cac8d8;
+  font-size: 12px;
+  cursor: pointer;
+  transition: border-color 120ms ease, background 120ms ease, color 120ms ease;
+}
+.project-env-pill-choice:hover {
+  border-color: #4f6f59;
+  color: #fff;
+}
+.project-env-pill-choice.is-active {
+  border-color: #4ade80;
+  background: rgba(74, 222, 128, 0.14);
+  color: #dcfce7;
+}

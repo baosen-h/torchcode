@@ -1,0 +1,74 @@
+{
+  "change": {
+    "id": "projects-local-envs-list-and-three-way-separation",
+    "date": "2026-12-15",
+    "title": {
+      "zh-CN": "项目库上线「本机运行环境列表」、视觉三段分离（运行环境 / 只读拷贝源 / 输出目录）与 `UV_PROJECT_ENVIRONMENT` 高速 WSL2 隔离",
+      "en": "Projects Saved Local Environments Manager, Visual 3-Part Architecture Strip, and Fast Native WSL2 `UV_PROJECT_ENVIRONMENT`"
+    },
+    "summary": {
+      "zh-CN": "把容易混淆的「用哪个 Python/GPU 跑」、「从哪里拷贝外部文件」与「产物写在哪」彻底可视化拆离并同步更新 `run.sh` 与 Web AI 提示词：1) 项目库新增「本机环境列表」管理弹窗（`web/src/lib/local-envs.ts` + `web/src/components/local-envs-modal.tsx` + `projects-library.tsx`）：集中保存你的多套 Windows/WSL2 环境（含「WSL2 自动独立环境 (`auto:wsl-uv`)」与已有 `uv`/`.venv` 环境），支持一键切换与设默认；2) 全流程视觉三色分离（运行环境绿条 / 只读外部拷贝源蓝条 / 项目内 `outputs/` 橙条），并自动把 Windows `F:\\...` 路径预览和同步命令转成安全的 `/mnt/f/...`；3) `api/project_export.py` 升级 `run.sh` 与 Web AI 提示词：`bash run.sh sync-external` 直接走系统 `python3`（0.05 秒完成，绝不触发 `uv` 装包）、已有原生 WSL2 `.venv` 优先直连不重建、未配环境的新项目自动通过 `UV_PROJECT_ENVIRONMENT=\"$HOME/.local/share/torchcode-venvs/<slug>\"` 在 WSL2 原生 ext4 盘建环境，彻底杜绝往 Windows `/mnt/f/` 建慢速 `.venv` 或触发 `Failed to hardlink` 警告。",
+      "en": "Visually and technically separate Runtime Environment, Read-Only External Copy Source, and Project Outputs across UI, exported `run.sh`, and Web AI prompts: 1) Add Saved Local Environments Manager (`local-envs.ts`, `local-envs-modal.tsx`, `projects-library.tsx`) storing multiple named PC/WSL2 environments (including `auto:wsl-uv` and existing `uv`/`.venv` runners) with 1-click selection and defaults; 2) Add a color-coded 3-part architecture strip (Runtime Env / Read-Only Copy Source / Project `outputs/`) across Run & Scripts, Iterate & Env, and Create Project modal, auto-displaying `/mnt/<drive>/...` paths in WSL2 commands; 3) Upgrade `run.sh` and Web AI prompts (`api/project_export.py`): `sync-external` runs via stdlib `python3` in 0.05s without invoking `uv`, existing native Linux `.venv` binaries launch directly without reinstalls, and new projects or `/mnt/` paths automatically use `UV_PROJECT_ENVIRONMENT=\"$HOME/.local/share/torchcode-venvs/<slug>\"` on fast native WSL2 ext4."
+    }
+  },
+  "section": "六、实现练习",
+  "paths": {
+    "api": [
+      "api/project_export.py"
+    ],
+    "web": [
+      "web/src/lib/local-envs.ts",
+      "web/src/components/local-envs-modal.tsx",
+      "web/src/components/projects-library.tsx",
+      "web/src/app/projects.css",
+      "web/src/lib/translations.ts"
+    ]
+  },
+  "problem": {
+    "key": "torchcode-build.select-wsl-venv-strategy",
+    "title": "实现 WSL2 项目的运行环境路由与 `UV_PROJECT_ENVIRONMENT` 防慢盘策略",
+    "title_en": "Implement WSL2 Runtime Routing & Native-Disk UV_PROJECT_ENVIRONMENT Selection",
+    "difficulty": "Easy",
+    "categories": ["Web 开发与数据工程/数据管线、备份与发布"],
+    "description": "实现 TorchCode 导出脚本 `run.sh` 的核心调度逻辑 `choose_wsl_runner(command, uv_project_dir, slug, subcommand)`：根据子命令与路径判断最优执行方式，确保 `sync-external` 秒级走纯 `python3`，已存在的原生 Linux 盘环境不重装，而指向 Windows `/mnt/` 盘或 `auto:wsl-uv` 模式时必须把 `UV_PROJECT_ENVIRONMENT` 重定向到 WSL2 原生高速盘 `$HOME/.local/share/torchcode-venvs/<slug>`。\n\n### Signature\n```python\ndef choose_wsl_runner(command: str, uv_project_dir: str, slug: str, subcommand: str) -> dict:\n    # Returns: {'runner': str, 'uv_project_env': str | None}\n```\n\n### Requirements\n- `if subcommand == 'sync-external'`: 返回 `{'runner': 'python3', 'uv_project_env': None}`（零依赖秒级拷贝）\n- `if command == 'auto:wsl-uv'`: 返回 `{'runner': 'uv', 'uv_project_env': f'$HOME/.local/share/torchcode-venvs/{slug}'}`\n- `if uv_project_dir.startswith('/mnt/')`: 返回 `{'runner': 'uv', 'uv_project_env': f'$HOME/.local/share/torchcode-venvs/{slug}'}`（禁止在 `/mnt/` 建 `.venv`）\n- 否则若 `uv_project_dir` 非空：返回 `{'runner': 'direct_venv_or_uv', 'uv_project_env': None}`；均为空时返回 `{'runner': 'python3', 'uv_project_env': None}`\n\n### Steps\n1. 先特判 `subcommand == 'sync-external'` → 直接返回 `python3`\n2. 再判断 `command == 'auto:wsl-uv'` 或 `uv_project_dir.startswith('/mnt/')` → 设置原生盘 `UV_PROJECT_ENVIRONMENT`\n3. 其余按 `uv_project_dir` 是否非空返回 `direct_venv_or_uv` 或 `python3`\n\n> **提示**\n> 在 WSL2 下把 `.venv` 放在 `$HOME/.local/share/...` 原生 ext4 盘，源码留在 `/mnt/f/...`，可彻底避免跨文件系统硬链接失败与导入卡顿。",
+    "description_en": "Implement `choose_wsl_runner(command, uv_project_dir, slug, subcommand)` modeling TorchCode's `run.sh` dispatch: run `sync-external` via plain `python3`, redirect `UV_PROJECT_ENVIRONMENT` to fast native ext4 `$HOME/.local/share/torchcode-venvs/<slug>` for `auto:wsl-uv` or `/mnt/` paths, and reuse existing native Linux `.venv` directly otherwise.\n\n### Signature\n```python\ndef choose_wsl_runner(command: str, uv_project_dir: str, slug: str, subcommand: str) -> dict:\n    # Returns: {'runner': str, 'uv_project_env': str | None}\n```\n\n### Requirements\n- `if subcommand == 'sync-external'`: return `{'runner': 'python3', 'uv_project_env': None}`\n- `if command == 'auto:wsl-uv'` or `uv_project_dir.startswith('/mnt/')`: return `{'runner': 'uv', 'uv_project_env': f'$HOME/.local/share/torchcode-venvs/{slug}'}`\n- Otherwise if `uv_project_dir` is non-empty: return `{'runner': 'direct_venv_or_uv', 'uv_project_env': None}`; else `{'runner': 'python3', 'uv_project_env': None}`\n\n### Steps\n1. Short-circuit `sync-external` -> `python3`\n2. Guard `auto:wsl-uv` and `/mnt/` paths with native-disk `UV_PROJECT_ENVIRONMENT`\n3. Fall back to `direct_venv_or_uv` or `python3`\n\n> **Hint**\n> Keeping `.venv` on WSL2's native ext4 disk via `UV_PROJECT_ENVIRONMENT` avoids slow NTFS imports and hardlink failures.",
+    "examples": [
+      {
+        "input": "choose_wsl_runner('auto:wsl-uv', '/mnt/f/repo', 'cs336-2', 'sync-external')",
+        "output": "{'runner': 'python3', 'uv_project_env': None}",
+        "explanation": "sync-external 只需标准库拷贝文件，直接走 python3 不触发 uv。",
+        "explanation_en": "sync-external uses stdlib file copy via plain python3 without invoking uv."
+      },
+      {
+        "input": "choose_wsl_runner('uv run', '/mnt/f/Desktop/repo', 'cs336-2', 'smoke')",
+        "output": "{'runner': 'uv', 'uv_project_env': '$HOME/.local/share/torchcode-venvs/cs336-2'}",
+        "explanation": "检测到 /mnt/ 路径，自动把虚拟环境重定向到 WSL2 原生高速盘。",
+        "explanation_en": "Detects /mnt/ path and redirects the venv to WSL2's native ext4 disk."
+      }
+    ],
+    "images": [],
+    "initial_code": "# ✏️ YOUR IMPLEMENTATION HERE\n\ndef choose_wsl_runner(command: str, uv_project_dir: str, slug: str, subcommand: str) -> dict:\n    pass  # Route sync-external to python3 and guard /mnt/ paths with native-disk UV_PROJECT_ENVIRONMENT\n",
+    "solution": "### 背景与直觉\n在 WSL2 中对 `/mnt/f/...` 直接跑 `uv run --project /mnt/f/...` 会把 70+ 个 Linux wheel 装进慢速 Windows NTFS 盘并触发硬链接失败警告；同时把 `sync-external` 也丢进 `uv run` 会导致单纯拷个文件也要等建虚拟环境。\n\n### 核心思路与手算推演\n不变量：`sync-external` 永远不触发 `uv`；任何 `/mnt/` 或 `auto:wsl-uv` 路径都把 `uv_project_env` 固定到 `$HOME/.local/share/torchcode-venvs/{slug}`。\n手算样例：`(command='cd ~/a2 && uv run', uv_project_dir='/home/u/a2', slug='cs336-2', subcommand='smoke')` → 非 `sync-external`、非 `auto:wsl-uv`、不以 `/mnt/` 开头、且 `uv_project_dir` 非空 → 返回 `{'runner': 'direct_venv_or_uv', 'uv_project_env': None}`。\n\n### 完整代码\n```python\ndef choose_wsl_runner(command: str, uv_project_dir: str, slug: str, subcommand: str) -> dict:\n    if subcommand.strip() == 'sync-external':\n        return {'runner': 'python3', 'uv_project_env': None}\n    fast_venv = f'$HOME/.local/share/torchcode-venvs/{slug.strip()}'\n    cmd = command.strip().lower()\n    proj = uv_project_dir.strip()\n    if cmd == 'auto:wsl-uv' or proj.startswith('/mnt/'):\n        return {'runner': 'uv', 'uv_project_env': fast_venv}\n    if proj:\n        return {'runner': 'direct_venv_or_uv', 'uv_project_env': None}\n    return {'runner': 'python3', 'uv_project_env': None}\n```\n\n### 复杂度分析\n设 `L` 为路径字符串长度。时间复杂度 $O(L)$；额外空间复杂度 $O(L)$。\n\n### 常见误区\n- **把 `sync-external` 判断放在 `auto:wsl-uv` 之后**：会导致拷贝文件前依然先触发 `uv` 建环境。\n- **忘记拦截 `/mnt/` 前缀**：在 Windows 挂载盘上建 `.venv` 既慢又破坏原有 Windows 环境。\n- **未对 `command` 做 `.strip().lower()`**：大小写或首尾空格会导致 `auto:wsl-uv` 匹配失效。\n\n**一句话记住**：拷贝走 `python3`，`/mnt/` 盘与自动隔离走原生盘 `UV_PROJECT_ENVIRONMENT`，原生 Linux 环境直连秒开。",
+    "solution_en": "### Context & Intuition\nRunning `uv run --project /mnt/f/...` in WSL2 installs dozens of Linux wheels onto slow Windows NTFS and triggers hardlink warnings; routing `sync-external` through `uv` also wastes time building a venv just to copy files.\n\n### Core Idea & Hand-Worked Trace\nInvariant: `sync-external` never touches `uv`; any `/mnt/` or `auto:wsl-uv` path sets `uv_project_env` to `$HOME/.local/share/torchcode-venvs/{slug}`.\nTrace: `('cd ~/a2 && uv run', '/home/u/a2', 'cs336-2', 'smoke')` -> not `sync-external`, not `auto:wsl-uv`, not `/mnt/`, non-empty `uv_project_dir` -> `{'runner': 'direct_venv_or_uv', 'uv_project_env': None}`.\n\n### Complete Code\n```python\ndef choose_wsl_runner(command: str, uv_project_dir: str, slug: str, subcommand: str) -> dict:\n    if subcommand.strip() == 'sync-external':\n        return {'runner': 'python3', 'uv_project_env': None}\n    fast_venv = f'$HOME/.local/share/torchcode-venvs/{slug.strip()}'\n    cmd = command.strip().lower()\n    proj = uv_project_dir.strip()\n    if cmd == 'auto:wsl-uv' or proj.startswith('/mnt/'):\n        return {'runner': 'uv', 'uv_project_env': fast_venv}\n    if proj:\n        return {'runner': 'direct_venv_or_uv', 'uv_project_env': None}\n    return {'runner': 'python3', 'uv_project_env': None}\n```\n\n### Complexity Analysis\nFor string length `L`: time $O(L)$; extra space $O(L)$.\n\n### Common Pitfalls\n- **Checking `auto:wsl-uv` before `sync-external`**: triggers slow venv setup just to copy files.\n- **Skipping `/mnt/` guard**: creates slow broken venvs on Windows drives.\n- **Missing `.strip().lower()`**: causes case/whitespace mismatch on `auto:wsl-uv`.\n\n**Key Takeaway**: Use `python3` for file sync, redirect `/mnt/` and auto envs to native ext4 via `UV_PROJECT_ENVIRONMENT`, and run native Linux venvs directly.",
+    "test_cases": [
+      {
+        "id": "sync-always-python3",
+        "name": "sync-external 永远走 python3",
+        "code": "assert choose_wsl_runner('auto:wsl-uv', '/mnt/f/repo', 'cs336-2', 'sync-external') == {'runner': 'python3', 'uv_project_env': None}",
+        "enabled": true
+      },
+      {
+        "id": "mnt-redirects-to-native-ext4",
+        "name": "/mnt/ 路径自动隔离到原生盘",
+        "code": "assert choose_wsl_runner('uv run', '/mnt/f/Desktop/repo', 'cs336-2', 'smoke') == {'runner': 'uv', 'uv_project_env': '$HOME/.local/share/torchcode-venvs/cs336-2'}",
+        "enabled": true
+      },
+      {
+        "id": "native-linux-direct-venv",
+        "name": "原生 Linux 环境直连不重定向",
+        "code": "assert choose_wsl_runner('cd ~/a2 && uv run', '/home/u/a2', 'cs336-2', 'full') == {'runner': 'direct_venv_or_uv', 'uv_project_env': None}",
+        "enabled": true
+      }
+    ]
+  }
+}

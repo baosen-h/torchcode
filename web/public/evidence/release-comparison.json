@@ -1,32 +1,32 @@
 {
   "protocol": 2,
   "date": "2026-12-15",
-  "previous_release": "projects-run-ui-fix-and-json-quality-healthbar",
-  "current_release": "wsl-runsh-path-uv-fallback-and-extdir-auto-infer",
+  "previous_release": "wsl-runsh-path-uv-fallback-and-extdir-auto-infer",
+  "current_release": "projects-local-envs-list-and-three-way-separation",
   "comparison_id": "remove-card-system-20261207",
   "profile": "windows-local-v2",
   "runs": 9,
   "dataset_sha256": "9940cfac68f8d6a88e25541e015c3f5cf57e9b065a60d71c32993d025c10918e",
   "metrics": {
     "library-desktop": {
-      "before_ms": 141,
-      "after_ms": 327,
-      "delta_pct": 131.9
+      "before_ms": 327,
+      "after_ms": 315,
+      "delta_pct": -3.7
     },
     "problem-desktop": {
-      "before_ms": 127,
-      "after_ms": 322,
-      "delta_pct": 153.5
+      "before_ms": 322,
+      "after_ms": 281,
+      "delta_pct": -12.7
     },
     "library-mobile": {
-      "before_ms": 1164,
-      "after_ms": 1152,
-      "delta_pct": -1.0
+      "before_ms": 1152,
+      "after_ms": 1085,
+      "delta_pct": -5.8
     },
     "problem-mobile": {
-      "before_ms": 1131,
-      "after_ms": 1176,
-      "delta_pct": 4.0
+      "before_ms": 1176,
+      "after_ms": 1128,
+      "delta_pct": -4.1
     }
   },
   "validation": {
@@ -37,5 +37,5 @@
     "accessibility_audit": "passed",
     "workflows_failures": 0
   },
-  "scope": "Fixed non-login WSL2 `bash run.sh` uv PATH lookup (prepends $HOME/.local/bin:$HOME/.cargo/bin + falls back to $UV_PROJECT_DIR/.venv/bin/python), added WSL2 delegation in run.cmd (`wsl.exe bash ./run.sh %*`), auto-inferred external_source_dir from local_python across backend export and Projects UI, translated Windows drive paths to /mnt/<drive>/... inside run.py on POSIX, and replaced PowerShell-breaking `<...>` placeholders with quoted paths + inline jump button. Local desktop latency delta reflects laptop CPU power-state variance only (zero changes to /problems routes)."
+  "scope": "Added Saved Local Environments Manager (local-envs.ts, local-envs-modal.tsx) in /projects supporting multiple named Windows/WSL2 envs including auto:wsl-uv, added visual 3-part separation strip (Runtime Env / Read-Only External Copy Source / Project Outputs) across Run & Scripts, Iterate & Env, and Create Project modal, upgraded exported run.sh (pure python3 sync-external fast path, direct native Linux .venv reuse, UV_PROJECT_ENVIRONMENT=$HOME/.local/share/torchcode-venvs/<slug> guard for /mnt/ drives), and updated Web AI prompts to explicitly separate runtime env from read-only external copy source."
 }

@@ -336,7 +336,8 @@ def _is_wsl_or_posix_hint(local_python: str = "") -> bool:
         return False
     lower = hint.lower()
     return (
-        "uv " in lower
+        lower == "auto:wsl-uv"
+        or "uv " in lower
         or lower.startswith("uv")
         or "wsl" in lower
         or hint.startswith("~/")
@@ -344,14 +345,19 @@ def _is_wsl_or_posix_hint(local_python: str = "") -> bool:
     )
 
 
-def _to_bash_path_expr(raw_path: str) -> str:
-    """Convert a POSIX, ~/, or Windows drive path into a double-quoted bash path expression."""
-    cleaned = (raw_path or "").strip()
+def _to_wsl_posix_path(raw_path: str) -> str:
+    cleaned = (raw_path or "").strip().strip('"').strip("'")
     win_match = re.match(r"^([A-Za-z]):[\\/](.*)$", cleaned)
     if win_match:
         drive = win_match.group(1).lower()
-        rest = win_match.group(2).replace("\\", "/").replace('"', '\\"')
-        return f'"/mnt/{drive}/{rest}"'
+        rest = win_match.group(2).replace("\\", "/").rstrip("/")
+        return f"/mnt/{drive}/{rest}" if rest else f"/mnt/{drive}"
+    return cleaned
+
+
+def _to_bash_path_expr(raw_path: str) -> str:
+    """Convert a POSIX, ~/, or Windows drive path into a double-quoted bash path expression."""
+    cleaned = _to_wsl_posix_path(raw_path)
     escaped = cleaned.replace('"', '\\"')
     if escaped.startswith("~/"):
         return f'"$HOME/{escaped[2:]}"'
@@ -380,10 +386,13 @@ def _render_run_cmd(local_python: str = "") -> str:
     )
 
 
-def _render_run_sh(local_python: str = "", external_source_dir: str = "") -> str:
+def _render_run_sh(local_python: str = "", external_source_dir: str = "", slug: str = "torchcode-project") -> str:
     hint = (local_python or "").strip()
-    inferred_ext = _infer_external_source_dir(hint, external_source_dir)
-    uv_dir = _extract_uv_project_dir(hint) or (inferred_ext if "uv" in hint.lower() else "")
+    lower_hint = hint.lower()
+    safe_slug = slugify_name(slug or "torchcode-project")
+    # Strict separation: UV_PROJECT_DIR comes ONLY from local_python (never from external_source_dir!)
+    uv_dir = _extract_uv_project_dir(hint)
+    ext_dir = (external_source_dir or "").strip()
     posix_py = ""
     if hint.startswith("~/") or hint.startswith("/"):
         posix_py = hint.split()[0]
@@ -394,25 +403,74 @@ def _render_run_sh(local_python: str = "", external_source_dir: str = "") -> str
         'export PATH="$HOME/.local/bin:$HOME/.cargo/bin:$HOME/.rye/shims:$HOME/miniconda3/bin:$HOME/anaconda3/bin:/usr/local/bin:$PATH"',
         'SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"',
         'cd "$SCRIPT_DIR"',
+        f'FAST_VENV="$HOME/.local/share/torchcode-venvs/{safe_slug}"',
+        "",
+        "# Fast path: sync-external only copies files using stdlib python3 (never triggers uv / .venv rebuilds)",
+        'if [ "${1:-}" = "sync-external" ]; then',
+        '  exec python3 "$SCRIPT_DIR/run.py" "$@"',
+        "fi",
         "",
     ]
-    if "uv" in hint.lower():
+    if lower_hint == "auto:wsl-uv":
+        lines.extend([
+            "# Auto-isolated WSL2 env on fast native Linux disk (never creates .venv on /mnt/ Windows drives)",
+            'python3 "$SCRIPT_DIR/run.py" sync-external --quiet || true',
+            'export UV_PROJECT_ENVIRONMENT="$FAST_VENV"',
+            'if [ -x "$FAST_VENV/bin/python" ] && [ "${TORCHCODE_FORCE_SYNC:-0}" != "1" ]; then',
+            '  exec "$FAST_VENV/bin/python" "$SCRIPT_DIR/run.py" "$@"',
+            "fi",
+            'if command -v uv >/dev/null 2>&1; then',
+            '  if [ -f "$SCRIPT_DIR/pyproject.toml" ]; then',
+            '    exec uv run --project "$SCRIPT_DIR" python "$SCRIPT_DIR/run.py" "$@"',
+        ])
+        if ext_dir:
+            lines.extend([
+                f"  elif [ -f {_to_bash_path_expr(ext_dir)}/pyproject.toml ]; then",
+                f'    exec uv run --project {_to_bash_path_expr(ext_dir)} python "$SCRIPT_DIR/run.py" "$@"',
+            ])
+        lines.extend([
+            "  else",
+            '    uv venv "$FAST_VENV"',
+            '    if [ -f "$SCRIPT_DIR/requirements.txt" ]; then uv pip install --python "$FAST_VENV/bin/python" -r "$SCRIPT_DIR/requirements.txt" || true; fi',
+            '    exec "$FAST_VENV/bin/python" "$SCRIPT_DIR/run.py" "$@"',
+            "  fi",
+            "else",
+            '  echo "[ERROR] uv not found in WSL2 PATH. Install uv or select an existing WSL2 env in TorchCode." >&2',
+            "  exit 127",
+            "fi",
+        ])
+    elif "uv" in lower_hint:
         if uv_dir:
             lines.append(f"UV_PROJECT_DIR={_to_bash_path_expr(uv_dir)}")
             lines.extend([
+                "# Fast path: reuse existing native Linux .venv directly without triggering uv sync/reinstall",
+                'case "$UV_PROJECT_DIR" in',
+                "  /mnt/*)",
+                '    export UV_PROJECT_ENVIRONMENT="$FAST_VENV"',
+                '    if [ -x "$FAST_VENV/bin/python" ] && [ "${TORCHCODE_FORCE_SYNC:-0}" != "1" ]; then',
+                '      exec "$FAST_VENV/bin/python" "$SCRIPT_DIR/run.py" "$@"',
+                "    fi",
+                "    ;;",
+                "  *)",
+                '    if [ -x "$UV_PROJECT_DIR/.venv/bin/python" ] && [ "${TORCHCODE_FORCE_SYNC:-0}" != "1" ]; then',
+                '      exec "$UV_PROJECT_DIR/.venv/bin/python" "$SCRIPT_DIR/run.py" "$@"',
+                "    fi",
+                "    ;;",
+                "esac",
                 'if command -v uv >/dev/null 2>&1; then',
                 '  exec uv run --project "$UV_PROJECT_DIR" python "$SCRIPT_DIR/run.py" "$@"',
-                'elif [ -x "$UV_PROJECT_DIR/.venv/bin/python" ]; then',
-                '  exec "$UV_PROJECT_DIR/.venv/bin/python" "$SCRIPT_DIR/run.py" "$@"',
                 "else",
-                '  echo "[ERROR] Neither uv nor $UV_PROJECT_DIR/.venv/bin/python was found in WSL2 PATH." >&2',
-                '  echo "Install uv or pass your Python path in TorchCode Projects -> Iterate & Env." >&2',
+                '  echo "[ERROR] Neither $UV_PROJECT_DIR/.venv/bin/python nor uv was found in WSL2 PATH." >&2',
+                '  echo "Configure your WSL2 env in TorchCode -> Projects -> Local Environments." >&2',
                 "  exit 127",
                 "fi",
             ])
         else:
             lines.extend([
-                'if command -v uv >/dev/null 2>&1; then',
+                'case "$SCRIPT_DIR" in /mnt/*) export UV_PROJECT_ENVIRONMENT="$FAST_VENV" ;; esac',
+                'if [ -x "$FAST_VENV/bin/python" ] && [ "${TORCHCODE_FORCE_SYNC:-0}" != "1" ]; then',
+                '  exec "$FAST_VENV/bin/python" "$SCRIPT_DIR/run.py" "$@"',
+                'elif command -v uv >/dev/null 2>&1; then',
                 '  exec uv run python "$SCRIPT_DIR/run.py" "$@"',
                 'elif [ -x "$SCRIPT_DIR/.venv/bin/python" ]; then',
                 '  exec "$SCRIPT_DIR/.venv/bin/python" "$SCRIPT_DIR/run.py" "$@"',
@@ -425,7 +483,10 @@ def _render_run_sh(local_python: str = "", external_source_dir: str = "") -> str
         lines.append('exec "$PY_BIN" "$SCRIPT_DIR/run.py" "$@"')
     else:
         lines.extend([
-            'if [ -x "$SCRIPT_DIR/.venv/bin/python" ]; then',
+            'case "$SCRIPT_DIR" in /mnt/*) export UV_PROJECT_ENVIRONMENT="$FAST_VENV" ;; esac',
+            'if [ -x "$FAST_VENV/bin/python" ]; then',
+            '  exec "$FAST_VENV/bin/python" "$SCRIPT_DIR/run.py" "$@"',
+            'elif [ -x "$SCRIPT_DIR/.venv/bin/python" ]; then',
             '  exec "$SCRIPT_DIR/.venv/bin/python" "$SCRIPT_DIR/run.py" "$@"',
             'elif command -v uv >/dev/null 2>&1 && [ -f "$SCRIPT_DIR/pyproject.toml" ]; then',
             '  exec uv run python "$SCRIPT_DIR/run.py" "$@"',
@@ -640,11 +701,12 @@ def main() -> int:
     parser.add_argument("--data", default="", help="Optional local dataset file or directory path")
     parser.add_argument("--from", dest="from_dir", default="", help="External starter repo directory for copying needed files")
     parser.add_argument("--force", action="store_true", help="Overwrite existing copied external files during sync-external")
+    parser.add_argument("--quiet", action="store_true", help="Silence output when all external files are already present")
     args = parser.parse_args()
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
     (ROOT / "data").mkdir(parents=True, exist_ok=True)
     if args.command == "sync-external":
-        return sync_external_files(args.from_dir, force=args.force, quiet_if_present=False)
+        return sync_external_files(args.from_dir, force=args.force, quiet_if_present=args.quiet)
     if args.command == "check":
         return cmd_check()
     if args.command == "test":
@@ -838,7 +900,7 @@ def build_project_zip(
         add_text("run.cmd", _render_run_cmd(request.local_python))
         sh_info = zipfile.ZipInfo(f"{slug}/run.sh")
         sh_info.external_attr = 0o100755 << 16
-        archive.writestr(sh_info, _render_run_sh(request.local_python, inferred_ext).encode("utf-8"))
+        archive.writestr(sh_info, _render_run_sh(request.local_python, inferred_ext, slug=slug).encode("utf-8"))
         add_text("manifest.json", json.dumps(manifest, ensure_ascii=False, indent=2) + "\n")
         add_text("COMPOSE_PROMPT.md", _render_compose_prompt(project_name, goal, request.env_mode, module_rows))
         add_text("README.md", _render_readme(project_name, slug, goal, request.env_mode, len(module_rows)))
@@ -1225,21 +1287,32 @@ def _format_env_note(request: ProjectExportRequest) -> str:
     base = (
         "Reuse the user's active Python/Conda/uv PyTorch environment (never reinstall torch)."
         if request.env_mode == "reuse"
-        else "Assume an isolated `.venv` (`uv venv` / `python -m venv .venv`) with minimal packages."
+        else "Assume an isolated `.venv` with minimal packages."
     )
     hint = (request.local_python or "").strip()
     if not hint:
-        return base
+        return (
+            f"{base} Runtime environment is strictly separated from any external starter repo directory "
+            "(never create `.venv` on Windows `/mnt/` drives)."
+        )
     lower = hint.lower()
+    if lower == "auto:wsl-uv":
+        return (
+            "User chose **Auto-Isolated WSL2 Native Linux Env**: exported `run.sh` automatically sets "
+            "`UV_PROJECT_ENVIRONMENT=\"$HOME/.local/share/torchcode-venvs/<slug>\"` so `uv` creates and reuses a fast "
+            "native ext4 `.venv` in WSL2 (reading `pyproject.toml` if copied via `external_files`, NEVER creating `.venv` on `/mnt/`). "
+            "Write POSIX-safe code that auto-detects CUDA via `torch.cuda.is_available()`."
+        )
     if "uv " in lower or lower.startswith("uv") or "wsl" in lower or hint.startswith("~/") or hint.startswith("/"):
         return (
-            f"{base} User runs this project on their **local PC WSL2/Linux environment**: `{hint}` "
-            "(prefer Linux/POSIX paths, `uv run python ...` when uv is used, and auto-detect CUDA GPU via `torch.cuda.is_available()`)."
+            f"{base} User runs this project in their **existing local PC WSL2/Linux environment**: `{hint}` "
+            "(exported `run.sh` invokes that native Linux `.venv` directly without reinstalling packages or creating `.venv` on `/mnt/`; "
+            "`sync-external` runs via stdlib `python3`; prefer POSIX paths and auto-detect CUDA GPU via `torch.cuda.is_available()`)."
         )
     parsed_py = normalize_local_python(hint)
     if parsed_py:
-        return f"{base} Detected local Python interpreter: `{parsed_py}` (exported `run.cmd` invokes it directly without Activate.ps1)."
-    return f"{base} User's local environment / activation hint: `{hint}`."
+        return f"{base} Detected local Windows Python interpreter: `{parsed_py}` (exported `run.cmd` invokes it directly without Activate.ps1)."
+    return f"{base} User's local environment hint: `{hint}`."
 
 
 def _render_context_repo_section(request: ProjectExportRequest) -> list[str]:
@@ -1248,13 +1321,21 @@ def _render_context_repo_section(request: ProjectExportRequest) -> list[str]:
     ext_dir = (request.external_source_dir or "").strip()
     if not tree and not files and not ext_dir:
         return []
+    wsl_ext = _to_wsl_posix_path(ext_dir) if ext_dir else ""
+    path_line = (
+        f"- **只读外部仓库本机路径**：`{ext_dir}`"
+        + (f"（WSL2 自动映射：`{wsl_ext}`）" if wsl_ext and wsl_ext != ext_dir else "")
+        if ext_dir
+        else ""
+    )
     lines: list[str] = [
-        "## 参考外部仓库结构与配置文件（供复用与本地自动拷贝）",
-        *([f"- **外部仓库本机路径**：`{ext_dir}`"] if ext_dir else []),
-        "- 请阅读下方外部仓库目录树与配置文件（如 `pyproject.toml`）：",
-        "  1. **直接对齐外部仓库的依赖版本、Python 版本与可导入包名**（不要重复造轮子或引入冲突依赖）；",
-        "  2. **绝不要把外部仓库已有的大文件源码粘贴进 `files`**（无需上传进 TorchCode 网页）：只需在返回 JSON 的 **`external_files`** 数组中列出需要拷贝进本项目的相对路径（例如 `[{\"src\": \"cs336-basics/pyproject.toml\", \"dst\": \"cs336-basics/pyproject.toml\", \"reason\": \"依赖配置\"}]`），TorchCode 会自动生成本地一键拷贝命令并在 `run.py` 运行前自动同步所需文件！",
-        "  3. 全程保持 **简短清晰**，只输出合法 JSON。",
+        "## 外部参考仓库（只读拷贝源 — 与运行环境、输出目录完全分离）",
+        *([path_line] if path_line else []),
+        "- **严格边界（绝不混淆）**：",
+        "  1. **外部仓库仅为只读文件来源**：绝不要修改外部仓库、绝不要把 `.venv` 或任何 `outputs/` 写入外部仓库目录；",
+        "  2. **对齐依赖与包名**：阅读下方目录树与配置文件（如 `pyproject.toml`），复用外部仓库已定义的包/模块签名，不重复造轮子；",
+        "  3. **零网页上传、声明式自动拷贝**：绝不要把外部仓库已有大文件源码粘贴进 `files`；只需在 JSON 的 **`external_files`** 数组中列出需要拷贝进本项目的相对路径（例如 `[{\"src\": \"cs336-basics/pyproject.toml\", \"dst\": \"cs336-basics/pyproject.toml\", \"reason\": \"依赖配置\"}]`），TorchCode 会用纯 `python3` 秒级同步所需文件到本项目内；",
+        "  4. 全程保持 **简短清晰**，只输出合法 JSON。",
         "",
     ]
     if tree:
@@ -1585,7 +1666,7 @@ def build_saved_project_zip(
         add_text("run.cmd", _render_run_cmd(effective_local_python))
         sh_info = zipfile.ZipInfo(f"{slug}/run.sh")
         sh_info.external_attr = 0o100755 << 16
-        archive.writestr(sh_info, _render_run_sh(effective_local_python, effective_external_dir).encode("utf-8"))
+        archive.writestr(sh_info, _render_run_sh(effective_local_python, effective_external_dir, slug=slug).encode("utf-8"))
         add_text("manifest.json", json.dumps(manifest, ensure_ascii=False, indent=2) + "\n")
         add_text("README.md", _render_readme(project_name, slug, goal, resolved_env_mode, len(module_rows)))
         add_text("data/.gitkeep", "")

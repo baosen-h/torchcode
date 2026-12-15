@@ -85,7 +85,9 @@
         "web/src/lib/repo-context.ts",
         "web/src/components/environment-manager.tsx",
         "web/src/components/problem-quality-bar.tsx",
-        "web/src/components/problem-import.tsx"
+        "web/src/components/problem-import.tsx",
+        "web/src/lib/local-envs.ts",
+        "web/src/components/local-envs-modal.tsx"
       ]
     },
     {
@@ -170,6 +172,20 @@
     }
   ],
   "changes": [
+    {
+      "id": "projects-local-envs-list-and-three-way-separation",
+      "date": "2026-12-15",
+      "title": {
+        "zh-CN": "项目库上线「本机运行环境列表」、视觉三段分离（运行环境 / 只读拷贝源 / 输出目录）与 `UV_PROJECT_ENVIRONMENT` 高速 WSL2 隔离",
+        "en": "Projects Saved Local Environments Manager, Visual 3-Part Architecture Strip, and Fast Native WSL2 `UV_PROJECT_ENVIRONMENT`"
+      },
+      "summary": {
+        "zh-CN": "把容易混淆的「用哪个 Python/GPU 跑」、「从哪里拷贝外部文件」与「产物写在哪」彻底可视化拆离并同步更新 `run.sh` 与 Web AI 提示词：1) 项目库新增「本机环境列表」管理弹窗（`web/src/lib/local-envs.ts` + `web/src/components/local-envs-modal.tsx` + `projects-library.tsx`）：集中保存你的多套 Windows/WSL2 环境（含「WSL2 自动独立环境 (`auto:wsl-uv`)」与已有 `uv`/`.venv` 环境），支持一键切换与设默认；2) 全流程视觉三色分离（运行环境绿条 / 只读外部拷贝源蓝条 / 项目内 `outputs/` 橙条），并自动把 Windows `F:\\...` 路径预览和同步命令转成安全的 `/mnt/f/...`；3) `api/project_export.py` 升级 `run.sh` 与 Web AI 提示词：`bash run.sh sync-external` 直接走系统 `python3`（0.05 秒完成，绝不触发 `uv` 装包）、已有原生 WSL2 `.venv` 优先直连不重建、未配环境的新项目自动通过 `UV_PROJECT_ENVIRONMENT=\"$HOME/.local/share/torchcode-venvs/<slug>\"` 在 WSL2 原生 ext4 盘建环境，彻底杜绝往 Windows `/mnt/f/` 建慢速 `.venv` 或触发 `Failed to hardlink` 警告。",
+        "en": "Visually and technically separate Runtime Environment, Read-Only External Copy Source, and Project Outputs across UI, exported `run.sh`, and Web AI prompts: 1) Add Saved Local Environments Manager (`local-envs.ts`, `local-envs-modal.tsx`, `projects-library.tsx`) storing multiple named PC/WSL2 environments (including `auto:wsl-uv` and existing `uv`/`.venv` runners) with 1-click selection and defaults; 2) Add a color-coded 3-part architecture strip (Runtime Env / Read-Only Copy Source / Project `outputs/`) across Run & Scripts, Iterate & Env, and Create Project modal, auto-displaying `/mnt/<drive>/...` paths in WSL2 commands; 3) Upgrade `run.sh` and Web AI prompts (`api/project_export.py`): `sync-external` runs via stdlib `python3` in 0.05s without invoking `uv`, existing native Linux `.venv` binaries launch directly without reinstalls, and new projects or `/mnt/` paths automatically use `UV_PROJECT_ENVIRONMENT=\"$HOME/.local/share/torchcode-venvs/<slug>\"` on fast native WSL2 ext4."
+      },
+      "problemKey": "torchcode-build.select-wsl-venv-strategy",
+      "problemId": "custom_20309865cfaa5b25905b7f5c4c3bea86"
+    },
     {
       "id": "wsl-runsh-path-uv-fallback-and-extdir-auto-infer",
       "date": "2026-12-15",
