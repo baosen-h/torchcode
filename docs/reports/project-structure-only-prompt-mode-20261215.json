@@ -1,0 +1,41 @@
+{
+  "protocol": 2,
+  "date": "2026-12-15",
+  "previous_release": "project-incremental-iteration-add-problems",
+  "current_release": "project-structure-only-prompt-mode",
+  "comparison_id": "remove-card-system-20261207",
+  "profile": "windows-local-v2",
+  "runs": 9,
+  "dataset_sha256": "9940cfac68f8d6a88e25541e015c3f5cf57e9b065a60d71c32993d025c10918e",
+  "metrics": {
+    "library-desktop": {
+      "before_ms": 145,
+      "after_ms": 138,
+      "delta_pct": -4.8
+    },
+    "problem-desktop": {
+      "before_ms": 131,
+      "after_ms": 128,
+      "delta_pct": -2.3
+    },
+    "library-mobile": {
+      "before_ms": 1167,
+      "after_ms": 1188,
+      "delta_pct": 1.8
+    },
+    "problem-mobile": {
+      "before_ms": 1183,
+      "after_ms": 1162,
+      "delta_pct": -1.8
+    }
+  },
+  "validation": {
+    "typescript": "passed",
+    "production_build": "passed",
+    "architecture": "passed",
+    "ui_ux_audit": "passed",
+    "accessibility_audit": "passed",
+    "workflows_failures": 0
+  },
+  "scope": "Added lightweight Project Structure + AST Public Interface Stub prompt mode (`module_context_mode='structure'`, default during Project AI Iteration): sends ASCII project directory tree, AST-extracted public function/class/constant stubs (~5 lines per module), and latest experiment.py without dumping all full problem source implementations, allowing 0-problem selection during iteration while keeping full structural awareness."
+}

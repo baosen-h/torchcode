@@ -1367,4 +1367,11 @@ export const ENGLISH: Record<string, string> = {
   "带上已有模块与最新 experiment.py，可优化脚本或在目标中要求追加新题": "Includes existing modules & experiment.py; refine scripts or ask to add new problems",
   "本次迭代需求（改脚本 / 新增题目）": "Iteration request (update scripts / add new problems)",
   "例如：新增 Problem (nsys_profile) 题目模块并串联进 experiment.py": "e.g., Add Problem (nsys_profile) as a new module and wire into experiment.py",
+  "已自动附带 `{0}/` 项目目录树 + {1} 个已有模块的公开接口签名与当前脚本（不贴各题完整实现，省 Token）": "Auto-attaches `{0}/` project tree + public API signatures of {1} existing module(s) & scripts (omits full problem code to save tokens)",
+  "发送给 Web AI 的模块粒度": "Module detail sent to Web AI",
+  "仅发项目结构 + 公开签名（推荐 · 省 Token）": "Project Tree + Public Signatures Only (Recommended)",
+  "附带所选题目完整源码": "Include Full Code of Selected Problems",
+  "将发送轻量项目结构：`{0}/`（含 {1} 个已有模块签名 + 最新脚本）": "Sending lightweight structure: `{0}/` ({1} module signatures + latest scripts)",
+  "不需要发送全部题目完整代码，Web AI 仍能 100% 掌握项目目录、模块名与所有可导入函数签名。": "No need to send all problem implementations—Web AI still sees the full directory tree, module names, and exact importable signatures.",
+  "可选：额外附带特定题目的完整实现源码（当前已选 {0} 题，0 题也可直接生成）": "Optional: attach full code of specific problems ({0} selected; 0 works fine)",
 };

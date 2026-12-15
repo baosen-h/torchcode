@@ -318,8 +318,11 @@ export function ProjectAssemblerModal({
   const folderInputRef = useRef<HTMLInputElement>(null);
   const singleContextInputRef = useRef<HTMLInputElement>(null);
 
+  const [moduleContextMode, setModuleContextMode] = useState<"structure" | "full">(() =>
+    initialProject ? "structure" : "full",
+  );
   const [selectedIds, setSelectedIds] = useState<string[]>(() => {
-    if (initialProject?.modules?.length) return initialProject.modules.map((m) => m.task_id).slice(0, 40);
+    if (initialProject?.modules?.length) return [];
     if (initialPlan?.items?.length) return initialPlan.items.map((i) => i.task_id).slice(0, 40);
     return [];
   });
@@ -364,7 +367,7 @@ export function ProjectAssemblerModal({
   const canGeneratePrompt =
     creationMode === "from_content"
       ? Boolean(selectedDocId || sourceContent.trim() || contextTree.trim() || contextFiles.length > 0)
-      : selectedIds.length > 0;
+      : selectedIds.length > 0 || Boolean(initialProject && moduleContextMode === "structure");
 
   function applyStudyPlan(planId: string) {
     setStudyPlanId(planId);
@@ -531,6 +534,7 @@ export function ProjectAssemblerModal({
               task_ids: selectedIds,
               goal: goal.trim(),
               code_source: codeSource,
+              module_context_mode: moduleContextMode,
               env_mode: envMode,
               data_mode: dataMode,
               data_dir: dataMode === "real" ? dirClean : "",
@@ -847,63 +851,173 @@ export function ProjectAssemblerModal({
                     onChange={(event) => setSourceContent(event.target.value)}
                   />
                 </label>
+                {initialProject && (
+                  <p className="project-structure-hint">
+                    <Check size={13} aria-hidden="true" />
+                    <span>
+                      {t(
+                        "已自动附带 `{0}/` 项目目录树 + {1} 个已有模块的公开接口签名与当前脚本（不贴各题完整实现，省 Token）",
+                        initialProject.slug,
+                        initialProject.modules.length,
+                      )}
+                    </span>
+                  </p>
+                )}
               </div>
             ) : (
               <div className="project-picker-stack">
-                <label className="form-label">
-                  {t("从题集快速带入")}
-                  <select className="field" value={studyPlanId} onChange={(event) => applyStudyPlan(event.target.value)}>
-                    <option value="">{t("自由挑选题目…")}</option>
-                    {plans.map((p) => (
-                      <option key={p.id} value={p.id}>
-                        {(locale === "en" && p.title_en) || p.title} ({p.items.length})
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <div className="project-picker-header">
-                  <label className="search-field project-picker-search">
-                    <Search size={14} aria-hidden="true" />
-                    <input
-                      type="search"
-                      value={query}
-                      placeholder={t("筛选题目（已选置顶）…")}
-                      onChange={(event) => setQuery(event.target.value)}
-                    />
-                  </label>
-                  <div className="project-picker-actions">
-                    <span className="muted">{t("已选 {0}/100", selectedIds.length)}</span>
-                    <button type="button" className="text-button" onClick={() => setSelectedIds([])}>
-                      {t("清空")}
-                    </button>
+                <div className="project-env-row">
+                  <span className="project-env-label">{t("发送给 Web AI 的模块粒度")}</span>
+                  <button
+                    type="button"
+                    className={`project-pill ${moduleContextMode === "structure" ? "is-active" : ""}`}
+                    onClick={() => setModuleContextMode("structure")}
+                  >
+                    {t("仅发项目结构 + 公开签名（推荐 · 省 Token）")}
+                  </button>
+                  <button
+                    type="button"
+                    className={`project-pill ${moduleContextMode === "full" ? "is-active" : ""}`}
+                    onClick={() => {
+                      setModuleContextMode("full");
+                      if (initialProject?.modules?.length && selectedIds.length === 0) {
+                        setSelectedIds(initialProject.modules.map((m) => m.task_id).slice(0, 40));
+                      }
+                    }}
+                  >
+                    {t("附带所选题目完整源码")}
+                  </button>
+                </div>
+
+                {initialProject && moduleContextMode === "structure" ? (
+                  <div className="project-structure-card">
+                    <div className="project-structure-head">
+                      <strong>
+                        <FolderTree size={14} aria-hidden="true" />
+                        {t("将发送轻量项目结构：`{0}/`（含 {1} 个已有模块签名 + 最新脚本）", initialProject.slug, initialProject.modules.length)}
+                      </strong>
+                      <small>{t("不需要发送全部题目完整代码，Web AI 仍能 100% 掌握项目目录、模块名与所有可导入函数签名。")}</small>
+                    </div>
+                    <div className="project-ext-file-strip">
+                      {initialProject.modules.map((m) => (
+                        <span key={m.task_id} className="project-ext-file-pill" title={m.title || m.role}>
+                          <code>{`modules/${m.module}.py`}</code>
+                        </span>
+                      ))}
+                      {initialProject.files.map((f) => (
+                        <span key={f.path} className="project-ext-file-pill">
+                          <code>{f.path}</code>
+                        </span>
+                      ))}
+                    </div>
+                    <details className="project-structure-extra">
+                      <summary>
+                        {t("可选：额外附带特定题目的完整实现源码（当前已选 {0} 题，0 题也可直接生成）", selectedIds.length)}
+                      </summary>
+                      <div className="project-picker-stack" style={{ marginTop: 8 }}>
+                        <div className="project-picker-header">
+                          <label className="search-field project-picker-search">
+                            <Search size={14} aria-hidden="true" />
+                            <input
+                              type="search"
+                              value={query}
+                              placeholder={t("筛选题目（已选置顶）…")}
+                              onChange={(event) => setQuery(event.target.value)}
+                            />
+                          </label>
+                          <div className="project-picker-actions">
+                            <span className="muted">{t("已选 {0}/100", selectedIds.length)}</span>
+                            <button type="button" className="text-button" onClick={() => setSelectedIds([])}>
+                              {t("清空")}
+                            </button>
+                          </div>
+                        </div>
+                        <div className="project-task-list project-task-list-tall">
+                          {visibleTasks.slice(0, 100).map((task) => {
+                            const checked = selectedSet.has(task.id);
+                            const hasDraft = Boolean(task.progress.draft_updated_at);
+                            return (
+                              <label key={task.id} className={`project-task-row ${checked ? "is-checked" : ""}`}>
+                                <input type="checkbox" checked={checked} onChange={() => toggleTask(task.id)} />
+                                <span className="project-task-title">
+                                  #{task.problem_number} {problemTitle(task, locale)}
+                                </span>
+                                <span className="project-task-badges">
+                                  {task.progress.status === "solved" && (
+                                    <span className="study-code-pill is-solved">
+                                      <Check size={11} />
+                                      {t("已通过")}
+                                    </span>
+                                  )}
+                                  {hasDraft && <span className="study-code-pill is-draft">{t("草稿")}</span>}
+                                  <DifficultyBadge difficulty={task.difficulty} />
+                                </span>
+                              </label>
+                            );
+                          })}
+                          {!visibleTasks.length && <p className="muted project-task-empty">{t("没有匹配的题目")}</p>}
+                        </div>
+                      </div>
+                    </details>
                   </div>
-                </div>
-                <CompactCategoryFilter categories={categories} value={categoryFilter} onChange={setCategoryFilter} />
-                <div className="project-task-list project-task-list-tall">
-                  {visibleTasks.slice(0, 100).map((task) => {
-                    const checked = selectedSet.has(task.id);
-                    const hasDraft = Boolean(task.progress.draft_updated_at);
-                    return (
-                      <label key={task.id} className={`project-task-row ${checked ? "is-checked" : ""}`}>
-                        <input type="checkbox" checked={checked} onChange={() => toggleTask(task.id)} />
-                        <span className="project-task-title">
-                          #{task.problem_number} {problemTitle(task, locale)}
-                        </span>
-                        <span className="project-task-badges">
-                          {task.progress.status === "solved" && (
-                            <span className="study-code-pill is-solved">
-                              <Check size={11} />
-                              {t("已通过")}
-                            </span>
-                          )}
-                          {hasDraft && <span className="study-code-pill is-draft">{t("草稿")}</span>}
-                          <DifficultyBadge difficulty={task.difficulty} />
-                        </span>
+                ) : (
+                  <>
+                    <label className="form-label">
+                      {t("从题集快速带入")}
+                      <select className="field" value={studyPlanId} onChange={(event) => applyStudyPlan(event.target.value)}>
+                        <option value="">{t("自由挑选题目…")}</option>
+                        {plans.map((p) => (
+                          <option key={p.id} value={p.id}>
+                            {(locale === "en" && p.title_en) || p.title} ({p.items.length})
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <div className="project-picker-header">
+                      <label className="search-field project-picker-search">
+                        <Search size={14} aria-hidden="true" />
+                        <input
+                          type="search"
+                          value={query}
+                          placeholder={t("筛选题目（已选置顶）…")}
+                          onChange={(event) => setQuery(event.target.value)}
+                        />
                       </label>
-                    );
-                  })}
-                  {!visibleTasks.length && <p className="muted project-task-empty">{t("没有匹配的题目")}</p>}
-                </div>
+                      <div className="project-picker-actions">
+                        <span className="muted">{t("已选 {0}/100", selectedIds.length)}</span>
+                        <button type="button" className="text-button" onClick={() => setSelectedIds([])}>
+                          {t("清空")}
+                        </button>
+                      </div>
+                    </div>
+                    <CompactCategoryFilter categories={categories} value={categoryFilter} onChange={setCategoryFilter} />
+                    <div className="project-task-list project-task-list-tall">
+                      {visibleTasks.slice(0, 100).map((task) => {
+                        const checked = selectedSet.has(task.id);
+                        const hasDraft = Boolean(task.progress.draft_updated_at);
+                        return (
+                          <label key={task.id} className={`project-task-row ${checked ? "is-checked" : ""}`}>
+                            <input type="checkbox" checked={checked} onChange={() => toggleTask(task.id)} />
+                            <span className="project-task-title">
+                              #{task.problem_number} {problemTitle(task, locale)}
+                            </span>
+                            <span className="project-task-badges">
+                              {task.progress.status === "solved" && (
+                                <span className="study-code-pill is-solved">
+                                  <Check size={11} />
+                                  {t("已通过")}
+                                </span>
+                              )}
+                              {hasDraft && <span className="study-code-pill is-draft">{t("草稿")}</span>}
+                              <DifficultyBadge difficulty={task.difficulty} />
+                            </span>
+                          </label>
+                        );
+                      })}
+                      {!visibleTasks.length && <p className="muted project-task-empty">{t("没有匹配的题目")}</p>}
+                    </div>
+                  </>
+                )}
               </div>
             )}
 

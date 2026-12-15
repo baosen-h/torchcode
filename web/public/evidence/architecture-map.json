@@ -173,6 +173,20 @@
   ],
   "changes": [
     {
+      "id": "project-structure-only-prompt-mode",
+      "date": "2026-12-15",
+      "title": {
+        "zh-CN": "项目迭代上线「仅发项目结构 + 模块公开签名」省 Token 模式（无需发全部题目源码，Web AI 仍完整掌握项目目录与接口）",
+        "en": "Add Lightweight Project Structure + Public AST Interface Prompt Mode (No Full Problem Code Dump Needed)"
+      },
+      "summary": {
+        "zh-CN": "解决项目题目增多后把全部题目完整源码发给 Web AI 太冗长、且不勾选题目又怕 Web AI 不知道项目结构的问题（`api/project_export.py` + `api/main.py` + `projects-library.tsx`）：1) 新增 Python AST 公开接口提取器 `extract_module_interface`（仅提取顶层大写常量、公开函数与类/方法签名，忽略函数体与私有辅助函数，单模块从 200 行压缩到 ~5 行）与项目目录树生成器（`{slug}/modules/mXX.py`、`experiment.py`、`outputs/`、`external_files`）；2) `ProjectExportRequest` 新增 `module_context_mode: 'structure' | 'full'`，迭代已有项目时默认开启「仅发项目结构 + 公开签名」模式——即使勾选 0 道题也能直接生成提示词，Web AI 依然 100% 掌握完整目录树、已有模块签名与当前脚本；若需排查某道题内部实现，可按需在折叠列表里额外勾选 1–2 道题或切换全量模式。",
+        "en": "Eliminate prompt bloat as projects grow while giving Web AI full structural awareness (`api/project_export.py`, `api/main.py`, `projects-library.tsx`): 1) Add AST-based `extract_module_interface` (extracting only top-level constants, public functions, and class/method signatures while omitting function bodies and private helpers) plus an ASCII project directory tree (`{slug}/modules/*.py`, `experiment.py`, `outputs/`, `external_files`); 2) Add `module_context_mode: 'structure' | 'full'` defaulting to lightweight `'structure'` during Project AI Iteration—even with 0 checked problems, Web AI receives the complete project tree, all existing module signatures, and latest scripts, with an optional collapsible picker to attach full code for specific problems when debugging."
+      },
+      "problemKey": "torchcode-build.extract-ast-module-interface",
+      "problemId": "custom_ec0877b8d366532bbc15227c64188e7f"
+    },
+    {
       "id": "project-incremental-iteration-add-problems",
       "date": "2026-12-15",
       "title": {

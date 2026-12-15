@@ -98,7 +98,8 @@
           "torchcode-build.inspect-problem-quality-health",
           "torchcode-build.infer-starter-repo-and-wsl-path",
           "torchcode-build.select-wsl-venv-strategy",
-          "torchcode-build.merge-incremental-project-modules"
+          "torchcode-build.merge-incremental-project-modules",
+          "torchcode-build.extract-ast-module-interface"
         ]
       },
       {
@@ -3104,6 +3105,55 @@
           "id": "empty-tail-fallback",
           "name": "空后缀回退 module",
           "code": "assert merge_project_modules([], ['x.!!!']) == [{'problem_key': 'x.!!!', 'module': 'm01_module'}]",
+          "enabled": true
+        }
+      ]
+    },
+    {
+      "key": "torchcode-build.extract-ast-module-interface",
+      "title": "用 Python AST 提取模块的轻量公开接口签名（省略函数体）",
+      "title_en": "Extract Compact Public Module API Stubs Using Python AST",
+      "difficulty": "Medium",
+      "categories": [
+        "Web 开发与数据工程/数据管线、备份与发布"
+      ],
+      "description": "实现 TorchCode 轻量项目结构提示词中的 AST 接口提取函数 `extract_public_stubs(source)`：解析一段 Python 源码，仅保留对外公开的顶层大写常量（`NAME = ...`）、公开顶层函数签名（`def fn(...): ...`）与公开类及公开/`__init__`/`__call__` 方法签名，省略所有实现体与单下划线 `_` 开头的私有符号。\n\n### Signature\n```python\ndef extract_public_stubs(source: str) -> str:\n    # Return newline-joined public API stub lines using ast.parse + ast.unparse\n```\n\n### Requirements\n- 忽略所有名称以 `_` 开头的顶层函数、类与常量；类内部保留非 `_` 开头的方法以及 `__init__`、`__call__`\n- 函数签名格式为 `def <name>(<args>)[ -> <ret>]: ...`（异步函数前缀 `async def`）；常量格式为 `<NAME> = ...`（仅匹配全大写 `name.isupper()`）\n- 若 `source` 存在 `SyntaxError` 或无公开符号，返回空字符串 `\"\"`\n\n### Steps\n1. `ast.parse(source)` 解析顶层 `tree.body`（捕获 `SyntaxError` 返回 `\"\"`）\n2. 依次遍历顶层节点：处理 `FunctionDef`/`AsyncFunctionDef`、`ClassDef`、`Assign`/`AnnAssign`，用 `ast.unparse` 还原参数与返回注解\n3. 拼接返回非空接口存根文本\n\n> **提示**\n> 用 AST 存根代替完整函数体发给 Web AI，可以把多模块项目的上下文体积压缩 90% 以上，同时保持 100% 精确的导入名与参数契约。",
+      "description_en": "Implement `extract_public_stubs(source)` used by TorchCode's lightweight project-structure prompt mode: parse Python code with `ast` and output compact public stubs for uppercase top-level constants (`NAME = ...`), public functions (`def fn(...): ...`), and public classes with public/`__init__`/`__call__` methods, omitting bodies and `_`-prefixed private symbols.\n\n### Signature\n```python\ndef extract_public_stubs(source: str) -> str:\n    # Return newline-joined public API stub lines using ast.parse + ast.unparse\n```\n\n### Requirements\n- Skip `_`-prefixed top-level functions, classes, and constants; inside classes keep non-`_` methods plus `__init__` and `__call__`\n- Format functions as `def <name>(<args>)[ -> <ret>]: ...` (`async def` for async) and uppercase constants as `<NAME> = ...`\n- Return `\"\"` on `SyntaxError` or when no public symbols exist\n\n### Steps\n1. Parse `source` via `ast.parse` (return `\"\"` on `SyntaxError`)\n2. Walk top-level statements (`FunctionDef`/`AsyncFunctionDef`, `ClassDef`, `Assign`/`AnnAssign`) using `ast.unparse` for args and annotations\n3. Join and return the stub lines\n\n> **Hint**\n> Sending AST stubs instead of full bodies cuts multi-module prompt size by >90% while preserving exact import and signature contracts.",
+      "examples": [
+        {
+          "input": "extract_public_stubs('CONFIG = {}\\ndef _priv(): pass\\ndef run(x: int) -> int:\\n    return x + 1')",
+          "output": "'CONFIG = ...\\ndef run(x: int) -> int: ...'",
+          "explanation": "保留公开常量与公开函数签名，省略私有 _priv 与函数体。",
+          "explanation_en": "Keeps uppercase constant and public function stub while omitting _priv and body."
+        },
+        {
+          "input": "extract_public_stubs('class Model:\\n    def __init__(self, d): self.d = d\\n    def _helper(self): pass\\n    def forward(self, x): return x')",
+          "output": "'class Model:\\n    def __init__(self, d): ...\\n    def forward(self, x): ...'",
+          "explanation": "类内保留 __init__ 与公开 forward，跳过私有 _helper。",
+          "explanation_en": "Keeps __init__ and public forward inside Model while skipping _helper."
+        }
+      ],
+      "images": [],
+      "initial_code": "import ast\n\n# ✏️ YOUR IMPLEMENTATION HERE\n\ndef extract_public_stubs(source: str) -> str:\n    pass  # Parse with ast and return public constants/functions/classes stub lines\n",
+      "solution": "### 背景与直觉\n项目里模块一多（例如 8–10 道题），每次让 Web AI 迭代都把所有模块的完整实现粘贴进去既费 Token 又容易分散模型注意力；最朴素的截断（按前 500 字符切）会切断函数签名导致 AI 猜错参数。用标准库 `ast` 精准提取公开签名存根，就能零误差压缩上下文。\n\n### 核心思路与手算推演\n不变量：仅遍历模块顶层 `tree.body`，不递归进入函数体内部，且每个公开符号只输出 1 行签名。\n手算样例：输入含 `CONFIG = {}`、`def _priv(): pass`、`def run(x: int) -> int: return x + 1` → 第 1 项命中全大写 `Assign` 输出 `CONFIG = ...`；第 2 项以 `_` 开头跳过；第 3 项用 `ast.unparse` 拼出 `def run(x: int) -> int: ...`。\n\n### 完整代码\n```python\nimport ast\n\ndef extract_public_stubs(source: str) -> str:\n    try:\n        tree = ast.parse(source or '')\n    except SyntaxError:\n        return ''\n    lines: list[str] = []\n    for node in tree.body:\n        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):\n            if node.name.startswith('_'):\n                continue\n            prefix = 'async def' if isinstance(node, ast.AsyncFunctionDef) else 'def'\n            ret = f' -> {ast.unparse(node.returns)}' if node.returns is not None else ''\n            lines.append(f'{prefix} {node.name}({ast.unparse(node.args)}){ret}: ...')\n        elif isinstance(node, ast.ClassDef):\n            if node.name.startswith('_'):\n                continue\n            bases = ', '.join(ast.unparse(b) for b in node.bases)\n            lines.append(f'class {node.name}({bases}):' if bases else f'class {node.name}:')\n            methods = [\n                m for m in node.body\n                if isinstance(m, (ast.FunctionDef, ast.AsyncFunctionDef))\n                and (not m.name.startswith('_') or m.name in ('__init__', '__call__'))\n            ]\n            if not methods:\n                lines.append('    ...')\n            for m in methods:\n                prefix = 'async def' if isinstance(m, ast.AsyncFunctionDef) else 'def'\n                ret = f' -> {ast.unparse(m.returns)}' if m.returns is not None else ''\n                lines.append(f'    {prefix} {m.name}({ast.unparse(m.args)}){ret}: ...')\n        elif isinstance(node, ast.Assign):\n            for target in node.targets:\n                if isinstance(target, ast.Name) and target.id.isupper() and not target.id.startswith('_'):\n                    lines.append(f'{target.id} = ...')\n        elif isinstance(node, ast.AnnAssign) and isinstance(node.target, ast.Name):\n            if node.target.id.isupper() and not node.target.id.startswith('_'):\n                lines.append(f'{node.target.id} = ...')\n    return '\\n'.join(lines)\n```\n\n### 复杂度分析\n设 `N` 为源码字符数、`S` 为顶层符号数。`ast.parse` 与顶层遍历均为 $O(N)$ 时间复杂度；AST 与输出文本占 $O(N)$ 额外空间。\n\n### 常见误区\n- **用 `ast.walk(tree)` 遍历全部节点**：会把函数内部定义的局部嵌套函数误当成模块顶层公开 API。\n- **过滤所有 `_` 开头的方法却忘了放行 `__init__`**：AI 看不到类的构造函数参数，无法正确实例化。\n- **忽略 `SyntaxError`**：用户草稿写到一半时会导致提取崩溃，必须兜底返回空字符串。\n\n**一句话记住**：只扫 `tree.body` + 放行类 `__init__`/`__call__` + `ast.unparse` 还原签名，90% 压缩零失真。",
+      "solution_en": "### Context & Intuition\nDumping full implementations of 10 modules into every Web AI prompt wastes tokens, while naive character truncation breaks function signatures. Parsing with Python's `ast` extracts exact public API stubs with >90% compression.\n\n### Core Idea & Hand-Worked Trace\nInvariant: iterate only top-level `tree.body` (never into function bodies), emitting one stub line per public symbol.\nTrace: `CONFIG = {}` -> `CONFIG = ...`; `def _priv()` -> skipped; `def run(x: int) -> int:` -> `def run(x: int) -> int: ...`.\n\n### Complete Code\n```python\nimport ast\n\ndef extract_public_stubs(source: str) -> str:\n    try:\n        tree = ast.parse(source or '')\n    except SyntaxError:\n        return ''\n    lines: list[str] = []\n    for node in tree.body:\n        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):\n            if node.name.startswith('_'):\n                continue\n            prefix = 'async def' if isinstance(node, ast.AsyncFunctionDef) else 'def'\n            ret = f' -> {ast.unparse(node.returns)}' if node.returns is not None else ''\n            lines.append(f'{prefix} {node.name}({ast.unparse(node.args)}){ret}: ...')\n        elif isinstance(node, ast.ClassDef):\n            if node.name.startswith('_'):\n                continue\n            bases = ', '.join(ast.unparse(b) for b in node.bases)\n            lines.append(f'class {node.name}({bases}):' if bases else f'class {node.name}:')\n            methods = [\n                m for m in node.body\n                if isinstance(m, (ast.FunctionDef, ast.AsyncFunctionDef))\n                and (not m.name.startswith('_') or m.name in ('__init__', '__call__'))\n            ]\n            if not methods:\n                lines.append('    ...')\n            for m in methods:\n                prefix = 'async def' if isinstance(m, ast.AsyncFunctionDef) else 'def'\n                ret = f' -> {ast.unparse(m.returns)}' if m.returns is not None else ''\n                lines.append(f'    {prefix} {m.name}({ast.unparse(m.args)}){ret}: ...')\n        elif isinstance(node, ast.Assign):\n            for target in node.targets:\n                if isinstance(target, ast.Name) and target.id.isupper() and not target.id.startswith('_'):\n                    lines.append(f'{target.id} = ...')\n        elif isinstance(node, ast.AnnAssign) and isinstance(node.target, ast.Name):\n            if node.target.id.isupper() and not node.target.id.startswith('_'):\n                lines.append(f'{node.target.id} = ...')\n    return '\\n'.join(lines)\n```\n\n### Complexity Analysis\nFor source length `N`: time $O(N)$ for AST parse and top-level pass; extra space $O(N)$.\n\n### Common Pitfalls\n- **Using `ast.walk`**: leaks nested local functions as top-level exports.\n- **Dropping `__init__`**: hides constructor arguments needed to instantiate classes.\n- **Not catching `SyntaxError`**: crashes on half-written drafts.\n\n**Key Takeaway**: Walk only `tree.body`, keep `__init__`/`__call__`, and unparse signatures cleanly.",
+      "test_cases": [
+        {
+          "id": "const-and-func",
+          "name": "常量与公开函数过滤私有",
+          "code": "out = extract_public_stubs('CONFIG = {}\\ndef _priv(): pass\\ndef run(x: int) -> int:\\n    return x + 1')\nassert out == 'CONFIG = ...\\ndef run(x: int) -> int: ...'",
+          "enabled": true
+        },
+        {
+          "id": "class-methods",
+          "name": "类保留 init 与公开方法",
+          "code": "out = extract_public_stubs('class Model:\\n    def __init__(self, d): self.d = d\\n    def _helper(self): pass\\n    def forward(self, x): return x')\nassert out == 'class Model:\\n    def __init__(self, d): ...\\n    def forward(self, x): ...'",
+          "enabled": true
+        },
+        {
+          "id": "syntax-error-safe",
+          "name": "语法错误安全返回空串",
+          "code": "assert extract_public_stubs('def broken(:') == ''",
           "enabled": true
         }
       ]

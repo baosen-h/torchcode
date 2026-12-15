@@ -707,6 +707,34 @@ class ProjectExportTests(unittest.TestCase):
                 self.assertEqual(body["project"]["modules"][0]["task_id"], "relu")
                 self.assertTrue(body["project"]["modules"][1]["task_id"].startswith("custom_"))
 
+                # 5. Structure-only mode with ZERO selected task_ids still sends full project tree + public API signatures
+                from api.project_export import extract_module_interface
+                iface = extract_module_interface(
+                    "MODEL_CONFIGS = {'small': 1}\n\ndef _hidden():\n    return 999\n\ndef make_nvtx_tag(name: str) -> str:\n    secret_body = 'DO_NOT_LEAK_BODY'\n    return str(name)\n"
+                )
+                self.assertIn("MODEL_CONFIGS = ...", iface)
+                self.assertIn("def make_nvtx_tag(name: str) -> str: ...", iface)
+                self.assertNotIn("_hidden", iface)
+                self.assertNotIn("DO_NOT_LEAK_BODY", iface)
+
+                struct_resp = client.post(
+                    "/api/projects/prompt-bundle",
+                    json={
+                        "mode": "existing_tasks",
+                        "project_id": project_id,
+                        "task_ids": [],
+                        "module_context_mode": "structure",
+                        "goal": "Optimize report formatting",
+                    },
+                )
+                self.assertEqual(struct_resp.status_code, 200, struct_resp.text)
+                struct_md = struct_resp.json()["bundle_markdown"]
+                self.assertIn("当前项目目录结构", struct_md)
+                self.assertIn("m01_relu.py", struct_md)
+                self.assertIn("m02_nsys_profile.py", struct_md)
+                self.assertIn("def make_nvtx_tag(name): ...", struct_md)
+                self.assertNotIn("return str(name)", struct_md)
+
 
 if __name__ == "__main__":
     unittest.main()

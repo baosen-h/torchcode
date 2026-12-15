@@ -972,6 +972,7 @@ def create_app(database_path=None, environment_manager=None):
                     source_name=source_name,
                     category_hints=hints,
                     existing_project=existing_project,
+                    task_reader=lambda task_id: task_details(task_id, record_open=False),
                 )
             except ValueError as exc:
                 raise HTTPException(status_code=422, detail=str(exc)) from exc

@@ -63,6 +63,7 @@ class ProjectExportRequest(BaseModel):
     problem_count: int | None = Field(default=None, ge=1, le=100)
     goal: str = Field(default="", max_length=1000)
     code_source: Literal["draft_or_solution", "solution", "draft_only"] = "draft_or_solution"
+    module_context_mode: Literal["structure", "full"] = "full"
     env_mode: Literal["reuse", "venv"] = "reuse"
     data_mode: Literal["none", "synthetic", "real"] = "synthetic"
     data_dir: str = Field(default="", max_length=400)
@@ -981,27 +982,118 @@ def _clean_module_stem(raw: str, fallback: str) -> str:
     return cleaned[:48]
 
 
-def _render_existing_project_context(existing_project: dict[str, Any] | None) -> list[str]:
+def extract_module_interface(code: str, fallback_description: str = "") -> str:
+    """Extract a compact public API skeleton (constants, functions, classes + methods) via AST."""
+    src = (code or "").strip()
+    if src:
+        try:
+            tree = ast.parse(src)
+            lines: list[str] = []
+            for node in tree.body:
+                if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                    if node.name.startswith("_"):
+                        continue
+                    prefix = "async def" if isinstance(node, ast.AsyncFunctionDef) else "def"
+                    args_str = ast.unparse(node.args)
+                    ret_str = f" -> {ast.unparse(node.returns)}" if node.returns is not None else ""
+                    lines.append(f"{prefix} {node.name}({args_str}){ret_str}: ...")
+                elif isinstance(node, ast.ClassDef):
+                    if node.name.startswith("_"):
+                        continue
+                    bases = ", ".join(ast.unparse(b) for b in node.bases)
+                    header = f"class {node.name}({bases}):" if bases else f"class {node.name}:"
+                    lines.append(header)
+                    methods = [
+                        m for m in node.body
+                        if isinstance(m, (ast.FunctionDef, ast.AsyncFunctionDef))
+                        and (not m.name.startswith("_") or m.name in ("__init__", "__call__"))
+                    ]
+                    if not methods:
+                        lines.append("    ...")
+                    for m in methods[:10]:
+                        prefix = "async def" if isinstance(m, ast.AsyncFunctionDef) else "def"
+                        args_str = ast.unparse(m.args)
+                        ret_str = f" -> {ast.unparse(m.returns)}" if m.returns is not None else ""
+                        lines.append(f"    {prefix} {m.name}({args_str}){ret_str}: ...")
+                elif isinstance(node, ast.Assign):
+                    for target in node.targets:
+                        if isinstance(target, ast.Name) and target.id.isupper() and not target.id.startswith("_"):
+                            lines.append(f"{target.id} = ...")
+                elif isinstance(node, ast.AnnAssign) and isinstance(node.target, ast.Name):
+                    if node.target.id.isupper() and not node.target.id.startswith("_"):
+                        ann = ast.unparse(node.annotation)
+                        lines.append(f"{node.target.id}: {ann} = ...")
+            if lines:
+                return "\n".join(lines[:40])
+        except SyntaxError:
+            pass
+    fallback = extract_signature_summary(fallback_description)
+    return fallback or "# (interface unavailable)"
+
+
+def _render_existing_project_context(
+    existing_project: dict[str, Any] | None,
+    *,
+    task_reader: Callable[[str], dict[str, Any]] | None = None,
+    code_source: str = "draft_or_solution",
+    include_module_interfaces: bool = True,
+) -> list[str]:
     if not existing_project:
         return []
-    lines: list[str] = [
-        "## 当前已有项目上下文（请在其基础上增量迭代，切勿丢失已有模块与配置）",
-        f"- **已有项目 ID**：`{existing_project.get('id', '')}`（名称：`{existing_project.get('title', '')}`，目录：`{existing_project.get('slug', '')}/`）",
-    ]
+    slug = str(existing_project.get("slug") or "torchcode-project")
     existing_modules = existing_project.get("modules") or []
+    existing_ext = existing_project.get("external_files") or []
+    existing_files = existing_project.get("files") or []
+
+    tree_lines = [f"{slug}/", "├── modules/"]
+    for idx, mod in enumerate(existing_modules, start=1):
+        mname = str(mod.get("module") or f"m{idx:02d}")
+        tid = str(mod.get("task_id") or "")
+        branch = "└──" if idx == len(existing_modules) else "├──"
+        tree_lines.append(f"│   {branch} {mname}.py   # task_id={tid}")
+    for fitem in existing_files:
+        fpath = str(fitem.get("path") or "").strip()
+        if fpath:
+            tree_lines.append(f"├── {fpath}")
+    tree_lines.append("├── run.py / run.sh / run.cmd / check_env.py")
+    tree_lines.append("├── outputs/   # 所有实验输出必须写入此处")
+    if existing_ext:
+        ext_names = [str(ef.get("dst") or ef.get("src") or "") for ef in existing_ext[:8] if isinstance(ef, dict)]
+        suffix = f" (+{len(existing_ext) - 8} more)" if len(existing_ext) > 8 else ""
+        tree_lines.append(f"└── (auto-copied external_files): {', '.join(ext_names)}{suffix}")
+    else:
+        tree_lines.append("└── data/")
+
+    lines: list[str] = [
+        "## 当前已有项目结构与接口上下文（轻量结构摘要，未贴全量题目实现；请增量迭代、勿丢失已有模块）",
+        f"- **已有项目 ID**：`{existing_project.get('id', '')}`（名称：`{existing_project.get('title', '')}`，目录：`{slug}/`）",
+        "",
+        "### 当前项目目录结构",
+        "```text",
+        *tree_lines,
+        "```",
+    ]
     if existing_modules:
-        lines.append("- **已有模块（除非用户明确要求删除，否则必须在返回 JSON 的 `modules` 中原样保留它们的 `task_id` 与 `module`）**：")
+        lines.append("")
+        lines.append("### 已有模块清单与对外可导入签名（除非用户明确要求删除，必须在返回 JSON 的 `modules` 中原样保留）")
         for idx, mod in enumerate(existing_modules, start=1):
             tid = str(mod.get("task_id") or "")
             mname = str(mod.get("module") or f"m{idx:02d}")
             role = str(mod.get("role") or mod.get("title") or tid)
-            lines.append(f"  {idx}. `task_id`: `{tid}` · `module`: `{mname}` — {role}")
-    existing_ext = existing_project.get("external_files") or []
+            lines.append(f"- **`modules/{mname}.py`** (`task_id`: `{tid}`) — {role}")
+            if include_module_interfaces and task_reader is not None and tid:
+                try:
+                    task = task_reader(tid)
+                    code, _ = select_task_code(task, code_source)
+                    iface = extract_module_interface(code, str(task.get("description") or task.get("description_en") or ""))
+                    if iface:
+                        lines.extend(["  ```python", *[f"  {ln}" for ln in iface.splitlines()], "  ```"])
+                except Exception:
+                    pass
     if existing_ext:
         ext_preview = ", ".join(f"`{ef.get('dst') or ef.get('src')}`" for ef in existing_ext[:16] if isinstance(ef, dict))
         if ext_preview:
             lines.append(f"- **已有 `external_files`（若仍需使用请保留）**：{ext_preview}")
-    existing_files = existing_project.get("files") or []
     if existing_files:
         lines.append("")
         lines.append("### 当前项目已有脚本（请在其基础上增量修改，不要丢弃已跑通的逻辑）")
@@ -1038,9 +1130,17 @@ def build_web_ai_prompt_bundle(
     existing_project: dict[str, Any] | None = None,
     category_hints: list[str] | None = None,
 ) -> dict[str, Any]:
-    raw_ids = list(request.task_ids or [])
-    if not raw_ids and existing_project is not None:
-        raw_ids = [str(item.get("task_id") or "") for item in existing_project.get("modules", []) if item.get("task_id")]
+    explicit_ids = list(request.task_ids or [])
+    existing_ids = [
+        str(item.get("task_id") or "")
+        for item in (existing_project.get("modules", []) if existing_project else [])
+        if item.get("task_id")
+    ]
+    is_structure_only = request.module_context_mode == "structure"
+    if is_structure_only and existing_project is not None:
+        raw_ids = [*existing_ids, *explicit_ids]
+    else:
+        raw_ids = explicit_ids or existing_ids
     if not raw_ids and study_plan is not None:
         raw_ids = [item["task_id"] for item in study_plan.get("items", []) if item.get("task_id")]
     seen: set[str] = set()
@@ -1070,6 +1170,7 @@ def build_web_ai_prompt_bundle(
         str(m.get("task_id") or ""): str(m.get("module") or "")
         for m in (existing_project.get("modules") or [] if existing_project else [])
     }
+    full_code_id_set = set(explicit_ids) if (is_structure_only and existing_project is not None) else set(ordered_ids)
     module_blocks: list[str] = []
     module_entries: list[dict[str, Any]] = []
     draft_count = 0
@@ -1081,17 +1182,42 @@ def build_web_ai_prompt_bundle(
         mod_name = existing_mod_map.get(task_id) or module_slug(task, idx)
         title = str(task.get("title") or task_id)
         module_entries.append({"task_id": task_id, "module": mod_name, "title": title, "code_source": source_label})
-        module_blocks.append(
-            f"### `{mod_name}` — {title}\n"
-            f"- `task_id`: `{task_id}`\n"
-            f"- `import path`: `modules/{mod_name}.py`（可直接 `from modules.{mod_name} import ...`）\n"
-            f"- `code_source`: `{source_label}`\n\n"
-            f"```python\n{code.rstrip()}\n```"
-        )
+        if is_structure_only and existing_project is not None:
+            # In structure mode with an existing project, all existing module signatures are already listed in existing_section;
+            # only emit full code blocks for any task the user explicitly checked to inspect!
+            if task_id in full_code_id_set:
+                module_blocks.append(
+                    f"### `{mod_name}` — {title}\n"
+                    f"- `task_id`: `{task_id}`\n"
+                    f"- `import path`: `modules/{mod_name}.py`（可直接 `from modules.{mod_name} import ...`）\n"
+                    f"- `code_source`: `{source_label}`\n\n"
+                    f"```python\n{code.rstrip()}\n```"
+                )
+        elif is_structure_only:
+            iface = extract_module_interface(code, str(task.get("description") or task.get("description_en") or ""))
+            module_blocks.append(
+                f"### `{mod_name}` — {title}（仅公开签名，省略实现）\n"
+                f"- `task_id`: `{task_id}`\n"
+                f"- `import path`: `modules/{mod_name}.py`（可直接 `from modules.{mod_name} import ...`）\n\n"
+                f"```python\n{iface}\n```"
+            )
+        else:
+            module_blocks.append(
+                f"### `{mod_name}` — {title}\n"
+                f"- `task_id`: `{task_id}`\n"
+                f"- `import path`: `modules/{mod_name}.py`（可直接 `from modules.{mod_name} import ...`）\n"
+                f"- `code_source`: `{source_label}`\n\n"
+                f"```python\n{code.rstrip()}\n```"
+            )
 
     env_note = _format_env_note(request)
     context_section = _render_context_repo_section(request)
-    existing_section = _render_existing_project_context(existing_project)
+    existing_section = _render_existing_project_context(
+        existing_project,
+        task_reader=task_reader,
+        code_source=request.code_source,
+        include_module_interfaces=is_structure_only,
+    )
     next_mod_idx = len(module_entries) + 1
     canonical_new_problem = build_canonical_example_problem(slug)
     example_modules: list[dict[str, Any]] = [
@@ -1193,10 +1319,15 @@ def build_web_ai_prompt_bundle(
             schema_example,
             "```",
             "",
-            "## 已有模块源码",
-            "",
-            *module_blocks,
-            "",
+            *(
+                ["## 额外附带的指定模块完整源码", "", *module_blocks, ""]
+                if (is_structure_only and existing_project is not None and module_blocks)
+                else (
+                    []
+                    if (is_structure_only and existing_project is not None)
+                    else ["## 已有模块源码" if not is_structure_only else "## 已有模块公开接口摘要（省 Token 模式）", "", *module_blocks, ""]
+                )
+            ),
         ]
     )
 
@@ -1217,6 +1348,7 @@ def build_content_project_prompt_bundle(
     source_name: str = "",
     category_hints: list[str] | None = None,
     existing_project: dict[str, Any] | None = None,
+    task_reader: Callable[[str], dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     cleaned_source = (source_text or "").strip()
     if not cleaned_source:
@@ -1249,7 +1381,12 @@ def build_content_project_prompt_bundle(
 
     env_note = _format_env_note(request)
     context_section = _render_context_repo_section(request)
-    existing_section = _render_existing_project_context(existing_project)
+    existing_section = _render_existing_project_context(
+        existing_project,
+        task_reader=task_reader,
+        code_source=request.code_source,
+        include_module_interfaces=True,
+    )
 
     all_clips: list[DataClipInput] = list(request.data_clips or [])
     if request.data_clip is not None:

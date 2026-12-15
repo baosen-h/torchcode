@@ -1,32 +1,32 @@
 {
   "protocol": 2,
   "date": "2026-12-15",
-  "previous_release": "projects-local-envs-list-and-three-way-separation",
-  "current_release": "project-incremental-iteration-add-problems",
+  "previous_release": "project-incremental-iteration-add-problems",
+  "current_release": "project-structure-only-prompt-mode",
   "comparison_id": "remove-card-system-20261207",
   "profile": "windows-local-v2",
   "runs": 9,
   "dataset_sha256": "9940cfac68f8d6a88e25541e015c3f5cf57e9b065a60d71c32993d025c10918e",
   "metrics": {
     "library-desktop": {
-      "before_ms": 315,
-      "after_ms": 145,
-      "delta_pct": -54.0
+      "before_ms": 145,
+      "after_ms": 138,
+      "delta_pct": -4.8
     },
     "problem-desktop": {
-      "before_ms": 281,
-      "after_ms": 131,
-      "delta_pct": -53.4
+      "before_ms": 131,
+      "after_ms": 128,
+      "delta_pct": -2.3
     },
     "library-mobile": {
-      "before_ms": 1085,
-      "after_ms": 1167,
-      "delta_pct": 7.6
+      "before_ms": 1167,
+      "after_ms": 1188,
+      "delta_pct": 1.8
     },
     "problem-mobile": {
-      "before_ms": 1128,
-      "after_ms": 1183,
-      "delta_pct": 4.9
+      "before_ms": 1183,
+      "after_ms": 1162,
+      "delta_pct": -1.8
     }
   },
   "validation": {
@@ -37,5 +37,5 @@
     "accessibility_audit": "passed",
     "workflows_failures": 0
   },
-  "scope": "Enabled incremental problem creation during Project AI Iteration: pass project_id into /api/projects/prompt-bundle, embed existing project modules/files/external_files into both existing_tasks and from_content prompts, add explicit hybrid problems + problem_key schema and rules preventing Web AI from hardcoding new problems into experiment.py, and unlock the mode switcher inside the Iterate modal."
+  "scope": "Added lightweight Project Structure + AST Public Interface Stub prompt mode (`module_context_mode='structure'`, default during Project AI Iteration): sends ASCII project directory tree, AST-extracted public function/class/constant stubs (~5 lines per module), and latest experiment.py without dumping all full problem source implementations, allowing 0-problem selection during iteration while keeping full structural awareness."
 }
