@@ -7,11 +7,24 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowDownToLine, ArrowUpFromLine, Check, ChevronDown, ChevronRight, Circle, Clock3, ExternalLink, FolderTree, Plus, Search, Sparkles, Type, X } from "lucide-react";
+import { toast } from "sonner";
 import { api, type Category, clearTaskCache, COMPLETION_LABELS, errorMessage, type Library, problemTitle, STATUS_LABELS, Task, TaskDetails } from "@/lib/api";
 import { categoryKind, categoryTagClass, countCategoryProblems, findCategories, groupCategoriesByLayer, matchingCategoryIds, sortCategoriesByLayer } from "@/lib/categories";
 import { CategorySearch } from "./category-search";
 import { useLibrary } from "./library-provider";
 import { ListPagination } from "./list-pagination";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "./primitives";
 import { DifficultyBadge, ErrorNotice } from "./ui";
 import type { ProblemImportReport } from "./problem-import";
 import type { BackupPayload, BackupRestoreResult } from "./backup-dialogs";
@@ -81,8 +94,6 @@ export function ProblemLibrary({ initialLibrary = null }: { initialLibrary?: Lib
   const [isAgentOpen, setIsAgentOpen] = useState(false);
   const [isTitleAgentOpen, setIsTitleAgentOpen] = useState(false);
   const [isCategoryAgentOpen, setIsCategoryAgentOpen] = useState(false);
-  const [isToolsOpen, setIsToolsOpen] = useState(false);
-  const toolsMenuRef = useRef<HTMLDivElement>(null);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [busyId, setBusyId] = useState("");
@@ -127,22 +138,6 @@ export function ProblemLibrary({ initialLibrary = null }: { initialLibrary?: Lib
   const returnPath = problemListPath(new URLSearchParams(searchParams));
 
   useEffect(() => {
-    if (!isToolsOpen) return;
-    const onPointerDown = (event: MouseEvent) => {
-      if (toolsMenuRef.current && !toolsMenuRef.current.contains(event.target as Node)) setIsToolsOpen(false);
-    };
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setIsToolsOpen(false);
-    };
-    document.addEventListener("mousedown", onPointerDown);
-    document.addEventListener("keydown", onKeyDown);
-    return () => {
-      document.removeEventListener("mousedown", onPointerDown);
-      document.removeEventListener("keydown", onKeyDown);
-    };
-  }, [isToolsOpen]);
-
-  useEffect(() => {
     if (isLoading || didRestoreScroll.current) return;
     didRestoreScroll.current = true;
     try {
@@ -178,8 +173,10 @@ export function ProblemLibrary({ initialLibrary = null }: { initialLibrary?: Lib
     setBusyId(task.id);
     setError("");
     try {
-      const progress = await api<Task["progress"]>(`/tasks/${task.id}/progress`, { method: "PATCH", body: JSON.stringify({ status: task.progress.status === "solved" ? "todo" : "solved" }) });
+      const nextStatus = task.progress.status === "solved" ? "todo" : "solved";
+      const progress = await api<Task["progress"]>(`/tasks/${task.id}/progress`, { method: "PATCH", body: JSON.stringify({ status: nextStatus }) });
       updateTaskProgress(task.id, progress);
+      toast.success(nextStatus === "solved" ? t("已标记为已解决") : t("已更新题目状态"));
     } catch (error) { setError(errorMessage(error)); }
     finally { setBusyId(""); }
   }
@@ -329,35 +326,42 @@ export function ProblemLibrary({ initialLibrary = null }: { initialLibrary?: Lib
     <div className="library-content">
       <div className="page-heading"><h1>{t("题库")}</h1>
         <div className="library-heading-actions">
-          {!isGuest && <div className="library-tools-menu" ref={toolsMenuRef}>
-            <button type="button" className="button" aria-haspopup="menu" aria-expanded={isToolsOpen} onClick={() => setIsToolsOpen((open) => !open)}>
-              <Sparkles size={16} />{locale === "zh-CN" ? "AI 与导入" : "AI & Import"}
-              {account?.role !== "member" && uncategorizedCount > 0 && <span className="library-tools-badge">{uncategorizedCount}</span>}
-              <ChevronDown size={15} />
-            </button>
-            {isToolsOpen && <div className="library-tools-dropdown" role="menu">
-              {account?.role !== "member" && <>
-                <button type="button" role="menuitem" onClick={() => { setIsToolsOpen(false); setIsCategoryAgentOpen(true); }}>
-                  <FolderTree size={15} /><span>{locale === "zh-CN" ? "AI 自动归类" : "AI categorize"}{uncategorizedCount > 0 ? ` (${uncategorizedCount})` : ""}</span>
+          {!isGuest && (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <button type="button" className="button">
+                  <Sparkles size={15} />{locale === "zh-CN" ? "AI 与导入" : "AI & Import"}
+                  {account?.role !== "member" && uncategorizedCount > 0 && <span className="library-tools-badge">{uncategorizedCount}</span>}
+                  <ChevronDown size={14} />
                 </button>
-                <button type="button" role="menuitem" onClick={() => { setIsToolsOpen(false); setIsTitleAgentOpen(true); }}>
-                  <Type size={15} /><span>{t("AI 整理题目标题")}</span>
-                </button>
-                <button type="button" role="menuitem" onClick={() => { setIsToolsOpen(false); setIsAgentOpen(true); }}>
-                  <Sparkles size={15} /><span>{t("出题助手与 MCP")}</span>
-                </button>
-              </>}
-              <button type="button" role="menuitem" onClick={() => { setIsToolsOpen(false); setIsImporting(true); }}>
-                <ArrowUpFromLine size={15} /><span>{t("批量导入题目")}</span>
-              </button>
-              <button type="button" role="menuitem" disabled={!tasks.length} onClick={() => { setIsToolsOpen(false); setIsExportOpen(true); }}>
-                <ArrowDownToLine size={15} /><span>{t("导出备份")}</span>
-              </button>
-              <button type="button" role="menuitem" onClick={() => { setIsToolsOpen(false); fileInput.current?.click(); }}>
-                <ArrowUpFromLine size={15} /><span>{t("导入备份")}</span>
-              </button>
-            </div>}
-          </div>}
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                {account?.role !== "member" && (
+                  <>
+                    <DropdownMenuItem onSelect={() => setIsCategoryAgentOpen(true)}>
+                      <FolderTree size={14} /><span>{locale === "zh-CN" ? "AI 自动归类" : "AI categorize"}{uncategorizedCount > 0 ? ` (${uncategorizedCount})` : ""}</span>
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onSelect={() => setIsTitleAgentOpen(true)}>
+                      <Type size={14} /><span>{t("AI 整理题目标题")}</span>
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onSelect={() => setIsAgentOpen(true)}>
+                      <Sparkles size={14} /><span>{t("出题助手与 MCP")}</span>
+                    </DropdownMenuItem>
+                    <DropdownMenuSeparator />
+                  </>
+                )}
+                <DropdownMenuItem onSelect={() => setIsImporting(true)}>
+                  <ArrowUpFromLine size={14} /><span>{t("批量导入题目")}</span>
+                </DropdownMenuItem>
+                <DropdownMenuItem disabled={!tasks.length} onSelect={() => setIsExportOpen(true)}>
+                  <ArrowDownToLine size={14} /><span>{t("导出备份")}</span>
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => fileInput.current?.click()}>
+                  <ArrowUpFromLine size={14} /><span>{t("导入备份")}</span>
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          )}
           {!isGuest && <button className="button button-primary" disabled={isLoading || !!libraryError} onClick={() => setIsCreating(true)}><Plus size={18} />{t("新增问题")}</button>}
           {!isGuest && <input ref={fileInput} type="file" accept="application/json,.json" className="visually-hidden" aria-label={t("选择备份文件")} onChange={(event) => void selectBackup(event)} />}
         </div></div>
@@ -464,10 +468,38 @@ export function ProblemLibrary({ initialLibrary = null }: { initialLibrary?: Lib
             ...(courseCount > 0 ? [{ value: "course", label: t("网站构建课"), count: courseCount }] : []),
           ].map((tab) => <button key={tab.value} className={source === tab.value ? "active" : ""} onClick={() => filter("source", tab.value)}>{tab.label}<span>{tab.count}</span></button>)}</div>
           <div className="filter-bar"><label className="search-field"><Search size={17} /><input ref={searchInputRef} aria-label={t("搜索问题")} placeholder={t("搜索标题、问题描述或个人解法…")} defaultValue={urlQuery} onFocus={() => { void ensureSearchView().catch(() => undefined); }} onChange={(event) => { const nextVal = event.target.value; setLocalQuery(nextVal); if (nextVal.trim()) void ensureSearchView().catch(() => undefined); filter("q", nextVal); }} /></label>
-            <select className="field filter-select" aria-label={t("按状态筛选")} value={status} onChange={(event) => filter("status", event.target.value)}><option value="">{t("全部状态")}</option><option value="unexplored">{locale === "zh-CN" ? "未探索（新内容）" : "Unexplored (Fresh)"}</option><option value="todo">{t("未开始")}</option><option value="attempted">{t("进行中")}</option><option value="solved">{t("已解决")}</option></select>
-            <select className="field filter-select" aria-label={t("按难度筛选")} value={difficulty} onChange={(event) => filter("difficulty", event.target.value)}><option value="">{t("全部难度")}</option><option>Easy</option><option>Medium</option><option>Hard</option><option value="unset">{t("未设置")}</option></select>
+            <Select value={status || "__all__"} onValueChange={(v) => filter("status", v === "__all__" ? "" : v)}>
+              <SelectTrigger className="filter-select" aria-label={t("按状态筛选")}><SelectValue /></SelectTrigger>
+              <SelectContent align="end">
+                <SelectItem value="__all__">{t("全部状态")}</SelectItem>
+                <SelectItem value="unexplored">{locale === "zh-CN" ? "未探索（新内容）" : "Unexplored (Fresh)"}</SelectItem>
+                <SelectItem value="todo">{t("未开始")}</SelectItem>
+                <SelectItem value="attempted">{t("进行中")}</SelectItem>
+                <SelectItem value="solved">{t("已解决")}</SelectItem>
+              </SelectContent>
+            </Select>
+            <Select value={difficulty || "__all__"} onValueChange={(v) => filter("difficulty", v === "__all__" ? "" : v)}>
+              <SelectTrigger className="filter-select" aria-label={t("按难度筛选")}><SelectValue /></SelectTrigger>
+              <SelectContent align="end">
+                <SelectItem value="__all__">{t("全部难度")}</SelectItem>
+                <SelectItem value="Easy">Easy</SelectItem>
+                <SelectItem value="Medium">Medium</SelectItem>
+                <SelectItem value="Hard">Hard</SelectItem>
+                <SelectItem value="unset">{t("未设置")}</SelectItem>
+              </SelectContent>
+            </Select>
           </div>
-          <div className="list-caption"><span>{selectedCategory && selectedCategory.parent_id && categoryById.get(selectedCategory.parent_id) ? `${categoryLabel(categoryById.get(selectedCategory.parent_id)!)} / ${categoryLabel(selectedCategory)}` : ((selectedCategory ? categoryLabel(selectedCategory) : "") || (categoryId === "uncategorized" ? t("未分类") : t("全部分类")))}<span className="muted">{t("· {0} 个问题", filteredTasks.length)}</span></span><select aria-label={t("题目排序")} className="sort-select" value={sort} onChange={(event) => filter("sort", event.target.value)}><option value="default">{t("默认排序")}</option><option value="recent">{t("最近更新")}</option><option value="opened">{t("最近打开")}</option><option value="title">{t("标题排序")}</option></select></div>
+          <div className="list-caption"><span>{selectedCategory && selectedCategory.parent_id && categoryById.get(selectedCategory.parent_id) ? `${categoryLabel(categoryById.get(selectedCategory.parent_id)!)} / ${categoryLabel(selectedCategory)}` : ((selectedCategory ? categoryLabel(selectedCategory) : "") || (categoryId === "uncategorized" ? t("未分类") : t("全部分类")))}<span className="muted">{t("· {0} 个问题", filteredTasks.length)}</span></span>
+            <Select value={sort} onValueChange={(v) => filter("sort", v)}>
+              <SelectTrigger className="is-ghost" aria-label={t("题目排序")}><SelectValue /></SelectTrigger>
+              <SelectContent align="end">
+                <SelectItem value="default">{t("默认排序")}</SelectItem>
+                <SelectItem value="recent">{t("最近更新")}</SelectItem>
+                <SelectItem value="opened">{t("最近打开")}</SelectItem>
+                <SelectItem value="title">{t("标题排序")}</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
           {activeDomainGroup && activeDomainGroup.children.length > 0 && <div className="subtopic-filter-strip" aria-label={t("二级子类筛选")}>
             <button
               type="button"

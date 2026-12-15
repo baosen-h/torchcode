@@ -15,12 +15,9 @@
   "paths": {
     "api": [],
     "web": [
-      "web/src/lib/theme.tsx",
-      "web/src/components/themed-toaster.tsx",
       "web/src/app/layout.tsx",
       "web/src/app/globals.css",
       "web/src/app/library.css",
-      "web/src/app/theme-light.css",
       "web/src/components/ui.tsx",
       "web/src/components/command-palette.tsx",
       "web/src/components/workspace-code-editor.tsx",

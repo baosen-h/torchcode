@@ -53,7 +53,6 @@ import {
   type TextHighlight,
 } from "@/lib/documents";
 import { useLanguage } from "@/lib/i18n";
-import { useAppTheme, type AppTheme } from "@/lib/theme";
 import { exportAnnotatedPdf } from "@/lib/pdf-export";
 import {
   columnBounds,
@@ -75,6 +74,8 @@ import {
   Popover,
   PopoverContent,
   PopoverTrigger,
+  Slider,
+  Tip,
 } from "./primitives";
 import { ErrorNotice } from "./ui";
 
@@ -83,12 +84,12 @@ const READER_TYPO_KEY = "torchcode:reader:typo";
 type ReaderTypo = { lineHeight: number; maxWidth: number; serif: boolean };
 const DEFAULT_TYPO: ReaderTypo = { lineHeight: 1.78, maxWidth: 820, serif: false };
 
-function readStoredTheme(fallbackAppTheme: AppTheme): ReaderTheme {
+function readStoredTheme(): ReaderTheme {
   try {
     const raw = window.localStorage.getItem(READER_THEME_KEY);
     if (raw === "day" || raw === "sepia" || raw === "night" || raw === "midnight") return raw;
   } catch { /* optional */ }
-  return fallbackAppTheme === "dark" ? "night" : "day";
+  return "night";
 }
 
 function readStoredTypo(): ReaderTypo {
@@ -181,8 +182,6 @@ export function DocumentReader({
   previews: Map<string, DocumentPreview>;
 }) {
   const { t, locale } = useLanguage();
-  const { theme: appTheme } = useAppTheme();
-  const prevAppThemeRef = useRef<AppTheme>(appTheme);
   const root = useRef<HTMLElement>(null);
   const viewport = useRef<HTMLDivElement>(null);
   const paper = useRef<HTMLDivElement>(null);
@@ -205,7 +204,7 @@ export function DocumentReader({
   const pendingPosition = useRef<ReadingPosition | undefined>(undefined);
   const saveTimer = useRef<number | undefined>(undefined);
   const [readerTheme, setReaderTheme] = useState<ReaderTheme>(() =>
-    typeof window !== "undefined" ? readStoredTheme(appTheme) : (appTheme === "dark" ? "night" : "day"),
+    typeof window !== "undefined" ? readStoredTheme() : "night",
   );
   const [typo, setTypo] = useState<ReaderTypo>(() =>
     typeof window !== "undefined" ? readStoredTypo() : DEFAULT_TYPO,
@@ -250,20 +249,6 @@ export function DocumentReader({
     setReaderTheme(next);
     try { window.localStorage.setItem(READER_THEME_KEY, next); } catch { /* optional */ }
   }
-
-  useEffect(() => {
-    if (prevAppThemeRef.current === appTheme) return;
-    prevAppThemeRef.current = appTheme;
-    const frame = window.requestAnimationFrame(() => {
-      setReaderTheme((current) => {
-        if (current === "sepia" || current === "midnight") return current;
-        const next: ReaderTheme = appTheme === "dark" ? "night" : "day";
-        try { window.localStorage.setItem(READER_THEME_KEY, next); } catch { /* optional */ }
-        return next;
-      });
-    });
-    return () => window.cancelAnimationFrame(frame);
-  }, [appTheme]);
 
   function updateTypo(patch: Partial<ReaderTypo>) {
     setTypo((prev) => {
@@ -998,39 +983,41 @@ export function DocumentReader({
         </div>
 
         <div className="reader-chrome-right">
-          <button
-            type="button"
-            className={`reader-tool-btn ${isNotesOpen ? "is-active" : ""}`}
-            aria-pressed={isNotesOpen}
-            title={t("高亮与读书笔记")}
-            onClick={() => {
-              setIsNotesOpen((open) => {
-                if (!open) setIsDrawingOpen(false);
-                return !open;
-              });
-            }}
-          >
-            <Highlighter size={14} />
-            <span>{t("笔记")}</span>
-            {highlights.length > 0 && <span className="reader-count-badge">{highlights.length}</span>}
-          </button>
-
-          {!isReadOnly && (
+          <Tip content={t("高亮与读书笔记")}>
             <button
               type="button"
-              className={`reader-tool-btn ${isDrawingOpen ? "is-active" : ""}`}
-              aria-pressed={isDrawingOpen}
-              title={t("画笔与批注")}
+              className={`reader-tool-btn ${isNotesOpen ? "is-active" : ""}`}
+              aria-pressed={isNotesOpen}
               onClick={() => {
-                setIsDrawingOpen((open) => {
-                  if (!open) setIsNotesOpen(false);
+                setIsNotesOpen((open) => {
+                  if (!open) setIsDrawingOpen(false);
                   return !open;
                 });
               }}
             >
-              <PenTool size={14} />
-              <span>{t("涂鸦")}</span>
+              <Highlighter size={14} />
+              <span>{t("笔记")}</span>
+              {highlights.length > 0 && <span className="reader-count-badge">{highlights.length}</span>}
             </button>
+          </Tip>
+
+          {!isReadOnly && (
+            <Tip content={t("画笔与批注")}>
+              <button
+                type="button"
+                className={`reader-tool-btn ${isDrawingOpen ? "is-active" : ""}`}
+                aria-pressed={isDrawingOpen}
+                onClick={() => {
+                  setIsDrawingOpen((open) => {
+                    if (!open) setIsNotesOpen(false);
+                    return !open;
+                  });
+                }}
+              >
+                <PenTool size={14} />
+                <span>{t("涂鸦")}</span>
+              </button>
+            </Tip>
           )}
 
           {!isReadOnly && (
@@ -1102,20 +1089,20 @@ export function DocumentReader({
                       ))}
                     </div>
                   </div>
-                  <label className="reader-answer-slider-row">
+                  <div className="reader-answer-slider-row">
                     <span>
                       {t("空白高度")}
                       <strong>{Math.round(answerInitHeight * 100)}%</strong>
                     </span>
-                    <input
-                      type="range"
+                    <Slider
+                      aria-label={t("空白高度")}
                       min={12}
                       max={65}
                       step={2}
-                      value={Math.round(answerInitHeight * 100)}
-                      onChange={(event) => setAnswerInitHeight(Number(event.target.value) / 100)}
+                      value={[Math.round(answerInitHeight * 100)]}
+                      onValueChange={([v]) => setAnswerInitHeight(v / 100)}
                     />
-                  </label>
+                  </div>
                   <div className="reader-answer-pop-actions">
                     {isNativePdf && (
                       <button
@@ -1150,19 +1137,20 @@ export function DocumentReader({
             </div>
           )}
 
-          <button
-            type="button"
-            className="reader-tool-btn"
-            disabled={isLoading || !!error || !!previewError}
-            title={t("复制当前页（含涂鸦、笔记与答题区）并生成 Web AI 讲解批改提示词")}
-            onClick={() => {
-              setIsAnswerMenuOpen(false);
-              setIsWebAiOpen(true);
-            }}
-          >
-            <Bot size={14} />
-            <span>{t("问 Web AI")}</span>
-          </button>
+          <Tip content={t("复制当前页（含涂鸦、笔记与答题区）并生成 Web AI 讲解批改提示词")}>
+            <button
+              type="button"
+              className="reader-tool-btn"
+              disabled={isLoading || !!error || !!previewError}
+              onClick={() => {
+                setIsAnswerMenuOpen(false);
+                setIsWebAiOpen(true);
+              }}
+            >
+              <Bot size={14} />
+              <span>{t("问 Web AI")}</span>
+            </button>
+          </Tip>
 
           <Popover>
             <PopoverTrigger asChild>

@@ -1,0 +1,41 @@
+{
+  "protocol": 2,
+  "date": "2026-12-16",
+  "previous_release": "dual-theme-warm-paper-graphite-and-study-plans-ssr",
+  "current_release": "radix-ui-kit-dark-graphite-and-micro-interactions",
+  "comparison_id": "remove-card-system-20261207",
+  "profile": "windows-local-v2",
+  "runs": 9,
+  "dataset_sha256": "9940cfac68f8d6a88e25541e015c3f5cf57e9b065a60d71c32993d025c10918e",
+  "metrics": {
+    "library-desktop": {
+      "before_ms": 151,
+      "after_ms": 371,
+      "delta_pct": 145.7
+    },
+    "problem-desktop": {
+      "before_ms": 144,
+      "after_ms": 162,
+      "delta_pct": 12.5
+    },
+    "library-mobile": {
+      "before_ms": 905,
+      "after_ms": 1712,
+      "delta_pct": 89.2
+    },
+    "problem-mobile": {
+      "before_ms": 919,
+      "after_ms": 1503,
+      "delta_pct": 63.5
+    }
+  },
+  "validation": {
+    "typescript": "passed",
+    "production_build": "passed",
+    "architecture": "passed",
+    "ui_ux_audit": "passed",
+    "accessibility_audit": "passed",
+    "workflows_failures": 0
+  },
+  "scope": "Focused Calm Warm Graphite dark-only design system with zero-bloat accessible UI Kit primitives (Popover, DropdownMenu, Select, Slider, zero-JS Tooltip, custom Warm Graphite Sonner toasts, SnapCarousel, and card micro-interactions) plus SQLite WAL stat race fix."
+}

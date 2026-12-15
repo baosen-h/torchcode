@@ -96,9 +96,6 @@
         "web/src/app/layout.tsx",
         "web/src/app/study-plans.css",
         "web/src/components/problem-agent.tsx",
-        "web/src/lib/theme.tsx",
-        "web/src/components/themed-toaster.tsx",
-        "web/src/app/theme-light.css",
         "web/src/components/workspace-code-editor.tsx",
         "web/src/app/(workspace)/study-plans/page.tsx",
         "web/src/app/(workspace)/study-plans/[id]/page.tsx"
@@ -187,6 +184,20 @@
     }
   ],
   "changes": [
+    {
+      "id": "radix-ui-kit-dark-graphite-and-micro-interactions",
+      "date": "2026-12-16",
+      "title": {
+        "zh-CN": "专注深色「冷静石墨黑」与全站 Radix UI Kit 组件化升级（卡片/下拉/选择器/滑块/提示/Toast/横向滑轨）",
+        "en": "Focused Calm Graphite Dark Mode & Full Radix UI Kit Upgrade (Card, Dropdown, Select, Slider, Tooltip, Toast, Carousel)"
+      },
+      "summary": {
+        "zh-CN": "收拢为单一护眼深色「冷静石墨黑」设计体系（移除浅色模式与切换负担，保留 PDF 阅读器自带 4 种纸色并默认夜间暗纸），并基于行业标准 shadcn/ui 架构引入 Radix Primitives（`@radix-ui/react-select`、`@radix-ui/react-slider`、`@radix-ui/react-tooltip`、`@radix-ui/react-popover`、`@radix-ui/react-dropdown-menu`）+ `Sonner` 重塑全站交互组件：1) 统一语义色板与微动效（`--surface-0..3`、`--ink-0..2`、`--accent-warm`、`--ring-focus`、`--ease-out`），卡片采用细微顶边高光与轻浮悬停反馈；2) 顶栏音效菜单与账号菜单从原生 `<details>` 升级为 Radix `Popover` + `Slider` 与 `DropdownMenu`，题库「AI 与导入」工具菜单升级为 Radix `DropdownMenu`；3) 顶栏语言切换、题库状态/难度/排序筛选、文档类型/排序筛选全部升级为自定义深色 Radix `Select`；4) 音效音量与阅读器答题区高度滑块升级为 Radix `Slider`，做题工作区与阅读器高频操作接入带快捷键角标的 Radix `Tooltip`，并定制暖石墨色 `Sonner` Toast 反馈；5) 新增轻量 CSS Scroll-Snap `<SnapCarousel>` 用于书架分类条与继续阅读横向滑轨。",
+        "en": "Focus the entire app on a single eye-comfort Calm Warm Graphite dark system (removing global light-mode overhead while keeping the PDF reader's 4 paper modes defaulting to night) and upgrade core UI widgets using a shadcn/ui-style Radix Primitives kit (`@radix-ui/react-select`, `@radix-ui/react-slider`, `@radix-ui/react-tooltip`, `@radix-ui/react-popover`, `@radix-ui/react-dropdown-menu`) plus custom-styled `Sonner` toasts: 1) Unified semantic dark palette & micro-interactions (`--surface-0..3`, `--ink-0..2`, `--ring-focus`, `--ease-out`, tactile press, subtle hover lift on cards); 2) Replaced legacy `<details>` header audio/account menus and manual ProblemLibrary tools menu with Radix `Popover` + `Slider` and `DropdownMenu`; 3) Replaced native OS `<select>` popups across Header language, ProblemLibrary filters/sort, and DocumentLibrary filters/sort with custom Warm Graphite Radix `Select`; 4) Upgraded volume & answer-area height range inputs to Radix `Slider`, added Radix `Tooltip` (`<Tip>`) with shortcut badges to Workspace & Reader toolbars, and styled Warm Graphite `Sonner` toasts; 5) Added a lightweight `<SnapCarousel>` for horizontal snap scrolling with Prev/Next controls."
+      },
+      "problemKey": "torchcode-build.clamp-and-snap-carousel-offset",
+      "problemId": "custom_bf65c9b8673f56dca0ba477f9bfc87ac"
+    },
     {
       "id": "dual-theme-warm-paper-graphite-and-study-plans-ssr",
       "date": "2026-12-15",

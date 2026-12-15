@@ -37,6 +37,7 @@ import { DocumentBookCover } from "./document-cover";
 import type { ProblemImportReport } from "./problem-import";
 import type { SavedProject } from "./projects-library";
 import { DialogLoading, LoadingState } from "./loading-state";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue, SnapCarousel } from "./primitives";
 import { ErrorNotice, Modal } from "./ui";
 
 const DocumentReader = dynamic(
@@ -477,7 +478,13 @@ export function DocumentLibrary({ initialLibrary = null }: { initialLibrary?: Li
             {/* Category shelf tabs & search controls */}
             {documents.length > 0 && (
               <section className="bookshelf-controls" aria-label={t("书架筛选")}>
-                <div className="bookshelf-shelf-tabs" role="tablist" aria-label={t("文档分类")}>
+                <SnapCarousel
+                  trackClassName="bookshelf-shelf-tabs"
+                  role="tablist"
+                  ariaLabel={t("文档分类")}
+                  prevLabel={t("向左滚动")}
+                  nextLabel={t("向右滚动")}
+                >
                   <button
                     type="button"
                     role="tab"
@@ -510,7 +517,7 @@ export function DocumentLibrary({ initialLibrary = null }: { initialLibrary?: Li
                       {t("未分类")} <span>{categoryCounts.uncategorized}</span>
                     </button>
                   )}
-                </div>
+                </SnapCarousel>
 
                 {activeParentId && activeSubCategories.length > 0 && (
                   <div className="bookshelf-subtabs" role="tablist" aria-label={t("二级子类")}>
@@ -551,24 +558,23 @@ export function DocumentLibrary({ initialLibrary = null }: { initialLibrary?: Li
                       onChange={(event) => setQuery(event.target.value)}
                     />
                   </label>
-                  <select className="field" aria-label={t("文件类型")} value={format} onChange={(event) => setFormat(event.target.value)}>
-                    <option value="">{t("全部类型")}</option>
-                    {["pdf", "doc", "docx", "md", "txt"].map((item) => (
-                      <option key={item} value={item}>
-                        {item.toUpperCase()}
-                      </option>
-                    ))}
-                  </select>
-                  <select
-                    className="field"
-                    aria-label={t("排序方式")}
-                    value={sortBy}
-                    onChange={(event) => setSortBy(event.target.value as ShelfSort)}
-                  >
-                    <option value="recent">{t("最近阅读")}</option>
-                    <option value="newest">{t("最新上传")}</option>
-                    <option value="name">{t("按名称")}</option>
-                  </select>
+                  <Select value={format || "__all__"} onValueChange={(v) => setFormat(v === "__all__" ? "" : v)}>
+                    <SelectTrigger aria-label={t("文件类型")}><SelectValue /></SelectTrigger>
+                    <SelectContent align="end">
+                      <SelectItem value="__all__">{t("全部类型")}</SelectItem>
+                      {["pdf", "doc", "docx", "md", "txt"].map((item) => (
+                        <SelectItem key={item} value={item}>{item.toUpperCase()}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <Select value={sortBy} onValueChange={(v) => setSortBy(v as ShelfSort)}>
+                    <SelectTrigger aria-label={t("排序方式")}><SelectValue /></SelectTrigger>
+                    <SelectContent align="end">
+                      <SelectItem value="recent">{t("最近阅读")}</SelectItem>
+                      <SelectItem value="newest">{t("最新上传")}</SelectItem>
+                      <SelectItem value="name">{t("按名称")}</SelectItem>
+                    </SelectContent>
+                  </Select>
                 </div>
               </section>
             )}
@@ -580,7 +586,12 @@ export function DocumentLibrary({ initialLibrary = null }: { initialLibrary?: Li
                   <Clock size={14} />
                   {t("继续阅读")}
                 </h2>
-                <div className="bookshelf-recent-strip">
+                <SnapCarousel
+                  trackClassName="bookshelf-recent-strip"
+                  ariaLabel={t("继续阅读")}
+                  prevLabel={t("向左滚动")}
+                  nextLabel={t("向右滚动")}
+                >
                   {recentDocs.map((item) => {
                     const category = item.category_id && categoriesById.get(item.category_id);
                     return (
@@ -603,7 +614,7 @@ export function DocumentLibrary({ initialLibrary = null }: { initialLibrary?: Li
                       </button>
                     );
                   })}
-                </div>
+                </SnapCarousel>
               </section>
             )}
 

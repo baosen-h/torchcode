@@ -119,9 +119,14 @@ class LibraryStore:
         self.write_generation = 0
 
     def cache_token(self):
-        db_stat = self.path.stat() if self.path.exists() else None
-        wal_path = Path(str(self.path) + "-wal")
-        wal_stat = wal_path.stat() if wal_path.exists() else None
+        try:
+            db_stat = self.path.stat()
+        except FileNotFoundError:
+            db_stat = None
+        try:
+            wal_stat = Path(str(self.path) + "-wal").stat()
+        except FileNotFoundError:
+            wal_stat = None
         return (
             str(self.path),
             self.write_generation,

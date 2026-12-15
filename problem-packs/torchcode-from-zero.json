@@ -103,7 +103,8 @@
           "torchcode-build.extract-json-from-ai-reply",
           "torchcode-build.batch-enrich-projects-without-n-plus-1",
           "torchcode-build.partition-toolbar-actions-by-priority",
-          "torchcode-build.sync-reader-and-app-theme-state"
+          "torchcode-build.sync-reader-and-app-theme-state",
+          "torchcode-build.clamp-and-snap-carousel-offset"
         ]
       },
       {
@@ -3354,6 +3355,55 @@
           "id": "day-night-sync-only-on-change",
           "name": "基础明暗仅在全局切换时联动",
           "code": "assert resolve_reader_theme('light', 'night', True) == 'day'\nassert resolve_reader_theme('dark', 'day', True) == 'night'\nassert resolve_reader_theme('dark', 'day', False) == 'day'",
+          "enabled": true
+        }
+      ]
+    },
+    {
+      "key": "torchcode-build.clamp-and-snap-carousel-offset",
+      "title": "实现横向轮播滑轨步进滚动与边界按钮状态计算",
+      "title_en": "Compute Horizontal Snap Carousel Scroll Step and Edge Button States",
+      "difficulty": "Easy",
+      "categories": [
+        "Web 开发与数据工程/数据管线、备份与发布"
+      ],
+      "description": "实现 TorchCode `<SnapCarousel>` 组件使用的横向滚动步进计算函数 `step_carousel(scroll_left, viewport_width, content_width, direction, step_ratio=0.65, min_step=180, edge_tol=4)`：给定当前滚动位置、可视宽度、内容总宽和滚动方向（`-1` 向左、`1` 向右、`0` 仅查询），返回更新后的 `(next_scroll_left, can_prev, can_next)`。\n\n### Signature\n```python\ndef step_carousel(\n    scroll_left: int,\n    viewport_width: int,\n    content_width: int,\n    direction: int,\n    step_ratio: float = 0.65,\n    min_step: int = 180,\n    edge_tol: int = 4,\n) -> tuple[int, bool, bool]:\n    # Return (next_scroll_left, can_prev, can_next)\n```\n\n### Requirements\n- 最大可滚动距离为 `max_scroll = max(0, content_width - viewport_width)`\n- 步长为 `step = max(min_step, round(viewport_width * step_ratio))`\n- 目标位置为 `scroll_left + direction * step`（`direction` 取 `-1`、`0` 或 `1`），并严格截断到 `[0, max_scroll]`\n- `can_prev = next_scroll_left > edge_tol`，`can_next = next_scroll_left < max_scroll - edge_tol`\n\n### Steps\n1. 计算 `max_scroll = max(0, content_width - viewport_width)` 与 `step = max(min_step, round(viewport_width * step_ratio))`\n2. 将 `scroll_left + direction * step` 截断到 `[0, max_scroll]` 得到 `next_pos`\n3. 用 `edge_tol` 判断左右箭头是否显示并返回 `(next_pos, next_pos > edge_tol, next_pos < max_scroll - edge_tol)`\n\n> **提示**\n> 使用 `edge_tol` 容差（如 4px）可以避免高 DPI 缩放下亚像素误差导致到达边缘后箭头按钮仍闪烁不消失。",
+      "description_en": "Implement `step_carousel(scroll_left, viewport_width, content_width, direction, step_ratio=0.65, min_step=180, edge_tol=4)` used by TorchCode's `<SnapCarousel>`: compute the clamped next horizontal scroll position and whether Prev/Next navigation buttons should be visible.\n\n### Signature\n```python\ndef step_carousel(\n    scroll_left: int,\n    viewport_width: int,\n    content_width: int,\n    direction: int,\n    step_ratio: float = 0.65,\n    min_step: int = 180,\n    edge_tol: int = 4,\n) -> tuple[int, bool, bool]:\n    # Return (next_scroll_left, can_prev, can_next)\n```\n\n### Requirements\n- Maximum scroll offset is `max_scroll = max(0, content_width - viewport_width)`\n- Scroll step is `step = max(min_step, round(viewport_width * step_ratio))`\n- Clamp `scroll_left + direction * step` to `[0, max_scroll]`\n- `can_prev = next_scroll_left > edge_tol` and `can_next = next_scroll_left < max_scroll - edge_tol`\n\n### Steps\n1. Compute `max_scroll` and `step`\n2. Compute clamped `next_pos = max(0, min(max_scroll, scroll_left + direction * step))`\n3. Return `(next_pos, next_pos > edge_tol, next_pos < max_scroll - edge_tol)`\n\n> **Hint**\n> Applying a small `edge_tol` (e.g., 4px) prevents sub-pixel rounding at non-100% browser zoom from leaving ghost arrow buttons at the ends.",
+      "examples": [
+        {
+          "input": "step_carousel(0, 400, 1000, 1)",
+          "output": "(260, True, True)",
+          "explanation": "max_scroll=600，step=round(400*0.65)=260，向右滚动后落在 260，左右都可继续滚动。",
+          "explanation_en": "max_scroll=600, step=260; scrolling right lands at 260 with both prev and next available."
+        },
+        {
+          "input": "step_carousel(0, 500, 480, 1)",
+          "output": "(0, False, False)",
+          "explanation": "内容未超出可视宽度时 max_scroll=0，位置恒为 0 且不显示左右箭头。",
+          "explanation_en": "When content fits inside viewport, max_scroll=0 and both arrows stay hidden."
+        }
+      ],
+      "images": [],
+      "initial_code": "# ✏️ YOUR IMPLEMENTATION HERE\n\ndef step_carousel(\n    scroll_left: int,\n    viewport_width: int,\n    content_width: int,\n    direction: int,\n    step_ratio: float = 0.65,\n    min_step: int = 180,\n    edge_tol: int = 4,\n) -> tuple[int, bool, bool]:\n    pass  # Return (next_scroll_left, can_prev, can_next)\n",
+      "solution": "### 背景与直觉\n在书架分类条或最近阅读横向滑轨中，只有当内容真正超出容器宽度时才应出现左右切换箭头；每次点击按可视宽度的 65% 平滑步进（保底 180px），既不会步子太小点到手酸，也不会跨度太大漏掉中间卡片。\n\n### 核心思路与手算推演\n先算可滚上界 `max_scroll = max(0, content_width - viewport_width)` 和步长 `step = max(min_step, round(viewport_width * step_ratio))`，然后把目标偏移量夹紧在 `[0, max_scroll]`，最后按容差 `edge_tol` 判定左右按钮显隐。\n手算样例：`scroll_left=0, viewport=400, content=1000, dir=1` → `max_scroll=600, step=260` → `next_pos=260`，满足 `260 > 4` 且 `260 < 596`，得 `(260, True, True)`。\n\n### 完整代码\n```python\ndef step_carousel(\n    scroll_left: int,\n    viewport_width: int,\n    content_width: int,\n    direction: int,\n    step_ratio: float = 0.65,\n    min_step: int = 180,\n    edge_tol: int = 4,\n) -> tuple[int, bool, bool]:\n    max_scroll = max(0, content_width - viewport_width)\n    step = max(min_step, round(viewport_width * step_ratio))\n    next_pos = max(0, min(max_scroll, scroll_left + direction * step))\n    can_prev = next_pos > edge_tol\n    can_next = next_pos < max_scroll - edge_tol\n    return next_pos, can_prev, can_next\n```\n\n### 复杂度分析\n纯常量次算术与比较操作，时间复杂度 $O(1)$，空间复杂度 $O(1)$。\n\n### 常见误区\n- **内容小于视口时未用 `max(0, ...)` 守卫**：会得到负数 `max_scroll`，导致 `min(max_scroll, ...)` 算出负位置。\n- **忽略 `edge_tol` 容差**：在高 DPI 缩放屏幕下浏览器 `scrollLeft` 可能是 `max_scroll - 0.5`，严格判断 `< max_scroll` 会让右箭头永远不消失。\n- **未处理 `direction == 0` 的初始查询**：用 `scroll_left + direction * step` 可自然兼容初始化与 ResizeObserver 重算。\n\n**一句话记住**：先夹紧偏移到 `[0, max_scroll]`，再用容差判边缘按钮显隐。",
+      "solution_en": "### Context & Intuition\nHorizontal scroll-snap rails should only show Prev/Next controls when content actually overflows, stepping by 65% of the viewport (minimum 180px) so users never skip items or click endlessly.\n\n### Core Idea & Hand-Worked Trace\nCompute `max_scroll = max(0, content_width - viewport_width)` and `step = max(min_step, round(viewport_width * step_ratio))`, clamp `scroll_left + direction * step` into `[0, max_scroll]`, and evaluate edge buttons with `edge_tol`.\nTrace: `(0, 400, 1000, 1)` -> `max_scroll=600, step=260` -> `(260, True, True)`.\n\n### Complete Code\n```python\ndef step_carousel(\n    scroll_left: int,\n    viewport_width: int,\n    content_width: int,\n    direction: int,\n    step_ratio: float = 0.65,\n    min_step: int = 180,\n    edge_tol: int = 4,\n) -> tuple[int, bool, bool]:\n    max_scroll = max(0, content_width - viewport_width)\n    step = max(min_step, round(viewport_width * step_ratio))\n    next_pos = max(0, min(max_scroll, scroll_left + direction * step))\n    can_prev = next_pos > edge_tol\n    can_next = next_pos < max_scroll - edge_tol\n    return next_pos, can_prev, can_next\n```\n\n### Complexity Analysis\nConstant-time arithmetic: $O(1)$ time and $O(1)$ space.\n\n### Common Pitfalls\n- **Allowing negative `max_scroll`**: produces negative offsets when content fits in viewport.\n- **Zero edge tolerance**: sub-pixel fractional scrolling at 125%/150% DPI leaves a permanent ghost Next arrow.\n- **Special-casing `direction == 0`**: multiplying `direction * step` handles initial mount and resize seamlessly.\n\n**Key Takeaway**: Clamp to `[0, max_scroll]` first, then apply `edge_tol` for clean edge visibility.",
+      "test_cases": [
+        {
+          "id": "step-forward-and-clamp-end",
+          "name": "向右步进并在末端正确截断",
+          "code": "assert step_carousel(0, 400, 1000, 1) == (260, True, True)\nassert step_carousel(500, 400, 1000, 1) == (600, True, False)",
+          "enabled": true
+        },
+        {
+          "id": "no-overflow-hides-both-arrows",
+          "name": "无溢出时位置归零且隐藏双箭头",
+          "code": "assert step_carousel(0, 500, 480, 1) == (0, False, False)\nassert step_carousel(20, 500, 500, 0) == (0, False, False)",
+          "enabled": true
+        },
+        {
+          "id": "min-step-and-edge-tolerance",
+          "name": "窄视口触发最小步长并遵守边缘容差",
+          "code": "assert step_carousel(200, 200, 600, -1) == (20, True, True)\nassert step_carousel(182, 200, 600, -1) == (2, False, True)",
           "enabled": true
         }
       ]

@@ -4,27 +4,42 @@ import { useLanguage } from "@/lib/i18n";
 
 import { useEffect, useId, useRef, useState } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { AlertCircle, BookOpen, ChevronDown, Files, FolderKanban, FolderTree, Layers, LogOut, Moon, Music, Settings2, Sun, UserRound, Volume1, Volume2, VolumeX, X } from "lucide-react";
+import { usePathname, useRouter } from "next/navigation";
+import { AlertCircle, BookOpen, ChevronDown, Files, FolderKanban, FolderTree, Layers, LogOut, Music, Settings2, UserRound, Volume1, Volume2, VolumeX, X } from "lucide-react";
 import { api, errorMessage, Difficulty } from "@/lib/api";
 import { categoryKind, categoryTagClass, findCategories, groupCategoriesByLayer, sortCategoriesByLayer } from "@/lib/categories";
 import { ensureGlobalAudioGestures, getAudioPrefs, playSectionSfx, playSfx, sectionKeyForPath, setBgmVolume, setSfxVolume, subscribeAudioPrefs, toggleBgm, toggleSfx, type AudioPrefs } from "@/lib/sound-engine";
-import { useAppTheme } from "@/lib/theme";
 import { CategorySearch } from "./category-search";
 import { AccountAvatar } from "./account-avatar";
 import { CommandPalette } from "./command-palette";
 import { useLibrary, useLibraryIdentity } from "./library-provider";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+  Slider,
+  Tip,
+} from "./primitives";
 
 export function SiteHeader() {
   const { t, locale, setLocale } = useLanguage();
-  const { theme, toggleTheme } = useAppTheme();
   const pathname = usePathname();
+  const router = useRouter();
   const { account, warning } = useLibraryIdentity();
   const [isSigningOut, setIsSigningOut] = useState(false);
   const [signOutError, setSignOutError] = useState("");
   const [audioPrefs, setAudioPrefs] = useState<AudioPrefs>({ sfx: true, bgm: false, sfxVolume: 0.75, bgmVolume: 0.65 });
-  const accountMenu = useRef<HTMLDetailsElement>(null);
-  const audioMenu = useRef<HTMLDetailsElement>(null);
   const prevSectionRef = useRef<string | null>(null);
 
   useEffect(() => {
@@ -44,23 +59,6 @@ export function SiteHeader() {
       unsub();
     };
   }, []);
-
-  useEffect(() => {
-    function closeOutside(event: PointerEvent) {
-      if (event.target instanceof Node && !accountMenu.current?.contains(event.target) && accountMenu.current) {
-        accountMenu.current.open = false;
-      }
-      if (event.target instanceof Node && !audioMenu.current?.contains(event.target) && audioMenu.current) {
-        audioMenu.current.open = false;
-      }
-    }
-    document.addEventListener("pointerdown", closeOutside);
-    return () => document.removeEventListener("pointerdown", closeOutside);
-  }, []);
-
-  function closeAccountMenu() {
-    if (accountMenu.current) accountMenu.current.open = false;
-  }
 
   async function signOut() {
     setIsSigningOut(true);
@@ -84,37 +82,24 @@ export function SiteHeader() {
       </nav>
       <div className="site-account-controls">
         <CommandPalette />
-        <button
-          type="button"
-          className="header-theme-btn"
-          onClick={() => { playSfx("tick"); toggleTheme(); }}
-          title={theme === "dark" ? t("切换到温暖纸感浅色") : t("切换到冷静石墨深色")}
-          aria-label={theme === "dark" ? t("切换到温暖纸感浅色") : t("切换到冷静石墨深色")}
-        >
-          {theme === "dark" ? <Sun size={15} /> : <Moon size={15} />}
-        </button>
-        <details
-          className="header-audio-menu"
-          ref={audioMenu}
-          onKeyDown={(event) => {
-            if (event.key !== "Escape" || !audioMenu.current?.open) return;
-            audioMenu.current.open = false;
-            audioMenu.current.querySelector("summary")?.focus();
-          }}
-        >
-          <summary
-            className={`header-audio-btn ${audioPrefs.sfx || audioPrefs.bgm ? "is-on" : ""}`}
-            title={t("音量与音效设置")}
-            aria-label={t("音量与音效设置")}
-          >
-            {!audioPrefs.sfx || audioPrefs.sfxVolume <= 0
-              ? <VolumeX size={15} />
-              : audioPrefs.sfxVolume < 0.45
-                ? <Volume1 size={15} />
-                : <Volume2 size={15} />}
-            {audioPrefs.bgm && <span className="header-audio-bgm-dot" aria-hidden="true" />}
-          </summary>
-          <div className="header-audio-popover" role="group" aria-label={t("音量与音效设置")}>
+        <Popover>
+          <Tip content={t("音量与音效设置")}>
+            <PopoverTrigger asChild>
+              <button
+                type="button"
+                className={`header-audio-btn ${audioPrefs.sfx || audioPrefs.bgm ? "is-on" : ""}`}
+                aria-label={t("音量与音效设置")}
+              >
+                {!audioPrefs.sfx || audioPrefs.sfxVolume <= 0
+                  ? <VolumeX size={15} />
+                  : audioPrefs.sfxVolume < 0.45
+                    ? <Volume1 size={15} />
+                    : <Volume2 size={15} />}
+                {audioPrefs.bgm && <span className="header-audio-bgm-dot" aria-hidden="true" />}
+              </button>
+            </PopoverTrigger>
+          </Tip>
+          <PopoverContent align="end" className="header-audio-popover-card">
             <div className="header-audio-row">
               <button
                 type="button"
@@ -126,17 +111,14 @@ export function SiteHeader() {
               </button>
               <span className="header-audio-pct">{audioPrefs.sfx ? `${Math.round(audioPrefs.sfxVolume * 100)}%` : t("静音")}</span>
             </div>
-            <input
-              type="range"
-              className="header-audio-slider"
+            <Slider
+              aria-label={t("音效音量")}
               min={0}
               max={100}
               step={5}
-              aria-label={t("音效音量")}
-              value={audioPrefs.sfx ? Math.round(audioPrefs.sfxVolume * 100) : 0}
-              onChange={(event) => setSfxVolume(Number(event.target.value) / 100)}
-              onPointerUp={() => { if (audioPrefs.sfx && audioPrefs.sfxVolume > 0) playSfx("tick"); }}
-              onKeyUp={() => { if (audioPrefs.sfx && audioPrefs.sfxVolume > 0) playSfx("tick"); }}
+              value={[audioPrefs.sfx ? Math.round(audioPrefs.sfxVolume * 100) : 0]}
+              onValueChange={([v]) => setSfxVolume(v / 100)}
+              onValueCommit={([v]) => { if (v > 0) playSfx("tick"); }}
             />
             <div className="header-audio-divider" />
             <div className="header-audio-row">
@@ -150,33 +132,64 @@ export function SiteHeader() {
               </button>
               <span className="header-audio-pct">{audioPrefs.bgm ? `${Math.round(audioPrefs.bgmVolume * 100)}%` : t("已关")}</span>
             </div>
-            <input
-              type="range"
-              className="header-audio-slider"
+            <Slider
+              aria-label={t("背景音乐音量")}
               min={0}
               max={100}
               step={5}
-              aria-label={t("背景音乐音量")}
-              value={audioPrefs.bgm ? Math.round(audioPrefs.bgmVolume * 100) : 0}
-              onChange={(event) => setBgmVolume(Number(event.target.value) / 100)}
+              value={[audioPrefs.bgm ? Math.round(audioPrefs.bgmVolume * 100) : 0]}
+              onValueChange={([v]) => setBgmVolume(v / 100)}
             />
-          </div>
-        </details>
-        <label className="language-picker"><span className="visually-hidden">{t("切换界面语言")}</span><select aria-label={t("切换界面语言")} value={locale} onChange={(event) => { playSfx("tick"); setLocale(event.target.value as "en" | "zh-CN"); }}><option value="zh-CN">中文</option><option value="en">English</option></select></label>
-        {account && account.role !== "guest" && <details className="account-menu" ref={accountMenu} onKeyDown={(event) => {
-          if (event.key !== "Escape" || !accountMenu.current?.open) return;
-          closeAccountMenu();
-          accountMenu.current.querySelector("summary")?.focus();
-        }}>
-          <summary aria-label={t("账号菜单")} onClick={() => playSfx("tick")}><AccountAvatar revision={account.avatar_revision} size={34} /></summary>
-          <div className="account-menu-panel">
-            <div className="account-menu-identity"><AccountAvatar revision={account.avatar_revision} size={38} /><strong>{account.email}</strong></div>
-            <Link href="/me" prefetch onClick={() => { playSectionSfx("/me"); closeAccountMenu(); }}><UserRound size={16} />{t("我的")}</Link>
-            <Link href="/categories" prefetch onClick={() => { playSectionSfx("/categories"); closeAccountMenu(); }}><FolderTree size={16} />{t("分类管理")}</Link>
-            {account.role !== "member" && <Link href="/environments" onClick={() => { playSectionSfx("/environments"); closeAccountMenu(); }}><Settings2 size={16} />{t("运行环境")}</Link>}
-            <button type="button" disabled={isSigningOut} onClick={() => void signOut()}><LogOut size={16} />{t("退出登录")}</button>
-          </div>
-        </details>}
+          </PopoverContent>
+        </Popover>
+        <Select
+          value={locale}
+          onValueChange={(value) => { playSfx("tick"); setLocale(value as "en" | "zh-CN"); }}
+        >
+          <SelectTrigger className="is-compact header-lang-trigger" aria-label={t("切换界面语言")}>
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent align="end">
+            <SelectItem value="zh-CN">中文</SelectItem>
+            <SelectItem value="en">English</SelectItem>
+          </SelectContent>
+        </Select>
+        {account && account.role !== "guest" && (
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <button
+                type="button"
+                className="account-menu-trigger"
+                aria-label={t("账号菜单")}
+                onClick={() => playSfx("tick")}
+              >
+                <AccountAvatar revision={account.avatar_revision} size={32} />
+              </button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="account-dropdown-content">
+              <DropdownMenuLabel className="account-menu-identity">
+                <AccountAvatar revision={account.avatar_revision} size={34} />
+                <strong>{account.email}</strong>
+              </DropdownMenuLabel>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem onSelect={() => { playSectionSfx("/me"); router.push("/me"); }}>
+                <UserRound size={15} /><span>{t("我的")}</span>
+              </DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => { playSectionSfx("/categories"); router.push("/categories"); }}>
+                <FolderTree size={15} /><span>{t("分类管理")}</span>
+              </DropdownMenuItem>
+              {account.role !== "member" && (
+                <DropdownMenuItem onSelect={() => { playSectionSfx("/environments"); router.push("/environments"); }}>
+                  <Settings2 size={15} /><span>{t("运行环境")}</span>
+                </DropdownMenuItem>
+              )}
+              <DropdownMenuSeparator />
+              <DropdownMenuItem className="is-danger" disabled={isSigningOut} onSelect={() => void signOut()}>
+                <LogOut size={15} /><span>{t("退出登录")}</span>
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        )}
         {account?.role === "guest" && <span className="guest-mode-pill">{t("测试用户 · 只读")}</span>}
       </div>
     </header>
