@@ -1,32 +1,32 @@
 {
   "protocol": 2,
   "date": "2026-12-15",
-  "previous_release": "wsl-runsh-path-uv-fallback-and-extdir-auto-infer",
-  "current_release": "projects-local-envs-list-and-three-way-separation",
+  "previous_release": "projects-local-envs-list-and-three-way-separation",
+  "current_release": "project-incremental-iteration-add-problems",
   "comparison_id": "remove-card-system-20261207",
   "profile": "windows-local-v2",
   "runs": 9,
   "dataset_sha256": "9940cfac68f8d6a88e25541e015c3f5cf57e9b065a60d71c32993d025c10918e",
   "metrics": {
     "library-desktop": {
-      "before_ms": 327,
-      "after_ms": 315,
-      "delta_pct": -3.7
+      "before_ms": 315,
+      "after_ms": 145,
+      "delta_pct": -54.0
     },
     "problem-desktop": {
-      "before_ms": 322,
-      "after_ms": 281,
-      "delta_pct": -12.7
+      "before_ms": 281,
+      "after_ms": 131,
+      "delta_pct": -53.4
     },
     "library-mobile": {
-      "before_ms": 1152,
-      "after_ms": 1085,
-      "delta_pct": -5.8
+      "before_ms": 1085,
+      "after_ms": 1167,
+      "delta_pct": 7.6
     },
     "problem-mobile": {
-      "before_ms": 1176,
-      "after_ms": 1128,
-      "delta_pct": -4.1
+      "before_ms": 1128,
+      "after_ms": 1183,
+      "delta_pct": 4.9
     }
   },
   "validation": {
@@ -37,5 +37,5 @@
     "accessibility_audit": "passed",
     "workflows_failures": 0
   },
-  "scope": "Added Saved Local Environments Manager (local-envs.ts, local-envs-modal.tsx) in /projects supporting multiple named Windows/WSL2 envs including auto:wsl-uv, added visual 3-part separation strip (Runtime Env / Read-Only External Copy Source / Project Outputs) across Run & Scripts, Iterate & Env, and Create Project modal, upgraded exported run.sh (pure python3 sync-external fast path, direct native Linux .venv reuse, UV_PROJECT_ENVIRONMENT=$HOME/.local/share/torchcode-venvs/<slug> guard for /mnt/ drives), and updated Web AI prompts to explicitly separate runtime env from read-only external copy source."
+  "scope": "Enabled incremental problem creation during Project AI Iteration: pass project_id into /api/projects/prompt-bundle, embed existing project modules/files/external_files into both existing_tasks and from_content prompts, add explicit hybrid problems + problem_key schema and rules preventing Web AI from hardcoding new problems into experiment.py, and unlock the mode switcher inside the Iterate modal."
 }

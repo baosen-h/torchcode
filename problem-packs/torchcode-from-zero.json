@@ -97,7 +97,8 @@
           "torchcode-build.normalize-external-copy-specs",
           "torchcode-build.inspect-problem-quality-health",
           "torchcode-build.infer-starter-repo-and-wsl-path",
-          "torchcode-build.select-wsl-venv-strategy"
+          "torchcode-build.select-wsl-venv-strategy",
+          "torchcode-build.merge-incremental-project-modules"
         ]
       },
       {
@@ -3054,6 +3055,55 @@
           "id": "native-linux-direct-venv",
           "name": "原生 Linux 环境直连不重定向",
           "code": "assert choose_wsl_runner('cd ~/a2 && uv run', '/home/u/a2', 'cs336-2', 'full') == {'runner': 'direct_venv_or_uv', 'uv_project_env': None}",
+          "enabled": true
+        }
+      ]
+    },
+    {
+      "key": "torchcode-build.merge-incremental-project-modules",
+      "title": "实现项目增量迭代时的模块合并与 `mXX` 顺序编号",
+      "title_en": "Implement Incremental Project Module Merging with Sequential mXX Naming",
+      "difficulty": "Easy",
+      "categories": [
+        "Web 开发与数据工程/数据管线、备份与发布"
+      ],
+      "description": "实现 TorchCode 项目增量迭代的模块合并函数 `merge_project_modules(existing_modules, new_problem_keys)`：保留项目已有的 `task_id` 模块（按原顺序和原 `module` 名不变），并将本次新增的 `problem_key` 列表依次追加到末尾，自动编号为 `m{idx:02d}_{stem}`（`stem` 将 key 末段非字母数字字符替换为 `_` 并转小写），且跳过已重复的 `problem_key`。\n\n### Signature\n```python\ndef merge_project_modules(\n    existing_modules: list[dict[str, str]],\n    new_problem_keys: list[str],\n) -> list[dict[str, str]]:\n    # Preserve existing modules and append unique new problem_key modules as mXX_<stem>\n```\n\n### Requirements\n- 原样保留 `existing_modules` 中的所有条目（浅拷贝，不修改输入列表）\n- 对每个 `new_problem_keys` 取 `.split('.')[-1]`，把连续非 `[a-zA-Z0-9]` 字符转为 `_` 并转小写作为 `stem`；空串回退 `'module'`\n- 按追加后的 1-based 序号生成 `module = f'm{idx:02d}_{stem}'`，返回项为 `{'problem_key': key, 'module': module}`\n- 去重 `new_problem_keys`（保留首次出现顺序）\n\n### Steps\n1. 复制 `existing_modules` 到 `result`，初始化 `seen` 集合记录已处理的 `problem_key`\n2. 遍历 `new_problem_keys`：去空去重 → 规范化 `stem` → 用 `len(result) + 1` 生成 `mXX_stem` 并追加\n\n> **提示**\n> 增量迭代项目时先保留原有 `task_id` 模块再顺延编号追加 `problem_key`，可以确保已有 `import modules.m01_...` 的代码永不破坏。",
+      "description_en": "Implement `merge_project_modules(existing_modules, new_problem_keys)`: preserve all existing project modules in order, then append unique new `problem_key` entries numbered sequentially as `m{idx:02d}_{stem}` (where `stem` is the lowercased alphanumeric-underscore suffix after the last `.`).\n\n### Signature\n```python\ndef merge_project_modules(\n    existing_modules: list[dict[str, str]],\n    new_problem_keys: list[str],\n) -> list[dict[str, str]]:\n    # Preserve existing modules and append unique new problem_key modules as mXX_<stem>\n```\n\n### Requirements\n- Copy `existing_modules` without mutating input\n- Extract `.split('.')[-1]` from each key, replace non-alphanumeric runs with `_`, lowercase, fallback `'module'` if empty\n- Number appended modules sequentially starting at `len(existing_modules) + 1` as `f'm{idx:02d}_{stem}'`\n- Deduplicate `new_problem_keys` preserving first appearance order\n\n### Steps\n1. Shallow-copy `existing_modules` into `result` and track `seen` keys\n2. For each unique non-empty key: compute `stem` -> format `m{len(result)+1:02d}_{stem}` -> append `{'problem_key': key, 'module': module}`\n\n> **Hint**\n> Keeping existing `m01`/`m02` module names intact while appending `m03` prevents breaking existing imports in `experiment.py`.",
+      "examples": [
+        {
+          "input": "merge_project_modules([{'task_id': 't1', 'module': 'm01_env'}, {'task_id': 't2', 'module': 'm02_bench'}], ['cs336.nsys-profile'])",
+          "output": "[{'task_id': 't1', 'module': 'm01_env'}, {'task_id': 't2', 'module': 'm02_bench'}, {'problem_key': 'cs336.nsys-profile', 'module': 'm03_nsys_profile'}]",
+          "explanation": "原 2 个模块保持不变，新题顺延编号为 m03_nsys_profile。",
+          "explanation_en": "Existing 2 modules stay unchanged; the new problem appends as m03_nsys_profile."
+        },
+        {
+          "input": "merge_project_modules([], ['a.step-1', 'a.step-1', 'b.Flash Attention!'])",
+          "output": "[{'problem_key': 'a.step-1', 'module': 'm01_step_1'}, {'problem_key': 'b.Flash Attention!', 'module': 'm02_flash_attention'}]",
+          "explanation": "重复的 a.step-1 自动跳过，非字母数字字符归一为单个下划线。",
+          "explanation_en": "Duplicate a.step-1 is skipped and punctuation collapses to underscores."
+        }
+      ],
+      "images": [],
+      "initial_code": "import re\n\n# ✏️ YOUR IMPLEMENTATION HERE\n\ndef merge_project_modules(\n    existing_modules: list[dict[str, str]],\n    new_problem_keys: list[str],\n) -> list[dict[str, str]]:\n    pass  # Keep existing modules and append unique new problem_key entries as mXX_<stem>\n",
+      "solution": "### 背景与直觉\n项目做增量迭代时，最容易把原本已经写好、通过测试的 `m01`/`m02` 冲掉或重新编号，导致 `experiment.py` 里的 `from modules.m01_... import ...` 全部失效。先拷贝原模块列表、再按顺延序号追加去重后的新 `problem_key`，就能保证增量扩展零破坏。\n\n### 核心思路与手算推演\n不变量：前 `len(existing_modules)` 项与原列表完全一致；后续第 `k` 个不重复新 key 对应的模块名恒为 `m{len(existing)+k:02d}_{stem}`。\n手算样例：`existing` 有 2 项、`new_problem_keys = ['cs336.nsys-profile']` → 取末段 `'nsys-profile'` → 正则归一得 `'nsys_profile'` → 当前总长 2，顺延编号 `03` → 追加 `{'problem_key': 'cs336.nsys-profile', 'module': 'm03_nsys_profile'}`。\n\n### 完整代码\n```python\nimport re\n\ndef merge_project_modules(\n    existing_modules: list[dict[str, str]],\n    new_problem_keys: list[str],\n) -> list[dict[str, str]]:\n    result = [dict(item) for item in existing_modules]\n    seen: set[str] = {str(item.get('problem_key') or '').strip() for item in result if item.get('problem_key')}\n    for raw_key in new_problem_keys:\n        key = (raw_key or '').strip()\n        if not key or key in seen:\n            continue\n        seen.add(key)\n        tail = key.split('.')[-1]\n        stem = re.sub(r'[^a-zA-Z0-9]+', '_', tail).strip('_').lower() or 'module'\n        idx = len(result) + 1\n        result.append({'problem_key': key, 'module': f'm{idx:02d}_{stem}'})\n    return result\n```\n\n### 复杂度分析\n设 `E` 为已有模块数、`N` 为新增 key 数、`L` 为平均 key 长度。时间复杂度 $O(E + N \\cdot L)$；额外空间复杂度 $O(E + N \\cdot L)$。\n\n### 常见误区\n- **直接对 `existing_modules` 原地 `.append()`**：会污染调用方原始列表。\n- **编号用 `enumerate(new_problem_keys)` 而非 `len(result) + 1`**：跳过重复 key 后会产生跳号（如 `m03` 直接跳 `m05`）。\n- **忘记 `.strip('_')`**：末尾带符号如 `'Flash Attention!'` 会变成 `'flash_attention_'` 多出尾下划线。\n\n**一句话记住**：浅拷贝保旧模块，去重后按 `len(result) + 1` 顺延生成 `mXX_stem`。",
+      "solution_en": "### Context & Intuition\nDuring incremental project iteration, renumbering or dropping existing `m01`/`m02` modules breaks imports in `experiment.py`. Copying existing modules verbatim and appending deduplicated `problem_key` entries sequentially keeps all prior code intact.\n\n### Core Idea & Hand-Worked Trace\nInvariant: the first `len(existing_modules)` entries remain untouched; each unique new key gets `m{len(result)+1:02d}_{stem}`.\nTrace: 2 existing modules + `['cs336.nsys-profile']` -> tail `'nsys-profile'` -> stem `'nsys_profile'` -> index 3 -> `{'problem_key': 'cs336.nsys-profile', 'module': 'm03_nsys_profile'}`.\n\n### Complete Code\n```python\nimport re\n\ndef merge_project_modules(\n    existing_modules: list[dict[str, str]],\n    new_problem_keys: list[str],\n) -> list[dict[str, str]]:\n    result = [dict(item) for item in existing_modules]\n    seen: set[str] = {str(item.get('problem_key') or '').strip() for item in result if item.get('problem_key')}\n    for raw_key in new_problem_keys:\n        key = (raw_key or '').strip()\n        if not key or key in seen:\n            continue\n        seen.add(key)\n        tail = key.split('.')[-1]\n        stem = re.sub(r'[^a-zA-Z0-9]+', '_', tail).strip('_').lower() or 'module'\n        idx = len(result) + 1\n        result.append({'problem_key': key, 'module': f'm{idx:02d}_{stem}'})\n    return result\n```\n\n### Complexity Analysis\nWith `E` existing modules and `N` new keys of length `L`: time $O(E + N \\cdot L)$; extra space $O(E + N \\cdot L)$.\n\n### Common Pitfalls\n- **Mutating `existing_modules` in place**: causes unexpected side effects for callers.\n- **Indexing via `enumerate` instead of `len(result) + 1`**: creates gaps in numbering when duplicates are skipped.\n- **Forgetting `.strip('_')`**: leaves trailing underscores on keys ending in punctuation.\n\n**Key Takeaway**: Copy existing modules first, then append unique new keys numbered via `len(result) + 1`.",
+      "test_cases": [
+        {
+          "id": "append-after-existing",
+          "name": "保留原模块并顺延追加",
+          "code": "existing = [{'task_id': 't1', 'module': 'm01_env'}, {'task_id': 't2', 'module': 'm02_bench'}]\nout = merge_project_modules(existing, ['cs336.nsys-profile'])\nassert len(existing) == 2 and out == [{'task_id': 't1', 'module': 'm01_env'}, {'task_id': 't2', 'module': 'm02_bench'}, {'problem_key': 'cs336.nsys-profile', 'module': 'm03_nsys_profile'}]",
+          "enabled": true
+        },
+        {
+          "id": "dedup-and-sanitize",
+          "name": "去重与符号清洗",
+          "code": "out = merge_project_modules([], ['a.step-1', 'a.step-1', 'b.Flash Attention!'])\nassert out == [{'problem_key': 'a.step-1', 'module': 'm01_step_1'}, {'problem_key': 'b.Flash Attention!', 'module': 'm02_flash_attention'}]",
+          "enabled": true
+        },
+        {
+          "id": "empty-tail-fallback",
+          "name": "空后缀回退 module",
+          "code": "assert merge_project_modules([], ['x.!!!']) == [{'problem_key': 'x.!!!', 'module': 'm01_module'}]",
           "enabled": true
         }
       ]

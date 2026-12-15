@@ -616,6 +616,97 @@ class ProjectExportTests(unittest.TestCase):
         self.assertIn('EXTERNAL_SOURCE_DIR = "~/assignment2-systems-main"', run_py)
         self.assertNotIn("<path-to-starter-repo>", run_py)
 
+    def test_project_ai_iteration_prompt_supports_adding_new_problems_and_preserving_existing_modules(self):
+        with tempfile.TemporaryDirectory() as directory:
+            app = create_app(Path(directory) / "library.db")
+            with TestClient(app) as client:
+                # 1. Create initial project with 1 existing module (`relu`)
+                init_plan = {
+                    "schema_version": "torchcode-project-plan/v1",
+                    "title": "CS336 A2",
+                    "slug": "cs336-2",
+                    "modules": [{"task_id": "relu", "module": "m01_relu", "role": "Base op"}],
+                    "files": [{"path": "experiment.py", "content": "from modules.m01_relu import relu\nprint('v1')\n"}],
+                    "external_files": [{"src": "pyproject.toml", "dst": "pyproject.toml", "reason": "deps"}],
+                }
+                created = client.post("/api/projects/plan?apply=true", json={"raw_text": json.dumps(init_plan)}).json()
+                project_id = created["project"]["id"]
+
+                # 2. Request iteration prompt in `existing_tasks` mode with project_id
+                iter_existing = client.post(
+                    "/api/projects/prompt-bundle",
+                    json={
+                        "mode": "existing_tasks",
+                        "project_id": project_id,
+                        "project_name": "CS336 A2",
+                        "task_ids": ["relu"],
+                        "goal": "add Problem (nsys_profile): Nsight Systems Profiling",
+                    },
+                )
+                self.assertEqual(iter_existing.status_code, 200, iter_existing.text)
+                md1 = iter_existing.json()["bundle_markdown"]
+                self.assertIn("支持在本次迭代中直接新增练习题", md1)
+                self.assertIn('"problems":', md1)
+                self.assertIn('"problem_key":', md1)
+                self.assertIn("print('v1')", md1)
+
+                # 3. Request iteration prompt in `from_content` mode with project_id
+                iter_content = client.post(
+                    "/api/projects/prompt-bundle",
+                    json={
+                        "mode": "from_content",
+                        "project_id": project_id,
+                        "project_name": "CS336 A2",
+                        "source_content": "Problem (nsys_profile): profile forward/backward with NVTX ranges.",
+                        "problem_count": 1,
+                    },
+                )
+                self.assertEqual(iter_content.status_code, 200, iter_content.text)
+                md2 = iter_content.json()["bundle_markdown"]
+                self.assertIn("当前已有项目上下文", md2)
+                self.assertIn('"task_id": "relu"', md2)
+                self.assertIn('"problem_key":', md2)
+
+                # 4. Apply hybrid JSON (existing task_id + new problem via problem_key) -> updates project in-place AND imports problem
+                hybrid_plan = {
+                    "schema_version": "torchcode-project-plan/v1",
+                    "title": "CS336 A2",
+                    "slug": "cs336-2",
+                    "problems": [
+                        {
+                            "key": "cs336.nsys-profile",
+                            "title": "NVTX 标注与 Nsight 剖析",
+                            "title_en": "NVTX Annotated Attention & Nsight Profiling",
+                            "difficulty": "Medium",
+                            "categories": ["性能优化与系统/性能分析"],
+                            "description": "实现带 NVTX 标注的注意力包装函数。",
+                            "description_en": "Implement an NVTX-annotated attention wrapper.",
+                            "examples": [{"input": "make_nvtx_tag('attn')", "output": "'attn'", "explanation": "返回标签。", "explanation_en": "Returns tag."}],
+                            "images": [],
+                            "initial_code": "def make_nvtx_tag(name):\n    pass\n",
+                            "solution": "```python\ndef make_nvtx_tag(name):\n    return str(name)\n```",
+                            "solution_en": "```python\ndef make_nvtx_tag(name):\n    return str(name)\n```",
+                            "test_cases": [{"id": "t1", "name": "basic", "code": "assert make_nvtx_tag('attn') == 'attn'", "enabled": True}],
+                        }
+                    ],
+                    "modules": [
+                        {"task_id": "relu", "module": "m01_relu", "role": "Base op"},
+                        {"problem_key": "cs336.nsys-profile", "module": "m02_nsys_profile", "role": "NVTX profiling"},
+                    ],
+                    "files": [{"path": "experiment.py", "content": "from modules.m01_relu import relu\nfrom modules.m02_nsys_profile import make_nvtx_tag\nprint(make_nvtx_tag('v2'))\n"}],
+                }
+                updated = client.post(
+                    "/api/projects/plan?apply=true",
+                    json={"raw_text": json.dumps(hybrid_plan), "project_id": project_id},
+                )
+                self.assertEqual(updated.status_code, 200, updated.text)
+                body = updated.json()
+                self.assertEqual(body["project"]["id"], project_id)
+                self.assertEqual(body["problem_import"]["added"], 1)
+                self.assertEqual(len(body["project"]["modules"]), 2)
+                self.assertEqual(body["project"]["modules"][0]["task_id"], "relu")
+                self.assertTrue(body["project"]["modules"][1]["task_id"].startswith("custom_"))
+
 
 if __name__ == "__main__":
     unittest.main()

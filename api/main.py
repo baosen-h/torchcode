@@ -933,6 +933,24 @@ def create_app(database_path=None, environment_manager=None):
     @application.post("/api/projects/prompt-bundle")
     def generate_project_prompt_bundle(request: ProjectExportRequest):
         current = workspace()
+        existing_project = current.get_project(request.project_id) if request.project_id else None
+        categories = current.list_snapshot().get("categories", [])
+        by_id = {c["id"]: c for c in categories}
+        hints: list[str] = []
+        for c in categories:
+            kind = c.get("kind") or ("topic" if c.get("parent_id") else "domain")
+            if kind == "track":
+                continue
+            if kind == "topic" and c.get("parent_id") in by_id:
+                parent_name = by_id[c["parent_id"]].get("name_zh") or by_id[c["parent_id"]].get("name") or ""
+                child_name = c.get("name_zh") or c.get("name") or ""
+                if parent_name and child_name:
+                    hints.append(f"{parent_name}/{child_name}")
+            elif kind == "domain":
+                d_name = c.get("name_zh") or c.get("name") or ""
+                if d_name:
+                    hints.append(d_name)
+
         if request.mode == "from_content":
             source_name = ""
             parts: list[str] = []
@@ -947,28 +965,13 @@ def create_app(database_path=None, environment_manager=None):
                 else:
                     parts.append(request.source_content.strip())
             combined_source = "\n\n".join(parts)
-            categories = current.list_snapshot().get("categories", [])
-            by_id = {c["id"]: c for c in categories}
-            hints: list[str] = []
-            for c in categories:
-                kind = c.get("kind") or ("topic" if c.get("parent_id") else "domain")
-                if kind == "track":
-                    continue
-                if kind == "topic" and c.get("parent_id") in by_id:
-                    parent_name = by_id[c["parent_id"]].get("name_zh") or by_id[c["parent_id"]].get("name") or ""
-                    child_name = c.get("name_zh") or c.get("name") or ""
-                    if parent_name and child_name:
-                        hints.append(f"{parent_name}/{child_name}")
-                elif kind == "domain":
-                    d_name = c.get("name_zh") or c.get("name") or ""
-                    if d_name:
-                        hints.append(d_name)
             try:
                 return build_content_project_prompt_bundle(
                     request,
                     source_text=combined_source,
                     source_name=source_name,
                     category_hints=hints,
+                    existing_project=existing_project,
                 )
             except ValueError as exc:
                 raise HTTPException(status_code=422, detail=str(exc)) from exc
@@ -983,6 +986,8 @@ def create_app(database_path=None, environment_manager=None):
                 request,
                 task_reader=lambda task_id: task_details(task_id, record_open=False),
                 study_plan=plan,
+                existing_project=existing_project,
+                category_hints=hints,
             )
         except ValueError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc

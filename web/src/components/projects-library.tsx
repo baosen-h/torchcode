@@ -507,6 +507,7 @@ export function ProjectAssemblerModal({
         creationMode === "from_content"
           ? {
               mode: "from_content",
+              project_id: initialProject?.id ?? null,
               project_name: projectName.trim(),
               document_id: selectedDocId || null,
               source_content: sourceContent.trim(),
@@ -524,6 +525,7 @@ export function ProjectAssemblerModal({
             }
           : {
               mode: "existing_tasks",
+              project_id: initialProject?.id ?? null,
               project_name: projectName.trim(),
               study_plan_id: studyPlanId || null,
               task_ids: selectedIds,
@@ -690,34 +692,56 @@ export function ProjectAssemblerModal({
 
         {step === 1 && (
           <>
-            {!initialProject && (
-              <div className="project-mode-cards" role="radiogroup" aria-label={t("项目创建方式")}>
-                <button
-                  type="button"
-                  className={`project-mode-card ${creationMode === "from_content" ? "is-active" : ""}`}
-                  aria-pressed={creationMode === "from_content"}
-                  onClick={() => setCreationMode("from_content")}
-                >
-                  <span className="project-mode-icon"><FileText size={16} /></span>
-                  <span className="project-mode-copy">
-                    <strong>{t("从文档 / 内容生成（项目 + 题目）")}</strong>
-                    <small>{t("选书架文档或贴入资料，一次同时产出练习题与可运行项目")}</small>
-                  </span>
-                </button>
-                <button
-                  type="button"
-                  className={`project-mode-card ${creationMode === "existing_tasks" ? "is-active" : ""}`}
-                  aria-pressed={creationMode === "existing_tasks"}
-                  onClick={() => setCreationMode("existing_tasks")}
-                >
-                  <span className="project-mode-icon"><Layers size={16} /></span>
-                  <span className="project-mode-copy">
-                    <strong>{t("从现有题库组装")}</strong>
-                    <small>{t("挑选题集或已写草稿的题目，拼装成端到端实验")}</small>
-                  </span>
-                </button>
-              </div>
-            )}
+            <div className="project-mode-cards" role="radiogroup" aria-label={t(initialProject ? "项目迭代方式" : "项目创建方式")}>
+              <button
+                type="button"
+                className={`project-mode-card ${creationMode === "from_content" ? "is-active" : ""}`}
+                aria-pressed={creationMode === "from_content"}
+                onClick={() => setCreationMode("from_content")}
+              >
+                <span className="project-mode-icon"><FileText size={16} /></span>
+                <span className="project-mode-copy">
+                  <strong>
+                    {t(
+                      initialProject
+                        ? "增量追加新题（选文档 / 贴新要求）"
+                        : "从文档 / 内容生成（项目 + 题目）",
+                    )}
+                  </strong>
+                  <small>
+                    {t(
+                      initialProject
+                        ? "保留原项目模块与脚本，基于新文档或作业要求追加新练习题并更新实验"
+                        : "选书架文档或贴入资料，一次同时产出练习题与可运行项目",
+                    )}
+                  </small>
+                </span>
+              </button>
+              <button
+                type="button"
+                className={`project-mode-card ${creationMode === "existing_tasks" ? "is-active" : ""}`}
+                aria-pressed={creationMode === "existing_tasks"}
+                onClick={() => setCreationMode("existing_tasks")}
+              >
+                <span className="project-mode-icon"><Layers size={16} /></span>
+                <span className="project-mode-copy">
+                  <strong>
+                    {t(
+                      initialProject
+                        ? "基于现有模块迭代（改脚本 / 也可加新题）"
+                        : "从现有题库组装",
+                    )}
+                  </strong>
+                  <small>
+                    {t(
+                      initialProject
+                        ? "带上已有模块与最新 experiment.py，可优化脚本或在目标中要求追加新题"
+                        : "挑选题集或已写草稿的题目，拼装成端到端实验",
+                    )}
+                  </small>
+                </span>
+              </button>
+            </div>
 
             <div className="project-export-grid">
               <label className="form-label">
@@ -731,11 +755,15 @@ export function ProjectAssemblerModal({
                 />
               </label>
               <label className="form-label">
-                {t("实验目标（可选）")}
+                {t(initialProject ? "本次迭代需求（改脚本 / 新增题目）" : "实验目标（可选）")}
                 <input
                   className="field"
                   value={goal}
-                  placeholder={t("一句话说明最终想跑通的实验或效果")}
+                  placeholder={t(
+                    initialProject
+                      ? "例如：新增 Problem (nsys_profile) 题目模块并串联进 experiment.py"
+                      : "一句话说明最终想跑通的实验或效果",
+                  )}
                   onChange={(event) => setGoal(event.target.value)}
                   maxLength={1000}
                 />

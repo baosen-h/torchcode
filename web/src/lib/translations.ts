@@ -1360,4 +1360,11 @@ export const ENGLISH: Record<string, string> = {
   "只读拷贝 · 不建 .venv": "Read-only copy · No .venv",
   "外部仓库本机路径（填 F:\\... 时 WSL2 自动转 /mnt/f/...）": "Local repo path (F:\\... auto-converts to /mnt/f/... in WSL2)",
   "WSL2 映射：{0}": "WSL2 path: {0}",
+  "项目迭代方式": "Project iteration mode",
+  "增量追加新题（选文档 / 贴新要求）": "Append New Problems (Doc / Spec)",
+  "保留原项目模块与脚本，基于新文档或作业要求追加新练习题并更新实验": "Keep existing modules & scripts while adding new problems from a doc or spec",
+  "基于现有模块迭代（改脚本 / 也可加新题）": "Iterate Existing Modules (Scripts / Add Problems)",
+  "带上已有模块与最新 experiment.py，可优化脚本或在目标中要求追加新题": "Includes existing modules & experiment.py; refine scripts or ask to add new problems",
+  "本次迭代需求（改脚本 / 新增题目）": "Iteration request (update scripts / add new problems)",
+  "例如：新增 Problem (nsys_profile) 题目模块并串联进 experiment.py": "e.g., Add Problem (nsys_profile) as a new module and wire into experiment.py",
 };

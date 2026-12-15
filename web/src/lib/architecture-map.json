@@ -173,6 +173,20 @@
   ],
   "changes": [
     {
+      "id": "project-incremental-iteration-add-problems",
+      "date": "2026-12-15",
+      "title": {
+        "zh-CN": "支持项目「AI 迭代」增量追加新题目并保留原模块与最新脚本（不再把新题硬编码塞进 `experiment.py`）",
+        "en": "Enable Incremental New Problems + Existing Module Preservation in Project AI Iteration Prompts"
+      },
+      "summary": {
+        "zh-CN": "修复点击项目「AI 迭代」并要求追加新题（如 `Problem (nsys_profile)`）时 Web AI 只改 `experiment.py` 而不产出新题目的问题（`api/project_export.py` + `api/main.py` + `projects-library.tsx`）：1) `ProjectExportRequest` 新增 `project_id`，`/api/projects/prompt-bundle` 在迭代模式下自动附带原项目的已有模块（`task_id` / `module`）、`external_files` 与当前 `experiment.py` 源码；2) `build_web_ai_prompt_bundle` 与 `build_content_project_prompt_bundle` 均支持混合模式——模板明确包含 `problems` 数组与追加在旧模块后的 `problem_key` 模块条目，强制 Web AI 保留原有 `modules` 并按金标准 + 6 段题解生成新题，禁止把新题逻辑硬编码进 `experiment.py` 了事；3) 「用 Web AI 迭代项目」弹窗放开两种迭代方式切换（「增量追加新题（选文档/贴新要求）」与「基于现有模块迭代（改脚本/也可加新题）」）。",
+        "en": "Fix Project AI Iteration so asking Web AI to add a new problem (e.g. `Problem (nsys_profile)`) appends a real companion TorchCode problem alongside existing modules instead of hardcoding logic into `experiment.py` (`api/project_export.py`, `api/main.py`, `projects-library.tsx`): 1) Pass `project_id` to `/api/projects/prompt-bundle` so iteration prompts embed the project's existing modules (`task_id`/`module`), `external_files`, and latest `experiment.py`; 2) Update both `build_web_ai_prompt_bundle` and `build_content_project_prompt_bundle` with hybrid schemas showing preserved existing `task_id` modules plus appended `problem_key` entries backed by gold-standard `problems`; 3) Unlock the mode switcher during project iteration so users can either append new problems from a doc/spec or iterate existing modules while optionally adding new problems."
+      },
+      "problemKey": "torchcode-build.merge-incremental-project-modules",
+      "problemId": "custom_c4b8b3642ffe523d8294939f459d6bcc"
+    },
+    {
       "id": "projects-local-envs-list-and-three-way-separation",
       "date": "2026-12-15",
       "title": {
