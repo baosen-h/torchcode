@@ -164,7 +164,10 @@ jobs:
               echo "\$LOCK_HASH" > "\$STATE_DIR/package-lock.sha256"
             fi
 
-            TORCHCODE_API_URL=http://127.0.0.1:8002 npm run build
+            pkill -f "next/dist/bin/next build" 2>/dev/null || true
+            pkill -f "typescript/bin/tsc" 2>/dev/null || true
+            sleep 1
+            NODE_OPTIONS="--max-old-space-size=1024" TORCHCODE_SKIP_VPS_TYPECHECK=1 TORCHCODE_API_URL=http://127.0.0.1:8002 npm run build
             systemctl disable --now torchcode-daily.timer torchcode-daily-supplement.timer torchcode-daily.service torchcode-daily-supplement.service torchcode-daily-recovery.service 2>/dev/null || true
             systemctl restart torchcode-account-api torchcode-account-web
             sleep 3

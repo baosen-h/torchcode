@@ -1,14 +1,18 @@
 import type { NextConfig } from "next";
 
 const localBuildDirectory = process.env.TORCHCODE_FRONTEND_BUILD_DIR;
+const skipVpsTypecheck = process.env.TORCHCODE_SKIP_VPS_TYPECHECK === "1";
+
+const typescriptConfig = {
+  ...(localBuildDirectory ? { tsconfigPath: `${localBuildDirectory}.tsconfig.json` } : {}),
+  ...(skipVpsTypecheck ? { ignoreBuildErrors: true } : {}),
+};
 
 const nextConfig: NextConfig = {
   skipTrailingSlashRedirect: true,
   experimental: { proxyTimeout: 600_000, proxyClientMaxBodySize: "32mb" },
-  ...(localBuildDirectory && {
-    distDir: localBuildDirectory,
-    typescript: { tsconfigPath: `${localBuildDirectory}.tsconfig.json` },
-  }),
+  ...(localBuildDirectory ? { distDir: localBuildDirectory } : {}),
+  ...(Object.keys(typescriptConfig).length ? { typescript: typescriptConfig } : {}),
   async rewrites() {
     const apiTarget = process.env.TORCHCODE_API_URL || "http://127.0.0.1:8000";
     return [
