@@ -236,9 +236,24 @@ function normalizeLatexDelimiters(markdown: string): string {
     .join("");
 }
 
+function normalizeCjkBoldDelimiters(markdown: string): string {
+  // CommonMark refuses to close `**` when preceded by CJK/fullwidth punctuation (e.g., `）`) and
+  // immediately followed by a non-space CJK letter (`实现 **Top-p（核采样）**概率分布截断`).
+  // Inserting a zero-width space or normalizing boundaries outside code/math lets remark parse bold cleanly.
+  const segments = markdown.split(/(```[\s\S]*?```|`[^`\n]+`|\$\$[\s\S]*?\$\$|\$[^$\n]+\$)/g);
+  return segments
+    .map((segment, idx) => {
+      if (idx % 2 === 1) return segment;
+      return segment
+        .replace(/\*\*([^\n*]+?[）)】」》”’！。？、：；,.!?])\*\*(?=[\u4e00-\u9fffA-Za-z0-9])/g, "**$1** ")
+        .replace(/([\u4e00-\u9fffA-Za-z0-9])\*\*([（(【「《“‘][^\n*]+?)\*\*/g, "$1 **$2**");
+    })
+    .join("");
+}
+
 export const MarkdownContent = memo(function MarkdownContent({ children, preserveHeading = false }: { children: string; preserveHeading?: boolean }) {
   const cleaned = children.replace(/^<!-- \/?torchcode:(?:examples|images) -->\r?$/gm, "");
-  const content = normalizeLatexDelimiters(splitMergedHints(cleaned));
+  const content = normalizeCjkBoldDelimiters(normalizeLatexDelimiters(splitMergedHints(cleaned)));
   const Renderer = /\$|\\\(|\\\[/.test(content) ? MathMarkdown : ReactMarkdown;
   return <div className={`markdown-body ${preserveHeading ? "preserve-heading" : ""}`}>
     <Renderer urlTransform={(url, key, node) => {

@@ -328,7 +328,7 @@ export function HomeCockpit({ initialLibrary = null }: { initialLibrary?: Librar
                               key={idx}
                               className={
                                 idx < filledCells
-                                  ? (pct >= 100 ? "is-mint" : "is-ember")
+                                  ? (pct >= 100 ? "is-mint" : pct >= 75 ? "is-ember" : "is-slate")
                                   : ""
                               }
                             />

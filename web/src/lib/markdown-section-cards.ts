@@ -27,6 +27,7 @@ export type SectionCardKind = "toolbox" | "contract";
 
 const TOOLBOX_HEADING_PATTERN = /(工具箱|toolbox|常用接口|可用函数|关键定义|definitions?\s*&?\s*apis?)/i;
 const CONTRACT_HEADING_PATTERN = /(契约|任务与规则|规则与契约|任务与契约|contract|task\s*&\s*rules|rules\s*&\s*contract)/i;
+const RECIPE_HEADING_PATTERN = /^(?:steps|实现步骤|实现配方|实现配方\s*[/／]\s*api\s*步骤|api\s*步骤|implementation\s*steps|recipe)$/i;
 const HEADING_TAGS = new Set(["h1", "h2", "h3", "h4"]);
 const LIST_TAGS = new Set(["ul", "ol"]);
 const MAX_COLON_HEADER_LENGTH = 140;
@@ -280,6 +281,52 @@ export function transformSectionCardsTree(tree: HastRootNode): void {
 
     activeSection = null;
   }
+
+  // Wrap "Steps" / "实现配方" sections into a clean collapsible API-recipe scaffold (<details open>)
+  const wrapped: HastNode[] = [];
+  for (let i = 0; i < tree.children.length; i += 1) {
+    const node = tree.children[i];
+    if (isElement(node) && HEADING_TAGS.has(node.tagName)) {
+      const headingText = extractPlainText(node).trim();
+      if (RECIPE_HEADING_PATTERN.test(headingText)) {
+        const bodyNodes: HastNode[] = [];
+        let j = i + 1;
+        while (j < tree.children.length) {
+          const next = tree.children[j];
+          if (isElement(next) && HEADING_TAGS.has(next.tagName)) break;
+          if (isElement(next) && next.tagName === "blockquote") break;
+          bodyNodes.push(next);
+          j += 1;
+        }
+        if (bodyNodes.some((n) => isElement(n))) {
+          const label = /^steps$/i.test(headingText)
+            ? "实现配方 / API Steps"
+            : headingText;
+          wrapped.push({
+            type: "element",
+            tagName: "details",
+            properties: { className: ["md-recipe-scaffold"], open: true },
+            children: [
+              {
+                type: "element",
+                tagName: "summary",
+                properties: { className: ["md-recipe-summary"] },
+                children: [
+                  { type: "text", value: label },
+                  createElement("span", ["md-recipe-hint"], [{ type: "text", value: "可折叠脚手架" }]),
+                ],
+              },
+              createElement("div", ["md-recipe-body"], bodyNodes),
+            ],
+          });
+          i = j - 1;
+          continue;
+        }
+      }
+    }
+    wrapped.push(node);
+  }
+  tree.children = wrapped;
 }
 
 export function rehypeSectionCards() {

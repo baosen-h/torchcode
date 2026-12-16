@@ -1,32 +1,32 @@
 {
   "protocol": 2,
   "date": "2026-12-16",
-  "previous_release": "home-cockpit-wide-layout-and-light-leak-fixes",
-  "current_release": "radix-scroll-lock-fix-visual-identity-and-covers",
+  "previous_release": "radix-scroll-lock-fix-visual-identity-and-covers",
+  "current_release": "answer-area-image-paste-portal-palette-and-light-twin",
   "comparison_id": "modern-arch-chrome159-20261216",
   "profile": "windows-local-v2",
   "runs": 9,
-  "dataset_sha256": "e0744e57a10d3db975d53961b30117def73fa44c3348614d1a5476fa4fbd885d",
+  "dataset_sha256": "aa2779705445afe5b041fb1ee9394da0299b36f0588796bde690243646f8dfae",
   "metrics": {
     "library-desktop": {
-      "before_ms": 134,
-      "after_ms": 137,
-      "delta_pct": 2.2
+      "before_ms": 137,
+      "after_ms": 132,
+      "delta_pct": -3.6
     },
     "problem-desktop": {
-      "before_ms": 118,
+      "before_ms": 121,
       "after_ms": 121,
-      "delta_pct": 2.5
+      "delta_pct": 0.0
     },
     "library-mobile": {
-      "before_ms": 858,
-      "after_ms": 862,
-      "delta_pct": 0.5
+      "before_ms": 862,
+      "after_ms": 869,
+      "delta_pct": 0.8
     },
     "problem-mobile": {
-      "before_ms": 827,
-      "after_ms": 848,
-      "delta_pct": 2.5
+      "before_ms": 848,
+      "after_ms": 847,
+      "delta_pct": -0.1
     }
   },
   "validation": {
@@ -36,8 +36,8 @@
     "ui_ux_audit": "passed",
     "accessibility_audit": "passed",
     "design_tokens_dual_theme": "passed",
-    "select_open_body_height_px": 1080,
+    "command_palette_portal_parent": "BODY",
     "workflows_failures": 0
   },
-  "scope": "Fixed Radix react-remove-scroll body blackout bug on language Select and account DropdownMenu (switched .app-shell to 100dvh + [data-scroll-locked] guard + DropdownMenu modal={false}; verified 1080px intact height when open), eliminated tab-switch pause on Built-in/Custom problem tabs via optimistic pendingFilters state, aligned SiteHeader inner container to 1640px grid, added dot-matrix blueprint Hero + ember focal glow + Operator & Domain Mastery Tensor Matrix to /, upgraded 4 KPI cards with mini progress bars, added orthogonal SVG flow bus connectors and tagged collapsible changelog cards to /architecture, and generated 3 custom 960x540 Nano Banana technical course covers (34-65KB progressive JPEGs) wired onto Study Plan cards."
+  "scope": "Portaled CommandPalette (Ctrl+K) into document.body at z-index 220 to prevent frosted cards from overlapping it, fixed CJK fullwidth-punctuation Markdown bold parsing (**Top-p（核采样）**), wrapped Steps sections into collapsible API Recipe scaffolds with stricter contract/recipe prompt separation, added Ctrl+V clipboard paste + drag-drop + toolbar upload + click-to-zoom lightbox + /api/images persistence to PDF Answer Areas, redesigned Notes sidebar into card-based layout, unified Light Mode into a crisp neutral daytime twin (#f5f7fa + Torch burnt-orange #c24417 CTA with 5.08:1 contrast + light blueprint course headers), scoped generated covers strictly to Featured Courses, toned down dark-mode PDF bookshelf glare with 4-5 airy columns, calmed Mastery Matrix in-progress cells to slate, and stretched Project Library cards evenly."
 }

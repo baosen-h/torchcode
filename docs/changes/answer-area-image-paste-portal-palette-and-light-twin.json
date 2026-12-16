@@ -1,0 +1,84 @@
+{
+  "change": {
+    "id": "answer-area-image-paste-portal-palette-and-light-twin",
+    "date": "2026-12-16",
+    "title": {
+      "zh-CN": "修复 ⌘K 跳转面板层级遮挡与中文加粗渲染、答题区支持 Ctrl+V 贴图放大、并统一日间双生主题与笔记卡片",
+      "en": "Fix ⌘K Portal Stacking & CJK Markdown Bold, Add Answer-Area Ctrl+V Image Paste, Redesign Notes Cards, and Unify Daytime Light Theme"
+    },
+    "summary": {
+      "zh-CN": "集中修复 2 处真实渲染/交互 Bug 并完成面向 9.0 体验的精修：1) `CommandPalette`（`⌘K`）改为 `createPortal(..., document.body)` + `z-index: 220`，彻底解决浅色模式下被 `<main>` 毛玻璃项目卡片反盖遮挡的 Bug；2) `MarkdownContent` 新增 `normalizeCjkBoldDelimiters` 修复 CommonMark 下 `**Top-p（核采样）**概率...` 裸露星号问题，同时 `rehypeSectionCards` 将 `### Steps` 自动包装为可折叠「实现配方 / API Steps」脚手架卡片，并更新 `format.md` 严格分离「行为契约（Requirements）」与「实现配方（Steps）」；3) PDF 阅读器「答题区」全面支持 `Ctrl+V` 直接粘贴、拖拽上传与工具栏按钮插入 Nsight / 实验截图（复用 `/api/images`，后端 `api/documents.py` 持久化 `AnswerArea.images`，支持点击全屏灯箱放大与删除），并重构笔记侧栏为清晰卡片层级 + 引文左侧竖线；4) 浅色模式升级为与深色同源的中性冷静纸白（`#f5f7fa` + 统一火炬焦橙主按钮 `#c24417` + 浅色蓝图课程顶条），题集封面仅用于专题课程避免个人题集重复，书架降为宽敞 4–5 列并加暗色防眩光罩层，首页掌握矩阵常规态改冷静石板蓝，项目库双列卡片等高对齐。",
+      "en": "Fixed two high-impact UI/rendering bugs and delivered targeted 9.0-grade refinements: 1) Portaled `CommandPalette` (`⌘K`) into `document.body` at `z-index: 220` so frosted cards inside `<main>` never overlap it; 2) Added `normalizeCjkBoldDelimiters` in `MarkdownContent` to fix bare `**Top-p（核采样）**` asterisks before CJK characters, wrapped `### Steps` into collapsible `实现配方 / API Steps` scaffold cards, and tightened `format.md` to cleanly separate Requirements (contract) from Steps (API recipe); 3) Added `Ctrl+V` clipboard paste, drag-drop, file picker, `/api/images` persistence (`api/documents.py`), and click-to-zoom lightbox to PDF Answer Areas (`答题区`), plus redesigned the Notes sidebar into airy study cards; 4) Unified Light Mode into a cohesive neutral daytime twin (`#f5f7fa` + Torch burnt-orange `#c24417` CTAs + light blueprint course headers), scoped generated covers strictly to Featured Courses, reduced dark-mode PDF glare and cramped bookshelf columns, calmed Mastery Matrix in-progress tiles to slate, and stretched Project Library cards evenly."
+    }
+  },
+  "section": "六、实现练习",
+  "paths": {
+    "api": [
+      "api/documents.py"
+    ],
+    "web": [
+      "web/src/components/command-palette.tsx",
+      "web/src/components/markdown-content.tsx",
+      "web/src/lib/markdown-section-cards.ts",
+      "web/src/lib/documents.ts",
+      "web/src/components/document-answer-area.tsx",
+      "web/src/components/study-plans.tsx",
+      "web/src/components/home-cockpit.tsx",
+      "web/src/app/globals.css",
+      "web/src/app/documents.css",
+      "web/src/app/theme-harborline.css",
+      "web/src/app/home.css",
+      "web/src/app/projects.css",
+      "web/src/app/study-plans.css",
+      "web/src/lib/translations.ts",
+      "web/public/problem-import/format.md"
+    ]
+  },
+  "problem": {
+    "key": "torchcode-build.cjk-bold-normalize-and-answer-images",
+    "title": "实现中文标点邻接 Markdown 加粗规范化与答题区截图列表校验",
+    "title_en": "Normalize CJK-Adjacent Markdown Bold Delimiters & Sanitize Answer-Area Image URLs",
+    "difficulty": "Easy",
+    "categories": ["Web 开发与数据工程/前端组件与视觉系统"],
+    "description": "实现 TorchCode 题面渲染与 PDF 答题区贴图中的两个核心辅助函数 `normalize_cjk_bold(markdown)` 与 `sanitize_answer_images(urls, limit=20)`：\n\n1. `normalize_cjk_bold(markdown)` 保护围栏代码块（`` ```...``` ``）与行内代码（`` `...` ``）不动；对其余正文，当 `**...**` 内部以中文/全角闭标点（`）)】」》”’`）结尾且紧接中文或字母数字时，在闭合 `**` 后插入一个空格，避免 CommonMark 引擎把 `**Top-p（核采样）**概率` 渲染成裸星号。\n2. `sanitize_answer_images(urls, limit=20)` 过滤并裁剪答题区附加截图 URL 列表：仅保留去除首尾空白后以 `'/api/images/'` 或 `'http://'` 或 `'https://'` 开头的字符串，去重（保留首次顺序），单条截断至 512 字符，最多返回 `limit` 条。\n\n### Signature\n```python\ndef normalize_cjk_bold(markdown: str) -> str:\n    # Insert a space after closing ** when preceded by CJK/fullwidth closing punct and followed by CJK/alnum\n\ndef sanitize_answer_images(urls: list, limit: int = 20) -> list[str]:\n    # Filter valid /api/images/ or http(s):// image URLs, deduplicate preserving order, cap to limit\n```\n\n### Requirements\n- 代码块（`` ```...``` ``）与行内代码（`` `...` ``）内容必须**原样保留**\n- `sanitize_answer_images` 忽略非字符串与 `javascript:` / `data:` 等非法前缀，按首次出现顺序去重，单条 `[:512]`，总长度不超过 `max(0, limit)`\n\n### Steps\n1. 按 `(```[\\s\\S]*?```|`[^`\\n]+`)` 切分文本，仅对偶数索引（非代码段）执行正则替换 `\\*\\*([^\\n*]+?[）)】」》”’])\\*\\*(?=[\\u4e00-\\u9fffA-Za-z0-9])` → `**\\1** `\n2. 遍历 `urls`，过滤 `isinstance(u, str)` → `strip()[:512]` → 校验合法前缀与 `seen` 集合去重 → 达到 `limit` 停止并返回\n\n> **提示**\n> 先切分代码块再做正则修复，既能根治 CommonMark 中文标点加粗失效，又绝不会误伤 Python 里的 `**kwargs`。",
+    "description_en": "Implement `normalize_cjk_bold(markdown)` and `sanitize_answer_images(urls, limit=20)` used in TorchCode's Markdown renderer and PDF Answer Area image attachments.\n\n### Signature\n```python\ndef normalize_cjk_bold(markdown: str) -> str:\n    # Insert a space after closing ** when preceded by CJK/fullwidth closing punct and followed by CJK/alnum\n\ndef sanitize_answer_images(urls: list, limit: int = 20) -> list[str]:\n    # Filter valid /api/images/ or http(s):// image URLs, deduplicate preserving order, cap to limit\n```\n\n### Requirements\n- Fenced code blocks and inline code spans must remain completely untouched\n- Reject non-strings and unsafe schemes (`javascript:`, `data:`), deduplicate preserving first-seen order, truncate each URL to 512 chars, and cap output to `max(0, limit)`\n\n### Steps\n1. Split around fenced/inline code spans and apply CJK-closing-punctuation bold boundary spacing only on non-code segments\n2. Iterate `urls`, strip and truncate to 512 chars, keep allowed prefixes without duplicates up to `limit`\n\n> **Hint**\n> Splitting around code spans first fixes CJK bold parsing without ever mangling `**kwargs` in code.",
+    "examples": [
+      {
+        "input": "normalize_cjk_bold('实现 **Top-p（核采样）**概率分布截断')",
+        "output": "'实现 **Top-p（核采样）** 概率分布截断'",
+        "explanation": "在 `）**` 与 `概` 之间补入空格，使 CommonMark 正确闭合加粗标签。",
+        "explanation_en": "Inserts a space between `）**` and `概` so CommonMark closes the bold span properly."
+      },
+      {
+        "input": "sanitize_answer_images(['/api/images/a.png', 'javascript:alert(1)', '/api/images/a.png'])",
+        "output": "['/api/images/a.png']",
+        "explanation": "过滤不安全协议并对重复截图路径保序去重。",
+        "explanation_en": "Filters unsafe schemes and deduplicates valid URLs preserving order."
+      }
+    ],
+    "images": [],
+    "initial_code": "import re\n\n# ✏️ YOUR IMPLEMENTATION HERE\n\ndef normalize_cjk_bold(markdown: str) -> str:\n    pass  # Fix CJK closing-punctuation **...** boundaries outside code blocks\n\ndef sanitize_answer_images(urls: list, limit: int = 20) -> list[str]:\n    pass  # Keep valid /api/images/ or http(s):// URLs, dedup in order, cap to limit\n",
+    "solution": "### 背景与直觉\nCommonMark 规范中，若闭合 `**` 左侧紧挨标点符号（如中文全角括号 `）`）且右侧紧挨非空白字符（如汉字 `概`），解析器会拒绝闭合加粗，导致 `**Top-p（核采样）**概率` 裸露星号。同时 PDF 答题区支持 `Ctrl+V` 贴图后，后端必须对图片 URL 做白名单与上限校验。\n\n### 核心思路与手算推演\n不变量：代码块与行内代码段永不被修改；图片列表仅包含合法前缀且无重复。手算 `'实现 **Top-p（核采样）**概率'` → 非代码段命中 `）**` + 前瞻 `概` → 输出 `'实现 **Top-p（核采样）** 概率'`。\n\n### 完整代码\n```python\nimport re\n\n_CODE_SPLIT = re.compile(r\"(\\x60{3}[\\s\\S]*?\\x60{3}|\\x60[^\\x60\\n]+\\x60)\")\n_CJK_BOLD_END = re.compile(r\"\\*\\*([^\\n*]+?[）)】」》”’])\\*\\*(?=[\\u4e00-\\u9fffA-Za-z0-9])\")\n\ndef normalize_cjk_bold(markdown: str) -> str:\n    parts = _CODE_SPLIT.split(markdown)\n    for idx in range(0, len(parts), 2):\n        parts[idx] = _CJK_BOLD_END.sub(r\"**\\1** \", parts[idx])\n    return \"\".join(parts)\n\ndef sanitize_answer_images(urls: list, limit: int = 20) -> list[str]:\n    cap = max(0, int(limit))\n    if cap == 0:\n        return []\n    out: list[str] = []\n    seen: set[str] = set()\n    for raw in urls:\n        if not isinstance(raw, str):\n            continue\n        cleaned = raw.strip()[:512]\n        if not (cleaned.startswith(\"/api/images/\") or cleaned.startswith(\"http://\") or cleaned.startswith(\"https://\")):\n            continue\n        if cleaned in seen:\n            continue\n        seen.add(cleaned)\n        out.append(cleaned)\n        if len(out) >= cap:\n            break\n    return out\n```\n\n### 复杂度分析\n设文本长度为 `L`、URL 数为 `m`：`normalize_cjk_bold` 时间与空间 $O(L)$；`sanitize_answer_images` 时间与空间 $O(m)$。\n\n### 常见误区\n- **不切分代码块直接全局替换**：可能改动示例 Markdown 或 `**kwargs` 代码。\n- **使用 `set(urls)` 去重**：会打乱截图粘贴顺序。\n- **允许任意非空字符串**：可能放行 `javascript:` XSS 载荷。\n\n**一句话记住**：先隔离代码段再修中文闭标点 `**` 边界；答题区贴图用白名单前缀 + `seen` 保序去重 + 数量截断。",
+    "solution_en": "### Context & Intuition\nUnder CommonMark, closing `**` preceded by CJK fullwidth punctuation (`）`) and followed immediately by a CJK character fails to close, leaving raw asterisks. Meanwhile, accepting pasted images in PDF Answer Areas requires strict URL allowlisting and deduplication.\n\n### Core Idea & Hand-Worked Trace\nInvariant: code spans remain untouched; sanitized image lists contain only allowed prefixes in insertion order. Trace: `'实现 **Top-p（核采样）**概率'` -> inserts space after `）**` -> `'实现 **Top-p（核采样）** 概率'`.\n\n### Complete Code\n```python\nimport re\n\n_CODE_SPLIT = re.compile(r\"(\\x60{3}[\\s\\S]*?\\x60{3}|\\x60[^\\x60\\n]+\\x60)\")\n_CJK_BOLD_END = re.compile(r\"\\*\\*([^\\n*]+?[）)】」》”’])\\*\\*(?=[\\u4e00-\\u9fffA-Za-z0-9])\")\n\ndef normalize_cjk_bold(markdown: str) -> str:\n    parts = _CODE_SPLIT.split(markdown)\n    for idx in range(0, len(parts), 2):\n        parts[idx] = _CJK_BOLD_END.sub(r\"**\\1** \", parts[idx])\n    return \"\".join(parts)\n\ndef sanitize_answer_images(urls: list, limit: int = 20) -> list[str]:\n    cap = max(0, int(limit))\n    if cap == 0:\n        return []\n    out: list[str] = []\n    seen: set[str] = set()\n    for raw in urls:\n        if not isinstance(raw, str):\n            continue\n        cleaned = raw.strip()[:512]\n        if not (cleaned.startswith(\"/api/images/\") or cleaned.startswith(\"http://\") or cleaned.startswith(\"https://\")):\n            continue\n        if cleaned in seen:\n            continue\n        seen.add(cleaned)\n        out.append(cleaned)\n        if len(out) >= cap:\n            break\n    return out\n```\n\n### Complexity Analysis\n`normalize_cjk_bold`: $O(L)$ time/space; `sanitize_answer_images`: $O(m)$ time/space.\n\n### Common Pitfalls\n- **Running regex across code spans**: can corrupt inline code examples.\n- **Using `list(set(urls))`**: scrambles paste order.\n- **Skipping scheme allowlisting**: permits unsafe `javascript:` URLs.\n\n**Key Takeaway**: Isolate code spans before spacing CJK bold boundaries, and allowlist + order-preserving deduplicate pasted image URLs.",
+    "test_cases": [
+      {
+        "id": "cjk-bold-fixes-paren-and-preserves-code",
+        "name": "修复中文括号加粗且不破坏代码块",
+        "code": "s = '实现 **Top-p（核采样）**概率，保留 `**Top-p（核采样）**概率`'; assert normalize_cjk_bold(s) == '实现 **Top-p（核采样）** 概率，保留 `**Top-p（核采样）**概率`'",
+        "enabled": true
+      },
+      {
+        "id": "sanitize-images-filters-and-dedups",
+        "name": "过滤非法协议并保序去重",
+        "code": "res = sanitize_answer_images([' /api/images/1.png ', 'javascript:x', 'data:image/png;base64,abc', 'https://a.com/2.png', '/api/images/1.png']); assert res == ['/api/images/1.png', 'https://a.com/2.png']",
+        "enabled": true
+      },
+      {
+        "id": "sanitize-images-limit-and-non-strings",
+        "name": "上限截断与非字符串容错",
+        "code": "res = sanitize_answer_images([None, 123, '/api/images/a.png', '/api/images/b.png', '/api/images/c.png'], limit=2); assert res == ['/api/images/a.png', '/api/images/b.png']",
+        "enabled": true
+      }
+    ]
+  }
+}

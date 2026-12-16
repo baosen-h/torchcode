@@ -374,16 +374,28 @@ export function StudyPlans({ id, initialLibrary = null }: { id?: string; initial
               0,
             );
             const progressPercent = totalCount ? Math.round((solvedCount / totalCount) * 100) : 0;
-            const coverSrc = planCoverSrc(item, planIdx);
-            return <Link className="study-card has-cover" key={item.id} href={studyPlanPath(item.id)}>
-              <div className="study-card-cover">
-                <Image src={coverSrc} alt="" width={960} height={540} unoptimized />
-                <div className="study-card-cover-overlay">
-                  <span className="study-card-emblem"><Icon size={16} /></span>
-                  <RadialProgressRing percent={progressPercent} size={44} strokeWidth={3.5} />
+            // Show bespoke generated artwork ONLY on Featured Courses (专题课程) so flagship courses stand apart
+            // cleanly from compact personal sets without copy-pasted repetition.
+            const showCover = category === "course";
+            const coverSrc = showCover ? planCoverSrc(item, planIdx) : "";
+            return <Link className={`study-card ${showCover ? "has-cover" : ""}`} key={item.id} href={studyPlanPath(item.id)}>
+              {showCover ? (
+                <div className="study-card-cover">
+                  <Image src={coverSrc} alt="" width={960} height={540} unoptimized />
+                  <div className="study-card-cover-overlay">
+                    <span className="study-card-emblem"><Icon size={16} /></span>
+                    <RadialProgressRing percent={progressPercent} size={44} strokeWidth={3.5} />
+                  </div>
                 </div>
-              </div>
-              <div className="study-card-inner">
+              ) : (
+                <div className="study-card-top">
+                  <span className="study-card-emblem"><Icon size={17} /></span>
+                  <div className="study-card-top-right">
+                    <RadialProgressRing percent={progressPercent} size={44} strokeWidth={3.5} />
+                  </div>
+                </div>
+              )}
+              <div className={showCover ? "study-card-inner" : "study-card-plain-inner"}>
                 <div className="study-card-body"><h3>{(locale === "en" && item.title_en) || item.title}</h3><p>{(locale === "en" && item.description_en) || item.description}</p></div>
                 <div className="study-card-footer">
                   <div className="study-card-footer-row">

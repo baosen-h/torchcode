@@ -83,6 +83,7 @@ class AnswerArea(BaseModel):
     paper: Literal["grid", "lined", "blank"] = "grid"
     text: str = Field(default="", max_length=12000)
     strokes: list[DrawingStroke] = Field(default_factory=list, max_length=400)
+    images: list[str] = Field(default_factory=list, max_length=20)
     collapsed: bool = False
 
 
@@ -450,6 +451,11 @@ def create_document_router(workspace):
                 "paper": area.paper,
                 "text": area.text,
                 "strokes": compact_stroke_list(area.strokes),
+                "images": [
+                    u.strip()[:512]
+                    for u in area.images[:20]
+                    if isinstance(u, str) and (u.strip().startswith("/api/images/") or u.strip().startswith("http"))
+                ],
                 "collapsed": bool(area.collapsed),
             })
         encoded = json.dumps(

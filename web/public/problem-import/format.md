@@ -11,12 +11,8 @@
 
 1. **开头 + 统一小节名**：1 句目标 + 可选 1 条公式（仅用 `$...$` / `$$...$$`）；中英文统一使用 `### Architecture`、`### Signature`、`### Requirements`、`### Components` / `### Helpers`、`### Steps` / `### Key Idea`（按需选块，条数不限）。
 2. **`### Signature`**：紧凑 Python 签名，函数体内用 `#` 注释写清输入形状与返回结构。
-3. **`### Requirements`（同类归组 + 统一句式，去“用/调用/将/当…时”冗余词）**：每条单事实，严格按以下顺序归组：
-   - ① 继承与声明：`` `name`: `expr` `` / `` `var` = `expr` ``（如 `` `self.ln1`, `self.ln2`: `nn.LayerNorm(d_model)` ``）
-   - ② 条件分支：`` `if cond`: `action` `` / `` `else`: `action` ``（如 `` `if temperature == 0.0`: `torch.argmax(logits)` ``）
-   - ③ 行为约束：**加粗关键词** + 简短说明（如 注意力必须**严格因果**）
-   - ④ 返回与异常：`` `dict`: `{...}` `` / `` `if invalid` → `ValueError` ``
-4. **`### Components` / `### Helpers` + `### Steps`（逻辑 100% 闭合、绝不跳步）**：有自建子模块或辅助函数时先在 `### Components` / `### Helpers` 逐个写清 `__init__`（初始化/buffer）与 `forward`；`### Steps` 按 **校验 → 初始化 → 主流程 → 返回** 覆盖所有类与入口函数，顺序动作用 `→` 串联。
+3. **`### Requirements`（纯行为契约与边界约束，绝不写具体 API 实现步骤）**：每条单事实，写清输入前提（如非负/已归一化/`None` 处理）、条件分支（`` `if cond`: `action` ``）、行为约束（**非原地**、**严格因果**、舍入/数值精度规则）与返回/异常契约。
+4. **`### Components` / `### Helpers` + `### Steps`（纯实现配方 / API 脚手架，绝不复述 Requirements）**：有自建子模块时先在 `### Components` 写清 `__init__` 与 `forward`；`### Steps` 只写可执行的 API 组合步骤（前端会自动渲染为可折叠「实现配方」卡片），顺序动作用 `→` 串联，且**所有变量名与 API 参数必须与 `solution` 完整代码严格一致**。
 5. **折叠提示（可选）**：中文 `> **提示**` / 英文 `> **Hint**`，1–2 句高密度核心公式或速记。
 6. **`initial_code`**：仅保留精简 `import`（不写 `from __future__ import annotations`、`typing` 竖排墙），紧接 `# ✏️ YOUR IMPLEMENTATION HERE`，为所有主类/辅助类给出紧凑骨架与 `pass  # <简短提示>`（不用 `raise NotImplementedError`）。
 7. **两级分类（`categories`）**：TorchCode 采用「**一级领域 (`domain`) + 二级子类 (`topic`)**」两级体系（`每日见闻` / `技术回顾` 为独立来源专栏 `track`，出题不要填）。`categories` 推荐写为 **`"一级领域/二级子类"`**（如 `["注意力与模型结构/KV Cache"]`、`["算法与数据结构/DFS"]`、`["推理与量化部署/量化"]`），导入时会自动关联一级领域并在其下挂载/创建二级子类；优先复用下方附带的现有领域与子类名，仅在确有可复用细分技法时新增子类。

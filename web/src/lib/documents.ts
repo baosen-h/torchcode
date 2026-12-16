@@ -144,6 +144,7 @@ export type AnswerArea = {
   paper: AnswerAreaPaper;
   text: string;
   strokes: DrawingStroke[];
+  images?: string[];
   collapsed?: boolean;
 };
 

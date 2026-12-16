@@ -407,9 +407,12 @@
   background: color-mix(in oklch, var(--ink-0) 9%, transparent);
 }
 
+.home-tensor-blocks i.is-slate {
+  background: color-mix(in oklch, oklch(0.72 0.065 245) 72%, transparent);
+}
 .home-tensor-blocks i.is-ember {
   background: var(--accent-warm);
-  box-shadow: 0 0 8px color-mix(in oklch, var(--accent-warm) 40%, transparent);
+  box-shadow: 0 0 8px color-mix(in oklch, var(--accent-warm) 35%, transparent);
 }
 
 .home-tensor-blocks i.is-mint {
@@ -599,8 +602,11 @@ html[data-theme="light"] .home-tensor-cell-card {
 html[data-theme="light"] .home-tensor-blocks i {
   background: rgba(23, 56, 122, 0.1);
 }
+html[data-theme="light"] .home-tensor-blocks i.is-slate {
+  background: #64748b;
+}
 html[data-theme="light"] .home-tensor-blocks i.is-ember {
-  background: #1d46a8;
+  background: #c84b1c;
   box-shadow: none;
 }
 html[data-theme="light"] .home-tensor-blocks i.is-mint {

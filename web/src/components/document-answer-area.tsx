@@ -1,19 +1,28 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { type ChangeEvent, type ClipboardEvent, type DragEvent, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import {
   ArrowDownToLine,
   ArrowUpToLine,
   Grid2x2,
   GripHorizontal,
+  ImagePlus,
+  LoaderCircle,
   Trash2,
   Type,
+  X,
+  ZoomIn,
 } from "lucide-react";
+import { toast } from "sonner";
+import { api, errorMessage } from "@/lib/api";
 import type { AnswerArea, AnswerAreaPaper, ReaderTheme } from "@/lib/documents";
 import { useLanguage } from "@/lib/i18n";
 import { columnBounds, type SplicedGapBox } from "@/lib/pdf-splice";
 
 const PAPER_CYCLE: AnswerAreaPaper[] = ["blank", "grid", "lined"];
+const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
+const IMAGE_TYPES = new Set(["image/png", "image/jpeg", "image/webp", "image/gif"]);
 
 export type AnswerAreaResizeMeta = {
   upwardGrow?: number;
@@ -21,13 +30,9 @@ export type AnswerAreaResizeMeta = {
 
 /**
  * Seamless in-page overlay for a spliced PDF answer gap.
- * The blank paper & PDF slices are drawn continuously underneath on the spliced PDF canvas,
- * and freehand strokes draw directly across the whole page on the unified PageDrawingLayer.
- * This overlay only provides:
- * - Subtle dashed seam lines at the top & bottom of the opened gap
- * - Top/bottom edge drag handles to extend upward or downward
- * - Optional inline transparent typing directly inside the middle blank area
- * - A tiny hover control pill (move cut line, ↑+/↓+, column switch, type, paper pattern, delete)
+ * Supports freehand drawing underneath, inline Markdown/text typing,
+ * AND direct Ctrl+V / drag-drop / picker image pasting (e.g. Nsight Systems screenshots)
+ * with click-to-zoom lightbox.
  */
 export function SplicedGapOverlay({
   gap,
@@ -48,8 +53,13 @@ export function SplicedGapOverlay({
 }) {
   const { t } = useLanguage();
   const { area } = gap;
+  const images = area.images ?? [];
   const [isTyping, setIsTyping] = useState(Boolean(area.text.trim()));
+  const [isUploading, setIsUploading] = useState(false);
+  const [isDragOver, setIsDragOver] = useState(false);
+  const [lightboxUrl, setLightboxUrl] = useState("");
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const dragRef = useRef<{
     kind: "cut" | "top" | "bottom";
     startClientY: number;
@@ -84,14 +94,12 @@ export function SplicedGapOverlay({
       return;
     }
     if (drag.kind === "top") {
-      // Dragging top seam upward (dyNorm < 0) grows blank space ABOVE existing ink/text inside the gap
       const nextHeight = Math.max(0.06, Math.min(2.0, drag.startHeight - dyNorm));
       const stepDelta = nextHeight - drag.lastHeight;
       drag.lastHeight = nextHeight;
       onChange(area.id, { height: nextHeight }, { upwardGrow: stepDelta });
       return;
     }
-    // Dragging bottom seam downward (dyNorm > 0) pushes the lower PDF further down
     const nextHeight = Math.max(0.06, Math.min(2.0, drag.startHeight + dyNorm));
     drag.lastHeight = nextHeight;
     onChange(area.id, { height: nextHeight });
@@ -136,148 +144,304 @@ export function SplicedGapOverlay({
     window.requestAnimationFrame(() => textareaRef.current?.focus());
   }
 
-  return (
-    <div
-      className={`pdf-spliced-gap theme-${readerTheme} ${isGlobalDrawing ? "is-drawing-passthrough" : ""}`}
-      style={{
-        left: `${gap.leftNorm * 100}%`,
-        top: `${gap.topNorm * 100}%`,
-        width: `${gap.widthNorm * 100}%`,
-        height: `${gap.heightNorm * 100}%`,
-      }}
-    >
-      {/* Top seam handle: drag upward to open blank space above your writing */}
-      {!isReadOnly && !isGlobalDrawing && (
-        <div
-          className="pdf-gap-seam is-top"
-          role="separator"
-          aria-orientation="horizontal"
-          title={t("向上拖动延展答题区")}
-          onPointerDown={(event) => startDrag("top", event)}
-          onPointerMove={onDragMove}
-          onPointerUp={endDrag}
-          onPointerCancel={endDrag}
-        >
-          <span />
-        </div>
-      )}
+  async function uploadImageFile(file: File) {
+    if (isReadOnly || isUploading) return;
+    if (!IMAGE_TYPES.has(file.type)) {
+      toast.error(t("支持 PNG、JPEG、WebP 或 GIF 图片。"));
+      return;
+    }
+    if (file.size > MAX_IMAGE_BYTES) {
+      toast.error(t("单张图片不能超过 10 MB。"));
+      return;
+    }
+    if (images.length >= 20) {
+      toast.error(t("单个答题区最多附加 20 张图片。"));
+      return;
+    }
+    setIsUploading(true);
+    try {
+      const result = await api<{ url: string }>("/images", { method: "POST", body: file });
+      const nextImages = [...images, result.url];
+      // Auto-expand gap height gently if too shallow to display pasted screenshot comfortably
+      const minHeight = Math.max(area.height, 0.28);
+      onChange(area.id, { images: nextImages, height: minHeight });
+      toast.success(t("已贴入截图到答题区"));
+    } catch (failure) {
+      toast.error(errorMessage(failure));
+    } finally {
+      setIsUploading(false);
+    }
+  }
 
-      {/* Unobtrusive top-right control pill */}
-      {!isReadOnly && !isGlobalDrawing && (
-        <div className="pdf-gap-pill" onPointerDown={(event) => event.stopPropagation()}>
-          <span
-            className="pdf-gap-move"
-            title={t("上下拖动调整 PDF 切开位置")}
-            onPointerDown={(event) => startDrag("cut", event)}
+  function handlePaste(event: ClipboardEvent<HTMLElement>) {
+    if (isReadOnly) return;
+    const file = Array.from(event.clipboardData?.items ?? [])
+      .find((item) => item.kind === "file" && item.type.startsWith("image/"))
+      ?.getAsFile();
+    if (!file) return;
+    event.preventDefault();
+    event.stopPropagation();
+    void uploadImageFile(file);
+  }
+
+  function handleDrop(event: DragEvent<HTMLElement>) {
+    if (isReadOnly) return;
+    setIsDragOver(false);
+    const file = Array.from(event.dataTransfer?.files ?? []).find((f) => f.type.startsWith("image/"));
+    if (!file) return;
+    event.preventDefault();
+    event.stopPropagation();
+    void uploadImageFile(file);
+  }
+
+  function handleChooseFile(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (file) void uploadImageFile(file);
+  }
+
+  function removeImage(index: number) {
+    if (isReadOnly) return;
+    onChange(area.id, { images: images.filter((_, idx) => idx !== index) });
+  }
+
+  const isEmpty = !area.text.trim() && !images.length && !isTyping;
+
+  return (
+    <>
+      <div
+        className={`pdf-spliced-gap theme-${readerTheme} ${isGlobalDrawing ? "is-drawing-passthrough" : ""} ${isDragOver ? "is-drag-over" : ""}`}
+        tabIndex={isGlobalDrawing ? -1 : 0}
+        onPaste={handlePaste}
+        onDragOver={(event) => {
+          if (isReadOnly || isGlobalDrawing) return;
+          if (Array.from(event.dataTransfer?.items ?? []).some((i) => i.type.startsWith("image/"))) {
+            event.preventDefault();
+            setIsDragOver(true);
+          }
+        }}
+        onDragLeave={() => setIsDragOver(false)}
+        onDrop={handleDrop}
+        style={{
+          left: `${gap.leftNorm * 100}%`,
+          top: `${gap.topNorm * 100}%`,
+          width: `${gap.widthNorm * 100}%`,
+          height: `${gap.heightNorm * 100}%`,
+        }}
+      >
+        {!isReadOnly && !isGlobalDrawing && (
+          <div
+            className="pdf-gap-seam is-top"
+            role="separator"
+            aria-orientation="horizontal"
+            title={t("向上拖动延展答题区")}
+            onPointerDown={(event) => startDrag("top", event)}
             onPointerMove={onDragMove}
             onPointerUp={endDrag}
             onPointerCancel={endDrag}
           >
-            <GripHorizontal size={12} />
-            <span>{t("答题区")}</span>
-          </span>
-          <button
-            type="button"
-            className="doc-answer-btn"
-            title={t("向上延展空白")}
-            aria-label={t("向上延展空白")}
-            onClick={extendUpward}
-          >
-            <ArrowUpToLine size={12} />
-          </button>
-          <button
-            type="button"
-            className="doc-answer-btn"
-            title={t("向下延展空白")}
-            aria-label={t("向下延展空白")}
-            onClick={extendDownward}
-          >
-            <ArrowDownToLine size={12} />
-          </button>
-          <span className="doc-answer-col-group" role="group" aria-label={t("分栏宽度")}>
+            <span />
+          </div>
+        )}
+
+        {!isReadOnly && !isGlobalDrawing && (
+          <div className="pdf-gap-pill" onPointerDown={(event) => event.stopPropagation()}>
+            <span
+              className="pdf-gap-move"
+              title={t("上下拖动调整 PDF 切开位置")}
+              onPointerDown={(event) => startDrag("cut", event)}
+              onPointerMove={onDragMove}
+              onPointerUp={endDrag}
+              onPointerCancel={endDrag}
+            >
+              <GripHorizontal size={13} />
+              <span>{t("答题区")}</span>
+            </span>
             <button
               type="button"
-              className={`doc-answer-col-btn ${gap.column === "full" ? "is-active" : ""}`}
-              title={t("全宽答题区")}
-              onClick={() => setColumn("full")}
+              className="doc-answer-btn"
+              title={t("向上延展空白")}
+              aria-label={t("向上延展空白")}
+              onClick={extendUpward}
             >
-              {t("全")}
+              <ArrowUpToLine size={13} />
             </button>
             <button
               type="button"
-              className={`doc-answer-col-btn ${gap.column === "left" ? "is-active" : ""}`}
-              title={t("左栏答题区")}
-              onClick={() => setColumn("left")}
+              className="doc-answer-btn"
+              title={t("向下延展空白")}
+              aria-label={t("向下延展空白")}
+              onClick={extendDownward}
             >
-              {t("左")}
+              <ArrowDownToLine size={13} />
+            </button>
+            <span className="doc-answer-col-group" role="group" aria-label={t("分栏宽度")}>
+              <button
+                type="button"
+                className={`doc-answer-col-btn ${gap.column === "full" ? "is-active" : ""}`}
+                title={t("全宽答题区")}
+                onClick={() => setColumn("full")}
+              >
+                {t("全")}
+              </button>
+              <button
+                type="button"
+                className={`doc-answer-col-btn ${gap.column === "left" ? "is-active" : ""}`}
+                title={t("左栏答题区")}
+                onClick={() => setColumn("left")}
+              >
+                {t("左")}
+              </button>
+              <button
+                type="button"
+                className={`doc-answer-col-btn ${gap.column === "right" ? "is-active" : ""}`}
+                title={t("右栏答题区")}
+                onClick={() => setColumn("right")}
+              >
+                {t("右")}
+              </button>
+            </span>
+            <button
+              type="button"
+              className={`doc-answer-btn ${isTyping ? "is-active" : ""}`}
+              title={t("键盘文字输入")}
+              aria-label={t("键盘文字输入")}
+              onClick={() => (isTyping ? setIsTyping(false) : enableTyping())}
+            >
+              <Type size={13} />
             </button>
             <button
               type="button"
-              className={`doc-answer-col-btn ${gap.column === "right" ? "is-active" : ""}`}
-              title={t("右栏答题区")}
-              onClick={() => setColumn("right")}
+              className="doc-answer-btn"
+              title={t("贴图 / 插入截图（也支持直接 Ctrl+V）")}
+              aria-label={t("插入图片")}
+              disabled={isUploading}
+              onClick={() => fileInputRef.current?.click()}
             >
-              {t("右")}
+              {isUploading ? <LoaderCircle size={13} className="agent-spinner" /> : <ImagePlus size={13} />}
             </button>
-          </span>
-          <button
-            type="button"
-            className={`doc-answer-btn ${isTyping ? "is-active" : ""}`}
-            title={t("键盘文字输入")}
-            aria-label={t("键盘文字输入")}
-            onClick={() => (isTyping ? setIsTyping(false) : enableTyping())}
-          >
-            <Type size={12} />
-          </button>
-          <button
-            type="button"
-            className="doc-answer-btn"
-            title={t("切换纸张底纹（空白 / 点阵 / 横线）")}
-            aria-label={t("切换纸张底纹")}
-            onClick={cyclePaper}
-          >
-            <Grid2x2 size={12} />
-          </button>
-          <button
-            type="button"
-            className="doc-answer-btn is-danger"
-            title={t("删除此答题区")}
-            aria-label={t("删除此答题区")}
-            onClick={() => onDelete(area.id)}
-          >
-            <Trash2 size={12} />
-          </button>
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="image/png,image/jpeg,image/webp,image/gif"
+              className="visually-hidden"
+              onChange={handleChooseFile}
+            />
+            <button
+              type="button"
+              className="doc-answer-btn"
+              title={t("切换纸张底纹（空白 / 点阵 / 横线）")}
+              aria-label={t("切换纸张底纹")}
+              onClick={cyclePaper}
+            >
+              <Grid2x2 size={13} />
+            </button>
+            <button
+              type="button"
+              className="doc-answer-btn is-danger"
+              title={t("删除此答题区")}
+              aria-label={t("删除此答题区")}
+              onClick={() => onDelete(area.id)}
+            >
+              <Trash2 size={13} />
+            </button>
+          </div>
+        )}
+
+        <div className={`pdf-gap-body ${isGlobalDrawing ? "is-passthrough" : ""}`}>
+          {isEmpty && !isReadOnly && !isGlobalDrawing && (
+            <button
+              type="button"
+              className="pdf-gap-empty-hint"
+              onClick={enableTyping}
+            >
+              <ImagePlus size={15} aria-hidden="true" />
+              <span>{t("点击输入解答文字，或直接 Ctrl+V 粘贴 Nsight / 实验截图（也可开启涂鸦手写）")}</span>
+            </button>
+          )}
+
+          {(isTyping || area.text.trim()) && (
+            <textarea
+              ref={textareaRef}
+              className={`pdf-gap-textarea ${isGlobalDrawing || !isTyping ? "is-passthrough" : ""}`}
+              readOnly={isReadOnly || isGlobalDrawing || !isTyping}
+              value={area.text}
+              placeholder={t("输入文字推导，或直接 Ctrl+V 粘贴截图…")}
+              onPaste={handlePaste}
+              onChange={(event) => onChange(area.id, { text: event.target.value })}
+              onBlur={() => {
+                if (!area.text.trim()) setIsTyping(false);
+              }}
+            />
+          )}
+
+          {images.length > 0 && (
+            <div className="pdf-gap-images" onPointerDown={(event) => event.stopPropagation()}>
+              {images.map((url, idx) => (
+                <figure key={`${url}-${idx}`} className="pdf-gap-img-card">
+                  <button
+                    type="button"
+                    className="pdf-gap-img-hit"
+                    title={t("点击放大查看截图")}
+                    onClick={() => setLightboxUrl(url)}
+                  >
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={url} alt={t("答题区截图 {0}", idx + 1)} loading="lazy" />
+                    <span className="pdf-gap-img-zoom" aria-hidden="true"><ZoomIn size={13} /></span>
+                  </button>
+                  {!isReadOnly && (
+                    <button
+                      type="button"
+                      className="pdf-gap-img-del"
+                      aria-label={t("移除截图")}
+                      onClick={() => removeImage(idx)}
+                    >
+                      <X size={12} />
+                    </button>
+                  )}
+                </figure>
+              ))}
+            </div>
+          )}
         </div>
-      )}
 
-      {/* Optional transparent inline typing inside the opened middle blank space */}
-      {(isTyping || area.text.trim()) && (
-        <textarea
-          ref={textareaRef}
-          className={`pdf-gap-textarea ${isGlobalDrawing || !isTyping ? "is-passthrough" : ""}`}
-          readOnly={isReadOnly || isGlobalDrawing || !isTyping}
-          value={area.text}
-          placeholder={t("直接在空白处打字记录推导，或开启「涂鸦」直接手写…")}
-          onPointerDown={(event) => event.stopPropagation()}
-          onChange={(event) => onChange(area.id, { text: event.target.value })}
-        />
-      )}
+        {!isReadOnly && !isGlobalDrawing && (
+          <div
+            className="pdf-gap-seam is-bottom"
+            role="separator"
+            aria-orientation="horizontal"
+            title={t("向下拖动延展答题区")}
+            onPointerDown={(event) => startDrag("bottom", event)}
+            onPointerMove={onDragMove}
+            onPointerUp={endDrag}
+            onPointerCancel={endDrag}
+          >
+            <span />
+          </div>
+        )}
+      </div>
 
-      {/* Bottom seam handle: drag downward to push lower PDF down and open more space */}
-      {!isReadOnly && !isGlobalDrawing && (
+      {lightboxUrl && typeof document !== "undefined" && createPortal(
         <div
-          className="pdf-gap-seam is-bottom"
-          role="separator"
-          aria-orientation="horizontal"
-          title={t("向下拖动延展答题区")}
-          onPointerDown={(event) => startDrag("bottom", event)}
-          onPointerMove={onDragMove}
-          onPointerUp={endDrag}
-          onPointerCancel={endDrag}
+          className="pdf-gap-lightbox"
+          role="dialog"
+          aria-modal="true"
+          aria-label={t("查看答题区截图")}
+          onClick={() => setLightboxUrl("")}
         >
-          <span />
-        </div>
+          <button
+            type="button"
+            className="pdf-gap-lightbox-close"
+            aria-label={t("关闭")}
+            onClick={() => setLightboxUrl("")}
+          >
+            <X size={20} />
+          </button>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={lightboxUrl} alt={t("放大截图")} onClick={(event) => event.stopPropagation()} />
+        </div>,
+        document.body,
       )}
-    </div>
+    </>
   );
 }

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import { BookOpen, Compass, Files, FolderTree, Layers, Moon, Search, Settings2, Sun } from "lucide-react";
 import { problemTitle } from "@/lib/api";
@@ -199,7 +200,10 @@ export function CommandPalette() {
         <span>{zh ? "跳转" : "Jump"}</span>
         <kbd>⌘K</kbd>
       </button>
-      {open && <CommandPaletteDialog freshSeed={freshSeed} onClose={() => setOpen(false)} />}
+      {open && typeof document !== "undefined" && createPortal(
+        <CommandPaletteDialog freshSeed={freshSeed} onClose={() => setOpen(false)} />,
+        document.body,
+      )}
     </>
   );
 }

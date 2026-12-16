@@ -1,0 +1,43 @@
+{
+  "protocol": 2,
+  "date": "2026-12-16",
+  "previous_release": "radix-scroll-lock-fix-visual-identity-and-covers",
+  "current_release": "answer-area-image-paste-portal-palette-and-light-twin",
+  "comparison_id": "modern-arch-chrome159-20261216",
+  "profile": "windows-local-v2",
+  "runs": 9,
+  "dataset_sha256": "aa2779705445afe5b041fb1ee9394da0299b36f0588796bde690243646f8dfae",
+  "metrics": {
+    "library-desktop": {
+      "before_ms": 137,
+      "after_ms": 132,
+      "delta_pct": -3.6
+    },
+    "problem-desktop": {
+      "before_ms": 121,
+      "after_ms": 121,
+      "delta_pct": 0.0
+    },
+    "library-mobile": {
+      "before_ms": 862,
+      "after_ms": 869,
+      "delta_pct": 0.8
+    },
+    "problem-mobile": {
+      "before_ms": 848,
+      "after_ms": 847,
+      "delta_pct": -0.1
+    }
+  },
+  "validation": {
+    "typescript": "passed",
+    "production_build": "passed",
+    "architecture": "passed",
+    "ui_ux_audit": "passed",
+    "accessibility_audit": "passed",
+    "design_tokens_dual_theme": "passed",
+    "command_palette_portal_parent": "BODY",
+    "workflows_failures": 0
+  },
+  "scope": "Portaled CommandPalette (Ctrl+K) into document.body at z-index 220 to prevent frosted cards from overlapping it, fixed CJK fullwidth-punctuation Markdown bold parsing (**Top-p（核采样）**), wrapped Steps sections into collapsible API Recipe scaffolds with stricter contract/recipe prompt separation, added Ctrl+V clipboard paste + drag-drop + toolbar upload + click-to-zoom lightbox + /api/images persistence to PDF Answer Areas, redesigned Notes sidebar into card-based layout, unified Light Mode into a crisp neutral daytime twin (#f5f7fa + Torch burnt-orange #c24417 CTA with 5.08:1 contrast + light blueprint course headers), scoped generated covers strictly to Featured Courses, toned down dark-mode PDF bookshelf glare with 4-5 airy columns, calmed Mastery Matrix in-progress cells to slate, and stretched Project Library cards evenly."
+}

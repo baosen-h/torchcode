@@ -22,6 +22,7 @@
 .study-card-cover-overlay .haulix-radial-gauge { background: rgba(16, 17, 22, 0.76); backdrop-filter: blur(8px); border-radius: 999px; }
 .study-card-cover-overlay .haulix-radial-label { color: #f4f6fa; }
 .study-card-inner { display: flex; flex-direction: column; flex: 1 1 auto; gap: 14px; padding: 16px 18px 18px; }
+.study-card-plain-inner { display: flex; flex-direction: column; flex: 1 1 auto; gap: 14px; }
 .study-card-footer-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .study-card:hover { border-color: var(--border-strong); transform: translateY(-2px); box-shadow: var(--rim-top), var(--shadow-md); }
 .study-card-body { flex: 1 1 auto; }
