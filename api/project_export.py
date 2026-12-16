@@ -155,6 +155,42 @@ def _dedupe_preserve_order(items: list[str]) -> list[str]:
     return [item for item in items if not (item in seen or seen.add(item))]
 
 
+MODULE_REF_RE = re.compile(r"\bmodules\.(m\d+_[A-Za-z0-9_]+)")
+
+
+def _safe_read_task(task_reader: Callable[[str], dict[str, Any]], task_id: str) -> dict[str, Any] | None:
+    """Return the task, or None when it was deleted from the problem bank (404 / KeyError)."""
+    try:
+        return task_reader(task_id)
+    except Exception as exc:  # noqa: BLE001 - HTTPException(404) lives in FastAPI, not imported here
+        if isinstance(exc, KeyError) or getattr(exc, "status_code", None) == 404:
+            return None
+        raise
+
+
+def find_dangling_module_refs(
+    project: dict[str, Any],
+    *,
+    missing_task_ids: set[str] | None = None,
+) -> dict[str, list[str]]:
+    """Map script path -> `modules.mNN_*` names it still imports although the module no longer exists."""
+    missing = missing_task_ids or set()
+    live = {
+        str(m.get("module") or "")
+        for m in project.get("modules", [])
+        if str(m.get("task_id") or "") not in missing
+    }
+    dangling: dict[str, list[str]] = {}
+    for item in project.get("files", []):
+        path = str(item.get("path") or "")
+        if not path.endswith(".py"):
+            continue
+        names = sorted({n for n in MODULE_REF_RE.findall(str(item.get("content") or "")) if n not in live})
+        if names:
+            dangling[path] = names
+    return dangling
+
+
 def _collect_data_clips(request: ProjectExportRequest) -> list[DataClipInput]:
     clips: list[DataClipInput] = list(request.data_clips or [])
     if request.data_clip is not None:
@@ -591,11 +627,15 @@ def _render_existing_project_context(
     task_reader: Callable[[str], dict[str, Any]] | None = None,
     code_source: str = "draft_or_solution",
     include_module_interfaces: bool = True,
+    missing_task_ids: set[str] | None = None,
 ) -> list[str]:
     if not existing_project:
         return []
+    missing = missing_task_ids or set()
     slug = str(existing_project.get("slug") or "torchcode-project")
-    existing_modules = existing_project.get("modules") or []
+    all_modules = existing_project.get("modules") or []
+    existing_modules = [m for m in all_modules if str(m.get("task_id") or "") not in missing]
+    deleted_modules = [m for m in all_modules if str(m.get("task_id") or "") in missing]
     existing_ext = existing_project.get("external_files") or []
     existing_files = existing_project.get("files") or []
 
@@ -648,6 +688,21 @@ def _render_existing_project_context(
         ext_preview = ", ".join(f"`{ef.get('dst') or ef.get('src')}`" for ef in existing_ext[:16] if isinstance(ef, dict))
         if ext_preview:
             lines.append(f"- **已有 `external_files`（若仍需使用请保留）**：{ext_preview}")
+    dangling = find_dangling_module_refs(existing_project, missing_task_ids=missing)
+    if deleted_modules or dangling:
+        lines.append("")
+        lines.append("### ⚠ 已删除模块与悬空引用（必须在本次返回的 JSON 中清理）")
+        for mod in deleted_modules:
+            lines.append(
+                f"- `modules/{mod.get('module')}.py`（`task_id`: `{mod.get('task_id')}`）对应题目已从题库删除："
+                "**不要**把它放进返回 JSON 的 `modules`。"
+            )
+        for path, names in dangling.items():
+            refs = "、".join(f"`modules.{n}`" for n in names)
+            lines.append(
+                f"- `{path}` 仍引用已不存在的 {refs}：请在返回的 `files` 中删除对应 `import` 与调用，"
+                "并保持其余流程可运行（`--preset smoke` 30 秒内通过）。"
+            )
     if existing_files:
         lines.append("")
         lines.append("### 当前项目已有脚本（请在其基础上增量修改，不要丢弃已跑通的逻辑）")
@@ -745,8 +800,12 @@ def build_web_ai_prompt_bundle(
     module_blocks: list[str] = []
     module_entries: list[dict[str, Any]] = []
     draft_count = 0
+    missing_task_ids: set[str] = set()
     for idx, task_id in enumerate(ordered_ids, start=1):
-        task = task_reader(task_id)
+        task = _safe_read_task(task_reader, task_id)
+        if task is None:
+            missing_task_ids.add(task_id)
+            continue
         code, source_label = select_task_code(task, request.code_source)
         if source_label == "draft":
             draft_count += 1
@@ -788,6 +847,7 @@ def build_web_ai_prompt_bundle(
         task_reader=task_reader,
         code_source=request.code_source,
         include_module_interfaces=is_structure_only,
+        missing_task_ids=missing_task_ids,
     )
     next_mod_idx = len(module_entries) + 1
     canonical_new_problem = build_canonical_example_problem(slug)
@@ -1430,10 +1490,14 @@ def build_saved_project_zip(
 
     module_rows: list[dict[str, Any]] = []
     module_files: list[tuple[str, str]] = []
+    skipped_missing_modules: list[dict[str, str]] = []
     all_third_party: set[str] = set()
     for idx, entry in enumerate(project.get("modules", []), start=1):
         task_id = str(entry["task_id"])
-        task = task_reader(task_id)
+        task = _safe_read_task(task_reader, task_id)
+        if task is None:
+            skipped_missing_modules.append({"task_id": task_id, "module": str(entry.get("module") or "")})
+            continue
         code, source_label = select_task_code(task, resolved_code_source)
         mod_name = _clean_module_stem(str(entry.get("module") or ""), module_slug(task, idx))
         rel_path = f"modules/{mod_name}.py"
@@ -1473,6 +1537,7 @@ def build_saved_project_zip(
         "env_mode": resolved_env_mode,
         "assembled": True,
         "modules": module_rows,
+        "skipped_missing_modules": skipped_missing_modules,
         "files": [f["path"] for f in custom_files],
         "commands": project.get("commands") or {},
     }

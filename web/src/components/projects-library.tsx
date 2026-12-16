@@ -323,6 +323,36 @@ export function ProjectsLibrary({
     }
   }
 
+  async function removeProjectModules(project: SavedProject, taskIds: string[]) {
+    if (!taskIds.length) return;
+    setBusyId(project.id);
+    setError("");
+    try {
+      let latest: SavedProject | null = null;
+      const dangling = new Set<string>();
+      for (const taskId of taskIds) {
+        const result = await api<{ project: SavedProject; dangling_refs: Record<string, string[]> }>(
+          `/projects/${encodeURIComponent(project.id)}/modules/${encodeURIComponent(taskId)}`,
+          { method: "DELETE" },
+        );
+        latest = result.project;
+        for (const names of Object.values(result.dangling_refs || {})) names.forEach((n) => dangling.add(n));
+      }
+      await loadProjects(true);
+      if (latest) toast.success(t("已从项目移出 {0} 个模块", taskIds.length));
+      if (dangling.size) {
+        toast.warning(
+          t("脚本仍引用 {0}：请点「AI 迭代」复制提示词，Web AI 会自动清理这些引用。", Array.from(dangling).join(", ")),
+          { duration: 9000 },
+        );
+      }
+    } catch (failure) {
+      setError(errorMessage(failure));
+    } finally {
+      setBusyId("");
+    }
+  }
+
   async function confirmDelete() {
     if (!deletingProject) return;
     setBusyId(deletingProject.id);
@@ -641,10 +671,55 @@ export function ProjectsLibrary({
                 </div>
 
                 <div className="project-card-body">
-                  {activeTab === "modules" && (
+                  {activeTab === "modules" && (() => {
+                    const missingModules = project.modules.filter((m) => m.status === "missing");
+                    return (
+                    <>
+                    {missingModules.length > 0 && (
+                      <div className="project-module-missing-bar" role="status">
+                        <span>
+                          {t("{0} 个模块对应的题目已从题库删除，导出 .zip 时会被跳过。", missingModules.length)}
+                        </span>
+                        {canEdit && (
+                          <button
+                            type="button"
+                            className="button button-small"
+                            disabled={busyId === project.id}
+                            onClick={() => void removeProjectModules(project, missingModules.map((m) => m.task_id))}
+                          >
+                            <Trash2 size={13} />
+                            {t("一键移出已删除模块")}
+                          </button>
+                        )}
+                      </div>
+                    )}
                     <ul className="project-module-list">
                       {project.modules.map((m, idx) => {
                         const label = (locale === "en" && m.title_en) || m.title || m.role || m.module;
+                        if (m.status === "missing") {
+                          return (
+                            <li key={m.task_id}>
+                              <div className="project-module-row is-missing">
+                                <span className="project-module-index">{String(idx + 1).padStart(2, "0")}</span>
+                                <span className="project-module-dot is-missing" aria-hidden="true" />
+                                <span className="project-module-name">{label}</span>
+                                <span className="project-module-status is-missing">{t("题目已删除")}</span>
+                                {canEdit && (
+                                  <button
+                                    type="button"
+                                    className="project-module-remove"
+                                    disabled={busyId === project.id}
+                                    aria-label={t("从项目移出 {0}", label)}
+                                    onClick={() => void removeProjectModules(project, [m.task_id])}
+                                  >
+                                    <X size={13} />
+                                    {t("移出")}
+                                  </button>
+                                )}
+                              </div>
+                            </li>
+                          );
+                        }
                         const statusLabel =
                           m.status === "solved" ? t("已通过") : m.has_draft ? t("草稿") : t("待完成");
                         const statusClass =
@@ -667,7 +742,9 @@ export function ProjectsLibrary({
                         );
                       })}
                     </ul>
-                  )}
+                    </>
+                    );
+                  })()}
 
                   {activeTab === "scripts" && (() => {
                     const extExpanded = Boolean(expandedExtByProject[project.id]);

@@ -378,6 +378,47 @@
   transform: translateX(2px);
   color: #f2f2f6;
 }
+.project-module-row.is-missing { cursor: default; }
+.project-module-row.is-missing:hover { background: rgba(245, 158, 11, 0.05); color: #e6e4ee; }
+.project-module-row.is-missing .project-module-name { color: var(--ink-2); text-decoration: line-through; text-decoration-color: rgba(245, 158, 11, 0.5); }
+.project-module-dot.is-missing { background: #f59e0b; }
+.project-module-status.is-missing {
+  color: #fcd34d;
+  background: rgba(245, 158, 11, 0.12);
+  border-color: rgba(245, 158, 11, 0.32);
+}
+.project-module-remove {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 9px;
+  border-radius: 7px;
+  border: 1px solid var(--border-subtle);
+  background: var(--surface-2);
+  color: var(--ink-1);
+  font-size: 12px;
+  flex-shrink: 0;
+  transition: border-color 140ms var(--ease-out), color 140ms var(--ease-out), background 140ms var(--ease-out);
+}
+.project-module-remove:hover:not(:disabled) {
+  border-color: rgba(248, 113, 113, 0.5);
+  background: rgba(248, 113, 113, 0.1);
+  color: #fca5a5;
+}
+.project-module-missing-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  margin-bottom: 8px;
+  padding: 8px 12px;
+  border-radius: 9px;
+  border: 1px solid rgba(245, 158, 11, 0.3);
+  background: rgba(245, 158, 11, 0.07);
+  color: #fcd34d;
+  font-size: 12.5px;
+}
 
 /* Scripts & Run Tab */
 .project-scripts-pane {

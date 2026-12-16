@@ -1,0 +1,75 @@
+{
+  "change": {
+    "id": "project-ghost-module-cleanup-and-auto-detach",
+    "date": "2026-12-16",
+    "title": {
+      "zh-CN": "删题自动同步移出关联项目模块 + 项目卡片一键清理已删除模块与悬空脚本引用检测",
+      "en": "Auto-Detach Deleted Problems from Projects, One-Click Missing-Module Removal, and Dangling Script Import Detection"
+    },
+    "summary": {
+      "zh-CN": "彻底解决「在题库删除旧题目后，项目卡片和迭代上下文里依然残留该模块且导出报错」的问题：1) 后端 [api/library.py] 在 `delete_task` 时通过 `_detach_task_from_projects` 自动从所有项目的 `modules_json` 清理已删题目，并新增 `remove_project_module` 与 `DELETE /api/projects/{project_id}/modules/{task_id}` 接口（[api/main.py]）供手动清理历史存量残留模块；2) [api/project_export.py] 新增 `_safe_read_task` 与 `find_dangling_module_refs`：即使项目仍残留已删模块，导出 `.zip` 与生成 Web AI 提示词也不会 404 中断，而是自动跳过幽灵模块并在提示词中生成「⚠ 已删除模块与悬空引用」清理清单；3) 前端 [projects-library.tsx] 对 `status === 'missing'` 的模块显示「题目已删除」徽章、单行「移出」按钮以及顶部「一键移出已删除模块」提示条，移出后若 `experiment.py` 仍残留 `import`，立即提醒用「AI 迭代」一键清理。",
+      "en": "Fixed ghost modules lingering in saved projects after deleting problems from the Problem Bank: 1) Added `_detach_task_from_projects` in `api/library.py` on `delete_task` plus `remove_project_module` and `DELETE /api/projects/{project_id}/modules/{task_id}` in `api/main.py` to remove legacy orphan modules; 2) Added `_safe_read_task` and `find_dangling_module_refs` in `api/project_export.py` so `.zip` exports and Web AI prompt generation never fail with 404 on missing modules and explicitly instruct Web AI to clean up dangling script imports; 3) Updated `projects-library.tsx` with a missing-module banner, per-row Remove button, one-click cleanup, and dangling-import toast reminders."
+    }
+  },
+  "section": "六、实现练习",
+  "paths": {
+    "api": [
+      "api/library.py",
+      "api/main.py",
+      "api/project_export.py",
+      "api/tests/test_project_export.py"
+    ],
+    "web": [
+      "web/src/components/projects-library.tsx",
+      "web/src/app/projects.css",
+      "web/src/app/theme-harborline.css"
+    ]
+  },
+  "problem": {
+    "key": "torchcode-build.dangling-project-module-ref-detector",
+    "title": "实现项目脚本中已删除模块的悬空引用扫描器",
+    "title_en": "Detect Dangling Module Imports in Project Scripts",
+    "difficulty": "Easy",
+    "categories": ["Web 开发与数据工程/数据管线与解析器"],
+    "description": "实现 TorchCode 项目导出与清理流程中的纯函数 `find_dangling_module_refs(project, missing_task_ids=None)`，找出项目脚本里仍在导入但模块已被删除的 `modules.mNN_*` 引用。\n\n### 函数签名\n```python\ndef find_dangling_module_refs(\n    project: dict,\n    missing_task_ids: set[str] | None = None,\n) -> dict[str, list[str]]:\n    # Return {script_path: sorted_missing_module_names} for .py files referencing removed modules\n```\n\n### 行为要求\n- 先收集项目中所有**仍存活**的模块名（`task_id` 不在 `missing_task_ids` 集合中的模块 `module` 字段）。\n- 遍历 `project['files']`，仅扫描 `.py` 结尾的文件内容，匹配形如 `modules.(m\\d+_[A-Za-z0-9_]+)` 的模块引用。\n- 若某文件引用的模块名不在存活模块集合中，将其去重排序后写入返回字典；没有任何悬空引用的文件不要出现在返回字典中。\n\n### API 实现步骤\n1. 构造集合 `live`，排除 `task_id in (missing_task_ids or set())` 的模块\n2. 用正则 `r'\\bmodules\\.(m\\d+_[A-Za-z0-9_]+)'` 扫描每个 `.py` 文件内容，过滤出不在 `live` 中的模块名并 `sorted(...)`\n\n> **提示**\n> 删题或移出模块后，把 `find_dangling_module_refs` 的结果直接注入 Web AI 迭代提示词，Web AI 就能精准删掉 `experiment.py` 里的过期 `import`。",
+    "description_en": "Implement `find_dangling_module_refs(project, missing_task_ids=None)` to detect `.py` project files that still import `modules.mNN_*` names after those modules were deleted.\n\n### Signature\n```python\ndef find_dangling_module_refs(\n    project: dict,\n    missing_task_ids: set[str] | None = None,\n) -> dict[str, list[str]]:\n    # Return {script_path: sorted_missing_module_names} for .py files referencing removed modules\n```\n\n### Requirements\n- Collect the set of live module names whose `task_id` is not in `missing_task_ids`.\n- Scan only `.py` files in `project['files']` for `modules.(m\\d+_[A-Za-z0-9_]+)` references.\n- Omit files with zero dangling references; sort and deduplicate dangling module names per file.\n\n### API Implementation Steps\n1. Build `live` module set excluding entries whose `task_id` is in `missing_task_ids or set()`\n2. Search `.py` file contents with `r'\\bmodules\\.(m\\d+_[A-Za-z0-9_]+)'`, filter out `live`, and store sorted unique names\n\n> **Hint**\n> Feeding dangling script imports straight into the Web AI iteration prompt lets the AI cleanly prune broken imports from `experiment.py`.",
+    "examples": [
+      {
+        "input": "find_dangling_module_refs({'modules': [{'task_id': 't1', 'module': 'm01_a'}], 'files': [{'path': 'experiment.py', 'content': 'from modules.m01_a import f\\nfrom modules.m02_old import g'}]})",
+        "output": "{'experiment.py': ['m02_old']}",
+        "explanation": "m01_a 仍在项目中，仅 m02_old 属于悬空引用。",
+        "explanation_en": "m01_a is still live; only m02_old is dangling."
+      },
+      {
+        "input": "find_dangling_module_refs({'modules': [{'task_id': 't1', 'module': 'm01_a'}], 'files': [{'path': 'README.md', 'content': 'modules.m02_old'}]})",
+        "output": "{}",
+        "explanation": "非 .py 文件不参与模块导入悬空检测。",
+        "explanation_en": "Non-Python files are ignored."
+      }
+    ],
+    "images": [],
+    "initial_code": "import re\n\n# ✏️ YOUR IMPLEMENTATION HERE\n\ndef find_dangling_module_refs(\n    project: dict,\n    missing_task_ids: set[str] | None = None,\n) -> dict[str, list[str]]:\n    pass  # Map .py script paths to sorted dangling modules.mNN_* references\n",
+    "solution": "### 背景与直觉\n在项目库中删除或移出一个已绑定题目后，即使 `modules` 列表已清理，`experiment.py` 里往往还残留 `from modules.m04_... import ...`，导致本地运行立即报 `ModuleNotFoundError`。自动扫描这些悬空引用并在界面和 AI 提示词中提示，能保证项目随时可运行。\n\n### 核心思路与手算推演\n不变量：返回字典的每个值均为非空且严格升序的无重复列表，键均为 `.py` 路径。手算 `live={'m01_a'}`，扫描 `'from modules.m02_old import x'` → 捕获 `'m02_old'` ∉ `live` → `{'experiment.py': ['m02_old']}`。\n\n### 完整代码\n```python\nimport re\n\n_MOD_REF_RE = re.compile(r\"\\bmodules\\.(m\\d+_[A-Za-z0-9_]+)\")\n\ndef find_dangling_module_refs(\n    project: dict,\n    missing_task_ids: set[str] | None = None,\n) -> dict[str, list[str]]:\n    missing = missing_task_ids or set()\n    live = {\n        str(m.get(\"module\") or \"\")\n        for m in project.get(\"modules\", [])\n        if str(m.get(\"task_id\") or \"\") not in missing\n    }\n    dangling: dict[str, list[str]] = {}\n    for item in project.get(\"files\", []):\n        path = str(item.get(\"path\") or \"\")\n        if not path.endswith(\".py\"):\n            continue\n        names = sorted({n for n in _MOD_REF_RE.findall(str(item.get(\"content\") or \"\")) if n not in live})\n        if names:\n            dangling[path] = names\n    return dangling\n```\n\n### 复杂度分析\n设模块数为 $M$、全部 `.py` 文件总字符数为 $N$，构建 `live` 为 $O(M)$，正则扫描为 $O(N)$，总时间复杂度 $O(M + N)$。\n\n### 常见误区\n- **忘记过滤非 `.py` 文件**：`README.md` 或注释文本里的 `modules.m02_...` 会引发误报。\n- **未考虑 `missing_task_ids`**：在题目刚被删但尚未从 `modules` 移除时，需把它从 `live` 排除才能识别出悬空引用。\n\n**一句话记住**：先按 `missing_task_ids` 算清存活模块集，再对 `.py` 脚本做一次正则差集即可定位全部悬空导入。",
+    "solution_en": "### Context & Intuition\nAfter deleting a problem from a project, `experiment.py` may still contain stale `from modules.mNN_... import ...` lines that fail with `ModuleNotFoundError`. Scanning `.py` files against the live module set surfaces broken imports immediately.\n\n### Core Idea & Hand-Worked Trace\nCompute the `live` module set excluding `missing_task_ids`, then diff regex matches in `.py` files against `live`.\n\n### Complete Code\n```python\nimport re\n\n_MOD_REF_RE = re.compile(r\"\\bmodules\\.(m\\d+_[A-Za-z0-9_]+)\")\n\ndef find_dangling_module_refs(\n    project: dict,\n    missing_task_ids: set[str] | None = None,\n) -> dict[str, list[str]]:\n    missing = missing_task_ids or set()\n    live = {\n        str(m.get(\"module\") or \"\")\n        for m in project.get(\"modules\", [])\n        if str(m.get(\"task_id\") or \"\") not in missing\n    }\n    dangling: dict[str, list[str]] = {}\n    for item in project.get(\"files\", []):\n        path = str(item.get(\"path\") or \"\")\n        if not path.endswith(\".py\"):\n            continue\n        names = sorted({n for n in _MOD_REF_RE.findall(str(item.get(\"content\") or \"\")) if n not in live})\n        if names:\n            dangling[path] = names\n    return dangling\n```\n\n### Complexity Analysis\n$O(M + N)$ time across $M$ modules and $N$ total script characters.\n\n### Common Pitfalls\n- **Scanning non-Python files**: triggers false positives in documentation.\n- **Ignoring `missing_task_ids`**: misses dangling imports when a deleted task entry is still in `modules`.\n\n**Key Takeaway**: Exclude `missing_task_ids` from the live set and diff `modules.mNN_*` regex matches across `.py` scripts.",
+    "test_cases": [
+      {
+        "id": "detect-dangling-py-import",
+        "name": "识别 .py 脚本中的已删除模块引用",
+        "code": "p = {'modules': [{'task_id': 't1', 'module': 'm01_a'}], 'files': [{'path': 'experiment.py', 'content': 'from modules.m01_a import f\\nfrom modules.m02_old import g'}]}\nassert find_dangling_module_refs(p) == {'experiment.py': ['m02_old']}",
+        "enabled": true
+      },
+      {
+        "id": "respect-missing-task-ids",
+        "name": "支持 missing_task_ids 过滤已删任务",
+        "code": "p = {'modules': [{'task_id': 't1', 'module': 'm01_a'}, {'task_id': 't2', 'module': 'm02_ghost'}], 'files': [{'path': 'experiment.py', 'content': 'import modules.m02_ghost'}]}\nassert find_dangling_module_refs(p, {'t2'}) == {'experiment.py': ['m02_ghost']}",
+        "enabled": true
+      },
+      {
+        "id": "ignore-non-py-and-clean-files",
+        "name": "忽略非 Python 文件与无悬空引用文件",
+        "code": "p = {'modules': [{'task_id': 't1', 'module': 'm01_a'}], 'files': [{'path': 'README.md', 'content': 'modules.m09_x'}, {'path': 'experiment.py', 'content': 'from modules.m01_a import f'}]}\nassert find_dangling_module_refs(p) == {}",
+        "enabled": true
+      }
+    ]
+  }
+}

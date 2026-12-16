@@ -1,32 +1,32 @@
 {
   "protocol": 2,
   "date": "2026-12-16",
-  "previous_release": "project-json-llm-repair-and-diagnostics",
-  "current_release": "project-webai-prompt-json-strict-and-cn-headings",
+  "previous_release": "project-webai-prompt-json-strict-and-cn-headings",
+  "current_release": "project-ghost-module-cleanup-and-auto-detach",
   "comparison_id": "modern-arch-chrome159-20261216",
   "profile": "windows-local-v2",
   "runs": 9,
   "dataset_sha256": "9940cfac68f8d6a88e25541e015c3f5cf57e9b065a60d71c32993d025c10918e",
   "metrics": {
     "library-desktop": {
-      "before_ms": 314,
-      "after_ms": 142,
-      "delta_pct": -54.8
+      "before_ms": 142,
+      "after_ms": 327,
+      "delta_pct": 130.3
     },
     "problem-desktop": {
-      "before_ms": 269,
-      "after_ms": 124,
-      "delta_pct": -53.9
+      "before_ms": 124,
+      "after_ms": 121,
+      "delta_pct": -2.4
     },
     "library-mobile": {
-      "before_ms": 1519,
-      "after_ms": 933,
-      "delta_pct": -38.6
+      "before_ms": 933,
+      "after_ms": 878,
+      "delta_pct": -5.9
     },
     "problem-mobile": {
-      "before_ms": 1222,
-      "after_ms": 857,
-      "delta_pct": -29.9
+      "before_ms": 857,
+      "after_ms": 874,
+      "delta_pct": 2.0
     }
   },
   "validation": {
@@ -38,5 +38,5 @@
     "design_tokens_dual_theme": "passed",
     "workflows_failures": 0
   },
-  "scope": "Updated Project Web AI prompt templates (api/project_export.py), problem authoring spec + canonical few-shot example + bilingual quality inspector (api/problem_content.py), and web/public/problem-import/format.md with strict RFC 8259 JSON escaping rules and pure Chinese headings (函数签名 / 行为要求 / API 实现步骤)."
+  "scope": "Auto-detached deleted problems from saved projects on delete_task, added DELETE /api/projects/{project_id}/modules/{task_id} for manual cleanup of legacy ghost modules, made .zip export and Web AI prompt generation resilient to missing tasks while surfacing dangling script imports, and added one-click missing-module cleanup in projects-library.tsx across dark and light modes."
 }

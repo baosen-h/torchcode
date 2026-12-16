@@ -834,6 +834,24 @@ class LibraryStore:
             deleted = connection.execute("DELETE FROM projects WHERE id = ?", (identifier,)).rowcount
             return bool(deleted)
 
+    def remove_project_module(self, identifier, task_id):
+        """Remove one module from a saved project. Returns (project, removed_module) or None if project is missing."""
+        with self.connection() as connection:
+            row = connection.execute("SELECT * FROM projects WHERE id = ?", (identifier,)).fetchone()
+            if not row:
+                return None
+            project = decode_project(row)
+            removed = next((m for m in project["modules"] if m.get("task_id") == task_id), None)
+            if removed is None:
+                raise KeyError("项目中没有这个模块")
+            kept = [m for m in project["modules"] if m.get("task_id") != task_id]
+            connection.execute(
+                "UPDATE projects SET modules_json = ?, updated_at = ? WHERE id = ?",
+                (json.dumps(kept, ensure_ascii=False), timestamp(), identifier),
+            )
+            updated = decode_project(connection.execute("SELECT * FROM projects WHERE id = ?", (identifier,)).fetchone())
+            return updated, removed
+
     def delete_study_plan(self, identifier):
         with self.connection() as connection:
             if not connection.execute("DELETE FROM study_plans WHERE id = ?", (identifier,)).rowcount:
@@ -1001,6 +1019,19 @@ class LibraryStore:
                 plan = decode_study_plan(row)
                 plan["items"] = [item for item in plan["items"] if item["task_id"] != task_id]
                 self._write_study_plan(connection, plan["id"], plan)
+            self._detach_task_from_projects(connection, task_id)
+
+    @staticmethod
+    def _detach_task_from_projects(connection, task_id):
+        """Drop a deleted problem from every project's module list so projects never point at ghosts."""
+        for row in connection.execute("SELECT id, modules_json FROM projects").fetchall():
+            modules = json.loads(row["modules_json"] or "[]")
+            kept = [m for m in modules if m.get("task_id") != task_id]
+            if len(kept) != len(modules):
+                connection.execute(
+                    "UPDATE projects SET modules_json = ?, updated_at = ? WHERE id = ?",
+                    (json.dumps(kept, ensure_ascii=False), timestamp(), row["id"]),
+                )
 
     def _validate_categories(self, connection, category_ids):
         existing = {row[0] for row in connection.execute("SELECT id FROM categories")}

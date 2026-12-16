@@ -207,6 +207,20 @@
   ],
   "changes": [
     {
+      "id": "project-ghost-module-cleanup-and-auto-detach",
+      "date": "2026-12-16",
+      "title": {
+        "zh-CN": "删题自动同步移出关联项目模块 + 项目卡片一键清理已删除模块与悬空脚本引用检测",
+        "en": "Auto-Detach Deleted Problems from Projects, One-Click Missing-Module Removal, and Dangling Script Import Detection"
+      },
+      "summary": {
+        "zh-CN": "彻底解决「在题库删除旧题目后，项目卡片和迭代上下文里依然残留该模块且导出报错」的问题：1) 后端 [api/library.py] 在 `delete_task` 时通过 `_detach_task_from_projects` 自动从所有项目的 `modules_json` 清理已删题目，并新增 `remove_project_module` 与 `DELETE /api/projects/{project_id}/modules/{task_id}` 接口（[api/main.py]）供手动清理历史存量残留模块；2) [api/project_export.py] 新增 `_safe_read_task` 与 `find_dangling_module_refs`：即使项目仍残留已删模块，导出 `.zip` 与生成 Web AI 提示词也不会 404 中断，而是自动跳过幽灵模块并在提示词中生成「⚠ 已删除模块与悬空引用」清理清单；3) 前端 [projects-library.tsx] 对 `status === 'missing'` 的模块显示「题目已删除」徽章、单行「移出」按钮以及顶部「一键移出已删除模块」提示条，移出后若 `experiment.py` 仍残留 `import`，立即提醒用「AI 迭代」一键清理。",
+        "en": "Fixed ghost modules lingering in saved projects after deleting problems from the Problem Bank: 1) Added `_detach_task_from_projects` in `api/library.py` on `delete_task` plus `remove_project_module` and `DELETE /api/projects/{project_id}/modules/{task_id}` in `api/main.py` to remove legacy orphan modules; 2) Added `_safe_read_task` and `find_dangling_module_refs` in `api/project_export.py` so `.zip` exports and Web AI prompt generation never fail with 404 on missing modules and explicitly instruct Web AI to clean up dangling script imports; 3) Updated `projects-library.tsx` with a missing-module banner, per-row Remove button, one-click cleanup, and dangling-import toast reminders."
+      },
+      "problemKey": "torchcode-build.dangling-project-module-ref-detector",
+      "problemId": "custom_ef9e9bd2d8ea5809a745e88de81fdacb"
+    },
+    {
       "id": "project-webai-prompt-json-strict-and-cn-headings",
       "date": "2026-12-16",
       "title": {

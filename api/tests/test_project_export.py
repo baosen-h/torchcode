@@ -768,5 +768,80 @@ class ProjectExportTests(unittest.TestCase):
         self.assertIn("第 1 行第", str(ctx.exception))
 
 
+    def test_deleting_a_problem_detaches_it_from_projects_and_export_prompt_survive_ghost_modules(self):
+        from api.project_export import find_dangling_module_refs
+
+        with tempfile.TemporaryDirectory() as directory:
+            app = create_app(Path(directory) / "library.db")
+            with TestClient(app) as client:
+                plan = {
+                    "schema_version": "torchcode-project-plan/v1",
+                    "title": "Ghost Lab",
+                    "slug": "ghost-lab",
+                    "problems": [
+                        {
+                            "key": "ghost.mixed-precision",
+                            "title": "混合精度累加",
+                            "title_en": "Mixed Precision Accumulation",
+                            "difficulty": "Easy",
+                            "categories": ["性能优化与系统/性能分析"],
+                            "description": "实现 `acc(x)`。",
+                            "description_en": "Implement `acc(x)`.",
+                            "examples": [{"input": "acc(1)", "output": "1", "explanation": "e", "explanation_en": "e"}],
+                            "images": [],
+                            "initial_code": "def acc(x):\n    pass\n",
+                            "solution": "```python\ndef acc(x):\n    return x\n```",
+                            "solution_en": "```python\ndef acc(x):\n    return x\n```",
+                            "test_cases": [{"id": "t1", "name": "basic", "code": "assert acc(1) == 1", "enabled": True}],
+                        }
+                    ],
+                    "modules": [
+                        {"task_id": "relu", "module": "m01_relu", "role": "ReLU"},
+                        {"problem_key": "ghost.mixed-precision", "module": "m02_mixed_precision_accumulation", "role": "Mixed precision"},
+                    ],
+                    "files": [
+                        {
+                            "path": "experiment.py",
+                            "content": "from modules.m01_relu import relu\nfrom modules.m02_mixed_precision_accumulation import acc\nprint(relu, acc)\n",
+                        }
+                    ],
+                }
+                created = client.post("/api/projects/plan?apply=true", json={"raw_text": json.dumps(plan)})
+                self.assertEqual(created.status_code, 200, created.text)
+                project = created.json()["project"]
+                project_id = project["id"]
+                ghost_task_id = project["modules"][1]["task_id"]
+                self.assertTrue(ghost_task_id.startswith("custom_"))
+
+                # 1. Delete the problem from the bank -> project modules are detached automatically
+                self.assertEqual(client.delete(f"/api/tasks/{ghost_task_id}").status_code, 200)
+                listed = next(p for p in client.get("/api/projects").json()["projects"] if p["id"] == project_id)
+                self.assertEqual([m["module"] for m in listed["modules"]], ["m01_relu"])
+
+                # 2. experiment.py still imports the deleted module -> reported as dangling and cleaned via prompt
+                stored = client.get("/api/projects").json()["projects"][0]
+                dangling = find_dangling_module_refs(stored)
+                self.assertEqual(dangling, {"experiment.py": ["m02_mixed_precision_accumulation"]})
+                bundle = client.post(
+                    "/api/projects/prompt-bundle",
+                    json={"mode": "existing_tasks", "project_id": project_id, "module_context_mode": "structure"},
+                )
+                self.assertEqual(bundle.status_code, 200, bundle.text)
+                self.assertIn("悬空引用", bundle.json()["bundle_markdown"])
+                self.assertIn("modules.m02_mixed_precision_accumulation", bundle.json()["bundle_markdown"])
+
+                # 3. Export still works and no longer 404s on the ghost module
+                exported = client.post(f"/api/projects/{project_id}/export", json={})
+                self.assertEqual(exported.status_code, 200, exported.text[:200])
+
+                # 4. Legacy orphan (module row left in the project) can be removed by hand + 404s are clear
+                missing_resp = client.delete(f"/api/projects/{project_id}/modules/not-there")
+                self.assertEqual(missing_resp.status_code, 404)
+                removed = client.delete(f"/api/projects/{project_id}/modules/relu")
+                self.assertEqual(removed.status_code, 200, removed.text)
+                self.assertEqual(removed.json()["project"]["modules"], [])
+                self.assertIn("experiment.py", removed.json()["dangling_refs"])
+
+
 if __name__ == "__main__":
     unittest.main()

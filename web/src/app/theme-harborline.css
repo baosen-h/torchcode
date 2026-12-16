@@ -1201,6 +1201,30 @@ html[data-theme="light"] .env-v2-tpl-btn:hover {
 html[data-theme="light"] .env-v2-check {
   color: #334155;
 }
+html[data-theme="light"] .project-module-missing-bar {
+  background: #fffbeb;
+  border-color: #fcd34d;
+  color: #92400e;
+}
+html[data-theme="light"] .project-module-status.is-missing {
+  background: #fef3c7;
+  border-color: #fcd34d;
+  color: #92400e;
+}
+html[data-theme="light"] .project-module-row.is-missing:hover {
+  background: #fffbeb;
+  color: #0f172a;
+}
+html[data-theme="light"] .project-module-remove {
+  background: #ffffff;
+  border-color: #e2e8f0;
+  color: #334155;
+}
+html[data-theme="light"] .project-module-remove:hover:not(:disabled) {
+  background: #fef2f2;
+  border-color: #fca5a5;
+  color: #b91c1c;
+}
 html[data-theme="light"] .project-env-kind-badge.is-wsl-uv,
 html[data-theme="light"] .project-env-kind-badge.is-wsl-venv {
   background: #f1f5f9;

@@ -46,6 +46,7 @@ from api.project_export import (
     build_saved_project_zip,
     build_web_ai_prompt_bundle,
     extract_json_object,
+    find_dangling_module_refs,
     validate_project_plan,
 )
 from api.study_plans import StudyPlanBackup, StudyPlanInput, StudyPlanPack
@@ -1149,6 +1150,17 @@ def create_app(database_path=None, environment_manager=None):
             media_type="application/zip",
             headers={"Content-Disposition": f'attachment; filename="{filename}"'},
         )
+
+    @application.delete("/api/projects/{project_id}/modules/{task_id}")
+    def remove_saved_project_module(project_id: str, task_id: str):
+        try:
+            result = workspace().remove_project_module(project_id, task_id)
+        except KeyError as exc:
+            raise HTTPException(status_code=404, detail=str(exc.args[0]) if exc.args else "模块不存在") from exc
+        if result is None:
+            raise HTTPException(status_code=404, detail="项目不存在")
+        project, removed = result
+        return {"project": project, "removed": removed, "dangling_refs": find_dangling_module_refs(project)}
 
     @application.delete("/api/projects/{project_id}")
     def delete_saved_project(project_id: str):
