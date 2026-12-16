@@ -5,10 +5,11 @@ import { useLanguage } from "@/lib/i18n";
 import { useEffect, useId, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { AlertCircle, BookOpen, ChevronDown, Files, FolderKanban, FolderTree, Layers, LogOut, Music, Settings2, UserRound, Volume1, Volume2, VolumeX, X } from "lucide-react";
+import { AlertCircle, BookOpen, ChevronDown, Files, FolderKanban, FolderTree, Layers, LogOut, Moon, Music, Settings2, Sun, UserRound, Volume1, Volume2, VolumeX, X } from "lucide-react";
 import { api, errorMessage, Difficulty } from "@/lib/api";
 import { categoryKind, categoryTagClass, findCategories, groupCategoriesByLayer, sortCategoriesByLayer } from "@/lib/categories";
 import { ensureGlobalAudioGestures, getAudioPrefs, playSectionSfx, playSfx, sectionKeyForPath, setBgmVolume, setSfxVolume, subscribeAudioPrefs, toggleBgm, toggleSfx, type AudioPrefs } from "@/lib/sound-engine";
+import { useAppTheme } from "@/lib/theme";
 import { CategorySearch } from "./category-search";
 import { AccountAvatar } from "./account-avatar";
 import { CommandPalette } from "./command-palette";
@@ -34,6 +35,7 @@ import {
 
 export function SiteHeader() {
   const { t, locale, setLocale } = useLanguage();
+  const { theme, toggleTheme } = useAppTheme();
   const pathname = usePathname();
   const router = useRouter();
   const { account, warning } = useLibraryIdentity();
@@ -82,6 +84,16 @@ export function SiteHeader() {
       </nav>
       <div className="site-account-controls">
         <CommandPalette />
+        <Tip content={theme === "dark" ? t("切换到冰蓝浅色模式") : t("切换到暗哑深色模式")}>
+          <button
+            type="button"
+            className="header-theme-btn"
+            aria-label={theme === "dark" ? t("切换到冰蓝浅色模式") : t("切换到暗哑深色模式")}
+            onClick={() => { playSfx("tick"); toggleTheme(); }}
+          >
+            {theme === "dark" ? <Sun size={15} /> : <Moon size={15} />}
+          </button>
+        </Tip>
         <Popover>
           <Tip content={t("音量与音效设置")}>
             <PopoverTrigger asChild>

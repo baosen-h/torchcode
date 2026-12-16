@@ -27,6 +27,7 @@ import {
   SelectValue,
 } from "./primitives";
 import { DifficultyBadge, ErrorNotice } from "./ui";
+import { CapsuleTabs, StatusMetricPill } from "./ui/haulix-widgets";
 import type { ProblemImportReport } from "./problem-import";
 import type { BackupPayload, BackupRestoreResult } from "./backup-dialogs";
 import { DialogLoading, LoadingState } from "./loading-state";
@@ -326,18 +327,32 @@ export function ProblemLibrary({ initialLibrary = null }: { initialLibrary?: Lib
   const currentPage = Number.isSafeInteger(requestedPage) ? Math.min(pageCount, Math.max(1, requestedPage)) : 1;
   const firstTaskIndex = (currentPage - 1) * PROBLEMS_PER_PAGE;
   const pageTasks = filteredTasks.slice(firstTaskIndex, firstTaskIndex + PROBLEMS_PER_PAGE);
-  const { builtinCount, personalCustomCount, courseCount, uncategorizedCount } = useMemo(() => {
+  const { builtinCount, personalCustomCount, courseCount, uncategorizedCount, solvedMlCount, attemptedMlCount } = useMemo(() => {
     let builtin = 0;
     let personalCustom = 0;
     let course = 0;
     let uncategorized = 0;
+    let solvedMl = 0;
+    let attemptedMl = 0;
     for (const task of tasks) {
-      if (courseTaskIds.has(task.id)) course++;
-      else if (task.source === "custom") personalCustom++;
-      else builtin++;
+      const isCourse = courseTaskIds.has(task.id);
+      if (isCourse) course++;
+      else {
+        if (task.source === "custom") personalCustom++;
+        else builtin++;
+        if (task.progress.status === "solved") solvedMl++;
+        else if (task.progress.status === "attempted") attemptedMl++;
+      }
       if (!task.category_ids.length) uncategorized++;
     }
-    return { builtinCount: builtin, personalCustomCount: personalCustom, courseCount: course, uncategorizedCount: uncategorized };
+    return {
+      builtinCount: builtin,
+      personalCustomCount: personalCustom,
+      courseCount: course,
+      uncategorizedCount: uncategorized,
+      solvedMlCount: solvedMl,
+      attemptedMlCount: attemptedMl,
+    };
   }, [tasks, courseTaskIds]);
   const selectedCategory = categoryById.get(categoryId);
   const activeDomainId = selectedCategory
@@ -500,12 +515,31 @@ export function ProblemLibrary({ initialLibrary = null }: { initialLibrary?: Lib
           </div>
         </aside>
         <section className="problem-panel" aria-label={t("题目列表")} ref={problemPanel} tabIndex={-1}>
-          <div className="source-tabs">{[
-            { value: "", label: t("ML 练习"), count: mlTasks.length },
-            { value: "builtin", label: t("内置练习"), count: builtinCount },
-            { value: "custom", label: t("我的问题"), count: personalCustomCount },
-            ...(courseCount > 0 ? [{ value: "course", label: t("网站构建课"), count: courseCount }] : []),
-          ].map((tab) => <button key={tab.value} className={source === tab.value ? "active" : ""} onClick={() => filter("source", tab.value)}>{tab.label}<span>{tab.count}</span></button>)}</div>
+          <div className="problem-panel-cockpit">
+            <CapsuleTabs
+              layoutId="problem-source-tabs"
+              className="source-tabs"
+              ariaLabel={t("题库来源切换")}
+              value={source}
+              onChange={(nextSource) => filter("source", nextSource)}
+              options={[
+                { value: "", label: t("ML 练习"), count: mlTasks.length },
+                { value: "builtin", label: t("内置练习"), count: builtinCount },
+                { value: "custom", label: t("我的问题"), count: personalCustomCount },
+                ...(courseCount > 0 ? [{ value: "course", label: t("网站构建课"), count: courseCount }] : []),
+              ]}
+            />
+            <div className="haulix-metrics-bar" aria-label={t("刷题进度概览")}>
+              <StatusMetricPill
+                label={t("已解")}
+                value={`${solvedMlCount}/${mlTasks.length}`}
+                tone="mint"
+              />
+              {attemptedMlCount > 0 ? (
+                <StatusMetricPill label={t("进行中")} value={attemptedMlCount} tone="amber" />
+              ) : null}
+            </div>
+          </div>
           <div className="filter-bar"><label className="search-field"><Search size={17} /><input ref={searchInputRef} aria-label={t("搜索问题")} placeholder={t("搜索标题、问题描述或个人解法…")} defaultValue={urlQuery} onFocus={() => { void ensureSearchView().catch(() => undefined); }} onChange={(event) => { const nextVal = event.target.value; setLocalQuery(nextVal); if (nextVal.trim()) void ensureSearchView().catch(() => undefined); filter("q", nextVal); }} /></label>
             <Select value={status || "__all__"} onValueChange={(v) => filter("status", v === "__all__" ? "" : v)}>
               <SelectTrigger className="filter-select" aria-label={t("按状态筛选")}><SelectValue /></SelectTrigger>

@@ -140,13 +140,15 @@
 }
 .project-card {
   border: 1px solid var(--border-subtle, #2e2e35);
-  border-radius: 13px;
+  border-radius: 14px;
   background: var(--surface-1, #1b1b1f);
+  box-shadow: var(--rim-top);
   overflow: hidden;
-  transition: border-color 160ms ease;
+  transition: border-color 160ms ease, box-shadow 160ms ease;
 }
 .project-card:hover {
-  border-color: #54463c;
+  border-color: var(--border-strong);
+  box-shadow: var(--rim-top), var(--shadow-md);
 }
 .project-card-head {
   display: flex;
@@ -588,9 +590,10 @@
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 4px;
   padding: 4px;
-  border-radius: 10px;
-  background: #141418;
-  border: 1px solid #292932;
+  border-radius: 12px;
+  background: color-mix(in oklch, var(--surface-0) 86%, black);
+  border: 1px solid var(--border-subtle);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.35);
 }
 .project-step-tab {
   display: inline-flex;
@@ -598,17 +601,17 @@
   justify-content: center;
   gap: 8px;
   padding: 8px 12px;
-  border-radius: 7px;
+  border-radius: 9px;
   border: 1px solid transparent;
   background: transparent;
-  color: #9e9cac;
+  color: var(--ink-2);
   font-size: 13px;
   font-weight: 540;
   cursor: pointer;
-  transition: background 120ms ease, color 120ms ease, border-color 120ms ease;
+  transition: background 140ms var(--ease-out), color 140ms var(--ease-out), border-color 140ms var(--ease-out), box-shadow 140ms var(--ease-out);
 }
 .project-step-tab:hover {
-  color: #e4e3ec;
+  color: var(--ink-0);
 }
 .project-step-tab span {
   display: inline-grid;
@@ -616,17 +619,18 @@
   width: 20px;
   height: 20px;
   border-radius: 999px;
-  background: #2b2b34;
-  color: #c5c3d2;
+  background: var(--surface-2);
+  color: var(--ink-1);
   font-size: 12px;
 }
 .project-step-tab.is-active {
-  border-color: rgba(237, 137, 57, 0.45);
-  background: rgba(237, 137, 57, 0.14);
-  color: #ffe2ca;
+  border-color: color-mix(in oklch, white 13%, transparent);
+  background: var(--surface-2);
+  color: var(--ink-0);
+  box-shadow: var(--rim-top), 0 3px 10px rgba(0, 0, 0, 0.32);
 }
 .project-step-tab.is-active span {
-  background: #ed8939;
+  background: var(--accent-warm);
   color: #1a120d;
   font-weight: 700;
 }
@@ -645,35 +649,39 @@
   display: flex;
   align-items: flex-start;
   gap: 11px;
-  padding: 12px 14px;
-  border-radius: 10px;
-  border: 1px solid var(--border-subtle, #31313a);
-  background: #1a1a1f;
+  padding: 13px 14px;
+  border-radius: 13px;
+  border: 1px solid var(--border-subtle);
+  background: color-mix(in oklch, var(--surface-1) 88%, black);
+  box-shadow: var(--rim-top);
   text-align: left;
   cursor: pointer;
-  transition: border-color 140ms ease, background 140ms ease;
+  transition: border-color 150ms var(--ease-out), background 150ms var(--ease-out), box-shadow 150ms var(--ease-out);
 }
 .project-mode-card:hover {
-  border-color: #5b4c42;
-  background: #212128;
+  border-color: var(--border-strong);
+  background: var(--surface-2);
 }
 .project-mode-card.is-active {
-  border-color: var(--accent-warm, #ed8939);
-  background: rgba(237, 137, 57, 0.12);
+  border-color: color-mix(in oklch, var(--accent-warm) 55%, var(--border-strong));
+  background: color-mix(in oklch, var(--accent-warm) 9%, var(--surface-2));
+  box-shadow: var(--rim-top), 0 4px 16px rgba(0, 0, 0, 0.28);
 }
 .project-mode-icon {
   display: inline-grid;
   place-items: center;
-  width: 32px;
-  height: 32px;
-  border-radius: 8px;
-  background: #26262e;
-  color: #c7c5d2;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: var(--surface-2);
+  border: 1px solid var(--border-subtle);
+  color: var(--ink-1);
   flex-shrink: 0;
 }
 .project-mode-card.is-active .project-mode-icon {
-  background: rgba(237, 137, 57, 0.22);
-  color: #ffd5b0;
+  background: color-mix(in oklch, var(--accent-warm) 18%, var(--surface-2));
+  border-color: color-mix(in oklch, var(--accent-warm) 35%, transparent);
+  color: var(--accent-warm-strong);
 }
 .project-mode-copy {
   display: grid;
@@ -683,11 +691,11 @@
 .project-mode-copy strong {
   font-size: 13px;
   font-weight: 600;
-  color: #f1eff5;
+  color: var(--ink-0);
 }
 .project-mode-copy small {
   font-size: 12px;
-  color: #9c9aa8;
+  color: var(--ink-2);
   line-height: 1.45;
 }
 
@@ -695,9 +703,10 @@
   display: grid;
   gap: 12px;
   padding: 14px;
-  border-radius: 10px;
-  border: 1px solid #2e2e37;
-  background: #18181d;
+  border-radius: 14px;
+  border: 1px solid var(--border-subtle);
+  background: color-mix(in oklch, var(--surface-0) 76%, black);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.28);
 }
 .project-count-pills {
   display: flex;

@@ -2,10 +2,11 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { BookOpen, Compass, Files, FolderTree, Layers, Search, Settings2 } from "lucide-react";
+import { BookOpen, Compass, Files, FolderTree, Layers, Moon, Search, Settings2, Sun } from "lucide-react";
 import { problemTitle } from "@/lib/api";
 import { useLanguage } from "@/lib/i18n";
 import { pickFreshProblem } from "@/lib/random-problem";
+import { useAppTheme } from "@/lib/theme";
 import { useLibrary } from "./library-provider";
 
 type PaletteItem = {
@@ -14,11 +15,12 @@ type PaletteItem = {
   hint: string;
   href?: string;
   action?: () => void;
-  icon: "route" | "problem" | "fresh";
+  icon: "route" | "problem" | "fresh" | "theme";
 };
 
 function CommandPaletteDialog({ freshSeed, onClose }: { freshSeed: number; onClose: () => void }) {
   const { locale } = useLanguage();
+  const { theme, toggleTheme } = useAppTheme();
   const zh = locale === "zh-CN";
   const router = useRouter();
   const { tasks, account, ensureSearchView } = useLibrary();
@@ -53,6 +55,15 @@ function CommandPaletteDialog({ freshSeed, onClose }: { freshSeed: number; onClo
       ...(account?.role !== "member" && account?.role !== "guest"
         ? [{ id: "nav-env", label: zh ? "运行环境" : "Environments", hint: "/environments", href: "/environments", icon: "route" as const }]
         : []),
+      {
+        id: "action-theme",
+        label: theme === "dark"
+          ? (zh ? "切换外观：Harborline 冰蓝浅色" : "Switch theme: Harborline Ice Light")
+          : (zh ? "切换外观：Haulix 暗哑深色" : "Switch theme: Haulix Matte Dark"),
+        hint: theme === "dark" ? "Light" : "Dark",
+        action: () => toggleTheme(),
+        icon: "theme",
+      },
       { id: "nav-standards", label: zh ? "标准登记册与实时算分" : "Standards & Live Scorecard", hint: "/architecture/standards", href: "/architecture/standards", icon: "route" },
     ];
     const matchingRoutes = q
@@ -73,7 +84,7 @@ function CommandPaletteDialog({ freshSeed, onClose }: { freshSeed: number; onClo
         icon: "problem",
       }));
     return [...matchingRoutes, ...matchingTasks];
-  }, [account?.role, freshSeed, locale, query, tasks, zh]);
+  }, [account?.role, freshSeed, locale, query, tasks, theme, toggleTheme, zh]);
 
   const activeIndex = items.length ? Math.min(selectedIndex, items.length - 1) : 0;
 
@@ -131,6 +142,7 @@ function CommandPaletteDialog({ freshSeed, onClose }: { freshSeed: number; onClo
             >
               <span style={{ display: "inline-flex", alignItems: "center", gap: 9, minWidth: 0 }}>
                 {item.icon === "fresh" ? <Compass size={15} aria-hidden="true" />
+                  : item.icon === "theme" ? (theme === "dark" ? <Sun size={15} aria-hidden="true" /> : <Moon size={15} aria-hidden="true" />)
                   : item.id === "nav-plans" ? <Layers size={15} aria-hidden="true" />
                   : item.id === "nav-documents" ? <Files size={15} aria-hidden="true" />
                   : item.id === "nav-categories" ? <FolderTree size={15} aria-hidden="true" />

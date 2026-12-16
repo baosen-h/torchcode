@@ -1234,4 +1234,9 @@ export const ENGLISH: Record<string, string> = {
   "运行全部测试用例": "Run all test cases",
   "代码已重置为初始模板": "Code reset to starter template",
   "状态同步失败": "Status sync failed",
+  "切换到冰蓝浅色模式": "Switch to Harborline Ice Light",
+  "切换到暗哑深色模式": "Switch to Haulix Matte Dark",
+  "题库来源切换": "Problem source filter",
+  "刷题进度概览": "Practice progress summary",
+  "已解": "Solved",
 };

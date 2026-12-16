@@ -1,0 +1,85 @@
+{
+  "change": {
+    "id": "haulix-dark-harborline-ice-and-modal-redesign",
+    "date": "2026-12-16",
+    "title": {
+      "zh-CN": "上线 Haulix 暗哑座舱深色主题、Harborline 冰蓝雾光浅色主题与全局 Modal 弹窗重塑",
+      "en": "Launch Haulix Matte Cockpit Dark Theme, Harborline Ice-Blue Frosted Light Theme, and Global Modal Redesign"
+    },
+    "summary": {
+      "zh-CN": "全面升级双外观视觉系统与全局弹窗体验：1) 深色模式采用 Haulix 暗哑精密座舱感（`#0f0f10` 哑光石墨层级 + `1px` 顶边微光 `--rim-top` + `motion/react` `layoutId` 弹簧胶囊筛选 `CapsuleTabs` + 紧凑状态指标胶囊 `StatusMetricPill` + 题集/项目卡片 `RadialProgressRing` 环形进度微仪表）；2) 浅色模式采用 Harborline Mutual 冰蓝雾光风（`theme-harborline.css` 雾蓝渐变画布 + 磨砂白卡片 + 深钴蓝渐变主按钮 + 黑曜石选中胶囊 + 零刺眼纯白），通过 `THEME_INIT_SCRIPT` 零闪烁初始化，顶栏与 `⌘K` 面板一键切换，且自动同步 Monaco（`torchcode-haulix` ↔ `torchcode-ice`）、Sonner Toast 与 PDF 阅读器；3) 全局重塑全部 Modal 弹窗（`新增问题`、`批量导入题目`、`新建实战项目`、`新建题集`）：圆角 `20px` 镜面微光外壳 + 顶/底氛围晕光 + 磨砂吸顶标题栏 + 圆形关闭按钮 + 内凹输入框与焦点晕圈 + 底部磨砂悬浮动作条 + 精密分段步进器。",
+      "en": "Delivered a cohesive dual-theme visual overhaul and global modal redesign: 1) Dark mode adopts the Haulix matte precision cockpit aesthetic (`#0f0f10` obsidian surface ladder, 1px top specular rim `--rim-top`, `motion/react` `layoutId` spring `CapsuleTabs`, compact `StatusMetricPill` telemetry pills, and SVG `RadialProgressRing` micro-gauges on study plan and project cards); 2) Light mode introduces the Harborline Mutual ice-blue frosted aesthetic (`theme-harborline.css` misty blue canvas, translucent white cards, deep cobalt primary CTAs, obsidian active capsules, zero harsh pure white) with zero-FOUC `THEME_INIT_SCRIPT`, header + `⌘K` theme switchers, and automatic sync to Monaco (`torchcode-haulix` <-> `torchcode-ice`), Sonner toasts, and PDF reader; 3) Redesigned every Modal dialog (`Create Problem`, `Batch Import`, `New Project`, `New Study Plan`) with `20px` specular-rim frames, ambient corner glows, sticky frosted headers/footers, recessed inputs, and precision segmented controls."
+    }
+  },
+  "section": "六、实现练习",
+  "paths": {
+    "web": [
+      "web/package.json",
+      "web/package-lock.json",
+      "web/src/lib/theme.tsx",
+      "web/src/components/themed-toaster.tsx",
+      "web/src/components/ui/haulix-widgets.tsx",
+      "web/src/app/globals.css",
+      "web/src/app/library.css",
+      "web/src/app/theme-harborline.css",
+      "web/src/app/study-plans.css",
+      "web/src/app/projects.css",
+      "web/src/app/layout.tsx",
+      "web/src/components/ui.tsx",
+      "web/src/components/command-palette.tsx",
+      "web/src/components/problem-library.tsx",
+      "web/src/components/study-plans.tsx",
+      "web/src/components/projects-library.tsx",
+      "web/src/components/workspace-code-editor.tsx",
+      "web/src/components/document-reader.tsx",
+      "web/src/lib/translations.ts"
+    ]
+  },
+  "problem": {
+    "key": "torchcode-build.radial-gauge-and-theme-sync",
+    "title": "实现 SVG 环形进度微仪表几何参数与双主题同步解析器",
+    "title_en": "Compute SVG Radial Progress Gauge Geometry & Dual-Theme Sync Resolution",
+    "difficulty": "Easy",
+    "categories": ["Web 开发与数据工程/前端组件与视觉系统"],
+    "description": "实现 TorchCode 视觉系统中的核心辅助函数 `compute_radial_gauge(percent, size=42, stroke_width=3.5)` 与 `resolve_reader_theme(current_reader, app_theme)`：\n\n1. `compute_radial_gauge` 计算 SVG `<circle>` 环形进度仪表盘所需的半径、周长与 `stroke-dashoffset`（将 `percent` 钳制在 `[0, 100]` 并四舍五入为整数），并标出是否 `is_complete`。\n2. `resolve_reader_theme` 在全局深/浅色切换（`app_theme` 为 `'dark'` 或 `'light'`）时自动同步文档阅读器主题：若用户手动固定了 `'sepia'`（暖纸）或 `'midnight'`（纯黑护眼），则原样保留；否则将 `'dark'` 映射为 `'night'`、`'light'` 映射为 `'day'`。\n\n### Signature\n```python\ndef compute_radial_gauge(percent: float, size: float = 42.0, stroke_width: float = 3.5) -> dict:\n    # Return {'clamped': int, 'radius': float, 'circumference': float, 'offset': float, 'is_complete': bool}\n\ndef resolve_reader_theme(current_reader: str, app_theme: str) -> str:\n    # Preserve 'sepia'/'midnight', otherwise map 'light' -> 'day' and 'dark' -> 'night'\n```\n\n### Requirements\n- `clamped = max(0, min(100, round(percent)))`\n- `radius = (size - stroke_width) / 2.0`，`circumference = 2.0 * math.pi * radius`，`offset = circumference * (1.0 - clamped / 100.0)`\n- `is_complete` 当且仅当 `clamped >= 100` 为 `True`\n- `resolve_reader_theme` 若 `current_reader in {'sepia', 'midnight'}` 直接原样返回；否则 `'light' -> 'day'`，其余返回 `'night'`\n\n### Steps\n1. 钳制并四舍五入百分比，按圆周公式计算 `radius`、`circumference`、`offset`（保留浮点精度即可）\n2. 判断阅读器是否处于手动护眼模式（`sepia` / `midnight`），否则按全局主题切换 `day` / `night`\n\n> **提示**\n> 把 SVG 圆环几何和双主题防覆盖逻辑抽成纯函数，既可复用在题集/项目卡片微仪表，又能避免切换全局浅色模式时误冲掉用户的暖纸护眼偏好。",
+    "description_en": "Implement `compute_radial_gauge(percent, size=42.0, stroke_width=3.5)` and `resolve_reader_theme(current_reader, app_theme)` used in TorchCode's dual-theme UI system.\n\n### Signature\n```python\ndef compute_radial_gauge(percent: float, size: float = 42.0, stroke_width: float = 3.5) -> dict:\n    # Return {'clamped': int, 'radius': float, 'circumference': float, 'offset': float, 'is_complete': bool}\n\ndef resolve_reader_theme(current_reader: str, app_theme: str) -> str:\n    # Preserve 'sepia'/'midnight', otherwise map 'light' -> 'day' and 'dark' -> 'night'\n```\n\n### Requirements\n- Clamp `round(percent)` into `[0, 100]`\n- Compute `radius = (size - stroke_width) / 2.0`, `circumference = 2.0 * math.pi * radius`, `offset = circumference * (1.0 - clamped / 100.0)`\n- `is_complete` is `True` iff `clamped >= 100`\n- Preserve `'sepia'` and `'midnight'` reader pins; otherwise map `'light'` -> `'day'` and `'dark'` -> `'night'`\n\n### Steps\n1. Clamp percentage and compute SVG circle circumference and dashoffset\n2. Guard pinned reader themes before mapping app theme to `'day'` or `'night'`\n\n> **Hint**\n> Pure geometry + theme-pin helpers prevent broken ring animations on out-of-range ratios and keep user-pinned sepia reading intact during global theme toggles.",
+    "examples": [
+      {
+        "input": "compute_radial_gauge(50, size=42, stroke_width=2)['clamped'], round(compute_radial_gauge(50, size=42, stroke_width=2)['offset'], 2)",
+        "output": "(50, 62.83)",
+        "explanation": "半径 20，周长 125.66，50% 时 dashoffset 恰为半周长 62.83。",
+        "explanation_en": "Radius 20 gives circumference 125.66; at 50%, dashoffset equals half circumference (62.83)."
+      },
+      {
+        "input": "resolve_reader_theme('sepia', 'light'), resolve_reader_theme('night', 'light')",
+        "output": "('sepia', 'day')",
+        "explanation": "保留用户手动选中的暖纸主题 `sepia`，同时自动将 `night` 跟随全局浅色切换为 `day`。",
+        "explanation_en": "Preserves user-pinned `'sepia'` while syncing `'night'` to `'day'` under light mode."
+      }
+    ],
+    "images": [],
+    "initial_code": "import math\n\n# ✏️ YOUR IMPLEMENTATION HERE\n\ndef compute_radial_gauge(percent: float, size: float = 42.0, stroke_width: float = 3.5) -> dict:\n    pass  # Return clamped, radius, circumference, offset, is_complete\n\ndef resolve_reader_theme(current_reader: str, app_theme: str) -> str:\n    pass  # Preserve 'sepia'/'midnight', else map 'light' -> 'day' and 'dark' -> 'night'\n",
+    "solution": "### 背景与直觉\n在 Haulix 暗哑深色与 Harborline 冰蓝浅色双主题体系中，卡片上的环形微仪表（`RadialProgressRing`）需要通过精确的 SVG `stroke-dasharray` / `stroke-dashoffset` 控制进度弧长，而 PDF 阅读器既要跟随全局浅/深色切换，又不能覆盖用户主动开启的「暖纸 (`sepia`)」或「纯黑 (`midnight`)」护眼模式。\n\n### 核心思路与手算推演\n不变量：`offset` 与 `clamped` 严格线性互补（`0%` 时 `offset == circumference` 全隐，`100%` 时 `offset == 0` 全亮）。\n手算样例：`size = 42, stroke_width = 2, percent = 50` → `radius = 20` → `circumference = 40π ≈ 125.66` → `offset = 62.83`，`is_complete = False`。\n\n### 完整代码\n```python\nimport math\n\ndef compute_radial_gauge(percent: float, size: float = 42.0, stroke_width: float = 3.5) -> dict:\n    clamped = max(0, min(100, round(percent)))\n    radius = (size - stroke_width) / 2.0\n    circumference = 2.0 * math.pi * radius\n    offset = circumference * (1.0 - clamped / 100.0)\n    return {\n        \"clamped\": clamped,\n        \"radius\": radius,\n        \"circumference\": circumference,\n        \"offset\": offset,\n        \"is_complete\": clamped >= 100,\n    }\n\ndef resolve_reader_theme(current_reader: str, app_theme: str) -> str:\n    if current_reader in {\"sepia\", \"midnight\"}:\n        return current_reader\n    return \"day\" if app_theme == \"light\" else \"night\"\n```\n\n### 复杂度分析\n两函数均为常数时间 $O(1)$、常数额外空间 $O(1)$。\n\n### 常见误区\n- **忘记扣除 `stroke_width`**：直接用 `size / 2` 会导致 SVG 描边在容器边缘被裁切。\n- **未钳制超界百分比**：传入 `-10` 或 `125` 会算出负的或超过周长的 `offset`，造成圆环反向溢出。\n- **无条件覆盖阅读器主题**：全局切换浅色时把用户的 `sepia` 暖纸模式冲掉，破坏阅读连续性。\n\n**一句话记住**：圆环半径必须先扣 `stroke_width` 再算 `dashoffset`，主题联动先守住手动护眼档再做 `day/night` 映射。",
+    "solution_en": "### Context & Intuition\nCard progress gauges rely on exact SVG `stroke-dasharray` / `stroke-dashoffset` geometry, while PDF readers should follow global dark/light toggles without clobbering user-pinned `sepia` or `midnight` presets.\n\n### Core Idea & Hand-Worked Trace\nInvariant: `offset` maps linearly from `circumference` at `0%` down to `0.0` at `100%`.\nTrace: `size=42, stroke_width=2, percent=50` -> `radius=20`, `circumference=40*pi≈125.66`, `offset=62.83`, `is_complete=False`.\n\n### Complete Code\n```python\nimport math\n\ndef compute_radial_gauge(percent: float, size: float = 42.0, stroke_width: float = 3.5) -> dict:\n    clamped = max(0, min(100, round(percent)))\n    radius = (size - stroke_width) / 2.0\n    circumference = 2.0 * math.pi * radius\n    offset = circumference * (1.0 - clamped / 100.0)\n    return {\n        \"clamped\": clamped,\n        \"radius\": radius,\n        \"circumference\": circumference,\n        \"offset\": offset,\n        \"is_complete\": clamped >= 100,\n    }\n\ndef resolve_reader_theme(current_reader: str, app_theme: str) -> str:\n    if current_reader in {\"sepia\", \"midnight\"}:\n        return current_reader\n    return \"day\" if app_theme == \"light\" else \"night\"\n```\n\n### Complexity Analysis\nTime $O(1)$; extra space $O(1)$.\n\n### Common Pitfalls\n- **Ignoring `stroke_width`**: `radius = size / 2` clips half the stroke against the SVG viewBox.\n- **Unclamped percentages**: negative or `>100` inputs break arc rendering.\n- **Overwriting pinned reader modes**: always keep `sepia` and `midnight` untouched.\n\n**Key Takeaway**: Subtract `stroke_width` before computing SVG dashoffset, and guard pinned reader themes before syncing `day`/`night`.",
+    "test_cases": [
+      {
+        "id": "radial-half-progress",
+        "name": "50% 进度环几何计算",
+        "code": "res = compute_radial_gauge(50, size=42, stroke_width=2); assert res['clamped'] == 50 and abs(res['offset'] - 20 * math.pi) < 1e-6 and res['is_complete'] is False",
+        "enabled": true
+      },
+      {
+        "id": "radial-clamp-and-complete",
+        "name": "超界钳制与 100% 完成态",
+        "code": "high = compute_radial_gauge(135, size=40, stroke_width=4); low = compute_radial_gauge(-12, size=40, stroke_width=4); assert high['clamped'] == 100 and high['offset'] == 0.0 and high['is_complete'] is True and low['clamped'] == 0 and abs(low['offset'] - low['circumference']) < 1e-6",
+        "enabled": true
+      },
+      {
+        "id": "theme-sync-preserves-pins",
+        "name": "双主题同步保留手动护眼模式",
+        "code": "assert resolve_reader_theme('sepia', 'light') == 'sepia' and resolve_reader_theme('midnight', 'light') == 'midnight' and resolve_reader_theme('night', 'light') == 'day' and resolve_reader_theme('day', 'dark') == 'night'",
+        "enabled": true
+      }
+    ]
+  }
+}

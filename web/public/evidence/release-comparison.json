@@ -1,42 +1,42 @@
 {
   "protocol": 2,
   "date": "2026-12-16",
-  "previous_release": "radix-ui-kit-dark-graphite-and-micro-interactions-baseline",
-  "current_release": "radix-floating-ui-oklch-statecharts-and-optimistic-sync",
+  "previous_release": "radix-floating-ui-oklch-statecharts-and-optimistic-sync",
+  "current_release": "haulix-dark-harborline-ice-and-modal-redesign",
   "comparison_id": "modern-arch-chrome159-20261216",
   "profile": "windows-local-v2",
   "runs": 9,
-  "dataset_sha256": "9940cfac68f8d6a88e25541e015c3f5cf57e9b065a60d71c32993d025c10918e",
+  "dataset_sha256": "c056f4ed54dbfc3c8660bb39063ad81eb5305d3721887aae4a22154da721e7be",
   "metrics": {
     "library-desktop": {
-      "before_ms": 126,
-      "after_ms": 268,
-      "delta_pct": 112.7
+      "before_ms": 268,
+      "after_ms": 132,
+      "delta_pct": -50.7
     },
     "problem-desktop": {
-      "before_ms": 124,
-      "after_ms": 273,
-      "delta_pct": 120.2
+      "before_ms": 273,
+      "after_ms": 117,
+      "delta_pct": -57.1
     },
     "library-mobile": {
-      "before_ms": 1122,
-      "after_ms": 1073,
-      "delta_pct": -4.4
+      "before_ms": 1073,
+      "after_ms": 831,
+      "delta_pct": -22.6
     },
     "problem-mobile": {
-      "before_ms": 1189,
-      "after_ms": 1237,
-      "delta_pct": 4.0
+      "before_ms": 1237,
+      "after_ms": 809,
+      "delta_pct": -34.6
     }
   },
   "validation": {
     "typescript": "passed",
     "production_build": "passed",
     "architecture": "passed",
-    "design_token_governance": "passed",
     "ui_ux_audit": "passed",
     "accessibility_audit": "passed",
+    "design_tokens_dual_theme": "passed",
     "workflows_failures": 0
   },
-  "scope": "shadcn/ui foundation (clsx, tailwind-merge, cva, Button, Card) + real Radix UI Floating-UI Portals (Popover, DropdownMenu, Select, Slider, Tooltip), OKLCH algorithmic color matrix + color-mix(in oklch), CSS @container queries, @view-transition + startViewTransition + Speculation Rules prefetch, deterministic UI statechart (TaskWorkspace), local-first optimistic sync with rollback/retry, off-main-thread Web Worker search, and automated OKLCH/WCAG token governance."
+  "scope": "Launched dual visual system: Haulix matte precision cockpit dark theme (#0f0f10 surface ladder, 1px specular rim lighting, motion/react layoutId spring CapsuleTabs, StatusMetricPill telemetry bar, and SVG RadialProgressRing gauges on study plan and project cards) + Harborline Mutual ice-blue frosted light theme (theme-harborline.css with misty sky-blue canvas, translucent white cards, deep cobalt CTAs, obsidian active pills, zero-FOUC THEME_INIT_SCRIPT, header + CommandPalette toggle, and automatic Monaco/Sonner/PDF reader sync). Redesigned all Modal dialogs (Create Problem, Batch Import, New Project, New Study Plan) with 20px specular-rim chrome, ambient corner glows, sticky frosted headers/footers, recessed inputs, and precision segmented steppers. Verified via dual-theme WCAG contrast audit (dark prose 12.73:1, light prose 13.49:1, light CTA 9.57:1), 8-route accessibility audit, and Playwright visual QA screenshots."
 }

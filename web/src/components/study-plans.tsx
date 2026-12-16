@@ -13,6 +13,7 @@ import { CompactCategoryFilter } from "./compact-category-filter";
 import { useLibrary } from "./library-provider";
 import { DialogLoading, LoadingState } from "./loading-state";
 import { DifficultyBadge, ErrorNotice, Modal } from "./ui";
+import { CapsuleTabs, RadialProgressRing } from "./ui/haulix-widgets";
 
 const ProjectExportModal = dynamic(
   () => import("./project-export-modal").then((module) => module.ProjectExportModal),
@@ -292,18 +293,23 @@ export function StudyPlans({ id, initialLibrary = null }: { id?: string; initial
           />
           {planQuery && <button type="button" className="icon-button" aria-label={locale === "zh-CN" ? "清空搜索" : "Clear search"} onClick={() => setPlanQuery("")}><X size={14} /></button>}
         </label>
-        <div className="study-filter-pills" role="group" aria-label={locale === "zh-CN" ? "按分组筛选题集" : "Filter plan group"}>
-          <button type="button" className={planFilter === "" ? "is-active" : ""} onClick={() => setPlanFilter("")}>
-            {locale === "zh-CN" ? `全部 (${visiblePlans.length})` : `All (${visiblePlans.length})`}
-          </button>
-          {planGroups.map(({ category, label }) => {
-            const count = visiblePlans.filter((item) => (item.category ?? "personal") === category).length;
-            if (!count) return null;
-            return <button key={category} type="button" className={planFilter === category ? "is-active" : ""} onClick={() => setPlanFilter(category)}>
-              {t(label)} ({count})
-            </button>;
-          })}
-        </div>
+        <CapsuleTabs
+          layoutId="study-filter-tabs"
+          className="study-filter-pills"
+          ariaLabel={locale === "zh-CN" ? "按分组筛选题集" : "Filter plan group"}
+          value={planFilter}
+          onChange={(next) => setPlanFilter(next as "" | StudyPlanCategory)}
+          options={[
+            { value: "", label: locale === "zh-CN" ? "全部" : "All", count: visiblePlans.length },
+            ...planGroups
+              .map(({ category, label }) => ({
+                value: category,
+                label: t(label),
+                count: visiblePlans.filter((item) => (item.category ?? "personal") === category).length,
+              }))
+              .filter((opt) => opt.count > 0),
+          ]}
+        />
       </div>}
       {planGroups.map(({ category, label, icon: Icon }) => {
         const groupPlans = filteredPlans.filter((item) => (item.category ?? "personal") === category);
@@ -320,7 +326,13 @@ export function StudyPlans({ id, initialLibrary = null }: { id?: string; initial
             );
             const progressPercent = totalCount ? Math.round((solvedCount / totalCount) * 100) : 0;
             return <Link className="study-card" key={item.id} href={studyPlanPath(item.id)}>
-              <div className="study-card-top"><span><Icon size={19} /></span><ArrowRight size={16} /></div>
+              <div className="study-card-top">
+                <span className="study-card-emblem"><Icon size={18} /></span>
+                <div className="study-card-top-right">
+                  <RadialProgressRing percent={progressPercent} size={40} strokeWidth={3.5} />
+                  <ArrowRight size={15} className="study-card-arrow" />
+                </div>
+              </div>
               <div className="study-card-body"><h3>{(locale === "en" && item.title_en) || item.title}</h3><p>{(locale === "en" && item.description_en) || item.description}</p></div>
               <div className="study-card-footer">
                 <span className="study-card-progress-text">

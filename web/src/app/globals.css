@@ -5,45 +5,51 @@
    Zero-Runtime Tailwind v4 @theme + CSS color-mix(in oklch, ...)
    ========================================================================== */
 :root {
-  /* Anchored hues: warm graphite stone (72°) + terracotta ember (38°) */
-  --hue-neutral: 72;
+  /* Haulix Matte Obsidian Cockpit + Terracotta/Emerald Semantic Signals (OKLCH) */
+  --hue-neutral: 245;
   --hue-brand: 38;
 
-  /* Perceptually uniform dark graphite elevation ladder (OKLCH) */
-  --surface-0: oklch(0.198 0.004 var(--hue-neutral));
-  --surface-1: oklch(0.234 0.005 var(--hue-neutral));
-  --surface-2: oklch(0.272 0.006 var(--hue-neutral));
-  --surface-3: oklch(0.314 0.007 var(--hue-neutral));
+  /* Perceptually uniform matte obsidian elevation ladder (Haulix-inspired) */
+  --surface-0: oklch(0.168 0.004 var(--hue-neutral));
+  --surface-1: oklch(0.205 0.005 var(--hue-neutral));
+  --surface-2: oklch(0.246 0.006 var(--hue-neutral));
+  --surface-3: oklch(0.292 0.007 var(--hue-neutral));
 
-  /* Soft parchment ink ramp (zero pure-white evening halation) */
-  --ink-0: oklch(0.935 0.012 var(--hue-neutral));
-  --ink-1: oklch(0.865 0.011 var(--hue-neutral));
-  --ink-2: oklch(0.668 0.012 var(--hue-neutral));
+  /* Crisp matte ink ramp (zero pure-white evening halation) */
+  --ink-0: oklch(0.945 0.005 var(--hue-neutral));
+  --ink-1: oklch(0.865 0.006 var(--hue-neutral));
+  --ink-2: oklch(0.645 0.008 var(--hue-neutral));
 
-  /* Brand terracotta & algorithmic state derivation via color-mix(in oklch) */
-  --accent-warm: oklch(0.675 0.132 var(--hue-brand));
-  --accent-solid: oklch(0.585 0.138 var(--hue-brand));
+  /* Restrained brand & Haulix telemetry signals via color-mix(in oklch) */
+  --accent-warm: oklch(0.685 0.135 var(--hue-brand));
+  --accent-solid: oklch(0.595 0.140 var(--hue-brand));
   --accent-solid-hover: color-mix(in oklch, var(--accent-solid), white 11%);
   --accent-solid-active: color-mix(in oklch, var(--accent-solid), black 12%);
-  --accent-on-solid: oklch(0.975 0.008 var(--hue-neutral));
+  --accent-on-solid: oklch(0.98 0.004 var(--hue-neutral));
   --accent-soft: color-mix(in oklch, var(--accent-warm) 15%, transparent);
 
-  /* Semantic status & algorithmic borders / focus ring */
-  --status-success: oklch(0.755 0.125 152);
-  --status-warning: oklch(0.795 0.118 82);
-  --status-danger: oklch(0.675 0.155 24);
-  --border-subtle: color-mix(in oklch, var(--ink-0) 9.5%, transparent);
-  --border-strong: color-mix(in oklch, var(--ink-0) 17%, transparent);
+  /* Haulix surgical telemetry accents */
+  --signal-mint: oklch(0.84 0.155 148);
+  --signal-amber: oklch(0.77 0.135 72);
+  --status-success: oklch(0.79 0.145 148);
+  --status-warning: oklch(0.79 0.125 76);
+  --status-danger: oklch(0.67 0.16 24);
+
+  /* 1px micro-rim lighting & ambient cockpit shadows */
+  --border-subtle: color-mix(in oklch, var(--ink-0) 8%, transparent);
+  --border-strong: color-mix(in oklch, var(--ink-0) 15%, transparent);
+  --rim-top: inset 0 1px 0 0 color-mix(in oklch, white 8%, transparent);
   --ring-focus: color-mix(in oklch, var(--accent-warm) 52%, transparent);
 
   /* Motion & elevation tokens */
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
-  --shadow-popover: 0 14px 36px rgba(0, 0, 0, 0.56), 0 0 0 1px color-mix(in oklch, var(--ink-0) 7%, transparent);
-  --shadow-card: inset 0 1px 0 0 color-mix(in oklch, var(--ink-0) 5.5%, transparent), 0 6px 20px -6px rgba(0, 0, 0, 0.42);
-  --shadow-card-hover: inset 0 1px 0 0 color-mix(in oklch, var(--ink-0) 9.5%, transparent), 0 12px 28px -6px rgba(0, 0, 0, 0.54);
-  --radius-sm: 6px;
-  --radius-md: 10px;
-  --radius-lg: 14px;
+  --shadow-popover: var(--rim-top), 0 18px 44px rgba(0, 0, 0, 0.65), 0 0 0 1px color-mix(in oklch, white 6%, transparent);
+  --shadow-card: var(--rim-top), 0 10px 28px -8px rgba(0, 0, 0, 0.52);
+  --shadow-card-hover: inset 0 1px 0 0 color-mix(in oklch, white 12%, transparent), 0 16px 36px -8px rgba(0, 0, 0, 0.66);
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 20px;
   --background: var(--surface-0);
   --foreground: var(--ink-1);
 }
@@ -456,6 +462,176 @@ body {
 }
 .tc-carousel-btn.is-next {
   right: 2px;
+}
+
+/* ==================== Haulix Cockpit Widgets ==================== */
+.haulix-metrics-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+.haulix-metric-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 30px;
+  padding: 0 11px;
+  border-radius: 999px;
+  border: 1px solid var(--border-subtle);
+  background: var(--surface-1);
+  box-shadow: var(--rim-top);
+  font-size: 12px;
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+}
+.haulix-metric-pill strong,
+.haulix-metric-val {
+  color: var(--ink-0);
+  font-weight: 600;
+}
+.haulix-metric-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  flex-shrink: 0;
+}
+.haulix-metric-dot.is-mint {
+  background: var(--signal-mint);
+  box-shadow: 0 0 8px color-mix(in oklch, var(--signal-mint) 65%, transparent);
+}
+.haulix-metric-dot.is-amber {
+  background: var(--signal-amber);
+  box-shadow: 0 0 8px color-mix(in oklch, var(--signal-amber) 60%, transparent);
+}
+.haulix-metric-dot.is-neutral {
+  background: var(--ink-2);
+}
+
+/* Haulix Capsule Segmented Control (with motion/react layoutId spring pill) */
+.haulix-capsule-tabs {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 4px;
+  border-radius: 999px;
+  border: 1px solid var(--border-subtle);
+  background: color-mix(in oklch, var(--surface-0) 85%, black);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.35);
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.haulix-capsule-tabs::-webkit-scrollbar {
+  display: none;
+}
+.haulix-capsule-tab {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 30px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink-2);
+  font-size: 12.5px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  z-index: 1;
+  transition: color 140ms var(--ease-out);
+}
+.haulix-capsule-tab:hover {
+  color: var(--ink-0);
+}
+.haulix-capsule-tab.is-active {
+  color: var(--ink-0);
+  font-weight: 580;
+}
+.haulix-capsule-indicator {
+  position: absolute;
+  inset: 0;
+  border-radius: 999px;
+  background: var(--surface-2);
+  border: 1px solid color-mix(in oklch, white 11%, transparent);
+  box-shadow: var(--rim-top), 0 3px 10px rgba(0, 0, 0, 0.35);
+  z-index: -1;
+}
+.haulix-capsule-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: color-mix(in oklch, var(--ink-0) 9%, transparent);
+  color: var(--ink-2);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.haulix-capsule-tab.is-active .haulix-capsule-count {
+  background: var(--ink-0);
+  color: #111114;
+  font-weight: 650;
+}
+
+/* Haulix Radial SVG Micro-Gauge */
+.haulix-radial-gauge {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+.haulix-radial-gauge svg {
+  transform: rotate(-90deg);
+  overflow: visible;
+}
+.haulix-radial-track {
+  fill: none;
+  stroke: color-mix(in oklch, var(--ink-0) 10%, transparent);
+}
+.haulix-radial-arc {
+  fill: none;
+  stroke-linecap: round;
+  transition: stroke-dashoffset 420ms var(--ease-out);
+}
+.haulix-radial-arc.is-active {
+  stroke: var(--accent-warm);
+  filter: drop-shadow(0 0 4px color-mix(in oklch, var(--accent-warm) 55%, transparent));
+}
+.haulix-radial-arc.is-complete {
+  stroke: var(--signal-mint);
+  filter: drop-shadow(0 0 5px color-mix(in oklch, var(--signal-mint) 60%, transparent));
+}
+.haulix-radial-label {
+  position: absolute;
+  font-size: 11px;
+  font-weight: 650;
+  color: var(--ink-0);
+  font-variant-numeric: tabular-nums;
+}
+.header-theme-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 999px;
+  border: 1px solid var(--border-subtle);
+  background: var(--surface-1);
+  color: var(--ink-2);
+  cursor: pointer;
+  box-shadow: var(--rim-top);
+  transition: color 140ms var(--ease-out), border-color 140ms var(--ease-out), background 140ms var(--ease-out);
+}
+.header-theme-btn:hover {
+  color: var(--ink-0);
+  border-color: var(--border-strong);
+  background: var(--surface-2);
 }
 
 /* Markdown Styles */

@@ -53,6 +53,7 @@ import { LoadingState } from "./loading-state";
 import { LocalEnvsModal } from "./local-envs-modal";
 import { ProjectAssemblerModal } from "./project-assembler-modal";
 import { ErrorNotice, Modal } from "./ui";
+import { RadialProgressRing } from "./ui/haulix-widgets";
 
 export { EXTERNAL_SOURCE_DIR_KEY, LOCAL_PYTHON_KEY, type ProjectCategory, type SavedProject } from "@/lib/project-helpers";
 export { ProjectAssemblerModal } from "./project-assembler-modal";
@@ -552,6 +553,12 @@ export function ProjectsLibrary({
               <article className="project-card" key={project.id}>
                 <div className="project-card-head">
                   <div className="project-card-title-block">
+                    <RadialProgressRing
+                      percent={pct}
+                      size={44}
+                      strokeWidth={3.5}
+                      label={t("{0} / {1} 模块已通过", project.solved_count, project.module_count)}
+                    />
                     <div className="project-card-meta">
                       <div className="project-card-title-line">
                         <h2>{project.title}</h2>

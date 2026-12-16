@@ -104,7 +104,11 @@
         "web/src/lib/optimistic-sync.ts",
         "web/src/lib/search-worker.ts",
         "web/src/components/ui/button.tsx",
-        "web/src/components/ui/card.tsx"
+        "web/src/components/ui/card.tsx",
+        "web/src/lib/theme.tsx",
+        "web/src/components/themed-toaster.tsx",
+        "web/src/components/ui/haulix-widgets.tsx",
+        "web/src/app/theme-harborline.css"
       ]
     },
     {
@@ -190,6 +194,20 @@
     }
   ],
   "changes": [
+    {
+      "id": "haulix-dark-harborline-ice-and-modal-redesign",
+      "date": "2026-12-16",
+      "title": {
+        "zh-CN": "上线 Haulix 暗哑座舱深色主题、Harborline 冰蓝雾光浅色主题与全局 Modal 弹窗重塑",
+        "en": "Launch Haulix Matte Cockpit Dark Theme, Harborline Ice-Blue Frosted Light Theme, and Global Modal Redesign"
+      },
+      "summary": {
+        "zh-CN": "全面升级双外观视觉系统与全局弹窗体验：1) 深色模式采用 Haulix 暗哑精密座舱感（`#0f0f10` 哑光石墨层级 + `1px` 顶边微光 `--rim-top` + `motion/react` `layoutId` 弹簧胶囊筛选 `CapsuleTabs` + 紧凑状态指标胶囊 `StatusMetricPill` + 题集/项目卡片 `RadialProgressRing` 环形进度微仪表）；2) 浅色模式采用 Harborline Mutual 冰蓝雾光风（`theme-harborline.css` 雾蓝渐变画布 + 磨砂白卡片 + 深钴蓝渐变主按钮 + 黑曜石选中胶囊 + 零刺眼纯白），通过 `THEME_INIT_SCRIPT` 零闪烁初始化，顶栏与 `⌘K` 面板一键切换，且自动同步 Monaco（`torchcode-haulix` ↔ `torchcode-ice`）、Sonner Toast 与 PDF 阅读器；3) 全局重塑全部 Modal 弹窗（`新增问题`、`批量导入题目`、`新建实战项目`、`新建题集`）：圆角 `20px` 镜面微光外壳 + 顶/底氛围晕光 + 磨砂吸顶标题栏 + 圆形关闭按钮 + 内凹输入框与焦点晕圈 + 底部磨砂悬浮动作条 + 精密分段步进器。",
+        "en": "Delivered a cohesive dual-theme visual overhaul and global modal redesign: 1) Dark mode adopts the Haulix matte precision cockpit aesthetic (`#0f0f10` obsidian surface ladder, 1px top specular rim `--rim-top`, `motion/react` `layoutId` spring `CapsuleTabs`, compact `StatusMetricPill` telemetry pills, and SVG `RadialProgressRing` micro-gauges on study plan and project cards); 2) Light mode introduces the Harborline Mutual ice-blue frosted aesthetic (`theme-harborline.css` misty blue canvas, translucent white cards, deep cobalt primary CTAs, obsidian active capsules, zero harsh pure white) with zero-FOUC `THEME_INIT_SCRIPT`, header + `⌘K` theme switchers, and automatic sync to Monaco (`torchcode-haulix` <-> `torchcode-ice`), Sonner toasts, and PDF reader; 3) Redesigned every Modal dialog (`Create Problem`, `Batch Import`, `New Project`, `New Study Plan`) with `20px` specular-rim frames, ambient corner glows, sticky frosted headers/footers, recessed inputs, and precision segmented controls."
+      },
+      "problemKey": "torchcode-build.radial-gauge-and-theme-sync",
+      "problemId": "custom_74e90f01d2f25500819d55f843f71737"
+    },
     {
       "id": "radix-floating-ui-oklch-statecharts-and-optimistic-sync",
       "date": "2026-12-16",

@@ -121,30 +121,68 @@ def run_governance_audit(browser_path: str) -> dict:
                   };
                 }""")
 
-                # Also verify Radix Select & Popover open cleanly without runtime errors
+                # Also verify Radix Select, Popover & Harborline Ice-Blue light toggle
                 page.click(".header-audio-btn")
                 page.wait_for_selector("[role='slider']", timeout=3000)
                 page.keyboard.press("Escape")
                 page.click(".filter-select")
                 page.wait_for_selector("[role='option']", timeout=3000)
                 page.keyboard.press("Escape")
+                page.click(".header-theme-btn")
+                page.wait_for_timeout(180)
+                light_measured = page.evaluate("""() => {
+                  const canvas = document.createElement('canvas');
+                  canvas.width = 1;
+                  canvas.height = 1;
+                  const c = canvas.getContext('2d');
+                  const toRgb = (cssColor) => {
+                    if (!c || !cssColor) return '';
+                    c.clearRect(0, 0, 1, 1);
+                    c.fillStyle = '#000000';
+                    c.fillStyle = cssColor;
+                    c.fillRect(0, 0, 1, 1);
+                    const d = c.getImageData(0, 0, 1, 1).data;
+                    return `rgb(${d[0]}, ${d[1]}, ${d[2]})`;
+                  };
+                  const bodyStyle = getComputedStyle(document.body);
+                  const cta = document.querySelector('.button-primary');
+                  const ctaStyle = cta ? getComputedStyle(cta) : null;
+                  return {
+                    dataTheme: document.documentElement.getAttribute('data-theme'),
+                    bodyBg: toRgb(bodyStyle.backgroundColor),
+                    bodyFg: toRgb(bodyStyle.color),
+                    ctaBg: ctaStyle ? toRgb(ctaStyle.backgroundColor) : '',
+                    ctaFg: ctaStyle ? toRgb(ctaStyle.color) : '',
+                  };
+                }""")
                 browser.close()
 
             body_bg = parse_rgb(measured["bodyBg"])
             body_fg = parse_rgb(measured["bodyFg"])
             cta_bg = parse_rgb(measured["ctaBg"])
             cta_fg = parse_rgb(measured["ctaFg"])
+            light_bg = parse_rgb(light_measured["bodyBg"])
+            light_fg = parse_rgb(light_measured["bodyFg"])
+            light_cta_bg = parse_rgb(light_measured["ctaBg"])
+            light_cta_fg = parse_rgb(light_measured["ctaFg"])
 
             prose_contrast = contrast_ratio(body_fg, body_bg) if body_fg and body_bg else 0.0
             cta_contrast = contrast_ratio(cta_fg, cta_bg) if cta_fg and cta_bg else 0.0
+            light_prose_contrast = contrast_ratio(light_fg, light_bg) if light_fg and light_bg else 0.0
+            light_cta_contrast = contrast_ratio(light_cta_fg, light_cta_bg) if light_cta_fg and light_cta_bg else 0.0
             no_pure_white_cta = cta_bg is not None and not all(c >= 245 for c in cta_bg)
             no_pure_black_bg = body_bg is not None and any(c > 8 for c in body_bg)
+            no_glaring_pure_white_light_bg = light_bg is not None and not all(c >= 253 for c in light_bg)
 
             runtime_ok = (
                 prose_contrast >= 7.0
                 and cta_contrast >= 3.0
+                and light_measured["dataTheme"] == "light"
+                and light_prose_contrast >= 7.0
+                and light_cta_contrast >= 4.5
                 and no_pure_white_cta
                 and no_pure_black_bg
+                and no_glaring_pure_white_light_bg
                 and measured["hasSpeculationRules"]
                 and len(errors) == 0
             )
@@ -157,6 +195,12 @@ def run_governance_audit(browser_path: str) -> dict:
                     "cta_contrast_ratio": cta_contrast,
                     "no_pure_white_cta": no_pure_white_cta,
                     "no_pure_black_bg": no_pure_black_bg,
+                    "light_theme": {
+                        **light_measured,
+                        "prose_contrast_ratio": light_prose_contrast,
+                        "cta_contrast_ratio": light_cta_contrast,
+                        "no_glaring_pure_white_bg": no_glaring_pure_white_light_bg,
+                    },
                     "page_errors": errors,
                 },
             }

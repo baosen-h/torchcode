@@ -53,6 +53,7 @@ import {
   type TextHighlight,
 } from "@/lib/documents";
 import { useLanguage } from "@/lib/i18n";
+import { useAppTheme } from "@/lib/theme";
 import { exportAnnotatedPdf } from "@/lib/pdf-export";
 import {
   columnBounds,
@@ -182,6 +183,7 @@ export function DocumentReader({
   previews: Map<string, DocumentPreview>;
 }) {
   const { t, locale } = useLanguage();
+  const { theme: appTheme } = useAppTheme();
   const root = useRef<HTMLElement>(null);
   const viewport = useRef<HTMLDivElement>(null);
   const paper = useRef<HTMLDivElement>(null);
@@ -249,6 +251,16 @@ export function DocumentReader({
     setReaderTheme(next);
     try { window.localStorage.setItem(READER_THEME_KEY, next); } catch { /* optional */ }
   }
+
+  useEffect(() => {
+    const frame = window.requestAnimationFrame(() => {
+      setReaderTheme((prev) => {
+        if (prev === "sepia" || prev === "midnight") return prev;
+        return appTheme === "light" ? "day" : "night";
+      });
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [appTheme]);
 
   function updateTypo(patch: Partial<ReaderTypo>) {
     setTypo((prev) => {
