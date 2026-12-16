@@ -864,11 +864,11 @@ def build_web_ai_prompt_bundle(
             problem_count_rule,
             f"   - 新增题目必须严格遵守 TorchCode 金标准与 6 段深透题解规范：{PROBLEM_AUTHORING_SPEC_ZH}",
             category_line,
-            "6. 所有 `.py` 文件、`solution` 与 `test_cases` 必须通过 Python 3.10+ 语法检查（无未闭合引号/转义错误）。",
+            f"6. {JSON_STRICT_RULE_ZH}",
         ]
     else:
         iteration_problem_rules = [
-            "5. 所有 `.py` 文件内容必须通过 Python 3.10+ 语法检查（无未闭合引号/转义错误）。",
+            f"5. {JSON_STRICT_RULE_ZH}",
         ]
 
     all_clips = _collect_data_clips(request)
@@ -1089,7 +1089,8 @@ def build_content_project_prompt_bundle(
             "   - 支持 `argparse` 参数 `--preset {smoke,full}`、`--device {auto,cpu,cuda,mps}` 与可选 `--data <path>`：",
             "     - `--preset smoke`：纯 CPU **30 秒内**跑通全流程并输出 `outputs/metrics.json`；",
             "     - `--preset full`：`auto` 选设备跑完整实验规模。",
-            f"4. **本地环境与项目内输出**：{env_note} **`experiment.py` 所有输出必须严格写在项目目录内部的 `outputs/` 下**（使用 `OUTPUT_DIR = Path(__file__).resolve().parent / \"outputs\"` 并 `mkdir(parents=True, exist_ok=True)`）。所有 `.py` 文件与 `solution`/`test_cases` 必须通过 Python 3.10+ 语法检查。",
+            f"4. **本地环境与项目内输出**：{env_note} **`experiment.py` 所有输出必须严格写在项目目录内部的 `outputs/` 下**（使用 `OUTPUT_DIR = Path(__file__).resolve().parent / \"outputs\"` 并 `mkdir(parents=True, exist_ok=True)`）。",
+            f"5. {JSON_STRICT_RULE_ZH}",
             "",
             *existing_section,
             *data_lines,
@@ -1117,6 +1118,15 @@ def build_content_project_prompt_bundle(
         "source_name": source_name,
         "bundle_markdown": bundle_md,
     }
+
+
+JSON_STRICT_RULE_ZH = (
+    "**严格合法 RFC 8259 JSON 输出规范（防解析失败）**："
+    "① 只输出**一个**完整 JSON 对象（不要在 JSON 外写多余说明，不要写 `//` 注释或尾随逗号）；"
+    "② 字符串内所有 LaTeX 公式与反斜杠必须**双写**（如 `\\\\cdot`、`\\\\frac`、`\\\\sum`、`\\\\sqrt`），路径一律用正斜杠 `/`；"
+    "③ 字符串内换行必须写成 `\\n`（不可出现未转义真实换行），Python 代码字符串内优先用单引号 `'...'` 避免与 JSON 双引号冲突；"
+    "④ 所有 `.py` 文件、`solution` 与 `test_cases` 必须通过 Python 3.10+ 语法检查。"
+)
 
 
 def _format_env_note(request: ProjectExportRequest) -> str:

@@ -37,13 +37,13 @@ Follow these 7 rules in both `description` (Simplified Chinese) and `description
 
 PROBLEM_AUTHORING_SPEC_ZH = """每道题严格对齐 TorchCode 金标准原生风格（`#14 KV Cache`、`#262 组装 17M TransformerLM`）——简短、精准、同类归组、句式统一、逻辑 100% 闭合，**与题库「复制 AI 格式指南」完全同源**：
    - **必备字段**：唯一稳定 `key`、`title`（简体中文）、`title_en`（英文）、`difficulty`（`Easy`/`Medium`/`Hard`）、`categories`（两级 `"一级领域/二级子类"`）、`description`、`description_en`、`examples`（≥2 组具体可手算微样例）、`images: []`、`initial_code`、`solution`、`solution_en`、`test_cases`（≥3 条确定性 `assert`）。
-   - **`description` / `description_en` 统一结构（中英文小节名一致，绝不跳步）**：
+   - **`description`（全中文小节名，禁止中英混拼）与 `description_en`（全英文小节名）严格分层，绝不重复、绝不跳步**：
      1. **开头**：1 句目标 + 可选 1 条核心公式（仅用 `$...$` / `$$...$$`）。
-     2. **`### Architecture`**（多步/模型结构题必写）：2–6 行纯文本数据流伪代码 + `# (B, T) -> ...` 张量形状注释。
-     3. **`### Signature`**：紧凑 ` ```python ` 签名，函数体内用 `#` 注释写清输入形状与返回结构/键名。
-     4. **`### Requirements`**：每条单事实（不用分号拼接，去“用/调用/将/当…时”冗余词），按固定顺序归组：① 继承与声明（`` `name`: `expr` `` / 权重初始化与基准参数量）→ ② 条件分支（`` `if cond`: `action` ``）→ ③ 行为约束（**加粗关键词**）→ ④ 返回与异常（`` `dict`: `{...}` `` / `` `if invalid` → `ValueError` ``）。
-     5. **`### Components` / `### Helpers`**（有自建子模块或辅助函数时**必写**）：逐个写清 `__init__`（权重初始化/buffer/校验）与 `forward` 计算流水，绝不省略细节。
-     6. **`### Steps`**（多入口时写 `### Steps — <名称>`）：覆盖主类 `__init__`、`forward` 及每个入口函数，按 **校验 → 初始化 → 主流程 → 返回** 编号，顺序动作用 `→` 串联。
+     2. **`### 架构` / `### Architecture`**（多步/模型结构题必写）：2–6 行纯文本数据流伪代码 + `# (B, T) -> ...` 张量形状注释。
+     3. **`### 函数签名` / `### Signature`**：紧凑 ` ```python ` 签名，函数体内用 `#` 注释写清输入形状与返回结构/键名。
+     4. **`### 行为要求` / `### Requirements`（纯行为契约与边界约束，绝不写具体 API 实现步骤）**：每条单事实（不用分号拼接，去“用/调用/将/当…时”冗余词），写清声明与参数量、输入前提与边界（如非负/已归一化/`None` 处理）、条件分支（`` `if cond`: `action` ``）、行为不变量（**非原地**、**严格因果**、数值精度）与返回/异常契约（`` `if invalid` → `ValueError` ``）。
+     5. **`### 子模块与辅助组件` / `### Components`**（有自建子模块或辅助函数时**必写**）：逐个写清 `__init__`（权重初始化/buffer/校验）与 `forward` 计算流水，绝不省略细节。
+     6. **`### API 实现步骤` / `### Steps`**（纯实现配方 / API 脚手架，绝不复述行为要求；多入口时写 `### API 实现步骤 — <名称>`）：覆盖主类 `__init__`、`forward` 及每个入口函数，按 **校验 → 初始化 → 主流程 → 返回** 编号，顺序动作用 `→` 串联，且**所有变量名与 API 参数必须与 `solution` 完整代码严格一致**（前端自动渲染为可折叠脚手架卡片）。
      7. **折叠提示**：`> **提示**` / `> **Hint**`，1–2 句高密度核心公式或速记。
    - **`initial_code`**：仅保留精简 `import`（不写 `from __future__ import annotations` 或大段 `typing`），紧接 `# ✏️ YOUR IMPLEMENTATION HERE`，为主类与辅助类给出紧凑骨架与 `pass  # <简短提示>`（不用 `raise NotImplementedError`）。
    - **`examples`**：≥2 组真实可调用的输入/输出样例，并在 `explanation` / `explanation_en` 中给出具体数值或形状核对过程（禁止敷衍占位符）。
@@ -67,12 +67,12 @@ def build_canonical_example_problem(key_prefix: str = "attention") -> dict:
         "categories": ["注意力与模型结构/归一化与残差"],
         "description": (
             "实现带 **fp32 精度提升** 的 `_RMSNorm` 与 Pre-Norm 门控残差块 `RMSResidualBlock`。\n\n"
-            "### Architecture\n"
+            "### 架构\n"
             "```\n"
             "h = norm(x)                    # (B, T, d_model) -> fp32 normalize -> back to x.dtype\n"
             "y = x + down(silu(gate(h)) * up(h))   # (B, T, d_model)\n"
             "```\n\n"
-            "### Signature\n"
+            "### 函数签名\n"
             "```python\n"
             "class RMSResidualBlock(nn.Module):\n"
             "    def __init__(self, d_model: int, d_ff: int, eps: float = 1e-5): ...\n"
@@ -80,17 +80,17 @@ def build_canonical_example_problem(key_prefix: str = "attention") -> dict:
             "        # x: (B, T, d_model)\n"
             "        # Returns: (B, T, d_model) with same dtype as x\n"
             "```\n\n"
-            "### Requirements\n"
+            "### 行为要求\n"
             "- 继承 `nn.Module`\n"
             "- `self.norm`: `_RMSNorm(d_model, eps=eps)`\n"
             "- `self.w_gate`, `self.w_up`: `nn.Linear(d_model, d_ff, bias=False)`；`self.w_down`: `nn.Linear(d_ff, d_model, bias=False)`\n"
             "- RMSNorm 计算必须在 **`float32`** 中完成再转回 `x.dtype`，避免低精度下平方溢出\n"
             "- `if d_model <= 0 or d_ff <= 0 or eps <= 0` → `ValueError`\n\n"
-            "### Components\n"
+            "### 子模块与辅助组件\n"
             "- **`_RMSNorm(nn.Module)`**\n"
             "  - `__init__(d_model, eps=1e-5)`: `self.eps = eps`；`self.weight = nn.Parameter(torch.ones(d_model))`\n"
             "  - `forward(x)`: `xf = x.float()` → `y = xf * torch.rsqrt(xf.pow(2).mean(dim=-1, keepdim=True) + self.eps)` → `(y * self.weight).to(x.dtype)`\n\n"
-            "### Steps — `RMSResidualBlock`\n"
+            "### API 实现步骤\n"
             "1. `__init__`: 校验 `d_model, d_ff, eps > 0` → 初始化 `self.norm`、`self.w_gate`、`self.w_up`、`self.w_down`\n"
             "2. `forward(x)`: `h = self.norm(x)` → `ffn = self.w_down(F.silu(self.w_gate(h)) * self.w_up(h))` → `return x + ffn`\n\n"
             "> **提示**\n"
@@ -276,9 +276,15 @@ def inspect_problem_quality(problem: dict) -> dict:
     examples = problem.get("examples") or []
     test_cases = [tc for tc in (problem.get("test_cases") or []) if not isinstance(tc, dict) or tc.get("enabled", True)]
 
-    has_signature = bool(re.search(r"(?m)^#{2,4}\s*Signature\b", desc, re.I))
-    has_requirements = bool(re.search(r"(?m)^#{2,4}\s*Requirements\b", desc, re.I))
-    has_steps = bool(re.search(r"(?m)^#{2,4}\s*(?:Steps|Key Idea|Components|Helpers)\b", desc, re.I))
+    has_signature = bool(re.search(r"(?m)^#{2,4}\s*(?:Signature\b|函数签名|接口签名)", desc, re.I))
+    has_requirements = bool(re.search(r"(?m)^#{2,4}\s*(?:Requirements?\b|行为要求|要求)", desc, re.I))
+    has_steps = bool(
+        re.search(
+            r"(?m)^#{2,4}\s*(?:Steps\b|API Implementation Steps\b|Key Idea\b|Components\b|Helpers\b|API\s*实现步骤|实现步骤|实现配方|子模块|核心思路)",
+            desc,
+            re.I,
+        )
+    )
     has_examples = len(examples) >= 2 or desc_zh.count("### 示例") >= 2 or desc_en.count("### Examples") >= 2
     has_tests = len(test_cases) >= 3
     has_sol_trace = bool(

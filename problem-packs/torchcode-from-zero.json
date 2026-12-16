@@ -114,7 +114,8 @@
           "torchcode-build.locale-section-heading-and-case-timing",
           "torchcode-build.unified-local-env-kind-and-default-toggle",
           "torchcode-build.fused-project-iteration-context-planner",
-          "torchcode-build.llm-json-backslash-and-trailing-comma-repair"
+          "torchcode-build.llm-json-backslash-and-trailing-comma-repair",
+          "torchcode-build.bilingual-problem-heading-quality-inspector"
         ]
       },
       {
@@ -3898,6 +3899,55 @@
           "id": "raw-newlines-and-escaped-backslashes",
           "name": "转义字符串内原始换行并正确处理末尾双反斜杠",
           "code": "import json\nbs = chr(92)\nnl = chr(10)\nraw = '{\"path\": \"C:' + bs + bs + '\", \"note\": \"line1' + nl + 'line2\"}'\ndata = json.loads(repair_llm_json(raw))\nassert data['path'] == 'C:' + bs and data['note'] == 'line1' + nl + 'line2'",
+          "enabled": true
+        }
+      ]
+    },
+    {
+      "key": "torchcode-build.bilingual-problem-heading-quality-inspector",
+      "title": "实现中英双语题面结构体检器（函数签名 / 行为要求 / API 实现步骤）",
+      "title_en": "Implement Bilingual Problem Heading Inspector (Signature / Requirements / API Steps)",
+      "difficulty": "Easy",
+      "categories": [
+        "Web 开发与数据工程/数据管线与解析器"
+      ],
+      "description": "实现 TorchCode 导入预览中的双语题面结构校验函数 `inspect_heading_sections(description: str) -> dict[str, bool]`，同时兼容英文与中文规范小节名。\n\n### 函数签名\n```python\ndef inspect_heading_sections(description: str) -> dict[str, bool]:\n    # Returns {'has_signature': bool, 'has_requirements': bool, 'has_steps': bool}\n```\n\n### 行为要求\n- 仅匹配行首 `##`、`###` 或 `####` 级别的 Markdown 标题（忽略大小写与前导空白）：\n  - `has_signature`: 匹配 `Signature`、`函数签名`、`接口签名`\n  - `has_requirements`: 匹配 `Requirement`、`Requirements`、`行为要求`、`要求`\n  - `has_steps`: 匹配 `Steps`、`API Implementation Steps`、`Key Idea`、`Components`、`Helpers`、`API 实现步骤`、`实现步骤`、`实现配方`、`子模块`、`核心思路`\n- 正文中普通文本出现上述词语（非 `##`–`####` 行首标题）不得误判为 `True`。\n\n### API 实现步骤\n1. 使用带多行标志 `(?m)` 与忽略大小写 `re.I` 的 3 条正则分别匹配行首 `^#{2,4}\\s*...`\n2. 将三个匹配结果转为布尔值并按固定键名返回字典\n\n> **提示**\n> 体检器同时兼容中英文标题后，中文题面彻底告别中英混拼也能拿到满分体检通过。",
+      "description_en": "Implement `inspect_heading_sections(description: str) -> dict[str, bool]` used by TorchCode's problem quality inspector to accept both Chinese and English canonical section headings.\n\n### Signature\n```python\ndef inspect_heading_sections(description: str) -> dict[str, bool]:\n    # Returns {'has_signature': bool, 'has_requirements': bool, 'has_steps': bool}\n```\n\n### Requirements\n- Match only Markdown headings at levels `##`, `###`, or `####` at line start (case-insensitive):\n  - `has_signature`: `Signature`, `函数签名`, `接口签名`\n  - `has_requirements`: `Requirement`, `Requirements`, `行为要求`, `要求`\n  - `has_steps`: `Steps`, `API Implementation Steps`, `Key Idea`, `Components`, `Helpers`, `API 实现步骤`, `实现步骤`, `实现配方`, `子模块`, `核心思路`\n- Plain body mentions without leading `##`–`####` must return `False`.\n\n### API Implementation Steps\n1. Run 3 multiline case-insensitive regex searches anchored at `^#{2,4}\\s*`\n2. Return a dict with boolean values for `has_signature`, `has_requirements`, and `has_steps`\n\n> **Hint**\n> Supporting bilingual headings lets Chinese problem statements drop mixed English headers without failing quality checks.",
+      "examples": [
+        {
+          "input": "inspect_heading_sections('### 函数签名\\n...\\n### 行为要求\\n...\\n### API 实现步骤\\n...')",
+          "output": "{'has_signature': True, 'has_requirements': True, 'has_steps': True}",
+          "explanation": "纯中文规范小节名全部命中。",
+          "explanation_en": "All three canonical Chinese headings match."
+        },
+        {
+          "input": "inspect_heading_sections('Signature and Requirements in plain prose only.')",
+          "output": "{'has_signature': False, 'has_requirements': False, 'has_steps': False}",
+          "explanation": "非行首 Markdown 标题的普通正文词语不会误判。",
+          "explanation_en": "Plain prose mentions without heading hashes do not trigger false positives."
+        }
+      ],
+      "images": [],
+      "initial_code": "import re\n\n# ✏️ YOUR IMPLEMENTATION HERE\n\ndef inspect_heading_sections(description: str) -> dict[str, bool]:\n    pass  # Check bilingual Markdown headings for signature, requirements, and steps\n",
+      "solution": "### 背景与直觉\n升级题面规范要求中文模式使用全中文小节名（`### 函数签名` / `### 行为要求` / `### API 实现步骤`）后，若导入体检器仍只认英文 `### Signature`，就会把符合最新规范的中文题误报缺失。用多行锚定正则同时覆盖双语别名即可平滑兼容新旧题。\n\n### 核心思路与手算推演\n不变量：仅行首 `#{2,4}` 后紧跟空白与目标关键词才返回 `True`。手算 `'### 行为要求\\n- 非原地'` → 行首 `### ` 命中 `行为要求` → `has_requirements=True`，其余两项 `False`。\n\n### 完整代码\n```python\nimport re\n\n_SIG_RE = re.compile(r\"(?m)^#{2,4}\\s*(?:Signature\\b|函数签名|接口签名)\", re.I)\n_REQ_RE = re.compile(r\"(?m)^#{2,4}\\s*(?:Requirements?\\b|行为要求|要求)\", re.I)\n_STEP_RE = re.compile(\n    r\"(?m)^#{2,4}\\s*(?:Steps\\b|API Implementation Steps\\b|Key Idea\\b|Components\\b|Helpers\\b|API\\s*实现步骤|实现步骤|实现配方|子模块|核心思路)\",\n    re.I,\n)\n\ndef inspect_heading_sections(description: str) -> dict[str, bool]:\n    text = description or \"\"\n    return {\n        \"has_signature\": bool(_SIG_RE.search(text)),\n        \"has_requirements\": bool(_REQ_RE.search(text)),\n        \"has_steps\": bool(_STEP_RE.search(text)),\n    }\n```\n\n### 复杂度分析\n预编译 3 条线性正则，对长度 $N$ 的题面文本扫描一次，时间复杂度 $O(N)$，额外空间 $O(1)$。\n\n### 常见误区\n- **漏写 `(?m)` 多行标志**：`^` 只匹配整个字符串开头，导致位于第二段之后的 `### 行为要求` 全部漏检。\n- **在中文词后加 `\\b`**：部分混合符号场景容易误判，中文别名直接精确匹配更稳妥。\n\n**一句话记住**：用 `(?m)^#{2,4}\\s*` 多行锚定同时匹配中英文小节别名，避免正文误报并兼容双语题面。",
+      "solution_en": "### Context & Intuition\nOnce Chinese problem descriptions adopt pure Chinese headings (`### 函数签名`, `### 行为要求`, `### API 实现步骤`), an English-only inspector would falsely flag compliant Chinese problems. Multiline heading-anchored regexes covering both languages keep inspection accurate.\n\n### Core Idea & Hand-Worked Trace\nAnchor at `^#{2,4}\\s*` with `(?m)` and `re.I` so only real Markdown headings count.\n\n### Complete Code\n```python\nimport re\n\n_SIG_RE = re.compile(r\"(?m)^#{2,4}\\s*(?:Signature\\b|函数签名|接口签名)\", re.I)\n_REQ_RE = re.compile(r\"(?m)^#{2,4}\\s*(?:Requirements?\\b|行为要求|要求)\", re.I)\n_STEP_RE = re.compile(\n    r\"(?m)^#{2,4}\\s*(?:Steps\\b|API Implementation Steps\\b|Key Idea\\b|Components\\b|Helpers\\b|API\\s*实现步骤|实现步骤|实现配方|子模块|核心思路)\",\n    re.I,\n)\n\ndef inspect_heading_sections(description: str) -> dict[str, bool]:\n    text = description or \"\"\n    return {\n        \"has_signature\": bool(_SIG_RE.search(text)),\n        \"has_requirements\": bool(_REQ_RE.search(text)),\n        \"has_steps\": bool(_STEP_RE.search(text)),\n    }\n```\n\n### Complexity Analysis\n$O(N)$ time across description length $N$ and $O(1)$ extra space.\n\n### Common Pitfalls\n- **Forgetting `(?m)`**: `^` only matches the start of the whole string.\n- **Matching unanchored keywords**: causes false positives on body prose.\n\n**Key Takeaway**: Anchor bilingual heading aliases with `(?m)^#{2,4}\\s*` to prevent prose false positives.",
+      "test_cases": [
+        {
+          "id": "chinese-canonical-headings",
+          "name": "纯中文规范小节名全部命中",
+          "code": "res = inspect_heading_sections('目标。\\n\\n### 函数签名\\n...\\n### 行为要求\\n...\\n### API 实现步骤\\n...')\nassert res == {'has_signature': True, 'has_requirements': True, 'has_steps': True}",
+          "enabled": true
+        },
+        {
+          "id": "english-canonical-headings",
+          "name": "英文小节名与大小写兼容",
+          "code": "res = inspect_heading_sections('## signature\\n...\\n#### Requirements\\n...\\n### Components\\n...')\nassert res == {'has_signature': True, 'has_requirements': True, 'has_steps': True}",
+          "enabled": true
+        },
+        {
+          "id": "plain-prose-no-false-positive",
+          "name": "正文普通词语不误报",
+          "code": "res = inspect_heading_sections('这里讨论 Signature、行为要求 与 API 实现步骤，但都不是标题。')\nassert res == {'has_signature': False, 'has_requirements': False, 'has_steps': False}",
           "enabled": true
         }
       ]

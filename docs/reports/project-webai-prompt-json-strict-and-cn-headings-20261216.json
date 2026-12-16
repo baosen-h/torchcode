@@ -1,0 +1,42 @@
+{
+  "protocol": 2,
+  "date": "2026-12-16",
+  "previous_release": "project-json-llm-repair-and-diagnostics",
+  "current_release": "project-webai-prompt-json-strict-and-cn-headings",
+  "comparison_id": "modern-arch-chrome159-20261216",
+  "profile": "windows-local-v2",
+  "runs": 9,
+  "dataset_sha256": "9940cfac68f8d6a88e25541e015c3f5cf57e9b065a60d71c32993d025c10918e",
+  "metrics": {
+    "library-desktop": {
+      "before_ms": 314,
+      "after_ms": 142,
+      "delta_pct": -54.8
+    },
+    "problem-desktop": {
+      "before_ms": 269,
+      "after_ms": 124,
+      "delta_pct": -53.9
+    },
+    "library-mobile": {
+      "before_ms": 1519,
+      "after_ms": 933,
+      "delta_pct": -38.6
+    },
+    "problem-mobile": {
+      "before_ms": 1222,
+      "after_ms": 857,
+      "delta_pct": -29.9
+    }
+  },
+  "validation": {
+    "typescript": "passed",
+    "production_build": "passed",
+    "architecture": "passed",
+    "ui_ux_audit": "passed",
+    "accessibility_audit": "passed",
+    "design_tokens_dual_theme": "passed",
+    "workflows_failures": 0
+  },
+  "scope": "Updated Project Web AI prompt templates (api/project_export.py), problem authoring spec + canonical few-shot example + bilingual quality inspector (api/problem_content.py), and web/public/problem-import/format.md with strict RFC 8259 JSON escaping rules and pure Chinese headings (函数签名 / 行为要求 / API 实现步骤)."
+}

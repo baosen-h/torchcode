@@ -207,6 +207,20 @@
   ],
   "changes": [
     {
+      "id": "project-webai-prompt-json-strict-and-cn-headings",
+      "date": "2026-12-16",
+      "title": {
+        "zh-CN": "同步升级项目 Web AI 提示词：新增严格 RFC 8259 JSON 转义防错条款，并统一中文题面小节名与体检器",
+        "en": "Update Project Web AI Prompts with Strict RFC 8259 JSON Escaping Rules, Unified Chinese Section Headings, and Bilingual Quality Inspection"
+      },
+      "summary": {
+        "zh-CN": "补齐项目库 Web AI 提示词与题库格式指南的两项同步更新：1) 在 [api/project_export.py] 的项目迭代与文档生成两条提示词流水线以及 [web/public/problem-import/format.md] 中新增 `JSON_STRICT_RULE_ZH`（要求只输出单个完整 JSON、LaTeX 与反斜杠双写、路径用 `/`、换行写 `\\n`、Python 字符串内优先单引号、禁止 `//` 注释与尾随逗号），从源头大幅降低 Web AI 输出无法解析的概率；2) 在 [api/problem_content.py] 的 `PROBLEM_AUTHORING_SPEC_ZH`、`build_canonical_example_problem` 及 `inspect_problem_quality` 中彻底同步中文题面统一小节名（`### 架构`、`### 函数签名`、`### 行为要求`、`### 子模块与辅助组件`、`### API 实现步骤`），明确「行为要求（纯契约与边界）」与「API 实现步骤（纯实现配方，变量名与题解一致）」分层，并让质量体检器同时识别中英文小节名。",
+        "en": "Brought the Project Web AI prompt templates and quality inspector fully in sync with TorchCode's latest JSON and bilingual standards: 1) Added `JSON_STRICT_RULE_ZH` to both project prompt builders in `api/project_export.py` and `web/public/problem-import/format.md` instructing LLMs to double-escape LaTeX backslashes, use forward slashes for paths, use single quotes inside Python code strings, and avoid trailing commas or `//` comments; 2) Updated `PROBLEM_AUTHORING_SPEC_ZH`, `build_canonical_example_problem`, and `inspect_problem_quality` in `api/problem_content.py` so Chinese problem descriptions use pure Chinese headings (`### 函数签名`, `### 行为要求`, `### API 实现步骤`) with a clean split between behavioral contracts and API recipes, and updated quality inspection to recognize both Chinese and English headings."
+      },
+      "problemKey": "torchcode-build.bilingual-problem-heading-quality-inspector",
+      "problemId": "custom_a4ad591b0b6959dc84f4d36e475a1b1c"
+    },
+    {
       "id": "project-json-llm-repair-and-diagnostics",
       "date": "2026-12-16",
       "title": {
