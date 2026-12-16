@@ -1,0 +1,42 @@
+{
+  "protocol": 2,
+  "date": "2026-12-17",
+  "previous_release": "project-ghost-module-cleanup-and-auto-detach",
+  "current_release": "webai-prompt-dedup-and-example-io-cards",
+  "comparison_id": "modern-arch-chrome159-20261216",
+  "profile": "windows-local-v2",
+  "runs": 9,
+  "dataset_sha256": "9940cfac68f8d6a88e25541e015c3f5cf57e9b065a60d71c32993d025c10918e",
+  "metrics": {
+    "library-desktop": {
+      "before_ms": 327,
+      "after_ms": 296,
+      "delta_pct": -9.5
+    },
+    "problem-desktop": {
+      "before_ms": 121,
+      "after_ms": 281,
+      "delta_pct": 132.2
+    },
+    "library-mobile": {
+      "before_ms": 878,
+      "after_ms": 2018,
+      "delta_pct": 129.8
+    },
+    "problem-mobile": {
+      "before_ms": 874,
+      "after_ms": 2232,
+      "delta_pct": 155.4
+    }
+  },
+  "validation": {
+    "typescript": "passed",
+    "production_build": "passed",
+    "architecture": "passed",
+    "ui_ux_audit": "passed",
+    "accessibility_audit": "passed",
+    "design_tokens_dual_theme": "passed",
+    "workflows_failures": 0
+  },
+  "scope": "Removed redundant standalone ### 子模块与辅助组件 / ### Components from Web AI prompts and canonical problem specs (consolidating helper recipes into ### API 实现步骤 / ### API Implementation Steps across api/problem_content.py, web/public/problem-import/format.md, and docs/prompt-and-learnability-standard.md), and upgraded ### 示例 N / ### Examples N blockquote rendering in web/src/lib/markdown-section-cards.ts, globals.css, and theme-harborline.css into structured Input/Output/Explanation cards across dark and light themes."
+}

@@ -475,8 +475,8 @@ class ProjectExportTests(unittest.TestCase):
             "### Architecture",
             "### Signature",
             "### Requirements",
-            "### Components",
-            "### Steps",
+            "### API Implementation Steps",
+            "### 架构",
             "### 函数签名",
             "### 行为要求",
             "### API 实现步骤",
@@ -502,8 +502,13 @@ class ProjectExportTests(unittest.TestCase):
             self.assertIn(heading, format_md)
             self.assertIn(heading, QUALITY_RULES)
 
-        # Verify the canonical few-shot example's solution & test cases are valid Python
+        # Verify the canonical few-shot example merges submodules into API steps (no duplicate Components section)
+        # and its solution & test cases are valid Python
         example = build_canonical_example_problem("demo")
+        self.assertNotIn("### 子模块与辅助组件", example["description"])
+        self.assertNotIn("### Components", example["description_en"])
+        self.assertIn("### API 实现步骤", example["description"])
+        self.assertIn("### API Implementation Steps", example["description_en"])
         sol_code = extract_solution_python(example["solution"])
         compile(sol_code, "<canonical_solution>", "exec")
         for tc in example["test_cases"]:

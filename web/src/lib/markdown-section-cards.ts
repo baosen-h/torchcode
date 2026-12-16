@@ -28,7 +28,10 @@ export type SectionLocale = "zh-CN" | "en";
 
 const TOOLBOX_HEADING_PATTERN = /(工具箱|toolbox|常用接口|可用函数|关键定义|definitions?\s*&?\s*apis?)/i;
 const CONTRACT_HEADING_PATTERN = /(契约|任务与规则|规则与契约|任务与契约|contract|task\s*&\s*rules|rules\s*&\s*contract)/i;
-const RECIPE_HEADING_PATTERN = /^(?:steps|实现步骤|实现配方|实现配方\s*[/／]\s*api\s*步骤|api\s*实现步骤|api\s*步骤|implementation\s*steps|api\s*implementation\s*steps|recipe)$/i;
+const RECIPE_HEADING_PATTERN = /^(?:steps|实现步骤|实现配方|实现配方\s*[/／]\s*api\s*步骤|api\s*实现步骤|api\s*步骤|implementation\s*steps|api\s*implementation\s*steps|recipe)(?:\s*[—–\-:：]\s*(.+))?$/i;
+const HINT_BLOCKQUOTE_PATTERN = /^\s*(?:提示|Hint)(?:\s*\d+)?(?:\s*[：:.\-—]|\s|$)/i;
+const EXAMPLE_FIELD_STRONG_PATTERN = /^(输入|Input|输出|Output|解释|Explanation|说明)\s*([:：])?$/i;
+const EXAMPLE_FIELD_TEXT_PATTERN = /^(输入|Input|输出|Output|解释|Explanation|说明)\s*[:：]\s*/i;
 
 interface StructuredSectionMatch {
   kind: "signature" | "requirements" | "examples" | "solution" | "code" | "pitfalls";
@@ -53,7 +56,7 @@ function matchStructuredSection(headingText: string, locale: SectionLocale): Str
   if (/^(?:key\s*idea|核心思路|核心思想)$/i.test(cleaned)) {
     return { kind: "solution", title: zh ? "核心思路" : "Key Idea" };
   }
-  if (/^(?:examples?|示例(?:\s*\d+)?|example\s*\d+)$/i.test(cleaned)) {
+  if (/^(?:examples?(?:\s*\d+)?|示例(?:\s*\d+)?)$/i.test(cleaned)) {
     const num = cleaned.match(/\d+/)?.[0];
     return { kind: "examples", title: zh ? (num ? `示例 ${num}` : "示例") : (num ? `Example ${num}` : "Examples") };
   }
@@ -285,6 +288,196 @@ function structureCardListItem(listItem: HastElementNode, kind: SectionCardKind)
   listItem.children = rebuilt;
 }
 
+function isHintBlockquote(node: HastNode | undefined): boolean {
+  return isElement(node) && node.tagName === "blockquote" && HINT_BLOCKQUOTE_PATTERN.test(extractPlainText(node));
+}
+
+function classifyExampleField(rawLabel: string): "input" | "output" | "explanation" {
+  const lowered = rawLabel.trim().toLowerCase();
+  if (lowered === "输入" || lowered === "input") return "input";
+  if (lowered === "输出" || lowered === "output") return "output";
+  return "explanation";
+}
+
+function splitInlineNodesIntoLines(nodes: HastNode[]): HastNode[][] {
+  const lines: HastNode[][] = [];
+  let current: HastNode[] = [];
+
+  const flush = () => {
+    const cleaned = trimLeadingEmptyNodes(current);
+    while (cleaned.length > 0) {
+      const last = cleaned[cleaned.length - 1];
+      if (isText(last) && !last.value.trim()) cleaned.pop();
+      else break;
+    }
+    if (cleaned.length > 0) lines.push(cleaned);
+    current = [];
+  };
+
+  for (const node of nodes) {
+    if (isElement(node) && node.tagName === "br") {
+      flush();
+      continue;
+    }
+    if (isText(node) && node.value.includes("\n")) {
+      const parts = node.value.split(/\r?\n/);
+      for (let idx = 0; idx < parts.length; idx += 1) {
+        if (parts[idx]) current.push({ type: "text", value: parts[idx] });
+        if (idx < parts.length - 1) flush();
+      }
+      continue;
+    }
+    current.push(node);
+  }
+  flush();
+  return lines;
+}
+
+function collectExampleLines(nodes: HastNode[]): HastNode[][] {
+  const lines: HastNode[][] = [];
+  for (const node of nodes) {
+    if (isText(node) && !node.value.trim()) continue;
+    if (!isElement(node)) {
+      lines.push(...splitInlineNodesIntoLines([node]));
+      continue;
+    }
+    if (node.tagName === "blockquote") {
+      lines.push(...collectExampleLines(node.children));
+      continue;
+    }
+    if (node.tagName === "p") {
+      lines.push(...splitInlineNodesIntoLines(node.children));
+      continue;
+    }
+    if (LIST_TAGS.has(node.tagName)) {
+      for (const item of node.children) {
+        if (isElement(item) && item.tagName === "li") {
+          lines.push(...collectExampleLines(item.children));
+        }
+      }
+      continue;
+    }
+    lines.push([node]);
+  }
+  return lines;
+}
+
+function matchExampleFieldLine(nodes: HastNode[]): { field: "input" | "output" | "explanation"; rest: HastNode[] } | null {
+  const cleaned = trimLeadingEmptyNodes(nodes);
+  if (cleaned.length === 0) return null;
+  const first = cleaned[0];
+
+  if (isElement(first) && (first.tagName === "strong" || first.tagName === "b")) {
+    const labelText = extractPlainText(first).trim();
+    const strongMatch = labelText.match(EXAMPLE_FIELD_STRONG_PATTERN);
+    if (strongMatch) {
+      const hasColon = Boolean(strongMatch[2]);
+      const rest = cleaned.slice(1);
+      if (rest.length > 0 && isText(rest[0])) {
+        const stripped = hasColon
+          ? rest[0].value.replace(/^\s+/, "")
+          : rest[0].value.replace(/^\s*[:：]?\s*/, "");
+        if (stripped) {
+          rest[0] = { type: "text", value: stripped };
+        } else {
+          rest.shift();
+        }
+      }
+      return { field: classifyExampleField(strongMatch[1]), rest };
+    }
+  }
+
+  if (isText(first)) {
+    const textMatch = first.value.match(EXAMPLE_FIELD_TEXT_PATTERN);
+    if (textMatch) {
+      const remainder = first.value.slice(textMatch[0].length);
+      const rest: HastNode[] = [];
+      if (remainder) rest.push({ type: "text", value: remainder });
+      rest.push(...cleaned.slice(1));
+      return { field: classifyExampleField(textMatch[1]), rest };
+    }
+  }
+
+  return null;
+}
+
+function unwrapSingleCodeNode(nodes: HastNode[]): HastNode[] {
+  const meaningful = nodes.filter((node) => !(isText(node) && !node.value.trim()));
+  if (meaningful.length === 1 && isElement(meaningful[0]) && meaningful[0].tagName === "code") {
+    return meaningful[0].children;
+  }
+  return nodes;
+}
+
+function buildStructuredExampleCard(title: string, bodyNodes: HastNode[], locale: SectionLocale): HastElementNode | null {
+  const lines = collectExampleLines(bodyNodes);
+  if (lines.length === 0) return null;
+
+  const fields: Record<"input" | "output" | "explanation", HastNode[]> = {
+    input: [],
+    output: [],
+    explanation: [],
+  };
+  let activeField: "input" | "output" | "explanation" | null = null;
+  let matchedAny = false;
+
+  for (const line of lines) {
+    const matched = matchExampleFieldLine(line);
+    if (matched) {
+      activeField = matched.field;
+      matchedAny = true;
+      if (fields[activeField].length > 0 && matched.rest.length > 0) {
+        fields[activeField].push({ type: "text", value: "\n" });
+      }
+      fields[activeField].push(...matched.rest);
+      continue;
+    }
+    if (!activeField) return null;
+    if (fields[activeField].length > 0) {
+      fields[activeField].push({ type: "text", value: activeField === "explanation" ? " " : "\n" });
+    }
+    fields[activeField].push(...line);
+  }
+
+  if (!matchedAny || (fields.input.length === 0 && fields.output.length === 0)) {
+    return null;
+  }
+
+  const zh = locale === "zh-CN";
+  const children: HastNode[] = [
+    createElement("div", ["md-example-card-title"], [{ type: "text", value: title }]),
+  ];
+
+  if (fields.input.length > 0) {
+    children.push(
+      createElement("div", ["md-example-io", "is-input"], [
+        createElement("div", ["md-example-io-label"], [{ type: "text", value: zh ? "输入" : "Input" }]),
+        createElement("div", ["md-example-io-value"], unwrapSingleCodeNode(fields.input)),
+      ]),
+    );
+  }
+
+  if (fields.output.length > 0) {
+    children.push(
+      createElement("div", ["md-example-io", "is-output"], [
+        createElement("div", ["md-example-io-label"], [{ type: "text", value: zh ? "输出" : "Output" }]),
+        createElement("div", ["md-example-io-value"], unwrapSingleCodeNode(fields.output)),
+      ]),
+    );
+  }
+
+  if (fields.explanation.length > 0) {
+    children.push(
+      createElement("div", ["md-example-explanation"], [
+        createElement("span", ["md-example-explanation-label"], [{ type: "text", value: zh ? "解释：" : "Explanation: " }]),
+        createElement("span", ["md-example-explanation-body"], fields.explanation),
+      ]),
+    );
+  }
+
+  return createElement("section", ["md-structured-card", "is-examples", "is-example-io"], children);
+}
+
 export function transformSectionCardsTree(tree: HastRootNode, locale: SectionLocale = "zh-CN"): void {
   if (!tree || !Array.isArray(tree.children)) return;
   const zh = locale === "zh-CN";
@@ -332,7 +525,8 @@ export function transformSectionCardsTree(tree: HastRootNode, locale: SectionLoc
       const headingText = extractPlainText(node).trim();
 
       // 1. Collapsible API Implementation Steps scaffold
-      if (RECIPE_HEADING_PATTERN.test(headingText)) {
+      const recipeMatch = headingText.match(RECIPE_HEADING_PATTERN);
+      if (recipeMatch) {
         const bodyNodes: HastNode[] = [];
         let j = i + 1;
         while (j < tree.children.length) {
@@ -343,7 +537,9 @@ export function transformSectionCardsTree(tree: HastRootNode, locale: SectionLoc
           j += 1;
         }
         if (bodyNodes.some((n) => isElement(n))) {
-          const label = zh ? "API 实现步骤" : "API Implementation Steps";
+          const suffix = recipeMatch[1]?.trim();
+          const baseLabel = zh ? "API 实现步骤" : "API Implementation Steps";
+          const label = suffix ? `${baseLabel} — ${suffix}` : baseLabel;
           const hint = zh ? "可折叠脚手架" : "Collapsible Scaffold";
           wrapped.push({
             type: "element",
@@ -375,11 +571,23 @@ export function transformSectionCardsTree(tree: HastRootNode, locale: SectionLoc
         while (j < tree.children.length) {
           const next = tree.children[j];
           if (isElement(next) && HEADING_TAGS.has(next.tagName)) break;
-          if (isElement(next) && next.tagName === "blockquote" && matched.kind !== "solution") break;
+          if (matched.kind === "examples") {
+            if (isHintBlockquote(next)) break;
+          } else if (isElement(next) && next.tagName === "blockquote" && matched.kind !== "solution") {
+            break;
+          }
           bodyNodes.push(next);
           j += 1;
         }
         if (bodyNodes.some((n) => isElement(n))) {
+          if (matched.kind === "examples") {
+            const exampleCard = buildStructuredExampleCard(matched.title, bodyNodes, locale);
+            if (exampleCard) {
+              wrapped.push(exampleCard);
+              i = j - 1;
+              continue;
+            }
+          }
           wrapped.push(
             createElement("section", ["md-structured-card", `is-${matched.kind}`], [
               createElement("div", ["md-structured-head"], [

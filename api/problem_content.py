@@ -13,14 +13,14 @@ EXAMPLE_END = "<!-- /torchcode:examples -->"
 IMAGE_END = "<!-- /torchcode:images -->"
 QUALITY_RULES = r"""Match TorchCode's built-in gold-standard problem style (`#06 MHA`, `#13 GPT-2 Block`, `#14 KV Cache`, `#29 Adam`, `#262 TransformerLM`) — concise, grouped by type, uniform code-first syntax, 100% logically complete.
 Follow these 7 rules in both `description` (Simplified Chinese) and `description_en` (English):
-1. 1-sentence goal + optional 1 formula (`$$...$$` / `$...$` only). Use uniform headings (`### Architecture`, `### Signature`, `### Requirements`, `### Components` / `### Helpers`, `### Steps` / `### Key Idea`) in both languages; include `### Architecture` (2-6 lines of pure-text dataflow pseudocode with shape comments) whenever the problem has multi-step/module dataflow.
-2. `### Signature`: compact ```python block with inline `#` comments inside the body for input shapes and return keys.
-3. `### Requirements`: ONE atomic fact per bullet (no semicolon cramming, no count cap), grouped in fixed order with uniform syntax (no filler verbs like "用.../调用.../将.../当...时"):
+1. 1-sentence goal + optional 1 formula (`$$...$$` / `$...$` only). Use native-language uniform headings (`### 架构`, `### 函数签名`, `### 行为要求`, `### API 实现步骤` in ZH; `### Architecture`, `### Signature`, `### Requirements`, `### API Implementation Steps` in EN — no Chinese/English mixing and NO duplicate `### 子模块与辅助组件` / `### Components` section); include `### 架构` / `### Architecture` (2-6 lines of pure-text dataflow pseudocode with shape comments) whenever the problem has multi-step/module dataflow.
+2. `### 函数签名` / `### Signature`: compact ```python block with inline `#` comments inside the body for input shapes and return keys.
+3. `### 行为要求` / `### Requirements` (pure behavioral contract & boundary rules; never write API implementation steps here): ONE atomic fact per bullet (no semicolon cramming, no count cap), grouped in fixed order with uniform syntax (no filler verbs like "用.../调用.../将.../当...时"):
    (a) Declarations: `` `name`: `expr` `` / `` `var` = `expr` `` (e.g. `` `self.ln1`, `self.ln2`: `nn.LayerNorm(d_model)` ``)
    (b) Conditionals: `` `if cond`: `action` `` / `` `else`: `action` ``
    (c) Behavioral invariants: bold keyword + short spec (e.g. **causal**, **untied**)
    (d) Return keys & validation: `` `dict`: `{...}` `` and `` `if invalid` -> `ValueError` ``
-4. `### Components` / `### Helpers` + `### Steps`: NEVER skip helper `nn.Module` subclasses, weight init, buffers, or edge branches. List every helper's `__init__` and `forward` first, then cover the main class `__init__`/`forward` and every entry function in `### Steps` (or `### Steps — <Name>` when multiple entry points exist), ordered Validate -> Init -> Core -> Return and chaining sequential actions with `->`.
+4. `### API 实现步骤` / `### API Implementation Steps` (pure executable API recipe; never repeat requirements and never create a separate `### 子模块与辅助组件` / `### Components` section): whenever there are helper `nn.Module` subclasses or helper functions, write each helper's `__init__` (weight init/buffers/validation) and `forward` recipe first inside this section, then cover the main class `__init__`/`forward` and every entry function (use `### API 实现步骤 — <Name>` / `### API Implementation Steps — <Name>` when multiple entry points exist), ordered Validate -> Init -> Core -> Return, chaining sequential actions with `->`, with variable names and API arguments matching `solution` verbatim.
 5. Optional collapsible hint(s) (`> **提示**` in ZH / `> **Hint**` in EN): 1-2 sentence dense recipe/formula.
 6. `initial_code`: minimal clean imports only (no `from __future__ import annotations` or `typing` walls), `# ✏️ YOUR IMPLEMENTATION HERE`, compact stubs for main + helper classes/functions with `pass  # <short note>` (no `raise NotImplementedError`).
 7. `examples`, 6-part deep `solution` & `solution_en`, `test_cases`, `categories`:
@@ -42,9 +42,8 @@ PROBLEM_AUTHORING_SPEC_ZH = """每道题严格对齐 TorchCode 金标准原生�
      2. **`### 架构` / `### Architecture`**（多步/模型结构题必写）：2–6 行纯文本数据流伪代码 + `# (B, T) -> ...` 张量形状注释。
      3. **`### 函数签名` / `### Signature`**：紧凑 ` ```python ` 签名，函数体内用 `#` 注释写清输入形状与返回结构/键名。
      4. **`### 行为要求` / `### Requirements`（纯行为契约与边界约束，绝不写具体 API 实现步骤）**：每条单事实（不用分号拼接，去“用/调用/将/当…时”冗余词），写清声明与参数量、输入前提与边界（如非负/已归一化/`None` 处理）、条件分支（`` `if cond`: `action` ``）、行为不变量（**非原地**、**严格因果**、数值精度）与返回/异常契约（`` `if invalid` → `ValueError` ``）。
-     5. **`### 子模块与辅助组件` / `### Components`**（有自建子模块或辅助函数时**必写**）：逐个写清 `__init__`（权重初始化/buffer/校验）与 `forward` 计算流水，绝不省略细节。
-     6. **`### API 实现步骤` / `### Steps`**（纯实现配方 / API 脚手架，绝不复述行为要求；多入口时写 `### API 实现步骤 — <名称>`）：覆盖主类 `__init__`、`forward` 及每个入口函数，按 **校验 → 初始化 → 主流程 → 返回** 编号，顺序动作用 `→` 串联，且**所有变量名与 API 参数必须与 `solution` 完整代码严格一致**（前端自动渲染为可折叠脚手架卡片）。
-     7. **折叠提示**：`> **提示**` / `> **Hint**`，1–2 句高密度核心公式或速记。
+     5. **`### API 实现步骤` / `### API Implementation Steps`（纯实现配方 / API 脚手架，绝不复述行为要求，也不要单开重复的 `### 子模块与辅助组件` / `### Components` 小节；多入口时写 `### API 实现步骤 — <名称>`）**：有自建子模块或辅助函数时，直接在本节开头逐个写清其 `__init__`（权重初始化/buffer/校验）与 `forward` 计算流水，再按 **校验 → 初始化 → 主流程 → 返回** 编号覆盖主类 `__init__`、`forward` 及每个入口函数，顺序动作用 `→` 串联，且**所有变量名与 API 参数必须与 `solution` 完整代码严格一致**（前端自动渲染为可折叠脚手架卡片）。
+     6. **折叠提示**：`> **提示**` / `> **Hint**`，1–2 句高密度核心公式或速记。
    - **`initial_code`**：仅保留精简 `import`（不写 `from __future__ import annotations` 或大段 `typing`），紧接 `# ✏️ YOUR IMPLEMENTATION HERE`，为主类与辅助类给出紧凑骨架与 `pass  # <简短提示>`（不用 `raise NotImplementedError`）。
    - **`examples`**：≥2 组真实可调用的输入/输出样例，并在 `explanation` / `explanation_en` 中给出具体数值或形状核对过程（禁止敷衍占位符）。
    - **`solution` / `solution_en`（强制 6 模块深透题解，禁止只贴裸代码）**：
@@ -86,13 +85,11 @@ def build_canonical_example_problem(key_prefix: str = "attention") -> dict:
             "- `self.w_gate`, `self.w_up`: `nn.Linear(d_model, d_ff, bias=False)`；`self.w_down`: `nn.Linear(d_ff, d_model, bias=False)`\n"
             "- RMSNorm 计算必须在 **`float32`** 中完成再转回 `x.dtype`，避免低精度下平方溢出\n"
             "- `if d_model <= 0 or d_ff <= 0 or eps <= 0` → `ValueError`\n\n"
-            "### 子模块与辅助组件\n"
-            "- **`_RMSNorm(nn.Module)`**\n"
-            "  - `__init__(d_model, eps=1e-5)`: `self.eps = eps`；`self.weight = nn.Parameter(torch.ones(d_model))`\n"
-            "  - `forward(x)`: `xf = x.float()` → `y = xf * torch.rsqrt(xf.pow(2).mean(dim=-1, keepdim=True) + self.eps)` → `(y * self.weight).to(x.dtype)`\n\n"
             "### API 实现步骤\n"
-            "1. `__init__`: 校验 `d_model, d_ff, eps > 0` → 初始化 `self.norm`、`self.w_gate`、`self.w_up`、`self.w_down`\n"
-            "2. `forward(x)`: `h = self.norm(x)` → `ffn = self.w_down(F.silu(self.w_gate(h)) * self.w_up(h))` → `return x + ffn`\n\n"
+            "1. `_RMSNorm.__init__(d_model, eps=1e-5)`: `self.eps = eps` → `self.weight = nn.Parameter(torch.ones(d_model))`\n"
+            "2. `_RMSNorm.forward(x)`: `xf = x.float()` → `y = xf * torch.rsqrt(xf.pow(2).mean(dim=-1, keepdim=True) + self.eps)` → `return (y * self.weight).to(x.dtype)`\n"
+            "3. `RMSResidualBlock.__init__`: 校验 `d_model, d_ff, eps > 0` → 初始化 `self.norm`、`self.w_gate`、`self.w_up`、`self.w_down`\n"
+            "4. `RMSResidualBlock.forward(x)`: `h = self.norm(x)` → `ffn = self.w_down(F.silu(self.w_gate(h)) * self.w_up(h))` → `return x + ffn`\n\n"
             "> **提示**\n"
             "> 先转 `x.float()` 求均方根倒数 `torch.rsqrt(...)`，乘可学习 `self.weight` 后转回 `x.dtype`，再接入 SwiGLU 与残差跳连。"
         ),
@@ -117,13 +114,11 @@ def build_canonical_example_problem(key_prefix: str = "attention") -> dict:
             "- `self.w_gate`, `self.w_up`: `nn.Linear(d_model, d_ff, bias=False)`; `self.w_down`: `nn.Linear(d_ff, d_model, bias=False)`\n"
             "- RMSNorm reduction must run in **`float32`** before casting back to `x.dtype`\n"
             "- `if d_model <= 0 or d_ff <= 0 or eps <= 0` -> `ValueError`\n\n"
-            "### Components\n"
-            "- **`_RMSNorm(nn.Module)`**\n"
-            "  - `__init__(d_model, eps=1e-5)`: `self.eps = eps`; `self.weight = nn.Parameter(torch.ones(d_model))`\n"
-            "  - `forward(x)`: `xf = x.float()` -> `y = xf * torch.rsqrt(xf.pow(2).mean(dim=-1, keepdim=True) + self.eps)` -> `(y * self.weight).to(x.dtype)`\n\n"
-            "### Steps — `RMSResidualBlock`\n"
-            "1. `__init__`: validate `d_model, d_ff, eps > 0` -> create `self.norm`, `self.w_gate`, `self.w_up`, `self.w_down`\n"
-            "2. `forward(x)`: `h = self.norm(x)` -> `ffn = self.w_down(F.silu(self.w_gate(h)) * self.w_up(h))` -> `return x + ffn`\n\n"
+            "### API Implementation Steps\n"
+            "1. `_RMSNorm.__init__(d_model, eps=1e-5)`: `self.eps = eps` -> `self.weight = nn.Parameter(torch.ones(d_model))`\n"
+            "2. `_RMSNorm.forward(x)`: `xf = x.float()` -> `y = xf * torch.rsqrt(xf.pow(2).mean(dim=-1, keepdim=True) + self.eps)` -> `return (y * self.weight).to(x.dtype)`\n"
+            "3. `RMSResidualBlock.__init__`: validate `d_model, d_ff, eps > 0` -> create `self.norm`, `self.w_gate`, `self.w_up`, `self.w_down`\n"
+            "4. `RMSResidualBlock.forward(x)`: `h = self.norm(x)` -> `ffn = self.w_down(F.silu(self.w_gate(h)) * self.w_up(h))` -> `return x + ffn`\n\n"
             "> **Hint**\n"
             "> Upcast with `x.float()`, apply `torch.rsqrt(mean_sq + eps) * weight`, cast back to `x.dtype`, then compute SwiGLU + residual skip."
         ),
@@ -303,7 +298,7 @@ def inspect_problem_quality(problem: dict) -> dict:
     checks = [
         {"id": "signature", "label_zh": "Signature 签名", "label_en": "Signature", "ok": has_signature},
         {"id": "requirements", "label_zh": "Requirements 约束", "label_en": "Requirements", "ok": has_requirements},
-        {"id": "steps", "label_zh": "Steps / Components 步骤", "label_en": "Steps / Components", "ok": has_steps},
+        {"id": "steps", "label_zh": "API 实现步骤", "label_en": "API Implementation Steps", "ok": has_steps},
         {"id": "examples", "label_zh": "≥2 组手算微样例", "label_en": "≥2 concrete examples", "ok": has_examples},
         {"id": "tests", "label_zh": "≥3 条断言测试", "label_en": "≥3 test assertions", "ok": has_tests},
         {"id": "solution_trace", "label_zh": "背景直觉 + 手算推演", "label_en": "Context + Hand Trace", "ok": has_sol_trace},
@@ -352,7 +347,7 @@ def summarize_pack_quality(items: list[dict], *, context: str = "problem_pack") 
         lines = [
             "请按 TorchCode 金标准**仅补齐下面缺失的题面/题解小节**，然后重新输出完整合法的 JSON 代码块（不要多余解释）：",
             "",
-            f"- 约束：{scope_hint}；全程简短清晰，每条 `### Requirements` 单事实，有子模块时补全 `### Components`。",
+            f"- 约束：{scope_hint}；全程简短清晰，每条 `### 行为要求` / `### Requirements` 单事实，子模块与主流程统一写在 `### API 实现步骤` / `### API Implementation Steps` 内（不要单开重复的 `### 子模块与辅助组件`）。",
             "- 题解统一 6 段式：`### 背景与直觉`、`### 核心思路与手算推演`（给不变量+微型数值手算）、`### 完整代码`（` ```python `）、`### 复杂度分析`、`### 常见误区`（2–3 条）、`**一句话记住**：...`（英文 `solution_en` 同步补齐）。",
             "",
             "### 需要补齐的题目清单",

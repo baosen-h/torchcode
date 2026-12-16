@@ -1,0 +1,77 @@
+{
+  "change": {
+    "id": "webai-prompt-dedup-and-example-io-cards",
+    "date": "2026-12-17",
+    "title": {
+      "zh-CN": "去重 Web AI 出题提示词（合并子模块至 API 实现步骤）并升级示例区为输入/输出结构化卡片 UI",
+      "en": "Deduplicate Web AI Prompts (Merge Submodules into API Implementation Steps) and Upgrade Examples to Structured Input/Output Cards"
+    },
+    "summary": {
+      "zh-CN": "完成两项题面与出题体验优化：1) 在 [api/problem_content.py]、[web/public/problem-import/format.md] 与 [docs/prompt-and-learnability-standard.md] 中移除与 `### API 实现步骤` 重复的独立 `### 子模块与辅助组件` / `### Components` 小节，明确要求所有自建子模块与主流程统一写在 `### API 实现步骤` / `### API Implementation Steps` 脚手架内，并同步更新示范题与体检修复提示词；2) 修复 [web/src/lib/markdown-section-cards.ts] 中 `### 示例 N` 遇到引用块立即中断的问题，将 `> **输入：**` / `> **输出：**` / `> **解释：**` 自动解析为深浅双主题统一的结构化示例卡片（[web/src/app/globals.css]、[web/src/app/theme-harborline.css]），包含内嵌深色输入块、绿色输出块与底部解释行，同时保留尾部 `> **提示**` 折叠提示块与带后缀的 `### API 实现步骤 — <名称>` 脚手架卡片。",
+      "en": "Delivered two problem authoring and presentation upgrades: 1) Removed the redundant standalone `### 子模块与辅助组件` / `### Components` section from `api/problem_content.py`, `web/public/problem-import/format.md`, and `docs/prompt-and-learnability-standard.md`, consolidating helper submodule recipes into `### API 实现步骤` / `### API Implementation Steps` and updating the canonical few-shot problem and quality repair prompt; 2) Fixed `web/src/lib/markdown-section-cards.ts` so `### 示例 N` / `### Examples N` blockquote sections parse into structured I/O cards (with recessed input/emerald-output panels and muted explanation footers in both dark and light themes via `globals.css` and `theme-harborline.css`) while preserving trailing collapsible hint blockquotes and suffixed API step scaffolds."
+    }
+  },
+  "section": "六、实现练习",
+  "paths": {
+    "api": [
+      "api/problem_content.py",
+      "api/tests/test_project_export.py"
+    ],
+    "web": [
+      "web/public/problem-import/format.md",
+      "web/src/lib/markdown-section-cards.ts",
+      "web/src/app/globals.css",
+      "web/src/app/theme-harborline.css"
+    ],
+    "docs": [
+      "docs/prompt-and-learnability-standard.md"
+    ]
+  },
+  "problem": {
+    "key": "torchcode-build.structured-example-blockquote-card-parser",
+    "title": "实现题面示例引用块解析器（提取输入 / 输出 / 解释卡片）",
+    "title_en": "Implement Problem Example Blockquote Parser (Extract Input / Output / Explanation Cards)",
+    "difficulty": "Easy",
+    "categories": ["Web 开发与数据工程/数据管线与解析器"],
+    "description": "实现 TorchCode 题面示例卡片解析函数 `parse_example_blockquote(markdown: str) -> dict[str, str] | None`，将 `### 示例 N` 下的引用块还原为结构化的 `input`、`output`、`explanation` 三个字段，同时跳过 `> **提示**` 折叠提示块。\n\n### 函数签名\n```python\ndef parse_example_blockquote(markdown: str) -> dict[str, str] | None:\n    # markdown: 示例正文片段（可含 `>` 引用前缀与中英文加粗字段标签）\n    # Returns: {'input': str, 'output': str, 'explanation': str} 或 None\n```\n\n### 行为要求\n- 支持中文标签（`输入`、`输出`、`解释`）与英文标签（`Input`、`Output`、`Explanation`，忽略大小写），兼容 `**输入：**`、`输入:` 等写法\n- 去掉行首引用符 `>` 与首尾空白，若 `input` 或 `output` 整体由单组反引号 `` `...` `` 包裹则剥离最外层反引号\n- 若多行续接在当前字段后（未出现新标签），`input`/`output` 用 `\\n` 拼接，`explanation` 用空格拼接\n- `if` 首行即以 `提示` / `Hint` 开头，或既未匹配到 `input` 也未匹配到 `output`：返回 `None`\n- 缺失 `explanation` 时返回空字符串 `''`\n\n### API 实现步骤\n1. 按行切分 `markdown`，用正则剥离每行前导 `>` 与空白并忽略空行\n2. 若首条非空行匹配提示前缀 `^(?:\\*\\*)?(?:提示|Hint)\\b` → 直接 `return None`\n3. 逐行匹配字段前缀正则，更新当前活跃字段名并存入 `fields = {'input': [], 'output': [], 'explanation': []}`；未命中前缀的续行追加到当前活跃字段（无活跃字段时 `return None`）\n4. 校验 `fields['input']` 与 `fields['output']` 至少有一项非空，对 `input`/`output` 剥离整段外层反引号后返回结果字典\n\n> **提示**\n> 区分「示例引用块」与「折叠提示块」的关键在于首行标签检测，剥离整段反引号能让前端输入/输出代码框直接用统一等宽字体渲染而不出现多余胶囊边框。",
+    "description_en": "Implement `parse_example_blockquote(markdown: str) -> dict[str, str] | None` to extract structured `input`, `output`, and `explanation` fields from TorchCode example blockquotes while ignoring collapsible hint blockquotes.\n\n### Signature\n```python\ndef parse_example_blockquote(markdown: str) -> dict[str, str] | None:\n    # markdown: example body lines (optionally prefixed with `>` and bold labels)\n    # Returns: {'input': str, 'output': str, 'explanation': str} or None\n```\n\n### Requirements\n- Support Chinese (`输入`, `输出`, `解释`) and case-insensitive English (`Input`, `Output`, `Explanation`) labels, with or without `**...**` bold wrappers and `:` / `：` colons\n- Strip leading `>` quote markers and whitespace; unwrap a single outer backtick pair `` `...` `` when it wraps the entire `input` or `output` value\n- Continuation lines append to the active field using `\\n` for `input`/`output` and a single space for `explanation`\n- `if` the first non-empty line starts with `提示` / `Hint`, or neither `input` nor `output` is present: return `None`\n- Default missing `explanation` to `''`\n\n### API Implementation Steps\n1. Split `markdown` into lines, strip leading `>` prefixes and outer whitespace, and skip empty lines\n2. If the first non-empty line matches `^(?:\\*\\*)?(?:提示|Hint)\\b` -> `return None`\n3. Match each line against the bilingual field-label regex to switch active field and collect content into `fields`; append continuation lines to the active field (or `return None` if no active field yet)\n4. Ensure at least one of `input` or `output` is non-empty, unwrap outer single backticks on `input`/`output`, and return the structured dict\n\n> **Hint**\n> Guarding against hint blockquotes first lets example cards safely absorb `> **输入：**` blocks without swallowing trailing `> **提示**` callouts.",
+    "examples": [
+      {
+        "input": "parse_example_blockquote('> **输入：** `add(2, 3)`\\n> **输出：** `5`\\n> **解释：** 2 + 3 = 5')",
+        "output": "{'input': 'add(2, 3)', 'output': '5', 'explanation': '2 + 3 = 5'}",
+        "explanation": "剥离 `>` 与外层反引号，返回三段结构化字典。",
+        "explanation_en": "Strips `>` and outer backticks, returning the three structured fields."
+      },
+      {
+        "input": "parse_example_blockquote('> **提示**\\n> 先排序再求累积和。')",
+        "output": "None",
+        "explanation": "折叠提示引用块不作为示例卡片解析，返回 `None`。",
+        "explanation_en": "Hint blockquotes are skipped and return `None`."
+      }
+    ],
+    "images": [],
+    "initial_code": "import re\n\n# ✏️ YOUR IMPLEMENTATION HERE\n\ndef parse_example_blockquote(markdown: str) -> dict[str, str] | None:\n    pass  # Parse bilingual Input/Output/Explanation blockquote into structured fields\n",
+    "solution": "### 背景与直觉\nTorchCode 后端通过 `append_examples()` 将 `examples` 序列化为 `### 示例 N` 后的 `> **输入：**` 引用块。若前端渲染管线直接把所有引用块当作普通 `<blockquote>` 或统一截断，导入题的示例就会退化成生硬的竖线引用块，无法呈现深色内嵌输入/输出卡片；而通过结构化解析器识别标签并避开 `> **提示**`，就能在零数据库迁移下让所有题面一致呈现卡片 UI。\n\n### 核心思路与手算推演\n不变量：解析状态机只有 `active` 一个当前字段指针，仅在遇到合法字段前缀时切换。\n手算 `'> **Input:** `x=1`\\n> **Output:** `2`'`：去 `>` 得 `['**Input:** `x=1`', '**Output:** `2`']` → 分别命中 `input` 与 `output` → 剥去首尾单对反引号得 `{'input': 'x=1', 'output': '2', 'explanation': ''}`。\n\n### 完整代码\n```python\nimport re\n\n_HINT_RE = re.compile(r'^(?:\\*{1,2})?(?:提示|Hint)(?:\\s*\\d+)?(?:\\*{1,2})?(?:\\s*[：:.\\-—]|\\s|$)', re.I)\n_FIELD_RE = re.compile(r'^(?:\\*{1,2})?(输入|Input|输出|Output|解释|Explanation)(?:\\s*[:：])?(?:\\*{1,2})?\\s*[:：]?\\s*(.*)$', re.I)\n_MAP = {'输入': 'input', 'input': 'input', '输出': 'output', 'output': 'output', '解释': 'explanation', 'explanation': 'explanation'}\n\ndef _unwrap_backticks(value: str) -> str:\n    s = value.strip()\n    if len(s) >= 2 and s.startswith('`') and s.endswith('`') and '`' not in s[1:-1]:\n        return s[1:-1].strip()\n    return s\n\ndef parse_example_blockquote(markdown: str) -> dict[str, str] | None:\n    lines = [re.sub(r'^\\s*>\\s?', '', raw).strip() for raw in (markdown or '').splitlines()]\n    lines = [line for line in lines if line]\n    if not lines or _HINT_RE.match(lines[0]):\n        return None\n    fields: dict[str, list[str]] = {'input': [], 'output': [], 'explanation': []}\n    active: str | None = None\n    for line in lines:\n        match = _FIELD_RE.match(line)\n        if match:\n            active = _MAP[match.group(1).lower()]\n            rest = match.group(2).strip()\n            if rest:\n                fields[active].append(rest)\n            continue\n        if active is None:\n            return None\n        fields[active].append(line)\n    if not fields['input'] and not fields['output']:\n        return None\n    return {\n        'input': _unwrap_backticks('\\n'.join(fields['input'])),\n        'output': _unwrap_backticks('\\n'.join(fields['output'])),\n        'explanation': ' '.join(fields['explanation']).strip(),\n    }\n```\n\n### 复杂度分析\n设 `L` 为文本总字符数，逐行线性扫描与正则匹配仅遍历一次，时间复杂度 $O(L)$，额外空间复杂度 $O(L)$。\n\n### 常见误区\n- **误吞 `> **提示**` 块**：未在首行做提示前缀守卫，会把紧随示例后的折叠提示合并进 `explanation`。\n- **误剥含多段反引号的值**：用 `value.strip('`')` 会破坏类似 `` `a` + `b` `` 的表达式，仅应在首尾各一对且内部无反引号时剥离。\n\n**一句话记住**：先拦截 `提示/Hint` 块，再按中英文标签状态机归组并安全剥离整段外层反引号。",
+    "solution_en": "### Context & Intuition\nTorchCode serializes examples into `> **输入：**` / `> **Input:**` blockquotes. Parsing those lines into structured fields while guarding against `> **Hint**` blockquotes enables rich I/O cards for all existing problems without any database migration.\n\n### Core Idea & Hand-Worked Trace\nInvariant: a single `active` field pointer switches only when a bilingual field label matches at line start. For `'> **Input:** `x=1`\\n> **Output:** `2`'`, stripping `>` and unwrapping outer backticks yields `{'input': 'x=1', 'output': '2', 'explanation': ''}`.\n\n### Complete Code\n```python\nimport re\n\n_HINT_RE = re.compile(r'^(?:\\*{1,2})?(?:提示|Hint)(?:\\s*\\d+)?(?:\\*{1,2})?(?:\\s*[：:.\\-—]|\\s|$)', re.I)\n_FIELD_RE = re.compile(r'^(?:\\*{1,2})?(输入|Input|输出|Output|解释|Explanation)(?:\\s*[:：])?(?:\\*{1,2})?\\s*[:：]?\\s*(.*)$', re.I)\n_MAP = {'输入': 'input', 'input': 'input', '输出': 'output', 'output': 'output', '解释': 'explanation', 'explanation': 'explanation'}\n\ndef _unwrap_backticks(value: str) -> str:\n    s = value.strip()\n    if len(s) >= 2 and s.startswith('`') and s.endswith('`') and '`' not in s[1:-1]:\n        return s[1:-1].strip()\n    return s\n\ndef parse_example_blockquote(markdown: str) -> dict[str, str] | None:\n    lines = [re.sub(r'^\\s*>\\s?', '', raw).strip() for raw in (markdown or '').splitlines()]\n    lines = [line for line in lines if line]\n    if not lines or _HINT_RE.match(lines[0]):\n        return None\n    fields: dict[str, list[str]] = {'input': [], 'output': [], 'explanation': []}\n    active: str | None = None\n    for line in lines:\n        match = _FIELD_RE.match(line)\n        if match:\n            active = _MAP[match.group(1).lower()]\n            rest = match.group(2).strip()\n            if rest:\n                fields[active].append(rest)\n            continue\n        if active is None:\n            return None\n        fields[active].append(line)\n    if not fields['input'] and not fields['output']:\n        return None\n    return {\n        'input': _unwrap_backticks('\\n'.join(fields['input'])),\n        'output': _unwrap_backticks('\\n'.join(fields['output'])),\n        'explanation': ' '.join(fields['explanation']).strip(),\n    }\n```\n\n### Complexity Analysis\nLinear $O(L)$ time and $O(L)$ extra space in input string length $L$.\n\n### Common Pitfalls\n- **Swallowing hint blockquotes**: forgetting the leading `Hint`/`提示` guard merges hint callouts into the explanation.\n- **Over-stripping backticks**: calling `.strip('`')` corrupts expressions with multiple inline code spans.\n\n**Key Takeaway**: Guard against hint blockquotes first, group lines by bilingual label, and only unwrap a single outer backtick pair.",
+    "test_cases": [
+      {
+        "id": "zh-blockquote-card",
+        "name": "中文引用块解析并去外层反引号",
+        "code": "res = parse_example_blockquote('> **输入：** `probs = [0.1, 0.5]`\\n> **输出：** `[0.0, 1.0]`\\n> **解释：** 归一化后保留最高项。')\nassert res == {'input': 'probs = [0.1, 0.5]', 'output': '[0.0, 1.0]', 'explanation': '归一化后保留最高项。'}",
+        "enabled": true
+      },
+      {
+        "id": "en-multiline-and-optional-explanation",
+        "name": "英文标签、多行续接与缺失解释",
+        "code": "res = parse_example_blockquote('> **Input:** x = 1\\n> y = 2\\n> **Output:** `3`')\nassert res == {'input': 'x = 1\\ny = 2', 'output': '3', 'explanation': ''}",
+        "enabled": true
+      },
+      {
+        "id": "hint-blockquote-ignored",
+        "name": "折叠提示块返回 None",
+        "code": "assert parse_example_blockquote('> **提示**\\n> 先排序再截断。') is None\nassert parse_example_blockquote('> **Hint**: sort first') is None",
+        "enabled": true
+      }
+    ]
+  }
+}

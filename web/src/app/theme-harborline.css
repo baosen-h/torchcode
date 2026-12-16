@@ -663,6 +663,29 @@ html[data-theme="light"] .custom-test-heading {
   background: #f8fafc;
   border-bottom-color: #e2e8f0;
 }
+html[data-theme="light"] .md-example-card-title {
+  color: #334155;
+}
+html[data-theme="light"] .md-example-io {
+  background: #f8fafc;
+  border-color: #e2e8f0;
+}
+html[data-theme="light"] .md-example-io-label {
+  color: #64748b;
+}
+html[data-theme="light"] .md-example-io.is-input .md-example-io-value {
+  color: #0f172a;
+}
+html[data-theme="light"] .md-example-io.is-output .md-example-io-value {
+  color: #15803d;
+}
+html[data-theme="light"] .md-example-explanation,
+html[data-theme="light"] .md-example-explanation-label {
+  color: #475569;
+}
+html[data-theme="light"] .md-example-explanation-body code {
+  color: #0f172a;
+}
 html[data-theme="light"] .notes-editor,
 html[data-theme="light"] .notes-preview-body,
 html[data-theme="light"] .lc-block-body,

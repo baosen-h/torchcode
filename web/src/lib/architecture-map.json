@@ -207,6 +207,20 @@
   ],
   "changes": [
     {
+      "id": "webai-prompt-dedup-and-example-io-cards",
+      "date": "2026-12-17",
+      "title": {
+        "zh-CN": "去重 Web AI 出题提示词（合并子模块至 API 实现步骤）并升级示例区为输入/输出结构化卡片 UI",
+        "en": "Deduplicate Web AI Prompts (Merge Submodules into API Implementation Steps) and Upgrade Examples to Structured Input/Output Cards"
+      },
+      "summary": {
+        "zh-CN": "完成两项题面与出题体验优化：1) 在 [api/problem_content.py]、[web/public/problem-import/format.md] 与 [docs/prompt-and-learnability-standard.md] 中移除与 `### API 实现步骤` 重复的独立 `### 子模块与辅助组件` / `### Components` 小节，明确要求所有自建子模块与主流程统一写在 `### API 实现步骤` / `### API Implementation Steps` 脚手架内，并同步更新示范题与体检修复提示词；2) 修复 [web/src/lib/markdown-section-cards.ts] 中 `### 示例 N` 遇到引用块立即中断的问题，将 `> **输入：**` / `> **输出：**` / `> **解释：**` 自动解析为深浅双主题统一的结构化示例卡片（[web/src/app/globals.css]、[web/src/app/theme-harborline.css]），包含内嵌深色输入块、绿色输出块与底部解释行，同时保留尾部 `> **提示**` 折叠提示块与带后缀的 `### API 实现步骤 — <名称>` 脚手架卡片。",
+        "en": "Delivered two problem authoring and presentation upgrades: 1) Removed the redundant standalone `### 子模块与辅助组件` / `### Components` section from `api/problem_content.py`, `web/public/problem-import/format.md`, and `docs/prompt-and-learnability-standard.md`, consolidating helper submodule recipes into `### API 实现步骤` / `### API Implementation Steps` and updating the canonical few-shot problem and quality repair prompt; 2) Fixed `web/src/lib/markdown-section-cards.ts` so `### 示例 N` / `### Examples N` blockquote sections parse into structured I/O cards (with recessed input/emerald-output panels and muted explanation footers in both dark and light themes via `globals.css` and `theme-harborline.css`) while preserving trailing collapsible hint blockquotes and suffixed API step scaffolds."
+      },
+      "problemKey": "torchcode-build.structured-example-blockquote-card-parser",
+      "problemId": "custom_01793a7a321957d490264f2ccf988f36"
+    },
+    {
       "id": "project-ghost-module-cleanup-and-auto-detach",
       "date": "2026-12-16",
       "title": {
