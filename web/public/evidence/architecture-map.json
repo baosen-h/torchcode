@@ -117,7 +117,9 @@
         "web/public/covers/cover-systems.jpg",
         "web/public/covers/cover-tensors.jpg",
         "web/public/covers/cover-architecture.jpg",
-        "web/src/lib/activity-heatmap.ts"
+        "web/src/lib/activity-heatmap.ts",
+        "web/src/components/math-markdown.tsx",
+        "web/src/components/test-cases-editor.tsx"
       ]
     },
     {
@@ -203,6 +205,20 @@
     }
   ],
   "changes": [
+    {
+      "id": "workbench-all-tabs-telemetry-and-problem-bank-c1",
+      "date": "2026-12-16",
+      "title": {
+        "zh-CN": "落地 Stitch 选定方案：做题工作台全 5 Tab 卡片化 + 单用例耗时遥测表 + 中英文小节彻底统一，及题库领域进度微条与彩色难度胶囊",
+        "en": "Ship Stitch-Selected Workbench (All 5 Tabs + Per-Case Telemetry Table + Locale Section Headers) & Problem Bank C1 Polish"
+      },
+      "summary": {
+        "zh-CN": "按照 Google Stitch 高保真对比定稿，一次性完成做题工作台（A：方案 1 清晰结构卡片 + 方案 3 单用例耗时遥测表）与题库主列表（C：方案 1 清晰双栏卡片）的全栈样式与交互升级：1) `markdown-section-cards.ts` 按当前语言（`locale`）统一规范化题面与题解小节标题，中文模式下自动呈现「函数签名 / 行为要求 / API 实现步骤 / 示例」，彻底消除中英混排，并为 `问题描述` 与 `题解` 全部区块套用统一提升卡片、火炬橙要点圆点与可折叠圆形编号步骤；2) `测试结果`（`test-results.tsx`）升级为结构化单用例耗时遥测表（`PASS/FAIL` 徽章 + `01` 编号 + 用例名 + 单用例 `ms` 耗时 + 预期/实际双栏对比与可点击运行空态）；3) `我的解法` 与 `测试用例` 标签页全面去除旧灰底与下方黑洞，改用铺满容器的卡片与分段「编辑 | 预览」开关及 `01/02` 编号卡片；4) 题库页（`problem-library.tsx`）左侧一级领域新增 2px 掌握进度微条（满通关亮翡翠绿），表格采用舒适行高、彩色难度胶囊与高对比时间戳，并同步完成日间双生浅色模式适配。",
+        "en": "Implemented the user-selected Stitch designs for both the Problem Workbench (A: Scheme 1 structured cards + Scheme 3 per-case timing telemetry table across all 5 tabs) and the Problem Bank (C: Scheme 1 crisp 2-column card layout): 1) Added locale-aware section card wrapping in `markdown-section-cards.ts` so Chinese mode renders consistent Chinese headings (`函数签名`, `行为要求`, `API 实现步骤`, `示例`) without mixed English, applies elevated cards to both Problem and Solution tabs, and adds circular step indices to collapsible API recipes; 2) Rebuilt `TestResults` into a per-case timing telemetry list (`PASS`/`FAIL` badge, padded index, test name, per-case `ms` duration, side-by-side Expected/Actual diff, and actionable empty state); 3) Upgraded `My Solution` (full-height card + segmented `Edit | Preview` switch) and `Test Cases` (elevated numbered cards); 4) Added 2px domain mastery progress bars in the Problem Bank sidebar, elevated row breathing room, and tinted pill difficulty badges across dark and light modes."
+      },
+      "problemKey": "torchcode-build.locale-section-heading-and-case-timing",
+      "problemId": "custom_2e60b8941afb5e038cd8bed5531e2047"
+    },
     {
       "id": "overview-heatmap-modal-token-unification-and-notes-polish",
       "date": "2026-12-16",

@@ -9,5 +9,8 @@ import "katex/dist/katex.min.css";
 import { rehypeSectionCards } from "@/lib/markdown-section-cards";
 
 export default function MathMarkdown(properties: ComponentProps<typeof ReactMarkdown>) {
-  return <ReactMarkdown {...properties} remarkPlugins={[remarkGfm, remarkMath]} rehypePlugins={[rehypeKatex, rehypeSectionCards]} />;
+  const extraRehype = Array.isArray(properties.rehypePlugins) && properties.rehypePlugins.length > 0
+    ? properties.rehypePlugins
+    : [rehypeSectionCards];
+  return <ReactMarkdown {...properties} remarkPlugins={[remarkGfm, remarkMath]} rehypePlugins={[rehypeKatex, ...extraRehype]} />;
 }

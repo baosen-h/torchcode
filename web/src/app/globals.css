@@ -1440,12 +1440,77 @@ body {
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
 }
+/* Structured Problem & Solution Section Cards (Scheme 1 — locale-unified headers) */
+.md-structured-card {
+  margin: 16px 0;
+  border-radius: 13px;
+  border: 1px solid var(--border-subtle);
+  background: var(--surface-1);
+  box-shadow: var(--rim-top);
+  overflow: hidden;
+}
+.md-structured-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--border-subtle);
+  background: color-mix(in srgb, var(--surface-2) 55%, var(--surface-1));
+}
+.md-structured-title {
+  font-size: 12.5px;
+  font-weight: 640;
+  letter-spacing: 0.02em;
+  color: var(--ink-1);
+}
+.md-structured-body {
+  padding: 14px 18px 16px;
+}
+.md-structured-body > :first-child { margin-top: 0; }
+.md-structured-body > :last-child { margin-bottom: 0; }
+.md-structured-card.is-signature .md-structured-body,
+.md-structured-card.is-code .md-structured-body {
+  padding: 12px 14px;
+}
+.md-structured-card.is-signature .md-code-block,
+.md-structured-card.is-code .md-code-block {
+  margin: 0;
+}
+.md-structured-card.is-requirements ul,
+.md-structured-card.is-pitfalls ul {
+  list-style: none;
+  padding-left: 0;
+  margin: 0;
+  display: grid;
+  gap: 10px;
+}
+.md-structured-card.is-requirements li,
+.md-structured-card.is-pitfalls li {
+  position: relative;
+  padding-left: 18px;
+  margin: 0;
+  line-height: 1.68;
+}
+.md-structured-card.is-requirements li::before,
+.md-structured-card.is-pitfalls li::before {
+  content: "";
+  position: absolute;
+  left: 2px;
+  top: 0.66em;
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--accent-warm);
+}
+
 /* Collapsible API-recipe scaffold inside problem descriptions */
 .md-recipe-scaffold {
-  margin: 14px 0;
-  border-radius: 12px;
+  margin: 16px 0;
+  border-radius: 13px;
   border: 1px solid var(--border-subtle);
-  background: color-mix(in oklch, var(--surface-0) 68%, var(--surface-1));
+  background: var(--surface-1);
+  box-shadow: var(--rim-top);
   overflow: hidden;
 }
 .md-recipe-summary {
@@ -1453,31 +1518,68 @@ body {
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  padding: 10px 14px;
+  padding: 11px 16px;
   font-size: 13px;
-  font-weight: 620;
+  font-weight: 640;
   color: var(--ink-0);
   cursor: pointer;
   list-style: none;
   user-select: none;
-  background: color-mix(in oklch, var(--surface-2) 55%, transparent);
+  background: color-mix(in srgb, var(--surface-2) 55%, var(--surface-1));
 }
 .md-recipe-summary::-webkit-details-marker { display: none; }
+.md-recipe-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
 .md-recipe-hint {
-  font-size: 12px;
-  font-weight: 500;
+  font-size: 11.5px;
+  font-weight: 540;
   color: var(--accent-warm);
-  padding: 1px 8px;
+  padding: 2px 9px;
   border-radius: 999px;
-  border: 1px solid color-mix(in oklch, var(--accent-warm) 35%, transparent);
-  background: color-mix(in oklch, var(--accent-warm) 10%, transparent);
+  border: 1px solid color-mix(in srgb, var(--accent-warm) 36%, transparent);
+  background: color-mix(in srgb, var(--accent-warm) 11%, transparent);
 }
 .md-recipe-body {
-  padding: 10px 16px 12px;
+  padding: 14px 18px 16px;
   border-top: 1px solid var(--border-subtle);
 }
 .md-recipe-body > :first-child { margin-top: 0; }
 .md-recipe-body > :last-child { margin-bottom: 0; }
+.md-recipe-body ol {
+  list-style: none;
+  counter-reset: recipe-step;
+  padding-left: 0;
+  margin: 0;
+  display: grid;
+  gap: 11px;
+}
+.md-recipe-body ol > li {
+  counter-increment: recipe-step;
+  position: relative;
+  padding-left: 32px;
+  margin: 0;
+  line-height: 1.66;
+}
+.md-recipe-body ol > li::before {
+  content: counter(recipe-step);
+  position: absolute;
+  left: 0;
+  top: 0.16em;
+  width: 21px;
+  height: 21px;
+  border-radius: 999px;
+  display: inline-grid;
+  place-items: center;
+  font-family: var(--font-mono), ui-monospace, monospace;
+  font-size: 11.5px;
+  font-weight: 640;
+  color: var(--ink-1);
+  background: var(--surface-2);
+  border: 1px solid var(--border-subtle);
+}
 .command-palette {
   animation: palettePopIn 120ms cubic-bezier(0.16, 1, 0.3, 1);
   box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.08), 0 24px 60px rgba(0, 0, 0, 0.65);

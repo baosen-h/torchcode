@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Check, ChevronDown, Play, X } from "lucide-react";
+import { Check, ChevronDown, Clock3, Play, Terminal, X } from "lucide-react";
 import { Progress } from "@/lib/api";
 import { useLanguage } from "@/lib/i18n";
 import { playSfx } from "@/lib/sound-engine";
@@ -37,12 +37,27 @@ export type SubmissionResponse = {
   stderr: string;
 };
 
-export function TestResults({ results, isSubmitting }: { results: SubmissionResponse | null; isSubmitting: boolean }) {
-  const { t } = useLanguage();
+function formatMs(ms: number): string {
+  if (!Number.isFinite(ms)) return "—";
+  return ms < 10 ? `${ms.toFixed(1)} ms` : `${Math.round(ms)} ms`;
+}
+
+export function TestResults({
+  results,
+  isSubmitting,
+  onRunTests,
+}: {
+  results: SubmissionResponse | null;
+  isSubmitting: boolean;
+  onRunTests?: () => void;
+}) {
+  const { t, locale } = useLanguage();
+  const zh = locale === "zh-CN";
   const [selection, setSelection] = useState<{ results: SubmissionResponse | null; index: number }>({
     results: null,
     index: 0,
   });
+  const [subView, setSubView] = useState<"cases" | "output">("cases");
   const lastSoundRef = useRef<SubmissionResponse | null>(null);
 
   useEffect(() => {
@@ -55,8 +70,35 @@ export function TestResults({ results, isSubmitting }: { results: SubmissionResp
     }
   }, [results]);
 
-  if (isSubmitting) return <div className="empty-state">{t("正在执行代码和测试，请稍候…")}</div>;
-  if (!results) return <div className="empty-state"><Play size={34} /><p>{t("点击右上角运行按钮，在这里查看输出与测试结果。")}</p></div>;
+  if (isSubmitting) {
+    return (
+      <div className="tc-results-empty">
+        <div className="tc-results-empty-icon is-running" aria-hidden="true">
+          <Clock3 size={22} />
+        </div>
+        <strong>{t("正在执行代码和测试，请稍候…")}</strong>
+        <span className="muted">{zh ? "正在隔离 Python 进程中运行并记录每条用例耗时" : "Running in an isolated Python process and timing each case"}</span>
+      </div>
+    );
+  }
+
+  if (!results) {
+    return (
+      <div className="tc-results-empty">
+        <div className="tc-results-empty-icon" aria-hidden="true">
+          <Play size={20} />
+        </div>
+        <strong>{zh ? "尚未运行测试" : "No test run yet"}</strong>
+        <p className="muted">{t("点击右上角运行按钮，在这里查看输出与测试结果。")}</p>
+        {onRunTests && (
+          <button type="button" className="button button-small button-primary" onClick={onRunTests}>
+            <Play size={14} />
+            {t("运行测试")}
+          </button>
+        )}
+      </div>
+    );
+  }
 
   const isRunOnly = results.mode === "run";
   const verdict = results.success
@@ -71,20 +113,54 @@ export function TestResults({ results, isSubmitting }: { results: SubmissionResp
   const defaultIndex = firstFailed >= 0 ? firstFailed : 0;
   const selectedIndex = selection.results === results ? selection.index : defaultIndex;
   const activeTest = tests[Math.min(selectedIndex, Math.max(0, tests.length - 1))] || null;
+  const hasGlobalOutput = Boolean(results.stdout || results.stderr);
+  const effectiveView = tests.length > 0 ? subView : "output";
 
   return (
     <div className="test-results lc-test-results">
       <div className="lc-verdict-bar">
-        <span className={`test-verdict ${results.success ? "text-success lc-pass" : "text-error lc-fail"}`}>{verdict}</span>
-        {results.total_time_ms !== undefined && (
-          <span className="lc-verdict-meta">{t("执行用时：{0} ms", Math.round(results.total_time_ms))}</span>
-        )}
-        {!isRunOnly && tests.length > 0 && (
-          <span className="lc-verdict-meta">{t("通过 {0}/{1}", results.passed, results.total)}</span>
-        )}
-        {results.environment && (
-          <span className="lc-verdict-env">{t(results.environment.name)}</span>
-        )}
+        <div className="lc-verdict-left">
+          <span className={`test-verdict ${results.success ? "text-success lc-pass" : "text-error lc-fail"}`}>
+            {results.success ? <Check size={17} strokeWidth={2.8} aria-hidden="true" /> : <X size={17} strokeWidth={2.8} aria-hidden="true" />}
+            {verdict}
+          </span>
+          {!isRunOnly && tests.length > 0 && (
+            <span className={`tc-verdict-pill ${results.success ? "is-pass" : "is-fail"}`}>
+              {zh ? `${results.passed} / ${results.total} 通过` : `${results.passed} / ${results.total} passed`}
+            </span>
+          )}
+          {results.total_time_ms !== undefined && (
+            <span className="lc-verdict-meta">{formatMs(results.total_time_ms)}</span>
+          )}
+        </div>
+        <div className="lc-verdict-right">
+          {results.environment && (
+            <span className="lc-verdict-env">{t(results.environment.name)}</span>
+          )}
+          {tests.length > 0 && hasGlobalOutput && (
+            <div className="tc-seg-switch" role="tablist" aria-label={zh ? "结果视图" : "Result view"}>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={effectiveView === "cases"}
+                className={effectiveView === "cases" ? "is-active" : ""}
+                onClick={() => setSubView("cases")}
+              >
+                {zh ? "用例耗时" : "Cases"}
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={effectiveView === "output"}
+                className={effectiveView === "output" ? "is-active" : ""}
+                onClick={() => setSubView("output")}
+              >
+                <Terminal size={12} aria-hidden="true" />
+                {t("标准输出")}
+              </button>
+            </div>
+          )}
+        </div>
       </div>
 
       {results.warning && <div className="execution-warning">{t(results.warning)}</div>}
@@ -99,9 +175,9 @@ export function TestResults({ results, isSubmitting }: { results: SubmissionResp
         </div>
       )}
 
-      {tests.length > 0 && (
+      {tests.length > 0 && effectiveView === "cases" && (
         <>
-          <div className="lc-case-tabs" role="tablist" aria-label={t("测试用例结果")}>
+          <div className="tc-telemetry-list" role="tablist" aria-label={t("测试用例结果")}>
             {tests.map((test, index) => {
               const isActive = index === selectedIndex;
               return (
@@ -110,13 +186,15 @@ export function TestResults({ results, isSubmitting }: { results: SubmissionResp
                   type="button"
                   role="tab"
                   aria-selected={isActive}
-                  className={`lc-case-tab ${isActive ? "is-active" : ""}`}
+                  className={`tc-telemetry-row ${isActive ? "is-active" : ""} ${test.passed ? "is-pass" : "is-fail"}`}
                   onClick={() => setSelection({ results, index })}
                 >
-                  <span className={`lc-case-badge ${test.passed ? "is-pass" : "is-fail"}`} aria-hidden="true">
-                    {test.passed ? <Check size={11} strokeWidth={3} /> : <X size={11} strokeWidth={3} />}
+                  <span className={`tc-telemetry-status ${test.passed ? "is-pass" : "is-fail"}`}>
+                    {test.passed ? "PASS" : "FAIL"}
                   </span>
-                  <span>Case {index + 1}</span>
+                  <span className="tc-telemetry-idx">{String(index + 1).padStart(2, "0")}</span>
+                  <span className="tc-telemetry-name">{test.name || `${zh ? "用例" : "Case"} ${index + 1}`}</span>
+                  <span className="tc-telemetry-ms">{formatMs(test.time_ms)}</span>
                 </button>
               );
             })}
@@ -125,16 +203,14 @@ export function TestResults({ results, isSubmitting }: { results: SubmissionResp
           {activeTest && (
             <div className="lc-case-panel" role="tabpanel">
               <div className="lc-case-meta">
-                <strong>{activeTest.name}</strong>
-                <span className="muted">{activeTest.time_ms.toFixed(1)} ms</span>
-              </div>
-
-              {activeTest.code && (
-                <div className="lc-block">
-                  <span className="lc-block-label">{t("测试代码")}</span>
-                  <pre className="lc-block-body">{activeTest.code}</pre>
+                <div className="lc-case-meta-title">
+                  <span className="tc-telemetry-idx">{String(selectedIndex + 1).padStart(2, "0")}</span>
+                  <strong>{activeTest.name}</strong>
                 </div>
-              )}
+                <span className={`tc-case-meta-status ${activeTest.passed ? "is-pass" : "is-fail"}`}>
+                  {activeTest.passed ? (zh ? "通过" : "PASS") : (zh ? "失败" : "FAIL")} · {formatMs(activeTest.time_ms)}
+                </span>
+              </div>
 
               {activeTest.failure_detail ? (
                 <>
@@ -144,13 +220,15 @@ export function TestResults({ results, isSubmitting }: { results: SubmissionResp
                       <pre className="lc-block-body">{activeTest.failure_detail.expr}</pre>
                     </div>
                   )}
-                  <div className="lc-block">
-                    <span className="lc-block-label">{t("输出")}</span>
-                    <pre className="lc-block-body is-error">{activeTest.failure_detail.actual ?? "None"}</pre>
-                  </div>
-                  <div className="lc-block">
-                    <span className="lc-block-label">{t("预期结果")}</span>
-                    <pre className="lc-block-body is-pass">{activeTest.failure_detail.expected ?? "—"}</pre>
+                  <div className="lc-diff-grid">
+                    <div className="lc-block">
+                      <span className="lc-block-label">{t("预期结果")}</span>
+                      <pre className="lc-block-body is-pass">{activeTest.failure_detail.expected ?? "—"}</pre>
+                    </div>
+                    <div className="lc-block">
+                      <span className="lc-block-label">{t("实际输出")}</span>
+                      <pre className="lc-block-body is-error">{activeTest.failure_detail.actual ?? "None"}</pre>
+                    </div>
                   </div>
                   {activeTest.error_traceback && (
                     <details className="lc-trace-details lc-trace-standalone">
@@ -176,8 +254,16 @@ export function TestResults({ results, isSubmitting }: { results: SubmissionResp
 
               {activeTest.passed && !activeTest.error_msg && (
                 <div className="lc-block">
-                  <span className="lc-block-label">{t("结果")}</span>
-                  <div className="lc-block-body is-pass">{t("断言全部通过")}</div>
+                  <div className="lc-block-body is-pass">
+                    {zh ? "✓ 断言全部通过" : "✓ All assertions passed"}
+                  </div>
+                </div>
+              )}
+
+              {activeTest.code && (
+                <div className="lc-block">
+                  <span className="lc-block-label">{t("测试代码")}</span>
+                  <pre className="lc-block-body">{activeTest.code}</pre>
                 </div>
               )}
 
@@ -199,18 +285,22 @@ export function TestResults({ results, isSubmitting }: { results: SubmissionResp
         </>
       )}
 
-      {results.stdout && (
-        <div className="lc-block">
-          <span className="lc-block-label">{t("标准输出")}</span>
-          <pre className="lc-block-body">{results.stdout}</pre>
-        </div>
-      )}
+      {(effectiveView === "output" || tests.length === 0) && (
+        <>
+          {results.stdout && (
+            <div className="lc-block">
+              <span className="lc-block-label">{t("标准输出")}</span>
+              <pre className="lc-block-body">{results.stdout}</pre>
+            </div>
+          )}
 
-      {results.stderr && (
-        <div className="lc-block">
-          <span className="lc-block-label">{t("标准错误")}</span>
-          <pre className="lc-block-body is-error">{results.stderr}</pre>
-        </div>
+          {results.stderr && (
+            <div className="lc-block">
+              <span className="lc-block-label">{t("标准错误")}</span>
+              <pre className="lc-block-body is-error">{results.stderr}</pre>
+            </div>
+          )}
+        </>
       )}
 
       {isRunOnly && results.success && !results.stdout && !results.stderr && (

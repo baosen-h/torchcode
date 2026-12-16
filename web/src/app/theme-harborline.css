@@ -585,8 +585,25 @@ html[data-theme="light"] .difficulty-medium,
 html[data-theme="light"] .status-attempted {
   color: #b4690e;
 }
+html[data-theme="light"] .difficulty-easy {
+  color: #136c3e;
+  background: rgba(21, 128, 73, 0.1);
+  border-color: rgba(21, 128, 73, 0.24);
+}
+html[data-theme="light"] .difficulty-medium {
+  color: #9a5512;
+  background: rgba(180, 105, 14, 0.1);
+  border-color: rgba(180, 105, 14, 0.24);
+}
 html[data-theme="light"] .difficulty-hard {
-  color: #c63737;
+  color: #b91c1c;
+  background: rgba(198, 55, 55, 0.1);
+  border-color: rgba(198, 55, 55, 0.24);
+}
+html[data-theme="light"] .difficulty-none {
+  color: #475569;
+  background: #f1f5f9;
+  border-color: #e2e8f0;
 }
 html[data-theme="light"] .workspace-toolbar,
 html[data-theme="light"] .workspace-tabs,
@@ -594,8 +611,8 @@ html[data-theme="light"] .editor-heading,
 html[data-theme="light"] .editor-footer,
 html[data-theme="light"] .reader-chrome-bar,
 html[data-theme="light"] .reader-footer {
-  background: rgba(242, 247, 255, 0.92);
-  border-color: rgba(23, 56, 122, 0.11);
+  background: #ffffff;
+  border-color: #e2e8f0;
   color: #475569;
 }
 html[data-theme="light"] .workspace-left,
@@ -606,14 +623,65 @@ html[data-theme="light"] .pdf-nav-rail,
 html[data-theme="light"] .pdf-nav-panel,
 html[data-theme="light"] .doc-notes-panel,
 html[data-theme="light"] .drawing-panel {
-  background: #f9fbff;
-  border-color: rgba(23, 56, 122, 0.11);
+  background: #f8fafc;
+  border-color: #e2e8f0;
   color: #1e293b;
 }
 html[data-theme="light"] .workspace-tabs > button.active {
   color: #0f172a;
-  background: #f9fbff;
-  border-color: #1d46a8;
+  background: #f8fafc;
+  border-color: #c24417;
+}
+html[data-theme="light"] .md-structured-card,
+html[data-theme="light"] .notes-workspace-card,
+html[data-theme="light"] .lc-verdict-bar,
+html[data-theme="light"] .tc-telemetry-list,
+html[data-theme="light"] .lc-case-panel,
+html[data-theme="light"] .tc-results-empty,
+html[data-theme="light"] .custom-test-card {
+  background: #ffffff;
+  border-color: #e2e8f0;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+}
+html[data-theme="light"] .md-structured-head,
+html[data-theme="light"] .custom-test-heading {
+  background: #f8fafc;
+  border-bottom-color: #e2e8f0;
+}
+html[data-theme="light"] .notes-editor,
+html[data-theme="light"] .notes-preview-body,
+html[data-theme="light"] .lc-block-body,
+html[data-theme="light"] .custom-test-code.field {
+  background: #f8fafc;
+  border-color: #e2e8f0;
+  color: #0f172a;
+}
+html[data-theme="light"] .lc-block-body.is-pass {
+  background: #f0fdf4;
+  border-color: #bbf7d0;
+  color: #15803d;
+}
+html[data-theme="light"] .lc-block-body.is-error {
+  background: #fef2f2;
+  border-color: #fecaca;
+  color: #b91c1c;
+}
+html[data-theme="light"] .tc-seg-switch {
+  background: #f1f5f9;
+  border-color: #e2e8f0;
+}
+html[data-theme="light"] .tc-seg-switch > button.is-active {
+  background: #ffffff;
+  color: #0f172a;
+}
+html[data-theme="light"] .tc-telemetry-row:hover {
+  background: #f8fafc;
+}
+html[data-theme="light"] .tc-telemetry-row.is-active {
+  background: #fff7f3;
+}
+html[data-theme="light"] .category-domain-progress {
+  background: #e2e8f0;
 }
 html[data-theme="light"] .markdown-body {
   color: #1e293b;

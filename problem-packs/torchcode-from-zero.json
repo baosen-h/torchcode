@@ -110,7 +110,8 @@
           "torchcode-build.dedup-category-tags-and-pick-resume-task",
           "torchcode-build.tensor-mastery-cells-and-change-tags",
           "torchcode-build.cjk-bold-normalize-and-answer-images",
-          "torchcode-build.practice-heatmap-streak-and-levels"
+          "torchcode-build.practice-heatmap-streak-and-levels",
+          "torchcode-build.locale-section-heading-and-case-timing"
         ]
       },
       {
@@ -3698,6 +3699,55 @@
           "id": "streak-today-and-yesterday-fallback",
           "name": "当日活跃与昨日回退跨月统计",
           "code": "assert compute_streak({'2026-11-30': 1, '2026-12-01': 2}, '2026-12-01') == 2; assert compute_streak({'2026-12-14': 2, '2026-12-15': 1}, '2026-12-16') == 2; assert compute_streak({'2026-12-14': 2}, '2026-12-16') == 0",
+          "enabled": true
+        }
+      ]
+    },
+    {
+      "key": "torchcode-build.locale-section-heading-and-case-timing",
+      "title": "实现按语言规范化题面小节标题与单用例耗时格式化",
+      "title_en": "Normalize Problem Section Headings by Locale & Format Per-Case Timings",
+      "difficulty": "Easy",
+      "categories": [
+        "Web 开发与数据工程/前端组件与视觉系统"
+      ],
+      "description": "实现 TorchCode 做题工作台中的两个纯函数：`normalize_section_heading(title, locale)` 与 `format_case_timing(ms)`。\n\n### 函数签名\n```python\ndef normalize_section_heading(title: str, locale: str) -> str:\n    # Map Signature / Requirements / Steps / Examples headings cleanly to zh-CN or en\n\ndef format_case_timing(ms: float) -> str:\n    # Format non-finite values as '—', <10ms with 1 decimal, >=10ms rounded integer ms\n```\n\n### 行为要求\n- `normalize_section_heading`: 先去除首尾空白，大小写不敏感匹配：\n  - `Signature` / `函数签名` / `接口签名` → `zh-CN` 返回 `'函数签名'`，`en` 返回 `'Signature'`\n  - `Requirements` / `Requirement` / `要求` / `行为要求` → `zh-CN` 返回 `'行为要求'`，`en` 返回 `'Requirements'`\n  - `Steps` / `实现步骤` / `实现配方` / `API 实现步骤` / `API Implementation Steps` → `zh-CN` 返回 `'API 实现步骤'`，`en` 返回 `'API Implementation Steps'`\n  - 未命中上述规则时原样返回去除首尾空白后的 `title`\n- `format_case_timing`: 若 `not math.isfinite(ms)` 返回 `'—'`；若 `ms < 10` 返回 `f'{ms:.1f} ms'`；否则返回 `f'{round(ms)} ms'`\n\n### API 实现步骤\n1. 在 `normalize_section_heading` 中对 `title.strip()` 做 `.lower()` 归一化后，按 3 组集合查表返回目标语言标题\n2. 在 `format_case_timing` 中先用 `math.isfinite(ms)` 拦截 `nan`/`inf`，再按 `< 10` 分支格式化字符串\n\n> **提示**\n> 统一在渲染层按 `locale` 规范化小节名，可以一次消除全站存量题目的中英文混排问题。",
+      "description_en": "Implement `normalize_section_heading(title, locale)` and `format_case_timing(ms)` used by TorchCode's Problem Workbench section cards and per-case telemetry table.\n\n### Signature\n```python\ndef normalize_section_heading(title: str, locale: str) -> str:\n    # Map Signature / Requirements / Steps headings cleanly to zh-CN or en\n\ndef format_case_timing(ms: float) -> str:\n    # Format non-finite values as '—', <10ms with 1 decimal, >=10ms rounded integer ms\n```\n\n### Requirements\n- `normalize_section_heading`: strip whitespace and match case-insensitively across signature, requirements, and API steps aliases; return cleaned `title` unchanged if unmatched\n- `format_case_timing`: return `'—'` for non-finite values, `f'{ms:.1f} ms'` when `ms < 10`, and `f'{round(ms)} ms'` otherwise\n\n### API Implementation Steps\n1. Normalize `title.strip().lower()` and map through the three alias sets according to `locale == 'zh-CN'`\n2. Guard `math.isfinite(ms)` before choosing 1-decimal vs rounded integer formatting\n\n> **Hint**\n> Normalizing section headers at render time keeps all historical problems language-consistent automatically.",
+      "examples": [
+        {
+          "input": "normalize_section_heading('Requirements', 'zh-CN')",
+          "output": "'行为要求'",
+          "explanation": "中文模式下自动把英文 Requirements 映射为「行为要求」。",
+          "explanation_en": "Maps English Requirements to Chinese heading in zh-CN mode."
+        },
+        {
+          "input": "format_case_timing(6.42)",
+          "output": "'6.4 ms'",
+          "explanation": "小于 10 ms 保留 1 位小数，大于等于 10 ms 取整。",
+          "explanation_en": "Values below 10 ms keep one decimal place; >= 10 ms round to integer ms."
+        }
+      ],
+      "images": [],
+      "initial_code": "import math\n\n# ✏️ YOUR IMPLEMENTATION HERE\n\ndef normalize_section_heading(title: str, locale: str) -> str:\n    pass  # Normalize Signature / Requirements / Steps headings by locale\n\ndef format_case_timing(ms: float) -> str:\n    pass  # Format per-case duration in ms\n",
+      "solution": "### 背景与直觉\n中英双语题库在长期积累后容易出现 `Requirements` 与中文标题混排的现象；同时测试遥测表需要在毫秒级显示上保持紧凑对齐（极快用例保留小数区分度，耗时较长用例取整防抖动）。\n\n### 核心思路与手算推演\n不变量：任意输入均返回合法字符串且不抛出异常。手算 `normalize_section_heading(' Steps ', 'zh-CN')` → 命中步骤集合 → `'API 实现步骤'`；`format_case_timing(14.6)` → `>= 10` → `'15 ms'`。\n\n### 完整代码\n```python\nimport math\n\n_SIG = {\"signature\", \"函数签名\", \"接口签名\"}\n_REQ = {\"requirement\", \"requirements\", \"要求\", \"行为要求\"}\n_STEPS = {\"steps\", \"实现步骤\", \"实现配方\", \"api 实现步骤\", \"api implementation steps\"}\n\ndef normalize_section_heading(title: str, locale: str) -> str:\n    cleaned = title.strip()\n    key = cleaned.lower()\n    zh = locale == \"zh-CN\"\n    if key in _SIG:\n        return \"函数签名\" if zh else \"Signature\"\n    if key in _REQ:\n        return \"行为要求\" if zh else \"Requirements\"\n    if key in _STEPS:\n        return \"API 实现步骤\" if zh else \"API Implementation Steps\"\n    return cleaned\n\ndef format_case_timing(ms: float) -> str:\n    if not math.isfinite(ms):\n        return \"—\"\n    return f\"{ms:.1f} ms\" if ms < 10 else f\"{round(ms)} ms\"\n```\n\n### 复杂度分析\n两个函数均只执行常数次集合哈希查找与数值格式化，时间与空间复杂度均为 $O(1)$。\n\n### 常见误区\n- **忽略大小写与首尾空格**：直接比对原始字符串会漏掉 `' REQUIREMENTS '` 等变体。\n- **未拦截 `NaN` / `inf`**：`round(float('nan'))` 会直接抛出 `ValueError`。\n\n**一句话记住**：标题按 `strip().lower()` 查别名集做语言映射，耗时先判 `isfinite` 再按 10 ms 分档格式化。",
+      "solution_en": "### Context & Intuition\nBilingual problem banks easily accumulate mixed-language headings, while per-case telemetry tables need readable millisecond formatting without crashing on non-finite floats.\n\n### Core Idea & Hand-Worked Trace\nNormalize via `strip().lower()` against fixed alias sets; guard `math.isfinite` before formatting.\n\n### Complete Code\n```python\nimport math\n\n_SIG = {\"signature\", \"函数签名\", \"接口签名\"}\n_REQ = {\"requirement\", \"requirements\", \"要求\", \"行为要求\"}\n_STEPS = {\"steps\", \"实现步骤\", \"实现配方\", \"api 实现步骤\", \"api implementation steps\"}\n\ndef normalize_section_heading(title: str, locale: str) -> str:\n    cleaned = title.strip()\n    key = cleaned.lower()\n    zh = locale == \"zh-CN\"\n    if key in _SIG:\n        return \"函数签名\" if zh else \"Signature\"\n    if key in _REQ:\n        return \"行为要求\" if zh else \"Requirements\"\n    if key in _STEPS:\n        return \"API 实现步骤\" if zh else \"API Implementation Steps\"\n    return cleaned\n\ndef format_case_timing(ms: float) -> str:\n    if not math.isfinite(ms):\n        return \"—\"\n    return f\"{ms:.1f} ms\" if ms < 10 else f\"{round(ms)} ms\"\n```\n\n### Complexity Analysis\nBoth functions run in $O(1)$ time and $O(1)$ space.\n\n### Common Pitfalls\n- **Skipping `.strip().lower()`**: misses mixed-case headings.\n- **Calling `round()` on `NaN`**: raises `ValueError` unless guarded by `math.isfinite`.\n\n**Key Takeaway**: Map trimmed lowercase heading aliases by locale, and guard `isfinite` before 10 ms threshold formatting.",
+      "test_cases": [
+        {
+          "id": "heading-locale-mapping",
+          "name": "中英文小节标题规范化映射",
+          "code": "assert normalize_section_heading('Signature', 'zh-CN') == '函数签名' and normalize_section_heading('Requirements', 'zh-CN') == '行为要求' and normalize_section_heading('Steps', 'zh-CN') == 'API 实现步骤'",
+          "enabled": true
+        },
+        {
+          "id": "heading-english-and-passthrough",
+          "name": "英文模式还原与自定义标题透传",
+          "code": "assert normalize_section_heading('函数签名', 'en') == 'Signature' and normalize_section_heading('行为要求', 'en') == 'Requirements' and normalize_section_heading('  自定义标题  ', 'zh-CN') == '自定义标题'",
+          "enabled": true
+        },
+        {
+          "id": "timing-format-thresholds",
+          "name": "单用例耗时分档与非有限数容错",
+          "code": "assert format_case_timing(6.44) == '6.4 ms' and format_case_timing(14.6) == '15 ms' and format_case_timing(float('nan')) == '—'",
           "enabled": true
         }
       ]

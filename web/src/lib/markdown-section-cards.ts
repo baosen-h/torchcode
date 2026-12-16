@@ -24,10 +24,50 @@ interface HastRootNode {
 type HastNode = HastTextNode | HastElementNode | { type: string; children?: HastNode[]; value?: string };
 
 export type SectionCardKind = "toolbox" | "contract";
+export type SectionLocale = "zh-CN" | "en";
 
 const TOOLBOX_HEADING_PATTERN = /(工具箱|toolbox|常用接口|可用函数|关键定义|definitions?\s*&?\s*apis?)/i;
 const CONTRACT_HEADING_PATTERN = /(契约|任务与规则|规则与契约|任务与契约|contract|task\s*&\s*rules|rules\s*&\s*contract)/i;
-const RECIPE_HEADING_PATTERN = /^(?:steps|实现步骤|实现配方|实现配方\s*[/／]\s*api\s*步骤|api\s*步骤|implementation\s*steps|recipe)$/i;
+const RECIPE_HEADING_PATTERN = /^(?:steps|实现步骤|实现配方|实现配方\s*[/／]\s*api\s*步骤|api\s*实现步骤|api\s*步骤|implementation\s*steps|api\s*implementation\s*steps|recipe)$/i;
+
+interface StructuredSectionMatch {
+  kind: "signature" | "requirements" | "examples" | "solution" | "code" | "pitfalls";
+  title: string;
+}
+
+function matchStructuredSection(headingText: string, locale: SectionLocale): StructuredSectionMatch | null {
+  const cleaned = headingText.trim();
+  const zh = locale === "zh-CN";
+  if (/^(?:signature|函数签名|接口签名)$/i.test(cleaned)) {
+    return { kind: "signature", title: zh ? "函数签名" : "Signature" };
+  }
+  if (/^(?:requirements?|rules?|要求|行为要求|核心要求|规则)$/i.test(cleaned)) {
+    return { kind: "requirements", title: zh ? "行为要求" : "Requirements" };
+  }
+  if (/^(?:architecture|架构|架构说明)$/i.test(cleaned)) {
+    return { kind: "solution", title: zh ? "架构说明" : "Architecture" };
+  }
+  if (/^(?:components?|helpers?|核心组件|辅助函数|辅助接口)$/i.test(cleaned)) {
+    return { kind: "solution", title: zh ? "核心组件" : cleaned };
+  }
+  if (/^(?:key\s*idea|核心思路|核心思想)$/i.test(cleaned)) {
+    return { kind: "solution", title: zh ? "核心思路" : "Key Idea" };
+  }
+  if (/^(?:examples?|示例(?:\s*\d+)?|example\s*\d+)$/i.test(cleaned)) {
+    const num = cleaned.match(/\d+/)?.[0];
+    return { kind: "examples", title: zh ? (num ? `示例 ${num}` : "示例") : (num ? `Example ${num}` : "Examples") };
+  }
+  if (/^(?:完整代码|complete\s*code|reference\s*solution|参考代码)$/i.test(cleaned)) {
+    return { kind: "code", title: zh ? "完整代码" : "Complete Code" };
+  }
+  if (/^(?:常见误区|易错点|common\s*pitfalls|pitfalls)$/i.test(cleaned)) {
+    return { kind: "pitfalls", title: zh ? "常见误区" : "Common Pitfalls" };
+  }
+  if (/^(?:背景与直觉|背景|核心思路与手算推演|手算推演|复杂度分析|边界与验证|context\s*&\s*intuition|core\s*idea(?:\s*&\s*hand-worked\s*trace)?|complexity\s*analysis)$/i.test(cleaned)) {
+    return { kind: "solution", title: cleaned };
+  }
+  return null;
+}
 const HEADING_TAGS = new Set(["h1", "h2", "h3", "h4"]);
 const LIST_TAGS = new Set(["ul", "ol"]);
 const MAX_COLON_HEADER_LENGTH = 140;
@@ -245,8 +285,9 @@ function structureCardListItem(listItem: HastElementNode, kind: SectionCardKind)
   listItem.children = rebuilt;
 }
 
-export function transformSectionCardsTree(tree: HastRootNode): void {
+export function transformSectionCardsTree(tree: HastRootNode, locale: SectionLocale = "zh-CN"): void {
   if (!tree || !Array.isArray(tree.children)) return;
+  const zh = locale === "zh-CN";
   let activeSection: SectionCardKind | null = null;
 
   for (const child of tree.children) {
@@ -282,12 +323,15 @@ export function transformSectionCardsTree(tree: HastRootNode): void {
     activeSection = null;
   }
 
-  // Wrap "Steps" / "实现配方" sections into a clean collapsible API-recipe scaffold (<details open>)
+  // Wrap structured Problem & Solution sections (Signature / Requirements / API Steps / Examples / Solution blocks)
+  // into crisp Scheme-1 elevated cards with strict locale-unified headings (no Chinese/English mixing).
   const wrapped: HastNode[] = [];
   for (let i = 0; i < tree.children.length; i += 1) {
     const node = tree.children[i];
     if (isElement(node) && HEADING_TAGS.has(node.tagName)) {
       const headingText = extractPlainText(node).trim();
+
+      // 1. Collapsible API Implementation Steps scaffold
       if (RECIPE_HEADING_PATTERN.test(headingText)) {
         const bodyNodes: HastNode[] = [];
         let j = i + 1;
@@ -299,9 +343,8 @@ export function transformSectionCardsTree(tree: HastRootNode): void {
           j += 1;
         }
         if (bodyNodes.some((n) => isElement(n))) {
-          const label = /^steps$/i.test(headingText)
-            ? "实现配方 / API Steps"
-            : headingText;
+          const label = zh ? "API 实现步骤" : "API Implementation Steps";
+          const hint = zh ? "可折叠脚手架" : "Collapsible Scaffold";
           wrapped.push({
             type: "element",
             tagName: "details",
@@ -312,13 +355,39 @@ export function transformSectionCardsTree(tree: HastRootNode): void {
                 tagName: "summary",
                 properties: { className: ["md-recipe-summary"] },
                 children: [
-                  { type: "text", value: label },
-                  createElement("span", ["md-recipe-hint"], [{ type: "text", value: "可折叠脚手架" }]),
+                  createElement("span", ["md-recipe-title"], [{ type: "text", value: label }]),
+                  createElement("span", ["md-recipe-hint"], [{ type: "text", value: hint }]),
                 ],
               },
               createElement("div", ["md-recipe-body"], bodyNodes),
             ],
           });
+          i = j - 1;
+          continue;
+        }
+      }
+
+      // 2. Structured elevated section cards (Problem & Solution)
+      const matched = matchStructuredSection(headingText, locale);
+      if (matched) {
+        const bodyNodes: HastNode[] = [];
+        let j = i + 1;
+        while (j < tree.children.length) {
+          const next = tree.children[j];
+          if (isElement(next) && HEADING_TAGS.has(next.tagName)) break;
+          if (isElement(next) && next.tagName === "blockquote" && matched.kind !== "solution") break;
+          bodyNodes.push(next);
+          j += 1;
+        }
+        if (bodyNodes.some((n) => isElement(n))) {
+          wrapped.push(
+            createElement("section", ["md-structured-card", `is-${matched.kind}`], [
+              createElement("div", ["md-structured-head"], [
+                createElement("span", ["md-structured-title"], [{ type: "text", value: matched.title }]),
+              ]),
+              createElement("div", ["md-structured-body"], bodyNodes),
+            ]),
+          );
           i = j - 1;
           continue;
         }
@@ -329,8 +398,9 @@ export function transformSectionCardsTree(tree: HastRootNode): void {
   tree.children = wrapped;
 }
 
-export function rehypeSectionCards() {
+export function rehypeSectionCards(options?: { locale?: SectionLocale }) {
+  const locale = options?.locale ?? "zh-CN";
   return (tree: HastRootNode) => {
-    transformSectionCardsTree(tree);
+    transformSectionCardsTree(tree, locale);
   };
 }

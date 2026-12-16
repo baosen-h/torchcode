@@ -480,6 +480,10 @@ export function ProblemLibrary({ initialLibrary = null }: { initialLibrary?: Lib
             </> : <>
               {groupedCategories.domains.map(({ category, children }) => {
                 const count = categoryCounts.get(category.id);
+                const solved = count?.solved ?? 0;
+                const total = count?.total ?? 0;
+                const pct = total > 0 ? Math.min(100, Math.round((solved / total) * 100)) : 0;
+                const isComplete = total > 0 && solved >= total;
                 const isActive = categoryId === category.id;
                 const hasActiveChild = children.some((child) => child.id === categoryId);
                 const isExpanded = children.length > 0 && (domainExpanded[category.id] ?? (isActive || hasActiveChild));
@@ -495,12 +499,22 @@ export function ProblemLibrary({ initialLibrary = null }: { initialLibrary?: Lib
                       {isExpanded ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
                     </button>}
                     <button
-                      className={`category-link category-link-domain ${children.length ? "has-children" : ""} ${isActive ? "active" : ""}`}
+                      className={`category-link category-link-domain ${children.length ? "has-children" : ""} ${isActive ? "active" : ""} ${isComplete ? "is-complete" : ""}`}
                       aria-pressed={isActive}
                       onClick={() => filter("category", category.id)}
                     >
-                      <span className="category-link-label">{categoryLabel(category)}</span>
-                      <span>{count?.solved ?? 0}/{count?.total ?? 0}</span>
+                      <span className="category-domain-main">
+                        <span className="category-domain-top">
+                          <span className="category-link-label">{categoryLabel(category)}</span>
+                          <span className={`category-domain-count ${isComplete ? "is-complete" : ""}`}>{solved}/{total}</span>
+                        </span>
+                        <span className="category-domain-progress" aria-hidden="true">
+                          <i
+                            className={isComplete ? "is-complete" : pct > 0 ? "is-progress" : ""}
+                            style={{ width: `${pct}%` }}
+                          />
+                        </span>
+                      </span>
                     </button>
                   </div>
                   {isExpanded && <div className="category-tree-children">

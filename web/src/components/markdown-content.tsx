@@ -6,6 +6,7 @@ import { Check, ChevronDown, Copy } from "lucide-react";
 import dynamic from "next/dynamic";
 import remarkGfm from "remark-gfm";
 import { formatCodeLanguage, tokenizeCode } from "@/lib/code-highlight";
+import { useLanguage } from "@/lib/i18n";
 import { rehypeSectionCards } from "@/lib/markdown-section-cards";
 import { AnimatedSvgDiagram } from "./animated-svg-diagram";
 
@@ -252,6 +253,7 @@ function normalizeCjkBoldDelimiters(markdown: string): string {
 }
 
 export const MarkdownContent = memo(function MarkdownContent({ children, preserveHeading = false }: { children: string; preserveHeading?: boolean }) {
+  const { locale } = useLanguage();
   const cleaned = children.replace(/^<!-- \/?torchcode:(?:examples|images) -->\r?$/gm, "");
   const content = normalizeCjkBoldDelimiters(normalizeLatexDelimiters(splitMergedHints(cleaned)));
   const Renderer = /\$|\\\(|\\\[/.test(content) ? MathMarkdown : ReactMarkdown;
@@ -259,6 +261,6 @@ export const MarkdownContent = memo(function MarkdownContent({ children, preserv
     <Renderer urlTransform={(url, key, node) => {
       if (key === "src" && node.tagName === "img" && url.length <= MAX_IMAGE_URL_LENGTH && IMAGE_DATA_URL.test(url)) return url;
       return defaultUrlTransform(url);
-    }} components={{ img: MarkdownImage, blockquote: HintBlock, pre: MarkdownPre }} remarkPlugins={[remarkGfm]} rehypePlugins={[rehypeSectionCards]}>{content}</Renderer>
+    }} components={{ img: MarkdownImage, blockquote: HintBlock, pre: MarkdownPre }} remarkPlugins={[remarkGfm]} rehypePlugins={[[rehypeSectionCards, { locale }]]}>{content}</Renderer>
   </div>;
 });

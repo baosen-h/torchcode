@@ -1,0 +1,42 @@
+{
+  "protocol": 2,
+  "date": "2026-12-16",
+  "previous_release": "overview-heatmap-modal-token-unification-and-notes-polish",
+  "current_release": "workbench-all-tabs-telemetry-and-problem-bank-c1",
+  "comparison_id": "modern-arch-chrome159-20261216",
+  "profile": "windows-local-v2",
+  "runs": 9,
+  "dataset_sha256": "9940cfac68f8d6a88e25541e015c3f5cf57e9b065a60d71c32993d025c10918e",
+  "metrics": {
+    "library-desktop": {
+      "before_ms": 136,
+      "after_ms": 330,
+      "delta_pct": 142.6
+    },
+    "problem-desktop": {
+      "before_ms": 120,
+      "after_ms": 272,
+      "delta_pct": 126.7
+    },
+    "library-mobile": {
+      "before_ms": 889,
+      "after_ms": 993,
+      "delta_pct": 11.7
+    },
+    "problem-mobile": {
+      "before_ms": 871,
+      "after_ms": 917,
+      "delta_pct": 5.3
+    }
+  },
+  "validation": {
+    "typescript": "passed",
+    "production_build": "passed",
+    "architecture": "passed",
+    "ui_ux_audit": "passed",
+    "accessibility_audit": "passed",
+    "design_tokens_dual_theme": "passed",
+    "workflows_failures": 0
+  },
+  "scope": "Implemented Stitch-selected Problem Workbench (A: Scheme 1 structured cards + Scheme 3 per-case timing telemetry table across all 5 tabs, with strict locale-unified section headings eliminating Chinese/English mixing) and Problem Bank (C: Scheme 1 2px domain mastery progress bars, airy rows, and tinted difficulty pill badges) across dark and light themes."
+}
