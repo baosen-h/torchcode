@@ -1,457 +1,180 @@
 "use client";
 
+import * as DropdownMenuPrimitive from "@radix-ui/react-dropdown-menu";
+import * as PopoverPrimitive from "@radix-ui/react-popover";
+import * as SelectPrimitive from "@radix-ui/react-select";
+import * as SliderPrimitive from "@radix-ui/react-slider";
+import * as TooltipPrimitive from "@radix-ui/react-tooltip";
 import { Check, ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
-import {
-  Children,
-  cloneElement,
-  createContext,
-  isValidElement,
-  type KeyboardEvent as ReactKeyboardEvent,
-  type MouseEvent as ReactMouseEvent,
-  type ReactElement,
-  type ReactNode,
-  useCallback,
-  useContext,
-  useEffect,
-  useId,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
+import { type ComponentPropsWithoutRef, type ReactNode, useCallback, useEffect, useRef, useState } from "react";
+import { cn } from "@/lib/cn";
 
-/* ==================== Shared Lightweight Layer Context ==================== */
-type LayerCtx = {
-  open: boolean;
-  setOpen: (next: boolean) => void;
-  toggle: () => void;
-};
-
-const PopoverCtx = createContext<LayerCtx | null>(null);
-const MenuCtx = createContext<LayerCtx | null>(null);
-
-function useOutsideAndEscape(
-  open: boolean,
-  containerRef: React.RefObject<HTMLDivElement | null>,
-  onClose: () => void,
-) {
-  useEffect(() => {
-    if (!open) return;
-    function onPointerDown(event: PointerEvent) {
-      if (event.target instanceof Node && !containerRef.current?.contains(event.target)) {
-        onClose();
-      }
-    }
-    function onKeyDown(event: KeyboardEvent) {
-      if (event.key === "Escape") {
-        event.stopPropagation();
-        onClose();
-        const trigger = containerRef.current?.querySelector<HTMLElement>("button, [tabindex]");
-        trigger?.focus();
-      }
-    }
-    document.addEventListener("pointerdown", onPointerDown);
-    document.addEventListener("keydown", onKeyDown);
-    return () => {
-      document.removeEventListener("pointerdown", onPointerDown);
-      document.removeEventListener("keydown", onKeyDown);
-    };
-  }, [open, containerRef, onClose]);
-}
-
-/* ==================== Popover ==================== */
-export function Popover({
-  open: controlledOpen,
-  onOpenChange,
-  children,
-}: {
-  open?: boolean;
-  onOpenChange?: (open: boolean) => void;
-  children: ReactNode;
-}) {
-  const [innerOpen, setInnerOpen] = useState(false);
-  const open = controlledOpen ?? innerOpen;
-  const setOpen = useCallback(
-    (next: boolean) => {
-      if (controlledOpen === undefined) setInnerOpen(next);
-      onOpenChange?.(next);
-    },
-    [controlledOpen, onOpenChange],
-  );
-  const toggle = useCallback(() => setOpen(!open), [open, setOpen]);
-  const containerRef = useRef<HTMLDivElement>(null);
-  useOutsideAndEscape(open, containerRef, () => setOpen(false));
-  const value = useMemo(() => ({ open, setOpen, toggle }), [open, setOpen, toggle]);
-  return (
-    <PopoverCtx.Provider value={value}>
-      <div ref={containerRef} className="tc-layer-anchor">{children}</div>
-    </PopoverCtx.Provider>
-  );
-}
-
-export function PopoverTrigger({ asChild, children }: { asChild?: boolean; children: ReactNode }) {
-  const ctx = useContext(PopoverCtx);
-  if (!ctx) return <>{children}</>;
-  if (asChild && isValidElement(children)) {
-    const child = children as ReactElement<{
-      onClick?: (e: ReactMouseEvent) => void;
-      "aria-expanded"?: boolean;
-      "data-state"?: string;
-    }>;
-    return cloneElement(child, {
-      "aria-expanded": ctx.open,
-      "data-state": ctx.open ? "open" : "closed",
-      onClick: (event: ReactMouseEvent) => {
-        child.props.onClick?.(event);
-        ctx.toggle();
-      },
-    });
-  }
-  return (
-    <button type="button" aria-expanded={ctx.open} data-state={ctx.open ? "open" : "closed"} onClick={ctx.toggle}>
-      {children}
-    </button>
-  );
-}
+/* ==================== Radix Popover (Floating-UI Portal + Collision Flip) ==================== */
+export const Popover = PopoverPrimitive.Root;
+export const PopoverTrigger = PopoverPrimitive.Trigger;
 
 export function PopoverContent({
-  className = "",
+  className,
   align = "end",
-  children,
-}: {
-  className?: string;
-  align?: "start" | "center" | "end";
-  sideOffset?: number;
-  children: ReactNode;
-}) {
-  const ctx = useContext(PopoverCtx);
-  if (!ctx?.open) return null;
+  sideOffset = 6,
+  collisionPadding = 12,
+  ...props
+}: ComponentPropsWithoutRef<typeof PopoverPrimitive.Content>) {
   return (
-    <div className={`tc-popover-content is-align-${align} ${className}`.trim()} role="dialog">
-      {children}
-    </div>
+    <PopoverPrimitive.Portal>
+      <PopoverPrimitive.Content
+        align={align}
+        sideOffset={sideOffset}
+        collisionPadding={collisionPadding}
+        className={cn("tc-popover-content", className)}
+        {...props}
+      />
+    </PopoverPrimitive.Portal>
   );
 }
 
-/* ==================== DropdownMenu ==================== */
-export function DropdownMenu({ children }: { children: ReactNode }) {
-  const [open, setOpen] = useState(false);
-  const toggle = useCallback(() => setOpen((v) => !v), []);
-  const containerRef = useRef<HTMLDivElement>(null);
-  useOutsideAndEscape(open, containerRef, () => setOpen(false));
-  const value = useMemo(() => ({ open, setOpen, toggle }), [open, toggle]);
-  return (
-    <MenuCtx.Provider value={value}>
-      <div ref={containerRef} className="tc-layer-anchor">{children}</div>
-    </MenuCtx.Provider>
-  );
-}
-
-export function DropdownMenuTrigger({ asChild, children }: { asChild?: boolean; children: ReactNode }) {
-  const ctx = useContext(MenuCtx);
-  if (!ctx) return <>{children}</>;
-  if (asChild && isValidElement(children)) {
-    const child = children as ReactElement<{
-      onClick?: (e: ReactMouseEvent) => void;
-      "aria-haspopup"?: string;
-      "aria-expanded"?: boolean;
-      "data-state"?: string;
-    }>;
-    return cloneElement(child, {
-      "aria-haspopup": "menu",
-      "aria-expanded": ctx.open,
-      "data-state": ctx.open ? "open" : "closed",
-      onClick: (event: ReactMouseEvent) => {
-        child.props.onClick?.(event);
-        ctx.toggle();
-      },
-    });
-  }
-  return (
-    <button type="button" aria-haspopup="menu" aria-expanded={ctx.open} onClick={ctx.toggle}>
-      {children}
-    </button>
-  );
-}
+/* ==================== Radix DropdownMenu (Floating-UI + Roving Focus) ==================== */
+export const DropdownMenu = DropdownMenuPrimitive.Root;
+export const DropdownMenuTrigger = DropdownMenuPrimitive.Trigger;
 
 export function DropdownMenuContent({
-  className = "",
+  className,
   align = "end",
-  children,
-}: {
-  className?: string;
-  align?: "start" | "center" | "end";
-  sideOffset?: number;
-  children: ReactNode;
-}) {
-  const ctx = useContext(MenuCtx);
-  if (!ctx?.open) return null;
+  sideOffset = 6,
+  collisionPadding = 12,
+  ...props
+}: ComponentPropsWithoutRef<typeof DropdownMenuPrimitive.Content>) {
   return (
-    <div className={`tc-dropdown-content is-align-${align} ${className}`.trim()} role="menu">
-      {children}
-    </div>
+    <DropdownMenuPrimitive.Portal>
+      <DropdownMenuPrimitive.Content
+        align={align}
+        sideOffset={sideOffset}
+        collisionPadding={collisionPadding}
+        className={cn("tc-dropdown-content", className)}
+        {...props}
+      />
+    </DropdownMenuPrimitive.Portal>
   );
 }
 
 export function DropdownMenuItem({
-  className = "",
-  disabled = false,
-  asChild = false,
-  onSelect,
-  children,
-}: {
-  className?: string;
-  disabled?: boolean;
-  asChild?: boolean;
-  onSelect?: () => void;
-  children: ReactNode;
-}) {
-  const ctx = useContext(MenuCtx);
-  if (asChild && isValidElement(children)) {
-    const child = children as ReactElement<{
-      className?: string;
-      onClick?: (e: ReactMouseEvent) => void;
-      role?: string;
-    }>;
-    return cloneElement(child, {
-      role: "menuitem",
-      className: `tc-dropdown-item ${className} ${child.props.className ?? ""}`.trim(),
-      onClick: (event: ReactMouseEvent) => {
-        child.props.onClick?.(event);
-        ctx?.setOpen(false);
-        onSelect?.();
-      },
-    });
-  }
-  return (
-    <button
-      type="button"
-      role="menuitem"
-      disabled={disabled}
-      data-disabled={disabled ? "" : undefined}
-      className={`tc-dropdown-item ${className}`.trim()}
-      onClick={() => {
-        if (disabled) return;
-        ctx?.setOpen(false);
-        onSelect?.();
-      }}
-    >
-      {children}
-    </button>
-  );
+  className,
+  ...props
+}: ComponentPropsWithoutRef<typeof DropdownMenuPrimitive.Item>) {
+  return <DropdownMenuPrimitive.Item className={cn("tc-dropdown-item", className)} {...props} />;
 }
 
-export function DropdownMenuLabel({ className = "", children }: { className?: string; children: ReactNode }) {
-  return <div className={`tc-dropdown-label ${className}`.trim()}>{children}</div>;
+export function DropdownMenuLabel({
+  className,
+  ...props
+}: ComponentPropsWithoutRef<typeof DropdownMenuPrimitive.Label>) {
+  return <DropdownMenuPrimitive.Label className={cn("tc-dropdown-label", className)} {...props} />;
 }
 
-export function DropdownMenuSeparator({ className = "" }: { className?: string }) {
-  return <div className={`tc-dropdown-sep ${className}`.trim()} role="separator" />;
+export function DropdownMenuSeparator({
+  className,
+  ...props
+}: ComponentPropsWithoutRef<typeof DropdownMenuPrimitive.Separator>) {
+  return <DropdownMenuPrimitive.Separator className={cn("tc-dropdown-sep", className)} {...props} />;
 }
 
-/* ==================== Select Menu (Zero-Bloat Custom Dark Select) ==================== */
-type SelectCtxValue = {
-  value: string;
-  open: boolean;
-  setOpen: (next: boolean) => void;
-  onSelect: (val: string) => void;
-  labels: Map<string, string>;
-  listboxId: string;
-};
-
-const SelectCtx = createContext<SelectCtxValue | null>(null);
-
-function extractSelectItems(node: ReactNode, map: Map<string, string>) {
-  Children.forEach(node, (child) => {
-    if (!isValidElement(child)) return;
-    const props = child.props as { value?: string; children?: ReactNode };
-    if (child.type === SelectItem && typeof props.value === "string") {
-      const text = typeof props.children === "string" || typeof props.children === "number"
-        ? String(props.children)
-        : Array.isArray(props.children)
-          ? props.children.map((c) => (typeof c === "string" || typeof c === "number" ? String(c) : "")).join("")
-          : props.value;
-      map.set(props.value, text);
-    } else if (props.children) {
-      extractSelectItems(props.children, map);
-    }
-  });
-}
-
-export function Select({
-  value,
-  onValueChange,
-  children,
-}: {
-  value: string;
-  onValueChange: (next: string) => void;
-  children: ReactNode;
-}) {
-  const [open, setOpen] = useState(false);
-  const listboxId = useId();
-  const containerRef = useRef<HTMLDivElement>(null);
-  useOutsideAndEscape(open, containerRef, () => setOpen(false));
-
-  const labels = useMemo(() => {
-    const map = new Map<string, string>();
-    extractSelectItems(children, map);
-    return map;
-  }, [children]);
-
-  const onSelect = useCallback(
-    (next: string) => {
-      setOpen(false);
-      if (next !== value) onValueChange(next);
-      containerRef.current?.querySelector<HTMLButtonElement>("button[role='combobox']")?.focus();
-    },
-    [onValueChange, value],
-  );
-
-  const ctx = useMemo(
-    () => ({ value, open, setOpen, onSelect, labels, listboxId }),
-    [value, open, onSelect, labels, listboxId],
-  );
-
-  return (
-    <SelectCtx.Provider value={ctx}>
-      <div ref={containerRef} className="tc-layer-anchor">{children}</div>
-    </SelectCtx.Provider>
-  );
-}
+/* ==================== Radix Select (Floating-UI + Typeahead + Portal) ==================== */
+export const Select = SelectPrimitive.Root;
+export const SelectValue = SelectPrimitive.Value;
 
 export function SelectTrigger({
-  className = "",
-  "aria-label": ariaLabel,
+  className,
   children,
-}: {
-  className?: string;
-  "aria-label"?: string;
-  children: ReactNode;
-}) {
-  const ctx = useContext(SelectCtx);
-  if (!ctx) return null;
-  function onKeyDown(event: ReactKeyboardEvent<HTMLButtonElement>) {
-    if (!ctx) return;
-    if (event.key === "ArrowDown" || event.key === "ArrowUp" || event.key === "Enter" || event.key === " ") {
-      event.preventDefault();
-      ctx.setOpen(!ctx.open);
-    }
-  }
+  ...props
+}: ComponentPropsWithoutRef<typeof SelectPrimitive.Trigger>) {
   return (
-    <button
-      type="button"
-      role="combobox"
-      aria-label={ariaLabel}
-      aria-controls={ctx.listboxId}
-      aria-expanded={ctx.open}
-      data-state={ctx.open ? "open" : "closed"}
-      className={`tc-select-trigger ${className}`.trim()}
-      onClick={() => ctx.setOpen(!ctx.open)}
-      onKeyDown={onKeyDown}
-    >
+    <SelectPrimitive.Trigger className={cn("tc-select-trigger", className)} {...props}>
       <span className="tc-select-value-wrap">{children}</span>
-      <ChevronDown size={14} className="tc-select-chevron" aria-hidden="true" />
-    </button>
+      <SelectPrimitive.Icon asChild>
+        <ChevronDown size={14} className="tc-select-chevron" aria-hidden="true" />
+      </SelectPrimitive.Icon>
+    </SelectPrimitive.Trigger>
   );
-}
-
-export function SelectValue({ placeholder = "" }: { placeholder?: string }) {
-  const ctx = useContext(SelectCtx);
-  if (!ctx) return null;
-  return <>{ctx.labels.get(ctx.value) ?? placeholder}</>;
 }
 
 export function SelectContent({
-  className = "",
-  align = "end",
+  className,
+  position = "popper",
+  sideOffset = 5,
+  collisionPadding = 12,
   children,
-}: {
-  className?: string;
-  align?: "start" | "center" | "end";
-  children: ReactNode;
-}) {
-  const ctx = useContext(SelectCtx);
-  if (!ctx?.open) return null;
+  ...props
+}: ComponentPropsWithoutRef<typeof SelectPrimitive.Content>) {
   return (
-    <div id={ctx.listboxId} role="listbox" className={`tc-select-content is-align-${align} ${className}`.trim()}>
-      <div className="tc-select-viewport">{children}</div>
-    </div>
+    <SelectPrimitive.Portal>
+      <SelectPrimitive.Content
+        position={position}
+        sideOffset={sideOffset}
+        collisionPadding={collisionPadding}
+        className={cn("tc-select-content", className)}
+        {...props}
+      >
+        <SelectPrimitive.Viewport className="tc-select-viewport">
+          {children}
+        </SelectPrimitive.Viewport>
+      </SelectPrimitive.Content>
+    </SelectPrimitive.Portal>
   );
 }
 
 export function SelectItem({
-  value,
-  className = "",
+  className,
   children,
-}: {
-  value: string;
-  className?: string;
-  children: ReactNode;
-}) {
-  const ctx = useContext(SelectCtx);
-  const selected = ctx?.value === value;
+  ...props
+}: ComponentPropsWithoutRef<typeof SelectPrimitive.Item>) {
   return (
-    <button
-      type="button"
-      role="option"
-      aria-selected={selected}
-      data-state={selected ? "checked" : "unchecked"}
-      className={`tc-select-item ${className}`.trim()}
-      onClick={() => ctx?.onSelect(value)}
-    >
-      <span>{children}</span>
-      {selected && (
-        <span className="tc-select-check" aria-hidden="true">
-          <Check size={13} />
-        </span>
-      )}
-    </button>
+    <SelectPrimitive.Item className={cn("tc-select-item", className)} {...props}>
+      <SelectPrimitive.ItemText>{children}</SelectPrimitive.ItemText>
+      <SelectPrimitive.ItemIndicator className="tc-select-check">
+        <Check size={13} aria-hidden="true" />
+      </SelectPrimitive.ItemIndicator>
+    </SelectPrimitive.Item>
   );
 }
 
-/* ==================== Slider (Zero-Bloat Custom Styled Range) ==================== */
+/* ==================== Radix Slider (Pointer Capture + Keyboard Stepping) ==================== */
 export function Slider({
-  className = "",
-  min = 0,
-  max = 100,
-  step = 1,
-  value,
-  onValueChange,
-  onValueCommit,
-  "aria-label": ariaLabel,
-}: {
-  className?: string;
-  min?: number;
-  max?: number;
-  step?: number;
-  value: number[];
-  onValueChange?: (next: number[]) => void;
-  onValueCommit?: (next: number[]) => void;
-  "aria-label"?: string;
-}) {
-  const current = value[0] ?? min;
-  const pct = max > min ? Math.max(0, Math.min(100, ((current - min) / (max - min)) * 100)) : 0;
+  className,
+  ...props
+}: ComponentPropsWithoutRef<typeof SliderPrimitive.Root>) {
   return (
-    <div className={`tc-slider ${className}`.trim()} style={{ "--tc-slider-pct": `${pct}%` } as React.CSSProperties}>
-      <div className="tc-slider-track" aria-hidden="true">
-        <div className="tc-slider-range" style={{ width: `${pct}%` }} />
-      </div>
-      <input
-        type="range"
-        className="tc-slider-native"
-        aria-label={ariaLabel}
-        min={min}
-        max={max}
-        step={step}
-        value={current}
-        onChange={(event) => onValueChange?.([Number(event.target.value)])}
-        onPointerUp={() => onValueCommit?.([current])}
-        onKeyUp={() => onValueCommit?.([current])}
-      />
-    </div>
+    <SliderPrimitive.Root className={cn("tc-slider", className)} {...props}>
+      <SliderPrimitive.Track className="tc-slider-track">
+        <SliderPrimitive.Range className="tc-slider-range" />
+      </SliderPrimitive.Track>
+      <SliderPrimitive.Thumb className="tc-slider-thumb" />
+    </SliderPrimitive.Root>
   );
 }
 
-/* ==================== Zero-JS Instant Tooltip ==================== */
+/* ==================== Radix Tooltip (Floating-UI Auto-Flip + Portal) ==================== */
+export const TooltipProvider = TooltipPrimitive.Provider;
+export const Tooltip = TooltipPrimitive.Root;
+export const TooltipTrigger = TooltipPrimitive.Trigger;
+
+export function TooltipContent({
+  className,
+  sideOffset = 7,
+  collisionPadding = 10,
+  ...props
+}: ComponentPropsWithoutRef<typeof TooltipPrimitive.Content>) {
+  return (
+    <TooltipPrimitive.Portal>
+      <TooltipPrimitive.Content
+        sideOffset={sideOffset}
+        collisionPadding={collisionPadding}
+        className={cn("tc-tooltip-content", className)}
+        {...props}
+      />
+    </TooltipPrimitive.Portal>
+  );
+}
+
 export function Tip({
   content,
   shortcut,
@@ -460,18 +183,18 @@ export function Tip({
 }: {
   content: string;
   shortcut?: string;
-  side?: "top" | "bottom";
+  side?: "top" | "bottom" | "left" | "right";
   children: ReactNode;
 }) {
   if (!content) return <>{children}</>;
   return (
-    <span className={`tc-tip-wrap is-${side}`}>
-      {children}
-      <span className="tc-tooltip-content" role="tooltip">
+    <Tooltip>
+      <TooltipTrigger asChild>{children}</TooltipTrigger>
+      <TooltipContent side={side}>
         <span>{content}</span>
         {shortcut && <kbd className="tc-tooltip-kbd">{shortcut}</kbd>}
-      </span>
-    </span>
+      </TooltipContent>
+    </Tooltip>
   );
 }
 
@@ -524,7 +247,7 @@ export function SnapCarousel({
   }
 
   return (
-    <div className={`tc-carousel ${canPrev ? "has-prev" : ""} ${canNext ? "has-next" : ""} ${className}`.trim()}>
+    <div className={cn("tc-carousel", canPrev && "has-prev", canNext && "has-next", className)}>
       {canPrev && (
         <button
           type="button"
@@ -537,7 +260,7 @@ export function SnapCarousel({
       )}
       <div
         ref={trackRef}
-        className={`tc-carousel-track ${trackClassName}`.trim()}
+        className={cn("tc-carousel-track", trackClassName)}
         role={role}
         aria-label={ariaLabel}
         onScroll={updateScrollState}

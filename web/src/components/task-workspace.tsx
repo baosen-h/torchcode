@@ -10,6 +10,8 @@ import { ArrowLeft, BookOpen, Check, ChevronDown, Code2, ExternalLink, FolderTre
 import { toast } from "sonner";
 import { api, COMPLETION_LABELS, deleteCustomProblem, errorMessage, problemTitle, safeReturnPath, STATUS_LABELS, TaskDetails, TaskStatus, TestCase } from "@/lib/api";
 import { studyPlanPath, studyProblemPath } from "@/lib/study-plans";
+import { runOptimisticMutation } from "@/lib/optimistic-sync";
+import { type MachineConfig, useStateMachine } from "@/lib/state-machine";
 import { useTaskDraft } from "@/lib/use-task-draft";
 import { useTestCases } from "@/lib/use-test-cases";
 import { useLibraryActions, useLibraryIdentity, useLibraryStructure } from "./library-provider";
@@ -27,6 +29,60 @@ const MarkdownEditor = dynamic(() => import("./markdown-editor").then((module) =
 const TestCasesEditor = dynamic(() => import("./test-cases-editor").then((module) => module.TestCasesEditor), { loading: LoadingState });
 const TaskForm = dynamic(() => import("./task-form").then((module) => module.TaskForm), { loading: DialogLoading });
 const COMPACT_WORKSPACE_QUERY = "(max-width: 760px)";
+
+type RunState = "idle" | "submitting" | "passed" | "failed" | "error";
+type RunContext = { results: SubmissionResponse | null; error: string };
+type RunEvent =
+  | { type: "START" }
+  | { type: "RESOLVE"; results: SubmissionResponse }
+  | { type: "REJECT"; error: string }
+  | { type: "RESET" };
+
+const SUBMISSION_MACHINE: MachineConfig<RunState, RunContext, RunEvent> = {
+  id: "task-submission",
+  initial: "idle",
+  context: { results: null, error: "" },
+  states: {
+    idle: {
+      on: {
+        START: { target: "submitting", assign: () => ({ results: null, error: "" }) },
+        REJECT: { target: "error", assign: (ctx, e) => ({ ...ctx, error: e.error }) },
+        RESET: { target: "idle", assign: () => ({ results: null, error: "" }) },
+      },
+    },
+    submitting: {
+      on: {
+        RESOLVE: {
+          target: "passed",
+          guard: (_, e) => e.results.success,
+          assign: (_, e) => ({ results: e.results, error: "" }),
+        },
+        REJECT: { target: "error", assign: () => ({ results: null, error: "" }) },
+        RESET: { target: "idle", assign: () => ({ results: null, error: "" }) },
+      },
+    },
+    passed: {
+      on: {
+        START: { target: "submitting", assign: () => ({ results: null, error: "" }) },
+        RESET: { target: "idle", assign: () => ({ results: null, error: "" }) },
+        REJECT: { target: "error", assign: (ctx, e) => ({ ...ctx, error: e.error }) },
+      },
+    },
+    failed: {
+      on: {
+        START: { target: "submitting", assign: () => ({ results: null, error: "" }) },
+        RESET: { target: "idle", assign: () => ({ results: null, error: "" }) },
+        REJECT: { target: "error", assign: (ctx, e) => ({ ...ctx, error: e.error }) },
+      },
+    },
+    error: {
+      on: {
+        START: { target: "submitting", assign: () => ({ results: null, error: "" }) },
+        RESET: { target: "idle", assign: () => ({ results: null, error: "" }) },
+      },
+    },
+  },
+};
 
 function subscribeToCompactWorkspace(callback: () => void) {
   const media = window.matchMedia(COMPACT_WORKSPACE_QUERY);
@@ -105,10 +161,12 @@ function LoadedWorkspace({ task, onTaskChange }: { task: TaskDetails; onTaskChan
   const previousProblem = currentPosition > 0 ? currentPlan?.items[currentPosition - 1] : undefined;
   const { draft, updateDraft, flush, saveState, saveError, storageWarning } = useTaskDraft(task);
   const [activeTab, setActiveTab] = useState<"problem" | "solution" | "notes" | "tests" | "results">("problem");
-  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [runMachine, sendRun] = useStateMachine(SUBMISSION_MACHINE);
   const [isBusy, setIsBusy] = useState(false);
-  const [results, setResults] = useState<SubmissionResponse | null>(null);
+  const [failedResult, setFailedResult] = useState<SubmissionResponse | null>(null);
   const [error, setError] = useState("");
+  const isSubmitting = runMachine.value === "submitting";
+  const results = runMachine.context.results ?? failedResult;
   const [isEditing, setIsEditing] = useState(false);
   const [isEditingCategories, setIsEditingCategories] = useState(false);
   const [selectedCategories, setSelectedCategories] = useState(task.category_ids);
@@ -149,20 +207,42 @@ function LoadedWorkspace({ task, onTaskChange }: { task: TaskDetails; onTaskChan
   }
 
   async function updateStatus(status: TaskStatus) {
-    setIsBusy(true);
+    const previousProgress = task.progress;
+    const optimisticProgress: TaskDetails["progress"] = {
+      ...previousProgress,
+      status,
+      solved_at: status === "solved" ? new Date().toISOString() : null,
+      completion_source: status === "solved" ? "manual" : null,
+    };
     setError("");
-    try {
-      const progress = await api<TaskDetails["progress"]>(`/tasks/${task.id}/progress`, { method: "PATCH", body: JSON.stringify({ status }) });
-      onTaskChange({ ...task, progress });
-      updateTaskProgress(task.id, progress);
-      toast.success(status === "solved" ? t("已标记为已解决") : t("已更新题目状态"));
-    } catch (error) { setError(errorMessage(error)); }
-    finally { setIsBusy(false); }
+    await runOptimisticMutation({
+      key: `task-status:${task.id}`,
+      applyOptimistic: () => {
+        onTaskChange({ ...task, progress: optimisticProgress });
+        updateTaskProgress(task.id, optimisticProgress);
+      },
+      rollback: () => {
+        onTaskChange({ ...task, progress: previousProgress });
+        updateTaskProgress(task.id, previousProgress);
+      },
+      commit: () =>
+        api<TaskDetails["progress"]>(`/tasks/${task.id}/progress`, {
+          method: "PATCH",
+          body: JSON.stringify({ status }),
+        }),
+      onSuccess: (progress) => {
+        onTaskChange({ ...task, progress });
+        updateTaskProgress(task.id, progress);
+      },
+      successMessage: status === "solved" ? t("已标记为已解决") : t("已更新题目状态"),
+      errorMessagePrefix: t("状态同步失败"),
+      retryLabel: t("重试"),
+    });
   }
 
   async function runTests() {
-    setIsSubmitting(true);
-    setResults(null);
+    sendRun({ type: "START" });
+    setFailedResult(null);
     setError("");
     setActiveTab("results");
     setCompactPanel("details");
@@ -171,23 +251,32 @@ function LoadedWorkspace({ task, onTaskChange }: { task: TaskDetails; onTaskChan
       let submissionTask = task;
       if (isCustom) {
         try { submissionTask = await testSuite.save(); }
-        catch { setActiveTab("tests"); return; }
+        catch { sendRun({ type: "RESET" }); setActiveTab("tests"); return; }
       }
       const result = await api<SubmissionResponse>(`/submit/${task.id}`, {
         method: "POST", body: JSON.stringify({ code: draft.code, ...(isCustom ? { tests_revision: submissionTask.tests_revision } : {}) }),
       });
-      setResults(result);
+      if (result.success) {
+        sendRun({ type: "RESOLVE", results: result });
+      } else {
+        setFailedResult(result);
+        sendRun({ type: "RESET" });
+      }
       if (result.progress) {
         onTaskChange({ ...submissionTask, progress: { ...submissionTask.progress, ...result.progress } });
         updateTaskProgress(task.id, result.progress);
       }
-    } catch (error) { setError(errorMessage(error)); }
-    finally { setIsSubmitting(false); }
+    } catch (failure) {
+      const msg = errorMessage(failure);
+      setError(msg);
+      sendRun({ type: "REJECT", error: msg });
+    }
   }
 
   function changeTestCases(cases: TestCase[]) {
     testSuite.change(cases);
-    setResults(null);
+    setFailedResult(null);
+    sendRun({ type: "RESET" });
   }
 
   async function saveCategories() {
@@ -263,7 +352,7 @@ function LoadedWorkspace({ task, onTaskChange }: { task: TaskDetails; onTaskChan
             </div>
           </aside>}
         </>}
-        {activeTab === "tests" && isCustom && <TestCasesEditor cases={testSuite.cases} onChange={changeTestCases} onSave={() => void testSuite.save().catch(() => undefined)} onDiscard={() => { testSuite.discard(); setResults(null); }} isDirty={testSuite.isDirty} isSaving={testSuite.isSaving} disabled={isBusy || isSubmitting} error={testSuite.error} />}
+        {activeTab === "tests" && isCustom && <TestCasesEditor cases={testSuite.cases} onChange={changeTestCases} onSave={() => void testSuite.save().catch(() => undefined)} onDiscard={() => { testSuite.discard(); setFailedResult(null); sendRun({ type: "RESET" }); }} isDirty={testSuite.isDirty} isSaving={testSuite.isSaving} disabled={isBusy || isSubmitting} error={testSuite.error} />}
       </div>
     </div>
   );
@@ -318,6 +407,6 @@ function LoadedWorkspace({ task, onTaskChange }: { task: TaskDetails; onTaskChan
     </div>
     {isEditing && <TaskForm task={task} onClose={() => setIsEditing(false)} onSaved={(updated) => { onTaskChange(updated); setIsEditing(false); if (activeTab === "solution" && !updated.solution?.trim()) setActiveTab("problem"); }} />}
     {isEditingCategories && <Modal title={t("调整题目分类")} onClose={() => setIsEditingCategories(false)} isBusy={isBusy}><p className="muted modal-intro">{t("一道题可以属于多个分类；取消全部选择后进入“未分类”。")}</p><CategoryPicker selected={selectedCategories} onChange={setSelectedCategories} /><ErrorNotice message={error} /><div className="modal-actions"><button className="button" onClick={() => setIsEditingCategories(false)} disabled={isBusy}>{t("取消")}</button><button className="button button-primary" disabled={isBusy} onClick={() => void saveCategories()}>{isBusy ? t("保存中…") : t("保存分类")}</button></div></Modal>}
-    {confirmation && <Modal title={confirmation === "delete" ? t("删除这个问题？") : t("重置代码？")} onClose={() => setConfirmation(null)} isBusy={isBusy}><p className="muted">{confirmation === "delete" ? t("“{0}”及其个人解法、代码草稿和完成记录将被删除。建议先在题库页导出备份。", task.title) : t("当前代码草稿将恢复为题目的初始代码。个人解法和完成状态保留。")}</p><ErrorNotice message={error} /><div className="modal-actions"><button className="button" onClick={() => setConfirmation(null)} disabled={isBusy}>{t("取消")}</button><button className={`button ${confirmation === "delete" ? "button-danger" : "button-primary"}`} disabled={isBusy} onClick={() => { if (confirmation === "delete") { void deleteTask(); return; } updateDraft({ code: task.initial_code }); setResults(null); setConfirmation(null); toast.success(t("代码已重置为初始模板")); }}>{isBusy ? t("处理中…") : confirmation === "delete" ? t("确认删除") : t("重置代码")}</button></div></Modal>}
+    {confirmation && <Modal title={confirmation === "delete" ? t("删除这个问题？") : t("重置代码？")} onClose={() => setConfirmation(null)} isBusy={isBusy}><p className="muted">{confirmation === "delete" ? t("“{0}”及其个人解法、代码草稿和完成记录将被删除。建议先在题库页导出备份。", task.title) : t("当前代码草稿将恢复为题目的初始代码。个人解法和完成状态保留。")}</p><ErrorNotice message={error} /><div className="modal-actions"><button className="button" onClick={() => setConfirmation(null)} disabled={isBusy}>{t("取消")}</button><button className={`button ${confirmation === "delete" ? "button-danger" : "button-primary"}`} disabled={isBusy} onClick={() => { if (confirmation === "delete") { void deleteTask(); return; } updateDraft({ code: task.initial_code }); setFailedResult(null); sendRun({ type: "RESET" }); setConfirmation(null); toast.success(t("代码已重置为初始模板")); }}>{isBusy ? t("处理中…") : confirmation === "delete" ? t("确认删除") : t("重置代码")}</button></div></Modal>}
   </main>;
 }

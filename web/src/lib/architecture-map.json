@@ -98,7 +98,13 @@
         "web/src/components/problem-agent.tsx",
         "web/src/components/workspace-code-editor.tsx",
         "web/src/app/(workspace)/study-plans/page.tsx",
-        "web/src/app/(workspace)/study-plans/[id]/page.tsx"
+        "web/src/app/(workspace)/study-plans/[id]/page.tsx",
+        "web/src/lib/cn.ts",
+        "web/src/lib/state-machine.ts",
+        "web/src/lib/optimistic-sync.ts",
+        "web/src/lib/search-worker.ts",
+        "web/src/components/ui/button.tsx",
+        "web/src/components/ui/card.tsx"
       ]
     },
     {
@@ -184,6 +190,20 @@
     }
   ],
   "changes": [
+    {
+      "id": "radix-floating-ui-oklch-statecharts-and-optimistic-sync",
+      "date": "2026-12-16",
+      "title": {
+        "zh-CN": "现代前端架构升级：shadcn/ui + 真 Radix Floating-UI、OKLCH 令牌矩阵、容器查询、状态机、乐观同步与自动对比度治理",
+        "en": "Modern Frontend Architecture: shadcn/ui + Radix Floating-UI, OKLCH Token Matrix, Container Queries, Statecharts, Optimistic Sync & Token Governance"
+      },
+      "summary": {
+        "zh-CN": "全面导入经过行业验证的现代 UI Kit 与前端工程范式：1) 接入 shadcn/ui 标准基础件（`clsx` + `tailwind-merge` + `class-variance-authority` + `web/src/components/ui/{button,card}.tsx`）并全面恢复真正的 Radix UI + Floating-UI 原语（`@radix-ui/react-popover`、`dropdown-menu`、`select`、`slider`、`tooltip`），具备真正的 Portal 越界渲染、视口边缘自动翻转（`collisionPadding`）、键盘方向键漫游与屏幕阅读器完整语义；2) 将全站深色色板升级为 OKLCH 感知均匀算法色阶（`--hue-neutral: 72`、`--hue-brand: 38`）+ 原生 `color-mix(in oklch, ...)` 状态派生 + Tailwind v4 `@theme` 零运行时原子类；3) 为题库、书架、项目库、题集与笔记栏引入 CSS `@container` 容器查询，组件按自身父容器宽度自适应而非仅依赖屏幕宽度；4) 启用 CSS `@view-transition` + `document.startViewTransition`（书架↔阅读器平滑过渡）及 Speculation Rules API（悬停温和预取）；5) 新增严格类型状态机（`state-machine.ts` 驱动做题提交周期）、本地优先乐观同步引擎（`optimistic-sync.ts` 驱动 0ms 刷题状态切换 + 失败自动回滚与重试 Toast）、离主线程 Web Worker 搜索（`search-worker.ts`）以及自动化令牌与 WCAG 对比度治理脚本（`scripts/check_design_tokens.py`）。",
+        "en": "Adopt production-grade modern frontend architecture and shadcn/ui primitives across TorchCode: 1) Installed `clsx`, `tailwind-merge`, and `class-variance-authority`, added shadcn/ui `Button`/`Card` components (`web/src/components/ui/`), and powered all `Popover`, `DropdownMenu`, `Select`, `Slider`, and `Tooltip` controls with real `@radix-ui/*` + Floating-UI Portals, viewport collision flipping, roving keyboard focus, and ARIA semantics; 2) Upgraded the dark theme to a perceptually uniform OKLCH token matrix (`oklch(...)` + `color-mix(in oklch, ...)`) bound to Tailwind v4 `@theme` zero-runtime utilities; 3) Added CSS `@container` intrinsic layouts across Problem Panel, Bookshelf, Projects, Study Plans, and the resizable Notes Rail; 4) Enabled CSS `@view-transition`, `document.startViewTransition` for Bookshelf ↔ Reader transitions, and Speculation Rules API moderate prefetch; 5) Introduced a typed finite statechart engine (`state-machine.ts`) for TaskWorkspace submissions, a local-first optimistic sync engine (`optimistic-sync.ts`) with instant 0ms updates + automatic rollback & Retry toasts, off-main-thread Web Worker search (`search-worker.ts`), and automated OKLCH/WCAG contrast token governance (`scripts/check_design_tokens.py`)."
+      },
+      "problemKey": "torchcode-build.deterministic-statechart-transition-engine",
+      "problemId": "custom_756f8940ee5e59708aa143e75c6ad8ce"
+    },
     {
       "id": "radix-ui-kit-dark-graphite-and-micro-interactions",
       "date": "2026-12-16",

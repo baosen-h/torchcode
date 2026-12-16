@@ -1,10 +1,10 @@
 {
-  "release": "radix-ui-kit-dark-graphite-and-micro-interactions",
+  "release": "radix-floating-ui-oklch-statecharts-and-optimistic-sync",
   "rubric": 2,
   "profile": "windows-local-v2",
-  "date": "2026-12-15T16:36:55+00:00",
-  "chromium": "158.0.8127.108",
-  "course_sha256": "5015fb9489d626b2573cb469bed20923835a540a4a68c8907800a3330ef46061",
+  "date": "2026-12-16T05:17:40+00:00",
+  "chromium": "159.0.8154.59",
+  "course_sha256": "62c9aee52ae4863d9ee06e29d41e2b54b3bfba125e7381cc79d7ac3ff9d58650",
   "runs": 9,
   "dataset_sha256": "9940cfac68f8d6a88e25541e015c3f5cf57e9b065a60d71c32993d025c10918e",
   "environment": {
@@ -21,45 +21,45 @@
   "workflow_dataset": "quality-course-v2",
   "results": {
     "library-desktop": {
-      "value": 371,
+      "value": 268,
       "samples": [
-        197,
-        341,
-        342,
-        354,
-        354,
-        360,
-        371,
-        381,
-        386
+        126,
+        131,
+        137,
+        247,
+        262,
+        262,
+        268,
+        268,
+        276
       ],
       "trials": [
         {
-          "duration_ms": 342
+          "duration_ms": 137
         },
         {
-          "duration_ms": 341
+          "duration_ms": 131
         },
         {
-          "duration_ms": 381
+          "duration_ms": 126
         },
         {
-          "duration_ms": 360
+          "duration_ms": 247
         },
         {
-          "duration_ms": 354
+          "duration_ms": 276
         },
         {
-          "duration_ms": 354
+          "duration_ms": 262
         },
         {
-          "duration_ms": 386
+          "duration_ms": 262
         },
         {
-          "duration_ms": 371
+          "duration_ms": 268
         },
         {
-          "duration_ms": 197
+          "duration_ms": 268
         }
       ],
       "count": 9,
@@ -67,45 +67,45 @@
       "failed": []
     },
     "problem-desktop": {
-      "value": 162,
+      "value": 273,
       "samples": [
-        150,
-        152,
-        153,
-        156,
-        157,
-        160,
-        162,
-        164,
-        173
+        232,
+        243,
+        253,
+        254,
+        263,
+        265,
+        273,
+        276,
+        277
       ],
       "trials": [
         {
-          "duration_ms": 160
+          "duration_ms": 254
         },
         {
-          "duration_ms": 153
+          "duration_ms": 273
         },
         {
-          "duration_ms": 156
+          "duration_ms": 232
         },
         {
-          "duration_ms": 150
+          "duration_ms": 243
         },
         {
-          "duration_ms": 162
+          "duration_ms": 277
         },
         {
-          "duration_ms": 152
+          "duration_ms": 276
         },
         {
-          "duration_ms": 157
+          "duration_ms": 265
         },
         {
-          "duration_ms": 164
+          "duration_ms": 253
         },
         {
-          "duration_ms": 173
+          "duration_ms": 263
         }
       ],
       "count": 9,
@@ -113,45 +113,45 @@
       "failed": []
     },
     "library-mobile": {
-      "value": 1712,
+      "value": 1073,
       "samples": [
-        1197,
-        1230,
-        1248,
-        1294,
-        1300,
-        1602,
-        1712,
-        1749,
-        1760
+        964,
+        966,
+        968,
+        997,
+        1053,
+        1063,
+        1073,
+        1076,
+        1207
       ],
       "trials": [
         {
-          "duration_ms": 1197
+          "duration_ms": 1053
         },
         {
-          "duration_ms": 1760
+          "duration_ms": 997
         },
         {
-          "duration_ms": 1602
+          "duration_ms": 968
         },
         {
-          "duration_ms": 1294
+          "duration_ms": 964
         },
         {
-          "duration_ms": 1749
+          "duration_ms": 1063
         },
         {
-          "duration_ms": 1300
+          "duration_ms": 1073
         },
         {
-          "duration_ms": 1248
+          "duration_ms": 1207
         },
         {
-          "duration_ms": 1230
+          "duration_ms": 1076
         },
         {
-          "duration_ms": 1712
+          "duration_ms": 966
         }
       ],
       "count": 9,
@@ -159,45 +159,45 @@
       "failed": []
     },
     "problem-mobile": {
-      "value": 1503,
+      "value": 1237,
       "samples": [
-        1202,
-        1216,
-        1308,
-        1318,
-        1402,
-        1489,
-        1503,
-        1541,
-        2404
+        935,
+        998,
+        1152,
+        1174,
+        1200,
+        1211,
+        1237,
+        1542,
+        1701
       ],
       "trials": [
         {
-          "duration_ms": 1402
+          "duration_ms": 1152
         },
         {
-          "duration_ms": 1489
+          "duration_ms": 1174
         },
         {
-          "duration_ms": 2404
+          "duration_ms": 1211
         },
         {
-          "duration_ms": 1216
+          "duration_ms": 1701
         },
         {
-          "duration_ms": 1308
+          "duration_ms": 1200
         },
         {
-          "duration_ms": 1202
+          "duration_ms": 1237
         },
         {
-          "duration_ms": 1318
+          "duration_ms": 1542
         },
         {
-          "duration_ms": 1541
+          "duration_ms": 935
         },
         {
-          "duration_ms": 1503
+          "duration_ms": 998
         }
       ],
       "count": 9,
@@ -210,13 +210,13 @@
       "successes": 5
     },
     "random-draw-time": {
-      "value": 247,
+      "value": 229,
       "samples": [
-        210,
-        240,
-        242,
-        247,
-        298
+        102,
+        153,
+        207,
+        229,
+        350
       ],
       "count": 5
     },
@@ -226,13 +226,13 @@
       "successes": 5
     },
     "database-link-time": {
-      "value": 539,
+      "value": 245,
       "samples": [
-        499,
-        516,
-        531,
-        539,
-        555
+        235,
+        244,
+        244,
+        245,
+        252
       ],
       "count": 5
     },
@@ -242,13 +242,13 @@
       "successes": 5
     },
     "course-link-time": {
-      "value": 614,
+      "value": 279,
       "samples": [
-        570,
-        590,
-        600,
-        614,
-        642
+        253,
+        254,
+        261,
+        279,
+        288
       ],
       "count": 5
     },
@@ -258,13 +258,13 @@
       "successes": 5
     },
     "library-search-time": {
-      "value": 203,
+      "value": 130,
       "samples": [
-        190,
-        194,
-        195,
-        203,
-        204
+        122,
+        125,
+        129,
+        130,
+        136
       ],
       "count": 5
     },
@@ -279,13 +279,13 @@
       "successes": 5
     },
     "draft-save-time": {
-      "value": 1116,
+      "value": 1080,
       "samples": [
-        1095,
-        1102,
-        1103,
-        1116,
-        1120
+        1055,
+        1056,
+        1061,
+        1080,
+        1082
       ],
       "count": 5
     },
@@ -295,13 +295,13 @@
       "successes": 5
     },
     "run-tests-time": {
-      "value": 1226,
+      "value": 379,
       "samples": [
-        1200,
-        1221,
-        1222,
-        1226,
-        1236
+        365,
+        368,
+        377,
+        379,
+        388
       ],
       "count": 5
     },
@@ -311,13 +311,13 @@
       "successes": 5
     },
     "read-document-time": {
-      "value": 620,
+      "value": 979,
       "samples": [
-        462,
-        475,
-        609,
-        620,
-        1390
+        476,
+        495,
+        504,
+        979,
+        1005
       ],
       "count": 5
     },
@@ -347,33 +347,33 @@
       "successes": 5
     },
     "auto-time": {
-      "value": 98,
+      "value": 54,
       "samples": [
-        88,
-        94,
-        96,
-        98,
-        106
+        46,
+        48,
+        49,
+        54,
+        58
       ]
     },
     "statement": {
       "value": 1.0,
-      "count": 72,
+      "count": 73,
       "failed": []
     },
     "examples": {
       "value": 1.0,
-      "count": 72,
+      "count": 73,
       "failed": []
     },
     "assertions": {
       "value": 1.0,
-      "count": 72,
+      "count": 73,
       "failed": []
     },
     "reference": {
       "value": 1.0,
-      "count": 72,
+      "count": 73,
       "failed": []
     }
   }

@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { AlertTriangle, Check, CheckCircle2, Copy } from "lucide-react";
 import { useLanguage } from "@/lib/i18n";
+import { Tip } from "./primitives";
 
 export type ProblemQualityCheck = {
   id: string;
@@ -89,10 +90,12 @@ export function ProblemQualityBadge({ quality }: { quality?: ProblemQualityRepor
     : (locale === "en" ? "Missing: " : "缺少：") + missing.join(locale === "en" ? ", " : "、");
 
   return (
-    <span className={`quality-score-pill ${quality.ok ? "is-ok" : "is-warn"}`} title={title}>
-      {quality.ok ? <Check size={11} aria-hidden="true" /> : <AlertTriangle size={11} aria-hidden="true" />}
-      {quality.passed}/{quality.total}
-    </span>
+    <Tip content={title} side="top">
+      <span className={`quality-score-pill ${quality.ok ? "is-ok" : "is-warn"}`} tabIndex={0}>
+        {quality.ok ? <Check size={11} aria-hidden="true" /> : <AlertTriangle size={11} aria-hidden="true" />}
+        {quality.passed}/{quality.total}
+      </span>
+    </Tip>
   );
 }
 

@@ -1,41 +1,42 @@
 {
   "protocol": 2,
   "date": "2026-12-16",
-  "previous_release": "dual-theme-warm-paper-graphite-and-study-plans-ssr",
-  "current_release": "radix-ui-kit-dark-graphite-and-micro-interactions",
-  "comparison_id": "remove-card-system-20261207",
+  "previous_release": "radix-ui-kit-dark-graphite-and-micro-interactions-baseline",
+  "current_release": "radix-floating-ui-oklch-statecharts-and-optimistic-sync",
+  "comparison_id": "modern-arch-chrome159-20261216",
   "profile": "windows-local-v2",
   "runs": 9,
   "dataset_sha256": "9940cfac68f8d6a88e25541e015c3f5cf57e9b065a60d71c32993d025c10918e",
   "metrics": {
     "library-desktop": {
-      "before_ms": 151,
-      "after_ms": 371,
-      "delta_pct": 145.7
+      "before_ms": 126,
+      "after_ms": 268,
+      "delta_pct": 112.7
     },
     "problem-desktop": {
-      "before_ms": 144,
-      "after_ms": 162,
-      "delta_pct": 12.5
+      "before_ms": 124,
+      "after_ms": 273,
+      "delta_pct": 120.2
     },
     "library-mobile": {
-      "before_ms": 905,
-      "after_ms": 1712,
-      "delta_pct": 89.2
+      "before_ms": 1122,
+      "after_ms": 1073,
+      "delta_pct": -4.4
     },
     "problem-mobile": {
-      "before_ms": 919,
-      "after_ms": 1503,
-      "delta_pct": 63.5
+      "before_ms": 1189,
+      "after_ms": 1237,
+      "delta_pct": 4.0
     }
   },
   "validation": {
     "typescript": "passed",
     "production_build": "passed",
     "architecture": "passed",
+    "design_token_governance": "passed",
     "ui_ux_audit": "passed",
     "accessibility_audit": "passed",
     "workflows_failures": 0
   },
-  "scope": "Focused Calm Warm Graphite dark-only design system with zero-bloat accessible UI Kit primitives (Popover, DropdownMenu, Select, Slider, zero-JS Tooltip, custom Warm Graphite Sonner toasts, SnapCarousel, and card micro-interactions) plus SQLite WAL stat race fix."
+  "scope": "shadcn/ui foundation (clsx, tailwind-merge, cva, Button, Card) + real Radix UI Floating-UI Portals (Popover, DropdownMenu, Select, Slider, Tooltip), OKLCH algorithmic color matrix + color-mix(in oklch), CSS @container queries, @view-transition + startViewTransition + Speculation Rules prefetch, deterministic UI statechart (TaskWorkspace), local-first optimistic sync with rollback/retry, off-main-thread Web Worker search, and automated OKLCH/WCAG token governance."
 }

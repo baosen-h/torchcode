@@ -225,14 +225,27 @@ export function DocumentLibrary({ initialLibrary = null }: { initialLibrary?: Li
     return () => controller.abort();
   }, [initialLibrary]);
 
+  function runViewTransition(update: () => void) {
+    const doc = document as Document & { startViewTransition?: (cb: () => void) => void };
+    if (typeof doc.startViewTransition === "function" && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      doc.startViewTransition(update);
+    } else {
+      update();
+    }
+  }
+
   function openDocument(item: StoredDocument) {
-    setSelectedId(item.id);
-    setImportReport(null);
+    runViewTransition(() => {
+      setSelectedId(item.id);
+      setImportReport(null);
+    });
     window.history.replaceState(null, "", `/documents?id=${encodeURIComponent(item.id)}`);
   }
 
   function backToShelf() {
-    setSelectedId("");
+    runViewTransition(() => {
+      setSelectedId("");
+    });
     window.history.replaceState(null, "", "/documents");
   }
 

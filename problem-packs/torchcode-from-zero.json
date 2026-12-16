@@ -104,7 +104,8 @@
           "torchcode-build.batch-enrich-projects-without-n-plus-1",
           "torchcode-build.partition-toolbar-actions-by-priority",
           "torchcode-build.sync-reader-and-app-theme-state",
-          "torchcode-build.clamp-and-snap-carousel-offset"
+          "torchcode-build.clamp-and-snap-carousel-offset",
+          "torchcode-build.deterministic-statechart-transition-engine"
         ]
       },
       {
@@ -3404,6 +3405,55 @@
           "id": "min-step-and-edge-tolerance",
           "name": "窄视口触发最小步长并遵守边缘容差",
           "code": "assert step_carousel(200, 200, 600, -1) == (20, True, True)\nassert step_carousel(182, 200, 600, -1) == (2, False, True)",
+          "enabled": true
+        }
+      ]
+    },
+    {
+      "key": "torchcode-build.deterministic-statechart-transition-engine",
+      "title": "实现带守卫条件与上下文更新的有限状态机引擎",
+      "title_en": "Implement a Guarded Finite State Machine Transition Engine",
+      "difficulty": "Easy",
+      "categories": [
+        "Web 开发与数据工程/数据管线、备份与发布"
+      ],
+      "description": "实现 TorchCode 做题提交状态机使用的纯函数 `run_state_machine(machine, events)`：给定包含初始状态 `initial`、初始上下文 `context` 与状态转移表 `states` 的状态机配置，按顺序处理事件列表，支持可选守卫函数 `guard(ctx, event)` 与上下文更新函数 `assign(ctx, event)`，返回最终 `(state, context)`。\n\n### Signature\n```python\ndef run_state_machine(machine: dict, events: list[dict]) -> tuple[str, dict]:\n    # Process events deterministically and return (final_state, final_context)\n```\n\n### Requirements\n- `machine` 包含 `'initial'`（字符串）、`'context'`（字典）与 `'states'`（映射 `state_name -> {event_type: rule}`）\n- `rule` 可以是目标状态名字符串，也可以是字典 `{'target': str, 'guard': fn?, 'assign': fn?}`\n- 若当前状态未定义该事件类型，或 `guard(ctx, event)` 返回假值，则忽略该事件（保持状态与上下文不变）\n- 不可原地修改输入的 `machine['context']`（应先浅拷贝再执行转移）\n\n### Steps\n1. 初始化 `state = machine['initial']` 与 `ctx = dict(machine.get('context', {}))`\n2. 遍历 `events`，在 `machine['states'].get(state, {})` 中查找 `event['type']` 对应规则\n3. 校验 `guard` 通过后，先按 `assign` 计算新上下文再切换目标状态；返回 `(state, ctx)`\n\n> **提示**\n> 用显式转移表替代一堆互相打架的布尔标志（`isLoading && error && results`），能在架构层面彻底消灭「不可能的 UI 状态」。",
+      "description_en": "Implement `run_state_machine(machine, events)` powering TorchCode's deterministic UI statecharts: given an `initial` state, initial `context`, and `states` transition table supporting optional `guard(ctx, event)` and `assign(ctx, event)`, fold `events` into `(final_state, final_context)`.\n\n### Signature\n```python\ndef run_state_machine(machine: dict, events: list[dict]) -> tuple[str, dict]:\n    # Process events deterministically and return (final_state, final_context)\n```\n\n### Requirements\n- `machine` provides `'initial'` (str), `'context'` (dict), and `'states'` (`state -> {event_type: rule}`)\n- Each `rule` is either a target state string or a dict `{'target': str, 'guard': fn?, 'assign': fn?}`\n- Unknown events for the current state or falsy `guard(ctx, event)` leave `(state, context)` unchanged\n- Never mutate `machine['context']` in place\n\n### Steps\n1. Copy initial `state` and `ctx = dict(machine.get('context', {}))`\n2. For each `event`, look up `rule = machine['states'].get(state, {}).get(event['type'])`\n3. Check optional `guard`, apply optional `assign`, update `state`, and return `(state, ctx)`\n\n> **Hint**\n> Replacing scattered boolean flags with explicit state transitions makes impossible UI states unrepresentable.",
+      "examples": [
+        {
+          "input": "run_state_machine({'initial': 'idle', 'context': {'runs': 0}, 'states': {'idle': {'RUN': {'target': 'running', 'assign': lambda c, e: {**c, 'runs': c['runs'] + 1}}}, 'running': {'DONE': 'passed'}}}, [{'type': 'RUN'}, {'type': 'DONE'}])",
+          "output": "('passed', {'runs': 1})",
+          "explanation": "从 idle 触发 RUN 进入 running 并递增 runs，再触发 DONE 进入 passed。",
+          "explanation_en": "RUN transitions idle -> running and increments runs; DONE transitions running -> passed."
+        },
+        {
+          "input": "run_state_machine({'initial': 'idle', 'context': {'ok': False}, 'states': {'idle': {'GO': {'target': 'done', 'guard': lambda c, e: c['ok']}}}}, [{'type': 'GO'}])",
+          "output": "('idle', {'ok': False})",
+          "explanation": "guard 返回 False，转移被阻断，保持在 idle。",
+          "explanation_en": "Guard returns False so the transition is blocked and state stays idle."
+        }
+      ],
+      "images": [],
+      "initial_code": "# ✏️ YOUR IMPLEMENTATION HERE\n\ndef run_state_machine(machine: dict, events: list[dict]) -> tuple[str, dict]:\n    pass  # Return (final_state, final_context) without mutating machine['context']\n",
+      "solution": "### 背景与直觉\n复杂前端页面常见 `isSubmitting`、`error`、`results` 多个独立布尔/状态并存，一旦异步请求乱序返回就可能出现「既在加载中又报错还展示旧结果」的幽灵态。有限状态机把每个状态下允许响应的事件写成显式表，非法转移天然被丢弃。\n\n### 核心思路与手算推演\n先复制初始上下文 `ctx = dict(machine.get('context', {}))`，再按事件序列逐条查表：字符串规则直接切状态；字典规则先验 `guard`，通过后先算 `assign` 再切 `target`。\n手算样例：`idle --RUN--> running (runs=1) --DONE--> passed`，若在 `idle` 收到未注册的 `DONE` 则直接忽略。\n\n### 完整代码\n```python\ndef run_state_machine(machine: dict, events: list[dict]) -> tuple[str, dict]:\n    state = str(machine['initial'])\n    ctx = dict(machine.get('context', {}))\n    states = machine.get('states', {})\n    for event in events:\n        rule = states.get(state, {}).get(event.get('type'))\n        if rule is None:\n            continue\n        if isinstance(rule, str):\n            state = rule\n            continue\n        guard = rule.get('guard')\n        if guard is not None and not guard(ctx, event):\n            continue\n        assign = rule.get('assign')\n        if assign is not None:\n            ctx = dict(assign(ctx, event))\n        state = str(rule['target'])\n    return state, ctx\n```\n\n### 复杂度分析\n设事件序列长度为 `M`。每次转移只做常量次哈希查找与函数调用，总时间复杂度 $O(M)$；若不计上下文拷贝大小，额外空间复杂度 $O(1)$。\n\n### 常见误区\n- **原地修改 `machine['context']`**：重复调用同一个状态机配置时会导致历史状态污染。\n- **守卫失败后仍然执行 `assign`**：必须先验 `guard`，不通过立即 `continue`。\n- **未区分字符串简写规则与字典规则**：`isinstance(rule, str)` 需单独分支处理。\n\n**一句话记住**：先查当前态转移表，再验 `guard`，最后不可变更新 `ctx` 并切换 `target`。",
+      "solution_en": "### Context & Intuition\nIndependent booleans like `isSubmitting`, `error`, and `results` easily drift into impossible combinations under async races. A finite statechart enumerates legal transitions per state and drops invalid events cleanly.\n\n### Core Idea & Hand-Worked Trace\nCopy `machine['context']`, fold over `events`, check optional `guard`, compute `assign`, and move to `target`.\nTrace: `idle --RUN--> running (runs=1) --DONE--> passed`; an unexpected `DONE` in `idle` is ignored.\n\n### Complete Code\n```python\ndef run_state_machine(machine: dict, events: list[dict]) -> tuple[str, dict]:\n    state = str(machine['initial'])\n    ctx = dict(machine.get('context', {}))\n    states = machine.get('states', {})\n    for event in events:\n        rule = states.get(state, {}).get(event.get('type'))\n        if rule is None:\n            continue\n        if isinstance(rule, str):\n            state = rule\n            continue\n        guard = rule.get('guard')\n        if guard is not None and not guard(ctx, event):\n            continue\n        assign = rule.get('assign')\n        if assign is not None:\n            ctx = dict(assign(ctx, event))\n        state = str(rule['target'])\n    return state, ctx\n```\n\n### Complexity Analysis\nFor `M` events: $O(M)$ time and $O(1)$ auxiliary space beyond context copies.\n\n### Common Pitfalls\n- **Mutating `machine['context']` in place**: leaks state across runs.\n- **Running `assign` when `guard` fails**: always guard before updating context.\n- **Forgetting string shorthand rules**: handle `isinstance(rule, str)` cleanly.\n\n**Key Takeaway**: Table-lookup by `(state, event)`, gate with `guard`, then update context and target immutably.",
+      "test_cases": [
+        {
+          "id": "valid-sequence-updates-state-and-context",
+          "name": "合法事件序列正确转移并更新上下文",
+          "code": "m = {'initial': 'idle', 'context': {'runs': 0}, 'states': {'idle': {'RUN': {'target': 'running', 'assign': lambda c, e: {**c, 'runs': c['runs'] + 1}}}, 'running': {'DONE': 'passed'}}}\nassert run_state_machine(m, [{'type': 'RUN'}, {'type': 'DONE'}]) == ('passed', {'runs': 1})\nassert m['context'] == {'runs': 0}",
+          "enabled": true
+        },
+        {
+          "id": "guard-blocks-invalid-transition",
+          "name": "守卫条件不满足时阻断转移与赋值",
+          "code": "m = {'initial': 'idle', 'context': {'ready': False, 'count': 0}, 'states': {'idle': {'GO': {'target': 'done', 'guard': lambda c, e: c['ready'], 'assign': lambda c, e: {**c, 'count': 99}}}}}\nassert run_state_machine(m, [{'type': 'GO'}]) == ('idle', {'ready': False, 'count': 0})",
+          "enabled": true
+        },
+        {
+          "id": "unknown-events-are-ignored",
+          "name": "当前状态未定义的事件被安全忽略",
+          "code": "m = {'initial': 'idle', 'context': {}, 'states': {'idle': {'START': 'busy'}, 'busy': {'STOP': 'idle'}}}\nassert run_state_machine(m, [{'type': 'STOP'}, {'type': 'START'}, {'type': 'START'}, {'type': 'STOP'}]) == ('idle', {})",
           "enabled": true
         }
       ]

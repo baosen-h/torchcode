@@ -7,9 +7,10 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowDownToLine, ArrowUpFromLine, Check, ChevronDown, ChevronRight, Circle, Clock3, ExternalLink, FolderTree, Plus, Search, Sparkles, Type, X } from "lucide-react";
-import { toast } from "sonner";
 import { api, type Category, clearTaskCache, COMPLETION_LABELS, errorMessage, type Library, problemTitle, STATUS_LABELS, Task, TaskDetails } from "@/lib/api";
 import { categoryKind, categoryTagClass, countCategoryProblems, findCategories, groupCategoriesByLayer, matchingCategoryIds, sortCategoriesByLayer } from "@/lib/categories";
+import { runOptimisticMutation } from "@/lib/optimistic-sync";
+import { searchOffMainThread } from "@/lib/search-worker";
 import { CategorySearch } from "./category-search";
 import { useLibrary } from "./library-provider";
 import { ListPagination } from "./list-pagination";
@@ -170,15 +171,38 @@ export function ProblemLibrary({ initialLibrary = null }: { initialLibrary?: Lib
   }
 
   async function toggleSolved(task: Task) {
+    if (busyId === task.id) return;
     setBusyId(task.id);
     setError("");
+    const previousProgress = task.progress;
+    const nextStatus = previousProgress.status === "solved" ? "todo" : "solved";
     try {
-      const nextStatus = task.progress.status === "solved" ? "todo" : "solved";
-      const progress = await api<Task["progress"]>(`/tasks/${task.id}/progress`, { method: "PATCH", body: JSON.stringify({ status: nextStatus }) });
-      updateTaskProgress(task.id, progress);
-      toast.success(nextStatus === "solved" ? t("已标记为已解决") : t("已更新题目状态"));
-    } catch (error) { setError(errorMessage(error)); }
-    finally { setBusyId(""); }
+      await runOptimisticMutation({
+        key: `task-status:${task.id}`,
+        applyOptimistic: () => {
+          updateTaskProgress(task.id, {
+            ...previousProgress,
+            status: nextStatus,
+            solved_at: nextStatus === "solved" ? new Date().toISOString() : null,
+            completion_source: nextStatus === "solved" ? "manual" : null,
+          });
+        },
+        rollback: () => {
+          updateTaskProgress(task.id, previousProgress);
+        },
+        commit: () =>
+          api<Task["progress"]>(`/tasks/${task.id}/progress`, {
+            method: "PATCH",
+            body: JSON.stringify({ status: nextStatus }),
+          }),
+        onSuccess: (progress) => updateTaskProgress(task.id, progress),
+        successMessage: nextStatus === "solved" ? t("已标记为已解决") : t("已更新题目状态"),
+        errorMessagePrefix: t("状态同步失败"),
+        retryLabel: t("重试"),
+      });
+    } finally {
+      setBusyId("");
+    }
   }
 
   async function selectBackup(event: ChangeEvent<HTMLInputElement>) {
@@ -254,6 +278,21 @@ export function ProblemLibrary({ initialLibrary = null }: { initialLibrary?: Lib
   const searchableTasks = useMemo(() => tasks.map((task) => ({
     task, text: [task.title, task.title_zh, task.title_en, task.search_text].join("\n").toLocaleLowerCase(),
   })), [tasks]);
+  const [workerMatchIds, setWorkerMatchIds] = useState<Set<string> | null>(null);
+  useEffect(() => {
+    if (!searchTerm || searchableTasks.length < 180) {
+      const frame = window.requestAnimationFrame(() => setWorkerMatchIds(null));
+      return () => window.cancelAnimationFrame(frame);
+    }
+    let cancelled = false;
+    void searchOffMainThread(
+      searchableTasks.map(({ task, text }) => ({ id: task.id, haystack: text })),
+      searchTerm,
+    ).then((ids) => {
+      if (!cancelled) setWorkerMatchIds(new Set(ids));
+    });
+    return () => { cancelled = true; };
+  }, [searchableTasks, searchTerm]);
   const filteredTasks = useMemo(() => searchableTasks.filter(({ task, text }) => {
     const isCourse = courseTaskIds.has(task.id);
     // Isolate auto-synced website build course exercises from the default ML problem list unless explicitly requested or searched.
@@ -270,7 +309,7 @@ export function ProblemLibrary({ initialLibrary = null }: { initialLibrary?: Lib
         ? !task.category_ids.length
         : task.category_ids.some((id) => activeCategoryIds?.has(id))
     );
-    const matchesQuery = text.includes(searchTerm);
+    const matchesQuery = workerMatchIds ? workerMatchIds.has(task.id) : text.includes(searchTerm);
     return matchesCategory && matchesQuery && matchesSource
       && (!difficulty || (difficulty === "unset" ? !task.difficulty : task.difficulty === difficulty))
       && (!status || (status === "unexplored" ? (task.progress.status === "todo" && !task.progress.last_opened_at) : task.progress.status === status));
@@ -281,7 +320,7 @@ export function ProblemLibrary({ initialLibrary = null }: { initialLibrary?: Lib
     if (first.source !== second.source) return first.source === "custom" ? -1 : 1;
     if (first.source === "custom") return second.created_at.localeCompare(first.created_at);
     return ({ "": 3, Easy: 0, Medium: 1, Hard: 2 }[first.difficulty] - { "": 3, Easy: 0, Medium: 1, Hard: 2 }[second.difficulty]) || first.title.localeCompare(second.title);
-  }), [searchableTasks, courseTaskIds, searchTerm, categoryId, activeCategoryIds, source, difficulty, status, sort, locale]);
+  }), [searchableTasks, workerMatchIds, courseTaskIds, searchTerm, categoryId, activeCategoryIds, source, difficulty, status, sort, locale]);
   const hasFilters = Boolean(query || categoryId || source || difficulty || status);
   const pageCount = Math.max(1, Math.ceil(filteredTasks.length / PROBLEMS_PER_PAGE));
   const currentPage = Number.isSafeInteger(requestedPage) ? Math.min(pageCount, Math.max(1, requestedPage)) : 1;

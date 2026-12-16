@@ -1233,4 +1233,5 @@ export const ENGLISH: Record<string, string> = {
   "运行当前代码": "Run current code",
   "运行全部测试用例": "Run all test cases",
   "代码已重置为初始模板": "Code reset to starter template",
+  "状态同步失败": "Status sync failed",
 };
