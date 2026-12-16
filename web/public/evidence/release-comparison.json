@@ -1,32 +1,32 @@
 {
   "protocol": 2,
   "date": "2026-12-16",
-  "previous_release": "overview-heatmap-modal-token-unification-and-notes-polish",
-  "current_release": "workbench-all-tabs-telemetry-and-problem-bank-c1",
+  "previous_release": "workbench-all-tabs-telemetry-and-problem-bank-c1",
+  "current_release": "environments-v2-master-detail-and-local-wsl-unification",
   "comparison_id": "modern-arch-chrome159-20261216",
   "profile": "windows-local-v2",
   "runs": 9,
   "dataset_sha256": "9940cfac68f8d6a88e25541e015c3f5cf57e9b065a60d71c32993d025c10918e",
   "metrics": {
     "library-desktop": {
-      "before_ms": 136,
-      "after_ms": 330,
-      "delta_pct": 142.6
+      "before_ms": 330,
+      "after_ms": 333,
+      "delta_pct": 0.9
     },
     "problem-desktop": {
-      "before_ms": 120,
-      "after_ms": 272,
-      "delta_pct": 126.7
+      "before_ms": 272,
+      "after_ms": 290,
+      "delta_pct": 6.6
     },
     "library-mobile": {
-      "before_ms": 889,
-      "after_ms": 993,
-      "delta_pct": 11.7
+      "before_ms": 993,
+      "after_ms": 1320,
+      "delta_pct": 32.9
     },
     "problem-mobile": {
-      "before_ms": 871,
-      "after_ms": 917,
-      "delta_pct": 5.3
+      "before_ms": 917,
+      "after_ms": 1077,
+      "delta_pct": 17.4
     }
   },
   "validation": {
@@ -38,5 +38,5 @@
     "design_tokens_dual_theme": "passed",
     "workflows_failures": 0
   },
-  "scope": "Implemented Stitch-selected Problem Workbench (A: Scheme 1 structured cards + Scheme 3 per-case timing telemetry table across all 5 tabs, with strict locale-unified section headings eliminating Chinese/English mixing) and Problem Bank (C: Scheme 1 2px domain mastery progress bars, airy rows, and tinted difficulty pill badges) across dark and light themes."
+  "scope": "Rebuilt /environments into Stitch Scheme 2 (wide Master-Detail table + 2-column core packages & quick install/console cards), unified Server Judge Runtimes and Local Windows/WSL2 Project Envs under dual CapsuleTabs synced with /projects via local-envs.ts, replaced all remaining native <select> elements with Radix Select inside the Create Environment modal, neutralized stray blue/violet badges in projects.css, and added full neutral light-mode parity."
 }

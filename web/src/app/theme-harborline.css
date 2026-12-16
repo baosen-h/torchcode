@@ -1117,3 +1117,88 @@ html[data-theme="light"] .login-field {
   background: #ffffff;
   border-color: rgba(23, 56, 122, 0.16);
 }
+html[data-theme="light"] .env-v2-card {
+  background: #ffffff;
+  border-color: #e2e8f0;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+}
+html[data-theme="light"] .env-v2-scope-hint,
+html[data-theme="light"] .env-v2-subtle-pill {
+  background: #ffffff;
+  border-color: #e2e8f0;
+  color: #475569;
+}
+html[data-theme="light"] .env-v2-count,
+html[data-theme="light"] .env-v2-kind-pill,
+html[data-theme="light"] .env-v2-status-pill {
+  background: #f1f5f9;
+  border-color: #e2e8f0;
+  color: #334155;
+}
+html[data-theme="light"] .env-v2-kind-pill.is-mint,
+html[data-theme="light"] .env-v2-pkg-ok,
+html[data-theme="light"] .env-v2-status-pill.is-active {
+  background: #ecfdf5;
+  border-color: #a7f3d0;
+  color: #047857;
+}
+html[data-theme="light"] .env-v2-status-pill.is-active i,
+html[data-theme="light"] .env-v2-pkg-dot {
+  background: #10b981;
+  box-shadow: none;
+}
+html[data-theme="light"] .env-v2-table tbody tr:hover {
+  background: #f8fafc;
+}
+html[data-theme="light"] .env-v2-table tbody tr.is-selected-row {
+  background: #fff7f3;
+}
+html[data-theme="light"] .env-v2-cmd-cell code,
+html[data-theme="light"] .env-v2-pkg-list,
+html[data-theme="light"] .env-v2-console,
+html[data-theme="light"] .env-v2-guide-item,
+html[data-theme="light"] .env-v2-empty-hint {
+  background: #f8fafc;
+  border-color: #e2e8f0;
+}
+html[data-theme="light"] .env-v2-cmd-cell code {
+  color: #9a3412;
+}
+html[data-theme="light"] .env-v2-pkg-right code {
+  background: #ffffff;
+  border-color: #e2e8f0;
+  color: #334155;
+}
+html[data-theme="light"] .env-v2-console pre,
+html[data-theme="light"] .env-v2-console-idle {
+  color: #1e293b;
+}
+html[data-theme="light"] .env-v2-tpl-btn {
+  background: #f1f5f9;
+  border-color: #e2e8f0;
+  color: #334155;
+}
+html[data-theme="light"] .env-v2-tpl-btn:hover {
+  background: #fff7f3;
+  border-color: #c24417;
+  color: #9a3412;
+}
+html[data-theme="light"] .env-v2-check {
+  color: #334155;
+}
+html[data-theme="light"] .project-env-kind-badge.is-wsl-uv,
+html[data-theme="light"] .project-env-kind-badge.is-wsl-venv {
+  background: #f1f5f9;
+  border-color: #e2e8f0;
+  color: #334155;
+}
+html[data-theme="light"] .project-env-kind-badge.is-wsl-auto {
+  background: #ecfdf5;
+  border-color: #a7f3d0;
+  color: #047857;
+}
+html[data-theme="light"] .project-env-kind-badge.is-windows {
+  background: #fff7f3;
+  border-color: #fed7aa;
+  color: #c2410c;
+}

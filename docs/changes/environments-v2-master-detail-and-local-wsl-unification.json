@@ -1,0 +1,70 @@
+{
+  "change": {
+    "id": "environments-v2-master-detail-and-local-wsl-unification",
+    "date": "2026-12-16",
+    "title": {
+      "zh-CN": "重构运行环境页为 Stitch 方案 2 主从宽表，并打通服务器判题环境与本机 WSL2 项目环境双标签统一管理",
+      "en": "Rebuild Environments Page into Stitch Scheme 2 Master-Detail Table & Unify Server Judge + Local WSL2 Project Runtimes"
+    },
+    "summary": {
+      "zh-CN": "按照 Google Stitch 选定的方案 2（Master-Detail 宽表）重写 `/environments` 页面（`environment-manager.tsx`、`library.css`、`theme-harborline.css`），并同时解决项目 WSL2 本机环境分散管理问题：1) 顶部新增 `CapsuleTabs` 双标签（「服务器判题环境」|「本机项目环境 (Windows / WSL2)」），本机标签页直接复用 `web/src/lib/local-envs.ts` 的 `localStorage` 状态并与 `/projects` 实时同步，既集中管理又彻底隔离 VPS 判题路径与本机 GPU 路径；2) 服务器标签页升级为全宽主表（名称与路径 / 类型 / Python 版本 / 核心包 `torch ✓` `numpy ✓` / 状态 / 操作）+ 下方双栏详情卡（左侧直连 `/environments/packages` 展示 `torch/numpy/einops/triton` 等核心包版本，右侧提供单行快速安装与深色控制台日志）；3) 将「新建运行环境」收纳入模态弹窗并全部替换为统一 Radix `<Select>`（消除全页最后一个原生 `<select>`），同时清理 `projects.css` 中 `WSL2 · uv / .venv` 徽章残留的蓝紫漂移色并补齐日间双生浅色模式样式。",
+      "en": "Rebuilt `/environments` following Stitch Scheme 2 (Master-Detail Table) and unified local Windows/WSL2 project runtimes alongside server judge runtimes: 1) Added top `CapsuleTabs` switching cleanly between Server Judge Runtimes and Local Project Envs (Windows / WSL2), backed by the same `local-envs.ts` store used by `/projects` while keeping server vs local boundaries explicit; 2) Replaced cramped narrow cards with a wide full-width environment table plus a 2-column detail row (live core package versions on the left, quick pip install bar + monospace runtime console on the right); 3) Moved environment creation into a unified Radix `<Select>` modal (removing all remaining native `<select>` controls), neutralized stray blue/purple pills on `.project-env-kind-badge` in `projects.css`, and added full neutral light-mode parity."
+    }
+  },
+  "section": "六、实现练习",
+  "paths": {
+    "web": [
+      "web/src/components/environment-manager.tsx",
+      "web/src/app/library.css",
+      "web/src/app/projects.css",
+      "web/src/app/theme-harborline.css"
+    ]
+  },
+  "problem": {
+    "key": "torchcode-build.unified-local-env-kind-and-default-toggle",
+    "title": "实现本机 WSL2/Windows 环境类型识别与唯一默认环境切换",
+    "title_en": "Detect Local WSL2/Windows Env Kind & Toggle Unique Default Runtime",
+    "difficulty": "Easy",
+    "categories": ["Web 开发与数据工程/前端组件与视觉系统"],
+    "description": "实现 TorchCode 统一运行环境页（`/environments` 与 `/projects` 共用）中的两个纯函数：`detect_local_env_kind(command)` 与 `set_default_env(envs, target_id)`。\n\n### 函数签名\n```python\ndef detect_local_env_kind(command: str) -> str:\n    # Classify 'auto:wsl-uv', WSL2 uv, WSL2 .venv, or Windows Python path\n\ndef set_default_env(envs: list[dict], target_id: str) -> list[dict]:\n    # Return a new list where only target_id has is_default=True (if target_id exists)\n```\n\n### 行为要求\n- `detect_local_env_kind(command)`: 去除首尾空白后按以下优先级判定：\n  1. 等于 `'auto:wsl-uv'`（忽略大小写）→ 返回 `'wsl-auto'`\n  2. 包含 `'uv run'`（忽略大小写）→ 返回 `'wsl-uv'`\n  3. 以 `~/` 或 `/` 开头，或包含 `'/bin/python'` → 返回 `'wsl-venv'`\n  4. 其余情况（如 Windows 盘符路径 `F:\\...\\python.exe`）→ 返回 `'windows'`\n- `set_default_env(envs, target_id)`: 不原地修改输入列表及内部字典；若 `target_id` 存在于 `envs` 中，则仅该项 `is_default=True`，其余项 `is_default=False`；若 `target_id` 不存在，则保持原有 `is_default` 不变并返回浅拷贝。\n\n### API 实现步骤\n1. 在 `detect_local_env_kind` 中对 `command.strip()` 与其小写串依次判断上述 4 条规则\n2. 在 `set_default_env` 中先检查 `any(e['id'] == target_id for e in envs)`；存在时用字典解包 `{**e, 'is_default': e['id'] == target_id}` 构造新列表，否则返回 `[dict(e) for e in envs]`\n\n> **提示**\n> 统一在 `local-envs.ts` 中维护唯一默认环境不变量，才能保证在 `/environments` 切换默认 WSL2 环境后，`/projects` 新建实战项目立即同步生效。",
+    "description_en": "Implement `detect_local_env_kind(command)` and `set_default_env(envs, target_id)` shared by TorchCode's unified `/environments` and `/projects` runtime managers.\n\n### Signature\n```python\ndef detect_local_env_kind(command: str) -> str:\n    # Classify 'auto:wsl-uv', WSL2 uv, WSL2 .venv, or Windows Python path\n\ndef set_default_env(envs: list[dict], target_id: str) -> list[dict]:\n    # Return a new list where only target_id has is_default=True (if target_id exists)\n```\n\n### Requirements\n- `detect_local_env_kind`: strip whitespace and classify in priority order: `'auto:wsl-uv'` -> `'wsl-auto'`; contains `'uv run'` -> `'wsl-uv'`; starts with `'~/'` or `'/'` or contains `'/bin/python'` -> `'wsl-venv'`; otherwise `'windows'`\n- `set_default_env`: never mutate input list or dicts; if `target_id` exists, set `is_default=True` exclusively for `target_id` and `False` for others; if `target_id` is absent, return shallow copies with original `is_default` flags preserved\n\n### API Implementation Steps\n1. Normalize `cmd = command.strip()` and `lower = cmd.lower()` and apply the 4 classification branches in order\n2. Check membership of `target_id` first, then build new dict copies via `{**e, 'is_default': ...}` without mutating inputs\n\n> **Hint**\n> Keeping a single-default invariant ensures switching default WSL2 environments on `/environments` stays consistent with `/projects`.",
+    "examples": [
+      {
+        "input": "detect_local_env_kind('cd ~/assignment2-systems-main && uv run')",
+        "output": "'wsl-uv'",
+        "explanation": "命中 uv run 规则，识别为 WSL2 uv 环境。",
+        "explanation_en": "Matches uv run rule and classifies as wsl-uv."
+      },
+      {
+        "input": "set_default_env([{'id': 'a', 'is_default': True}, {'id': 'b', 'is_default': False}], 'b')",
+        "output": "[{'id': 'a', 'is_default': False}, {'id': 'b', 'is_default': True}]",
+        "explanation": "返回新列表，仅 b 为默认环境且不修改原输入。",
+        "explanation_en": "Returns a new list with only b marked default without mutating the input."
+      }
+    ],
+    "images": [],
+    "initial_code": "# ✏️ YOUR IMPLEMENTATION HERE\n\ndef detect_local_env_kind(command: str) -> str:\n    pass  # Classify wsl-auto / wsl-uv / wsl-venv / windows\n\ndef set_default_env(envs: list[dict], target_id: str) -> list[dict]:\n    pass  # Return a new list with unique is_default=True for target_id\n",
+    "solution": "### 背景与直觉\n在 Windows + WSL2 双环境开发场景中，用户会在 `/environments` 与 `/projects` 两处管理本地运行命令（如 `auto:wsl-uv`、`cd ~/repo && uv run`、`~/env/.venv/bin/python`、`F:\\venv\\Scripts\\python.exe`）。分类规则与唯一默认标记必须是纯函数，避免原数组被意外修改导致状态不同步。\n\n### 核心思路与手算推演\n不变量：当 `target_id` 存在时，返回列表中恰好有 1 项 `is_default=True`；当 `target_id` 不存在时，保留原有默认项防止出现 0 默认态。手算 `'~/ml/.venv/bin/python'` → 不等于 `auto:wsl-uv`、不含 `uv run`、以 `~/` 开头 → `'wsl-venv'`。\n\n### 完整代码\n```python\ndef detect_local_env_kind(command: str) -> str:\n    cmd = command.strip()\n    lower = cmd.lower()\n    if lower == \"auto:wsl-uv\":\n        return \"wsl-auto\"\n    if \"uv run\" in lower:\n        return \"wsl-uv\"\n    if cmd.startswith(\"~/\") or cmd.startswith(\"/\") or \"/bin/python\" in lower:\n        return \"wsl-venv\"\n    return \"windows\"\n\ndef set_default_env(envs: list[dict], target_id: str) -> list[dict]:\n    if not any(item.get(\"id\") == target_id for item in envs):\n        return [dict(item) for item in envs]\n    return [{**item, \"is_default\": item.get(\"id\") == target_id} for item in envs]\n```\n\n### 复杂度分析\n`detect_local_env_kind` 为 $O(L)$（$L$ 为命令长度）；`set_default_env` 线性扫描并复制列表，时间与空间复杂度为 $O(N)$。\n\n### 常见误区\n- **忘记先检查 `target_id` 是否存在**：直接把所有项设为 `item['id'] == target_id` 会在传入无效 ID 时把所有默认项清空。\n- **原地修改输入字典**：直接写 `item['is_default'] = ...` 会破坏 React 不可变状态更新。\n\n**一句话记住**：环境分类按 `auto:wsl-uv → uv run → Linux 路径 → windows` 顺序判别，默认切换先校验存在性再不可变复制。",
+    "solution_en": "### Context & Intuition\nWindows + WSL2 users manage local run commands across both `/environments` and `/projects`. Keeping classification and unique-default toggling pure prevents React state mutation bugs.\n\n### Core Idea & Hand-Worked Trace\nEvaluate classification rules in priority order; verify `target_id` exists before toggling `is_default` on fresh dict copies.\n\n### Complete Code\n```python\ndef detect_local_env_kind(command: str) -> str:\n    cmd = command.strip()\n    lower = cmd.lower()\n    if lower == \"auto:wsl-uv\":\n        return \"wsl-auto\"\n    if \"uv run\" in lower:\n        return \"wsl-uv\"\n    if cmd.startswith(\"~/\") or cmd.startswith(\"/\") or \"/bin/python\" in lower:\n        return \"wsl-venv\"\n    return \"windows\"\n\ndef set_default_env(envs: list[dict], target_id: str) -> list[dict]:\n    if not any(item.get(\"id\") == target_id for item in envs):\n        return [dict(item) for item in envs]\n    return [{**item, \"is_default\": item.get(\"id\") == target_id} for item in envs]\n```\n\n### Complexity Analysis\n$O(L)$ for command classification and $O(N)$ time/space for immutable default toggling.\n\n### Common Pitfalls\n- **Clearing all defaults on unknown `target_id`**: always guard membership first.\n- **In-place mutation**: mutating `item['is_default']` breaks immutable UI state.\n\n**Key Takeaway**: Classify local commands in strict specificity order and toggle defaults immutably only when `target_id` exists.",
+    "test_cases": [
+      {
+        "id": "env-kind-classification",
+        "name": "四种本机环境类型识别",
+        "code": "assert detect_local_env_kind('auto:wsl-uv') == 'wsl-auto' and detect_local_env_kind('cd ~/proj && uv run') == 'wsl-uv' and detect_local_env_kind('~/env/.venv/bin/python') == 'wsl-venv' and detect_local_env_kind('F:\\\\venv\\\\Scripts\\\\python.exe') == 'windows'",
+        "enabled": true
+      },
+      {
+        "id": "toggle-default-immutable",
+        "name": "唯一默认环境切换且不原地修改",
+        "code": "src = [{'id': 'a', 'is_default': True}, {'id': 'b', 'is_default': False}]\nout = set_default_env(src, 'b')\nassert out == [{'id': 'a', 'is_default': False}, {'id': 'b', 'is_default': True}] and src[0]['is_default'] is True",
+        "enabled": true
+      },
+      {
+        "id": "missing-target-preserves-default",
+        "name": "目标 ID 不存在时保留原默认环境",
+        "code": "src = [{'id': 'a', 'is_default': True}, {'id': 'b', 'is_default': False}]\nout = set_default_env(src, 'missing')\nassert out == src and out is not src and out[0] is not src[0]",
+        "enabled": true
+      }
+    ]
+  }
+}

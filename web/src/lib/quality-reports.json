@@ -1,5 +1,385 @@
 [
   {
+    "release": "environments-v2-master-detail-and-local-wsl-unification",
+    "rubric": 2,
+    "profile": "windows-local-v2",
+    "date": "2026-12-16T12:09:13+00:00",
+    "chromium": "159.0.8154.59",
+    "course_sha256": "de54b38d0ae435b0c62a80c0bfbf32ccb97615560ccdff825b6f752bbda3baeb",
+    "runs": 9,
+    "dataset_sha256": "9940cfac68f8d6a88e25541e015c3f5cf57e9b065a60d71c32993d025c10918e",
+    "environment": {
+      "platform": "Windows-10-10.0.26300-SP0",
+      "machine": "AMD64",
+      "cpu": "Intel64 Family 6 Model 154 Stepping 3, GenuineIntel",
+      "logical_cpus": 20,
+      "python": "3.11.7",
+      "node": "v24.11.1"
+    },
+    "cache": "cold browser; warmed server routes",
+    "load_only": false,
+    "comparison_id": "modern-arch-chrome159-20261216",
+    "workflow_dataset": "quality-course-v2",
+    "results": {
+      "library-desktop": {
+        "value": 333,
+        "samples": [
+          279,
+          287,
+          298,
+          311,
+          320,
+          330,
+          333,
+          345,
+          348
+        ],
+        "trials": [
+          {
+            "duration_ms": 345
+          },
+          {
+            "duration_ms": 320
+          },
+          {
+            "duration_ms": 348
+          },
+          {
+            "duration_ms": 311
+          },
+          {
+            "duration_ms": 330
+          },
+          {
+            "duration_ms": 333
+          },
+          {
+            "duration_ms": 287
+          },
+          {
+            "duration_ms": 279
+          },
+          {
+            "duration_ms": 298
+          }
+        ],
+        "count": 9,
+        "successes": 9,
+        "failed": []
+      },
+      "problem-desktop": {
+        "value": 290,
+        "samples": [
+          262,
+          264,
+          272,
+          275,
+          276,
+          280,
+          290,
+          297,
+          298
+        ],
+        "trials": [
+          {
+            "duration_ms": 272
+          },
+          {
+            "duration_ms": 275
+          },
+          {
+            "duration_ms": 280
+          },
+          {
+            "duration_ms": 276
+          },
+          {
+            "duration_ms": 290
+          },
+          {
+            "duration_ms": 297
+          },
+          {
+            "duration_ms": 264
+          },
+          {
+            "duration_ms": 262
+          },
+          {
+            "duration_ms": 298
+          }
+        ],
+        "count": 9,
+        "successes": 9,
+        "failed": []
+      },
+      "library-mobile": {
+        "value": 1320,
+        "samples": [
+          1117,
+          1164,
+          1187,
+          1194,
+          1204,
+          1263,
+          1320,
+          1359,
+          1460
+        ],
+        "trials": [
+          {
+            "duration_ms": 1164
+          },
+          {
+            "duration_ms": 1460
+          },
+          {
+            "duration_ms": 1359
+          },
+          {
+            "duration_ms": 1187
+          },
+          {
+            "duration_ms": 1320
+          },
+          {
+            "duration_ms": 1194
+          },
+          {
+            "duration_ms": 1263
+          },
+          {
+            "duration_ms": 1204
+          },
+          {
+            "duration_ms": 1117
+          }
+        ],
+        "count": 9,
+        "successes": 9,
+        "failed": []
+      },
+      "problem-mobile": {
+        "value": 1077,
+        "samples": [
+          898,
+          902,
+          985,
+          997,
+          1062,
+          1076,
+          1077,
+          1130,
+          1142
+        ],
+        "trials": [
+          {
+            "duration_ms": 1142
+          },
+          {
+            "duration_ms": 1130
+          },
+          {
+            "duration_ms": 997
+          },
+          {
+            "duration_ms": 1077
+          },
+          {
+            "duration_ms": 985
+          },
+          {
+            "duration_ms": 902
+          },
+          {
+            "duration_ms": 898
+          },
+          {
+            "duration_ms": 1076
+          },
+          {
+            "duration_ms": 1062
+          }
+        ],
+        "count": 9,
+        "successes": 9,
+        "failed": []
+      },
+      "random-draw": {
+        "value": 1,
+        "count": 5,
+        "successes": 5
+      },
+      "random-draw-time": {
+        "value": 225,
+        "samples": [
+          192,
+          211,
+          211,
+          225,
+          375
+        ],
+        "count": 5
+      },
+      "database-link": {
+        "value": 1,
+        "count": 5,
+        "successes": 5
+      },
+      "database-link-time": {
+        "value": 516,
+        "samples": [
+          458,
+          470,
+          506,
+          516,
+          524
+        ],
+        "count": 5
+      },
+      "course-link": {
+        "value": 1,
+        "count": 5,
+        "successes": 5
+      },
+      "course-link-time": {
+        "value": 544,
+        "samples": [
+          489,
+          499,
+          521,
+          544,
+          549
+        ],
+        "count": 5
+      },
+      "library-search": {
+        "value": 1,
+        "count": 5,
+        "successes": 5
+      },
+      "library-search-time": {
+        "value": 317,
+        "samples": [
+          299,
+          311,
+          312,
+          317,
+          326
+        ],
+        "count": 5
+      },
+      "mobile-width": {
+        "value": 1,
+        "count": 1,
+        "successes": 1
+      },
+      "draft-save": {
+        "value": 1,
+        "count": 5,
+        "successes": 5
+      },
+      "draft-save-time": {
+        "value": 1111,
+        "samples": [
+          1082,
+          1100,
+          1104,
+          1111,
+          1117
+        ],
+        "count": 5
+      },
+      "run-tests": {
+        "value": 1,
+        "count": 5,
+        "successes": 5
+      },
+      "run-tests-time": {
+        "value": 1250,
+        "samples": [
+          1134,
+          1143,
+          1224,
+          1250,
+          1298
+        ],
+        "count": 5
+      },
+      "read-document": {
+        "value": 1,
+        "count": 5,
+        "successes": 5
+      },
+      "read-document-time": {
+        "value": 727,
+        "samples": [
+          462,
+          495,
+          504,
+          727,
+          901
+        ],
+        "count": 5
+      },
+      "auto-preview": {
+        "value": 1.0,
+        "count": 5,
+        "successes": 5
+      },
+      "auto-apply": {
+        "value": 1.0,
+        "count": 5,
+        "successes": 5
+      },
+      "auto-retry": {
+        "value": 1.0,
+        "count": 5,
+        "successes": 5
+      },
+      "auto-reject": {
+        "value": 1.0,
+        "count": 5,
+        "successes": 5
+      },
+      "auto-end-to-end": {
+        "value": 1.0,
+        "count": 5,
+        "successes": 5
+      },
+      "auto-time": {
+        "value": 112,
+        "samples": [
+          90,
+          105,
+          108,
+          112,
+          117
+        ]
+      },
+      "statement": {
+        "value": 1.0,
+        "count": 80,
+        "failed": []
+      },
+      "examples": {
+        "value": 1.0,
+        "count": 80,
+        "failed": []
+      },
+      "assertions": {
+        "value": 1.0,
+        "count": 80,
+        "failed": []
+      },
+      "reference": {
+        "value": 1.0,
+        "count": 80,
+        "failed": []
+      }
+    }
+  },
+  {
     "release": "workbench-all-tabs-telemetry-and-problem-bank-c1",
     "rubric": 2,
     "profile": "windows-local-v2",

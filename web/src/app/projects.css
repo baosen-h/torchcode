@@ -1439,20 +1439,24 @@ button.project-arch-slot:hover {
   font-weight: 500;
 }
 .project-env-kind-badge.is-wsl-auto {
-  background: rgba(74, 222, 128, 0.14);
+  background: rgba(74, 222, 128, 0.12);
+  border: 1px solid rgba(74, 222, 128, 0.24);
   color: #86efac;
 }
 .project-env-kind-badge.is-wsl-uv {
-  background: rgba(96, 165, 250, 0.15);
-  color: #93c5fd;
+  background: var(--surface-2, #1f1f24);
+  border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.1));
+  color: var(--ink-1, #d4d4dc);
 }
 .project-env-kind-badge.is-wsl-venv {
-  background: rgba(167, 139, 250, 0.15);
-  color: #c4b5fd;
+  background: var(--surface-2, #1f1f24);
+  border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.1));
+  color: var(--ink-1, #d4d4dc);
 }
 .project-env-kind-badge.is-windows {
-  background: rgba(237, 137, 57, 0.15);
-  color: #fdba74;
+  background: color-mix(in srgb, var(--accent-warm, #d97757) 14%, transparent);
+  border: 1px solid color-mix(in srgb, var(--accent-warm, #d97757) 30%, transparent);
+  color: #f3b896;
 }
 .project-env-default-badge {
   display: inline-flex;

@@ -206,6 +206,20 @@
   ],
   "changes": [
     {
+      "id": "environments-v2-master-detail-and-local-wsl-unification",
+      "date": "2026-12-16",
+      "title": {
+        "zh-CN": "重构运行环境页为 Stitch 方案 2 主从宽表，并打通服务器判题环境与本机 WSL2 项目环境双标签统一管理",
+        "en": "Rebuild Environments Page into Stitch Scheme 2 Master-Detail Table & Unify Server Judge + Local WSL2 Project Runtimes"
+      },
+      "summary": {
+        "zh-CN": "按照 Google Stitch 选定的方案 2（Master-Detail 宽表）重写 `/environments` 页面（`environment-manager.tsx`、`library.css`、`theme-harborline.css`），并同时解决项目 WSL2 本机环境分散管理问题：1) 顶部新增 `CapsuleTabs` 双标签（「服务器判题环境」|「本机项目环境 (Windows / WSL2)」），本机标签页直接复用 `web/src/lib/local-envs.ts` 的 `localStorage` 状态并与 `/projects` 实时同步，既集中管理又彻底隔离 VPS 判题路径与本机 GPU 路径；2) 服务器标签页升级为全宽主表（名称与路径 / 类型 / Python 版本 / 核心包 `torch ✓` `numpy ✓` / 状态 / 操作）+ 下方双栏详情卡（左侧直连 `/environments/packages` 展示 `torch/numpy/einops/triton` 等核心包版本，右侧提供单行快速安装与深色控制台日志）；3) 将「新建运行环境」收纳入模态弹窗并全部替换为统一 Radix `<Select>`（消除全页最后一个原生 `<select>`），同时清理 `projects.css` 中 `WSL2 · uv / .venv` 徽章残留的蓝紫漂移色并补齐日间双生浅色模式样式。",
+        "en": "Rebuilt `/environments` following Stitch Scheme 2 (Master-Detail Table) and unified local Windows/WSL2 project runtimes alongside server judge runtimes: 1) Added top `CapsuleTabs` switching cleanly between Server Judge Runtimes and Local Project Envs (Windows / WSL2), backed by the same `local-envs.ts` store used by `/projects` while keeping server vs local boundaries explicit; 2) Replaced cramped narrow cards with a wide full-width environment table plus a 2-column detail row (live core package versions on the left, quick pip install bar + monospace runtime console on the right); 3) Moved environment creation into a unified Radix `<Select>` modal (removing all remaining native `<select>` controls), neutralized stray blue/purple pills on `.project-env-kind-badge` in `projects.css`, and added full neutral light-mode parity."
+      },
+      "problemKey": "torchcode-build.unified-local-env-kind-and-default-toggle",
+      "problemId": "custom_bc8d8f013cd95c548fe4c9163e672f77"
+    },
+    {
       "id": "workbench-all-tabs-telemetry-and-problem-bank-c1",
       "date": "2026-12-16",
       "title": {
