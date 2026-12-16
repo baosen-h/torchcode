@@ -484,7 +484,7 @@ def _render_existing_project_context(
         tree_lines.append("└── data/")
 
     lines: list[str] = [
-        "## 当前已有项目结构与接口上下文（轻量结构摘要，未贴全量题目实现；请增量迭代、勿丢失已有模块）",
+        "## 当前已有项目上下文（项目结构与接口摘要；请增量迭代、勿丢失已有模块）",
         f"- **已有项目 ID**：`{existing_project.get('id', '')}`（名称：`{existing_project.get('title', '')}`，目录：`{slug}/`）",
         "",
         "### 当前项目目录结构",
@@ -725,7 +725,7 @@ def build_web_ai_prompt_bundle(
                 "请：① 在顶层 **`problems`** 数组中新增对应的完整 TorchCode 题目；② 在 **`modules`** 末尾追加 `{\"problem_key\": \"<新题key>\", \"module\": \"m0X_...\", \"role\": \"...\"}`（同时**原样保留**旧模块的 `task_id` 项）；③ 在 `experiment.py` 中直接 `from modules.m0X_... import ...` 调用新题导出的函数/类。若仅修改脚本，可将 `\"problems\": []`。"
             )
         iteration_problem_rules: list[str] = [
-            "5. **新增练习题与增量合并规范（极重要！）**：",
+            "5. **支持在本次迭代中直接新增练习题（极重要！）**：",
             problem_count_rule,
             f"   - 新增题目必须严格遵守 TorchCode 金标准与 6 段深透题解规范：{PROBLEM_AUTHORING_SPEC_ZH}",
             category_line,
