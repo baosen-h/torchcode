@@ -779,6 +779,45 @@ html[data-theme="light"] .architecture-node[aria-current] {
 html[data-theme="light"] .architecture-arrow {
   color: #1d46a8;
 }
+html[data-theme="light"] .architecture-bus-line {
+  stroke: rgba(29, 70, 168, 0.55);
+}
+html[data-theme="light"] .architecture-bus-head,
+html[data-theme="light"] .architecture-bus-dot {
+  fill: #1d46a8;
+}
+html[data-theme="light"] .architecture-bus-caption {
+  background: rgba(255, 255, 255, 0.92);
+  color: #475569;
+}
+html[data-theme="light"] .architecture-change-list .architecture-change {
+  background: rgba(255, 255, 255, 0.9);
+  border-color: rgba(23, 56, 122, 0.12);
+}
+html[data-theme="light"] .architecture-change-list .architecture-change:hover {
+  background: #ffffff;
+  border-color: rgba(29, 70, 168, 0.24);
+}
+html[data-theme="light"] .architecture-change-tag {
+  background: #eaf2fd;
+  border-color: rgba(29, 70, 168, 0.16);
+  color: #1d46a8;
+}
+html[data-theme="light"] .architecture-change-body h3 a {
+  color: #0f172a;
+}
+html[data-theme="light"] .architecture-change-body h3 a:hover {
+  color: #1d46a8;
+}
+html[data-theme="light"] .architecture-change-bullets {
+  color: #334155;
+}
+html[data-theme="light"] .study-card-cover {
+  border-bottom-color: rgba(23, 56, 122, 0.12);
+}
+html[data-theme="light"] .study-card-cover-overlay .haulix-radial-label {
+  color: #f8fbff;
+}
 html[data-theme="light"] .architecture-detail {
   background: #f2f7fe;
   border-left-color: rgba(23, 56, 122, 0.12);

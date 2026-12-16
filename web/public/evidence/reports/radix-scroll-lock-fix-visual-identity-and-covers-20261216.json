@@ -1,0 +1,43 @@
+{
+  "protocol": 2,
+  "date": "2026-12-16",
+  "previous_release": "home-cockpit-wide-layout-and-light-leak-fixes",
+  "current_release": "radix-scroll-lock-fix-visual-identity-and-covers",
+  "comparison_id": "modern-arch-chrome159-20261216",
+  "profile": "windows-local-v2",
+  "runs": 9,
+  "dataset_sha256": "e0744e57a10d3db975d53961b30117def73fa44c3348614d1a5476fa4fbd885d",
+  "metrics": {
+    "library-desktop": {
+      "before_ms": 134,
+      "after_ms": 137,
+      "delta_pct": 2.2
+    },
+    "problem-desktop": {
+      "before_ms": 118,
+      "after_ms": 121,
+      "delta_pct": 2.5
+    },
+    "library-mobile": {
+      "before_ms": 858,
+      "after_ms": 862,
+      "delta_pct": 0.5
+    },
+    "problem-mobile": {
+      "before_ms": 827,
+      "after_ms": 848,
+      "delta_pct": 2.5
+    }
+  },
+  "validation": {
+    "typescript": "passed",
+    "production_build": "passed",
+    "architecture": "passed",
+    "ui_ux_audit": "passed",
+    "accessibility_audit": "passed",
+    "design_tokens_dual_theme": "passed",
+    "select_open_body_height_px": 1080,
+    "workflows_failures": 0
+  },
+  "scope": "Fixed Radix react-remove-scroll body blackout bug on language Select and account DropdownMenu (switched .app-shell to 100dvh + [data-scroll-locked] guard + DropdownMenu modal={false}; verified 1080px intact height when open), eliminated tab-switch pause on Built-in/Custom problem tabs via optimistic pendingFilters state, aligned SiteHeader inner container to 1640px grid, added dot-matrix blueprint Hero + ember focal glow + Operator & Domain Mastery Tensor Matrix to /, upgraded 4 KPI cards with mini progress bars, added orthogonal SVG flow bus connectors and tagged collapsible changelog cards to /architecture, and generated 3 custom 960x540 Nano Banana technical course covers (34-65KB progressive JPEGs) wired onto Study Plan cards."
+}

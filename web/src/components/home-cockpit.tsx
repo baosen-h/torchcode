@@ -10,12 +10,15 @@ import {
   Clock3,
   Cpu,
   Files,
+  Flame,
   FolderKanban,
+  Grid2x2,
   Layers,
   Play,
   Sparkles,
 } from "lucide-react";
 import { type Library, problemTitle } from "@/lib/api";
+import { countCategoryProblems, groupCategoriesByLayer } from "@/lib/categories";
 import { useLanguage } from "@/lib/i18n";
 import { studyPlanPath } from "@/lib/study-plans";
 import { useLibrary } from "./library-provider";
@@ -23,10 +26,11 @@ import { DifficultyBadge } from "./ui";
 import { RadialProgressRing } from "./ui/haulix-widgets";
 
 export function HomeCockpit({ initialLibrary = null }: { initialLibrary?: Library | null }) {
-  const { t, locale } = useLanguage();
+  const { t, locale, categoryLabel } = useLanguage();
   const zh = locale === "zh-CN";
   const {
     tasks: liveTasks,
+    categories: liveCategories,
     study_plans: liveStudyPlans,
     isLoading: libraryLoading,
     seedLibrary,
@@ -39,6 +43,10 @@ export function HomeCockpit({ initialLibrary = null }: { initialLibrary?: Librar
   const tasks = useMemo(
     () => (liveTasks.length || !libraryLoading ? liveTasks : (initialLibrary?.tasks ?? [])),
     [liveTasks, libraryLoading, initialLibrary],
+  );
+  const categories = useMemo(
+    () => (liveCategories.length || !libraryLoading ? liveCategories : (initialLibrary?.categories ?? [])),
+    [liveCategories, libraryLoading, initialLibrary],
   );
   const studyPlans = useMemo(
     () => (liveStudyPlans?.length || !libraryLoading ? (liveStudyPlans ?? []) : (initialLibrary?.study_plans ?? [])),
@@ -68,10 +76,30 @@ export function HomeCockpit({ initialLibrary = null }: { initialLibrary?: Librar
     return { total: mlTasks.length, solved, attempted, custom, pct };
   }, [mlTasks]);
 
+  // Domain signature widget: Operator & Domain Mastery Tensor Matrix
+  const domainMatrix = useMemo(() => {
+    const counts = countCategoryProblems(mlTasks, categories);
+    const grouped = groupCategoriesByLayer(categories);
+    const items = grouped.domains
+      .map(({ category }) => {
+        const c = counts.get(category.id) ?? { total: 0, solved: 0 };
+        const pct = c.total ? Math.round((c.solved / c.total) * 100) : 0;
+        return { category, total: c.total, solved: c.solved, pct };
+      })
+      .filter((entry) => entry.total > 0)
+      .sort((a, b) => b.total - a.total)
+      .slice(0, 8);
+    return items;
+  }, [mlTasks, categories]);
+
   const resumeTask = useMemo(() => {
     const inProgress = mlTasks
       .filter((task) => task.progress.status === "attempted")
-      .sort((a, b) => (b.progress.updated_at || b.progress.last_opened_at || "").localeCompare(a.progress.updated_at || a.progress.last_opened_at || ""));
+      .sort((a, b) =>
+        (b.progress.updated_at || b.progress.last_opened_at || "").localeCompare(
+          a.progress.updated_at || a.progress.last_opened_at || "",
+        ),
+      );
     if (inProgress.length) return inProgress[0];
     const recentOpen = mlTasks
       .filter((task) => task.progress.status !== "solved" && task.progress.last_opened_at)
@@ -110,14 +138,18 @@ export function HomeCockpit({ initialLibrary = null }: { initialLibrary?: Librar
       .slice(0, 4);
   }, [studyPlans, tasksById]);
 
+  const activePlanCount = studyPlans.filter((p) => p.category !== "daily").length;
+  const completedPlanCount = topPlans.filter((p) => p.pct >= 100).length;
+  const customRatio = stats.total ? Math.round((stats.custom / stats.total) * 100) : 0;
+
   return (
     <main className="home-workspace workspace-scroll" tabIndex={0}>
       <div className="home-stack">
         <section className="home-hero" aria-label={zh ? "学习工作台总览" : "Workspace Overview"}>
           <div className="home-hero-copy">
             <span className="home-hero-kicker">
-              <Sparkles size={13} aria-hidden="true" />
-              {zh ? "TorchCode · 机器学习与系统代码实战台" : "TorchCode · ML & Systems Practice Cockpit"}
+              <Flame size={13} aria-hidden="true" />
+              {zh ? "TORCHCODE · PYTORCH & SYSTEMS WORKSPACE" : "TORCHCODE · PYTORCH & SYSTEMS WORKSPACE"}
             </span>
             <h1>
               {zh
@@ -133,9 +165,7 @@ export function HomeCockpit({ initialLibrary = null }: { initialLibrary?: Librar
               {resumeTask ? (
                 <Link className="button button-primary" href={`/problems/${encodeURIComponent(resumeTask.id)}`}>
                   <Play size={15} />
-                  {resumeTask.progress.status === "attempted"
-                    ? t("继续上次练习")
-                    : t("开始今日练习")}
+                  {resumeTask.progress.status === "attempted" ? t("继续上次练习") : t("开始今日练习")}
                 </Link>
               ) : (
                 <Link className="button button-primary" href="/problems">
@@ -156,7 +186,7 @@ export function HomeCockpit({ initialLibrary = null }: { initialLibrary?: Librar
 
           <div className="home-hero-resume">
             <div className="home-hero-resume-top">
-              <RadialProgressRing percent={stats.pct} size={74} strokeWidth={5} />
+              <RadialProgressRing percent={stats.pct} size={76} strokeWidth={5} />
               <div className="home-hero-resume-stats">
                 <strong>{stats.solved} / {stats.total}</strong>
                 <span>{zh ? "ML 练习总掌握度" : "Overall ML mastery"}</span>
@@ -185,66 +215,132 @@ export function HomeCockpit({ initialLibrary = null }: { initialLibrary?: Librar
 
         <section className="home-metrics-grid" aria-label={zh ? "核心指标" : "Key Metrics"}>
           <Link className="home-metric-card" href="/problems?status=solved">
-            <span className="home-metric-head">
+            <div className="home-metric-head">
               <span>{t("已解")}</span>
-              <span className="haulix-metric-dot is-mint" aria-hidden="true" />
-            </span>
-            <span className="home-metric-num">{stats.solved}</span>
-            <span className="home-metric-foot">{zh ? `共 ${stats.total} 道核心练习` : `of ${stats.total} core problems`}</span>
+              <span className="home-metric-chip is-mint">{stats.pct}%</span>
+            </div>
+            <div className="home-metric-main">
+              <span className="home-metric-num">{stats.solved}</span>
+              <span className="home-metric-denom">/ {stats.total}</span>
+            </div>
+            <div className="home-metric-bar" aria-hidden="true">
+              <div className="home-metric-bar-fill is-mint" style={{ width: `${stats.pct}%` }} />
+            </div>
           </Link>
           <Link className="home-metric-card" href="/problems?status=attempted">
-            <span className="home-metric-head">
+            <div className="home-metric-head">
               <span>{t("进行中")}</span>
-              <span className="haulix-metric-dot is-amber" aria-hidden="true" />
-            </span>
-            <span className="home-metric-num">{stats.attempted}</span>
-            <span className="home-metric-foot">{zh ? "已有草稿或近期打开" : "Drafted or recently opened"}</span>
+              <span className="home-metric-chip is-amber">{zh ? "草稿" : "Active"}</span>
+            </div>
+            <div className="home-metric-main">
+              <span className="home-metric-num">{stats.attempted}</span>
+              <span className="home-metric-foot">{zh ? "近期打开或已有代码" : "Drafted or opened"}</span>
+            </div>
+            <div className="home-metric-bar" aria-hidden="true">
+              <div
+                className="home-metric-bar-fill is-amber"
+                style={{ width: `${Math.min(100, stats.attempted * 14)}%` }}
+              />
+            </div>
           </Link>
           <Link className="home-metric-card" href="/study-plans">
-            <span className="home-metric-head">
+            <div className="home-metric-head">
               <span>{t("题集")}</span>
-              <Layers size={14} aria-hidden="true" />
-            </span>
-            <span className="home-metric-num">{studyPlans.filter((p) => p.category !== "daily").length}</span>
-            <span className="home-metric-foot">{zh ? "按主题与章节系统推进" : "Structured topic roadmaps"}</span>
+              <span className="home-metric-chip">{zh ? `${completedPlanCount} 已满` : `${completedPlanCount} done`}</span>
+            </div>
+            <div className="home-metric-main">
+              <span className="home-metric-num">{activePlanCount}</span>
+              <span className="home-metric-foot">{zh ? "按专题系统推进" : "Structured roadmaps"}</span>
+            </div>
+            <div className="home-metric-bar" aria-hidden="true">
+              <div
+                className="home-metric-bar-fill"
+                style={{ width: `${activePlanCount ? Math.round((completedPlanCount / activePlanCount) * 100) : 0}%` }}
+              />
+            </div>
           </Link>
           <Link className="home-metric-card" href="/problems?source=custom">
-            <span className="home-metric-head">
+            <div className="home-metric-head">
               <span>{t("我的问题")}</span>
-              <Sparkles size={14} aria-hidden="true" />
-            </span>
-            <span className="home-metric-num">{stats.custom}</span>
-            <span className="home-metric-foot">{zh ? "自定义题目与论文拆解" : "Custom & paper-derived tasks"}</span>
+              <span className="home-metric-chip">{customRatio}%</span>
+            </div>
+            <div className="home-metric-main">
+              <span className="home-metric-num">{stats.custom}</span>
+              <span className="home-metric-foot">{zh ? "自建与论文拆解" : "Custom & paper tasks"}</span>
+            </div>
+            <div className="home-metric-bar" aria-hidden="true">
+              <div className="home-metric-bar-fill" style={{ width: `${customRatio}%` }} />
+            </div>
           </Link>
         </section>
 
         <div className="home-bento-grid">
-          <section className="home-panel" aria-label={zh ? "近期练习队列" : "Recent Practice Queue"}>
-            <div className="home-panel-head">
-              <h2><BookOpen size={16} aria-hidden="true" />{zh ? "近期练习与快速续做" : "Jump Back Into Practice"}</h2>
-              <Link href="/problems">{zh ? "全部题库" : "All problems"}<ArrowRight size={14} /></Link>
-            </div>
-            <div className="home-task-list">
-              {recentTasks.map((task) => (
-                <Link
-                  key={task.id}
-                  href={`/problems/${encodeURIComponent(task.id)}`}
-                  className="home-task-row"
-                >
-                  <span className={`status-${task.progress.status}`} aria-hidden="true">
-                    {task.progress.status === "solved"
-                      ? <Check size={16} />
-                      : task.progress.status === "attempted"
-                        ? <Clock3 size={15} />
-                        : <Circle size={15} />}
-                  </span>
-                  <span className="home-task-title">{problemTitle(task, locale)}</span>
-                  <DifficultyBadge difficulty={task.difficulty} />
-                  <ArrowRight size={14} className="muted" aria-hidden="true" />
-                </Link>
-              ))}
-            </div>
-          </section>
+          <div className="home-stack">
+            <section className="home-panel" aria-label={zh ? "近期练习队列" : "Recent Practice Queue"}>
+              <div className="home-panel-head">
+                <h2><BookOpen size={16} aria-hidden="true" />{zh ? "近期练习与快速续做" : "Jump Back Into Practice"}</h2>
+                <Link href="/problems">{zh ? "全部题库" : "All problems"}<ArrowRight size={14} /></Link>
+              </div>
+              <div className="home-task-list">
+                {recentTasks.map((task) => (
+                  <Link
+                    key={task.id}
+                    href={`/problems/${encodeURIComponent(task.id)}`}
+                    className="home-task-row"
+                  >
+                    <span className={`status-${task.progress.status}`} aria-hidden="true">
+                      {task.progress.status === "solved"
+                        ? <Check size={16} />
+                        : task.progress.status === "attempted"
+                          ? <Clock3 size={15} />
+                          : <Circle size={15} />}
+                    </span>
+                    <span className="home-task-title">{problemTitle(task, locale)}</span>
+                    <DifficultyBadge difficulty={task.difficulty} />
+                    <ArrowRight size={14} className="muted" aria-hidden="true" />
+                  </Link>
+                ))}
+              </div>
+            </section>
+
+            {domainMatrix.length > 0 && (
+              <section className="home-panel" aria-label={t("算子与领域掌握矩阵")}>
+                <div className="home-panel-head">
+                  <h2><Grid2x2 size={16} aria-hidden="true" />{t("算子与领域掌握矩阵")}</h2>
+                  <Link href="/categories">{zh ? "管理领域" : "Categories"}<ArrowRight size={14} /></Link>
+                </div>
+                <div className="home-tensor-matrix">
+                  {domainMatrix.map(({ category, total, solved, pct }) => {
+                    const filledCells = Math.round((pct / 100) * 8);
+                    return (
+                      <Link
+                        key={category.id}
+                        href={`/problems?category=${encodeURIComponent(category.id)}`}
+                        className="home-tensor-cell-card"
+                      >
+                        <div className="home-tensor-cell-head">
+                          <strong>{categoryLabel(category)}</strong>
+                          <span>{solved}/{total}</span>
+                        </div>
+                        <div className="home-tensor-blocks" aria-hidden="true">
+                          {Array.from({ length: 8 }).map((_, idx) => (
+                            <i
+                              key={idx}
+                              className={
+                                idx < filledCells
+                                  ? (pct >= 100 ? "is-mint" : "is-ember")
+                                  : ""
+                              }
+                            />
+                          ))}
+                        </div>
+                      </Link>
+                    );
+                  })}
+                </div>
+              </section>
+            )}
+          </div>
 
           <div className="home-stack">
             {topPlans.length > 0 && (
@@ -260,7 +356,7 @@ export function HomeCockpit({ initialLibrary = null }: { initialLibrary?: Librar
                         <strong>{(locale === "en" && plan.title_en) || plan.title}</strong>
                         <small>{zh ? `已完成 ${solved} / ${total} 题` : `${solved} / ${total} solved`}</small>
                       </div>
-                      <RadialProgressRing percent={pct} size={44} strokeWidth={3.5} />
+                      <RadialProgressRing percent={pct} size={46} strokeWidth={3.5} />
                     </Link>
                   ))}
                 </div>
@@ -281,6 +377,16 @@ export function HomeCockpit({ initialLibrary = null }: { initialLibrary?: Librar
                   <span className="home-shortcut-icon"><Files size={17} /></span>
                   <strong>{t("文档")}</strong>
                   <small>{zh ? "PDF 书架、画笔批注、答题区插入与 Web AI 跨页精读" : "PDF bookshelf, drawing, answer areas & Web AI reading"}</small>
+                </Link>
+                <Link href="/architecture" className="home-shortcut-card">
+                  <span className="home-shortcut-icon"><Sparkles size={17} /></span>
+                  <strong>{t("网站架构")}</strong>
+                  <small>{zh ? "查看系统请求链路、数据库设计与每版性能实测数据" : "Inspect system graph, database schema & live benchmarks"}</small>
+                </Link>
+                <Link href="/environments" className="home-shortcut-card">
+                  <span className="home-shortcut-icon"><Cpu size={17} /></span>
+                  <strong>{t("运行环境")}</strong>
+                  <small>{zh ? "检测 PyTorch / CUDA / WSL2 Python 解释器状态" : "Verify PyTorch, CUDA & WSL2 Python runtime status"}</small>
                 </Link>
               </div>
             </section>

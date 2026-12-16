@@ -112,7 +112,11 @@
         "web/src/app/(workspace)/page.tsx",
         "web/src/app/home.css",
         "web/src/components/home-cockpit.tsx",
-        "web/src/components/task-form.tsx"
+        "web/src/components/task-form.tsx",
+        "web/src/components/architecture-overview.tsx",
+        "web/public/covers/cover-systems.jpg",
+        "web/public/covers/cover-tensors.jpg",
+        "web/public/covers/cover-architecture.jpg"
       ]
     },
     {
@@ -198,6 +202,20 @@
     }
   ],
   "changes": [
+    {
+      "id": "radix-scroll-lock-fix-visual-identity-and-covers",
+      "date": "2026-12-16",
+      "title": {
+        "zh-CN": "修复打开语言/账号菜单黑屏截断、零延迟切换题库 Tab、并上线蓝图矩阵首页、架构连线图与定制题集封面",
+        "en": "Fix Radix Scroll-Lock Blackout, Instant Problem Tab Switching, Blueprint Hero, Tensor Mastery Matrix, SVG Architecture Graph & Custom Course Covers"
+      },
+      "summary": {
+        "zh-CN": "彻底修复两个关键交互缺陷并补齐 TorchCode 专属视觉识别层（L1–L3 + L5）：1) 根除打开语言切换 `<Select>` 或账号 `<DropdownMenu>` 导致页面下半部黑屏截断的 Bug（Radix `react-remove-scroll` 在 `body[data-scroll-locked]` 覆盖 `position: fixed; inset: 0` 引起 `.app-shell` 高度坍塌；改为 `height: 100dvh` 稳定布局并默认 `DropdownMenu modal={false}`）；2) 修复切换「内置练习 / 我的问题」时的显式停顿（`problem-library.tsx` 引入乐观即时筛选态 `pendingFilters`，点击 0ms 响应再同步 URL）；3) 补齐 TorchCode 专属视觉语言：顶栏 `.site-header-inner` 对齐 `1640px` 主网格，首页 `/` 升级点阵蓝图网格 + 暖橙光晕 Hero、高信息量进度条指标卡、以及专属领域签名组件「算子与领域掌握矩阵（Tensor Mastery Matrix）」，消除双列 Bento 左下角空洞；4) `/architecture` 架构图新增 SVG 调度总线连线并将服务层改为对称三列，`最近的实现变更` 升级带 `UI / Theme / Docs / Perf` 分类徽章的可折叠卡片；5) 用 Antigravity 内置 Nano Banana 图像生成能力定制 3 张 `960×540` 暗哑黑曜石风格 GPU/Tensor/计算图封面（`web/public/covers/*.jpg`）并接入题集卡片顶部横幅。",
+        "en": "Resolved two high-severity UX bugs and built TorchCode's domain visual identity (L1-L3 + L5): 1) Fixed page blackout/clipping when opening the language `<Select>` or account `<DropdownMenu>` (Radix `react-remove-scroll` overrode `body.app-shell`'s `position: fixed; inset: 0`, collapsing viewport height; switched to `height: 100dvh` with `[data-scroll-locked]` guard and `DropdownMenu modal={false}`); 2) Eliminated perceptible tab-switch lag on Built-in / Custom problem tabs using optimistic local filter state (`pendingFilters`) synced to `history.replaceState`; 3) Aligned `.site-header-inner` with the `1640px` workspace grid, added a dot-matrix blueprint grid + ember focal glow to the `/` Hero, upgraded the 4 KPI cards with progress bars, and built TorchCode's signature Operator & Domain Mastery Tensor Matrix to balance the Bento layout; 4) Added orthogonal SVG flow connectors and a symmetric 3-column services row to `/architecture`, plus tagged collapsible changelog cards; 5) Generated 3 custom `960x540` matte obsidian GPU/tensor/graph course covers via Nano Banana (`web/public/covers/*.jpg`) and wired them onto Study Plan cards."
+      },
+      "problemKey": "torchcode-build.tensor-mastery-cells-and-change-tags",
+      "problemId": "custom_b8dd7d962b4b5747b5bbca7271765f12"
+    },
     {
       "id": "home-cockpit-wide-layout-and-light-leak-fixes",
       "date": "2026-12-16",

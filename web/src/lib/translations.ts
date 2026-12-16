@@ -1252,4 +1252,6 @@ export const ENGLISH: Record<string, string> = {
   "进入题库": "Open Problems",
   "浏览全部题库": "Browse Problem Bank",
   "打开文档书架": "Open Bookshelf",
+  "算子与领域掌握矩阵": "Operator & Domain Mastery Matrix",
+  "FastAPI 调度数据存储、判题沙箱与 AI 服务": "FastAPI orchestrates storage, judge runner & AI services",
 };

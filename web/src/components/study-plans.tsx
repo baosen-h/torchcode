@@ -1,6 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
+import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
@@ -29,6 +30,14 @@ const planGroups = [
   { category: "course", label: "专题课程", icon: Layers },
   { category: "personal", label: "个人题集", icon: FolderOpen },
 ] as const;
+
+function planCoverSrc(plan: StudyPlan, index: number): string {
+  const hay = `${plan.id} ${plan.title} ${plan.title_en ?? ""}`.toLowerCase();
+  if (/(torchcode|架构|architecture|web|全栈|build)/.test(hay)) return "/covers/cover-architecture.jpg";
+  if (/(cs336|system|系统|cuda|gpu|并行|kernel|flash|dist)/.test(hay)) return "/covers/cover-systems.jpg";
+  if (/(transformer|attention|tensor|llm|算法|算子|pytorch|dl|ml)/.test(hay)) return "/covers/cover-tensors.jpg";
+  return ["/covers/cover-tensors.jpg", "/covers/cover-systems.jpg", "/covers/cover-architecture.jpg"][index % 3];
+}
 
 function planEntries(plan: StudyPlan, tasksById: Map<string, Task>, locale: string) {
   return plan.items.flatMap((item, index) => {
@@ -358,30 +367,36 @@ export function StudyPlans({ id, initialLibrary = null }: { id?: string; initial
           <div className="study-group-header">
             <h2 id={`study-group-${category}`}>{t(label)} <span>({groupPlans.length})</span></h2>
           </div>
-          <div className="study-card-grid">{groupPlans.map((item) => {
+          <div className="study-card-grid">{groupPlans.map((item, planIdx) => {
             const totalCount = item.items.length;
             const solvedCount = item.items.reduce(
               (count, entry) => count + (tasksById.get(entry.task_id)?.progress.status === "solved" ? 1 : 0),
               0,
             );
             const progressPercent = totalCount ? Math.round((solvedCount / totalCount) * 100) : 0;
-            return <Link className="study-card" key={item.id} href={studyPlanPath(item.id)}>
-              <div className="study-card-top">
-                <span className="study-card-emblem"><Icon size={18} /></span>
-                <div className="study-card-top-right">
-                  <RadialProgressRing percent={progressPercent} size={46} strokeWidth={3.5} />
-                  <ArrowRight size={15} className="study-card-arrow" />
+            const coverSrc = planCoverSrc(item, planIdx);
+            return <Link className="study-card has-cover" key={item.id} href={studyPlanPath(item.id)}>
+              <div className="study-card-cover">
+                <Image src={coverSrc} alt="" width={960} height={540} unoptimized />
+                <div className="study-card-cover-overlay">
+                  <span className="study-card-emblem"><Icon size={16} /></span>
+                  <RadialProgressRing percent={progressPercent} size={44} strokeWidth={3.5} />
                 </div>
               </div>
-              <div className="study-card-body"><h3>{(locale === "en" && item.title_en) || item.title}</h3><p>{(locale === "en" && item.description_en) || item.description}</p></div>
-              <div className="study-card-footer">
-                <span className="study-card-progress-text">
-                  {solvedCount === totalCount && totalCount > 0
-                    ? t("{0} / {1} 已完成", solvedCount, totalCount)
-                    : t("{0} / {1} 题", solvedCount, totalCount)}
-                </span>
-                <div className="study-card-bar" aria-hidden="true">
-                  <div className={`study-card-bar-fill${solvedCount === totalCount && totalCount > 0 ? " is-complete" : ""}`} style={{ width: `${progressPercent}%` }} />
+              <div className="study-card-inner">
+                <div className="study-card-body"><h3>{(locale === "en" && item.title_en) || item.title}</h3><p>{(locale === "en" && item.description_en) || item.description}</p></div>
+                <div className="study-card-footer">
+                  <div className="study-card-footer-row">
+                    <span className="study-card-progress-text">
+                      {solvedCount === totalCount && totalCount > 0
+                        ? t("{0} / {1} 已完成", solvedCount, totalCount)
+                        : t("{0} / {1} 题", solvedCount, totalCount)}
+                    </span>
+                    <ArrowRight size={15} className="study-card-arrow" />
+                  </div>
+                  <div className="study-card-bar" aria-hidden="true">
+                    <div className={`study-card-bar-fill${solvedCount === totalCount && totalCount > 0 ? " is-complete" : ""}`} style={{ width: `${progressPercent}%` }} />
+                  </div>
                 </div>
               </div>
             </Link>;

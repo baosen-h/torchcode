@@ -152,9 +152,11 @@ button { border: 0; }
 button, a, input, select, textarea { outline-offset: 2px; }
 :focus-visible { outline: 2px solid var(--accent-warm); box-shadow: 0 0 0 4px rgba(217, 119, 87, 0.16); }
 button { transition: color .15s, background .15s, border-color .15s; }
-.app-shell { position: fixed; inset: 0; display: flex; flex-direction: column; overflow: clip; }
+.app-shell { width: 100%; height: 100dvh; max-height: 100dvh; display: flex; flex-direction: column; overflow: hidden; }
+body.app-shell[data-scroll-locked] { height: 100dvh !important; max-height: 100dvh !important; margin: 0 !important; padding: 0 !important; overflow: hidden !important; }
 .workspace-scroll { flex: 1 1 0; min-height: 0; min-width: 0; overflow-y: auto; scrollbar-gutter: stable; }
-.site-header { flex-shrink: 0; height: 54px; min-height: 54px; padding: 0 28px; display: flex; align-items: center; gap: 32px; border-bottom: 1px solid rgba(255, 250, 240, 0.07); background: #161615; }
+.site-header { flex-shrink: 0; height: 54px; min-height: 54px; padding: 0 clamp(20px, 3vw, 44px); display: flex; align-items: center; border-bottom: 1px solid var(--border-subtle); background: color-mix(in oklch, var(--surface-0) 92%, var(--surface-1)); }
+.site-header-inner { width: 100%; max-width: 1640px; height: 100%; margin: 0 auto; display: flex; align-items: center; gap: 28px; }
 .brand { display: flex; align-items: center; gap: 10px; color: #ece8e0; font-size: 18px; font-weight: 700; letter-spacing: -.45px; }
 .brand-wordmark { font-weight: 720; letter-spacing: -.45px; }
 .brand-ember { font-style: normal; color: #df7d59; }
@@ -287,9 +289,9 @@ button { transition: color .15s, background .15s, border-color .15s; }
 .sidebar-heading { display: flex; justify-content: space-between; align-items: center; padding: 4px 8px 12px; color: #d6d6de; font-size: 12px; font-weight: 600; letter-spacing: 0.02em; }
 .sidebar-heading a { color: #9595a0; display: inline-flex; align-items: center; padding: 4px; border-radius: 6px; transition: background 0.14s, color 0.14s; }
 .sidebar-heading a:hover { background: #2b2b33; color: #f2f2f7; }
-.category-link { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; width: 100%; padding: 8px 10px; color: #b6b6c2; background: transparent; border-radius: 7px; margin: 2px 0; text-align: left; line-height: 1.4; transition: background 0.14s, color 0.14s; }
+.category-link { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; width: 100%; padding: 9px 11px; color: var(--ink-1); background: transparent; border-radius: 8px; margin: 2px 0; text-align: left; line-height: 1.4; transition: background 0.14s, color 0.14s; }
 .category-link > span:first-child { min-width: 0; flex: 1; overflow-wrap: break-word; }
-.category-link > span:last-child { font-size: 12px; color: #787884; flex-shrink: 0; font-variant-numeric: tabular-nums; padding-top: 1px; }
+.category-link > span:last-child { font-size: 12px; color: var(--ink-2); flex-shrink: 0; font-variant-numeric: tabular-nums; padding-top: 1px; }
 .category-link:hover { background: #26262c; color: #f4f4f8; }
 .category-link.active { background: rgba(237, 137, 57, 0.14); color: #f6b67d; box-shadow: inset 2px 0 0 #ed8939; }
 .category-link.active > span:last-child { color: #d69d6d; }
@@ -358,7 +360,8 @@ button.status-button:hover { background: #34343c; color: #e4e4ea; }
 .problem-title.solved { color: #a7a7b3; }
 .completion-note { color: #71717b; font-size: 12px; margin-top: 4px; }
 .table-categories { display: flex; gap: 6px; flex-wrap: nowrap; align-items: center; min-width: 90px; max-width: 320px; }
-.tag { display: inline-block; border: 1px solid #3c3c46; background: #28282f; color: #b4b4c0; border-radius: 5px; font-size: 12px; line-height: 1.4; padding: 2px 8px; max-width: 170px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tag { display: inline-block; border: 1px solid var(--border-subtle); background: var(--surface-2); color: var(--ink-1); border-radius: 6px; font-size: 12px; line-height: 1.4; padding: 2px 8px; max-width: 190px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.problem-table td.time-column { color: var(--ink-2); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .tag-overflow { background: #26262a; border-color: #3a3a40; color: #8c8c98; padding: 2px 6px; font-variant-numeric: tabular-nums; flex-shrink: 0; }
 .problem-table .text-button.danger, .category-management-row .text-button.danger { color: #7e7e8a; transition: color 140ms ease; }
 .problem-table tr:hover .text-button.danger, .category-management-row:hover .text-button.danger { color: #c77b78; }

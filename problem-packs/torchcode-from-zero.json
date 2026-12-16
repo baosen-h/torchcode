@@ -107,7 +107,8 @@
           "torchcode-build.clamp-and-snap-carousel-offset",
           "torchcode-build.deterministic-statechart-transition-engine",
           "torchcode-build.radial-gauge-and-theme-sync",
-          "torchcode-build.dedup-category-tags-and-pick-resume-task"
+          "torchcode-build.dedup-category-tags-and-pick-resume-task",
+          "torchcode-build.tensor-mastery-cells-and-change-tags"
         ]
       },
       {
@@ -3554,6 +3555,55 @@
           "id": "resume-fallbacks-cleanly",
           "name": "无进行中题时回退 todo 与空列表",
           "code": "assert pick_resume_task([]) is None and pick_resume_task([{'id': 's1', 'status': 'solved', 'updated_at': ''}, {'id': 't1', 'status': 'todo', 'updated_at': ''}])['id'] == 't1'",
+          "enabled": true
+        }
+      ]
+    },
+    {
+      "key": "torchcode-build.tensor-mastery-cells-and-change-tags",
+      "title": "实现领域掌握热力块量化与变更日志标签自动归类",
+      "title_en": "Quantize Domain Mastery Heatmap Cells & Infer Scannable Changelog Tags",
+      "difficulty": "Easy",
+      "categories": [
+        "Web 开发与数据工程/前端组件与视觉系统"
+      ],
+      "description": "实现 TorchCode 首页「算子与领域掌握矩阵」与架构页「可扫描变更卡片」背后的两个纯函数 `quantize_mastery_cells(solved, total, num_cells=8)` 与 `infer_change_tags(change_id)`：\n\n1. `quantize_mastery_cells(solved, total, num_cells=8)` 计算掌握百分比 `pct`（`total <= 0` 时为 `0`，否则 `round(max(0, min(total, solved)) / total * 100)`），并返回长度为 `num_cells` 的单元格状态列表：前 `round(pct / 100 * num_cells)` 格为 `'mint'`（若 `pct >= 100`）或 `'ember'`（若 `pct < 100`），其余为 `'empty'`。\n2. `infer_change_tags(change_id)` 根据变更 ID（不区分大小写）提取最多 3 个简短标签，顺序固定为 `UI`、`Theme`、`Projects`、`Docs`、`Perf`；若均未命中则返回 `['Core']`。\n\n### Signature\n```python\ndef quantize_mastery_cells(solved: int, total: int, num_cells: int = 8) -> list[str]:\n    # Return list of length num_cells with values in {'mint', 'ember', 'empty'}\n\ndef infer_change_tags(change_id: str) -> list[str]:\n    # Return up to 3 tags from ['UI', 'Theme', 'Projects', 'Docs', 'Perf'], or ['Core']\n```\n\n### Requirements\n- `solved` 需钳制在 `[0, total]`，`total <= 0` 时全返回 `'empty'`\n- `pct == 100` 时全部填充格为 `'mint'`；`0 < pct < 100` 时填充格为 `'ember'`\n- 标签匹配规则：`UI` (`ui|modal|layout|theme|haulix|harborline|home|cockpit|radix`)、`Theme` (`theme|dark|light|harborline|haulix`)、`Projects` (`project|wsl|runsh|env`)、`Docs` (`doc|pdf|bookshelf|notes|webai`)、`Perf` (`ssr|perf|speed|gzip|cache|sqlite|db`)\n\n### Steps\n1. 先钳制 `solved` 与 `total`，算 `pct` 与 `filled = round(pct / 100 * num_cells)`，按 `pct >= 100` 选 `'mint'` 或 `'ember'` 填充列表\n2. 按固定顺序正则匹配 `change_id.lower()`，无匹配时返回 `['Core']`，最多截取前 3 项\n\n> **提示**\n> 固定槽位的离散热力块比细长百分比进度条更具张量网格辨识度，同时保持零图表库开销。",
+      "description_en": "Implement `quantize_mastery_cells(solved, total, num_cells=8)` and `infer_change_tags(change_id)` used in TorchCode's Domain Mastery Tensor Matrix and Architecture Changelog.\n\n### Signature\n```python\ndef quantize_mastery_cells(solved: int, total: int, num_cells: int = 8) -> list[str]:\n    # Return list of length num_cells with values in {'mint', 'ember', 'empty'}\n\ndef infer_change_tags(change_id: str) -> list[str]:\n    # Return up to 3 tags from ['UI', 'Theme', 'Projects', 'Docs', 'Perf'], or ['Core']\n```\n\n### Requirements\n- Clamp `solved` into `[0, total]`; return all `'empty'` when `total <= 0`\n- Filled cells are `'mint'` when `pct == 100`, else `'ember'`\n- Match tags in order `UI`, `Theme`, `Projects`, `Docs`, `Perf` (max 3), falling back to `['Core']`\n\n### Steps\n1. Compute clamped percentage and discrete filled count, then emit cell states\n2. Apply ordered keyword patterns to `change_id.lower()` and cap at 3 tags\n\n> **Hint**\n> Discrete quantized tensor cells communicate domain progress at a glance with zero charting library overhead.",
+      "examples": [
+        {
+          "input": "quantize_mastery_cells(4, 8, 8)",
+          "output": "['ember', 'ember', 'ember', 'ember', 'empty', 'empty', 'empty', 'empty']",
+          "explanation": "50% 掌握度点亮前 4 个暖橙块。",
+          "explanation_en": "50% mastery lights up the first 4 ember cells."
+        },
+        {
+          "input": "infer_change_tags('haulix-dark-theme-and-pdf-perf')",
+          "output": "['UI', 'Theme', 'Docs']",
+          "explanation": "按优先级依次命中 UI、Theme、Docs（截断至最多 3 个标签）。",
+          "explanation_en": "Matches UI, Theme, Docs in order and caps at 3 tags."
+        }
+      ],
+      "images": [],
+      "initial_code": "import re\n\n# ✏️ YOUR IMPLEMENTATION HERE\n\ndef quantize_mastery_cells(solved: int, total: int, num_cells: int = 8) -> list[str]:\n    pass  # Return list of 'mint' / 'ember' / 'empty' of length num_cells\n\ndef infer_change_tags(change_id: str) -> list[str]:\n    pass  # Infer up to 3 changelog category tags or ['Core']\n",
+      "solution": "### 背景与直觉\n在首页「算子与领域掌握矩阵」中，把每个领域的做题进度量化为 8 个离散张量块，能在极小空间里同时传达比例和完成状态（未满为暖橙 `ember`，全满转为薄荷绿 `mint`）；而架构变更日志用自动提取的短标签把大段文字变成可扫读卡片。\n\n### 核心思路与手算推演\n不变量：返回列表长度恒等于 `num_cells`，`pct >= 100` 时所有已填块切换为 `'mint'`。手算 `solved=4, total=8, num_cells=8` → `pct=50` → `filled=4` → `['ember']*4 + ['empty']*4`。\n\n### 完整代码\n```python\nimport re\n\ndef quantize_mastery_cells(solved: int, total: int, num_cells: int = 8) -> list[str]:\n    if total <= 0 or num_cells <= 0:\n        return [\"empty\"] * max(0, num_cells)\n    clamped = max(0, min(total, solved))\n    pct = round((clamped / total) * 100)\n    filled = round((pct / 100) * num_cells)\n    tone = \"mint\" if pct >= 100 else \"ember\"\n    return [tone if i < filled else \"empty\" for i in range(num_cells)]\n\ndef infer_change_tags(change_id: str) -> list[str]:\n    lower = (change_id or \"\").lower()\n    rules = [\n        (\"UI\", r\"(ui|modal|layout|theme|haulix|harborline|home|cockpit|radix)\"),\n        (\"Theme\", r\"(theme|dark|light|harborline|haulix)\"),\n        (\"Projects\", r\"(project|wsl|runsh|env)\"),\n        (\"Docs\", r\"(doc|pdf|bookshelf|notes|webai)\"),\n        (\"Perf\", r\"(ssr|perf|speed|gzip|cache|sqlite|db)\"),\n    ]\n    tags = [name for name, pat in rules if re.search(pat, lower)]\n    return tags[:3] if tags else [\"Core\"]\n```\n\n### 复杂度分析\n`quantize_mastery_cells` 时间与空间 $O(\\text{num\\_cells})$；`infer_change_tags` 时间 $O(L)$、空间 $O(1)$。\n\n### 常见误区\n- **`total == 0` 直接除零**：必须先守卫 `total <= 0` 返回全 `'empty'`。\n- **未钳制 `solved > total`**：可能算出超过 `num_cells` 的 `pct`。\n- **忘记截断至最多 3 个标签**：多个关键词同时命中时卡片标签行会换行挤乱排版。\n\n**一句话记住**：先钳制再按 `pct == 100` 切换 `mint/ember` 离散块，日志标签按固定 5 类顺序命中并截断至 3 枚。",
+      "solution_en": "### Context & Intuition\nQuantizing domain mastery into 8 discrete tensor cells communicates progress and completion state (`ember` vs `mint`) cleanly without heavy chart libraries, while deterministic tag inference turns raw changelog walls into scannable cards.\n\n### Core Idea & Hand-Worked Trace\nInvariant: output length always equals `num_cells`, switching filled tone to `'mint'` at `100%`. Trace: `solved=4, total=8` -> `pct=50` -> `filled=4` -> 4 `'ember'` + 4 `'empty'`.\n\n### Complete Code\n```python\nimport re\n\ndef quantize_mastery_cells(solved: int, total: int, num_cells: int = 8) -> list[str]:\n    if total <= 0 or num_cells <= 0:\n        return [\"empty\"] * max(0, num_cells)\n    clamped = max(0, min(total, solved))\n    pct = round((clamped / total) * 100)\n    filled = round((pct / 100) * num_cells)\n    tone = \"mint\" if pct >= 100 else \"ember\"\n    return [tone if i < filled else \"empty\" for i in range(num_cells)]\n\ndef infer_change_tags(change_id: str) -> list[str]:\n    lower = (change_id or \"\").lower()\n    rules = [\n        (\"UI\", r\"(ui|modal|layout|theme|haulix|harborline|home|cockpit|radix)\"),\n        (\"Theme\", r\"(theme|dark|light|harborline|haulix)\"),\n        (\"Projects\", r\"(project|wsl|runsh|env)\"),\n        (\"Docs\", r\"(doc|pdf|bookshelf|notes|webai)\"),\n        (\"Perf\", r\"(ssr|perf|speed|gzip|cache|sqlite|db)\"),\n    ]\n    tags = [name for name, pat in rules if re.search(pat, lower)]\n    return tags[:3] if tags else [\"Core\"]\n```\n\n### Complexity Analysis\n`quantize_mastery_cells`: $O(\\text{num\\_cells})$ time/space; `infer_change_tags`: $O(L)$ time, $O(1)$ space.\n\n### Common Pitfalls\n- **Division by zero when `total <= 0`**: guard explicitly.\n- **Unclamped `solved > total`**: clamp into `[0, total]` first.\n- **Uncapped tag lists**: cap at 3 tags so changelog cards stay compact.\n\n**Key Takeaway**: Clamp counts before quantizing into `ember`/`mint` tensor cells, and cap ordered changelog tags at 3.",
+      "test_cases": [
+        {
+          "id": "mastery-half-ember",
+          "name": "50% 掌握度输出暖橙张量块",
+          "code": "assert quantize_mastery_cells(4, 8, 8) == ['ember', 'ember', 'ember', 'ember', 'empty', 'empty', 'empty', 'empty']",
+          "enabled": true
+        },
+        {
+          "id": "mastery-full-mint-and-zero",
+          "name": "100% 转薄荷绿与零题守卫",
+          "code": "assert quantize_mastery_cells(12, 10, 4) == ['mint', 'mint', 'mint', 'mint'] and quantize_mastery_cells(0, 0, 4) == ['empty', 'empty', 'empty', 'empty']",
+          "enabled": true
+        },
+        {
+          "id": "changelog-tag-inference",
+          "name": "变更日志标签提取与默认回退",
+          "code": "assert infer_change_tags('haulix-dark-theme-and-pdf-perf') == ['UI', 'Theme', 'Docs'] and infer_change_tags('misc-refactor') == ['Core']",
           "enabled": true
         }
       ]

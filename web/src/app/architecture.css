@@ -36,7 +36,13 @@
 .architecture-services-label { margin-top: 26px; }
 .architecture-route, .architecture-services { display: grid; padding: 0; margin: 12px 0 0; list-style: none; }
 .architecture-route { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; }
-.architecture-services { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.architecture-services { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin-top: 0; }
+.architecture-bus-wrap { position: relative; display: grid; margin: 2px 0; }
+.architecture-bus-svg { width: 100%; height: 54px; display: block; overflow: visible; }
+.architecture-bus-line { fill: none; stroke: color-mix(in oklch, var(--accent-warm) 55%, var(--border-strong)); stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+.architecture-bus-head { fill: var(--accent-warm); }
+.architecture-bus-dot { fill: var(--accent-warm); }
+.architecture-bus-caption { position: absolute; left: 10px; top: 4px; font-size: 12px; color: var(--ink-2); background: var(--surface-1); padding: 0 6px; border-radius: 4px; }
 .architecture-route li { position: relative; }
 .architecture-node {
   display: flex; align-items: center; gap: 10px; width: 100%; height: 100%; min-width: 0; min-height: 67px;
@@ -155,13 +161,20 @@
 }
 
 .architecture-change-search { width: min(280px, 100%); }
-.architecture-change-list { max-height: 330px; overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable; }
+.architecture-change-list { max-height: 460px; overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable; display: grid; gap: 8px; }
 .architecture-change-list:focus-visible { outline: 2px solid #ffae80; outline-offset: 2px; }
-.architecture-change-list .architecture-change { position: relative; grid-template-columns: 110px minmax(0, 1fr) auto; align-items: start; padding-inline: 8px; }
-.architecture-change-list .architecture-change:hover, .architecture-change-list .architecture-change:focus-within { background: #272225; }
-.architecture-change-list .architecture-change > svg { color: #eaaa87; }
-.architecture-change-link { position: absolute; inset: 0; border-radius: 4px; }
-.architecture-change-link:focus-visible { outline: 2px solid #ffae80; outline-offset: -3px; }
+.architecture-change-list .architecture-change { position: relative; grid-template-columns: 140px minmax(0, 1fr); align-items: start; padding: 14px 16px; border-radius: 12px; border: 1px solid var(--border-subtle); background: var(--surface-1); }
+.architecture-change-list .architecture-change:hover { border-color: var(--border-strong); background: var(--surface-2); }
+.architecture-change-meta { display: grid; gap: 6px; }
+.architecture-change-tags { display: flex; flex-wrap: wrap; gap: 4px; }
+.architecture-change-tag { display: inline-flex; align-items: center; padding: 2px 7px; border-radius: 999px; border: 1px solid var(--border-subtle); background: var(--surface-2); color: var(--accent-warm); font-family: var(--font-mono), ui-monospace, monospace; font-size: 12px; font-weight: 560; }
+.architecture-change-body { display: grid; gap: 6px; min-width: 0; }
+.architecture-change-body h3 a { color: var(--ink-0); }
+.architecture-change-body h3 a:hover { color: var(--accent-warm); }
+.architecture-change-body p.is-clamped { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.architecture-change-bullets { margin: 4px 0 2px; padding-left: 18px; display: grid; gap: 5px; font-size: 13px; color: var(--ink-1); line-height: 1.55; }
+.architecture-change-links { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; margin-top: 4px; }
+.architecture-expand-btn { padding: 0; font-size: 12px; color: var(--ink-1); }
 .architecture-change-list > p { padding: 10px 8px; }
 .architecture-motto { margin: -7px 0 21px; border-left: 2px solid #e9a374; padding: 8px 12px; color: #ffcca5; font-size: clamp(15px, 1.8vw, 20px); background: linear-gradient(90deg, #b7743c20, transparent 70%); }
 .architecture-quality-link { position: relative; z-index: 1; grid-column: 2; justify-self: start; color: #ecc0a5; font-size: 12px; }

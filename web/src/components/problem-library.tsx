@@ -134,13 +134,24 @@ export function ProblemLibrary({ initialLibrary = null }: { initialLibrary?: Lib
     return () => window.cancelAnimationFrame(frame);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  const categoryId = searchParams.get("category") || "";
-  const source = searchParams.get("source") || "";
-  const difficulty = searchParams.get("difficulty") || "";
-  const status = searchParams.get("status") || "";
-  const sort = searchParams.get("sort") || "default";
+  const urlCategoryId = searchParams.get("category") || "";
+  const urlSource = searchParams.get("source") || "";
+  const urlDifficulty = searchParams.get("difficulty") || "";
+  const urlStatus = searchParams.get("status") || "";
+  const urlSort = searchParams.get("sort") || "default";
+  const [pendingFilters, setPendingFilters] = useState<Partial<Record<"category" | "source" | "difficulty" | "status" | "sort", string>>>({});
+  const categoryId = pendingFilters.category ?? urlCategoryId;
+  const source = pendingFilters.source ?? urlSource;
+  const difficulty = pendingFilters.difficulty ?? urlDifficulty;
+  const status = pendingFilters.status ?? urlStatus;
+  const sort = pendingFilters.sort ?? urlSort;
   const requestedPage = Number(searchParams.get("page"));
   const returnPath = problemListPath(new URLSearchParams(searchParams));
+
+  useEffect(() => {
+    const frame = window.requestAnimationFrame(() => setPendingFilters({}));
+    return () => window.cancelAnimationFrame(frame);
+  }, [urlCategoryId, urlSource, urlDifficulty, urlStatus, urlSort]);
 
   useEffect(() => {
     if (isLoading || didRestoreScroll.current) return;
@@ -152,12 +163,15 @@ export function ProblemLibrary({ initialLibrary = null }: { initialLibrary?: Lib
   }, [isLoading, returnPath]);
 
   function filter(key: string, value: string) {
+    if (key === "category" || key === "source" || key === "difficulty" || key === "status" || key === "sort") {
+      setPendingFilters((prev) => ({ ...prev, [key]: value }));
+    }
+    if (key === "category") setShowCategories(false);
     const next = new URLSearchParams(window.location.search);
     if (value) next.set(key, value);
     if (!value) next.delete(key);
     next.delete("page");
     window.history.replaceState(null, "", problemListPath(next));
-    if (key === "category") setShowCategories(false);
   }
 
   function turnPage(page: number) {

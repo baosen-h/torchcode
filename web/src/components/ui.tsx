@@ -75,6 +75,7 @@ export function SiteHeader() {
   }
   return <>
     <header className="site-header">
+      <div className="site-header-inner">
       <Link href="/architecture" className="brand" aria-current={pathname.startsWith("/architecture") ? "page" : undefined} onClick={() => playSectionSfx("/architecture")}><b className="brand-wordmark"><em className="brand-ember">Torch</em>Code</b><span className="brand-sub">{t("网站架构")}</span></Link>
       <nav aria-label={t("主导航")}>
         <Link href="/" prefetch className={pathname === "/" ? "active" : ""} onClick={() => playSectionSfx("/")}><LayoutDashboard size={16} />{t("总览")}</Link>
@@ -204,6 +205,7 @@ export function SiteHeader() {
           </DropdownMenu>
         )}
         {account?.role === "guest" && <span className="guest-mode-pill">{t("测试用户 · 只读")}</span>}
+      </div>
       </div>
     </header>
     {warning && <div className="migration-warning" role="status">{t(warning)}</div>}

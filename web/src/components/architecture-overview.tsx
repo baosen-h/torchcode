@@ -3,13 +3,35 @@
 import Link from "next/link";
 import { useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { ArrowDown, ArrowLeft, ArrowRight, BookOpen, Braces, ChartNoAxesColumn, Database, GitBranch, Globe, Network, PanelsTopLeft, Play, Search, Sparkles } from "lucide-react";
+import {
+  ArrowLeft,
+  ArrowRight,
+  BookOpen,
+  Braces,
+  ChartNoAxesColumn,
+  ChevronDown,
+  ChevronUp,
+  Database,
+  GitBranch,
+  Globe,
+  Network,
+  PanelsTopLeft,
+  Play,
+  Search,
+  Sparkles,
+} from "lucide-react";
 import architecture from "@/lib/architecture-map.json";
 import { useLanguage } from "@/lib/i18n";
 import { studyPlanPath } from "@/lib/study-plans";
 
-const icons = { gateway: Globe, web: PanelsTopLeft, api: Braces, database: Database,
-  runner: Network, agents: Sparkles };
+const icons = {
+  gateway: Globe,
+  web: PanelsTopLeft,
+  api: Braces,
+  database: Database,
+  runner: Network,
+  agents: Sparkles,
+};
 const destinations: Record<string, { href: string; label: string }> = {
   web: { href: "/problems", label: "打开题库" },
   api: { href: "/architecture/database?domain=accounts", label: "查看账户数据" },
@@ -18,35 +40,127 @@ const destinations: Record<string, { href: string; label: string }> = {
   agents: { href: "/documents", label: "打开文档库" },
 };
 
-type ArchitectureNode = typeof architecture.requestPath[number];
+type ArchitectureNode = (typeof architecture.requestPath)[number];
+
+function inferChangeTags(id: string): string[] {
+  const lower = id.toLowerCase();
+  const tags: string[] = [];
+  if (/(ui|modal|layout|theme|haulix|harborline|home|cockpit|radix)/.test(lower)) tags.push("UI");
+  if (/(theme|dark|light|harborline|haulix)/.test(lower)) tags.push("Theme");
+  if (/(project|wsl|runsh|env)/.test(lower)) tags.push("Projects");
+  if (/(doc|pdf|bookshelf|notes|webai)/.test(lower)) tags.push("Docs");
+  if (/(ssr|perf|speed|gzip|cache|sqlite|db)/.test(lower)) tags.push("Perf");
+  if (!tags.length) tags.push("Core");
+  return tags.slice(0, 3);
+}
+
+function splitSummaryPreview(text: string): { lead: string; bullets: string[] } {
+  const numbered = text.split(/(?=(?:^|[：:;；\s])\d+\)\s*)/).map((s) => s.trim()).filter(Boolean);
+  if (numbered.length >= 2) {
+    return {
+      lead: numbered[0].replace(/[：:]$/, ""),
+      bullets: numbered.slice(1).map((item) => item.replace(/^[;；]\s*/, "").replace(/[;；]$/, "")),
+    };
+  }
+  return { lead: text, bullets: [] };
+}
 
 function ArchitectureChangelog() {
   const { t, locale } = useLanguage();
   const [query, setQuery] = useState("");
+  const [expandedIds, setExpandedIds] = useState<Record<string, boolean>>({});
   const search = query.trim().toLocaleLowerCase();
-  const changes = architecture.changes.filter((change) => [change.date, change.problemKey, ...Object.values(change.title),
-    ...Object.values(change.summary)].some((value) => value.toLocaleLowerCase().includes(search)));
-  return <section className="architecture-changelog" id="changes">
-    <div className="architecture-section-heading">
-      <h2><GitBranch size={19} aria-hidden="true" />{t("最近的实现变更")}</h2>
-      <label className="search-field architecture-change-search"><Search size={15} /><input type="search"
-        aria-label={t("搜索实现变更")} placeholder={t("搜变更、技术或日期")} value={query}
-        onChange={(event) => setQuery(event.target.value)} /></label>
-    </div>
-    <div className="architecture-change-list" tabIndex={0} aria-label={t("实现变更列表")}>
-      {!changes.length && <p className="muted" role="status">{t("没有匹配的实现变更。")}</p>}
-      {changes.map((change) => <article className="architecture-change" key={change.id}>
-        <time dateTime={change.date}>{change.date}</time>
-        <div><h3>{change.title[locale]}</h3><p>{change.summary[locale]}</p></div>
-        <ArrowRight size={17} aria-hidden="true" />
-        <Link className="architecture-change-link" prefetch={false} aria-label={t("练习：{0}", change.title[locale])}
-          href={"/problems/" + encodeURIComponent(change.problemId) + "?returnTo=" + encodeURIComponent("/architecture#changes")} />
-        <Link className="architecture-quality-link" href={"/architecture/quality?release=" + encodeURIComponent(change.id)} prefetch={false}>
-          {locale === "zh-CN" ? "查看此版本实测" : "View this release’s measurements"}
-        </Link>
-      </article>)}
-    </div>
-  </section>;
+  const changes = architecture.changes.filter((change) =>
+    [change.date, change.problemKey, ...Object.values(change.title), ...Object.values(change.summary)].some((value) =>
+      value.toLocaleLowerCase().includes(search),
+    ),
+  );
+
+  function toggleExpanded(id: string) {
+    setExpandedIds((prev) => ({ ...prev, [id]: !prev[id] }));
+  }
+
+  return (
+    <section className="architecture-changelog" id="changes">
+      <div className="architecture-section-heading">
+        <h2><GitBranch size={19} aria-hidden="true" />{t("最近的实现变更")}</h2>
+        <label className="search-field architecture-change-search">
+          <Search size={15} />
+          <input
+            type="search"
+            aria-label={t("搜索实现变更")}
+            placeholder={t("搜变更、技术或日期")}
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+          />
+        </label>
+      </div>
+      <div className="architecture-change-list" tabIndex={0} aria-label={t("实现变更列表")}>
+        {!changes.length && <p className="muted" role="status">{t("没有匹配的实现变更。")}</p>}
+        {changes.map((change) => {
+          const tags = inferChangeTags(change.id);
+          const parsed = splitSummaryPreview(change.summary[locale]);
+          const isExpanded = Boolean(expandedIds[change.id]);
+          const hasDetails = parsed.bullets.length > 0 || parsed.lead.length > 130;
+          return (
+            <article className="architecture-change" key={change.id}>
+              <div className="architecture-change-meta">
+                <time dateTime={change.date}>{change.date}</time>
+                <div className="architecture-change-tags">
+                  {tags.map((tag) => <span key={tag} className="architecture-change-tag">{tag}</span>)}
+                </div>
+              </div>
+              <div className="architecture-change-body">
+                <h3>
+                  <Link
+                    className="architecture-change-link"
+                    prefetch={false}
+                    href={"/problems/" + encodeURIComponent(change.problemId) + "?returnTo=" + encodeURIComponent("/architecture#changes")}
+                  >
+                    {change.title[locale]}
+                  </Link>
+                </h3>
+                <p className={isExpanded ? "" : "is-clamped"}>{parsed.lead}</p>
+                {isExpanded && parsed.bullets.length > 0 && (
+                  <ul className="architecture-change-bullets">
+                    {parsed.bullets.map((bullet, idx) => <li key={idx}>{bullet}</li>)}
+                  </ul>
+                )}
+                <div className="architecture-change-links">
+                  {hasDetails && (
+                    <button
+                      type="button"
+                      className="text-button architecture-expand-btn"
+                      onClick={() => toggleExpanded(change.id)}
+                    >
+                      {isExpanded ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
+                      {isExpanded
+                        ? (locale === "zh-CN" ? "收起技术细节" : "Hide details")
+                        : (locale === "zh-CN" ? "展开技术细节" : "Technical details")}
+                    </button>
+                  )}
+                  <Link
+                    className="architecture-quality-link"
+                    href={"/architecture/quality?release=" + encodeURIComponent(change.id)}
+                    prefetch={false}
+                  >
+                    {locale === "zh-CN" ? "查看此版本实测" : "View release measurements"}
+                  </Link>
+                  <Link
+                    className="architecture-quality-link"
+                    prefetch={false}
+                    href={"/problems/" + encodeURIComponent(change.problemId) + "?returnTo=" + encodeURIComponent("/architecture#changes")}
+                  >
+                    {locale === "zh-CN" ? "去练配套题 →" : "Practice linked problem →"}
+                  </Link>
+                </div>
+              </div>
+            </article>
+          );
+        })}
+      </div>
+    </section>
+  );
 }
 
 export function ArchitectureOverview() {
@@ -54,61 +168,130 @@ export function ArchitectureOverview() {
   const search = useSearchParams();
   const [animationRun, setAnimationRun] = useState(0);
   const selectedId = search.get("node") ?? "api";
-  const active = [...architecture.requestPath, ...architecture.services].find((node) => node.id === selectedId) ?? architecture.requestPath[2];
+  const active =
+    [...architecture.requestPath, ...architecture.services].find((node) => node.id === selectedId) ??
+    architecture.requestPath[2];
 
   const destination = destinations[active.id];
 
   function renderNode(node: ArchitectureNode) {
     const Icon = icons[node.id as keyof typeof icons];
-    return <Link className="architecture-node" href={"/architecture?node=" + node.id} scroll={false}
-      aria-current={node.id === active.id ? "location" : undefined} aria-controls="architecture-node-detail">
-      <Icon size={21} strokeWidth={1.6} aria-hidden="true" />
-      <span><strong>{node.name}</strong><small>{node.role[locale]}</small></span>
-    </Link>;
+    return (
+      <Link
+        className="architecture-node"
+        href={"/architecture?node=" + node.id}
+        scroll={false}
+        aria-current={node.id === active.id ? "location" : undefined}
+        aria-controls="architecture-node-detail"
+      >
+        <Icon size={21} strokeWidth={1.6} aria-hidden="true" />
+        <span><strong>{node.name}</strong><small>{node.role[locale]}</small></span>
+      </Link>
+    );
   }
 
-  return <main className="architecture-page">
-    <div className="architecture-content">
-      <header className="architecture-heading">
-        <div><h1>{t("网站架构")}</h1><p>{t("从浏览器到数据、判题与 AI，点开节点查看它在 TorchCode 里负责什么。")}</p></div>
-        <div className="architecture-heading-actions">
-          <Link className="button" href="/architecture/standards"><Braces size={16} />{locale === "zh-CN" ? "标准与透明流程" : "Standards and transparency"}</Link>
-          <Link className="button" href="/architecture/quality"><ChartNoAxesColumn size={16} />{locale === "zh-CN" ? "质量实测" : "Quality measurements"}</Link>
-          <Link className="button" href="/architecture/database"><Database size={16} />{t("数据库设计")}</Link>
-          <Link className="button" href="/problems"><ArrowLeft size={16} />{t("返回题库")}</Link>
-        </div>
-      </header>
-      <blockquote className="architecture-motto">{locale === "zh-CN" ? "凡能被客观衡量的，就一定能被优化。" : "Anything that can be measured objectively can always be improved."}</blockquote>
-      <section className="architecture-board" aria-label={t("TorchCode 架构图")}>
-        <div className="architecture-flow">
-          <div className="architecture-route-heading">
-            <div className="architecture-flow-label"><Globe size={14} aria-hidden="true" />{t("浏览器请求")}</div>
-            <button type="button" className="text-button" onClick={() => setAnimationRun((run) => run + 1)}><Play size={13} />{t("重播请求路径")}</button>
+  return (
+    <main className="architecture-page">
+      <div className="architecture-content">
+        <header className="architecture-heading">
+          <div>
+            <h1>{t("网站架构")}</h1>
+            <p>{t("从浏览器到数据、判题与 AI，点开节点查看它在 TorchCode 里负责什么。")}</p>
           </div>
-          <ol className="architecture-route">
-            {architecture.requestPath.map((node, index) => <li key={node.id}>
-              {renderNode(node)}
-              {index < architecture.requestPath.length - 1 && <span className="architecture-arrow" data-step={index} aria-hidden="true"><i key={animationRun} /><ArrowRight size={17} /></span>}
-            </li>)}
-          </ol>
-          <div className="architecture-flow-label architecture-services-label"><ArrowDown size={14} aria-hidden="true" />{t("应用服务连接的数据与工具")}</div>
-          <ul className="architecture-services">{architecture.services.map((node) => <li key={node.id}>{renderNode(node)}</li>)}</ul>
-        </div>
-        <div className="architecture-detail" id="architecture-node-detail" aria-live="polite">
-          <div className="architecture-detail-content" key={active.id}>
-          <span>{active.role[locale]}</span><h2>{active.name}</h2>
-          <p>{active.description[locale]}</p>
-          {active.paths.length > 0 && <div className="architecture-files" aria-label={t("代码位置")}>
-            {active.paths.map((path) => <code key={path}>{path}</code>)}
-          </div>}
-          {destination && <Link className="architecture-node-link" href={destination.href}>{t(destination.label)}<ArrowRight size={16} /></Link>}
+          <div className="architecture-heading-actions">
+            <Link className="button" href="/architecture/standards">
+              <Braces size={16} />{locale === "zh-CN" ? "标准与透明流程" : "Standards and transparency"}
+            </Link>
+            <Link className="button" href="/architecture/quality">
+              <ChartNoAxesColumn size={16} />{locale === "zh-CN" ? "质量实测" : "Quality measurements"}
+            </Link>
+            <Link className="button" href="/architecture/database">
+              <Database size={16} />{t("数据库设计")}
+            </Link>
+            <Link className="button" href="/problems">
+              <ArrowLeft size={16} />{t("返回题库")}
+            </Link>
           </div>
-        </div>
-      </section>
-      <ArchitectureChangelog />
-      <Link className="architecture-course" href={studyPlanPath(architecture.coursePlanId)}>
-        <BookOpen size={22} aria-hidden="true" /><span>{t("从零搭建 TorchCode")}</span><ArrowRight size={17} aria-hidden="true" />
-      </Link>
-    </div>
-  </main>;
+        </header>
+        <blockquote className="architecture-motto">
+          {locale === "zh-CN" ? "凡能被客观衡量的，就一定能被优化。" : "Anything that can be measured objectively can always be improved."}
+        </blockquote>
+        <section className="architecture-board" aria-label={t("TorchCode 架构图")}>
+          <div className="architecture-flow">
+            <div className="architecture-route-heading">
+              <div className="architecture-flow-label"><Globe size={14} aria-hidden="true" />{t("浏览器请求")}</div>
+              <button type="button" className="text-button" onClick={() => setAnimationRun((run) => run + 1)}>
+                <Play size={13} />{t("重播请求路径")}
+              </button>
+            </div>
+            <ol className="architecture-route">
+              {architecture.requestPath.map((node, index) => (
+                <li key={node.id}>
+                  {renderNode(node)}
+                  {index < architecture.requestPath.length - 1 && (
+                    <span className="architecture-arrow" data-step={index} aria-hidden="true">
+                      <i key={animationRun} /><ArrowRight size={17} />
+                    </span>
+                  )}
+                </li>
+              ))}
+            </ol>
+
+            {/* True SVG orthogonal branching connectors from FastAPI down into all 3 backend services */}
+            <div className="architecture-bus-wrap" aria-hidden="true">
+              <svg className="architecture-bus-svg" viewBox="0 0 600 54" preserveAspectRatio="none">
+                <defs>
+                  <marker id="tc-flow-arrow" viewBox="0 0 8 8" refX="4" refY="4" markerWidth="6" markerHeight="6" orient="auto">
+                    <path d="M 0 1 L 7 4 L 0 7 z" className="architecture-bus-head" />
+                  </marker>
+                </defs>
+                {/* Trunk descending from FastAPI (center of 3rd column = x:500) */}
+                <path d="M 500 0 L 500 24" className="architecture-bus-line" />
+                {/* Horizontal distribution rail across all 3 service columns (100, 300, 500) */}
+                <path d="M 100 24 L 500 24" className="architecture-bus-line" />
+                {/* 3 downward branches with arrowheads */}
+                <path d="M 100 24 L 100 47" className="architecture-bus-line" markerEnd="url(#tc-flow-arrow)" />
+                <path d="M 300 24 L 300 47" className="architecture-bus-line" markerEnd="url(#tc-flow-arrow)" />
+                <path d="M 500 24 L 500 47" className="architecture-bus-line" markerEnd="url(#tc-flow-arrow)" />
+                {/* Glowing junction node at FastAPI bus split */}
+                <circle cx="500" cy="24" r="3.5" className="architecture-bus-dot" />
+                <circle cx="300" cy="24" r="2.5" className="architecture-bus-dot" />
+                <circle cx="100" cy="24" r="2.5" className="architecture-bus-dot" />
+              </svg>
+              <span className="architecture-bus-caption">
+                {t("FastAPI 调度数据存储、判题沙箱与 AI 服务")}
+              </span>
+            </div>
+
+            <ul className="architecture-services">
+              {architecture.services.map((node) => <li key={node.id}>{renderNode(node)}</li>)}
+            </ul>
+          </div>
+          <div className="architecture-detail" id="architecture-node-detail" aria-live="polite">
+            <div className="architecture-detail-content" key={active.id}>
+              <span>{active.role[locale]}</span>
+              <h2>{active.name}</h2>
+              <p>{active.description[locale]}</p>
+              {active.paths.length > 0 && (
+                <div className="architecture-files" aria-label={t("代码位置")}>
+                  {active.paths.map((path) => <code key={path}>{path}</code>)}
+                </div>
+              )}
+              {destination && (
+                <Link className="architecture-node-link" href={destination.href}>
+                  {t(destination.label)}<ArrowRight size={16} />
+                </Link>
+              )}
+            </div>
+          </div>
+        </section>
+        <ArchitectureChangelog />
+        <Link className="architecture-course" href={studyPlanPath(architecture.coursePlanId)}>
+          <BookOpen size={22} aria-hidden="true" />
+          <span>{t("从零搭建 TorchCode")}</span>
+          <ArrowRight size={17} aria-hidden="true" />
+        </Link>
+      </div>
+    </main>
+  );
 }
