@@ -4,7 +4,7 @@
 .study-heading h1, .study-summary h1 { font-size: clamp(26px, 3.2vw, 34px); line-height: 1.18; letter-spacing: -.03em; font-weight: 680; }
 .study-heading p, .study-summary p, .study-card p { margin-top: 7px; color: var(--ink-2); line-height: 1.6; }
 .study-card-grid { display: grid; gap: 16px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); }
-.study-focus-hero { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px 24px; padding: 18px 22px; margin-bottom: 22px; border-radius: 16px; border: 1px solid var(--border-strong); background: linear-gradient(125deg, color-mix(in oklch, var(--accent-warm) 10%, var(--surface-1)), var(--surface-1) 60%); box-shadow: var(--rim-top), var(--shadow-card); }
+.study-focus-hero { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px 24px; padding: 20px 24px; margin-bottom: 22px; border-radius: 16px; border: 1px solid var(--border-strong); background: linear-gradient(125deg, color-mix(in srgb, var(--accent-warm) 10%, var(--surface-1)), var(--surface-1) 60%); box-shadow: var(--rim-top), var(--shadow-card); }
 .study-focus-hero-main { display: flex; align-items: center; gap: 16px; min-width: 0; flex: 1 1 320px; }
 .study-focus-hero-copy { display: grid; gap: 4px; min-width: 0; }
 .study-focus-kicker { font-size: 12px; font-weight: 600; color: var(--accent-warm); letter-spacing: 0.02em; }

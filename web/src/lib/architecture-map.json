@@ -116,7 +116,8 @@
         "web/src/components/architecture-overview.tsx",
         "web/public/covers/cover-systems.jpg",
         "web/public/covers/cover-tensors.jpg",
-        "web/public/covers/cover-architecture.jpg"
+        "web/public/covers/cover-architecture.jpg",
+        "web/src/lib/activity-heatmap.ts"
       ]
     },
     {
@@ -202,6 +203,20 @@
     }
   ],
   "changes": [
+    {
+      "id": "overview-heatmap-modal-token-unification-and-notes-polish",
+      "date": "2026-12-16",
+      "title": {
+        "zh-CN": "上线总览页火炬橙练习热力图、彻底根除弹窗紫色/蓝色漂移与原生 Select 割裂，并升级笔记侧栏与对比度",
+        "en": "Add Torch-Orange Overview Activity Heatmap, Fix Modal OKLCH Accent Drift & Top-Layer Radix Selects, and Upgrade Notes & Contrast"
+      },
+      "summary": {
+        "zh-CN": "围绕 8.5 → 9.3+ 实测痛点完成 4 项系统性升级：1) 总览页（`/`）将顶部 4 枚疏散 KPI 重排为「2×2 高对比指标矩阵 + 近 9 个月 38 周火炬橙练习热力图（`activity-heatmap.ts`）」，纯 CSS 渲染真实做题/草稿/复盘日历与连续练习天数，悬浮实时读取当日次数且不拉长首屏高度；2) 定位并根除 `新建实战项目` 弹窗多强调色漂移根因——将 `color-mix(in oklch, var(--accent-warm), var(--surface-2/border-strong))` 跨越品红/紫色色相弧的问题改为 `srgb` 混色，修复未定义的 `--accent-warm-strong` 令牌，移除「外部参考仓库」蓝色卡片割裂，统一全站单品牌火炬橙 + 中性灰层级；3) 为 `<Modal>`（原生 `<dialog>.showModal()`）引入 `PortalContainerContext` 解决浏览器 Top-Layer 下 Radix 浮层被遮挡的隐藏陷阱，将项目创建/导出弹窗的 `<select>` 全面升级为统一 Radix `<Select>` 并统一 `.modal .field` 输入底色；4) 升级浅色模式总览页为与深色同源的冷静中性纸白 + 焦橙，拓宽 PDF 笔记栏默认宽度至 `380px` 并增加可见拖拽把手与引文块层级，全局抬升次要文字（`--ink-2`）对比度并优化架构节点详情分隔。",
+        "en": "Shipped four targeted 8.5→9.3+ refinements: 1) Paired a high-contrast 2×2 KPI matrix with a real-data 38-week Torch-Orange Practice Activity Heatmap (`activity-heatmap.ts`) in Overview (`/`) without pushing core lists below the fold; 2) Fixed the root cause of multi-accent drift in Project modals—eliminated OKLCH hue-arc purple tinting in `color-mix`, fixed undefined `--accent-warm-strong`, neutralized the blue external-repo box, and unified modal surfaces; 3) Added `PortalContainerContext` inside native `<dialog>` `<Modal>` so Radix `<Select>`/`<Popover>`/`<DropdownMenu>` popups always render in the Top Layer, and replaced native `<select>` controls in Project modals with unified Radix `<Select>`; 4) Unified Light Mode Overview to neutral paper white + burnt Torch Orange, widened the PDF Notes panel to `380px` with a visible resize grip and stronger blockquote separation, raised `--ink-2` legibility, and refined Architecture node detail spacing."
+      },
+      "problemKey": "torchcode-build.practice-heatmap-streak-and-levels",
+      "problemId": "custom_fa19dacef59d5b03b4925dc65d9184f4"
+    },
     {
       "id": "answer-area-image-paste-portal-palette-and-light-twin",
       "date": "2026-12-16",

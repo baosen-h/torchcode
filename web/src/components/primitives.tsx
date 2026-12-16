@@ -6,8 +6,10 @@ import * as SelectPrimitive from "@radix-ui/react-select";
 import * as SliderPrimitive from "@radix-ui/react-slider";
 import * as TooltipPrimitive from "@radix-ui/react-tooltip";
 import { Check, ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
-import { type ComponentPropsWithoutRef, type ReactNode, useCallback, useEffect, useRef, useState } from "react";
+import { type ComponentPropsWithoutRef, type ReactNode, createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/cn";
+
+export const PortalContainerContext = createContext<HTMLElement | null>(null);
 
 /* ==================== Radix Popover (Floating-UI Portal + Collision Flip) ==================== */
 export const Popover = PopoverPrimitive.Root;
@@ -20,8 +22,9 @@ export function PopoverContent({
   collisionPadding = 12,
   ...props
 }: ComponentPropsWithoutRef<typeof PopoverPrimitive.Content>) {
+  const container = useContext(PortalContainerContext);
   return (
-    <PopoverPrimitive.Portal>
+    <PopoverPrimitive.Portal container={container ?? undefined}>
       <PopoverPrimitive.Content
         align={align}
         sideOffset={sideOffset}
@@ -49,8 +52,9 @@ export function DropdownMenuContent({
   collisionPadding = 12,
   ...props
 }: ComponentPropsWithoutRef<typeof DropdownMenuPrimitive.Content>) {
+  const container = useContext(PortalContainerContext);
   return (
-    <DropdownMenuPrimitive.Portal>
+    <DropdownMenuPrimitive.Portal container={container ?? undefined}>
       <DropdownMenuPrimitive.Content
         align={align}
         sideOffset={sideOffset}
@@ -110,8 +114,9 @@ export function SelectContent({
   children,
   ...props
 }: ComponentPropsWithoutRef<typeof SelectPrimitive.Content>) {
+  const container = useContext(PortalContainerContext);
   return (
-    <SelectPrimitive.Portal>
+    <SelectPrimitive.Portal container={container ?? undefined}>
       <SelectPrimitive.Content
         position={position}
         sideOffset={sideOffset}
@@ -168,8 +173,9 @@ export function TooltipContent({
   collisionPadding = 10,
   ...props
 }: ComponentPropsWithoutRef<typeof TooltipPrimitive.Content>) {
+  const container = useContext(PortalContainerContext);
   return (
-    <TooltipPrimitive.Portal>
+    <TooltipPrimitive.Portal container={container ?? undefined}>
       <TooltipPrimitive.Content
         sideOffset={sideOffset}
         collisionPadding={collisionPadding}

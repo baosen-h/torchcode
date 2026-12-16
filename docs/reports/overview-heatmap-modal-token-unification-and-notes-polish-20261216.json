@@ -1,0 +1,43 @@
+{
+  "protocol": 2,
+  "date": "2026-12-16",
+  "previous_release": "answer-area-image-paste-portal-palette-and-light-twin",
+  "current_release": "overview-heatmap-modal-token-unification-and-notes-polish",
+  "comparison_id": "modern-arch-chrome159-20261216",
+  "profile": "windows-local-v2",
+  "runs": 9,
+  "dataset_sha256": "9940cfac68f8d6a88e25541e015c3f5cf57e9b065a60d71c32993d025c10918e",
+  "metrics": {
+    "library-desktop": {
+      "before_ms": 132,
+      "after_ms": 136,
+      "delta_pct": 3.0
+    },
+    "problem-desktop": {
+      "before_ms": 121,
+      "after_ms": 120,
+      "delta_pct": -0.8
+    },
+    "library-mobile": {
+      "before_ms": 869,
+      "after_ms": 889,
+      "delta_pct": 2.3
+    },
+    "problem-mobile": {
+      "before_ms": 847,
+      "after_ms": 871,
+      "delta_pct": 2.8
+    }
+  },
+  "validation": {
+    "typescript": "passed",
+    "production_build": "passed",
+    "architecture": "passed",
+    "ui_ux_audit": "passed",
+    "accessibility_audit": "passed",
+    "design_tokens_dual_theme": "passed",
+    "select_inside_dialog_top_layer": true,
+    "workflows_failures": 0
+  },
+  "scope": "Paired a high-contrast 2x2 KPI matrix with a real-data 38-week Torch-Orange Practice Activity Heatmap on Overview (/), fixed the OKLCH purple-arc color-mix bug and blue external-repo accent drift in Project modals, added PortalContainerContext inside native <dialog> <Modal> so Radix Select/Popover/DropdownMenu popups always render in the browser Top Layer, upgraded Project modal selects to unified Radix Select, unified Light Mode Overview to neutral paper white + burnt Torch Orange, widened the PDF Notes sidebar to 380px with a visible resize grip and stronger blockquote separation, raised secondary --ink-2 legibility, and refined Architecture node detail spacing."
+}

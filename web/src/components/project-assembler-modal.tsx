@@ -54,6 +54,7 @@ import {
   ProblemQualityMissingLine,
   QualitySummaryBanner,
 } from "./problem-quality-bar";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./primitives";
 import { DifficultyBadge, ErrorNotice, Modal } from "./ui";
 
 const MAX_SELECTABLE_TASKS = 100;
@@ -658,17 +659,25 @@ export function ProjectAssemblerModal({
             {creationMode === "from_content" ? (
               <div className="project-content-panel">
                 <div className="project-export-grid">
-                  <label className="form-label">
+                  <div className="form-label">
                     {t("关联书架文档（可选）")}
-                    <select className="field" value={selectedDocId} onChange={(event) => handleDocSelect(event.target.value)}>
-                      <option value="">{t("不选文档，直接粘贴内容…")}</option>
-                      {availableDocs.map((doc) => (
-                        <option key={doc.id} value={doc.id}>
-                          {documentTitle(doc, locale)} ({doc.format.toUpperCase()})
-                        </option>
-                      ))}
-                    </select>
-                  </label>
+                    <Select
+                      value={selectedDocId || "__none__"}
+                      onValueChange={(val) => handleDocSelect(val === "__none__" ? "" : val)}
+                    >
+                      <SelectTrigger aria-label={t("关联书架文档（可选）")}>
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="__none__">{t("不选文档，直接粘贴内容…")}</SelectItem>
+                        {availableDocs.map((doc) => (
+                          <SelectItem key={doc.id} value={doc.id}>
+                            {documentTitle(doc, locale)} ({doc.format.toUpperCase()})
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
                   <label className="form-label">
                     {t("同步生成配套题数")}
                     <div className="project-count-pills" role="radiogroup" aria-label={t("同步生成配套题数")}>
@@ -810,17 +819,25 @@ export function ProjectAssemblerModal({
                   </div>
                 ) : (
                   <>
-                    <label className="form-label">
+                    <div className="form-label">
                       {t("从题集快速带入")}
-                      <select className="field" value={studyPlanId} onChange={(event) => applyStudyPlan(event.target.value)}>
-                        <option value="">{t("自由挑选题目…")}</option>
-                        {plans.map((p) => (
-                          <option key={p.id} value={p.id}>
-                            {(locale === "en" && p.title_en) || p.title} ({p.items.length})
-                          </option>
-                        ))}
-                      </select>
-                    </label>
+                      <Select
+                        value={studyPlanId || "__none__"}
+                        onValueChange={(val) => applyStudyPlan(val === "__none__" ? "" : val)}
+                      >
+                        <SelectTrigger aria-label={t("从题集快速带入")}>
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="__none__">{t("自由挑选题目…")}</SelectItem>
+                          {plans.map((p) => (
+                            <SelectItem key={p.id} value={p.id}>
+                              {(locale === "en" && p.title_en) || p.title} ({p.items.length})
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
                     <ProjectTaskPicker
                       tasks={visibleTasks}
                       selectedSet={selectedSet}
@@ -1161,18 +1178,22 @@ export function ProjectAssemblerModal({
                           </span>
                         )}
                     </label>
-                    <label className="form-label">
+                    <div className="form-label">
                       {t("代码来源")}
-                      <select
-                        className="field"
+                      <Select
                         value={codeSource}
-                        onChange={(event) => setCodeSource(event.target.value as "draft_or_solution" | "solution" | "draft_only")}
+                        onValueChange={(val) => setCodeSource(val as "draft_or_solution" | "solution" | "draft_only")}
                       >
-                        <option value="draft_or_solution">{t("优先我的草稿（未写用参考解）")}</option>
-                        <option value="solution">{t("全部使用参考解")}</option>
-                        <option value="draft_only">{t("仅导出我的草稿")}</option>
-                      </select>
-                    </label>
+                        <SelectTrigger aria-label={t("代码来源")}>
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="draft_or_solution">{t("优先我的草稿（未写用参考解）")}</SelectItem>
+                          <SelectItem value="solution">{t("全部使用参考解")}</SelectItem>
+                          <SelectItem value="draft_only">{t("仅导出我的草稿")}</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
                   </div>
                 </div>
 

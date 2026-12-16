@@ -1,0 +1,77 @@
+{
+  "change": {
+    "id": "overview-heatmap-modal-token-unification-and-notes-polish",
+    "date": "2026-12-16",
+    "title": {
+      "zh-CN": "上线总览页火炬橙练习热力图、彻底根除弹窗紫色/蓝色漂移与原生 Select 割裂，并升级笔记侧栏与对比度",
+      "en": "Add Torch-Orange Overview Activity Heatmap, Fix Modal OKLCH Accent Drift & Top-Layer Radix Selects, and Upgrade Notes & Contrast"
+    },
+    "summary": {
+      "zh-CN": "围绕 8.5 → 9.3+ 实测痛点完成 4 项系统性升级：1) 总览页（`/`）将顶部 4 枚疏散 KPI 重排为「2×2 高对比指标矩阵 + 近 9 个月 38 周火炬橙练习热力图（`activity-heatmap.ts`）」，纯 CSS 渲染真实做题/草稿/复盘日历与连续练习天数，悬浮实时读取当日次数且不拉长首屏高度；2) 定位并根除 `新建实战项目` 弹窗多强调色漂移根因——将 `color-mix(in oklch, var(--accent-warm), var(--surface-2/border-strong))` 跨越品红/紫色色相弧的问题改为 `srgb` 混色，修复未定义的 `--accent-warm-strong` 令牌，移除「外部参考仓库」蓝色卡片割裂，统一全站单品牌火炬橙 + 中性灰层级；3) 为 `<Modal>`（原生 `<dialog>.showModal()`）引入 `PortalContainerContext` 解决浏览器 Top-Layer 下 Radix 浮层被遮挡的隐藏陷阱，将项目创建/导出弹窗的 `<select>` 全面升级为统一 Radix `<Select>` 并统一 `.modal .field` 输入底色；4) 升级浅色模式总览页为与深色同源的冷静中性纸白 + 焦橙，拓宽 PDF 笔记栏默认宽度至 `380px` 并增加可见拖拽把手与引文块层级，全局抬升次要文字（`--ink-2`）对比度并优化架构节点详情分隔。",
+      "en": "Shipped four targeted 8.5→9.3+ refinements: 1) Paired a high-contrast 2×2 KPI matrix with a real-data 38-week Torch-Orange Practice Activity Heatmap (`activity-heatmap.ts`) in Overview (`/`) without pushing core lists below the fold; 2) Fixed the root cause of multi-accent drift in Project modals—eliminated OKLCH hue-arc purple tinting in `color-mix`, fixed undefined `--accent-warm-strong`, neutralized the blue external-repo box, and unified modal surfaces; 3) Added `PortalContainerContext` inside native `<dialog>` `<Modal>` so Radix `<Select>`/`<Popover>`/`<DropdownMenu>` popups always render in the Top Layer, and replaced native `<select>` controls in Project modals with unified Radix `<Select>`; 4) Unified Light Mode Overview to neutral paper white + burnt Torch Orange, widened the PDF Notes panel to `380px` with a visible resize grip and stronger blockquote separation, raised `--ink-2` legibility, and refined Architecture node detail spacing."
+    }
+  },
+  "section": "六、实现练习",
+  "paths": {
+    "web": [
+      "web/src/lib/activity-heatmap.ts",
+      "web/src/app/(workspace)/page.tsx",
+      "web/src/components/home-cockpit.tsx",
+      "web/src/components/primitives.tsx",
+      "web/src/components/ui.tsx",
+      "web/src/components/project-assembler-modal.tsx",
+      "web/src/components/project-export-modal.tsx",
+      "web/src/components/document-notes-panel.tsx",
+      "web/src/lib/translations.ts",
+      "web/src/app/home.css",
+      "web/src/app/projects.css",
+      "web/src/app/library.css",
+      "web/src/app/documents.css",
+      "web/src/app/globals.css",
+      "web/src/app/theme-harborline.css",
+      "web/src/app/architecture.css",
+      "web/src/app/study-plans.css"
+    ]
+  },
+  "problem": {
+    "key": "torchcode-build.practice-heatmap-streak-and-levels",
+    "title": "实现练习活跃热力图的分级映射与连续打卡天数统计",
+    "title_en": "Compute Practice Activity Heatmap Intensity Levels & Streak",
+    "difficulty": "Easy",
+    "categories": ["Web 开发与数据工程/前端组件与视觉系统"],
+    "description": "实现 TorchCode 总览页火炬橙热力图背后的两个核心函数：`activity_level(count, max_daily)` 与 `compute_streak(daily_counts, anchor_date)`。\n\n### Signature\n```python\ndef activity_level(count: int, max_daily: int) -> int:\n    # Map daily count to intensity bucket 0..4\n\ndef compute_streak(daily_counts: dict[str, int], anchor_date: str) -> int:\n    # Return consecutive active days ending on anchor_date or anchor_date - 1 day\n```\n\n### Requirements\n- `activity_level`: `count <= 0` 返回 `0`；当 `max_daily <= 4` 时返回 `min(4, count)`；当 `max_daily > 4` 时按 `ratio = count / max_daily` 分四档：`<= 0.25 -> 1`，`<= 0.50 -> 2`，`<= 0.75 -> 3`，`> 0.75 -> 4`\n- `compute_streak`: `anchor_date` 格式为 `'YYYY-MM-DD'`；若当天活跃次数 `> 0` 从当天向前连续计数，否则从前一天向前连续计数；忽略 `<= 0` 的日期；最多回溯 `366` 天\n\n### Steps\n1. 在 `activity_level` 中先判断 `count <= 0` 与 `max_daily <= 4` 两条快捷分支，再按四分位比例返回 `1..4`\n2. 在 `compute_streak` 中用 `datetime.date.fromisoformat(anchor_date)` 解析日期，若 `daily_counts.get(anchor_date, 0) <= 0` 则减 `timedelta(days=1)`，再循环递减累加直至遇到无活跃日\n\n> **提示**\n> 即使今天还没刷题，只要昨天有活跃记录，连续打卡天数仍应保留，直到跨过次日仍未打卡才归零。",
+    "description_en": "Implement `activity_level(count, max_daily)` and `compute_streak(daily_counts, anchor_date)` powering TorchCode's Overview Torch-Orange practice heatmap.\n\n### Signature\n```python\ndef activity_level(count: int, max_daily: int) -> int:\n    # Map daily count to intensity bucket 0..4\n\ndef compute_streak(daily_counts: dict[str, int], anchor_date: str) -> int:\n    # Return consecutive active days ending on anchor_date or anchor_date - 1 day\n```\n\n### Requirements\n- `activity_level`: return `0` when `count <= 0`; return `min(4, count)` when `max_daily <= 4`; otherwise map `count / max_daily` into `1` (`<=0.25`), `2` (`<=0.50`), `3` (`<=0.75`), or `4` (`>0.75`)\n- `compute_streak`: parse ISO `'YYYY-MM-DD'`; start at `anchor_date` if its count `> 0`, else start at `anchor_date - 1 day`; count consecutive days with count `> 0` up to `366` days\n\n### Steps\n1. Handle `count <= 0` and `max_daily <= 4` fast paths before quartile thresholds\n2. Parse with `date.fromisoformat`, step back one day when today has 0 activity, and walk backwards while `daily_counts.get(cur.isoformat(), 0) > 0`\n\n> **Hint**\n> Falling back to yesterday keeps a learner's streak alive throughout the current day before their first session.",
+    "examples": [
+      {
+        "input": "activity_level(6, 8)",
+        "output": "3",
+        "explanation": "max_daily=8 > 4，ratio=0.75 落入第 3 档。",
+        "explanation_en": "With max_daily=8 > 4, ratio=0.75 maps to level 3."
+      },
+      {
+        "input": "compute_streak({'2026-12-14': 2, '2026-12-15': 1}, '2026-12-16')",
+        "output": "2",
+        "explanation": "12-16 当日尚未练习，从 12-15 向前统计得连续 2 天。",
+        "explanation_en": "No activity on 12-16 yet, so counting back from 12-15 yields a 2-day streak."
+      }
+    ],
+    "images": [],
+    "initial_code": "from datetime import date, timedelta\n\n# ✏️ YOUR IMPLEMENTATION HERE\n\ndef activity_level(count: int, max_daily: int) -> int:\n    pass  # Map count to 0..4 heatmap level\n\ndef compute_streak(daily_counts: dict[str, int], anchor_date: str) -> int:\n    pass  # Count consecutive active days ending on anchor_date or yesterday\n",
+    "solution": "### 背景与直觉\nGitHub 风格热力图既要让低活跃用户有清晰的 1/2/3/4 梯度，又要在高活跃用户单日刷题 10+ 次时不至于满屏最亮色；同时连续打卡天数需要在当天尚未开始练习前保留昨天的连胜。\n\n### 核心思路与手算推演\n不变量：返回档位始终在 `[0, 4]`；连续天数只统计严格 `> 0` 的连续日历日且上限 `366`。手算 `anchor='2026-12-16'`、`counts={'2026-12-14':2,'2026-12-15':1}` → 12-16 为 0 退到 12-15 → 12-15(1)→12-14(2)→12-13(0 停) → 返回 `2`。\n\n### 完整代码\n```python\nfrom datetime import date, timedelta\n\ndef activity_level(count: int, max_daily: int) -> int:\n    if count <= 0:\n        return 0\n    if max_daily <= 4:\n        return min(4, count)\n    ratio = count / max_daily\n    if ratio <= 0.25:\n        return 1\n    if ratio <= 0.5:\n        return 2\n    if ratio <= 0.75:\n        return 3\n    return 4\n\ndef compute_streak(daily_counts: dict[str, int], anchor_date: str) -> int:\n    cursor = date.fromisoformat(anchor_date)\n    if daily_counts.get(cursor.isoformat(), 0) <= 0:\n        cursor -= timedelta(days=1)\n    streak = 0\n    while streak < 366 and daily_counts.get(cursor.isoformat(), 0) > 0:\n        streak += 1\n        cursor -= timedelta(days=1)\n    return streak\n```\n\n### 复杂度分析\n`activity_level` 时间与空间 $O(1)$；`compute_streak` 最多回溯 366 天，时间 $O(S) \\le O(366)$，空间 $O(1)$。\n\n### 常见误区\n- **忘记 `max_daily <= 4` 分支**：当最大日频只有 1 或 2 时，直接按比例会让 1 次就亮成最高档。\n- **不处理跨月/跨年日期**：手写减天容易错，应始终使用 `datetime.date` 与 `timedelta(days=1)`。\n\n**一句话记住**：低频用线性档、高频用四分位比例；连续打卡先看今天再回退昨天，借助 `timedelta` 安全跨月跨年。",
+    "solution_en": "### Context & Intuition\nA practice heatmap needs distinct low-count steps for newcomers while normalizing spikes for heavy users, and streaks should stay alive during the current day before the first session.\n\n### Core Idea & Hand-Worked Trace\nInvariant: levels stay in `[0, 4]` and streaks only count strictly positive consecutive calendar days up to 366.\n\n### Complete Code\n```python\nfrom datetime import date, timedelta\n\ndef activity_level(count: int, max_daily: int) -> int:\n    if count <= 0:\n        return 0\n    if max_daily <= 4:\n        return min(4, count)\n    ratio = count / max_daily\n    if ratio <= 0.25:\n        return 1\n    if ratio <= 0.5:\n        return 2\n    if ratio <= 0.75:\n        return 3\n    return 4\n\ndef compute_streak(daily_counts: dict[str, int], anchor_date: str) -> int:\n    cursor = date.fromisoformat(anchor_date)\n    if daily_counts.get(cursor.isoformat(), 0) <= 0:\n        cursor -= timedelta(days=1)\n    streak = 0\n    while streak < 366 and daily_counts.get(cursor.isoformat(), 0) > 0:\n        streak += 1\n        cursor -= timedelta(days=1)\n    return streak\n```\n\n### Complexity Analysis\n`activity_level`: $O(1)$ time and space; `compute_streak`: $O(S) \\le O(366)$ time and $O(1)$ space.\n\n### Common Pitfalls\n- **Skipping the `max_daily <= 4` path**: maps a single session to level 4.\n- **Manual day arithmetic**: fails on month/year boundaries instead of using `timedelta(days=1)`.\n\n**Key Takeaway**: Use linear levels for small peaks, quartiles for large peaks, and `date` + `timedelta` with yesterday fallback for streaks.",
+    "test_cases": [
+      {
+        "id": "level-small-and-quartile",
+        "name": "低频线性与高频四分位分级",
+        "code": "assert activity_level(0, 10) == 0 and activity_level(2, 3) == 2 and activity_level(2, 8) == 1 and activity_level(6, 8) == 3 and activity_level(7, 8) == 4",
+        "enabled": true
+      },
+      {
+        "id": "streak-today-and-yesterday-fallback",
+        "name": "当日活跃与昨日回退跨月统计",
+        "code": "assert compute_streak({'2026-11-30': 1, '2026-12-01': 2}, '2026-12-01') == 2; assert compute_streak({'2026-12-14': 2, '2026-12-15': 1}, '2026-12-16') == 2; assert compute_streak({'2026-12-14': 2}, '2026-12-16') == 0",
+        "enabled": true
+      }
+    ]
+  }
+}

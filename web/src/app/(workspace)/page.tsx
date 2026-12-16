@@ -4,5 +4,6 @@ import { serverApi } from "@/lib/auth-server";
 
 export default async function Home() {
   const initialLibrary = await serverApi<Library>("/library?view=compact");
-  return <HomeCockpit initialLibrary={initialLibrary} />;
+  const todayIso = new Date().toISOString().slice(0, 10);
+  return <HomeCockpit initialLibrary={initialLibrary} todayIso={todayIso} />;
 }

@@ -444,16 +444,27 @@ button.tag:hover { color: #efc49e; border-color: #8b674a; }
 }
 .modal-intro { font-size: 12.5px; margin-bottom: 18px; line-height: 1.7; color: var(--ink-2); }
 .modal p.muted { font-size: 13px; line-height: 1.75; }
-.modal .field, .modal .search-field {
-  background: color-mix(in oklch, var(--surface-0) 88%, black);
+.modal .field, .modal .search-field, .modal .tc-select-trigger {
+  background: color-mix(in srgb, var(--surface-0) 58%, var(--surface-1));
+  color: var(--ink-0);
   border: 1px solid var(--border-subtle);
   border-radius: 10px;
   padding: 10px 12px;
+  font-size: 13px;
   transition: border-color 140ms var(--ease-out), box-shadow 140ms var(--ease-out), background 140ms var(--ease-out);
 }
-.modal .field:focus, .modal .search-field:focus-within {
+.modal .tc-select-trigger {
+  width: 100%;
+  min-height: 40px;
+  margin-top: 7px;
+  justify-content: space-between;
+}
+.modal .field:hover, .modal .search-field:hover, .modal .tc-select-trigger:hover {
+  border-color: var(--border-strong);
+}
+.modal .field:focus, .modal .search-field:focus-within, .modal .tc-select-trigger[data-state="open"], .modal .tc-select-trigger:focus-visible {
   border-color: var(--accent-warm);
-  box-shadow: 0 0 0 3px color-mix(in oklch, var(--accent-warm) 18%, transparent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent-warm) 18%, transparent);
   outline: none;
 }
 .form-stack { display: flex; flex-direction: column; gap: 16px; }

@@ -7,6 +7,7 @@ import { matchingCategoryIds } from "@/lib/categories";
 import { useLanguage } from "@/lib/i18n";
 import { CompactCategoryFilter } from "./compact-category-filter";
 import { LOCAL_PYTHON_KEY } from "./projects-library";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./primitives";
 import { DifficultyBadge, ErrorNotice, Modal } from "./ui";
 
 type CodeSourceMode = "draft_or_solution" | "solution" | "draft_only";
@@ -146,14 +147,19 @@ export function ProjectExportModal({
               maxLength={120}
             />
           </label>
-          <label className="form-label">
+          <div className="form-label">
             {t("代码来源")}
-            <select className="field" value={codeSource} onChange={(event) => setCodeSource(event.target.value as CodeSourceMode)}>
-              <option value="draft_or_solution">{t("优先我的草稿（未写用参考解）")}</option>
-              <option value="solution">{t("全部使用参考解")}</option>
-              <option value="draft_only">{t("仅导出我的草稿")}</option>
-            </select>
-          </label>
+            <Select value={codeSource} onValueChange={(val) => setCodeSource(val as CodeSourceMode)}>
+              <SelectTrigger aria-label={t("代码来源")}>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="draft_or_solution">{t("优先我的草稿（未写用参考解）")}</SelectItem>
+                <SelectItem value="solution">{t("全部使用参考解")}</SelectItem>
+                <SelectItem value="draft_only">{t("仅导出我的草稿")}</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
         </div>
 
         <label className="form-label">

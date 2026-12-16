@@ -24,6 +24,7 @@ import {
   Popover,
   PopoverContent,
   PopoverTrigger,
+  PortalContainerContext,
   Select,
   SelectContent,
   SelectItem,
@@ -86,11 +87,11 @@ export function SiteHeader() {
       </nav>
       <div className="site-account-controls">
         <CommandPalette />
-        <Tip content={theme === "dark" ? t("切换到冰蓝浅色模式") : t("切换到暗哑深色模式")}>
+        <Tip content={theme === "dark" ? t("切换到日间浅色模式") : t("切换到暗哑深色模式")}>
           <button
             type="button"
             className="header-theme-btn"
-            aria-label={theme === "dark" ? t("切换到冰蓝浅色模式") : t("切换到暗哑深色模式")}
+            aria-label={theme === "dark" ? t("切换到日间浅色模式") : t("切换到暗哑深色模式")}
             onClick={() => { playSfx("tick"); toggleTheme(); }}
           >
             {theme === "dark" ? <Sun size={15} /> : <Moon size={15} />}
@@ -217,7 +218,8 @@ export function Modal({ title, children, onClose, isBusy = false, wide = false, 
   title: string; children: React.ReactNode; onClose: () => void; isBusy?: boolean; wide?: boolean; closeOnBackdrop?: boolean; className?: string;
 }) {
   const { t } = useLanguage();
-  const reference = useRef<HTMLDialogElement>(null);
+  const reference = useRef<HTMLDialogElement | null>(null);
+  const [dialogEl, setDialogEl] = useState<HTMLDialogElement | null>(null);
   const titleId = useId();
   useEffect(() => {
     const dialog = reference.current;
@@ -229,13 +231,21 @@ export function Modal({ title, children, onClose, isBusy = false, wide = false, 
     playSfx("modalClose");
     onClose();
   }
-  return <dialog ref={reference} aria-labelledby={titleId} className={["modal", wide && "modal-wide", className].filter(Boolean).join(" ")}
+  return <dialog
+    ref={(node) => {
+      reference.current = node;
+      setDialogEl(node);
+    }}
+    aria-labelledby={titleId}
+    className={["modal", wide && "modal-wide", className].filter(Boolean).join(" ")}
     onCancel={(event) => { event.preventDefault(); if (!isBusy) handleClose(); }}
     onClick={closeOnBackdrop ? (event) => { if (event.target === event.currentTarget && !isBusy) handleClose(); } : undefined}>
-    <div className="modal-content">
-      <div className="modal-heading"><h2 id={titleId}>{title}</h2><button className="icon-button" aria-label={t("关闭")} onClick={handleClose} disabled={isBusy}><X size={20} /></button></div>
-      {children}
-    </div>
+    <PortalContainerContext.Provider value={dialogEl}>
+      <div className="modal-content">
+        <div className="modal-heading"><h2 id={titleId}>{title}</h2><button className="icon-button" aria-label={t("关闭")} onClick={handleClose} disabled={isBusy}><X size={20} /></button></div>
+        {children}
+      </div>
+    </PortalContainerContext.Provider>
   </dialog>;
 }
 

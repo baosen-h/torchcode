@@ -31,9 +31,9 @@ import {
 import { Modal } from "./ui";
 
 const NOTES_WIDTH_KEY = "torchcode:reader:notes_width";
-const DEFAULT_WIDTH = 340;
+const DEFAULT_WIDTH = 380;
 const WIDE_WIDTH = 520;
-const MIN_WIDTH = 280;
+const MIN_WIDTH = 310;
 const MAX_WIDTH = 680;
 
 function readStoredNotesWidth(): number {

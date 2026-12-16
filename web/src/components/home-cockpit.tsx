@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
+  Activity,
   ArrowRight,
   BookOpen,
   Check,
@@ -17,6 +18,7 @@ import {
   Play,
   Sparkles,
 } from "lucide-react";
+import { buildPracticeHeatmap } from "@/lib/activity-heatmap";
 import { type Library, problemTitle } from "@/lib/api";
 import { countCategoryProblems, groupCategoriesByLayer } from "@/lib/categories";
 import { useLanguage } from "@/lib/i18n";
@@ -25,13 +27,21 @@ import { useLibrary } from "./library-provider";
 import { DifficultyBadge } from "./ui";
 import { RadialProgressRing } from "./ui/haulix-widgets";
 
-export function HomeCockpit({ initialLibrary = null }: { initialLibrary?: Library | null }) {
+export function HomeCockpit({
+  initialLibrary = null,
+  todayIso = "2026-12-16",
+}: {
+  initialLibrary?: Library | null;
+  todayIso?: string;
+}) {
   const { t, locale, categoryLabel } = useLanguage();
   const zh = locale === "zh-CN";
+  const [hoveredDay, setHoveredDay] = useState<{ date: string; count: number } | null>(null);
   const {
     tasks: liveTasks,
     categories: liveCategories,
     study_plans: liveStudyPlans,
+    learning_reviews: liveReviews,
     isLoading: libraryLoading,
     seedLibrary,
   } = useLibrary();
@@ -142,6 +152,16 @@ export function HomeCockpit({ initialLibrary = null }: { initialLibrary?: Librar
   const completedPlanCount = topPlans.filter((p) => p.pct >= 100).length;
   const customRatio = stats.total ? Math.round((stats.custom / stats.total) * 100) : 0;
 
+  const reviews = useMemo(
+    () => (liveReviews?.length || !libraryLoading ? (liveReviews ?? []) : (initialLibrary?.learning_reviews ?? [])),
+    [liveReviews, libraryLoading, initialLibrary],
+  );
+
+  const heatmap = useMemo(
+    () => buildPracticeHeatmap(tasks, reviews, todayIso, 38, zh ? "zh-CN" : "en"),
+    [tasks, reviews, todayIso, zh],
+  );
+
   return (
     <main className="home-workspace workspace-scroll" tabIndex={0}>
       <div className="home-stack">
@@ -213,65 +233,159 @@ export function HomeCockpit({ initialLibrary = null }: { initialLibrary?: Librar
           </div>
         </section>
 
-        <section className="home-metrics-grid" aria-label={zh ? "核心指标" : "Key Metrics"}>
-          <Link className="home-metric-card" href="/problems?status=solved">
-            <div className="home-metric-head">
-              <span>{t("已解")}</span>
-              <span className="home-metric-chip is-mint">{stats.pct}%</span>
+        <section className="home-telemetry-band" aria-label={zh ? "核心指标与练习热力图" : "Key Metrics & Activity Heatmap"}>
+          <div className="home-metrics-grid" aria-label={zh ? "核心指标" : "Key Metrics"}>
+            <Link className="home-metric-card" href="/problems?status=solved">
+              <div className="home-metric-head">
+                <span>{t("已解")}</span>
+                <span className="home-metric-chip is-mint">{stats.pct}%</span>
+              </div>
+              <div className="home-metric-main">
+                <span className="home-metric-num">{stats.solved}</span>
+                <span className="home-metric-denom">/ {stats.total}</span>
+              </div>
+              <div className="home-metric-bar" aria-hidden="true">
+                <div className="home-metric-bar-fill is-mint" style={{ width: `${stats.pct}%` }} />
+              </div>
+            </Link>
+            <Link className="home-metric-card" href="/problems?status=attempted">
+              <div className="home-metric-head">
+                <span>{t("进行中")}</span>
+                <span className="home-metric-chip is-amber">{zh ? "草稿" : "Active"}</span>
+              </div>
+              <div className="home-metric-main">
+                <span className="home-metric-num">{stats.attempted}</span>
+                <span className="home-metric-foot">{zh ? "近期打开或已有代码" : "Drafted or opened"}</span>
+              </div>
+              <div className="home-metric-bar" aria-hidden="true">
+                <div
+                  className="home-metric-bar-fill is-amber"
+                  style={{ width: `${Math.min(100, stats.attempted * 14)}%` }}
+                />
+              </div>
+            </Link>
+            <Link className="home-metric-card" href="/study-plans">
+              <div className="home-metric-head">
+                <span>{t("题集")}</span>
+                <span className="home-metric-chip">{zh ? `${completedPlanCount} 已满` : `${completedPlanCount} done`}</span>
+              </div>
+              <div className="home-metric-main">
+                <span className="home-metric-num">{activePlanCount}</span>
+                <span className="home-metric-foot">{zh ? "按专题系统推进" : "Structured roadmaps"}</span>
+              </div>
+              <div className="home-metric-bar" aria-hidden="true">
+                <div
+                  className="home-metric-bar-fill"
+                  style={{ width: `${activePlanCount ? Math.round((completedPlanCount / activePlanCount) * 100) : 0}%` }}
+                />
+              </div>
+            </Link>
+            <Link className="home-metric-card" href="/problems?source=custom">
+              <div className="home-metric-head">
+                <span>{t("我的问题")}</span>
+                <span className="home-metric-chip">{customRatio}%</span>
+              </div>
+              <div className="home-metric-main">
+                <span className="home-metric-num">{stats.custom}</span>
+                <span className="home-metric-foot">{zh ? "自建与论文拆解" : "Custom & paper tasks"}</span>
+              </div>
+              <div className="home-metric-bar" aria-hidden="true">
+                <div className="home-metric-bar-fill" style={{ width: `${customRatio}%` }} />
+              </div>
+            </Link>
+          </div>
+
+          <div className="home-heatmap-card" aria-label={zh ? "近 9 个月练习热力图" : "9-Month Practice Heatmap"}>
+            <div className="home-heatmap-head">
+              <div className="home-heatmap-title">
+                <Activity size={15} aria-hidden="true" />
+                <strong>{zh ? "练习活跃热力图" : "Practice Activity"}</strong>
+                <span className="home-heatmap-total">
+                  {zh ? `近 9 个月 ${heatmap.totalEvents} 次练习` : `${heatmap.totalEvents} sessions · 9m`}
+                </span>
+              </div>
+              <div className="home-heatmap-stats">
+                {hoveredDay ? (
+                  <span className="home-heatmap-hover-readout">
+                    {hoveredDay.date} · {zh ? `${hoveredDay.count} 次练习` : `${hoveredDay.count} session(s)`}
+                  </span>
+                ) : (
+                  <>
+                    <span className="home-metric-chip is-ember">
+                      {zh ? `连续 ${heatmap.currentStreak} 天` : `${heatmap.currentStreak}d streak`}
+                    </span>
+                    <span className="home-metric-chip">
+                      {zh ? `活跃 ${heatmap.activeDays} 天` : `${heatmap.activeDays} active days`}
+                    </span>
+                  </>
+                )}
+              </div>
             </div>
-            <div className="home-metric-main">
-              <span className="home-metric-num">{stats.solved}</span>
-              <span className="home-metric-denom">/ {stats.total}</span>
+
+            <div className="home-heatmap-body">
+              <div className="home-heatmap-weekdays" aria-hidden="true">
+                <span />
+                <span>{zh ? "一" : "Mon"}</span>
+                <span />
+                <span>{zh ? "三" : "Wed"}</span>
+                <span />
+                <span>{zh ? "五" : "Fri"}</span>
+                <span />
+              </div>
+              <div className="home-heatmap-scroll">
+                <div className="home-heatmap-months" aria-hidden="true">
+                  {heatmap.weeks.map((week, idx) => (
+                    <span key={idx}>{week.monthLabel}</span>
+                  ))}
+                </div>
+                <div
+                  className="home-heatmap-grid"
+                  role="grid"
+                  aria-label={zh ? "每日练习热度矩阵" : "Daily practice intensity grid"}
+                  onMouseLeave={() => setHoveredDay(null)}
+                >
+                  {heatmap.weeks.map((week, wIdx) => (
+                    <div key={wIdx} className="home-heatmap-col" role="row">
+                      {week.days.map((day) => {
+                        const title = day.isFuture
+                          ? ""
+                          : zh
+                            ? `${day.date}：${day.count} 次练习`
+                            : `${day.date}: ${day.count} session(s)`;
+                        return (
+                          <span
+                            key={day.date}
+                            role="gridcell"
+                            className={`home-heatmap-cell is-l${day.level}${day.isFuture ? " is-future" : ""}`}
+                            title={title}
+                            aria-label={title || undefined}
+                            onMouseEnter={() => {
+                              if (!day.isFuture) setHoveredDay({ date: day.date, count: day.count });
+                            }}
+                          />
+                        );
+                      })}
+                    </div>
+                  ))}
+                </div>
+              </div>
             </div>
-            <div className="home-metric-bar" aria-hidden="true">
-              <div className="home-metric-bar-fill is-mint" style={{ width: `${stats.pct}%` }} />
+
+            <div className="home-heatmap-foot">
+              <span className="home-heatmap-hint">
+                {zh ? "统计每日通关、草稿保存与复盘记录" : "Tracks daily solves, saved drafts & reviews"}
+              </span>
+              <div className="home-heatmap-legend" aria-hidden="true">
+                <span>{zh ? "少" : "Less"}</span>
+                <i className="is-l0" />
+                <i className="is-l1" />
+                <i className="is-l2" />
+                <i className="is-l3" />
+                <i className="is-l4" />
+                <span>{zh ? "多" : "More"}</span>
+              </div>
             </div>
-          </Link>
-          <Link className="home-metric-card" href="/problems?status=attempted">
-            <div className="home-metric-head">
-              <span>{t("进行中")}</span>
-              <span className="home-metric-chip is-amber">{zh ? "草稿" : "Active"}</span>
-            </div>
-            <div className="home-metric-main">
-              <span className="home-metric-num">{stats.attempted}</span>
-              <span className="home-metric-foot">{zh ? "近期打开或已有代码" : "Drafted or opened"}</span>
-            </div>
-            <div className="home-metric-bar" aria-hidden="true">
-              <div
-                className="home-metric-bar-fill is-amber"
-                style={{ width: `${Math.min(100, stats.attempted * 14)}%` }}
-              />
-            </div>
-          </Link>
-          <Link className="home-metric-card" href="/study-plans">
-            <div className="home-metric-head">
-              <span>{t("题集")}</span>
-              <span className="home-metric-chip">{zh ? `${completedPlanCount} 已满` : `${completedPlanCount} done`}</span>
-            </div>
-            <div className="home-metric-main">
-              <span className="home-metric-num">{activePlanCount}</span>
-              <span className="home-metric-foot">{zh ? "按专题系统推进" : "Structured roadmaps"}</span>
-            </div>
-            <div className="home-metric-bar" aria-hidden="true">
-              <div
-                className="home-metric-bar-fill"
-                style={{ width: `${activePlanCount ? Math.round((completedPlanCount / activePlanCount) * 100) : 0}%` }}
-              />
-            </div>
-          </Link>
-          <Link className="home-metric-card" href="/problems?source=custom">
-            <div className="home-metric-head">
-              <span>{t("我的问题")}</span>
-              <span className="home-metric-chip">{customRatio}%</span>
-            </div>
-            <div className="home-metric-main">
-              <span className="home-metric-num">{stats.custom}</span>
-              <span className="home-metric-foot">{zh ? "自建与论文拆解" : "Custom & paper tasks"}</span>
-            </div>
-            <div className="home-metric-bar" aria-hidden="true">
-              <div className="home-metric-bar-fill" style={{ width: `${customRatio}%` }} />
-            </div>
-          </Link>
+          </div>
         </section>
 
         <div className="home-bento-grid">
