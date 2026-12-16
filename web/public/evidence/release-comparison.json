@@ -1,32 +1,32 @@
 {
   "protocol": 2,
   "date": "2026-12-16",
-  "previous_release": "environments-v2-master-detail-and-local-wsl-unification",
-  "current_release": "project-iterate-fused-content-and-full-context",
+  "previous_release": "project-iterate-fused-content-and-full-context",
+  "current_release": "project-json-llm-repair-and-diagnostics",
   "comparison_id": "modern-arch-chrome159-20261216",
   "profile": "windows-local-v2",
   "runs": 9,
   "dataset_sha256": "9940cfac68f8d6a88e25541e015c3f5cf57e9b065a60d71c32993d025c10918e",
   "metrics": {
     "library-desktop": {
-      "before_ms": 333,
-      "after_ms": 140,
-      "delta_pct": -58.0
+      "before_ms": 140,
+      "after_ms": 314,
+      "delta_pct": 124.3
     },
     "problem-desktop": {
-      "before_ms": 290,
-      "after_ms": 126,
-      "delta_pct": -56.6
+      "before_ms": 126,
+      "after_ms": 269,
+      "delta_pct": 113.5
     },
     "library-mobile": {
-      "before_ms": 1320,
-      "after_ms": 908,
-      "delta_pct": -31.2
+      "before_ms": 908,
+      "after_ms": 1519,
+      "delta_pct": 67.3
     },
     "problem-mobile": {
-      "before_ms": 1077,
-      "after_ms": 892,
-      "delta_pct": -17.2
+      "before_ms": 892,
+      "after_ms": 1222,
+      "delta_pct": 37.0
     }
   },
   "validation": {
@@ -38,5 +38,5 @@
     "design_tokens_dual_theme": "passed",
     "workflows_failures": 0
   },
-  "scope": "Fused the two mutually-exclusive project iteration modes in ProjectAssemblerModal into one unified workflow allowing users to attach bookshelf docs/pasted requirements, pick exact new problem count (including 0 for script-only), and simultaneously switch between concise directory+signatures or full complete source code of selected project modules, backed by a unified /api/projects/prompt-bundle flow."
+  "scope": "Upgraded extract_json_object in api/project_export.py with outer-fence unwrapping (safe for nested Python fences), string-aware _repair_llm_json fallback (unescaped LaTeX/Windows backslashes, raw newlines/tabs inside strings, // comments, trailing commas), and exact line/column + nearby snippet error diagnostics, backed by unit tests in api/tests/test_project_export.py."
 }

@@ -1,0 +1,68 @@
+{
+  "change": {
+    "id": "project-json-llm-repair-and-diagnostics",
+    "date": "2026-12-16",
+    "title": {
+      "zh-CN": "增强项目 JSON 导入容错修复（自动修复 LaTeX 反斜杠、尾随逗号、嵌套代码块与注释）并输出精确行列诊断",
+      "en": "Add Safe LLM JSON Repair (LaTeX Backslashes, Trailing Commas, Nested Fences, Comments) & Line/Column Diagnostics for Project Import"
+    },
+    "summary": {
+      "zh-CN": "修复 Web AI 返回的 `torchcode-project-plan/v1` JSON 在粘贴入库时容易报「无法解析 JSON」且无定位信息的痛点（[api/project_export.py]）：1) 优先用 `_strip_outer_code_fence` 剥离外层 Markdown 围栏，避免题解内嵌 ```` ```python ```` 把非贪婪正则截断；2) 新增字符串状态机 `_repair_llm_json`，在不破坏合法 JSON 的前提下自动兜底修复 LLM 最常见的 4 类语法瑕疵：LaTeX/Windows 未双转义反斜杠（如 `\\cdot`、`\\sum`、`\\sqrt`、`F:\\Desktop`）、字符串内原始换行/制表符、行注释 `//` 及多余尾随逗号；3) 若 JSON 确实被截断或存在引号/逗号语法错误，直接返回精确的「第 X 行第 Y 列 + 错误原因 + 出错附近片段」定位提示，并补齐单元测试（[api/tests/test_project_export.py]）。",
+      "en": "Fixed opaque JSON parse failures when pasting Web AI `torchcode-project-plan/v1` responses in `api/project_export.py`: 1) Added `_strip_outer_code_fence` so nested Python fences inside problem solutions never truncate the outer JSON block; 2) Added string-aware `_repair_llm_json` fallback to safely repair unescaped LaTeX/Windows backslashes (`\\cdot`, `\\sum`, `F:\\Desktop`), raw newlines/tabs inside strings, `//` comments, and trailing commas; 3) Surfaced exact line/column numbers, truncation hints, and nearby text snippets whenever JSON is genuinely malformed, backed by unit tests in `api/tests/test_project_export.py`."
+    }
+  },
+  "section": "六、实现练习",
+  "paths": {
+    "api": [
+      "api/project_export.py",
+      "api/tests/test_project_export.py"
+    ]
+  },
+  "problem": {
+    "key": "torchcode-build.llm-json-backslash-and-trailing-comma-repair",
+    "title": "实现字符串感知的 LLM JSON 容错修复（非法转义与尾随逗号）",
+    "title_en": "Implement String-Aware LLM JSON Repair for Invalid Backslashes & Trailing Commas",
+    "difficulty": "Medium",
+    "categories": ["Web 开发与数据工程/数据管线与解析器"],
+    "description": "实现 TorchCode 项目蓝图导入器的容错修复函数 `repair_llm_json(raw: str) -> str`，使 Web AI 输出的常见非严格 JSON（含 LaTeX 反斜杠、字符串内原始换行、尾随逗号）能够被 `json.loads` 正常解析。\n\n### 函数签名\n```python\ndef repair_llm_json(raw: str) -> str:\n    # Safely repair invalid backslash escapes, raw newlines inside strings, and trailing commas\n```\n\n### 行为要求\n- 严格区分**字符串内部**与**字符串外部**（维护 `in_string` 状态机，正确处理转义引号 `\\\"` 与双反斜杠 `\\\\`）：\n  - 在字符串内部遇到 `\\`：\n    - 若后接合法 JSON 转义符（`\"`, `\\`, `/`, `b`, `f`, `n`, `r`, `t`）或合法 4 位十六进制 `uXXXX`，原样保留；\n    - 否则（如 `\\cdot`、`\\sum`、`\\sqrt`、`F:\\Desktop`）将其修复为双反斜杠 `\\\\`。\n  - 在字符串内部遇到原始换行 `\\n` 或制表符 `\\t`，转义为字面量 `\\\\n` / `\\\\t`。\n  - 在字符串外部遇到 `,` 且跳过后续空白后紧跟 `}` 或 `]` 时，删除该尾随逗号（绝不能误删字符串内部的 `,}` 或 `,]`）。\n- 对本就合法的标准 JSON，输出经 `json.loads` 解析后应与原对象完全等价。\n\n### API 实现步骤\n1. 用单指针 `i` 扫描 `raw`，维护布尔变量 `in_string`\n2. 在 `in_string=True` 分支中分类处理 `\\`（合法转义、4 位 `\\uXXXX`、非法转义）、闭合 `\"` 以及原始 `\\n`/`\\t`\n3. 在 `in_string=False` 分支中前瞻跳过空白检测 `,}` / `,]` 并丢弃尾随逗号\n\n> **提示**\n> 绝对不要用全局正则 `re.sub(r',\\s*([}\\]])', ...)`，因为那会误伤 JSON 字符串内部（如 Python 代码或文本）里合法出现的 `, ]` 字符。",
+    "description_en": "Implement `repair_llm_json(raw: str) -> str` used by TorchCode's project plan importer so common LLM JSON flaws (LaTeX backslashes, raw newlines inside strings, trailing commas) parse cleanly with `json.loads`.\n\n### Signature\n```python\ndef repair_llm_json(raw: str) -> str:\n    # Safely repair invalid backslash escapes, raw newlines inside strings, and trailing commas\n```\n\n### Requirements\n- Track `in_string` accurately while respecting escaped quotes `\\\"` and escaped backslashes `\\\\`:\n  - Inside strings, preserve valid JSON escapes (`\"\\/bfnrt` and valid 4-hex `uXXXX`), and escape any other `\\` (such as `\\cdot`, `\\sum`, `F:\\Desktop`) into `\\\\`.\n  - Inside strings, escape raw `\\n` and `\\t` into `\\\\n` / `\\\\t`.\n  - Outside strings, remove trailing commas `,` followed only by whitespace and `}` or `]` without modifying string contents.\n\n### API Implementation Steps\n1. Scan `raw` with an index `i` and an `in_string` state flag\n2. Inside strings, classify backslash escapes vs invalid escapes and convert raw control characters\n3. Outside strings, look ahead past whitespace after `,` to drop trailing commas before `}` or `]`\n\n> **Hint**\n> Never use a blind regex for trailing commas—it will corrupt valid `, ]` sequences inside Python code strings.",
+    "examples": [
+      {
+        "input": "json.loads(repair_llm_json('{\"m\": \"$O(B \\\\cdot T)$\", \"a\": [1, 2,],}'))",
+        "output": "{'m': '$O(B \\\\cdot T)$', 'a': [1, 2]}",
+        "explanation": "自动修复字符串内的 LaTeX \\cdot 反斜杠并清理数组与对象末尾的尾随逗号。",
+        "explanation_en": "Escapes the invalid LaTeX backslash inside the string and strips trailing commas outside strings."
+      },
+      {
+        "input": "json.loads(repair_llm_json('{\"code\": \"arr = [1, 2,]\", \"items\": [1, 2,]}'))",
+        "output": "{'code': 'arr = [1, 2,]', 'items': [1, 2]}",
+        "explanation": "仅删除字符串外部的尾随逗号，绝不误伤字符串内部的代码字符。",
+        "explanation_en": "Strips trailing commas outside strings while keeping string contents untouched."
+      }
+    ],
+    "images": [],
+    "initial_code": "# ✏️ YOUR IMPLEMENTATION HERE\n\ndef repair_llm_json(raw: str) -> str:\n    pass  # String-aware repair for invalid escapes, raw newlines, and trailing commas\n",
+    "solution": "### 背景与直觉\nWeb AI 输出含数学公式或 Python 代码的 JSON 时，最常触发 `json.JSONDecodeError` 的原因就是未双转义 LaTeX 反斜杠（如 `\\cdot`、`\\sum`）、多行字符串中混入原始换行、或在列表末尾多写逗号。使用手写状态机区分字符串内外可以零误伤地一次修复。\n\n### 核心思路与手算推演\n不变量：所有引号外字符按 JSON 结构解析，所有引号内字符严格按转义配对消费（每次合法 `\\x` 步进 2，合法 `\\uXXXX` 步进 6，非法 `\\` 补双斜杠并步进 1）。手算 `'{\"x\": \"a\\cdotb\",}'` → 扫描到 `\\c` 发现 `c` 非合法转义 → 输出 `\\\\` 且 `i += 1`，继续输出 `c`；扫描到 `\"` 后 `,}` 前瞻命中 `}` → 丢弃 `,`。\n\n### 完整代码\n```python\n_VALID_ESC = frozenset('\"\\\\/bfnrt')\n_HEX = frozenset('0123456789abcdefABCDEF')\n\ndef repair_llm_json(raw: str) -> str:\n    out: list[str] = []\n    n = len(raw)\n    i = 0\n    in_string = False\n    while i < n:\n        ch = raw[i]\n        if in_string:\n            if ch == '\\\\':\n                if i + 1 < n and raw[i + 1] in _VALID_ESC:\n                    out.append(raw[i : i + 2])\n                    i += 2\n                elif i + 5 < n and raw[i + 1] == 'u' and all(c in _HEX for c in raw[i + 2 : i + 6]):\n                    out.append(raw[i : i + 6])\n                    i += 6\n                else:\n                    out.append('\\\\\\\\')\n                    i += 1\n            elif ch == '\"':\n                in_string = False\n                out.append(ch)\n                i += 1\n            elif ch == '\\n':\n                out.append('\\\\n')\n                i += 1\n            elif ch == '\\t':\n                out.append('\\\\t')\n                i += 1\n            else:\n                out.append(ch)\n                i += 1\n        else:\n            if ch == '\"':\n                in_string = True\n                out.append(ch)\n                i += 1\n            elif ch == ',':\n                j = i + 1\n                while j < n and raw[j] in ' \\t\\r\\n':\n                    j += 1\n                if j < n and raw[j] in '}]':\n                    i += 1\n                    continue\n                out.append(ch)\n                i += 1\n            else:\n                out.append(ch)\n                i += 1\n    return ''.join(out)\n```\n\n### 复杂度分析\n每个字符至多被主指针和空白前瞻各访问常数次，时间与空间复杂度均为 $O(N)$。\n\n### 常见误区\n- **忽略合法 `\\\\` 后的 `\"`**：若直接检查 `raw[i-1] != '\\\\'` 会把 `\"path\\\\\"` 误判为未闭合字符串，必须用前向消费 `i += 2`。\n- **误删字符串内的 `, ]`**：只有 `in_string=False` 时才能删尾随逗号。\n\n**一句话记住**：用前向消费的 `in_string` 状态机分别处理引号内非法转义/控制符与引号外尾随逗号，既安全又 $O(N)$。",
+    "solution_en": "### Context & Intuition\nLLM JSON containing LaTeX math or Python snippets commonly breaks strict `json.loads` due to single backslashes (`\\cdot`, `\\sum`), raw newlines inside strings, or trailing commas. A single-pass `in_string` scanner safely repairs all three without corrupting string payloads.\n\n### Core Idea & Hand-Worked Trace\nConsume valid escapes by advancing `i += 2` (or `6` for `\\uXXXX`) so `\\\\\"` never confuses string boundaries; escape invalid backslashes as `\\\\`; outside strings, strip `,` preceding `}` or `]`.\n\n### Complete Code\n```python\n_VALID_ESC = frozenset('\"\\\\/bfnrt')\n_HEX = frozenset('0123456789abcdefABCDEF')\n\ndef repair_llm_json(raw: str) -> str:\n    out: list[str] = []\n    n = len(raw)\n    i = 0\n    in_string = False\n    while i < n:\n        ch = raw[i]\n        if in_string:\n            if ch == '\\\\':\n                if i + 1 < n and raw[i + 1] in _VALID_ESC:\n                    out.append(raw[i : i + 2])\n                    i += 2\n                elif i + 5 < n and raw[i + 1] == 'u' and all(c in _HEX for c in raw[i + 2 : i + 6]):\n                    out.append(raw[i : i + 6])\n                    i += 6\n                else:\n                    out.append('\\\\\\\\')\n                    i += 1\n            elif ch == '\"':\n                in_string = False\n                out.append(ch)\n                i += 1\n            elif ch == '\\n':\n                out.append('\\\\n')\n                i += 1\n            elif ch == '\\t':\n                out.append('\\\\t')\n                i += 1\n            else:\n                out.append(ch)\n                i += 1\n        else:\n            if ch == '\"':\n                in_string = True\n                out.append(ch)\n                i += 1\n            elif ch == ',':\n                j = i + 1\n                while j < n and raw[j] in ' \\t\\r\\n':\n                    j += 1\n                if j < n and raw[j] in '}]':\n                    i += 1\n                    continue\n                out.append(ch)\n                i += 1\n            else:\n                out.append(ch)\n                i += 1\n    return ''.join(out)\n```\n\n### Complexity Analysis\n$O(N)$ time and $O(N)$ space.\n\n### Common Pitfalls\n- **Looking backwards for `\\` instead of consuming escapes forward**: misclassifies `\"foo\\\\\"` as an escaped quote.\n- **Stripping trailing commas with regex**: breaks valid `, ]` text inside code strings.\n\n**Key Takeaway**: A forward-consuming `in_string` state machine repairs LLM JSON safely in linear time.",
+    "test_cases": [
+      {
+        "id": "latex-and-windows-backslashes",
+        "name": "修复 LaTeX 与 Windows 路径非法反斜杠",
+        "code": "import json\nbs = chr(92)\nraw = '{\"desc\": \"O(B ' + bs + 'cdot T) at F:' + bs + 'Desktop\"}'\ndata = json.loads(repair_llm_json(raw))\nassert data['desc'] == 'O(B ' + bs + 'cdot T) at F:' + bs + 'Desktop'",
+        "enabled": true
+      },
+      {
+        "id": "trailing-commas-preserve-strings",
+        "name": "移除外部尾随逗号且保留字符串内逗号",
+        "code": "import json\ndata = json.loads(repair_llm_json('{\"code\": \"arr = [1, 2,]\", \"items\": [1, 2, ], }'))\nassert data == {'code': 'arr = [1, 2,]', 'items': [1, 2]}",
+        "enabled": true
+      },
+      {
+        "id": "raw-newlines-and-escaped-backslashes",
+        "name": "转义字符串内原始换行并正确处理末尾双反斜杠",
+        "code": "import json\nbs = chr(92)\nnl = chr(10)\nraw = '{\"path\": \"C:' + bs + bs + '\", \"note\": \"line1' + nl + 'line2\"}'\ndata = json.loads(repair_llm_json(raw))\nassert data['path'] == 'C:' + bs and data['note'] == 'line1' + nl + 'line2'",
+        "enabled": true
+      }
+    ]
+  }
+}

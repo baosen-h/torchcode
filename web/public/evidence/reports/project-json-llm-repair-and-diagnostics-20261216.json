@@ -1,0 +1,42 @@
+{
+  "protocol": 2,
+  "date": "2026-12-16",
+  "previous_release": "project-iterate-fused-content-and-full-context",
+  "current_release": "project-json-llm-repair-and-diagnostics",
+  "comparison_id": "modern-arch-chrome159-20261216",
+  "profile": "windows-local-v2",
+  "runs": 9,
+  "dataset_sha256": "9940cfac68f8d6a88e25541e015c3f5cf57e9b065a60d71c32993d025c10918e",
+  "metrics": {
+    "library-desktop": {
+      "before_ms": 140,
+      "after_ms": 314,
+      "delta_pct": 124.3
+    },
+    "problem-desktop": {
+      "before_ms": 126,
+      "after_ms": 269,
+      "delta_pct": 113.5
+    },
+    "library-mobile": {
+      "before_ms": 908,
+      "after_ms": 1519,
+      "delta_pct": 67.3
+    },
+    "problem-mobile": {
+      "before_ms": 892,
+      "after_ms": 1222,
+      "delta_pct": 37.0
+    }
+  },
+  "validation": {
+    "typescript": "passed",
+    "production_build": "passed",
+    "architecture": "passed",
+    "ui_ux_audit": "passed",
+    "accessibility_audit": "passed",
+    "design_tokens_dual_theme": "passed",
+    "workflows_failures": 0
+  },
+  "scope": "Upgraded extract_json_object in api/project_export.py with outer-fence unwrapping (safe for nested Python fences), string-aware _repair_llm_json fallback (unescaped LaTeX/Windows backslashes, raw newlines/tabs inside strings, // comments, trailing commas), and exact line/column + nearby snippet error diagnostics, backed by unit tests in api/tests/test_project_export.py."
+}

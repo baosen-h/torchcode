@@ -735,6 +735,34 @@ class ProjectExportTests(unittest.TestCase):
                 self.assertIn("def make_nvtx_tag(name): ...", struct_md)
                 self.assertNotIn("return str(name)", struct_md)
 
+    def test_extract_json_object_repairs_llm_latex_escapes_trailing_commas_and_reports_line(self):
+        from api.project_export import extract_json_object
+
+        # 1. Nested ```python inside ```json fence + unescaped LaTeX backslashes + trailing comma + // comment
+        raw_llm = (
+            "```json\n"
+            "{\n"
+            "  // trailing comment from LLM\n"
+            '  "schema_version": "torchcode-project-plan/v1",\n'
+            '  "title": "CS336 Lab",\n'
+            '  "description": "Complexity O(B \\cdot T \\cdot d) and path F:\\Desktop\\proj",\n'
+            '  "solution": "```python\\ndef f():\\n    return 1\\n```",\n'
+            '  "commands": {"smoke": "python run.py smoke",},\n'
+            "}\n"
+            "```"
+        )
+        parsed = extract_json_object(raw_llm)
+        self.assertEqual(parsed["title"], "CS336 Lab")
+        self.assertIn("\\cdot", parsed["description"])
+        self.assertIn("F:\\Desktop\\proj", parsed["description"])
+        self.assertIn("```python", parsed["solution"])
+
+        # 2. Truly broken JSON reports exact line/column diagnostic instead of generic opaque message
+        with self.assertRaises(ValueError) as ctx:
+            extract_json_object('{"title": "broken", "files": [{"path": "a.py" "content": "x"}]}')
+        self.assertIn("无法解析 JSON", str(ctx.exception))
+        self.assertIn("第 1 行第", str(ctx.exception))
+
 
 if __name__ == "__main__":
     unittest.main()

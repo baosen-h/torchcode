@@ -331,26 +331,161 @@ def build_project_zip(
     return f"{slug}.zip", buffer.getvalue()
 
 
+_VALID_JSON_ESCAPES = frozenset('"\\/bfnrt')
+_HEX_CHARS = frozenset("0123456789abcdefABCDEF")
+
+
+def _repair_llm_json(candidate: str) -> str:
+    """Safely fix common LLM JSON quirks without altering valid JSON semantics:
+    - Strip UTF-8 BOM and zero-width characters
+    - Escape invalid backslash sequences inside strings (e.g. LaTeX \\cdot, \\sum, Windows F:\\Desktop)
+    - Escape raw newlines/tabs inside strings
+    - Strip // line comments and trailing commas before } or ] outside strings
+    """
+    cleaned = candidate.lstrip("\ufeff").replace("\u200b", "").replace("\u200c", "").replace("\u200d", "")
+    out: list[str] = []
+    n = len(cleaned)
+    i = 0
+    in_string = False
+
+    while i < n:
+        ch = cleaned[i]
+        if in_string:
+            if ch == "\\":
+                if i + 1 >= n:
+                    out.append("\\\\")
+                    i += 1
+                    continue
+                nxt = cleaned[i + 1]
+                if nxt in _VALID_JSON_ESCAPES:
+                    out.append("\\")
+                    out.append(nxt)
+                    i += 2
+                    continue
+                if nxt == "u" and i + 5 < n and all(c in _HEX_CHARS for c in cleaned[i + 2 : i + 6]):
+                    out.append(cleaned[i : i + 6])
+                    i += 6
+                    continue
+                # Invalid JSON escape (e.g. \cdot, \sum, \sqrt, \le, \d, F:\Desktop) -> escape the backslash
+                out.append("\\\\")
+                i += 1
+                continue
+            if ch == '"':
+                in_string = False
+                out.append(ch)
+                i += 1
+                continue
+            if ch == "\n":
+                out.append("\\n")
+                i += 1
+                continue
+            if ch == "\r":
+                if i + 1 < n and cleaned[i + 1] == "\n":
+                    out.append("\\n")
+                    i += 2
+                else:
+                    out.append("\\r")
+                    i += 1
+                continue
+            if ch == "\t":
+                out.append("\\t")
+                i += 1
+                continue
+            if ord(ch) < 0x20:
+                out.append(f"\\u{ord(ch):04x}")
+                i += 1
+                continue
+            out.append(ch)
+            i += 1
+            continue
+
+        # Outside string
+        if ch == '"':
+            in_string = True
+            out.append(ch)
+            i += 1
+            continue
+        if ch == "/" and i + 1 < n and cleaned[i + 1] == "/":
+            i += 2
+            while i < n and cleaned[i] not in ("\n", "\r"):
+                i += 1
+            continue
+        if ch == ",":
+            j = i + 1
+            while j < n and cleaned[j] in " \t\r\n":
+                j += 1
+            if j < n and cleaned[j] in "}]":
+                i += 1
+                continue
+        out.append(ch)
+        i += 1
+
+    return "".join(out)
+
+
+def _strip_outer_code_fence(text: str) -> str:
+    stripped = text.strip()
+    if stripped.startswith("```"):
+        first_nl = stripped.find("\n")
+        if first_nl != -1:
+            body = stripped[first_nl + 1 :]
+            if body.rstrip().endswith("```"):
+                body = body.rstrip()[:-3]
+            return body.strip()
+    return stripped
+
+
 def extract_json_object(raw_text: str) -> dict[str, Any]:
-    text = (raw_text or "").strip()
+    text = (raw_text or "").strip().lstrip("\ufeff")
     if not text:
         raise ValueError("请粘贴 Web AI 返回的 JSON 内容。")
-    candidates = [text]
+
+    candidates: list[str] = []
+    outer_unwrapped = _strip_outer_code_fence(text)
+    if outer_unwrapped:
+        candidates.append(outer_unwrapped)
+    first_brace = outer_unwrapped.find("{")
+    last_brace = outer_unwrapped.rfind("}")
+    if first_brace != -1 and last_brace > first_brace:
+        braced = outer_unwrapped[first_brace : last_brace + 1]
+        if braced not in candidates:
+            candidates.append(braced)
     for match in FENCED_JSON_RE.findall(text):
         cleaned = match.strip()
-        if cleaned:
-            candidates.insert(0, cleaned)
-    first_brace = text.find("{")
-    last_brace = text.rfind("}")
-    if first_brace != -1 and last_brace > first_brace:
-        candidates.append(text[first_brace : last_brace + 1])
+        if cleaned and cleaned not in candidates:
+            candidates.append(cleaned)
+    if text not in candidates:
+        candidates.append(text)
+
+    primary_error: tuple[json.JSONDecodeError, str] | None = None
     for candidate in candidates:
-        try:
-            parsed = json.loads(candidate)
-            if isinstance(parsed, dict):
-                return parsed
-        except json.JSONDecodeError:
-            continue
+        for attempt in (candidate, _repair_llm_json(candidate)):
+            try:
+                parsed = json.loads(attempt)
+                if isinstance(parsed, dict):
+                    return parsed
+            except json.JSONDecodeError as exc:
+                if primary_error is None:
+                    primary_error = (exc, attempt)
+                continue
+
+    if primary_error is not None:
+        exc, failed_text = primary_error
+        start = max(0, exc.pos - 30)
+        end = min(len(failed_text), exc.pos + 30)
+        snippet = failed_text[start:end].replace("\n", "\\n").strip()
+        is_truncated = (
+            exc.pos >= len(failed_text) - 2
+            or "Unterminated string" in exc.msg
+            or failed_text.count("{") > failed_text.count("}")
+        )
+        if is_truncated:
+            raise ValueError(
+                f"无法解析 JSON（第 {exc.lineno} 行第 {exc.colno} 列：{exc.msg}）：内容疑似被截断或缺少闭合引号/花括号，请让 Web AI 输出完整 JSON 后重试。"
+            )
+        raise ValueError(
+            f"无法解析 JSON（第 {exc.lineno} 行第 {exc.colno} 列：{exc.msg}），出错附近：`{snippet}`。"
+        )
     raise ValueError("无法解析 JSON，请确认粘贴的是完整的 torchcode-project-plan/v1 JSON 对象。")
 
 

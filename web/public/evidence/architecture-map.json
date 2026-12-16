@@ -144,7 +144,8 @@
         "api/documents.py",
         "api/document_organization.py",
         "api/problem_content.py",
-        "api/project_templates.py"
+        "api/project_templates.py",
+        "api/tests/test_project_export.py"
       ]
     }
   ],
@@ -205,6 +206,20 @@
     }
   ],
   "changes": [
+    {
+      "id": "project-json-llm-repair-and-diagnostics",
+      "date": "2026-12-16",
+      "title": {
+        "zh-CN": "增强项目 JSON 导入容错修复（自动修复 LaTeX 反斜杠、尾随逗号、嵌套代码块与注释）并输出精确行列诊断",
+        "en": "Add Safe LLM JSON Repair (LaTeX Backslashes, Trailing Commas, Nested Fences, Comments) & Line/Column Diagnostics for Project Import"
+      },
+      "summary": {
+        "zh-CN": "修复 Web AI 返回的 `torchcode-project-plan/v1` JSON 在粘贴入库时容易报「无法解析 JSON」且无定位信息的痛点（[api/project_export.py]）：1) 优先用 `_strip_outer_code_fence` 剥离外层 Markdown 围栏，避免题解内嵌 ```` ```python ```` 把非贪婪正则截断；2) 新增字符串状态机 `_repair_llm_json`，在不破坏合法 JSON 的前提下自动兜底修复 LLM 最常见的 4 类语法瑕疵：LaTeX/Windows 未双转义反斜杠（如 `\\cdot`、`\\sum`、`\\sqrt`、`F:\\Desktop`）、字符串内原始换行/制表符、行注释 `//` 及多余尾随逗号；3) 若 JSON 确实被截断或存在引号/逗号语法错误，直接返回精确的「第 X 行第 Y 列 + 错误原因 + 出错附近片段」定位提示，并补齐单元测试（[api/tests/test_project_export.py]）。",
+        "en": "Fixed opaque JSON parse failures when pasting Web AI `torchcode-project-plan/v1` responses in `api/project_export.py`: 1) Added `_strip_outer_code_fence` so nested Python fences inside problem solutions never truncate the outer JSON block; 2) Added string-aware `_repair_llm_json` fallback to safely repair unescaped LaTeX/Windows backslashes (`\\cdot`, `\\sum`, `F:\\Desktop`), raw newlines/tabs inside strings, `//` comments, and trailing commas; 3) Surfaced exact line/column numbers, truncation hints, and nearby text snippets whenever JSON is genuinely malformed, backed by unit tests in `api/tests/test_project_export.py`."
+      },
+      "problemKey": "torchcode-build.llm-json-backslash-and-trailing-comma-repair",
+      "problemId": "custom_a6a21d1c27835cb1bbc6a7599c548ca2"
+    },
     {
       "id": "project-iterate-fused-content-and-full-context",
       "date": "2026-12-16",
