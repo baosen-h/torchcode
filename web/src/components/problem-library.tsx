@@ -53,7 +53,7 @@ function sourceHost(url: string) {
   return URL.canParse(url) ? new URL(url).hostname : url;
 }
 
-function formatCompactTime(iso: string | null | undefined): { short: string; full: string } | null {
+function formatCompactTime(iso: string | null | undefined, locale: string): { short: string; full: string } | null {
   if (!iso) return null;
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return null;
@@ -64,9 +64,12 @@ function formatCompactTime(iso: string | null | undefined): { short: string; ful
     date.getFullYear() === now.getFullYear() &&
     date.getMonth() === now.getMonth() &&
     date.getDate() === now.getDate();
-  if (isToday) return { short: `${pad(date.getHours())}:${pad(date.getMinutes())}`, full };
-  if (date.getFullYear() === now.getFullYear()) return { short: `${pad(date.getMonth() + 1)}/${pad(date.getDate())}`, full };
-  return { short: `${String(date.getFullYear()).slice(-2)}/${pad(date.getMonth() + 1)}/${pad(date.getDate())}`, full };
+  if (isToday) {
+    const prefix = locale === "en" ? "Today " : "今天 ";
+    return { short: `${prefix}${pad(date.getHours())}:${pad(date.getMinutes())}`, full };
+  }
+  if (date.getFullYear() === now.getFullYear()) return { short: `${date.getMonth() + 1}/${date.getDate()}`, full };
+  return { short: `${String(date.getFullYear()).slice(-2)}/${date.getMonth() + 1}/${date.getDate()}`, full };
 }
 
 export function ProblemLibrary({ initialLibrary = null }: { initialLibrary?: Library | null }) {
@@ -323,6 +326,13 @@ export function ProblemLibrary({ initialLibrary = null }: { initialLibrary?: Lib
     return ({ "": 3, Easy: 0, Medium: 1, Hard: 2 }[first.difficulty] - { "": 3, Easy: 0, Medium: 1, Hard: 2 }[second.difficulty]) || first.title.localeCompare(second.title);
   }), [searchableTasks, workerMatchIds, courseTaskIds, searchTerm, categoryId, activeCategoryIds, source, difficulty, status, sort, locale]);
   const hasFilters = Boolean(query || categoryId || source || difficulty || status);
+  const hideRandom = Boolean(query || categoryId || difficulty || status);
+  const randomPool = useMemo(() => {
+    if (source === "builtin") return mlTasks.filter((task) => task.source === "builtin");
+    if (source === "custom") return mlTasks.filter((task) => task.source === "custom");
+    if (source === "course") return tasks.filter((task) => courseTaskIds.has(task.id));
+    return mlTasks;
+  }, [source, mlTasks, tasks, courseTaskIds]);
   const pageCount = Math.max(1, Math.ceil(filteredTasks.length / PROBLEMS_PER_PAGE));
   const currentPage = Number.isSafeInteger(requestedPage) ? Math.min(pageCount, Math.max(1, requestedPage)) : 1;
   const firstTaskIndex = (currentPage - 1) * PROBLEMS_PER_PAGE;
@@ -420,7 +430,7 @@ export function ProblemLibrary({ initialLibrary = null }: { initialLibrary?: Lib
           {!isGuest && <input ref={fileInput} type="file" accept="application/json,.json" className="visually-hidden" aria-label={t("选择备份文件")} onChange={(event) => void selectBackup(event)} />}
         </div></div>
       <ErrorNotice message={error || libraryError} onRetry={() => void refresh().catch(() => undefined)} />
-      {!isLoading && !libraryError && mlTasks.length > 0 && <RandomProblem tasks={mlTasks} categories={categories} isHidden={hasFilters} />}
+      {!isLoading && !libraryError && randomPool.length > 0 && <RandomProblem tasks={randomPool} categories={categories} isHidden={hideRandom} />}
       {message && <div className="success-notice" role="status"><Check size={16} />{t(message)}<button className="icon-button" aria-label={t("关闭提示")} onClick={() => setMessage("")}><X size={15} /></button></div>}
       <div className="library-grid">
         <aside className={`category-sidebar ${showCategories ? "category-sidebar-open" : ""}`} aria-label={t("主题分类")}>
@@ -594,9 +604,9 @@ export function ProblemLibrary({ initialLibrary = null }: { initialLibrary?: Lib
               </button>
             ))}
           </div>}
-          {isLoading ? <LoadingState /> : <div className="table-scroll"><table className="problem-table" role="table"><thead role="rowgroup"><tr role="row"><th className="number-column">#</th><th className="status-column">{t("状态")}</th><th>{t("题目")}</th><th>{t("分类")}</th><th>{t("难度")}</th><th className="time-column">{t("时间")}</th></tr></thead><tbody role="rowgroup">
+          {isLoading ? <LoadingState /> : <div className="table-scroll"><table className="problem-table" role="table"><thead role="rowgroup"><tr role="row"><th className="number-column">#</th><th className="status-column">{t("状态")}</th><th>{t("题目")}</th><th>{t("分类")}</th><th>{t("难度")}</th><th className="time-column">{t("最近动态")}</th></tr></thead><tbody role="rowgroup">
             {pageTasks.map((task) => {
-              const stamped = formatCompactTime(task.progress.updated_at || task.progress.last_opened_at);
+              const stamped = formatCompactTime(task.progress.updated_at || task.progress.last_opened_at, locale);
               return <tr role="row" key={task.id}>
               <td className="number-column">{Number.isInteger(task.problem_number) ? String(task.problem_number).padStart(2, "0") : "—"}</td>
               <td className="status-column">{(() => {
@@ -620,10 +630,28 @@ export function ProblemLibrary({ initialLibrary = null }: { initialLibrary?: Lib
                     .filter((category): category is Category => Boolean(category)),
                 );
                 if (!matched.length) return <span className="muted">—</span>;
-                const shown = matched.slice(0, 2);
-                const extra = matched.slice(2);
+                // Deduplicate verbose parent domain pill when a more specific child topic of that domain is already present
+                const representedParentIds = new Set(
+                  matched.map((cat) => cat.parent_id).filter((pid): pid is string => Boolean(pid)),
+                );
+                const concise = matched.filter((cat) => !representedParentIds.has(cat.id));
+                const list = concise.length ? concise : matched;
+                const shown = list.slice(0, 2);
+                const extra = list.slice(2);
                 return <>
-                  {shown.map((category) => <button key={category.id} className={categoryTagClass(category)} onClick={() => filter("category", category.id)}>{categoryLabel(category)}</button>)}
+                  {shown.map((category) => {
+                    const parent = category.parent_id ? categoryById.get(category.parent_id) : undefined;
+                    return (
+                      <button
+                        key={category.id}
+                        className={categoryTagClass(category)}
+                        title={parent ? `${categoryLabel(parent)} / ${categoryLabel(category)}` : categoryLabel(category)}
+                        onClick={() => filter("category", category.id)}
+                      >
+                        {categoryLabel(category)}
+                      </button>
+                    );
+                  })}
                   {extra.length > 0 && <span className="tag tag-overflow" title={extra.map((category) => categoryLabel(category)).join(" · ")}>+{extra.length}</span>}
                 </>;
               })()}</div></td>

@@ -9,16 +9,16 @@
   --hue-neutral: 245;
   --hue-brand: 38;
 
-  /* Perceptually uniform matte obsidian elevation ladder (Haulix-inspired) */
-  --surface-0: oklch(0.168 0.004 var(--hue-neutral));
-  --surface-1: oklch(0.205 0.005 var(--hue-neutral));
-  --surface-2: oklch(0.246 0.006 var(--hue-neutral));
-  --surface-3: oklch(0.292 0.007 var(--hue-neutral));
+  /* Perceptually uniform matte obsidian elevation ladder (clear separation between canvas, cards & controls) */
+  --surface-0: oklch(0.155 0.004 var(--hue-neutral));
+  --surface-1: oklch(0.212 0.006 var(--hue-neutral));
+  --surface-2: oklch(0.262 0.007 var(--hue-neutral));
+  --surface-3: oklch(0.314 0.008 var(--hue-neutral));
 
-  /* Crisp matte ink ramp (zero pure-white evening halation) */
-  --ink-0: oklch(0.945 0.005 var(--hue-neutral));
-  --ink-1: oklch(0.865 0.006 var(--hue-neutral));
-  --ink-2: oklch(0.645 0.008 var(--hue-neutral));
+  /* Crisp matte ink ramp (high legibility secondary labels, zero halation) */
+  --ink-0: oklch(0.955 0.005 var(--hue-neutral));
+  --ink-1: oklch(0.885 0.006 var(--hue-neutral));
+  --ink-2: oklch(0.735 0.008 var(--hue-neutral));
 
   /* Restrained brand & Haulix telemetry signals via color-mix(in oklch) */
   --accent-warm: oklch(0.685 0.135 var(--hue-brand));
@@ -35,10 +35,10 @@
   --status-warning: oklch(0.79 0.125 76);
   --status-danger: oklch(0.67 0.16 24);
 
-  /* 1px micro-rim lighting & ambient cockpit shadows */
-  --border-subtle: color-mix(in oklch, var(--ink-0) 8%, transparent);
-  --border-strong: color-mix(in oklch, var(--ink-0) 15%, transparent);
-  --rim-top: inset 0 1px 0 0 color-mix(in oklch, white 8%, transparent);
+  /* 1px micro-rim lighting & crisp separation borders */
+  --border-subtle: color-mix(in oklch, var(--ink-0) 11%, transparent);
+  --border-strong: color-mix(in oklch, var(--ink-0) 19%, transparent);
+  --rim-top: inset 0 1px 0 0 color-mix(in oklch, white 9%, transparent);
   --ring-focus: color-mix(in oklch, var(--accent-warm) 52%, transparent);
 
   /* Motion & elevation tokens */

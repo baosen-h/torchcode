@@ -106,7 +106,8 @@
           "torchcode-build.sync-reader-and-app-theme-state",
           "torchcode-build.clamp-and-snap-carousel-offset",
           "torchcode-build.deterministic-statechart-transition-engine",
-          "torchcode-build.radial-gauge-and-theme-sync"
+          "torchcode-build.radial-gauge-and-theme-sync",
+          "torchcode-build.dedup-category-tags-and-pick-resume-task"
         ]
       },
       {
@@ -3504,6 +3505,55 @@
           "id": "theme-sync-preserves-pins",
           "name": "双主题同步保留手动护眼模式",
           "code": "assert resolve_reader_theme('sepia', 'light') == 'sepia' and resolve_reader_theme('midnight', 'light') == 'midnight' and resolve_reader_theme('night', 'light') == 'day' and resolve_reader_theme('day', 'dark') == 'night'",
+          "enabled": true
+        }
+      ]
+    },
+    {
+      "key": "torchcode-build.dedup-category-tags-and-pick-resume-task",
+      "title": "实现题库分类标签父子去重与首页优先续做题选择",
+      "title_en": "Deduplicate Parent-Child Category Pills & Select Priority Resume Problem",
+      "difficulty": "Easy",
+      "categories": [
+        "Web 开发与数据工程/前端组件与视觉系统"
+      ],
+      "description": "实现 TorchCode 题库表格降噪与工作台首页的核心纯函数 `dedup_category_pills(categories)` 与 `pick_resume_task(tasks)`：\n\n1. `dedup_category_pills(categories)` 接收一道题关联的分类列表（每项为 `{'id': str, 'parent_id': str | None}`）：当某子分类及其父分类同时存在时，隐藏冗余的父分类（仅保留更具体的子分类），保留原有相对顺序；若全部都被过滤（如环状异常）则回退原列表。\n2. `pick_resume_task(tasks)` 从练习题列表中按优先级挑出首页「继续上次练习」主焦卡推荐题（每项为 `{'id': str, 'status': 'todo'|'attempted'|'solved', 'updated_at': str}`）：优先选 `status == 'attempted'` 中 `updated_at` 最大的题；否则选 `status == 'todo'` 中第一道题；若均已解决则返回列表第一题（空列表返回 `None`）。\n\n### Signature\n```python\ndef dedup_category_pills(categories: list[dict]) -> list[dict]:\n    # Filter out parent categories already represented by a child category\n\ndef pick_resume_task(tasks: list[dict]) -> dict | None:\n    # Prioritize latest 'attempted' task, then first 'todo', else first task or None\n```\n\n### Requirements\n- `dedup_category_pills` 不得修改原列表，保持未被过滤项的相对顺序\n- `pick_resume_task` 对 `attempted` 按 `updated_at` ISO 字符串降序取最新；空列表返回 `None`\n\n### Steps\n1. 收集所有非空的 `parent_id` 集合 → 过滤掉 `id` 在该集合中的父分类（若结果非空则返回，否则回退原列表）\n2. 优先过滤 `status == 'attempted'` 取 `updated_at` 最大者 → 否则找首道 `status == 'todo'` → 否则 `tasks[0]`\n\n> **提示**\n> 去掉重复展示的父分类徽章可以立刻消除表格「灰墙噪音」，而首页主焦卡优先承接 `attempted` 题目能让用户打开网站零犹豫直接续写代码。",
+      "description_en": "Implement `dedup_category_pills(categories)` and `pick_resume_task(tasks)` used to declutter TorchCode's problem table and power the Home Cockpit resume card.\n\n### Signature\n```python\ndef dedup_category_pills(categories: list[dict]) -> list[dict]:\n    # Filter out parent categories already represented by a child category\n\ndef pick_resume_task(tasks: list[dict]) -> dict | None:\n    # Prioritize latest 'attempted' task, then first 'todo', else first task or None\n```\n\n### Requirements\n- Preserve relative order without mutating input lists; fallback to input if filtering empties the list\n- Pick the `attempted` task with greatest ISO `updated_at`, else the first `todo` task, else `tasks[0]` (or `None` when empty)\n\n### Steps\n1. Collect non-empty `parent_id` values and filter out represented parent categories\n2. Check `attempted` tasks by max `updated_at`, then first `todo`, then fallback\n\n> **Hint**\n> Hiding redundant parent pills removes repetitive gray-wall noise in dense tables, while surfacing the most recently attempted problem gives users an immediate focal CTA on `/`.",
+      "examples": [
+        {
+          "input": "[c['id'] for c in dedup_category_pills([{'id': 'ml', 'parent_id': None}, {'id': 'attn', 'parent_id': 'ml'}])]",
+          "output": "['attn']",
+          "explanation": "子分类 `attn` 已代表父分类 `ml`，只保留更具体的 `attn`。",
+          "explanation_en": "Child `attn` already represents parent `ml`, keeping only the specific child pill."
+        },
+        {
+          "input": "pick_resume_task([{'id': 'a', 'status': 'todo', 'updated_at': ''}, {'id': 'b', 'status': 'attempted', 'updated_at': '2026-12-16T10:00:00Z'}])['id']",
+          "output": "'b'",
+          "explanation": "优先恢复正在进行中（`attempted`）的题目 `b`。",
+          "explanation_en": "Prioritizes the in-progress (`attempted`) problem `b`."
+        }
+      ],
+      "images": [],
+      "initial_code": "# ✏️ YOUR IMPLEMENTATION HERE\n\ndef dedup_category_pills(categories: list[dict]) -> list[dict]:\n    pass  # Remove parent categories represented by a child in categories\n\ndef pick_resume_task(tasks: list[dict]) -> dict | None:\n    pass  # Return latest attempted task, else first todo, else first task or None\n",
+      "solution": "### 背景与直觉\n在宽屏题库表格里，如果每行同时把一级大类（如 `Web 开发与数据工程`）和二级子类（如 `# 数据管线`）都渲染成胶囊，整列会变成高度重复的视觉噪声；同时用户打开 `/` 首页时，最需要的第一操作是立刻继续刚才写到一半的题。\n\n### 核心思路与手算推演\n不变量：任何父分类只要其 `id` 出现在同题某个子分类的 `parent_id` 中，就不必重复展示。手算 `[{'id':'web','parent_id':None}, {'id':'pipe','parent_id':'web'}]` → `represented = {'web'}` → 过滤后仅剩 `['pipe']`。\n\n### 完整代码\n```python\ndef dedup_category_pills(categories: list[dict]) -> list[dict]:\n    represented_parents = {c.get(\"parent_id\") for c in categories if c.get(\"parent_id\")}\n    concise = [c for c in categories if c.get(\"id\") not in represented_parents]\n    return concise if concise else list(categories)\n\ndef pick_resume_task(tasks: list[dict]) -> dict | None:\n    if not tasks:\n        return None\n    attempted = [t for t in tasks if t.get(\"status\") == \"attempted\"]\n    if attempted:\n        return max(attempted, key=lambda t: t.get(\"updated_at\") or \"\")\n    for task in tasks:\n        if task.get(\"status\") == \"todo\":\n            return task\n    return tasks[0]\n```\n\n### 复杂度分析\n设分类数为 `k`、题目数为 `n`：`dedup_category_pills` 时间 $O(k)$、空间 $O(k)$；`pick_resume_task` 时间 $O(n)$、额外空间 $O(n)$。\n\n### 常见误区\n- **把 `None` 放进 `represented_parents`**：需加 `if c.get('parent_id')` 过滤空值。\n- **直接对空 `tasks` 取 `tasks[0]`**：触发 `IndexError`，需先判空返回 `None`。\n- **未处理环状异常回退**：万一所有节点互为父子导致 `concise` 为空，应回退原列表避免空白列。\n\n**一句话记住**：用 `parent_id` 集合一行滤掉冗余父胶囊，首页续做按 `attempted(最新) → todo(首个) → 首题` 三级回落。",
+      "solution_en": "### Context & Intuition\nRendering both parent domain and child topic pills on every problem row creates a repetitive wall of gray badges. Meanwhile, landing on `/` should immediately surface the most recent in-progress problem.\n\n### Core Idea & Hand-Worked Trace\nInvariant: any parent whose `id` appears in a sibling's `parent_id` is already implied by the child pill. Trace: `[{'id':'web','parent_id':None}, {'id':'pipe','parent_id':'web'}]` -> `represented={'web'}` -> `['pipe']`.\n\n### Complete Code\n```python\ndef dedup_category_pills(categories: list[dict]) -> list[dict]:\n    represented_parents = {c.get(\"parent_id\") for c in categories if c.get(\"parent_id\")}\n    concise = [c for c in categories if c.get(\"id\") not in represented_parents]\n    return concise if concise else list(categories)\n\ndef pick_resume_task(tasks: list[dict]) -> dict | None:\n    if not tasks:\n        return None\n    attempted = [t for t in tasks if t.get(\"status\") == \"attempted\"]\n    if attempted:\n        return max(attempted, key=lambda t: t.get(\"updated_at\") or \"\")\n    for task in tasks:\n        if task.get(\"status\") == \"todo\":\n            return task\n    return tasks[0]\n```\n\n### Complexity Analysis\n`dedup_category_pills`: $O(k)$ time and space; `pick_resume_task`: $O(n)$ time and space.\n\n### Common Pitfalls\n- **Including `None` in `represented_parents`**: filter truthy `parent_id` values.\n- **Indexing empty `tasks`**: guard `if not tasks: return None`.\n- **Losing all pills on cyclic metadata**: fallback to `list(categories)` if `concise` is empty.\n\n**Key Takeaway**: Filter represented `parent_id`s to declutter category columns, and fall back `latest attempted -> first todo -> first task` for Home resume.",
+      "test_cases": [
+        {
+          "id": "dedup-parent-when-child-present",
+          "name": "存在子分类时去掉冗余父分类",
+          "code": "cats = [{'id': 'web', 'parent_id': None}, {'id': 'pipe', 'parent_id': 'web'}, {'id': 'algo', 'parent_id': None}]; assert [c['id'] for c in dedup_category_pills(cats)] == ['pipe', 'algo']",
+          "enabled": true
+        },
+        {
+          "id": "resume-picks-latest-attempted",
+          "name": "优先选择最新进行中题目",
+          "code": "tasks = [{'id': 't1', 'status': 'todo', 'updated_at': ''}, {'id': 't2', 'status': 'attempted', 'updated_at': '2026-12-15T08:00:00Z'}, {'id': 't3', 'status': 'attempted', 'updated_at': '2026-12-16T14:20:00Z'}]; assert pick_resume_task(tasks)['id'] == 't3'",
+          "enabled": true
+        },
+        {
+          "id": "resume-fallbacks-cleanly",
+          "name": "无进行中题时回退 todo 与空列表",
+          "code": "assert pick_resume_task([]) is None and pick_resume_task([{'id': 's1', 'status': 'solved', 'updated_at': ''}, {'id': 't1', 'status': 'todo', 'updated_at': ''}])['id'] == 't1'",
           "enabled": true
         }
       ]

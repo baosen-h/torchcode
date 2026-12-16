@@ -2,16 +2,16 @@
 .projects-workspace {
   width: 100%;
   padding-block: clamp(20px, 3vw, 34px) 56px;
-  padding-inline: max(clamp(16px, 3vw, 32px), calc((100% - 1260px) / 2));
+  padding-inline: max(clamp(20px, 3vw, 44px), calc((100% - 1640px) / 2));
   color: var(--foreground);
 }
 .projects-filter-bar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-start;
   gap: 10px 14px;
-  margin-bottom: 14px;
+  margin-bottom: 16px;
 }
 .projects-search-field {
   flex: 1 1 240px;
@@ -136,7 +136,9 @@
 /* Project Cards (Clean Tabbed Architecture) */
 .projects-list {
   display: grid;
-  gap: 16px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 560px), 1fr));
+  align-items: start;
+  gap: 18px;
 }
 .project-card {
   border: 1px solid var(--border-subtle, #2e2e35);
@@ -339,12 +341,30 @@
   flex: 1;
 }
 .project-module-status {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 9px;
+  border-radius: 999px;
+  border: 1px solid transparent;
   font-size: 12px;
+  font-weight: 540;
   flex-shrink: 0;
 }
-.project-module-status.is-solved { color: #74d99b; }
-.project-module-status.is-draft { color: #e8b07b; }
-.project-module-status.is-todo { color: #7e7d8b; }
+.project-module-status.is-solved {
+  color: #86efac;
+  background: rgba(74, 222, 128, 0.12);
+  border-color: rgba(74, 222, 128, 0.28);
+}
+.project-module-status.is-draft {
+  color: #f6bf8c;
+  background: rgba(237, 137, 57, 0.14);
+  border-color: rgba(237, 137, 57, 0.3);
+}
+.project-module-status.is-todo {
+  color: var(--ink-2);
+  background: rgba(255, 255, 255, 0.05);
+  border-color: var(--border-subtle);
+}
 .project-module-go {
   display: inline-flex;
   align-items: center;

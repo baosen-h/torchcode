@@ -594,7 +594,7 @@ export function ProjectsLibrary({
                     )}
                     <button
                       type="button"
-                      className="button button-primary"
+                      className="button button-small"
                       disabled={busyId === project.id}
                       onClick={() => void exportProject(project)}
                     >

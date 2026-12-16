@@ -381,10 +381,27 @@ html[data-theme="light"] .project-mode-copy small {
 html[data-theme="light"] .project-content-panel,
 html[data-theme="light"] .study-batch-picker,
 html[data-theme="light"] .project-advanced-details,
-html[data-theme="light"] .project-sep-card {
+html[data-theme="light"] .project-sep-card,
+html[data-theme="light"] .task-form-optional {
   background: #f1f6fd;
   border-color: rgba(23, 56, 122, 0.12);
   box-shadow: none;
+}
+html[data-theme="light"] .task-form-optional summary {
+  color: #0f172a;
+}
+html[data-theme="light"] .study-focus-hero {
+  background: linear-gradient(125deg, rgba(29, 70, 168, 0.1), rgba(255, 255, 255, 0.92) 60%);
+  border-color: rgba(29, 70, 168, 0.22);
+}
+html[data-theme="light"] .study-focus-kicker {
+  color: #1d46a8;
+}
+html[data-theme="light"] .study-focus-hero-copy h2 {
+  color: #0f172a;
+}
+html[data-theme="light"] .study-focus-hero-copy p {
+  color: #556680;
 }
 html[data-theme="light"] .study-batch-list,
 html[data-theme="light"] .project-task-list {
@@ -622,8 +639,224 @@ html[data-theme="light"] .book-title,
 html[data-theme="light"] .project-card h2,
 html[data-theme="light"] .study-card h3,
 html[data-theme="light"] .doc-note-text,
-html[data-theme="light"] .reader-doc-title {
+html[data-theme="light"] .reader-doc-title,
+html[data-theme="light"] .doc-org-step-title,
+html[data-theme="light"] .projects-empty-card h2 {
   color: #0f172a;
+}
+html[data-theme="light"] .book-card-footer {
+  background: #f1f6fd;
+  border-top-color: rgba(23, 56, 122, 0.1);
+}
+html[data-theme="light"] .book-category-chip {
+  color: #1d46a8;
+  font-weight: 560;
+}
+html[data-theme="light"] .book-size-date,
+html[data-theme="light"] .project-row-desc,
+html[data-theme="light"] .project-row-stats,
+html[data-theme="light"] .projects-title-block p,
+html[data-theme="light"] .bookshelf-title-block p {
+  color: #556680;
+}
+html[data-theme="light"] .book-cover-corner-badge {
+  background: rgba(15, 23, 42, 0.82);
+  color: #f8fbff;
+}
+html[data-theme="light"] .bookshelf-subtabs {
+  background: rgba(255, 255, 255, 0.78);
+  border-color: rgba(23, 56, 122, 0.11);
+}
+html[data-theme="light"] .bookshelf-table-wrap,
+html[data-theme="light"] .recent-book-pill,
+html[data-theme="light"] .projects-guide-strip,
+html[data-theme="light"] .projects-empty-card {
+  background: rgba(255, 255, 255, 0.88);
+  border-color: rgba(23, 56, 122, 0.12);
+}
+html[data-theme="light"] .projects-guide-strip li,
+html[data-theme="light"] .recent-book-meta strong {
+  color: #1e293b;
+}
+html[data-theme="light"] .projects-guide-num {
+  background: rgba(29, 70, 168, 0.12);
+  color: #1d46a8;
+}
+html[data-theme="light"] .project-card-tabs {
+  background: #edf4fc;
+  border-top-color: rgba(23, 56, 122, 0.1);
+  border-bottom-color: rgba(23, 56, 122, 0.1);
+}
+html[data-theme="light"] .project-card-tab {
+  color: #556680;
+}
+html[data-theme="light"] .project-card-tab:hover {
+  color: #0f172a;
+}
+html[data-theme="light"] .project-card-tab.is-active {
+  color: #1d46a8;
+  border-bottom-color: #1d46a8;
+}
+html[data-theme="light"] .project-module-list li + li {
+  border-top-color: rgba(23, 56, 122, 0.08);
+}
+html[data-theme="light"] .project-module-row {
+  color: #1e293b;
+}
+html[data-theme="light"] .project-module-row:hover {
+  background: #eef4fd;
+  color: #0f172a;
+}
+html[data-theme="light"] .project-module-index {
+  color: #64748b;
+}
+html[data-theme="light"] .project-module-status.is-solved {
+  color: #136c3e;
+  background: rgba(22, 133, 79, 0.1);
+  border-color: rgba(22, 133, 79, 0.25);
+}
+html[data-theme="light"] .project-module-status.is-draft {
+  color: #9a5512;
+  background: rgba(180, 105, 14, 0.1);
+  border-color: rgba(180, 105, 14, 0.25);
+}
+html[data-theme="light"] .project-module-status.is-todo {
+  color: #64748b;
+  background: rgba(15, 23, 42, 0.05);
+  border-color: rgba(15, 23, 42, 0.1);
+}
+html[data-theme="light"] .project-inline-bar {
+  background: rgba(23, 56, 122, 0.12);
+}
+html[data-theme="light"] .project-inline-bar-fill {
+  background: #1d46a8;
+}
+html[data-theme="light"] .project-inline-bar-fill.is-complete {
+  background: #16a34a;
+}
+html[data-theme="light"] .project-arch-slot {
+  background: #f3f7fd;
+  border-color: rgba(23, 56, 122, 0.12);
+}
+html[data-theme="light"] .project-arch-slot-val {
+  color: #0f172a;
+}
+html[data-theme="light"] .project-arch-slot-sub {
+  color: #556680;
+}
+html[data-theme="light"] .projects-env-badge.is-ready {
+  background: rgba(22, 133, 79, 0.1);
+  color: #136c3e;
+  border-color: rgba(22, 133, 79, 0.28);
+}
+
+/* Architecture & Database Light Mode (eliminate dark panels & low-contrast banners) */
+html[data-theme="light"] .architecture-flow {
+  background-image:
+    linear-gradient(rgba(23, 56, 122, 0.045) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(23, 56, 122, 0.045) 1px, transparent 1px);
+}
+html[data-theme="light"] .architecture-flow-label {
+  color: #1d46a8;
+}
+html[data-theme="light"] .architecture-node {
+  background: #f5f9ff;
+  border-color: rgba(23, 56, 122, 0.16);
+  color: #0f172a;
+}
+html[data-theme="light"] .architecture-node > svg {
+  color: #1d46a8;
+}
+html[data-theme="light"] .architecture-node small {
+  color: #556680;
+}
+html[data-theme="light"] .architecture-node:hover,
+html[data-theme="light"] .architecture-node[aria-current] {
+  background: #e5effe;
+  border-color: #1d46a8;
+  box-shadow: 0 0 0 3px rgba(29, 70, 168, 0.1);
+}
+html[data-theme="light"] .architecture-arrow {
+  color: #1d46a8;
+}
+html[data-theme="light"] .architecture-detail {
+  background: #f2f7fe;
+  border-left-color: rgba(23, 56, 122, 0.12);
+}
+html[data-theme="light"] .architecture-detail-content > span {
+  color: #1d46a8;
+  font-weight: 600;
+}
+html[data-theme="light"] .architecture-detail h2,
+html[data-theme="light"] .architecture-section-heading h2,
+html[data-theme="light"] .architecture-change h3 {
+  color: #0f172a;
+}
+html[data-theme="light"] .architecture-section-heading h2 svg,
+html[data-theme="light"] .architecture-change-list .architecture-change > svg {
+  color: #1d46a8;
+}
+html[data-theme="light"] .architecture-detail p,
+html[data-theme="light"] .architecture-change p {
+  color: #475569;
+}
+html[data-theme="light"] .architecture-change {
+  border-bottom-color: rgba(23, 56, 122, 0.1);
+}
+html[data-theme="light"] .architecture-change time {
+  color: #64748b;
+}
+html[data-theme="light"] .architecture-change-list .architecture-change:hover,
+html[data-theme="light"] .architecture-change-list .architecture-change:focus-within {
+  background: rgba(255, 255, 255, 0.72);
+}
+html[data-theme="light"] .architecture-files code {
+  background: #e6effc;
+  color: #163a91;
+  border: 1px solid rgba(23, 56, 122, 0.12);
+}
+html[data-theme="light"] .architecture-node-link,
+html[data-theme="light"] .architecture-back,
+html[data-theme="light"] .architecture-quality-link {
+  color: #1d46a8;
+  border-bottom-color: rgba(29, 70, 168, 0.35);
+}
+html[data-theme="light"] .architecture-motto {
+  border-left-color: #1d46a8;
+  background: linear-gradient(90deg, rgba(29, 70, 168, 0.1), rgba(255, 255, 255, 0.7) 75%);
+  color: #163a91;
+}
+html[data-theme="light"] .architecture-course {
+  background: rgba(255, 255, 255, 0.92);
+  border-color: rgba(29, 70, 168, 0.24);
+  color: #0f172a;
+}
+html[data-theme="light"] .architecture-course:hover {
+  border-color: #1d46a8;
+  background: #edf4ff;
+}
+html[data-theme="light"] .database-boundaries > a,
+html[data-theme="light"] .database-tables a,
+html[data-theme="light"] .database-evaluation,
+html[data-theme="light"] .style-north-star,
+html[data-theme="light"] .style-north-star-grid li {
+  background: rgba(255, 255, 255, 0.9);
+  border-color: rgba(23, 56, 122, 0.12);
+  color: #0f172a;
+}
+html[data-theme="light"] .database-boundaries small,
+html[data-theme="light"] .database-tables small,
+html[data-theme="light"] .database-evaluation p,
+html[data-theme="light"] .style-north-star-grid li span {
+  color: #556680;
+}
+html[data-theme="light"] .doc-org-cat-preview {
+  color: #1d46a8 !important;
+}
+html[data-theme="light"] .project-notice {
+  background: rgba(22, 133, 79, 0.1);
+  border-color: rgba(22, 133, 79, 0.28);
+  color: #136c3e;
 }
 html[data-theme="light"] .shelf-tab,
 html[data-theme="light"] .shelf-subtab,

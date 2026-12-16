@@ -230,6 +230,23 @@ export function StudyPlans({ id, initialLibrary = null }: { id?: string; initial
     return haystack.includes(normalizedPlanQuery);
   }), [visiblePlans, planFilter, normalizedPlanQuery, tasksById]);
 
+  const focusPlan = useMemo(() => {
+    if (!visiblePlans.length) return null;
+    const scored = visiblePlans
+      .map((item) => {
+        const total = item.items.length;
+        const solved = item.items.reduce(
+          (count, entry) => count + (tasksById.get(entry.task_id)?.progress.status === "solved" ? 1 : 0),
+          0,
+        );
+        const pct = total ? Math.round((solved / total) * 100) : 0;
+        const inProgress = solved > 0 && solved < total;
+        return { item, total, solved, pct, inProgress };
+      })
+      .filter((entry) => entry.total > 0);
+    return scored.find((entry) => entry.inProgress) ?? scored.find((entry) => entry.solved < entry.total) ?? scored[0] ?? null;
+  }, [visiblePlans, tasksById]);
+
   const entries = useMemo(() => (plan ? planEntries(plan, tasksById, locale) : []), [plan, tasksById, locale]);
   const planTitle = (locale === "en" && plan?.title_en) || plan?.title;
   const planDescription = (locale === "en" && plan?.description_en) || plan?.description;
@@ -281,6 +298,29 @@ export function StudyPlans({ id, initialLibrary = null }: { id?: string; initial
           <button type="button" className="button button-primary" onClick={() => setIsEditing(true)}><Plus size={16} />{t("新建题集")}</button>
         </div>}
       </header>
+      {focusPlan && !planQuery.trim() && (
+        <section className="study-focus-hero" aria-label={t("当前主线进度")}>
+          <div className="study-focus-hero-main">
+            <RadialProgressRing percent={focusPlan.pct} size={54} strokeWidth={4} />
+            <div className="study-focus-hero-copy">
+              <span className="study-focus-kicker">
+                {focusPlan.inProgress ? t("继续当前题集") : t("推荐优先题集")}
+              </span>
+              <h2>{(locale === "en" && focusPlan.item.title_en) || focusPlan.item.title}</h2>
+              <p>
+                {t("已完成 {0} / {1} 题", focusPlan.solved, focusPlan.total)}
+                {((locale === "en" && focusPlan.item.description_en) || focusPlan.item.description)
+                  ? ` · ${(locale === "en" && focusPlan.item.description_en) || focusPlan.item.description}`
+                  : ""}
+              </p>
+            </div>
+          </div>
+          <Link className="button button-primary" href={studyPlanPath(focusPlan.item.id)}>
+            <Play size={14} />
+            {focusPlan.inProgress ? t("继续练习") : t("开始题集")}
+          </Link>
+        </section>
+      )}
       {visiblePlans.length > 0 && <div className="study-toolbar" role="search">
         <label className="search-field study-search-field">
           <Search size={16} aria-hidden="true" />
@@ -329,7 +369,7 @@ export function StudyPlans({ id, initialLibrary = null }: { id?: string; initial
               <div className="study-card-top">
                 <span className="study-card-emblem"><Icon size={18} /></span>
                 <div className="study-card-top-right">
-                  <RadialProgressRing percent={progressPercent} size={40} strokeWidth={3.5} />
+                  <RadialProgressRing percent={progressPercent} size={46} strokeWidth={3.5} />
                   <ArrowRight size={15} className="study-card-arrow" />
                 </div>
               </div>

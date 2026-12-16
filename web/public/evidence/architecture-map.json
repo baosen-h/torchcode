@@ -108,7 +108,11 @@
         "web/src/lib/theme.tsx",
         "web/src/components/themed-toaster.tsx",
         "web/src/components/ui/haulix-widgets.tsx",
-        "web/src/app/theme-harborline.css"
+        "web/src/app/theme-harborline.css",
+        "web/src/app/(workspace)/page.tsx",
+        "web/src/app/home.css",
+        "web/src/components/home-cockpit.tsx",
+        "web/src/components/task-form.tsx"
       ]
     },
     {
@@ -194,6 +198,20 @@
     }
   ],
   "changes": [
+    {
+      "id": "home-cockpit-wide-layout-and-light-leak-fixes",
+      "date": "2026-12-16",
+      "title": {
+        "zh-CN": "上线工作台总览首页（`/`）、拓宽宽屏空间构图、彻底修复浅色模式暗块泄漏与题库表噪点",
+        "en": "Launch Home Workspace Cockpit (`/`), Widen Desktop Layouts, Fix Light-Mode Dark Leaks, and De-Clutter Problem Bank"
+      },
+      "summary": {
+        "zh-CN": "根据 1920px 实拍验收与无偏见 UI 深度诊断完成系统性整改：1) 新增 SSR 首页工作台 `/`（`home-cockpit.tsx` + `home.css`，顶栏增加「总览」入口），提供「继续上次练习」主焦卡、总掌握度环形仪表、4 项核心指标卡与双列 Bento 续做区；2) 彻底修复 Harborline 浅色模式在 4 个页面的暗色块/隐形字泄漏（项目卡片中间黑条 `.project-card-tabs` 与淡灰模块文字、书架卡片底部黑条 `.book-card-footer`、网站架构黑面板 `.architecture-detail` / `.architecture-node` / 底部黑横幅、AI 整理弹窗白底浅字 `.doc-org-step-title`）；3) 解决宽屏 55% 窄栏浪费与深色层级发灰：容器拓宽至 `1640–1680px`，项目库升级双列网格，深色模式拉大背景/卡片/控件明度梯级并提亮次要文字 `+15%`，项目卡片 `导出 .zip` 降级为次级按钮消除主按钮权重倒挂，题集页新增当前主线聚焦主卡；4) 修复切换「内置练习 / 我的问题」时随机推荐横条消失的问题（按当前 Tab 池动态推荐），题库表格去重父子分类灰墙噪音并将「时间」改为语义清晰的「最近动态（今天 HH:MM）」，`新增问题` 弹窗改用统一 Radix `<Select>` 并将初始代码/题解收入可折叠区块。",
+        "en": "Addressed every structural UI defect identified in full-screen 1920px reviews: 1) Built a dedicated SSR Workspace Home Cockpit at `/` (`home-cockpit.tsx` + `home.css` + top nav `Home`), featuring a Resume Practice focal hero, mastery radial gauge, 4-card telemetry strip, and balanced 2-column Bento grid; 2) Eliminated all Harborline light-mode dark-block and low-contrast leaks across `/projects` (black tab bar + faint module rows), `/documents` (black book card footers + faint AI organize step title), and `/architecture` (dark nodes, inspector, and bottom banner); 3) Fixed space allocation and elevation hierarchy by widening desktop workspaces to `1640-1680px`, switching `/projects` to a responsive 2-column grid, increasing dark-mode surface separation and muted-ink contrast (+15%), demoting per-card `Export .zip` to a secondary action, and adding a study-plan focus hero; 4) Kept `RandomProblem` visible and scoped when switching between Built-in / Custom tabs, deduplicated parent/child category noise in the problem table, clarified `Activity` timestamps (`Today HH:MM`), and streamlined `Add Problem` with a Radix `<Select>` and collapsible starter-code/solution section."
+      },
+      "problemKey": "torchcode-build.dedup-category-tags-and-pick-resume-task",
+      "problemId": "custom_cd26a7c9ce9b54b8bef14b8167019928"
+    },
     {
       "id": "haulix-dark-harborline-ice-and-modal-redesign",
       "date": "2026-12-16",

@@ -16,7 +16,7 @@
   overflow-y: auto;
   overflow-x: hidden;
   padding-block: clamp(20px, 3vw, 34px) 56px;
-  padding-inline: max(clamp(16px, 3vw, 32px), calc((100% - 1320px) / 2));
+  padding-inline: max(clamp(20px, 3vw, 44px), calc((100% - 1640px) / 2));
 }
 .bookshelf-inner {
   display: grid;

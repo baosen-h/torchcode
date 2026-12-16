@@ -1,5 +1,385 @@
 [
   {
+    "release": "home-cockpit-wide-layout-and-light-leak-fixes",
+    "rubric": 2,
+    "profile": "windows-local-v2",
+    "date": "2026-12-16T06:46:39+00:00",
+    "chromium": "159.0.8154.59",
+    "course_sha256": "8e62608944d6a54b39ba3941b0a4c80e188dff88b1a505f60480dae524318e34",
+    "runs": 9,
+    "dataset_sha256": "9940cfac68f8d6a88e25541e015c3f5cf57e9b065a60d71c32993d025c10918e",
+    "environment": {
+      "platform": "Windows-10-10.0.26300-SP0",
+      "machine": "AMD64",
+      "cpu": "Intel64 Family 6 Model 154 Stepping 3, GenuineIntel",
+      "logical_cpus": 20,
+      "python": "3.11.7",
+      "node": "v24.11.1"
+    },
+    "cache": "cold browser; warmed server routes",
+    "load_only": false,
+    "comparison_id": "modern-arch-chrome159-20261216",
+    "workflow_dataset": "quality-course-v2",
+    "results": {
+      "library-desktop": {
+        "value": 134,
+        "samples": [
+          128,
+          129,
+          130,
+          132,
+          134,
+          134,
+          134,
+          139,
+          140
+        ],
+        "trials": [
+          {
+            "duration_ms": 139
+          },
+          {
+            "duration_ms": 134
+          },
+          {
+            "duration_ms": 140
+          },
+          {
+            "duration_ms": 128
+          },
+          {
+            "duration_ms": 132
+          },
+          {
+            "duration_ms": 134
+          },
+          {
+            "duration_ms": 129
+          },
+          {
+            "duration_ms": 134
+          },
+          {
+            "duration_ms": 130
+          }
+        ],
+        "count": 9,
+        "successes": 9,
+        "failed": []
+      },
+      "problem-desktop": {
+        "value": 118,
+        "samples": [
+          114,
+          114,
+          115,
+          116,
+          117,
+          117,
+          118,
+          123,
+          125
+        ],
+        "trials": [
+          {
+            "duration_ms": 125
+          },
+          {
+            "duration_ms": 117
+          },
+          {
+            "duration_ms": 114
+          },
+          {
+            "duration_ms": 118
+          },
+          {
+            "duration_ms": 123
+          },
+          {
+            "duration_ms": 115
+          },
+          {
+            "duration_ms": 117
+          },
+          {
+            "duration_ms": 116
+          },
+          {
+            "duration_ms": 114
+          }
+        ],
+        "count": 9,
+        "successes": 9,
+        "failed": []
+      },
+      "library-mobile": {
+        "value": 858,
+        "samples": [
+          755,
+          822,
+          830,
+          838,
+          843,
+          847,
+          858,
+          868,
+          892
+        ],
+        "trials": [
+          {
+            "duration_ms": 843
+          },
+          {
+            "duration_ms": 755
+          },
+          {
+            "duration_ms": 868
+          },
+          {
+            "duration_ms": 822
+          },
+          {
+            "duration_ms": 830
+          },
+          {
+            "duration_ms": 838
+          },
+          {
+            "duration_ms": 892
+          },
+          {
+            "duration_ms": 858
+          },
+          {
+            "duration_ms": 847
+          }
+        ],
+        "count": 9,
+        "successes": 9,
+        "failed": []
+      },
+      "problem-mobile": {
+        "value": 827,
+        "samples": [
+          785,
+          798,
+          802,
+          810,
+          820,
+          822,
+          827,
+          830,
+          872
+        ],
+        "trials": [
+          {
+            "duration_ms": 820
+          },
+          {
+            "duration_ms": 822
+          },
+          {
+            "duration_ms": 810
+          },
+          {
+            "duration_ms": 872
+          },
+          {
+            "duration_ms": 830
+          },
+          {
+            "duration_ms": 785
+          },
+          {
+            "duration_ms": 827
+          },
+          {
+            "duration_ms": 798
+          },
+          {
+            "duration_ms": 802
+          }
+        ],
+        "count": 9,
+        "successes": 9,
+        "failed": []
+      },
+      "random-draw": {
+        "value": 1,
+        "count": 5,
+        "successes": 5
+      },
+      "random-draw-time": {
+        "value": 108,
+        "samples": [
+          100,
+          102,
+          107,
+          108,
+          200
+        ],
+        "count": 5
+      },
+      "database-link": {
+        "value": 1,
+        "count": 5,
+        "successes": 5
+      },
+      "database-link-time": {
+        "value": 224,
+        "samples": [
+          218,
+          220,
+          221,
+          224,
+          237
+        ],
+        "count": 5
+      },
+      "course-link": {
+        "value": 1,
+        "count": 5,
+        "successes": 5
+      },
+      "course-link-time": {
+        "value": 271,
+        "samples": [
+          252,
+          261,
+          262,
+          271,
+          271
+        ],
+        "count": 5
+      },
+      "library-search": {
+        "value": 1,
+        "count": 5,
+        "successes": 5
+      },
+      "library-search-time": {
+        "value": 152,
+        "samples": [
+          142,
+          142,
+          151,
+          152,
+          153
+        ],
+        "count": 5
+      },
+      "mobile-width": {
+        "value": 1,
+        "count": 1,
+        "successes": 1
+      },
+      "draft-save": {
+        "value": 1,
+        "count": 5,
+        "successes": 5
+      },
+      "draft-save-time": {
+        "value": 1069,
+        "samples": [
+          1042,
+          1063,
+          1069,
+          1069,
+          1076
+        ],
+        "count": 5
+      },
+      "run-tests": {
+        "value": 1,
+        "count": 5,
+        "successes": 5
+      },
+      "run-tests-time": {
+        "value": 488,
+        "samples": [
+          376,
+          381,
+          400,
+          488,
+          492
+        ],
+        "count": 5
+      },
+      "read-document": {
+        "value": 1,
+        "count": 5,
+        "successes": 5
+      },
+      "read-document-time": {
+        "value": 981,
+        "samples": [
+          493,
+          496,
+          504,
+          981,
+          982
+        ],
+        "count": 5
+      },
+      "auto-preview": {
+        "value": 1.0,
+        "count": 5,
+        "successes": 5
+      },
+      "auto-apply": {
+        "value": 1.0,
+        "count": 5,
+        "successes": 5
+      },
+      "auto-retry": {
+        "value": 1.0,
+        "count": 5,
+        "successes": 5
+      },
+      "auto-reject": {
+        "value": 1.0,
+        "count": 5,
+        "successes": 5
+      },
+      "auto-end-to-end": {
+        "value": 1.0,
+        "count": 5,
+        "successes": 5
+      },
+      "auto-time": {
+        "value": 47,
+        "samples": [
+          44,
+          46,
+          46,
+          47,
+          50
+        ]
+      },
+      "statement": {
+        "value": 1.0,
+        "count": 75,
+        "failed": []
+      },
+      "examples": {
+        "value": 1.0,
+        "count": 75,
+        "failed": []
+      },
+      "assertions": {
+        "value": 1.0,
+        "count": 75,
+        "failed": []
+      },
+      "reference": {
+        "value": 1.0,
+        "count": 75,
+        "failed": []
+      }
+    }
+  },
+  {
     "release": "haulix-dark-harborline-ice-and-modal-redesign",
     "rubric": 2,
     "profile": "windows-local-v2",

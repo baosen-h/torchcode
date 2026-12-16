@@ -1,0 +1,450 @@
+/* === TorchCode Landing / Workspace Cockpit Home (/) === */
+.home-workspace {
+  width: 100%;
+  padding-block: clamp(22px, 3vw, 38px) 56px;
+  padding-inline: max(clamp(20px, 3vw, 44px), calc((100% - 1640px) / 2));
+  color: var(--foreground);
+}
+
+.home-stack {
+  display: grid;
+  gap: 20px;
+}
+
+/* Focal Editorial Hero Banner */
+.home-hero {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1.55fr) minmax(280px, 0.85fr);
+  gap: 24px 32px;
+  align-items: center;
+  padding: clamp(24px, 3vw, 36px);
+  border-radius: 20px;
+  border: 1px solid var(--border-strong);
+  background:
+    radial-gradient(ellipse 68% 95% at 100% 0%, color-mix(in oklch, var(--accent-warm) 14%, transparent), transparent 65%),
+    radial-gradient(ellipse 55% 80% at 0% 100%, color-mix(in oklch, oklch(0.65 0.14 250) 10%, transparent), transparent 62%),
+    var(--surface-1);
+  box-shadow: var(--rim-top), var(--shadow-card);
+  overflow: hidden;
+}
+
+.home-hero-copy {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+.home-hero-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  width: fit-content;
+  padding: 4px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--border-strong);
+  background: color-mix(in oklch, var(--surface-2) 85%, transparent);
+  color: var(--accent-warm);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.home-hero h1 {
+  margin: 0;
+  font-size: clamp(28px, 3.4vw, 42px);
+  line-height: 1.14;
+  letter-spacing: -0.035em;
+  font-weight: 700;
+  color: var(--ink-0);
+}
+
+.home-hero-sub {
+  margin: 0;
+  max-width: 660px;
+  font-size: 14.5px;
+  line-height: 1.65;
+  color: var(--ink-2);
+}
+
+.home-hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-top: 6px;
+}
+
+.home-hero-actions .button-primary {
+  min-height: 40px;
+  padding-inline: 18px;
+  border-radius: 999px;
+}
+
+.home-hero-actions .button:not(.button-primary) {
+  min-height: 40px;
+  padding-inline: 16px;
+  border-radius: 999px;
+}
+
+.home-hero-resume {
+  display: grid;
+  gap: 14px;
+  padding: 18px 20px;
+  border-radius: 16px;
+  border: 1px solid var(--border-subtle);
+  background: color-mix(in oklch, var(--surface-0) 74%, black);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+
+.home-hero-resume-top {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.home-hero-resume-stats {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.home-hero-resume-stats strong {
+  font-size: 18px;
+  font-weight: 680;
+  color: var(--ink-0);
+  font-variant-numeric: tabular-nums;
+}
+
+.home-hero-resume-stats span {
+  font-size: 12.5px;
+  color: var(--ink-2);
+}
+
+.home-hero-next-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 11px 13px;
+  border-radius: 12px;
+  border: 1px solid var(--border-subtle);
+  background: var(--surface-2);
+  color: var(--ink-0);
+  transition: border-color 140ms var(--ease-out), transform 140ms var(--ease-out);
+}
+
+.home-hero-next-card:hover {
+  border-color: var(--accent-warm);
+  transform: translateY(-1px);
+}
+
+.home-hero-next-meta {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.home-hero-next-meta small {
+  font-size: 12px;
+  color: var(--ink-2);
+}
+
+.home-hero-next-meta strong {
+  font-size: 13.5px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 4-Card Telemetry Row */
+.home-metrics-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.home-metric-card {
+  display: grid;
+  gap: 6px;
+  padding: 16px 18px;
+  border-radius: 14px;
+  border: 1px solid var(--border-subtle);
+  background: var(--surface-1);
+  box-shadow: var(--rim-top);
+  transition: border-color 150ms var(--ease-out), transform 150ms var(--ease-out);
+}
+
+.home-metric-card:hover {
+  border-color: var(--border-strong);
+  transform: translateY(-1px);
+}
+
+.home-metric-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12.5px;
+  color: var(--ink-2);
+}
+
+.home-metric-num {
+  font-size: clamp(22px, 2.2vw, 28px);
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  color: var(--ink-0);
+  font-variant-numeric: tabular-nums;
+}
+
+.home-metric-foot {
+  font-size: 12px;
+  color: var(--ink-2);
+}
+
+/* Balanced 2-Column Workspace Bento */
+.home-bento-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  gap: 18px;
+  align-items: start;
+}
+
+.home-panel {
+  display: grid;
+  gap: 14px;
+  padding: 20px 22px;
+  border-radius: 16px;
+  border: 1px solid var(--border-subtle);
+  background: var(--surface-1);
+  box-shadow: var(--rim-top);
+}
+
+.home-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.home-panel-head h2 {
+  margin: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 16px;
+  font-weight: 640;
+  color: var(--ink-0);
+}
+
+.home-panel-head a {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12.5px;
+  color: var(--ink-2);
+}
+
+.home-panel-head a:hover {
+  color: var(--ink-0);
+}
+
+.home-task-list {
+  display: grid;
+  gap: 4px;
+}
+
+.home-task-row {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  color: var(--ink-0);
+  transition: background 130ms var(--ease-out), border-color 130ms var(--ease-out);
+}
+
+.home-task-row:hover {
+  background: var(--surface-2);
+  border-color: var(--border-subtle);
+}
+
+.home-task-title {
+  font-size: 13.5px;
+  font-weight: 540;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.home-plan-list {
+  display: grid;
+  gap: 10px;
+}
+
+.home-plan-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--border-subtle);
+  background: color-mix(in oklch, var(--surface-0) 70%, var(--surface-1));
+  transition: border-color 140ms var(--ease-out), background 140ms var(--ease-out);
+}
+
+.home-plan-row:hover {
+  border-color: var(--border-strong);
+  background: var(--surface-2);
+}
+
+.home-plan-copy {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+
+.home-plan-copy strong {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink-0);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.home-plan-copy small {
+  font-size: 12px;
+  color: var(--ink-2);
+}
+
+.home-shortcuts-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.home-shortcut-card {
+  display: grid;
+  gap: 8px;
+  padding: 15px 16px;
+  border-radius: 13px;
+  border: 1px solid var(--border-subtle);
+  background: color-mix(in oklch, var(--surface-0) 70%, var(--surface-1));
+  color: var(--ink-0);
+  transition: border-color 140ms var(--ease-out), background 140ms var(--ease-out), transform 140ms var(--ease-out);
+}
+
+.home-shortcut-card:hover {
+  border-color: var(--border-strong);
+  background: var(--surface-2);
+  transform: translateY(-1px);
+}
+
+.home-shortcut-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: var(--surface-2);
+  border: 1px solid var(--border-subtle);
+  color: var(--accent-warm);
+}
+
+.home-shortcut-card strong {
+  font-size: 14px;
+  font-weight: 620;
+}
+
+.home-shortcut-card small {
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--ink-2);
+}
+
+@media (max-width: 1080px) {
+  .home-hero,
+  .home-bento-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .home-metrics-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 600px) {
+  .home-metrics-grid,
+  .home-shortcuts-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Harborline Mutual Ice-Blue Light Mode Overrides for Home Cockpit */
+html[data-theme="light"] .home-hero {
+  background:
+    radial-gradient(ellipse 68% 95% at 100% 0%, rgba(37, 99, 235, 0.14), transparent 64%),
+    radial-gradient(ellipse 60% 85% at 0% 100%, rgba(125, 185, 255, 0.24), transparent 60%),
+    rgba(255, 255, 255, 0.88);
+  backdrop-filter: blur(12px);
+  border-color: rgba(23, 56, 122, 0.13);
+}
+html[data-theme="light"] .home-hero-kicker {
+  background: #eaf2fd;
+  border-color: rgba(29, 70, 168, 0.2);
+  color: #1d46a8;
+}
+html[data-theme="light"] .home-hero h1,
+html[data-theme="light"] .home-metric-num,
+html[data-theme="light"] .home-panel-head h2,
+html[data-theme="light"] .home-hero-resume-stats strong,
+html[data-theme="light"] .home-plan-copy strong,
+html[data-theme="light"] .home-shortcut-card strong {
+  color: #0f172a;
+}
+html[data-theme="light"] .home-hero-resume {
+  background: rgba(240, 246, 255, 0.9);
+  border-color: rgba(23, 56, 122, 0.12);
+  box-shadow: none;
+}
+html[data-theme="light"] .home-hero-next-card,
+html[data-theme="light"] .home-metric-card,
+html[data-theme="light"] .home-panel {
+  background: rgba(255, 255, 255, 0.9);
+  border-color: rgba(23, 56, 122, 0.12);
+  color: #0f172a;
+}
+html[data-theme="light"] .home-plan-row,
+html[data-theme="light"] .home-shortcut-card {
+  background: #f4f8ff;
+  border-color: rgba(23, 56, 122, 0.11);
+  color: #0f172a;
+}
+html[data-theme="light"] .home-plan-row:hover,
+html[data-theme="light"] .home-shortcut-card:hover,
+html[data-theme="light"] .home-task-row:hover {
+  background: #e9f2fe;
+  border-color: rgba(29, 70, 168, 0.25);
+}
+html[data-theme="light"] .home-task-row {
+  color: #0f172a;
+}
+html[data-theme="light"] .home-shortcut-icon {
+  background: #e6effc;
+  border-color: rgba(29, 70, 168, 0.16);
+  color: #1d46a8;
+}
+html[data-theme="light"] .home-hero-sub,
+html[data-theme="light"] .home-metric-head,
+html[data-theme="light"] .home-metric-foot,
+html[data-theme="light"] .home-hero-resume-stats span,
+html[data-theme="light"] .home-hero-next-meta small,
+html[data-theme="light"] .home-plan-copy small,
+html[data-theme="light"] .home-shortcut-card small,
+html[data-theme="light"] .home-panel-head a {
+  color: #556680;
+}
