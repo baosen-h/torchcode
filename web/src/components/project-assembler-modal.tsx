@@ -269,10 +269,12 @@ export function ProjectAssemblerModal({
     return filtered.sort((a, b) => Number(selectedSet.has(b.id)) - Number(selectedSet.has(a.id)));
   }, [tasks, query, categoryFilter, categories, selectedSet]);
 
-  const canGeneratePrompt =
-    creationMode === "from_content"
+  const isIterating = Boolean(initialProject);
+  const canGeneratePrompt = isIterating
+    ? true
+    : creationMode === "from_content"
       ? Boolean(selectedDocId || sourceContent.trim() || contextTree.trim() || contextFiles.length > 0)
-      : selectedIds.length > 0 || Boolean(initialProject && moduleContextMode === "structure");
+      : selectedIds.length > 0;
 
   function applyStudyPlan(planId: string) {
     setStudyPlanId(planId);
@@ -430,8 +432,18 @@ export function ProjectAssemblerModal({
         context_tree: contextTree,
         context_files: contextFiles,
       };
-      const payload =
-        creationMode === "from_content"
+      const payload = isIterating
+        ? {
+            ...sharedPayload,
+            mode: "existing_tasks",
+            document_id: selectedDocId || null,
+            source_content: sourceContent.trim(),
+            problem_count: problemCount,
+            study_plan_id: studyPlanId || null,
+            task_ids: selectedIds,
+            module_context_mode: moduleContextMode,
+          }
+        : creationMode === "from_content"
           ? {
               ...sharedPayload,
               mode: "from_content",
@@ -447,10 +459,13 @@ export function ProjectAssemblerModal({
               module_context_mode: moduleContextMode,
             };
 
-      const result = await api<{ filename: string; module_count: number; draft_count: number; bundle_markdown: string }>(
-        "/projects/prompt-bundle",
-        { method: "POST", body: JSON.stringify(payload) },
-      );
+      const result = await api<{
+        filename: string;
+        module_count: number;
+        draft_count: number;
+        has_source_content?: boolean;
+        bundle_markdown: string;
+      }>("/projects/prompt-bundle", { method: "POST", body: JSON.stringify(payload) });
       if (initialProject?.id) {
         void api(`/projects/${encodeURIComponent(initialProject.id)}`, {
           method: "PATCH",
@@ -466,12 +481,21 @@ export function ProjectAssemblerModal({
       if (action === "copy") {
         await navigator.clipboard.writeText(result.bundle_markdown);
         setCopiedBundle(true);
+        const contextLabel =
+          moduleContextMode === "full"
+            ? t("完整源码 ({0} 个模块)", result.module_count)
+            : selectedIds.length > 0
+              ? t("结构签名 + {0} 个完整源码", selectedIds.length)
+              : t("目录结构 + 公开签名");
+        const sourceSuffix = result.has_source_content ? t(" + 新参考内容") : "";
         setBundleNotice(
-          creationMode === "from_content"
-            ? result.module_count > 0
-              ? t("已复制「项目 + {0} 道配套题目」提示词！发给 Web AI 后，将返回的 JSON 贴回下方即可一次性入库。", result.module_count)
-              : t("已复制「项目 + 自适应配套题目」提示词！发给 Web AI 后，将返回的 JSON 贴回下方即可一次性入库。")
-            : t("已复制 {0} 个模块组装包（含 {1} 份个人草稿），去 Web AI 发送后直接贴回下方。", result.module_count, result.draft_count),
+          isIterating
+            ? t("已复制迭代提示词（{0}{1}）！发给 Web AI 后，将返回的 JSON 贴回下方即可一键更新项目。", contextLabel, sourceSuffix)
+            : creationMode === "from_content"
+              ? result.module_count > 0
+                ? t("已复制「项目 + {0} 道配套题目」提示词！发给 Web AI 后，将返回的 JSON 贴回下方即可一次性入库。", result.module_count)
+                : t("已复制「项目 + 自适应配套题目」提示词！发给 Web AI 后，将返回的 JSON 贴回下方即可一次性入库。")
+              : t("已复制 {0} 个模块组装包（含 {1} 份个人草稿），去 Web AI 发送后直接贴回下方。", result.module_count, result.draft_count),
         );
         setStep(2);
         window.setTimeout(() => setCopiedBundle(false), 3000);
@@ -586,48 +610,34 @@ export function ProjectAssemblerModal({
 
         {step === 1 && (
           <>
-            <div className="project-mode-cards" role="radiogroup" aria-label={t(initialProject ? "项目迭代方式" : "项目创建方式")}>
-              <button
-                type="button"
-                className={`project-mode-card ${creationMode === "from_content" ? "is-active" : ""}`}
-                aria-pressed={creationMode === "from_content"}
-                onClick={() => setCreationMode("from_content")}
-              >
-                <span className="project-mode-icon"><FileText size={16} /></span>
-                <span className="project-mode-copy">
-                  <strong>
-                    {t(initialProject ? "增量追加新题（选文档 / 贴新要求）" : "从文档 / 内容生成（项目 + 题目）")}
-                  </strong>
-                  <small>
-                    {t(
-                      initialProject
-                        ? "保留原项目模块与脚本，基于新文档或作业要求追加新练习题并更新实验"
-                        : "选书架文档或贴入资料，一次同时产出练习题与可运行项目",
-                    )}
-                  </small>
-                </span>
-              </button>
-              <button
-                type="button"
-                className={`project-mode-card ${creationMode === "existing_tasks" ? "is-active" : ""}`}
-                aria-pressed={creationMode === "existing_tasks"}
-                onClick={() => setCreationMode("existing_tasks")}
-              >
-                <span className="project-mode-icon"><Layers size={16} /></span>
-                <span className="project-mode-copy">
-                  <strong>
-                    {t(initialProject ? "基于现有模块迭代（改脚本 / 也可加新题）" : "从现有题库组装")}
-                  </strong>
-                  <small>
-                    {t(
-                      initialProject
-                        ? "带上已有模块与最新 experiment.py，可优化脚本或在目标中要求追加新题"
-                        : "挑选题集或已写草稿的题目，拼装成端到端实验",
-                    )}
-                  </small>
-                </span>
-              </button>
-            </div>
+            {!isIterating && (
+              <div className="project-mode-cards" role="radiogroup" aria-label={t("项目创建方式")}>
+                <button
+                  type="button"
+                  className={`project-mode-card ${creationMode === "from_content" ? "is-active" : ""}`}
+                  aria-pressed={creationMode === "from_content"}
+                  onClick={() => setCreationMode("from_content")}
+                >
+                  <span className="project-mode-icon"><FileText size={16} /></span>
+                  <span className="project-mode-copy">
+                    <strong>{t("从文档 / 内容生成（项目 + 题目）")}</strong>
+                    <small>{t("选书架文档或贴入资料，一次同时产出练习题与可运行项目")}</small>
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  className={`project-mode-card ${creationMode === "existing_tasks" ? "is-active" : ""}`}
+                  aria-pressed={creationMode === "existing_tasks"}
+                  onClick={() => setCreationMode("existing_tasks")}
+                >
+                  <span className="project-mode-icon"><Layers size={16} /></span>
+                  <span className="project-mode-copy">
+                    <strong>{t("从现有题库组装")}</strong>
+                    <small>{t("挑选题集或已写草稿的题目，拼装成端到端实验")}</small>
+                  </span>
+                </button>
+              </div>
+            )}
 
             <div className="project-export-grid">
               <label className="form-label">
@@ -641,12 +651,12 @@ export function ProjectAssemblerModal({
                 />
               </label>
               <label className="form-label">
-                {t(initialProject ? "本次迭代需求（改脚本 / 新增题目）" : "实验目标（可选）")}
+                {t(isIterating ? "本次迭代需求（改脚本 / 新增题目）" : "实验目标（可选）")}
                 <input
                   className="field"
                   value={goal}
                   placeholder={t(
-                    initialProject
+                    isIterating
                       ? "例如：新增 Problem (nsys_profile) 题目模块并串联进 experiment.py"
                       : "一句话说明最终想跑通的实验或效果",
                   )}
@@ -656,7 +666,7 @@ export function ProjectAssemblerModal({
               </label>
             </div>
 
-            {creationMode === "from_content" ? (
+            {(isIterating || creationMode === "from_content") && (
               <div className="project-content-panel">
                 <div className="project-export-grid">
                   <div className="form-label">
@@ -679,8 +689,8 @@ export function ProjectAssemblerModal({
                     </Select>
                   </div>
                   <label className="form-label">
-                    {t("同步生成配套题数")}
-                    <div className="project-count-pills" role="radiogroup" aria-label={t("同步生成配套题数")}>
+                    {t(isIterating ? "同步新增配套题数" : "同步生成配套题数")}
+                    <div className="project-count-pills" role="radiogroup" aria-label={t(isIterating ? "同步新增配套题数" : "同步生成配套题数")}>
                       <button
                         type="button"
                         className={`project-pill ${problemCount === null ? "is-active" : ""}`}
@@ -691,6 +701,19 @@ export function ProjectAssemblerModal({
                       >
                         {t("AI 自定")}
                       </button>
+                      {isIterating && (
+                        <button
+                          type="button"
+                          className={`project-pill ${problemCount === 0 ? "is-active" : ""}`}
+                          title={t("仅改脚本 / 调整现有模块，不新增练习题")}
+                          onClick={() => {
+                            setProblemCount(0);
+                            setCustomCountInput("");
+                          }}
+                        >
+                          {t("0 题")}
+                        </button>
+                      )}
                       {[1, 2, 4, 8].map((count) => (
                         <button
                           key={count}
@@ -728,42 +751,38 @@ export function ProjectAssemblerModal({
                 </div>
 
                 <label className="form-label">
-                  {selectedDocId ? t("补充重点 / 选中片段（可选，将与文档全文合并发给 Web AI）") : t("粘贴论文片段、作业要求或项目想法")}
+                  {selectedDocId
+                    ? t("补充重点 / 选中片段（可选，将与文档全文合并发给 Web AI）")
+                    : t(isIterating ? "粘贴新作业要求、论文片段或补充说明（可选，不填则仅按迭代需求改脚本）" : "粘贴论文片段、作业要求或项目想法")}
                   <textarea
                     className="field"
-                    rows={5}
+                    rows={isIterating ? 4 : 5}
                     value={sourceContent}
                     placeholder={
                       selectedDocId
                         ? t("例如：重点聚焦第 2 章 IsoFLOPs 拟合与幂律外推，生成对应练习题与训练脚本…")
-                        : t("粘贴任意论文段落、课程作业或思路，Web AI 会自动拆成配套练习题 + 完整可运行项目…")
+                        : isIterating
+                          ? t("粘贴要追加的新作业段落、论文公式或报错日志（可留空，下方可同时控制是否附带已有模块完整源码）…")
+                          : t("粘贴任意论文段落、课程作业或思路，Web AI 会自动拆成配套练习题 + 完整可运行项目…")
                     }
                     onChange={(event) => setSourceContent(event.target.value)}
                   />
                 </label>
-                {initialProject && (
-                  <p className="project-structure-hint">
-                    <Check size={13} aria-hidden="true" />
-                    <span>
-                      {t(
-                        "已自动附带 `{0}/` 项目目录树 + {1} 个已有模块的公开接口签名与当前脚本（不贴各题完整实现，省 Token）",
-                        initialProject.slug,
-                        initialProject.modules.length,
-                      )}
-                    </span>
-                  </p>
-                )}
               </div>
-            ) : (
-              <div className="project-picker-stack">
+            )}
+
+            {(isIterating || creationMode === "existing_tasks") && (
+              <div className={`project-picker-stack ${isIterating ? "project-iterate-context-card" : ""}`}>
                 <div className="project-env-row">
-                  <span className="project-env-label">{t("发送给 Web AI 的模块粒度")}</span>
+                  <span className="project-env-label">
+                    {t(isIterating ? "已有项目与模块源码粒度" : "发送给 Web AI 的模块粒度")}
+                  </span>
                   <button
                     type="button"
                     className={`project-pill ${moduleContextMode === "structure" ? "is-active" : ""}`}
                     onClick={() => setModuleContextMode("structure")}
                   >
-                    {t("仅发项目结构 + 公开签名（推荐 · 省 Token）")}
+                    {t("仅目录 + 公开签名（推荐 · 省 Token）")}
                   </button>
                   <button
                     type="button"
@@ -775,7 +794,7 @@ export function ProjectAssemblerModal({
                       }
                     }}
                   >
-                    {t("附带所选题目完整源码")}
+                    {t("附带所选模块完整源码")}
                   </button>
                 </div>
 
@@ -784,9 +803,9 @@ export function ProjectAssemblerModal({
                     <div className="project-structure-head">
                       <strong>
                         <FolderTree size={14} aria-hidden="true" />
-                        {t("将发送轻量项目结构：`{0}/`（含 {1} 个已有模块签名 + 最新脚本）", initialProject.slug, initialProject.modules.length)}
+                        {t("将自动附带 `{0}/` 目录树 + {1} 个已有模块公开签名 + 最新脚本", initialProject.slug, initialProject.modules.length)}
                       </strong>
-                      <small>{t("不需要发送全部题目完整代码，Web AI 仍能 100% 掌握项目目录、模块名与所有可导入函数签名。")}</small>
+                      <small>{t("可同时结合上方新文档/新要求一起发送；如需让 Web AI 细看某几题实现，可切「附带所选模块完整源码」或在下方单选。")}</small>
                     </div>
                     <div className="project-ext-file-strip">
                       {initialProject.modules.map((m) => (
@@ -802,7 +821,7 @@ export function ProjectAssemblerModal({
                     </div>
                     <details className="project-structure-extra">
                       <summary>
-                        {t("可选：额外附带特定题目的完整实现源码（当前已选 {0} 题，0 题也可直接生成）", selectedIds.length)}
+                        {t("可选：额外勾选特定题目附带完整源码（当前已选 {0} 题，0 题也可直接生成）", selectedIds.length)}
                       </summary>
                       <div className="project-picker-stack" style={{ marginTop: 8 }}>
                         <ProjectTaskPicker
@@ -819,24 +838,36 @@ export function ProjectAssemblerModal({
                   </div>
                 ) : (
                   <>
-                    <div className="form-label">
-                      {t("从题集快速带入")}
-                      <Select
-                        value={studyPlanId || "__none__"}
-                        onValueChange={(val) => applyStudyPlan(val === "__none__" ? "" : val)}
-                      >
-                        <SelectTrigger aria-label={t("从题集快速带入")}>
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="__none__">{t("自由挑选题目…")}</SelectItem>
-                          {plans.map((p) => (
-                            <SelectItem key={p.id} value={p.id}>
-                              {(locale === "en" && p.title_en) || p.title} ({p.items.length})
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
+                    <div className="project-iterate-picker-bar">
+                      <div className="form-label" style={{ flex: "1 1 220px" }}>
+                        {t("从题集快速带入")}
+                        <Select
+                          value={studyPlanId || "__none__"}
+                          onValueChange={(val) => applyStudyPlan(val === "__none__" ? "" : val)}
+                        >
+                          <SelectTrigger aria-label={t("从题集快速带入")}>
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="__none__">{t("自由挑选题目…")}</SelectItem>
+                            {plans.map((p) => (
+                              <SelectItem key={p.id} value={p.id}>
+                                {(locale === "en" && p.title_en) || p.title} ({p.items.length})
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
+                      {initialProject && initialProject.modules.length > 0 && (
+                        <button
+                          type="button"
+                          className="button button-small"
+                          onClick={() => setSelectedIds(initialProject.modules.map((m) => m.task_id).slice(0, 40))}
+                        >
+                          <Layers size={13} />
+                          {t("全选本项目 {0} 个模块", initialProject.modules.length)}
+                        </button>
+                      )}
                     </div>
                     <ProjectTaskPicker
                       tasks={visibleTasks}

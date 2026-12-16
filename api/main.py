@@ -952,27 +952,47 @@ def create_app(database_path=None, environment_manager=None):
                 if d_name:
                     hints.append(d_name)
 
+        source_name = ""
+        source_parts: list[str] = []
+        if request.document_id:
+            doc_name, doc_text = read_document_text(current, request.document_id, limit=60_000)
+            source_name = doc_name
+            if doc_text.strip():
+                source_parts.append(doc_text.strip())
+        if request.source_content.strip():
+            if source_parts:
+                source_parts.append("---\n用户补充说明 / 选段重点：\n" + request.source_content.strip())
+            else:
+                source_parts.append(request.source_content.strip())
+        combined_source = "\n\n".join(source_parts)
+
+        if existing_project is not None:
+            plan = None
+            if request.study_plan_id:
+                plan = current.get_study_plan(request.study_plan_id)
+                if plan is None:
+                    raise HTTPException(status_code=404, detail="题集不存在")
+            try:
+                return build_web_ai_prompt_bundle(
+                    request,
+                    task_reader=lambda task_id: task_details(task_id, record_open=False),
+                    study_plan=plan,
+                    existing_project=existing_project,
+                    category_hints=hints,
+                    source_text=combined_source,
+                    source_name=source_name,
+                )
+            except ValueError as exc:
+                raise HTTPException(status_code=422, detail=str(exc)) from exc
+
         if request.mode == "from_content":
-            source_name = ""
-            parts: list[str] = []
-            if request.document_id:
-                doc_name, doc_text = read_document_text(current, request.document_id, limit=60_000)
-                source_name = doc_name
-                if doc_text.strip():
-                    parts.append(doc_text.strip())
-            if request.source_content.strip():
-                if parts:
-                    parts.append("---\n用户补充说明 / 选段重点：\n" + request.source_content.strip())
-                else:
-                    parts.append(request.source_content.strip())
-            combined_source = "\n\n".join(parts)
             try:
                 return build_content_project_prompt_bundle(
                     request,
                     source_text=combined_source,
                     source_name=source_name,
                     category_hints=hints,
-                    existing_project=existing_project,
+                    existing_project=None,
                     task_reader=lambda task_id: task_details(task_id, record_open=False),
                 )
             except ValueError as exc:
@@ -988,7 +1008,7 @@ def create_app(database_path=None, environment_manager=None):
                 request,
                 task_reader=lambda task_id: task_details(task_id, record_open=False),
                 study_plan=plan,
-                existing_project=existing_project,
+                existing_project=None,
                 category_hints=hints,
             )
         except ValueError as exc:

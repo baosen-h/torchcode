@@ -112,7 +112,8 @@
           "torchcode-build.cjk-bold-normalize-and-answer-images",
           "torchcode-build.practice-heatmap-streak-and-levels",
           "torchcode-build.locale-section-heading-and-case-timing",
-          "torchcode-build.unified-local-env-kind-and-default-toggle"
+          "torchcode-build.unified-local-env-kind-and-default-toggle",
+          "torchcode-build.fused-project-iteration-context-planner"
         ]
       },
       {
@@ -3798,6 +3799,55 @@
           "id": "missing-target-preserves-default",
           "name": "目标 ID 不存在时保留原默认环境",
           "code": "src = [{'id': 'a', 'is_default': True}, {'id': 'b', 'is_default': False}]\nout = set_default_env(src, 'missing')\nassert out == src and out is not src and out[0] is not src[0]",
+          "enabled": true
+        }
+      ]
+    },
+    {
+      "key": "torchcode-build.fused-project-iteration-context-planner",
+      "title": "实现融合迭代模式的模块源码筛选与新题配额规划",
+      "title_en": "Plan Module Context Selection & New Problem Quota for Fused Project Iteration",
+      "difficulty": "Easy",
+      "categories": [
+        "Web 开发与数据工程/前端组件与视觉系统"
+      ],
+      "description": "实现 TorchCode 融合版「用 Web AI 迭代项目」中的两个纯函数：`select_full_code_task_ids(existing_ids, explicit_ids, context_mode)` 与 `describe_problem_quota(problem_count)`。\n\n### 函数签名\n```python\ndef select_full_code_task_ids(\n    existing_ids: list[str],\n    explicit_ids: list[str],\n    context_mode: str,\n) -> list[str]:\n    # Decide which task_ids get full source code emitted in the prompt bundle\n\ndef describe_problem_quota(problem_count: int | None) -> str:\n    # Return 'script_only' for 0, 'auto' for None, or 'exact:<N>' for 1..100\n```\n\n### 行为要求\n- `select_full_code_task_ids`: 返回去重且保序的 `task_id` 列表：\n  - 当 `context_mode == 'structure'` 时，仅对用户显式勾选的 `explicit_ids` 输出完整源码（已有模块默认仅发目录与公开签名）；\n  - 当 `context_mode == 'full'` 时，若 `explicit_ids` 非空则输出 `explicit_ids` 的完整源码，否则默认回退输出全部 `existing_ids` 的完整源码。\n- `describe_problem_quota`:\n  - `problem_count is None` → 返回 `'auto'`\n  - `problem_count == 0` → 返回 `'script_only'`\n  - 其他正整数 `n` 先钳制到 `[1, 100]`，返回 `f'exact:{clamped}'`\n\n### API 实现步骤\n1. 编写内部保序去重辅助逻辑（忽略空字符串），根据 `context_mode` 选择 `explicit_ids` 或 `explicit_ids or existing_ids`\n2. 在 `describe_problem_quota` 中依次处理 `None`、`<= 0` 与 `max(1, min(100, problem_count))` 分支\n\n> **提示**\n> 把「资料/新题配额」和「已有模块完整源码/公开签名粒度」解耦为正交参数，就能让用户在同一弹窗中自由组合，而无需在两个互斥模式之间来回切换。",
+      "description_en": "Implement `select_full_code_task_ids(existing_ids, explicit_ids, context_mode)` and `describe_problem_quota(problem_count)` used by TorchCode's fused project iteration prompt planner.\n\n### Signature\n```python\ndef select_full_code_task_ids(\n    existing_ids: list[str],\n    explicit_ids: list[str],\n    context_mode: str,\n) -> list[str]:\n    # Decide which task_ids get full source code emitted in the prompt bundle\n\ndef describe_problem_quota(problem_count: int | None) -> str:\n    # Return 'script_only' for 0, 'auto' for None, or 'exact:<N>' for 1..100\n```\n\n### Requirements\n- `select_full_code_task_ids`: preserve order, deduplicate, and skip empty strings; in `'structure'` mode only return `explicit_ids`; in `'full'` mode return `explicit_ids` if non-empty else fall back to `existing_ids`\n- `describe_problem_quota`: return `'auto'` for `None`, `'script_only'` for `0` (or negative), and `f'exact:{clamped}'` with clamping to `[1, 100]` otherwise\n\n### API Implementation Steps\n1. Deduplicate non-empty IDs in insertion order and branch on `context_mode == 'structure'` vs `'full'`\n2. Guard `None` and `<= 0` before clamping positive counts to `1..100`\n\n> **Hint**\n> Decoupling source content & problem quota from module code granularity lets users mix and match both in one unified iteration screen.",
+      "examples": [
+        {
+          "input": "select_full_code_task_ids(['t1', 't2'], [], 'full')",
+          "output": "['t1', 't2']",
+          "explanation": "完整源码模式未单独勾选时默认附带当前项目全部已有模块源码。",
+          "explanation_en": "Full mode defaults to all existing project modules when no explicit subset is selected."
+        },
+        {
+          "input": "describe_problem_quota(0)",
+          "output": "'script_only'",
+          "explanation": "0 题表示本次仅优化或重构脚本，不新增练习题。",
+          "explanation_en": "Zero indicates a script-only refactor without generating new problems."
+        }
+      ],
+      "images": [],
+      "initial_code": "# ✏️ YOUR IMPLEMENTATION HERE\n\ndef select_full_code_task_ids(\n    existing_ids: list[str],\n    explicit_ids: list[str],\n    context_mode: str,\n) -> list[str]:\n    pass  # Return deduplicated task_ids whose full source code should be included\n\ndef describe_problem_quota(problem_count: int | None) -> str:\n    pass  # Return 'auto', 'script_only', or 'exact:<N>'\n",
+      "solution": "### 背景与直觉\n在迭代一个已有项目时，用户往往既想粘贴新的作业要求或关联书架 PDF，又想顺便决定已有模块是只发公开签名（省 Token）还是附带完整源码。将两个维度拆解为正交配置即可用一个界面覆盖所有场景。\n\n### 核心思路与手算推演\n不变量：返回列表无空串、无重复且保持首次出现顺序；`problem_count` 任何整数输入都不会越出 `[1, 100]`。手算 `select_full_code_task_ids(['t1', 't2'], ['t2', 't2'], 'structure')` → `['t2']`；`describe_problem_quota(120)` → `'exact:100'`。\n\n### 完整代码\n```python\ndef _dedupe(items: list[str]) -> list[str]:\n    seen: set[str] = set()\n    out: list[str] = []\n    for item in items:\n        if item and item not in seen:\n            seen.add(item)\n            out.append(item)\n    return out\n\ndef select_full_code_task_ids(\n    existing_ids: list[str],\n    explicit_ids: list[str],\n    context_mode: str,\n) -> list[str]:\n    clean_explicit = _dedupe(explicit_ids)\n    if context_mode == \"structure\":\n        return clean_explicit\n    return clean_explicit if clean_explicit else _dedupe(existing_ids)\n\ndef describe_problem_quota(problem_count: int | None) -> str:\n    if problem_count is None:\n        return \"auto\"\n    if problem_count <= 0:\n        return \"script_only\"\n    return f\"exact:{max(1, min(100, problem_count))}\"\n```\n\n### 复杂度分析\n去重遍历输入列表一次，时间与空间复杂度为 $O(N)$；配额判定为 $O(1)$。\n\n### 常见误区\n- **在 `'structure'` 模式下误把 `existing_ids` 全部回退进完整源码**：会导致精简省 Token 模式失效。\n- **使用 `list(set(...))` 去重**：会打乱模块在项目中的原始顺序。\n\n**一句话记住**：`structure` 模式只给显式勾选的题发完整源码，`full` 模式空选时回退全部已有模块，配额把 `0` 显式映射为只改脚本。",
+      "solution_en": "### Context & Intuition\nIterating on an existing project often requires combining new reference requirements with full source code of existing modules. Treating content/quota and module granularity as orthogonal inputs eliminates redundant mode switching.\n\n### Core Idea & Hand-Worked Trace\nDeduplicate while preserving order; in `structure` mode emit full code only for explicit picks, while `full` mode defaults to all existing modules when explicit picks are empty.\n\n### Complete Code\n```python\ndef _dedupe(items: list[str]) -> list[str]:\n    seen: set[str] = set()\n    out: list[str] = []\n    for item in items:\n        if item and item not in seen:\n            seen.add(item)\n            out.append(item)\n    return out\n\ndef select_full_code_task_ids(\n    existing_ids: list[str],\n    explicit_ids: list[str],\n    context_mode: str,\n) -> list[str]:\n    clean_explicit = _dedupe(explicit_ids)\n    if context_mode == \"structure\":\n        return clean_explicit\n    return clean_explicit if clean_explicit else _dedupe(existing_ids)\n\ndef describe_problem_quota(problem_count: int | None) -> str:\n    if problem_count is None:\n        return \"auto\"\n    if problem_count <= 0:\n        return \"script_only\"\n    return f\"exact:{max(1, min(100, problem_count))}\"\n```\n\n### Complexity Analysis\n$O(N)$ time and space for order-preserving deduplication, $O(1)$ for quota formatting.\n\n### Common Pitfalls\n- **Falling back to `existing_ids` in `structure` mode**: defeats token savings.\n- **Using `set` directly**: destroys deterministic module order.\n\n**Key Takeaway**: Keep `structure` explicit-only, let `full` default to existing modules, and explicitly encode `0` as script-only refactoring.",
+      "test_cases": [
+        {
+          "id": "full-mode-fallback-and-explicit",
+          "name": "完整源码模式默认回退与显式子集",
+          "code": "assert select_full_code_task_ids(['t1', 't2', 't1'], [], 'full') == ['t1', 't2'] and select_full_code_task_ids(['t1', 't2'], ['t3', '', 't3'], 'full') == ['t3']",
+          "enabled": true
+        },
+        {
+          "id": "structure-mode-explicit-only",
+          "name": "精简签名模式仅对显式勾选输出源码",
+          "code": "assert select_full_code_task_ids(['t1', 't2'], [], 'structure') == [] and select_full_code_task_ids(['t1', 't2'], ['t2', 't1'], 'structure') == ['t2', 't1']",
+          "enabled": true
+        },
+        {
+          "id": "problem-quota-branches",
+          "name": "新增题数配额分支与边界钳制",
+          "code": "assert describe_problem_quota(None) == 'auto' and describe_problem_quota(0) == 'script_only' and describe_problem_quota(3) == 'exact:3' and describe_problem_quota(250) == 'exact:100'",
           "enabled": true
         }
       ]

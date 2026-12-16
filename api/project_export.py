@@ -71,7 +71,7 @@ class ProjectExportRequest(BaseModel):
     task_ids: list[str] | None = None
     document_id: str | None = Field(default=None, max_length=120)
     source_content: str = Field(default="", max_length=120_000)
-    problem_count: int | None = Field(default=None, ge=1, le=100)
+    problem_count: int | None = Field(default=None, ge=0, le=100)
     goal: str = Field(default="", max_length=1000)
     code_source: Literal["draft_or_solution", "solution", "draft_only"] = "draft_or_solution"
     module_context_mode: Literal["structure", "full"] = "full"
@@ -548,6 +548,8 @@ def build_web_ai_prompt_bundle(
     study_plan: dict[str, Any] | None = None,
     existing_project: dict[str, Any] | None = None,
     category_hints: list[str] | None = None,
+    source_text: str = "",
+    source_name: str = "",
 ) -> dict[str, Any]:
     explicit_ids = list(request.task_ids or [])
     existing_ids = [
@@ -563,10 +565,16 @@ def build_web_ai_prompt_bundle(
     if not raw_ids and study_plan is not None:
         raw_ids = [item["task_id"] for item in study_plan.get("items", []) if item.get("task_id")]
     ordered_ids = _dedupe_preserve_order(raw_ids)
-    if not ordered_ids:
+    if not ordered_ids and existing_project is None:
         raise ValueError("请至少选择一道要组装的题目。")
     if len(ordered_ids) > MAX_PROJECT_TASKS:
         raise ValueError(f"单次最多组装 {MAX_PROJECT_TASKS} 道题目。")
+
+    cleaned_source = (source_text or "").strip()
+    max_source_chars = 48_000
+    is_source_truncated = len(cleaned_source) > max_source_chars
+    source_excerpt = cleaned_source[:max_source_chars]
+    problem_count = max(0, min(100, request.problem_count)) if request.problem_count is not None else None
 
     project_name = (
         request.project_name.strip()
@@ -582,7 +590,17 @@ def build_web_ai_prompt_bundle(
         or "torchcode-project"
     )
     goal = request.goal.strip() or (str(study_plan.get("description") or "").strip() if study_plan else "")
-    resolved_goal = goal or f"将以下 {len(ordered_ids)} 个 TorchCode 模块组装成可本地运行的端到端实验项目。"
+    if existing_project is not None and not goal:
+        if problem_count == 0:
+            resolved_goal = f"基于现有项目「{project_name}」优化实验脚本与模块串联（不新增练习题）。"
+        elif problem_count is not None and problem_count > 0:
+            resolved_goal = f"在现有项目「{project_name}」基础上，结合参考资料增量拆解 {problem_count} 道新练习题并更新实验脚本。"
+        elif cleaned_source:
+            resolved_goal = f"在现有项目「{project_name}」基础上，结合《{source_name or '补充资料'}》增量追加配套新题并更新实验脚本。"
+        else:
+            resolved_goal = f"基于现有项目「{project_name}」迭代优化脚本与模块组装。"
+    else:
+        resolved_goal = goal or f"将以下 {len(ordered_ids)} 个 TorchCode 模块组装成可本地运行的端到端实验项目。"
 
     existing_mod_map = {
         str(m.get("task_id") or ""): str(m.get("module") or "")
@@ -642,7 +660,7 @@ def build_web_ai_prompt_bundle(
         {"task_id": m["task_id"], "module": m["module"], "role": m["title"][:60]}
         for m in module_entries
     ]
-    if existing_project is not None:
+    if existing_project is not None and problem_count != 0:
         example_modules.append({
             "problem_key": canonical_new_problem["key"],
             "module": f"m{next_mod_idx:02d}_new_problem_module",
@@ -666,7 +684,11 @@ def build_web_ai_prompt_bundle(
         "study_plan_id": request.study_plan_id,
         "env_mode": request.env_mode,
         "code_source": request.code_source,
-        **({"problems": [canonical_new_problem]} if existing_project is not None else {}),
+        **(
+            {"problems": [] if problem_count == 0 else [canonical_new_problem]}
+            if existing_project is not None
+            else {}
+        ),
         "modules": example_modules,
         "files": [
             {
@@ -689,24 +711,45 @@ def build_web_ai_prompt_bundle(
         if category_hints
         else '   - 新增题目分类请使用 `"一级领域/二级子类"` 格式。'
     )
-    iteration_problem_rules: list[str] = (
-        [
-            "5. **支持在本次迭代中直接新增练习题（极重要！）**：",
-            "   - 如果上方「实验目标/迭代需求」要求**新增题目或新练习模块**（例如追加作业里的下一道 Problem），**绝不要把新题的核心代码直接硬编码塞进 `experiment.py` 了事**！",
-            "   - 正确做法：① 在顶层 **`problems`** 数组中新增对应的完整 TorchCode 题目；② 在 **`modules`** 末尾追加 `{\"problem_key\": \"<新题key>\", \"module\": \"m03_...\", \"role\": \"...\"}`（同时**原样保留**旧模块的 `task_id` 项）；③ 在 `experiment.py` 中直接 `from modules.m03_... import ...` 调用新题导出的函数/类。",
-            "   - 如果本次仅修改脚本、不需要新增题目，可将 `\"problems\": []` 并在 `modules` 中仅保留原有模块。",
+    if existing_project is not None:
+        if problem_count == 0:
+            problem_count_rule = "   - **本次仅改脚本 / 调整现有模块组装**：将顶层 `\"problems\": []`，不要新增题目。"
+        elif problem_count is not None and problem_count > 0:
+            problem_count_rule = (
+                f"   - **本次需严格新增 {problem_count} 道配套新练习题**：在顶层 `problems` 数组中生成 {problem_count} 道完整 TorchCode 题目，"
+                "并在 `modules` 末尾逐一追加 `{\"problem_key\": \"<新题key>\", \"module\": \"m0X_...\", \"role\": \"...\"}`（同时**原样保留**旧模块的 `task_id` 项）。"
+            )
+        else:
+            problem_count_rule = (
+                "   - 如果上方「迭代需求」或下方「参考资料」要求**新增题目或新练习模块**（例如追加作业里的下一道 Problem），**绝不要把新题的核心代码直接硬编码塞进 `experiment.py` 了事**！"
+                "请：① 在顶层 **`problems`** 数组中新增对应的完整 TorchCode 题目；② 在 **`modules`** 末尾追加 `{\"problem_key\": \"<新题key>\", \"module\": \"m0X_...\", \"role\": \"...\"}`（同时**原样保留**旧模块的 `task_id` 项）；③ 在 `experiment.py` 中直接 `from modules.m0X_... import ...` 调用新题导出的函数/类。若仅修改脚本，可将 `\"problems\": []`。"
+            )
+        iteration_problem_rules: list[str] = [
+            "5. **新增练习题与增量合并规范（极重要！）**：",
+            problem_count_rule,
             f"   - 新增题目必须严格遵守 TorchCode 金标准与 6 段深透题解规范：{PROBLEM_AUTHORING_SPEC_ZH}",
             category_line,
             "6. 所有 `.py` 文件、`solution` 与 `test_cases` 必须通过 Python 3.10+ 语法检查（无未闭合引号/转义错误）。",
         ]
-        if existing_project is not None
-        else [
+    else:
+        iteration_problem_rules = [
             "5. 所有 `.py` 文件内容必须通过 Python 3.10+ 语法检查（无未闭合引号/转义错误）。",
         ]
-    )
 
     all_clips = _collect_data_clips(request)
     data_section = _render_data_strategy_section(request, all_clips)
+    source_section: list[str] = (
+        [
+            f"## 参考资料 / 新增作业要求" + ("（已截取前 48,000 字符）" if is_source_truncated else ""),
+            *([f"- **关联文档**：`{source_name}`"] if source_name else []),
+            "```text",
+            source_excerpt,
+            "```",
+            "",
+        ]
+        if cleaned_source
+        else []
+    )
 
     heading = (
         f"# TorchCode Web AI 项目增量迭代任务（可同时更新脚本 + 新增配套题目）：{project_name}"
@@ -719,8 +762,9 @@ def build_web_ai_prompt_bundle(
             heading,
             "",
             f"> **迭代目标 / 实验目标**：{resolved_goal}",
+            *([f"> **参考文档**：`{source_name}`"] if source_name else []),
             "",
-            "请阅读下方所有 TorchCode 模块代码与当前项目上下文，**只输出一个合法 JSON 代码块**（不要输出多余解释），格式严格遵循 `torchcode-project-plan/v1`，我会直接粘贴回 TorchCode 一次性导入新题（如有）并更新项目。",
+            "请阅读下方所有 TorchCode 模块代码、当前项目上下文与参考资料（如有），**只输出一个合法 JSON 代码块**（不要输出多余解释），格式严格遵循 `torchcode-project-plan/v1`，我会直接粘贴回 TorchCode 一次性导入新题（如有）并更新项目。",
             "",
             "## 硬性要求",
             "1. **绝不重写 `modules/` 中的核心算法**：在 `experiment.py`（及可选 `adapters.py`）中直接 `from modules.<module> import ...` 导入下方模块（以及本次新增的题目模块）；若签名略有差异，只写薄适配层。",
@@ -739,13 +783,14 @@ def build_web_ai_prompt_bundle(
             schema_example,
             "```",
             "",
+            *source_section,
             *(
                 ["## 额外附带的指定模块完整源码", "", *module_blocks, ""]
                 if (is_structure_only and existing_project is not None and module_blocks)
                 else (
                     []
                     if (is_structure_only and existing_project is not None)
-                    else ["## 已有模块源码" if not is_structure_only else "## 已有模块公开接口摘要（省 Token 模式）", "", *module_blocks, ""]
+                    else ["## 已有模块完整源码" if not is_structure_only else "## 已有模块公开接口摘要（省 Token 模式）", "", *module_blocks, ""]
                 )
             ),
         ]
@@ -757,6 +802,8 @@ def build_web_ai_prompt_bundle(
         "slug": slug,
         "module_count": len(module_entries),
         "draft_count": draft_count,
+        "has_source_content": bool(cleaned_source),
+        "module_context_mode": request.module_context_mode,
         "bundle_markdown": bundle_md,
     }
 

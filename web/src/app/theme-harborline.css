@@ -387,6 +387,7 @@ html[data-theme="light"] .project-mode-copy small {
   color: #475569;
 }
 html[data-theme="light"] .project-content-panel,
+html[data-theme="light"] .project-iterate-context-card,
 html[data-theme="light"] .study-batch-picker,
 html[data-theme="light"] .project-advanced-details,
 html[data-theme="light"] .project-sep-card,
@@ -394,6 +395,20 @@ html[data-theme="light"] .task-form-optional {
   background: #f8fafc;
   border-color: #e2e8f0;
   box-shadow: none;
+}
+html[data-theme="light"] .project-structure-card {
+  background: #ffffff;
+  border-color: #bbf7d0;
+}
+html[data-theme="light"] .project-structure-head strong {
+  color: #065f46;
+}
+html[data-theme="light"] .project-structure-head small,
+html[data-theme="light"] .project-structure-extra summary {
+  color: #475569;
+}
+html[data-theme="light"] .project-structure-extra {
+  border-top-color: #e2e8f0;
 }
 html[data-theme="light"] .project-sep-badge.is-source {
   background: #ffffff;

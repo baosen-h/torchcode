@@ -730,10 +730,9 @@
 }
 .project-count-pills {
   display: flex;
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
   align-items: center;
   gap: 5px;
-  overflow-x: auto;
 }
 .project-count-pills .project-pill {
   padding: 4px 8px;
@@ -1571,4 +1570,19 @@ button.project-arch-slot:hover {
 }
 .project-structure-extra summary:hover {
   color: #e4fbe8;
+}
+.project-iterate-context-card {
+  display: grid;
+  gap: 10px;
+  padding: 13px 15px;
+  border-radius: 12px;
+  border: 1px solid var(--border-subtle);
+  background: color-mix(in srgb, var(--surface-1) 88%, var(--surface-0));
+  box-shadow: var(--rim-top);
+}
+.project-iterate-picker-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 10px;
 }

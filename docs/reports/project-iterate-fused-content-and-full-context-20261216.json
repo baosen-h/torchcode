@@ -1,0 +1,42 @@
+{
+  "protocol": 2,
+  "date": "2026-12-16",
+  "previous_release": "environments-v2-master-detail-and-local-wsl-unification",
+  "current_release": "project-iterate-fused-content-and-full-context",
+  "comparison_id": "modern-arch-chrome159-20261216",
+  "profile": "windows-local-v2",
+  "runs": 9,
+  "dataset_sha256": "9940cfac68f8d6a88e25541e015c3f5cf57e9b065a60d71c32993d025c10918e",
+  "metrics": {
+    "library-desktop": {
+      "before_ms": 333,
+      "after_ms": 140,
+      "delta_pct": -58.0
+    },
+    "problem-desktop": {
+      "before_ms": 290,
+      "after_ms": 126,
+      "delta_pct": -56.6
+    },
+    "library-mobile": {
+      "before_ms": 1320,
+      "after_ms": 908,
+      "delta_pct": -31.2
+    },
+    "problem-mobile": {
+      "before_ms": 1077,
+      "after_ms": 892,
+      "delta_pct": -17.2
+    }
+  },
+  "validation": {
+    "typescript": "passed",
+    "production_build": "passed",
+    "architecture": "passed",
+    "ui_ux_audit": "passed",
+    "accessibility_audit": "passed",
+    "design_tokens_dual_theme": "passed",
+    "workflows_failures": 0
+  },
+  "scope": "Fused the two mutually-exclusive project iteration modes in ProjectAssemblerModal into one unified workflow allowing users to attach bookshelf docs/pasted requirements, pick exact new problem count (including 0 for script-only), and simultaneously switch between concise directory+signatures or full complete source code of selected project modules, backed by a unified /api/projects/prompt-bundle flow."
+}
