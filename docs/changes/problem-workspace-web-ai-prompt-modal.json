@@ -44,10 +44,10 @@
         "explanation_en": "Strip before comparing with the budget: `ab` is untouched while `abcdef` is clipped to `abc`."
       },
       {
-        "input": "prompt_sections([(\"A\", \" \\n\\t\")], 10)",
-        "output": "",
-        "explanation": "唯一章节正文为空白，结果为空字符串。",
-        "explanation_en": "The only body is whitespace, so the result is an empty string."
+        "input": "prompt_sections([(\"A\", \"  x  \"), (\"提示\", \" \\n\\t\")], 10)",
+        "output": "## A\nx",
+        "explanation": "正文为空白的「提示」被整体跳过，只剩 `## A` 一节，且 `x` 两侧空格已去除。",
+        "explanation_en": "The whitespace-only hint is skipped as a whole, leaving a single `## A` section with the spaces around `x` stripped."
       }
     ],
     "initial_code": "# ✏️ YOUR IMPLEMENTATION HERE\n\ndef prompt_sections(sections: list[tuple[str, str]], budget: int) -> str:\n    # sections: [(heading, body), ...] 按顺序输出；正文为空的章节跳过\n    pass\n",
