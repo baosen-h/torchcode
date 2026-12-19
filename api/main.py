@@ -24,6 +24,7 @@ from starlette.concurrency import run_in_threadpool
 sys.path.append(str(Path(__file__).resolve().parent.parent))
 
 from api.auth import AccountStore, add_authentication, configured_origin
+from api.wishes import create_wish_router, wish_agent_token, wish_store_for
 from api.custom_runner import run_custom_code, run_builtin_code as execute_code
 from api.environments import EnvironmentManager, EnvironmentBusyError
 from api.environment_routes import create_environment_router
@@ -406,6 +407,8 @@ def create_app(database_path=None, environment_manager=None):
     loaded_revision = backend_revision()
     store = LibraryStore(database_path or os.environ.get(
         "TORCHCODE_DB_PATH", str(Path(__file__).resolve().parent.parent / "data" / "library.db")))
+    wish_store = wish_store_for(store.path)
+    wish_token = wish_agent_token()
     origin = configured_origin("TORCHCODE_AUTH_ORIGIN")
     guest_origin = configured_origin("TORCHCODE_GUEST_ORIGIN")
     if guest_origin and not origin:
@@ -465,6 +468,7 @@ def create_app(database_path=None, environment_manager=None):
         store.initialize(set(TASKS))
         synchronize_course(store)
         initialize_problem_agent(store)
+        wish_store.initialize()
         if accounts is not None:
             accounts.initialize()
         try:
@@ -480,6 +484,7 @@ def create_app(database_path=None, environment_manager=None):
     application.include_router(create_environment_router(environments))
     application.include_router(create_document_router(workspace))
     application.include_router(agent_router)
+    application.include_router(create_wish_router(wish_store, wish_token))
     application.mount("/api/mcp", mcp_app)
 
     @application.exception_handler(EnvironmentBusyError)
@@ -489,7 +494,7 @@ def create_app(database_path=None, environment_manager=None):
     application.add_middleware(CORSMiddleware, allow_origins=["*"], allow_credentials=False,
                                allow_methods=["*"], allow_headers=["*"])
     if accounts is not None:
-        add_authentication(application, accounts, origin, guest_origin, current_workspace, workspace_for)
+        add_authentication(application, accounts, origin, guest_origin, current_workspace, workspace_for, wish_token)
 
     @application.middleware("http")
     async def account_model_usage(request, call_next):

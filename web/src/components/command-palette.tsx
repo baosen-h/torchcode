@@ -52,6 +52,7 @@ function CommandPaletteDialog({ freshSeed, onClose }: { freshSeed: number; onClo
       { id: "nav-plans", label: zh ? "题集" : "Study Plans", hint: "/study-plans", href: "/study-plans", icon: "route" },
       { id: "nav-projects", label: zh ? "项目库" : "Projects", hint: "/projects", href: "/projects", icon: "route" },
       { id: "nav-documents", label: zh ? "文档阅读" : "Documents", hint: "/documents", href: "/documents", icon: "route" },
+    { id: "nav-wishlist", label: zh ? "许愿池" : "Wish Pool", hint: "/wishlist", href: "/wishlist", icon: "route" },
       { id: "nav-categories", label: zh ? "分类管理" : "Categories", hint: "/categories", href: "/categories", icon: "route" },
       ...(account?.role !== "member" && account?.role !== "guest"
         ? [{ id: "nav-env", label: zh ? "运行环境" : "Environments", hint: "/environments", href: "/environments", icon: "route" as const }]

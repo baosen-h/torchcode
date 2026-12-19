@@ -1,0 +1,89 @@
+{
+  "change": {
+    "id": "problem-notes-web-ai-and-wish-pool",
+    "date": "2026-12-20",
+    "title": {
+      "zh-CN": "做题页笔记式提问（问 Web AI 移入「我的解法」）与共享许愿池（Wish Pool）",
+      "en": "Notes-based asking in the problem workspace (Ask Web AI moves into My Solution) and the shared agent wish pool"
+    },
+    "summary": {
+      "zh-CN": "两件事：1) **笔记式提问**：做题页「问 Web AI」弹窗去掉问题输入框，改从「我的解法」笔记里提问——笔记新增一行提问条，写下「问：…」会自动记入笔记并成为本次问题；弹窗内新增「讲解题目 / 批改题解」模式切换，最后一条「问：」会作为「我的问题」进入提示词。2) **许愿池**：新增 `api/wishes.py`（`wishes` / `wish_attachments` / `wishlist_config` 三张表、独立共享库 `library.wishes.db`、原子认领阀门、附件上传下载、Spec 提示词）、`scripts/wish.py`（next/done/block/release/list）、`/wishlist` 页面（可拖拽队列、阀门弹窗、遥测胶囊、Ctrl+V 贴图、问 Web AI 完善 Spec）以及 `AGENTS.md` 的 4 行消费协议。认领遵守：阀门关闭不认领、额度用尽即关闭、同 scope 不并发、待审满 3 条暂停、失败只标记 blocked 不自动重试。",
+      "en": "Two changes: 1) **Notes-based asking**: the problem workspace's \"Ask Web AI\" modal drops its question box and takes the question from the My solution notes instead — a slim ask strip writes a \"Ask: …\" line into the notes, the newest such line becomes the question in the prompt, and the modal gains an Explain problem / Review solution mode switch. 2) **Wish pool**: new `api/wishes.py` (three tables `wishes` / `wish_attachments` / `wishlist_config`, a shared `library.wishes.db`, an atomic claim valve, attachment upload/download, a spec prompt), `scripts/wish.py` (next/done/block/release/list), a `/wishlist` page (draggable queue, valve popover, telemetry capsule, Ctrl+V image paste, Ask Web AI to sharpen the spec) and a 4-line consumption protocol in `AGENTS.md`. Claims obey: a closed valve claims nothing, an exhausted quota closes the valve, the same scope never runs twice, three in-review wishes pause intake, and failures are marked blocked without automatic retries."
+    }
+  },
+  "paths": {
+    "api": [
+      "api/wishes.py",
+      "api/main.py",
+      "api/auth.py",
+      "api/tests/test_wishes.py"
+    ],
+    "web": [
+      "web/src/components/problem-web-ai-modal.tsx",
+      "web/src/components/task-workspace.tsx",
+      "web/src/components/wishlist-board.tsx",
+      "web/src/app/(workspace)/wishlist/page.tsx",
+      "web/src/app/wishlist.css",
+      "web/src/app/globals.css",
+      "web/src/app/library.css",
+      "web/src/components/ui.tsx",
+      "web/src/components/command-palette.tsx",
+      "web/src/lib/translations.ts",
+      "scripts/wish.py"
+    ]
+  },
+  "problem": {
+    "key": "torchcode-build.pick-next-wish-under-valve",
+    "title": "按阀门规则挑选下一条许愿",
+    "title_en": "Pick the next wish under the valve rules",
+    "difficulty": "Medium",
+    "categories": [
+      "Agent 与检索系统/智能体协作与流程控制"
+    ],
+    "description": "实现 `pick_next_wish(wishes, config, scopes_in_flight)`，按许愿池的阀门规则挑出**下一条可以被认领**的许愿：阀门状态、额度与 scope 冲突都在这里判定，认领本身由上层事务完成。\n\n### 函数签名\n```python\ndef pick_next_wish(wishes: list[dict], config: dict, scopes_in_flight: set[str]) -> str | None:\n    # wishes: [{\"id\": str, \"scope\": str, \"status\": str, \"rank\": int}, ...]\n    # config: {\"auto_consume\": bool, \"consume_top_n\": int, \"target_wish_id\": str}\n    pass\n```\n\n### 行为要求\n- `auto_consume` 为假时直接返回 `None`（阀门关闭）。\n- 设置了 `target_wish_id` 时只认这一条：目标不存在、状态不是 `ready`、或它的 `scope` 正在执行，都返回 `None`。\n- 否则先看 `consume_top_n`：小于等于 0 时返回 `None`（额度用尽）。\n- 再按 `rank` 升序在状态为 `ready` 的许愿里挑第一条，它的 `scope` 不能出现在 `scopes_in_flight` 中；没有就返回 `None`。\n- 不修改输入列表、字典或集合。\n\n### API 实现步骤\n读阀门 → 判 `auto_consume` → 判 `target_wish_id` → 判 `consume_top_n` → 按 `rank` 升序过滤 `ready` 与 scope 冲突 → 返回 id 或 `None`。",
+    "description_en": "Implement `pick_next_wish(wishes, config, scopes_in_flight)` to choose the **next claimable** wish under the wish pool valve: the valve state, the quota and scope conflicts are decided here, while the claim itself is committed by the caller.\n\n### Signature\n```python\ndef pick_next_wish(wishes: list[dict], config: dict, scopes_in_flight: set[str]) -> str | None:\n    # wishes: [{\"id\": str, \"scope\": str, \"status\": str, \"rank\": int}, ...]\n    # config: {\"auto_consume\": bool, \"consume_top_n\": int, \"target_wish_id\": str}\n    pass\n```\n\n### Requirements\n- Return `None` immediately when `auto_consume` is false (the valve is closed).\n- When `target_wish_id` is set, only that wish may be picked: return `None` if it is missing, not `ready`, or its `scope` is already in flight.\n- Otherwise check `consume_top_n` first: return `None` when it is zero or negative (the quota is spent).\n- Then walk the `ready` wishes by ascending `rank` and pick the first one whose `scope` is not in `scopes_in_flight`; return `None` if there is none.\n- Do not mutate the input list, dictionaries or set.\n\n### API Implementation Steps\nRead the valve → check `auto_consume` → check `target_wish_id` → check `consume_top_n` → walk by `rank` and skip `ready` rows plus scope conflicts → return the id or `None`.",
+    "examples": [
+      {
+        "input": "pick_next_wish([{\"id\": \"a\", \"scope\": \"ui\", \"status\": \"running\", \"rank\": 1}, {\"id\": \"b\", \"scope\": \"ui\", \"status\": \"ready\", \"rank\": 2}, {\"id\": \"c\", \"scope\": \"api\", \"status\": \"ready\", \"rank\": 3}], {\"auto_consume\": True, \"consume_top_n\": 2, \"target_wish_id\": \"b\"}, {\"ui\"})",
+        "output": "None",
+        "explanation": "指定条目 `b` 的 scope 正在执行，所以不认领任何条目。",
+        "explanation_en": "The targeted wish `b` has a scope that is already in flight, so nothing is claimed."
+      },
+      {
+        "input": "pick_next_wish([{\"id\": \"a\", \"scope\": \"ui\", \"status\": \"ready\", \"rank\": 2}, {\"id\": \"b\", \"scope\": \"ui\", \"status\": \"ready\", \"rank\": 1}, {\"id\": \"c\", \"scope\": \"api\", \"status\": \"ready\", \"rank\": 3}], {\"auto_consume\": True, \"consume_top_n\": 2, \"target_wish_id\": \"\"}, {\"ui\"})",
+        "output": "'c'",
+        "explanation": "`b` 排名更靠前但 scope 冲突，跳过后取下一条可认领的 `c`。",
+        "explanation_en": "`b` ranks first but its scope conflicts, so the next claimable wish `c` is returned."
+      },
+      {
+        "input": "pick_next_wish([{\"id\": \"a\", \"scope\": \"ui\", \"status\": \"ready\", \"rank\": 1}], {\"auto_consume\": False, \"consume_top_n\": 3, \"target_wish_id\": \"\"}, set())",
+        "output": "None",
+        "explanation": "阀门关闭时永远不认领。",
+        "explanation_en": "A closed valve never hands out a wish."
+      }
+    ],
+    "initial_code": "# ✏️ YOUR IMPLEMENTATION HERE\n\ndef pick_next_wish(wishes: list[dict], config: dict, scopes_in_flight: set[str]) -> str | None:\n    # wishes: [{\"id\", \"scope\", \"status\", \"rank\"}]；config: 阀门状态\n    pass\n",
+    "solution": "### 背景与直觉\n许愿池靠一个「阀门」决定谁可以被认领：网页端可以暂停消费、限制还能领几条、或指定某一条。认领接口要在同一个事务里原子完成挑选与占用，因此挑选逻辑必须是一个**纯函数**：同样的输入永远得到同样的结果，不碰任何共享状态。\n\n### 核心思路与手算推演\n不变量：返回的 id 一定满足「阀门开着 + 未超额度 + 状态 ready + scope 不冲突」，否则返回 `None`。\n手算 `wishes=[a(running,ui), b(ready,ui), c(ready,api)]`，`target=b`、`scopes_in_flight={'ui'}`：阀门开着 → 进入指定分支 → 找到 `b` 但它的 scope 在执行中 → 返回 `None`。手算 `wishes=[a(ready,ui,rank2), b(ready,ui,rank1), c(ready,api,rank3)]`，无指定、额度 2：额度未用尽 → 按 rank 升序得 `b, a, c` → `b` 与 `a` 的 scope 冲突 → 取 `c`。\n\n### 完整代码\n```python\ndef pick_next_wish(wishes: list[dict], config: dict, scopes_in_flight: set[str]) -> str | None:\n    if not config.get(\"auto_consume\"):\n        return None\n    target = config.get(\"target_wish_id\") or \"\"\n    if target:\n        for wish in wishes:\n            if wish[\"id\"] != target:\n                continue\n            if wish[\"status\"] != \"ready\" or wish[\"scope\"] in scopes_in_flight:\n                return None\n            return wish[\"id\"]\n        return None\n    if int(config.get(\"consume_top_n\", 0)) <= 0:\n        return None\n    for wish in sorted(wishes, key=lambda item: item[\"rank\"]):\n        if wish[\"status\"] != \"ready\" or wish[\"scope\"] in scopes_in_flight:\n            continue\n        return wish[\"id\"]\n    return None\n```\n\n### 复杂度分析\n设许愿条数为 $N$：指定分支为 $O(N)$，按 rank 排序后线性扫描为 $O(N \\log N)$（排序占主导），额外空间 $O(N)$。\n\n### 常见误区\n- **先扣额度再判断**：额度是「还能领几条」，必须在选出条目之后由调用方扣减；提前扣会在遇到 scope 冲突时白白浪费额度。\n- **忽略 scope 冲突**：两个 Agent 同时改同一片代码会互相冲突，必须跳过正在执行的 scope。\n- **就地排序 `wishes`**：`sorted()` 返回新列表，直接 `wishes.sort()` 会改变调用方的顺序，破坏「rank 即界面顺序」的约定。\n\n**一句话记住**：阀门 → 指定 → 额度 → rank 升序跳过 ready 与 scope 冲突。",
+    "solution_en": "### Context & Intuition\nThe wish pool uses a valve to decide who may claim: the web UI can pause intake, cap how many wishes may still be claimed, or target one specific wish. The claim endpoint must pick and occupy a wish inside a single transaction, so the selection logic has to be a **pure function** that never touches shared state.\n\n### Core Idea & Hand-Worked Trace\nInvariant: a returned id always satisfies \"valve open + quota left + status ready + scope not in flight\"; otherwise the result is `None`.\nTrace `wishes=[a(running,ui), b(ready,ui), c(ready,api)]` with `target=b` and `scopes_in_flight={'ui'}`: valve open → targeted branch → `b` found but its scope is in flight → return `None`. Trace `wishes=[a(ready,ui,rank2), b(ready,ui,rank1), c(ready,api,rank3)]` with no target and quota 2: quota left → ascending rank gives `b, a, c` → `b` and `a` conflict → take `c`.\n\n### Complete Code\n```python\ndef pick_next_wish(wishes: list[dict], config: dict, scopes_in_flight: set[str]) -> str | None:\n    if not config.get(\"auto_consume\"):\n        return None\n    target = config.get(\"target_wish_id\") or \"\"\n    if target:\n        for wish in wishes:\n            if wish[\"id\"] != target:\n                continue\n            if wish[\"status\"] != \"ready\" or wish[\"scope\"] in scopes_in_flight:\n                return None\n            return wish[\"id\"]\n        return None\n    if int(config.get(\"consume_top_n\", 0)) <= 0:\n        return None\n    for wish in sorted(wishes, key=lambda item: item[\"rank\"]):\n        if wish[\"status\"] != \"ready\" or wish[\"scope\"] in scopes_in_flight:\n            continue\n        return wish[\"id\"]\n    return None\n```\n\n### Complexity Analysis\nWith $N$ wishes the targeted branch is $O(N)$ and the ranked scan is $O(N \\log N)$ because sorting dominates, with $O(N)$ extra space.\n\n### Common Pitfalls\n- **Deducting the quota too early**: the quota counts remaining claims and must be decremented by the caller after a pick; deducting first wastes budget when a scope conflict blocks the claim.\n- **Ignoring scope conflicts**: two agents editing the same area collide, so scopes that are already in flight must be skipped.\n- **Sorting `wishes` in place**: `sorted()` returns a new list, while `wishes.sort()` mutates the caller's order and breaks the \"rank is the display order\" contract.\n\n**Key Takeaway**: valve → target → quota → ascending rank while skipping non-ready rows and scope conflicts.",
+    "test_cases": [
+      {
+        "id": "target-wish",
+        "name": "指定条目优先且冲突时不认领",
+        "enabled": true,
+        "code": "wishes = [{\"id\": \"a\", \"scope\": \"ui\", \"status\": \"running\", \"rank\": 1}, {\"id\": \"b\", \"scope\": \"ui\", \"status\": \"ready\", \"rank\": 2}, {\"id\": \"c\", \"scope\": \"api\", \"status\": \"ready\", \"rank\": 3}]\nassert pick_next_wish(wishes, {\"auto_consume\": True, \"consume_top_n\": 2, \"target_wish_id\": \"b\"}, {\"ui\"}) is None\nassert pick_next_wish(wishes, {\"auto_consume\": True, \"consume_top_n\": 2, \"target_wish_id\": \"c\"}, {\"ui\"}) == \"c\"\nassert pick_next_wish(wishes, {\"auto_consume\": True, \"consume_top_n\": 2, \"target_wish_id\": \"missing\"}, set()) is None"
+      },
+      {
+        "id": "rank-and-scope",
+        "name": "按 rank 升序并跳过 scope 冲突",
+        "enabled": true,
+        "code": "wishes = [{\"id\": \"a\", \"scope\": \"ui\", \"status\": \"ready\", \"rank\": 2}, {\"id\": \"b\", \"scope\": \"ui\", \"status\": \"ready\", \"rank\": 1}, {\"id\": \"c\", \"scope\": \"api\", \"status\": \"ready\", \"rank\": 3}]\nassert pick_next_wish(wishes, {\"auto_consume\": True, \"consume_top_n\": 2, \"target_wish_id\": \"\"}, {\"ui\"}) == \"c\"\nassert pick_next_wish(wishes, {\"auto_consume\": True, \"consume_top_n\": 2, \"target_wish_id\": \"\"}, set()) == \"b\"\nsnapshot = [dict(w) for w in wishes]\npick_next_wish(wishes, {\"auto_consume\": True, \"consume_top_n\": 2, \"target_wish_id\": \"\"}, set())\nassert wishes == snapshot"
+      },
+      {
+        "id": "closed-valve-and-quota",
+        "name": "阀门关闭或额度用尽返回 None",
+        "enabled": true,
+        "code": "wishes = [{\"id\": \"a\", \"scope\": \"ui\", \"status\": \"ready\", \"rank\": 1}]\nassert pick_next_wish(wishes, {\"auto_consume\": False, \"consume_top_n\": 3, \"target_wish_id\": \"\"}, set()) is None\nassert pick_next_wish(wishes, {\"auto_consume\": True, \"consume_top_n\": 0, \"target_wish_id\": \"\"}, set()) is None\nassert pick_next_wish([{\"id\": \"a\", \"scope\": \"ui\", \"status\": \"done\", \"rank\": 1}], {\"auto_consume\": True, \"consume_top_n\": 3, \"target_wish_id\": \"\"}, set()) is None"
+      }
+    ]
+  }
+}

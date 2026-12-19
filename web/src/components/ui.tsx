@@ -5,7 +5,7 @@ import { useLanguage } from "@/lib/i18n";
 import { useEffect, useId, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { AlertCircle, BookOpen, ChevronDown, Files, FolderKanban, FolderTree, LayoutDashboard, Layers, LogOut, Moon, Music, Settings2, Sun, UserRound, Volume1, Volume2, VolumeX, X } from "lucide-react";
+import { AlertCircle, BookOpen, ChevronDown, Files, FolderKanban, FolderTree, LayoutDashboard, Layers, LogOut, Moon, Music, Settings2, Sun, UserRound, Volume1, Volume2, VolumeX, X, Wand2 } from "lucide-react";
 import { api, errorMessage, Difficulty } from "@/lib/api";
 import { categoryKind, categoryTagClass, findCategories, groupCategoriesByLayer, sortCategoriesByLayer } from "@/lib/categories";
 import { ensureGlobalAudioGestures, getAudioPrefs, playSectionSfx, playSfx, sectionKeyForPath, setBgmVolume, setSfxVolume, subscribeAudioPrefs, toggleBgm, toggleSfx, type AudioPrefs } from "@/lib/sound-engine";
@@ -84,6 +84,7 @@ export function SiteHeader() {
         <Link href="/study-plans" prefetch className={pathname.startsWith("/study-plans") ? "active" : ""} onClick={() => playSectionSfx("/study-plans")}><Layers size={16} />{t("题集")}</Link>
         <Link href="/projects" prefetch className={pathname.startsWith("/projects") ? "active" : ""} onClick={() => playSectionSfx("/projects")}><FolderKanban size={16} />{t("项目库")}</Link>
         <Link href="/documents" prefetch className={pathname === "/documents" ? "active" : ""} onClick={() => playSectionSfx("/documents")}><Files size={16} />{t("文档")}</Link>
+        <Link href="/wishlist" prefetch className={pathname.startsWith("/wishlist") ? "active" : ""} onClick={() => playSectionSfx("/wishlist")}><Wand2 size={16} />{t("许愿池")}</Link>
       </nav>
       <div className="site-account-controls">
         <CommandPalette />

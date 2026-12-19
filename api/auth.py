@@ -381,7 +381,7 @@ def owner_required(path):
                for prefix in ("/api/environments", "/api/submit", "/api/problem-agent", "/api/library/migrate"))
 
 
-def add_authentication(app, accounts, origin, guest_origin, current_workspace, workspace_for):
+def add_authentication(app, accounts, origin, guest_origin, current_workspace, workspace_for, wish_token=""):
     router = APIRouter(prefix="/api/auth", route_class=AuthRoute)
     secure_cookie = origin.startswith("https://")
     public_paths = {"/api/auth/session", "/api/auth/login", "/api/auth/login-code", "/api/auth/email-code",
@@ -402,6 +402,17 @@ def add_authentication(app, accounts, origin, guest_origin, current_workspace, w
         if not is_guest_request and path == "/api/mcp":
             return await call_next(request)
         changes_state = request.method not in {"GET", "HEAD", "OPTIONS"}
+        if wish_token and path.startswith("/api/wishes"):
+            header = request.headers.get("authorization", "")
+            supplied = header[7:].strip() if header[:7].lower() == "bearer " else ""
+            if supplied and compare_digest(supplied.encode(), wish_token.encode()):
+                request.state.account = Account("wish-agent", "本地 Agent", "owner")
+                request.state.wish_agent = True
+                response = await call_next(request)
+                response.headers["Cache-Control"] = "private, no-store"
+                return response
+            if supplied:
+                return JSONResponse({"detail": "许愿池令牌无效。"}, status_code=403)
         if is_guest_request and changes_state:
             return JSONResponse({"detail": "测试用户只能浏览，不能更改或保存数据。"}, status_code=403)
         if changes_state and request_origin != origin:

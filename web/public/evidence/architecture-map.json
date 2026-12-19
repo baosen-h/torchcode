@@ -120,7 +120,11 @@
         "web/src/lib/activity-heatmap.ts",
         "web/src/components/math-markdown.tsx",
         "web/src/components/test-cases-editor.tsx",
-        "web/src/components/problem-web-ai-modal.tsx"
+        "web/src/components/problem-web-ai-modal.tsx",
+        "web/src/components/wishlist-board.tsx",
+        "web/src/app/(workspace)/wishlist/page.tsx",
+        "web/src/app/wishlist.css",
+        "scripts/wish.py"
       ]
     },
     {
@@ -146,7 +150,9 @@
         "api/document_organization.py",
         "api/problem_content.py",
         "api/project_templates.py",
-        "api/tests/test_project_export.py"
+        "api/tests/test_project_export.py",
+        "api/wishes.py",
+        "api/tests/test_wishes.py"
       ]
     }
   ],
@@ -207,6 +213,20 @@
     }
   ],
   "changes": [
+    {
+      "id": "problem-notes-web-ai-and-wish-pool",
+      "date": "2026-12-20",
+      "title": {
+        "zh-CN": "做题页笔记式提问（问 Web AI 移入「我的解法」）与共享许愿池（Wish Pool）",
+        "en": "Notes-based asking in the problem workspace (Ask Web AI moves into My Solution) and the shared agent wish pool"
+      },
+      "summary": {
+        "zh-CN": "两件事：1) **笔记式提问**：做题页「问 Web AI」弹窗去掉问题输入框，改从「我的解法」笔记里提问——笔记新增一行提问条，写下「问：…」会自动记入笔记并成为本次问题；弹窗内新增「讲解题目 / 批改题解」模式切换，最后一条「问：」会作为「我的问题」进入提示词。2) **许愿池**：新增 `api/wishes.py`（`wishes` / `wish_attachments` / `wishlist_config` 三张表、独立共享库 `library.wishes.db`、原子认领阀门、附件上传下载、Spec 提示词）、`scripts/wish.py`（next/done/block/release/list）、`/wishlist` 页面（可拖拽队列、阀门弹窗、遥测胶囊、Ctrl+V 贴图、问 Web AI 完善 Spec）以及 `AGENTS.md` 的 4 行消费协议。认领遵守：阀门关闭不认领、额度用尽即关闭、同 scope 不并发、待审满 3 条暂停、失败只标记 blocked 不自动重试。",
+        "en": "Two changes: 1) **Notes-based asking**: the problem workspace's \"Ask Web AI\" modal drops its question box and takes the question from the My solution notes instead — a slim ask strip writes a \"Ask: …\" line into the notes, the newest such line becomes the question in the prompt, and the modal gains an Explain problem / Review solution mode switch. 2) **Wish pool**: new `api/wishes.py` (three tables `wishes` / `wish_attachments` / `wishlist_config`, a shared `library.wishes.db`, an atomic claim valve, attachment upload/download, a spec prompt), `scripts/wish.py` (next/done/block/release/list), a `/wishlist` page (draggable queue, valve popover, telemetry capsule, Ctrl+V image paste, Ask Web AI to sharpen the spec) and a 4-line consumption protocol in `AGENTS.md`. Claims obey: a closed valve claims nothing, an exhausted quota closes the valve, the same scope never runs twice, three in-review wishes pause intake, and failures are marked blocked without automatic retries."
+      },
+      "problemKey": "torchcode-build.pick-next-wish-under-valve",
+      "problemId": "custom_642ae8ff422c5ce98943b809b29a91b7"
+    },
     {
       "id": "problem-workspace-web-ai-prompt-modal",
       "date": "2026-12-20",

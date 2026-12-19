@@ -29,8 +29,14 @@ export type ProblemWebAiInput = {
   includeNotes: boolean;
   includeSolution: boolean;
   includeResults: boolean;
-  userQuestion: string;
+  question: string;
 };
+
+/** The newest `> 问：…` line inside the notes is the question to ask. */
+export function extractLatestQuestion(notes: string): string {
+  const matches = [...(notes || "").matchAll(/^>\s*问[：:]\s*(.+)$/gm)];
+  return matches.length ? matches[matches.length - 1][1].trim() : "";
+}
 
 function clip(text: string, budget: number): string {
   const trimmed = (text || "").trim();
@@ -69,7 +75,7 @@ export function buildProblemWebAiPrompt(input: ProblemWebAiInput): string {
     "",
     `**题目信息**：难度 ${input.difficulty || "—"}${input.categories.length ? ` ｜ 分类 ${input.categories.join(" / ")}` : ""}`,
   ];
-  if (input.userQuestion.trim()) lines.push("", `**我的问题**：${input.userQuestion.trim()}`);
+  if (input.question.trim()) lines.push("", `**我的问题**：${input.question.trim()}`);
   lines.push("", "请按 3 点简洁回复：");
   if (withSolution) {
     lines.push(
@@ -102,8 +108,8 @@ function Toggle({ checked, onChange, label, disabled = false }: { checked: boole
   );
 }
 
-export function ProblemWebAiModal({ mode, title, difficulty, categories, description, hint, solution, notes, code, initialCode, results, onClose }: {
-  mode: ProblemWebAiMode;
+export function ProblemWebAiModal({ initialMode = "problem", title, difficulty, categories, description, hint, solution, notes, code, initialCode, results, onClose }: {
+  initialMode?: ProblemWebAiMode;
   title: string;
   difficulty: string;
   categories: string[];
@@ -117,18 +123,18 @@ export function ProblemWebAiModal({ mode, title, difficulty, categories, descrip
   onClose: () => void;
 }) {
   const { t } = useLanguage();
-  const isSolution = mode === "solution";
+  const [mode, setMode] = useState<ProblemWebAiMode>(initialMode);
   const hasCode = Boolean(code.trim());
   const hasNotes = Boolean(notes.trim());
   const hasSolution = Boolean(solution.trim());
-  const [userQuestion, setUserQuestion] = useState("");
+  const question = extractLatestQuestion(notes);
   const [includeCode, setIncludeCode] = useState(hasCode && code.trim() !== (initialCode || "").trim());
   const [includeNotes, setIncludeNotes] = useState(hasNotes);
-  const [includeSolution, setIncludeSolution] = useState(isSolution);
+  const [includeSolution, setIncludeSolution] = useState(mode === "solution");
   const [includeResults, setIncludeResults] = useState(Boolean(results && !results.success));
   const [copiedPrompt, setCopiedPrompt] = useState(false);
   const [statusMessage, setStatusMessage] = useState("");
-  const copyLabel = isSolution ? "复制题解讲解与批改提示词" : "复制题目讲解与引导提示词";
+  const copyLabel = mode === "solution" ? "复制题解讲解与批改提示词" : "复制题目讲解与引导提示词";
 
   const prompt = useMemo(
     () =>
@@ -147,10 +153,15 @@ export function ProblemWebAiModal({ mode, title, difficulty, categories, descrip
         includeNotes,
         includeSolution,
         includeResults,
-        userQuestion,
+        question,
       }),
-    [mode, title, difficulty, categories, description, hint, solution, notes, code, results, includeCode, includeNotes, includeSolution, includeResults, userQuestion],
+    [mode, title, difficulty, categories, description, hint, solution, notes, code, results, includeCode, includeNotes, includeSolution, includeResults, question],
   );
+
+  function switchMode(next: ProblemWebAiMode) {
+    setMode(next);
+    if (next === "solution") setIncludeSolution(true);
+  }
 
   async function copyPrompt() {
     setStatusMessage("");
@@ -158,7 +169,7 @@ export function ProblemWebAiModal({ mode, title, difficulty, categories, descrip
       await navigator.clipboard.writeText(prompt);
       setCopiedPrompt(true);
       setStatusMessage(
-        isSolution
+        mode === "solution"
           ? t("已复制讲解与批改提示词！发给任意 Web AI 即可获得逐步讲解与代码批改。")
           : t("已复制讲解与引导提示词！发给任意 Web AI 即可获得不剧透的思路引导。"),
       );
@@ -169,8 +180,13 @@ export function ProblemWebAiModal({ mode, title, difficulty, categories, descrip
   }
 
   return (
-    <Modal title={t(isSolution ? "问 Web AI · 题解讲解与批改" : "问 Web AI · 题目讲解与引导")} onClose={onClose}>
+    <Modal title={t(mode === "solution" ? "问 Web AI · 题解讲解与批改" : "问 Web AI · 题目讲解与引导")} onClose={onClose}>
       <div className="doc-webai-modal">
+        <div className="tc-seg-switch" role="tablist" aria-label={t("选择讲解方式")}>
+          <button type="button" role="tab" aria-selected={mode === "problem"} className={mode === "problem" ? "is-active" : ""} onClick={() => switchMode("problem")}>{t("讲解题目")}</button>
+          <button type="button" role="tab" aria-selected={mode === "solution"} className={mode === "solution" ? "is-active" : ""} disabled={!hasSolution} onClick={() => switchMode("solution")}>{t("批改题解")}</button>
+        </div>
+
         <div className="doc-webai-badges">
           <span>{difficulty || "—"}</span>
           {categories.length > 0 && <span>{categories.join(" / ")}</span>}
@@ -182,22 +198,17 @@ export function ProblemWebAiModal({ mode, title, difficulty, categories, descrip
         </div>
 
         <div className="doc-webai-controls">
-          <label className="form-label">
-            {t("补充你的问题或卡点（可选）")}
-            <textarea
-              className="field"
-              rows={3}
-              value={userQuestion}
-              placeholder={t(isSolution ? "例如：题解里的双指针不变量为什么成立？我的实现漏了哪个边界？" : "例如：我的代码在第 3 个用例超时，应该从哪里开始优化？")}
-              onChange={(event) => setUserQuestion(event.target.value)}
-            />
-          </label>
+          {question ? (
+            <p className="doc-webai-question"><Sparkles size={14} /><span>{t("笔记里的问题")}：{question}</span></p>
+          ) : (
+            <p className="muted doc-webai-hint">{t("在「我的解法」里写下一句「问：…」，它会自动成为本次提问。")}</p>
+          )}
 
           <div className="doc-webai-toggles" role="group" aria-label={t("选择附带的内容")}>
             <Toggle checked={includeCode} onChange={setIncludeCode} label={t("附带我的当前代码")} disabled={!hasCode} />
             <Toggle checked={includeNotes} onChange={setIncludeNotes} label={t("附带我的解法笔记")} disabled={!hasNotes} />
             <Toggle checked={includeResults} onChange={setIncludeResults} label={t("附带最近一次测试结果")} disabled={!results} />
-            {!isSolution && <Toggle checked={includeSolution} onChange={setIncludeSolution} label={t("附带官方题解（会剧透）")} disabled={!hasSolution} />}
+            {mode !== "solution" && <Toggle checked={includeSolution} onChange={setIncludeSolution} label={t("附带官方题解（会剧透）")} disabled={!hasSolution} />}
           </div>
 
           <div className="doc-webai-step">

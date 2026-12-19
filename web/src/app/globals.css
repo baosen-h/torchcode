@@ -1731,6 +1731,9 @@ body {
 .workspace-webai-btn { display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0; height: 30px; margin-right: 12px; padding: 0 10px; border: 1px solid var(--border-subtle); border-radius: 7px; background: var(--surface-0); color: var(--muted); font-size: 12.5px; font-weight: 500; white-space: nowrap; cursor: pointer; transition: border-color 160ms var(--ease-out, ease-out), color 160ms var(--ease-out, ease-out); }
 .workspace-webai-btn svg { color: var(--accent-warm); }
 .workspace-webai-btn:hover { border-color: rgba(237, 137, 57, 0.55); color: #ffd8b5; }
+.doc-webai-question { margin: 0; display: flex; align-items: flex-start; gap: 7px; padding: 9px 11px; border-radius: 8px; border: 1px solid var(--border-subtle); background: var(--surface-2); color: var(--ink-1); font-size: 12.5px; line-height: 1.5; }
+.doc-webai-question svg { flex: 0 0 auto; margin-top: 2px; color: var(--accent-warm); }
+.doc-webai-hint { margin: 0; font-size: 12.5px; line-height: 1.55; }
 .doc-webai-toggles { display: flex; flex-wrap: wrap; gap: 6px 18px; }
 .doc-webai-toggle { display: inline-flex; align-items: center; gap: 7px; font-size: 12.5px; color: #c8c6d6; cursor: pointer; user-select: none; }
 .doc-webai-toggle input { accent-color: #ed8939; width: 14px; height: 14px; margin: 0; cursor: inherit; }

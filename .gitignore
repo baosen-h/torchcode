@@ -12,6 +12,7 @@ data/*.lbug
 data/*.lbug.*
 .DS_Store
 notebooks/
+.wish-attachments/
 
 # PyPI build artifacts
 dist/

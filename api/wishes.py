@@ -1,0 +1,603 @@
+"""Shared wish pool: a light requirement queue that local agents consume through a valve.
+
+Design notes (deviations from the original proposal, made after reading this codebase):
+
+* The site has no ``.env`` static-token API and every account gets its own library
+  database, so a shared pool lives in its own SQLite file next to ``library.db``
+  (``library.wishes.db``) instead of inside the per-account ``LibraryStore``.
+* Agents authenticate with ``Authorization: Bearer $TORCHCODE_WISH_TOKEN``; the
+  browser keeps using the normal account session. Members may read, only the
+  owner (or the agent token) may mutate.
+* ``consume_top_n`` counts *remaining claims*, not list positions, and it is only
+  decremented when a claim actually succeeds.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import re
+import sqlite3
+from contextlib import contextmanager
+from pathlib import Path
+from typing import Literal
+from uuid import uuid4
+
+from fastapi import APIRouter, HTTPException, Query, Request
+from fastapi.responses import JSONResponse, Response
+from pydantic import BaseModel, Field
+
+from api.library import timestamp
+
+WishStatus = Literal["draft", "ready", "running", "in_review", "done", "blocked"]
+WishScope = Literal["ui", "api", "docs", "course", "ops"]
+
+STATUSES = ("draft", "ready", "running", "in_review", "done", "blocked")
+SCOPES = ("ui", "api", "docs", "course", "ops")
+OPEN_STATUSES = ("ready", "running", "in_review")
+MAX_SPEC_CHARS = 20_000
+MAX_TITLE_CHARS = 120
+MAX_ATTACHMENT_BYTES = 8 * 1024 * 1024
+MAX_ATTACHMENTS = 12
+MAX_CONCURRENCY = 2
+MAX_IN_REVIEW = 3
+UNSAFE_NAME = re.compile(r"[^A-Za-z0-9._\u4e00-\u9fff-]+")
+IMAGE_TYPES = {"image/png", "image/jpeg", "image/webp", "image/gif"}
+
+
+class WishCreate(BaseModel):
+    model_config = {"extra": "forbid"}
+    title: str = Field(min_length=1, max_length=MAX_TITLE_CHARS)
+    spec_md: str = Field(default="", max_length=MAX_SPEC_CHARS)
+    scope: WishScope = "ui"
+    priority: int = Field(default=3, ge=1, le=5)
+    status: Literal["draft", "ready"] = "ready"
+    pin: bool = False
+    target_execution: bool = False
+
+
+class WishUpdate(BaseModel):
+    model_config = {"extra": "forbid"}
+    title: str | None = Field(default=None, min_length=1, max_length=MAX_TITLE_CHARS)
+    spec_md: str | None = Field(default=None, max_length=MAX_SPEC_CHARS)
+    scope: WishScope | None = None
+    priority: int | None = Field(default=None, ge=1, le=5)
+    status: WishStatus | None = None
+    error_log: str | None = Field(default=None, max_length=4000)
+    notes: str | None = Field(default=None, max_length=2000)
+
+
+class WishClaim(BaseModel):
+    model_config = {"extra": "forbid"}
+    model: str = Field(min_length=1, max_length=60)
+
+
+class WishDone(BaseModel):
+    model_config = {"extra": "forbid"}
+    pr_url: str = Field(default="", max_length=500)
+    note: str = Field(default="", max_length=2000)
+
+
+class WishBlock(BaseModel):
+    model_config = {"extra": "forbid"}
+    reason: str = Field(min_length=1, max_length=4000)
+
+
+class WishConfigUpdate(BaseModel):
+    model_config = {"extra": "forbid"}
+    auto_consume: bool | None = None
+    consume_top_n: int | None = Field(default=None, ge=0, le=50)
+    target_wish_id: str | None = Field(default=None, max_length=64)
+    clear_target: bool = False
+    max_concurrency: int | None = Field(default=None, ge=1, le=MAX_CONCURRENCY)
+    max_in_review: int | None = Field(default=None, ge=1, le=MAX_IN_REVIEW)
+
+
+class WishReorder(BaseModel):
+    model_config = {"extra": "forbid"}
+    ids: list[str] = Field(min_length=1, max_length=500)
+
+
+def safe_filename(name: str) -> str:
+    cleaned = UNSAFE_NAME.sub("_", (name or "file").strip())[:80].strip("._") or "file"
+    return cleaned
+
+
+class WishStore:
+    """SQLite-backed wish pool shared by the web UI and local agents."""
+
+    def __init__(self, path: Path):
+        self.path = Path(path)
+        self.attachments_dir = self.path.with_suffix(".attachments")
+
+    @contextmanager
+    def connection(self):
+        connection = sqlite3.connect(self.path, timeout=20)
+        connection.row_factory = sqlite3.Row
+        connection.execute("PRAGMA foreign_keys = ON")
+        try:
+            with connection:
+                yield connection
+            if connection.total_changes > 0:
+                self.path.parent.mkdir(parents=True, exist_ok=True)
+        finally:
+            connection.close()
+
+    def initialize(self) -> None:
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        with self.connection() as connection:
+            connection.execute("PRAGMA journal_mode = WAL")
+            connection.executescript("""
+                CREATE TABLE IF NOT EXISTS wishes (
+                    id TEXT PRIMARY KEY,
+                    title TEXT NOT NULL,
+                    spec_md TEXT NOT NULL DEFAULT '',
+                    scope TEXT NOT NULL DEFAULT 'ui',
+                    priority INTEGER NOT NULL DEFAULT 3,
+                    rank INTEGER NOT NULL DEFAULT 0,
+                    status TEXT NOT NULL DEFAULT 'draft',
+                    claimed_by_model TEXT NOT NULL DEFAULT '',
+                    branch_name TEXT NOT NULL DEFAULT '',
+                    pr_url TEXT NOT NULL DEFAULT '',
+                    error_log TEXT NOT NULL DEFAULT '',
+                    notes TEXT NOT NULL DEFAULT '',
+                    started_at TEXT NOT NULL DEFAULT '',
+                    created_at TEXT NOT NULL,
+                    updated_at TEXT NOT NULL
+                );
+                CREATE INDEX IF NOT EXISTS wishes_by_rank ON wishes(status, rank);
+                CREATE TABLE IF NOT EXISTS wish_attachments (
+                    id TEXT PRIMARY KEY,
+                    wish_id TEXT NOT NULL REFERENCES wishes(id) ON DELETE CASCADE,
+                    filename TEXT NOT NULL,
+                    file_path TEXT NOT NULL,
+                    mime_type TEXT NOT NULL,
+                    size_bytes INTEGER NOT NULL,
+                    created_at TEXT NOT NULL
+                );
+                CREATE INDEX IF NOT EXISTS wish_attachments_by_wish ON wish_attachments(wish_id);
+                CREATE TABLE IF NOT EXISTS wishlist_config (
+                    id INTEGER PRIMARY KEY CHECK (id = 1),
+                    auto_consume INTEGER NOT NULL DEFAULT 0,
+                    consume_top_n INTEGER NOT NULL DEFAULT 0,
+                    target_wish_id TEXT,
+                    max_concurrency INTEGER NOT NULL DEFAULT 1,
+                    max_in_review INTEGER NOT NULL DEFAULT 3
+                );
+                INSERT OR IGNORE INTO wishlist_config (id) VALUES (1);
+            """)
+
+    # ---------- helpers ----------
+
+    def wish_row(self, connection, wish_id: str):
+        row = connection.execute("SELECT * FROM wishes WHERE id = ?", (wish_id,)).fetchone()
+        if row is None:
+            raise HTTPException(404, "许愿不存在，可能已被删除。")
+        return row
+
+    def config_row(self, connection):
+        row = connection.execute("SELECT * FROM wishlist_config WHERE id = 1").fetchone()
+        if row is None:
+            connection.execute("INSERT OR IGNORE INTO wishlist_config (id) VALUES (1)")
+            row = connection.execute("SELECT * FROM wishlist_config WHERE id = 1").fetchone()
+        return row
+
+    def next_rank(self, connection) -> int:
+        row = connection.execute("SELECT COALESCE(MAX(rank), 0) FROM wishes").fetchone()
+        return int(row[0]) + 1
+
+    def attachments(self, connection, wish_id: str):
+        return [
+            {
+                "id": row["id"],
+                "filename": row["filename"],
+                "mime_type": row["mime_type"],
+                "size_bytes": row["size_bytes"],
+                "created_at": row["created_at"],
+                "url": f"/api/wishes/{wish_id}/attachments/{row['id']}",
+            }
+            for row in connection.execute(
+                "SELECT * FROM wish_attachments WHERE wish_id = ? ORDER BY created_at ASC", (wish_id,)
+            )
+        ]
+
+    def running_scopes(self, connection) -> set[str]:
+        return {row["scope"] for row in connection.execute("SELECT DISTINCT scope FROM wishes WHERE status = 'running'")}
+
+    def eligible_ready(self, connection, scopes: set[str]):
+        return [
+            row
+            for row in connection.execute("SELECT * FROM wishes WHERE status = 'ready' ORDER BY rank ASC, created_at ASC")
+            if row["scope"] not in scopes
+        ]
+
+    def window_rank(self, connection, config, scopes: set[str]):
+        """Rank of the last wish the valve may still hand out (None when nothing is consumable)."""
+        if not config["auto_consume"] or config["consume_top_n"] <= 0:
+            return None
+        ready = self.eligible_ready(connection, scopes)
+        if not ready:
+            return None
+        window = min(int(config["consume_top_n"]), len(ready))
+        return int(ready[window - 1]["rank"])
+
+    def snapshot(self) -> dict:
+        with self.connection() as connection:
+            config = self.config_row(connection)
+            scopes = self.running_scopes(connection)
+            wishes = []
+            for row in connection.execute("SELECT * FROM wishes ORDER BY rank ASC, created_at ASC"):
+                wish = dict(row)
+                wish["attachments"] = self.attachments(connection, wish["id"])
+                wishes.append(wish)
+            counts = {status: 0 for status in STATUSES}
+            for wish in wishes:
+                counts[wish["status"]] = counts.get(wish["status"], 0) + 1
+            return {
+                "wishes": wishes,
+                "config": {
+                    "auto_consume": bool(config["auto_consume"]),
+                    "consume_top_n": int(config["consume_top_n"]),
+                    "target_wish_id": config["target_wish_id"] or "",
+                    "max_concurrency": int(config["max_concurrency"]),
+                    "max_in_review": int(config["max_in_review"]),
+                },
+                "telemetry": {
+                    "running": counts["running"],
+                    "in_review": counts["in_review"],
+                    "ready": counts["ready"],
+                    "blocked": counts["blocked"],
+                    "done": counts["done"],
+                    "draft": counts["draft"],
+                    "total": len(wishes),
+                },
+                "window_rank": self.window_rank(connection, config, scopes),
+                "scopes_in_flight": sorted(scopes),
+            }
+
+    # ---------- mutations ----------
+
+    def create(self, body: WishCreate) -> dict:
+        with self.connection() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            now = timestamp()
+            wish_id = uuid4().hex[:12]
+            rank = 0 if body.pin else self.next_rank(connection)
+            if body.pin:
+                connection.execute("UPDATE wishes SET rank = rank + 1")
+            connection.execute(
+                """INSERT INTO wishes (id, title, spec_md, scope, priority, rank, status, created_at, updated_at)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                (wish_id, body.title.strip(), body.spec_md.strip(), body.scope, body.priority, rank, body.status, now, now),
+            )
+            if body.target_execution:
+                connection.execute(
+                    "UPDATE wishlist_config SET auto_consume = 1, target_wish_id = ?, consume_top_n = 0 WHERE id = 1"
+                )
+        return self.snapshot()
+
+    def update(self, wish_id: str, body: WishUpdate) -> dict:
+        with self.connection() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            self.wish_row(connection, wish_id)
+            fields = {key: value for key, value in body.model_dump().items() if value is not None}
+            if fields:
+                fields["updated_at"] = timestamp()
+                assignments = ", ".join(f"{key} = ?" for key in fields)
+                connection.execute(f"UPDATE wishes SET {assignments} WHERE id = ?", (*fields.values(), wish_id))
+        return self.snapshot()
+
+    def delete(self, wish_id: str) -> dict:
+        with self.connection() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            self.wish_row(connection, wish_id)
+            for row in connection.execute("SELECT file_path FROM wish_attachments WHERE wish_id = ?", (wish_id,)):
+                try:
+                    Path(row["file_path"]).unlink(missing_ok=True)
+                except OSError:
+                    pass
+            connection.execute("DELETE FROM wish_attachments WHERE wish_id = ?", (wish_id,))
+            connection.execute("DELETE FROM wishes WHERE id = ?", (wish_id,))
+            connection.execute("UPDATE wishlist_config SET target_wish_id = NULL WHERE target_wish_id = ?", (wish_id,))
+        return self.snapshot()
+
+    def reorder(self, ids: list[str]) -> dict:
+        with self.connection() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            known = {row["id"] for row in connection.execute("SELECT id FROM wishes")}
+            unknown = [wish_id for wish_id in ids if wish_id not in known]
+            if unknown:
+                raise HTTPException(404, f"许愿不存在：{', '.join(unknown)}")
+            now = timestamp()
+            for index, wish_id in enumerate(ids):
+                connection.execute("UPDATE wishes SET rank = ?, updated_at = ? WHERE id = ?", (index + 1, now, wish_id))
+        return self.snapshot()
+
+    def claim(self, model: str) -> tuple[dict | None, str]:
+        """Atomically take the next consumable wish. Returns (wish, reason_when_empty)."""
+        with self.connection() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            config = self.config_row(connection)
+            if not config["auto_consume"]:
+                return None, "消费阀门已关闭。"
+            running = connection.execute("SELECT COUNT(*) FROM wishes WHERE status = 'running'").fetchone()[0]
+            in_review = connection.execute("SELECT COUNT(*) FROM wishes WHERE status = 'in_review'").fetchone()[0]
+            if running >= int(config["max_concurrency"]):
+                return None, f"并发已满（{running}/{config['max_concurrency']}）。"
+            if in_review >= int(config["max_in_review"]):
+                return None, f"待审已满（{in_review}/{config['max_in_review']}）。"
+            scopes = self.running_scopes(connection)
+            target = config["target_wish_id"]
+            chosen = None
+            if target:
+                row = connection.execute("SELECT * FROM wishes WHERE id = ?", (target,)).fetchone()
+                if row is None:
+                    connection.execute("UPDATE wishlist_config SET target_wish_id = NULL, auto_consume = 0 WHERE id = 1")
+                    return None, "指定的许愿已被删除，阀门已关闭。"
+                if row["status"] != "ready":
+                    return None, f"指定的许愿当前状态是 {row['status']}，无法认领。"
+                if row["scope"] in scopes:
+                    return None, "同一 scope 正在执行，请稍后再试。"
+                chosen = row
+            else:
+                if int(config["consume_top_n"]) <= 0:
+                    return None, "允许消费的条数已用完。"
+                eligible = self.eligible_ready(connection, scopes)
+                if not eligible:
+                    return None, "没有可认领的条目（可能都在执行中或同 scope 冲突）。"
+                chosen = eligible[0]
+            now = timestamp()
+            branch = f"wish/{chosen['id']}"
+            connection.execute(
+                """UPDATE wishes SET status = 'running', claimed_by_model = ?, branch_name = ?, started_at = ?, updated_at = ?
+                   WHERE id = ? AND status = 'ready'""",
+                (model.strip(), branch, now, now, chosen["id"]),
+            )
+            if target:
+                connection.execute("UPDATE wishlist_config SET target_wish_id = NULL, auto_consume = 0 WHERE id = 1")
+            else:
+                left = max(0, int(config["consume_top_n"]) - 1)
+                connection.execute(
+                    "UPDATE wishlist_config SET consume_top_n = ?, auto_consume = ? WHERE id = 1",
+                    (left, 1 if left > 0 else 0),
+                )
+            wish = dict(connection.execute("SELECT * FROM wishes WHERE id = ?", (chosen["id"],)).fetchone())
+            wish["attachments"] = self.attachments(connection, wish["id"])
+        return wish, ""
+
+    def finish(self, wish_id: str, body: WishDone) -> dict:
+        with self.connection() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            self.wish_row(connection, wish_id)
+            connection.execute(
+                "UPDATE wishes SET status = 'in_review', pr_url = ?, notes = ?, updated_at = ? WHERE id = ?",
+                (body.pr_url.strip(), body.note.strip(), timestamp(), wish_id),
+            )
+        return self.snapshot()
+
+    def block(self, wish_id: str, body: WishBlock) -> dict:
+        with self.connection() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            self.wish_row(connection, wish_id)
+            connection.execute(
+                "UPDATE wishes SET status = 'blocked', error_log = ?, updated_at = ? WHERE id = ?",
+                (body.reason.strip(), timestamp(), wish_id),
+            )
+        return self.snapshot()
+
+    def release(self, wish_id: str) -> dict:
+        with self.connection() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            row = self.wish_row(connection, wish_id)
+            if row["status"] != "running":
+                raise HTTPException(409, "只有执行中的许愿可以释放。")
+            connection.execute(
+                """UPDATE wishes SET status = 'ready', claimed_by_model = '', branch_name = '', started_at = '', updated_at = ?
+                   WHERE id = ?""",
+                (timestamp(), wish_id),
+            )
+        return self.snapshot()
+
+    def update_config(self, body: WishConfigUpdate) -> dict:
+        with self.connection() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            config = self.config_row(connection)
+            auto_consume = int(config["auto_consume"])
+            consume_top_n = int(config["consume_top_n"])
+            target = config["target_wish_id"] or ""
+            max_concurrency = int(config["max_concurrency"])
+            max_in_review = int(config["max_in_review"])
+            if body.clear_target:
+                target = ""
+            elif body.target_wish_id is not None:
+                target = body.target_wish_id
+            if body.auto_consume is not None:
+                auto_consume = 1 if body.auto_consume else 0
+            if body.consume_top_n is not None:
+                consume_top_n = body.consume_top_n
+            if body.max_concurrency is not None:
+                max_concurrency = body.max_concurrency
+            if body.max_in_review is not None:
+                max_in_review = body.max_in_review
+            if target:
+                row = connection.execute("SELECT status FROM wishes WHERE id = ?", (target,)).fetchone()
+                if row is None:
+                    raise HTTPException(404, "指定的许愿不存在。")
+                auto_consume = 1
+                consume_top_n = 0
+            connection.execute(
+                """UPDATE wishlist_config
+                   SET auto_consume = ?, consume_top_n = ?, target_wish_id = ?, max_concurrency = ?, max_in_review = ?
+                   WHERE id = 1""",
+                (auto_consume, consume_top_n, target or None, max_concurrency, max_in_review),
+            )
+        return self.snapshot()
+
+    def add_attachment(self, wish_id: str, filename: str, mime_type: str, content: bytes) -> dict:
+        with self.connection() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            self.wish_row(connection, wish_id)
+            used = connection.execute("SELECT COUNT(*) FROM wish_attachments WHERE wish_id = ?", (wish_id,)).fetchone()[0]
+            if used >= MAX_ATTACHMENTS:
+                raise HTTPException(413, f"每条许愿最多 {MAX_ATTACHMENTS} 个附件。")
+        folder = self.attachments_dir / wish_id
+        folder.mkdir(parents=True, exist_ok=True)
+        attachment_id = uuid4().hex[:12]
+        stored = folder / f"{attachment_id}_{safe_filename(filename)}"
+        stored.write_bytes(content)
+        with self.connection() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            connection.execute(
+                """INSERT INTO wish_attachments (id, wish_id, filename, file_path, mime_type, size_bytes, created_at)
+                   VALUES (?, ?, ?, ?, ?, ?, ?)""",
+                (attachment_id, wish_id, filename[:200], str(stored), mime_type[:120], len(content), timestamp()),
+            )
+        return self.snapshot()
+
+    def attachment(self, wish_id: str, attachment_id: str):
+        with self.connection() as connection:
+            row = connection.execute(
+                "SELECT * FROM wish_attachments WHERE id = ? AND wish_id = ?", (attachment_id, wish_id)
+            ).fetchone()
+        if row is None:
+            raise HTTPException(404, "附件不存在。")
+        path = Path(row["file_path"])
+        if not path.exists():
+            raise HTTPException(404, "附件文件已丢失。")
+        return row, path.read_bytes()
+
+
+def build_wish_prompt(wish: dict, attachments: list[dict], question: str = "") -> str:
+    """Copy-ready prompt that asks any Web AI to sharpen a wish specification."""
+    lines = [
+        f"# 许愿 Spec 完善（{wish['title']}）",
+        "",
+        "**回答原则：简短清晰、分点直击本质，禁止客套与长篇铺垫；每条 ≤ 2–3 句，关键结论/公式加粗。**",
+        "",
+        f"**许愿信息**：范围 {wish['scope']} ｜ 优先级 {wish['priority']} ｜ 状态 {wish['status']}",
+    ]
+    if question.strip():
+        lines += ["", f"**我的问题**：{question.strip()}"]
+    lines += [
+        "",
+        "请按 3 点简洁回复：",
+        "1. **目标澄清**：2–4 条点出这条许愿真正要解决的问题与验收边界。",
+        "2. **实现建议**：给出涉及的文件或模块、关键步骤与最小可行实现顺序。",
+        "3. **验收清单**：给 3 条可直接运行的验证命令或测试点，指出最可能翻车的边界。",
+    ]
+    if wish.get("spec_md"):
+        lines += ["", "## 当前 Spec", "```markdown", wish["spec_md"][:MAX_SPEC_CHARS], "```"]
+    if attachments:
+        lines += ["", "## 附件"]
+        for item in attachments:
+            lines.append(f"- {item['filename']}（{item['mime_type']}，{item['size_bytes']} 字节）")
+    return "\n".join(lines)
+
+
+def create_wish_router(store: WishStore, agent_token: str = "") -> APIRouter:
+    router = APIRouter(prefix="/api/wishes", tags=["wishes"])
+
+    def guard(request: Request, mutate: bool) -> None:
+        account = getattr(request.state, "account", None)
+        if getattr(request.state, "wish_agent", False):
+            return
+        if account is None:
+            return
+        if account.role == "guest":
+            raise HTTPException(403, "测试用户不能使用许愿池。")
+        if mutate and account.role != "owner":
+            raise HTTPException(403, "只有站点所有者可以操作许愿池。")
+
+    @router.get("")
+    def list_wishes(request: Request):
+        guard(request, False)
+        return JSONResponse(store.snapshot(), headers={"Cache-Control": "private, no-store"})
+
+    @router.post("", status_code=201)
+    def create_wish(body: WishCreate, request: Request):
+        guard(request, True)
+        return JSONResponse(store.create(body), status_code=201)
+
+    @router.patch("/config")
+    def update_config(body: WishConfigUpdate, request: Request):
+        guard(request, True)
+        return JSONResponse(store.update_config(body))
+
+    @router.post("/reorder")
+    def reorder(body: WishReorder, request: Request):
+        guard(request, True)
+        return JSONResponse(store.reorder(body.ids))
+
+    @router.post("/claim")
+    def claim(body: WishClaim, request: Request):
+        guard(request, True)
+        wish, reason = store.claim(body.model)
+        return JSONResponse({"wish": wish, "reason": reason})
+
+    @router.get("/{wish_id}/prompt")
+    def wish_prompt(wish_id: str, request: Request, question: str = Query(default="", max_length=2000)):
+        guard(request, False)
+        snapshot = store.snapshot()
+        wish = next((item for item in snapshot["wishes"] if item["id"] == wish_id), None)
+        if wish is None:
+            raise HTTPException(404, "许愿不存在，可能已被删除。")
+        return JSONResponse({"prompt": build_wish_prompt(wish, wish["attachments"], question)})
+
+    @router.patch("/{wish_id}")
+    def update_wish(wish_id: str, body: WishUpdate, request: Request):
+        guard(request, True)
+        return JSONResponse(store.update(wish_id, body))
+
+    @router.delete("/{wish_id}")
+    def delete_wish(wish_id: str, request: Request):
+        guard(request, True)
+        return JSONResponse(store.delete(wish_id))
+
+    @router.post("/{wish_id}/done")
+    def finish_wish(wish_id: str, body: WishDone, request: Request):
+        guard(request, True)
+        return JSONResponse(store.finish(wish_id, body))
+
+    @router.post("/{wish_id}/block")
+    def block_wish(wish_id: str, body: WishBlock, request: Request):
+        guard(request, True)
+        return JSONResponse(store.block(wish_id, body))
+
+    @router.post("/{wish_id}/release")
+    def release_wish(wish_id: str, request: Request):
+        guard(request, True)
+        return JSONResponse(store.release(wish_id))
+
+    @router.post("/{wish_id}/attachments", status_code=201)
+    async def upload_attachment(wish_id: str, request: Request, filename: str = Query(min_length=1, max_length=200)):
+        guard(request, True)
+        mime_type = request.headers.get("content-type", "application/octet-stream").split(";")[0].strip()[:120]
+        content = bytearray()
+        async for chunk in request.stream():
+            if len(content) + len(chunk) > MAX_ATTACHMENT_BYTES:
+                raise HTTPException(413, "单个附件不能超过 8 MB。")
+            content.extend(chunk)
+        if not content:
+            raise HTTPException(400, "附件内容为空。")
+        return JSONResponse(store.add_attachment(wish_id, filename, mime_type or "application/octet-stream", bytes(content)), status_code=201)
+
+    @router.get("/{wish_id}/attachments/{attachment_id}")
+    def download_attachment(wish_id: str, attachment_id: str, request: Request):
+        guard(request, False)
+        row, content = store.attachment(wish_id, attachment_id)
+        return Response(
+            content,
+            media_type=row["mime_type"],
+            headers={"Content-Disposition": f'attachment; filename="{safe_filename(row["filename"])}"'},
+        )
+
+    return router
+
+
+def wish_store_for(database_path: Path) -> WishStore:
+    path = Path(database_path)
+    return WishStore(path.with_suffix(".wishes.db"))
+
+
+def wish_agent_token() -> str:
+    return os.environ.get("TORCHCODE_WISH_TOKEN", "").strip()

@@ -31,3 +31,12 @@
   - `python scripts/check_release_evidence.py` (matched before/after `comparison_id` in `web/src/lib/quality-reports.json` + `docs/reports/<release>-YYYYMMDD.json`; see [docs/quality-evaluation.md](docs/quality-evaluation.md))
   - `python scripts/publish_transparency.py` (refreshes `web/public/evidence/`)
 - Problem import MCP tools: `problem_pack_format`, `preview_problem_pack`, `import_problem_pack` ([docs/torchcode-mcp.md](docs/torchcode-mcp.md)); CLI fallback `python scripts/import_problems.py PATH --apply`.
+
+## 3. Wish Pool Protocol（许愿池）
+
+1. 完成用户当前请求且 `git status` 干净后，执行 `python scripts/wish.py next --model <模型名>`（每次会话最多消费 1 条）。
+2. 返回空（阀门关闭、额度用尽、并发/待审已满、同 scope 冲突或没有可认领条目）就立刻结束，不要重试或绕过阀门。
+3. 拿到条目后：从 `main` 切分支 `wish/<id>`（或新建 worktree），按 Spec 实现并跑通验收命令与 `python scripts/check_architecture.py`，推送分支并 `gh pr create`，随后 `python scripts/wish.py done <id> <pr_url>`。
+4. 遇错或超时不死循环、不强推：执行 `python scripts/wish.py block <id> "<原因>"` 并停止。
+
+环境变量：`TORCHCODE_API_URL`（默认 `http://127.0.0.1:8000`）与 `TORCHCODE_WISH_TOKEN`（本地 Agent 访问 `/api/wishes` 的 Bearer 令牌；未配置时只能靠浏览器会话）。
