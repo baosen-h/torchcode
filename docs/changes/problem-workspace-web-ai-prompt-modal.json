@@ -1,0 +1,77 @@
+{
+  "change": {
+    "id": "problem-workspace-web-ai-prompt-modal",
+    "date": "2026-12-20",
+    "title": {
+      "zh-CN": "做题页「问 Web AI」：题目描述 / 题解双模式提示词弹窗（可附带我的代码、解法笔记与测试结果）",
+      "en": "Problem Workspace \"Ask Web AI\": dual-mode prompt modal for statements and solutions (optional code, notes and test results)"
+    },
+    "summary": {
+      "zh-CN": "把文档页「问 Web AI」的交互复用到题库做题页：1) 在做题页标签栏右侧新增一个安静的「问 Web AI」按钮，仅在「问题描述」与「题解」两个标签下显示，不新增常驻面板；2) 新增 `web/src/components/problem-web-ai-modal.tsx`：题目模式生成**不剧透**的提示词（题意讲解 → 思路引导 → 下一步引导，明确禁止给出完整代码或最终答案），题解模式生成逐步讲解 + 批改提示词；可选附带「我的当前代码」（与初始模板不同时默认勾选）、「我的解法笔记」、「最近一次测试结果」（失败用例、错误信息与 traceback）以及「官方题解」（题目模式下需手动勾选并标注会剧透），每一段都有字符预算与截断标记，弹窗底部可预览完整提示词；3) `task-workspace.tsx` 负责打开弹窗并传入题目、分类、提示、题解、草稿代码/笔记与最近测试结果；4) 将通用 `doc-webai-*` 弹窗样式从 `documents.css` 迁移到 `globals.css` 供文档页与做题页共用，并新增标签栏按钮与勾选项样式；5) 在 `translations.ts` 补齐 19 条中英文文案。",
+      "en": "Reuse the document reader's \"Ask Web AI\" interaction inside the problem workspace: 1) Add a quiet \"Ask Web AI\" button on the right of the workspace tab bar, visible only on the Problem statement and Solution tabs, with no persistent panel; 2) Add `web/src/components/problem-web-ai-modal.tsx`: problem mode builds a **spoiler-free** prompt (explain the statement → guide the approach → next-step questions, explicitly forbidding full code or final answers), while solution mode builds a step-by-step explanation + review prompt; optional sections include \"my current code\" (pre-selected when it differs from the template), \"my solution notes\", \"latest test results\" (failed cases, error messages and tracebacks) and the \"official solution\" (opt-in with a spoiler warning in problem mode), each with a character budget and truncation marker, plus a full prompt preview; 3) `task-workspace.tsx` opens the modal and passes the problem, categories, hint, solution, draft code/notes and latest test results; 4) Move the shared `doc-webai-*` modal styles from `documents.css` to `globals.css` so both pages reuse them, and add tab-bar button and toggle styles; 5) Add 19 bilingual strings to `translations.ts`."
+    }
+  },
+  "paths": {
+    "web": [
+      "web/src/components/problem-web-ai-modal.tsx",
+      "web/src/components/task-workspace.tsx",
+      "web/src/app/globals.css",
+      "web/src/app/documents.css",
+      "web/src/lib/translations.ts"
+    ]
+  },
+  "problem": {
+    "key": "torchcode-build.web-ai-prompt-section-budget",
+    "title": "按预算拼装 Web AI 提示词章节",
+    "title_en": "Assemble Web AI prompt sections within a character budget",
+    "difficulty": "Easy",
+    "categories": [
+      "Web 开发与数据工程/数据管线与解析器"
+    ],
+    "description": "实现 `prompt_sections(sections, budget)`，把「问 Web AI」提示词中非空的章节按顺序拼成一段 Markdown：跳过空白正文、按 `budget` 截断超长正文，并用空行分隔各章节。\n\n### 函数签名\n```python\ndef prompt_sections(sections: list[tuple[str, str]], budget: int) -> str:\n    # sections: [(heading, body), ...] 按顺序输出；全部为空时返回 \"\"\n    pass\n```\n\n### 行为要求\n- 先对 `body` 做 `strip()`，结果为空的章节**直接跳过**（标题也不输出）。\n- `budget` 必须为正整数，否则抛出 `ValueError`。\n- 超长正文保留前 `budget` 个字符，再换行追加 `…（已截断）`。\n- 每个章节输出为 `## {heading}` 换行接正文；章节之间用**一个空行**分隔。\n- 不修改输入列表与元组。\n\n### API 实现步骤\n校验 `budget` → `strip` 正文并过滤空章节 → 超长正文截断并追加标记 → 组装 `## heading\\nbody` → 用 `\"\\n\\n\".join(...)` 返回。",
+    "description_en": "Implement `prompt_sections(sections, budget)` to assemble the non-empty sections of an \"Ask Web AI\" prompt into Markdown in order: skip blank bodies, truncate bodies longer than `budget`, and separate sections with a blank line.\n\n### Signature\n```python\ndef prompt_sections(sections: list[tuple[str, str]], budget: int) -> str:\n    # sections: [(heading, body), ...] emitted in order; return \"\" when nothing remains\n    pass\n```\n\n### Requirements\n- `strip()` each body first; a section whose stripped body is empty is **skipped entirely** (its heading is not emitted).\n- `budget` must be a positive integer; otherwise raise `ValueError`.\n- An over-long body keeps its first `budget` characters, then a newline and `…（已截断）`.\n- Each section renders as `## {heading}` + newline + body; sections are joined by **one blank line**.\n- Do not mutate the input list or its tuples.\n\n### API Implementation Steps\nValidate `budget` → strip bodies and drop empty sections → truncate over-long bodies and append the marker → build `## heading\\nbody` blocks → return `\"\\n\\n\".join(blocks)`.",
+    "examples": [
+      {
+        "input": "prompt_sections([(\"题目描述\", \"  实现 A  \"), (\"提示\", \"   \"), (\"我的代码\", \"x = 1\\ny = 2\")], 5)",
+        "output": "## 题目描述\n实现 A\n\n## 我的代码\nx = 1\n…（已截断）",
+        "explanation": "空白「提示」被跳过；「我的代码」11 字超过预算 5，保留 `x = 1` 后追加截断标记。",
+        "explanation_en": "The blank hint is skipped; the 11-char code body exceeds budget 5, so it keeps `x = 1` and gets the truncation marker."
+      },
+      {
+        "input": "prompt_sections([(\"A\", \"abcdef\"), (\"B\", \"ab\")], 3)",
+        "output": "## A\nabc\n…（已截断）\n\n## B\nab",
+        "explanation": "先 `strip` 再比较预算：`ab` 不截断，`abcdef` 截为 `abc`。",
+        "explanation_en": "Strip before comparing with the budget: `ab` is untouched while `abcdef` is clipped to `abc`."
+      },
+      {
+        "input": "prompt_sections([(\"A\", \" \\n\\t\")], 10)",
+        "output": "",
+        "explanation": "唯一章节正文为空白，结果为空字符串。",
+        "explanation_en": "The only body is whitespace, so the result is an empty string."
+      }
+    ],
+    "initial_code": "# ✏️ YOUR IMPLEMENTATION HERE\n\ndef prompt_sections(sections: list[tuple[str, str]], budget: int) -> str:\n    # sections: [(heading, body), ...] 按顺序输出；正文为空的章节跳过\n    pass\n",
+    "solution": "### 背景与直觉\n做题页「问 Web AI」弹窗会把可选章节（题目描述、提示、我的笔记、我的代码、测试结果、官方题解）拼成一段提示词。空白章节必须消失，超长章节必须被压到预算内，这样提示词才稳定可控——本函数就是这个拼装器。\n\n### 核心思路与手算推演\n不变量：输出列表只包含 `(heading, clip(body))` 且 `clip(body)` 非空，顺序与输入一致。\n手算 `[('题目描述', '  实现 A  '), ('提示', '   '), ('我的代码', 'x = 1\\ny = 2')]`，`budget=5`：`strip` 得 `'实现 A'`（4 ≤ 5 保留）、`''`（跳过）、`'x = 1\\ny = 2'`（11 > 5 → `'x = 1' + '\\n…（已截断）'`），再拼接为 `## 题目描述\\n实现 A\\n\\n## 我的代码\\nx = 1\\n…（已截断）`。\n\n### 完整代码\n```python\ndef prompt_sections(sections: list[tuple[str, str]], budget: int) -> str:\n    if not isinstance(budget, int) or budget <= 0:\n        raise ValueError(\"budget must be a positive integer\")\n    blocks = []\n    for heading, body in sections:\n        text = body.strip()\n        if not text:\n            continue\n        if len(text) > budget:\n            text = text[:budget] + \"\\n…（已截断）\"\n        blocks.append(f\"## {heading}\\n{text}\")\n    return \"\\n\\n\".join(blocks)\n```\n\n### 复杂度分析\n设 `N` 为所有正文的总字符数：`strip`、切片与 `join` 各线性扫描一次，时间复杂度 $O(N)$，额外空间为输出字符串 $O(N)$。\n\n### 常见误区\n- **先截断再 strip**：`'  abcdef  '` 先切片会保留前导空格并浪费预算，应先 `strip()` 再与 `budget` 比较。\n- **保留空章节标题**：忘记过滤 `strip()` 后为空的正文，会输出孤立的 `## 提示`，让模型误以为内容缺失。\n- **用 `\"\\n\"` 拼接**：章节之间没有空行，Markdown 标题可能被并入上一段代码块而失去结构。\n\n**一句话记住**：先 strip 过滤空章节，再按预算截断追加标记，最后用 `\\n\\n` 连接。",
+    "solution_en": "### Context & Intuition\nThe problem workspace's \"Ask Web AI\" modal assembles optional sections (statement, hint, my notes, my code, test results, official solution) into one prompt. Blank sections must disappear and oversized ones must be clamped to a budget so the prompt stays predictable—this function is that assembler.\n\n### Core Idea & Hand-Worked Trace\nInvariant: the output list only contains `(heading, clip(body))` pairs whose clipped body is non-empty, in input order.\nTrace `[('题目描述', '  实现 A  '), ('提示', '   '), ('我的代码', 'x = 1\\ny = 2')]` with `budget=5`: strip gives `'实现 A'` (4 ≤ 5, kept), `''` (skipped), `'x = 1\\ny = 2'` (11 > 5 → `'x = 1' + '\\n…（已截断）'`); joined result: `## 题目描述\\n实现 A\\n\\n## 我的代码\\nx = 1\\n…（已截断）`.\n\n### Complete Code\n```python\ndef prompt_sections(sections: list[tuple[str, str]], budget: int) -> str:\n    if not isinstance(budget, int) or budget <= 0:\n        raise ValueError(\"budget must be a positive integer\")\n    blocks = []\n    for heading, body in sections:\n        text = body.strip()\n        if not text:\n            continue\n        if len(text) > budget:\n            text = text[:budget] + \"\\n…（已截断）\"\n        blocks.append(f\"## {heading}\\n{text}\")\n    return \"\\n\\n\".join(blocks)\n```\n\n### Complexity Analysis\nWith `N` total characters across all bodies, strip, slicing and join each scan linearly: $O(N)$ time and $O(N)$ extra space for the output.\n\n### Common Pitfalls\n- **Truncating before stripping**: slicing `'  abcdef  '` first keeps leading spaces and wastes budget; strip first, then compare with `budget`.\n- **Keeping empty headings**: forgetting to drop bodies that are blank after `strip()` emits a lone `## 提示`, making the model think content is missing.\n- **Joining with `\"\\n\"`**: without a blank line between sections, a Markdown heading can be swallowed by the preceding code block.\n\n**Key Takeaway**: Strip and drop empty sections, clip to the budget with a marker, then join with `\\n\\n`.",
+    "test_cases": [
+      {
+        "id": "skip-blank-and-truncate",
+        "name": "跳过空白章节并按预算截断",
+        "enabled": true,
+        "code": "assert prompt_sections([(\"题目描述\", \"  实现 A  \"), (\"提示\", \"   \"), (\"我的代码\", \"x = 1\\ny = 2\")], 5) == \"## 题目描述\\n实现 A\\n\\n## 我的代码\\nx = 1\\n…（已截断）\""
+      },
+      {
+        "id": "blank-and-immutable",
+        "name": "全部为空返回空串且不修改输入",
+        "enabled": true,
+        "code": "src = [(\"A\", \"  keep  \"), (\"B\", \"\\n\\t\")]\nassert prompt_sections(src, 10) == \"## A\\nkeep\"\nassert src == [(\"A\", \"  keep  \"), (\"B\", \"\\n\\t\")]\nassert prompt_sections([(\"A\", \" \\n\")], 10) == \"\""
+      },
+      {
+        "id": "invalid-budget",
+        "name": "非正整数预算抛出 ValueError",
+        "enabled": true,
+        "code": "raised = False\ntry:\n    prompt_sections([(\"A\", \"x\")], 0)\nexcept ValueError:\n    raised = True\nassert raised"
+      }
+    ]
+  }
+}

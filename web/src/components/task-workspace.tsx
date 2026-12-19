@@ -6,7 +6,7 @@ import { type ComponentType, type ReactNode, useEffect, useRef, useState, useSyn
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ArrowLeft, BookOpen, Check, ChevronDown, Code2, ExternalLink, FolderTree, Pencil, Play, RotateCcw, Trash2 } from "lucide-react";
+import { ArrowLeft, BookOpen, Bot, Check, ChevronDown, Code2, ExternalLink, FolderTree, Pencil, Play, RotateCcw, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { api, COMPLETION_LABELS, deleteCustomProblem, errorMessage, problemTitle, safeReturnPath, STATUS_LABELS, TaskDetails, TaskStatus, TestCase } from "@/lib/api";
 import { studyPlanPath, studyProblemPath } from "@/lib/study-plans";
@@ -20,6 +20,7 @@ import { Tip } from "./primitives";
 import { CategoryPicker, DifficultyBadge, ErrorNotice, Modal } from "./ui";
 import { DialogLoading, LoadingState } from "./loading-state";
 import type { SubmissionResponse } from "./test-results";
+import { ProblemWebAiModal, type ProblemWebAiMode } from "./problem-web-ai-modal";
 import { MarkdownContent as Markdown } from "./markdown-content";
 
 const Editor = dynamic(() => import("./workspace-code-editor"), { ssr: false, loading: LoadingState });
@@ -172,6 +173,7 @@ function LoadedWorkspace({ task, onTaskChange }: { task: TaskDetails; onTaskChan
   const [selectedCategories, setSelectedCategories] = useState(task.category_ids);
   const [confirmation, setConfirmation] = useState<"delete" | "reset" | null>(null);
   const [notesPreview, setNotesPreview] = useState(false);
+  const [webAiMode, setWebAiMode] = useState<ProblemWebAiMode | null>(null);
   const isCompact = useSyncExternalStore(subscribeToCompactWorkspace, isCompactWorkspace, isServerCompact);
   const [compactPanel, setCompactPanel] = useState<"details" | "editor">("details");
   const [hasOpenedEditor, setHasOpenedEditor] = useState(false);
@@ -317,8 +319,14 @@ function LoadedWorkspace({ task, onTaskChange }: { task: TaskDetails; onTaskChan
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [canRunCode]);
 
+  const categoryNames = sortCategoriesByLayer(categories.filter((category) => task.category_ids.includes(category.id))).map((category) => categoryLabel(category));
+
   const leftPane = (
-    <div className="workspace-left"><div className="workspace-tabs"><button className={activeTab === "problem" ? "active" : ""} onClick={() => setActiveTab("problem")}>{t("问题描述")}</button>{task.solution?.trim() && <button className={activeTab === "solution" ? "active" : ""} onClick={() => setActiveTab("solution")}>{t("题解")}</button>}{!isGuest && <button className={activeTab === "notes" ? "active" : ""} onClick={() => setActiveTab("notes")}>{t("我的解法")}</button>}{isCustom && <button className={activeTab === "tests" ? "active" : ""} onClick={() => setActiveTab("tests")}>{t("测试用例")}{testSuite.isDirty && <span className="tests-unsaved" aria-hidden="true" title={t("有未保存的用例")}>●</span>}</button>}<button className={activeTab === "results" ? "active" : ""} onClick={() => setActiveTab("results")}>{t("测试结果")}{results && results.mode !== "run" && <span className={results.success ? "text-success" : "text-error"}>{results.passed}/{results.total}</span>}</button></div>
+    <div className="workspace-left"><div className="workspace-tabs-row"><div className="workspace-tabs"><button className={activeTab === "problem" ? "active" : ""} onClick={() => setActiveTab("problem")}>{t("问题描述")}</button>{task.solution?.trim() && <button className={activeTab === "solution" ? "active" : ""} onClick={() => setActiveTab("solution")}>{t("题解")}</button>}{!isGuest && <button className={activeTab === "notes" ? "active" : ""} onClick={() => setActiveTab("notes")}>{t("我的解法")}</button>}{isCustom && <button className={activeTab === "tests" ? "active" : ""} onClick={() => setActiveTab("tests")}>{t("测试用例")}{testSuite.isDirty && <span className="tests-unsaved" aria-hidden="true" title={t("有未保存的用例")}>●</span>}</button>}<button className={activeTab === "results" ? "active" : ""} onClick={() => setActiveTab("results")}>{t("测试结果")}{results && results.mode !== "run" && <span className={results.success ? "text-success" : "text-error"}>{results.passed}/{results.total}</span>}</button></div>{(activeTab === "problem" || activeTab === "solution") && (
+        <Tip content={activeTab === "solution" ? t("复制题解与我的代码，生成 Web AI 讲解批改提示词") : t("复制题目描述、提示与我的代码，生成 Web AI 讲解引导提示词")}>
+          <button type="button" className="workspace-webai-btn" onClick={() => setWebAiMode(activeTab === "solution" ? "solution" : "problem")}><Bot size={14} /><span>{t("问 Web AI")}</span></button>
+        </Tip>
+      )}</div>
       <div className={`workspace-description ${activeTab === "notes" ? "notes-pane" : ""}`}>
         {activeTab === "problem" && <>
           <div className="task-title-row"><h1><span className="task-number">#{Number.isInteger(task.problem_number) ? String(task.problem_number).padStart(2, "0") : "—"}</span>{localizedTitle}</h1><div>{isCustom && <button className="icon-button" aria-label={t("编辑问题")} title={t("编辑问题")} disabled={isBusy || isSubmitting} onClick={() => setIsEditing(true)}><Pencil size={17} /></button>}{isCustom && <button className="text-button danger task-delete-button" type="button" disabled={isBusy || isSubmitting} onClick={() => { setError(""); setConfirmation("delete"); }}><Trash2 size={15} aria-hidden="true" />{t("删除问题")}</button>}</div></div>
@@ -405,6 +413,20 @@ function LoadedWorkspace({ task, onTaskChange }: { task: TaskDetails; onTaskChan
           ? <SplitView left={leftPane} right={rightPane} />
           : <div className="workspace-split-fallback">{leftPane}{rightPane}</div>}
     </div>
+    {webAiMode && <ProblemWebAiModal
+      mode={webAiMode}
+      title={localizedTitle}
+      difficulty={task.difficulty}
+      categories={categoryNames}
+      description={description || ""}
+      hint={task.hint || ""}
+      solution={solution || ""}
+      notes={draft.notes || ""}
+      code={draft.code || ""}
+      initialCode={task.initial_code || ""}
+      results={results}
+      onClose={() => setWebAiMode(null)}
+    />}
     {isEditing && <TaskForm task={task} onClose={() => setIsEditing(false)} onSaved={(updated) => { onTaskChange(updated); setIsEditing(false); if (activeTab === "solution" && !updated.solution?.trim()) setActiveTab("problem"); }} />}
     {isEditingCategories && <Modal title={t("调整题目分类")} onClose={() => setIsEditingCategories(false)} isBusy={isBusy}><p className="muted modal-intro">{t("一道题可以属于多个分类；取消全部选择后进入“未分类”。")}</p><CategoryPicker selected={selectedCategories} onChange={setSelectedCategories} /><ErrorNotice message={error} /><div className="modal-actions"><button className="button" onClick={() => setIsEditingCategories(false)} disabled={isBusy}>{t("取消")}</button><button className="button button-primary" disabled={isBusy} onClick={() => void saveCategories()}>{isBusy ? t("保存中…") : t("保存分类")}</button></div></Modal>}
     {confirmation && <Modal title={confirmation === "delete" ? t("删除这个问题？") : t("重置代码？")} onClose={() => setConfirmation(null)} isBusy={isBusy}><p className="muted">{confirmation === "delete" ? t("“{0}”及其个人解法、代码草稿和完成记录将被删除。建议先在题库页导出备份。", task.title) : t("当前代码草稿将恢复为题目的初始代码。个人解法和完成状态保留。")}</p><ErrorNotice message={error} /><div className="modal-actions"><button className="button" onClick={() => setConfirmation(null)} disabled={isBusy}>{t("取消")}</button><button className={`button ${confirmation === "delete" ? "button-danger" : "button-primary"}`} disabled={isBusy} onClick={() => { if (confirmation === "delete") { void deleteTask(); return; } updateDraft({ code: task.initial_code }); setFailedResult(null); sendRun({ type: "RESET" }); setConfirmation(null); toast.success(t("代码已重置为初始模板")); }}>{isBusy ? t("处理中…") : confirmation === "delete" ? t("确认删除") : t("重置代码")}</button></div></Modal>}

@@ -119,7 +119,8 @@
         "web/public/covers/cover-architecture.jpg",
         "web/src/lib/activity-heatmap.ts",
         "web/src/components/math-markdown.tsx",
-        "web/src/components/test-cases-editor.tsx"
+        "web/src/components/test-cases-editor.tsx",
+        "web/src/components/problem-web-ai-modal.tsx"
       ]
     },
     {
@@ -206,6 +207,20 @@
     }
   ],
   "changes": [
+    {
+      "id": "problem-workspace-web-ai-prompt-modal",
+      "date": "2026-12-20",
+      "title": {
+        "zh-CN": "做题页「问 Web AI」：题目描述 / 题解双模式提示词弹窗（可附带我的代码、解法笔记与测试结果）",
+        "en": "Problem Workspace \"Ask Web AI\": dual-mode prompt modal for statements and solutions (optional code, notes and test results)"
+      },
+      "summary": {
+        "zh-CN": "把文档页「问 Web AI」的交互复用到题库做题页：1) 在做题页标签栏右侧新增一个安静的「问 Web AI」按钮，仅在「问题描述」与「题解」两个标签下显示，不新增常驻面板；2) 新增 `web/src/components/problem-web-ai-modal.tsx`：题目模式生成**不剧透**的提示词（题意讲解 → 思路引导 → 下一步引导，明确禁止给出完整代码或最终答案），题解模式生成逐步讲解 + 批改提示词；可选附带「我的当前代码」（与初始模板不同时默认勾选）、「我的解法笔记」、「最近一次测试结果」（失败用例、错误信息与 traceback）以及「官方题解」（题目模式下需手动勾选并标注会剧透），每一段都有字符预算与截断标记，弹窗底部可预览完整提示词；3) `task-workspace.tsx` 负责打开弹窗并传入题目、分类、提示、题解、草稿代码/笔记与最近测试结果；4) 将通用 `doc-webai-*` 弹窗样式从 `documents.css` 迁移到 `globals.css` 供文档页与做题页共用，并新增标签栏按钮与勾选项样式；5) 在 `translations.ts` 补齐 19 条中英文文案。",
+        "en": "Reuse the document reader's \"Ask Web AI\" interaction inside the problem workspace: 1) Add a quiet \"Ask Web AI\" button on the right of the workspace tab bar, visible only on the Problem statement and Solution tabs, with no persistent panel; 2) Add `web/src/components/problem-web-ai-modal.tsx`: problem mode builds a **spoiler-free** prompt (explain the statement → guide the approach → next-step questions, explicitly forbidding full code or final answers), while solution mode builds a step-by-step explanation + review prompt; optional sections include \"my current code\" (pre-selected when it differs from the template), \"my solution notes\", \"latest test results\" (failed cases, error messages and tracebacks) and the \"official solution\" (opt-in with a spoiler warning in problem mode), each with a character budget and truncation marker, plus a full prompt preview; 3) `task-workspace.tsx` opens the modal and passes the problem, categories, hint, solution, draft code/notes and latest test results; 4) Move the shared `doc-webai-*` modal styles from `documents.css` to `globals.css` so both pages reuse them, and add tab-bar button and toggle styles; 5) Add 19 bilingual strings to `translations.ts`."
+      },
+      "problemKey": "torchcode-build.web-ai-prompt-section-budget",
+      "problemId": "custom_416db7c619d6520f86f9fadb7cf1fcb0"
+    },
     {
       "id": "webai-prompt-dedup-and-example-io-cards",
       "date": "2026-12-17",
