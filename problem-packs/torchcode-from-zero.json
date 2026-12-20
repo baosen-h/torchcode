@@ -123,7 +123,8 @@
           "torchcode-build.filter-wish-queue",
           "torchcode-build.delete-scoped-wish-attachment",
           "torchcode-build.preserve-markdown-soft-breaks",
-          "torchcode-build.batch-claim-wishes-with-limit"
+          "torchcode-build.batch-claim-wishes-with-limit",
+          "torchcode-build.safe-i18n-template-filter"
         ]
       },
       {
@@ -4379,6 +4380,54 @@
           "name": "同排序稳定与零额度边界",
           "enabled": true,
           "code": "wishes=[{'id':'first','status':'ready','scope':'ui','rank':1},{'id':'second','status':'ready','scope':'ui','rank':1}]\nassert select_wish_batch(wishes, set(), 2, 2) == (['first', 'second'], 0)\nassert select_wish_batch(wishes, set(), 0, 5) == ([], 5)\nassert select_wish_batch(wishes, set(), 3, 0) == ([], 0)"
+        }
+      ]
+    },
+    {
+      "key": "torchcode-build.safe-i18n-template-filter",
+      "title": "过滤会导致通配误伤的 i18n 模板词条",
+      "title_en": "Filter unsafe wildcard-only i18n template entries",
+      "difficulty": "Easy",
+      "categories": [
+        "Web 开发与数据工程/前端状态、渲染与交互"
+      ],
+      "description": "实现 `filter_safe_templates(entries)`，从双语翻译字典中筛出可安全用于正反向正则模板匹配的词条，避免诸如 `\"{0} 条\": \"{0}\"` 在反向匹配时变成全通配正则误伤任意文本。\n\n### 函数签名\n```python\ndef filter_safe_templates(entries: dict[str, str]) -> list[tuple[str, str]]:\n    pass\n```\n\n### 行为要求\n- 仅保留键（中文）中至少包含一个占位符 `{0}`、`{1}`…（正则 `\\{\\d+\\}`）的词条。\n- 跳过键为 `\"{0}：{1}\"` 的通用拼接模板。\n- 只有当**键**和**值**在移除全部 `{数字}` 占位符并去首尾空白后**均非空**（各自都保留至少 1 个字面字符）时，该词条才视为安全模板。\n- 按原字典遍历顺序返回 `[(zh, en), ...]`，不修改输入字典。",
+      "description_en": "Implement `filter_safe_templates(entries)` to select bilingual dictionary entries safe for bidirectional regex template matching, preventing placeholder-only targets like `\"{0} 条\": \"{0}\"` from matching arbitrary strings.\n\n### Signature\n```python\ndef filter_safe_templates(entries: dict[str, str]) -> list[tuple[str, str]]:\n    pass\n```\n\n### Requirements\n- Keep only entries whose key contains at least one placeholder matching `\\{\\d+\\}`.\n- Skip the generic join entry `\"{0}：{1}\"`.\n- Keep an entry only when BOTH key and value still contain at least one non-whitespace literal character after removing all `{\\d+}` placeholders.\n- Return `[(zh, en), ...]` preserving dictionary iteration order without mutating the input.",
+      "examples": [
+        {
+          "input": "filter_safe_templates({'{0} 条': '{0}', '创建于 {0}': 'Created {0}', '已完成': 'Done'})",
+          "output": "[('创建于 {0}', 'Created {0}')]",
+          "explanation": "'{0} 条' 的英文端去掉占位符后为空不安全；'已完成' 不含占位符；仅 '创建于 {0}' 保留。",
+          "explanation_en": "'{0} 条' has an empty literal target; '已完成' has no placeholder; only '创建于 {0}' is safe."
+        },
+        {
+          "input": "filter_safe_templates({'{0}：{1}': '{0}: {1}', '共 {0} 页': '{0} pages'})",
+          "output": "[('共 {0} 页', '{0} pages')]",
+          "explanation": "跳过通用拼接模板 '{0}：{1}'，保留两端都有字面锚点的模板。",
+          "explanation_en": "Skip '{0}：{1}' and retain the anchored template."
+        }
+      ],
+      "initial_code": "# ✏️ YOUR IMPLEMENTATION HERE\n\ndef filter_safe_templates(entries: dict[str, str]) -> list[tuple[str, str]]:\n    pass\n",
+      "solution": "### 背景与直觉\n反向模板翻译会把英文模板里的 `{0}` 展开为通配捕获组 `([\\s\\S]*?)`。如果某条翻译的英文值仅仅是 `\"{0}\"`，就会生成 `^([\\s\\S]*?)$`，把所有未命中字典的中文字符串错误改写成 `\"原文 条\"`。\n\n### 核心思路与手算推演\n编译占位符正则 `_PLACEHOLDER = re.compile(r'\\{\\d+\\}')`。遍历 `entries.items()`：若键含占位符、键不等于 `\"{0}：{1}\"`，且 `_PLACEHOLDER.sub('', zh).strip()` 与 `_PLACEHOLDER.sub('', en).strip()` 均非空，则加入结果列表。\n\n### 完整代码\n```python\nimport re\n\n_PLACEHOLDER = re.compile(r'\\{\\d+\\}')\n\ndef filter_safe_templates(entries: dict[str, str]) -> list[tuple[str, str]]:\n    safe = []\n    for zh, en in entries.items():\n        if zh == '{0}：{1}' or not _PLACEHOLDER.search(zh):\n            continue\n        if _PLACEHOLDER.sub('', zh).strip() and _PLACEHOLDER.sub('', en).strip():\n            safe.append((zh, en))\n    return safe\n```\n\n### 复杂度分析\n对字典中总字符数 $S$ 线性扫描一次，时间复杂度为 $O(S)$，额外空间复杂度为输出列表大小。\n\n### 常见误区\n只校验中文键是否含字面字符、忘记校验英文值，仍会在反向翻译时触发全通配误匹配。\n\n**一句话记住**\n正反向模板匹配必须要求中英文两端去掉占位符后都有字面锚点。",
+      "solution_en": "### Context & Intuition\nReverse template matching expands `{0}` into a wildcard capture group `([\\s\\S]*?)`. If an English template is just `\"{0}\"`, its regex `^([\\s\\S]*?)$` matches every unmapped string and corrupts Chinese labels.\n\n### Core Idea & Hand-Worked Trace\nCompile `_PLACEHOLDER = re.compile(r'\\{\\d+\\}')`. Iterate through `entries.items()`, skip `\"{0}：{1}\"` or keys without placeholders, and keep `(zh, en)` only when both strings remain non-empty after stripping placeholders and whitespace.\n\n### Complete Code\n```python\nimport re\n\n_PLACEHOLDER = re.compile(r'\\{\\d+\\}')\n\ndef filter_safe_templates(entries: dict[str, str]) -> list[tuple[str, str]]:\n    safe = []\n    for zh, en in entries.items():\n        if zh == '{0}：{1}' or not _PLACEHOLDER.search(zh):\n            continue\n        if _PLACEHOLDER.sub('', zh).strip() and _PLACEHOLDER.sub('', en).strip():\n            safe.append((zh, en))\n    return safe\n```\n\n### Complexity Analysis\nLinear pass over total character count $S$: $O(S)$ time and output-proportional space.\n\n### Common Pitfalls\nChecking only the source key while ignoring the target value still allows catch-all reverse regexes.\n\n**Key Takeaway**\nRequire non-empty literal anchors on both sides of every bidirectional i18n template.",
+      "test_cases": [
+        {
+          "id": "wildcard_reject",
+          "name": "拦截纯占位符通配词条",
+          "enabled": true,
+          "code": "data = {'{0} 条': '{0}', '{0}': '{0} items', '创建于 {0}': 'Created {0}'}\nassert filter_safe_templates(data) == [('创建于 {0}', 'Created {0}')]"
+        },
+        {
+          "id": "plain_and_join",
+          "name": "过滤无占位符与通用冒号拼接",
+          "enabled": true,
+          "code": "data = {'已完成': 'Done', '{0}：{1}': '{0}: {1}', '待审 {0}/{1}': 'Review {0}/{1}'}\nassert filter_safe_templates(data) == [('待审 {0}/{1}', 'Review {0}/{1}')]"
+        },
+        {
+          "id": "order_and_immutability",
+          "name": "保序与不修改原字典",
+          "enabled": true,
+          "code": "data = {'共 {0} 页': '{0} pages', '{0} 个附件': '{0} attachments', '{0}   ': '   {0}'}\nsnap = dict(data)\nassert filter_safe_templates(data) == [('共 {0} 页', '{0} pages'), ('{0} 个附件', '{0} attachments')]\nassert data == snap"
         }
       ]
     }

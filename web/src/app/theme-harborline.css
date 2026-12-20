@@ -1281,6 +1281,7 @@ html[data-theme="light"] .wishlist-valve-trigger:hover:not(:disabled) {
   border-color: #cbd5e1;
 }
 html[data-theme="light"] .wishlist-search,
+html[data-theme="light"] .wishlist-sort-toggle,
 html[data-theme="light"] .wishlist-execution,
 html[data-theme="light"] .wishlist-spec,
 html[data-theme="light"] .wishlist-attachment,

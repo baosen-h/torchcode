@@ -84,11 +84,23 @@ function getReverseMap() {
   return reverseMap;
 }
 
+const HAS_CJK_RE = /[\u4e00-\u9fff]/;
+
+function hasLiteralTemplateText(template: string): boolean {
+  return template.replace(/\{\d+\}/g, "").trim().length > 0;
+}
+
 function getTemplates() {
   if (!englishDict) return null;
   if (!templateEntries) {
     templateEntries = Object.entries(englishDict)
-      .filter(([key]) => /\{\d+\}/.test(key) && key !== "{0}：{1}")
+      .filter(
+        ([key, value]) =>
+          /\{\d+\}/.test(key) &&
+          key !== "{0}：{1}" &&
+          hasLiteralTemplateText(key) &&
+          hasLiteralTemplateText(value),
+      )
       .map(([chinese, english]) => ({
         chinese,
         english,
@@ -108,7 +120,9 @@ export function translateFor(locale: Locale, message: string, ...values: Value[]
   }
   const exact = locale === "en" ? englishDict[message] : getReverseMap()?.get(message);
   if (exact !== undefined) return interpolate(exact, values);
-  if (values.length || (locale === "zh-CN" && Object.hasOwn(englishDict, message))) return interpolate(message, values);
+  if (values.length || (locale === "zh-CN" && (Object.hasOwn(englishDict, message) || HAS_CJK_RE.test(message)))) {
+    return interpolate(message, values);
+  }
   if (message.includes("\n")) return message.split("\n").map((line) => translateFor(locale, line)).join("\n");
   const templates = getTemplates();
   if (templates) {

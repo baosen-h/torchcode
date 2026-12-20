@@ -1,50 +1,42 @@
 {
   "protocol": 2,
   "date": "2026-12-20",
-  "previous_release": "wishlist-ui-stitch-polish-newlines-and-idea-prompt",
-  "current_release": "wishlist-batch-claim-markup-nav-and-problem-notes-parity",
+  "previous_release": "wishlist-batch-claim-markup-nav-and-problem-notes-parity",
+  "current_release": "wishlist-i18n-reverse-template-fix-and-latest-first-timestamps",
   "comparison_id": "wishlist-delete-20261220",
   "profile": "windows-local-v2",
   "runs": 9,
   "dataset_sha256": "9940cfac68f8d6a88e25541e015c3f5cf57e9b065a60d71c32993d025c10918e",
   "metrics": {
     "library-desktop": {
-      "before_ms": 137,
-      "after_ms": 136,
-      "delta_pct": -0.7
+      "before_ms": 136,
+      "after_ms": 141,
+      "delta_pct": 3.7
     },
     "problem-desktop": {
-      "before_ms": 129,
-      "after_ms": 131,
-      "delta_pct": 1.6
+      "before_ms": 131,
+      "after_ms": 129,
+      "delta_pct": -1.5
     },
     "library-mobile": {
-      "before_ms": 907,
-      "after_ms": 976,
-      "delta_pct": 7.6
+      "before_ms": 976,
+      "after_ms": 898,
+      "delta_pct": -8.0
     },
     "problem-mobile": {
-      "before_ms": 925,
-      "after_ms": 1079,
-      "delta_pct": 16.6
+      "before_ms": 1079,
+      "after_ms": 927,
+      "delta_pct": -14.1
     }
   },
-  "measurement_scope": "Single before/after pair on frozen data. Candidate workflows, 91/91 course reference checks, design tokens, UI/UX, and accessibility checks passed. Timing differences are descriptive.",
+  "measurement_scope": "Single before/after pair on frozen data. Candidate workflows, 92/92 course reference checks, and Playwright EN/ZH i18n + timestamp checks passed. Timing differences are descriptive.",
   "validation": {
-    "wish_api_tests": 22,
-    "problem_annotation_tests": 6,
-    "backend_result": "passed",
     "typescript": "passed",
     "lint": "passed",
     "production_build": "passed",
-    "design_tokens": "passed",
-    "ui_and_ux_audit": "passed",
-    "accessibility": "passed",
-    "batch_claim_and_direct_merge": "passed",
-    "inline_title_edit": "passed",
-    "wishlist_account_menu_nav": "passed",
-    "wishlist_image_markup": "passed",
-    "problem_notes_unified_and_clear_all": "passed",
+    "wishlist_en_no_mixed_cjk": "passed",
+    "wishlist_zh_no_reverse_tiao_bug": "passed",
+    "wishlist_latest_first_and_timestamps": "passed",
     "workflow_failures": 0
   }
 }

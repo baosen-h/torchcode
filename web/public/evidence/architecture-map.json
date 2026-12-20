@@ -220,6 +220,20 @@
   ],
   "changes": [
     {
+      "id": "wishlist-i18n-reverse-template-fix-and-latest-first-timestamps",
+      "date": "2026-12-20",
+      "title": {
+        "zh-CN": "修复许愿池中英混杂与“已完成 条”反向模板错配，并新增倒序时间展示",
+        "en": "Fix wish pool i18n mixed labels, reverse-template suffix bug, and add latest-first timestamps"
+      },
+      "summary": {
+        "zh-CN": "批量交付 3 项许愿池体验修复：1）补齐「待认领」「已完成」「标题」等英文词条，消除英文模式下的中英混杂；2）修复 i18n 反向模板匹配漏洞（原 \"{0} 条\": \"{0}\" 生成通配正则且未跳过中文原文，导致切回中文后未收录词条被误拼“ 条”变成“已完成 条 / 待认领 条”）；3）许愿列表默认按创建时间从最新到最旧倒序排列，并对照更新日志风格在每条卡片与详情头部展示等宽时间戳（YYYY-MM-DD HH:mm），同时提供「最新优先 / 队列顺序」一键切换。",
+        "en": "Deliver 3 wish-pool fixes in one batch: (1) add missing English translations for Ready/Done/Title to remove mixed-language tabs; (2) fix the i18n reverse-template wildcard bug where placeholder-only entries like \"{0} 条\": \"{0}\" appended \" 条\" to Chinese strings after toggling English back to Chinese; (3) show monospace update-log-style timestamps on wish rows and detail headers, defaulting the list to newest-first with a Latest/Queue sort toggle."
+      },
+      "problemKey": "torchcode-build.safe-i18n-template-filter",
+      "problemId": "custom_4d813235b8b55aeabd8704cc37cf94c7"
+    },
+    {
       "id": "wishlist-batch-claim-markup-nav-and-problem-notes-parity",
       "date": "2026-12-20",
       "title": {

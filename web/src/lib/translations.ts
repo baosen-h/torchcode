@@ -1414,4 +1414,12 @@ export const ENGLISH: Record<string, string> = {
   "清空全部": "Clear all",
   "确认清空": "Confirm clear",
   "点击写下你的理解、推导或疑问…": "Click to add your understanding, derivation, or question…",
+  "待认领": "Ready",
+  "已完成": "Done",
+  "标题": "Title",
+  "最新优先": "Newest first",
+  "队列顺序": "Queue order",
+  "排序切换": "Switch sort order",
+  "创建于 {0}": "Created {0}",
+  "更新于 {0}": "Updated {0}",
 };

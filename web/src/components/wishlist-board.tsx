@@ -133,6 +133,24 @@ function elapsed(startedAt: string, now: number) {
 function fileSize(bytes: number) {
   return bytes < 1024 ? `${bytes} B` : `${Math.round(bytes / 1024)} KB`;
 }
+function formatWishTime(iso: string, hydrated: boolean) {
+  if (!iso) return "";
+  if (!hydrated) return iso.slice(0, 10);
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return iso.slice(0, 10);
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, "0");
+  const d = String(date.getDate()).padStart(2, "0");
+  const hh = String(date.getHours()).padStart(2, "0");
+  const mm = String(date.getMinutes()).padStart(2, "0");
+  return `${y}-${m}-${d} ${hh}:${mm}`;
+}
+function sortWishesLatestFirst(wishes: Wish[]) {
+  return [...wishes].sort((a, b) => {
+    const timeDiff = (Date.parse(b.created_at) || 0) - (Date.parse(a.created_at) || 0);
+    return timeDiff !== 0 ? timeDiff : b.rank - a.rank;
+  });
+}
 function attachmentSrc(item: Attachment) {
   return item.created_at ? `${item.url}?v=${encodeURIComponent(item.created_at)}` : item.url;
 }
@@ -156,9 +174,11 @@ export function WishlistBoard({
   const { account } = useLibraryIdentity();
   const canEdit = !account || account.role === "owner";
   const [snapshot, setSnapshot] = useState(initialSnapshot);
-  const [selectedId, setSelectedId] = useState(
-    initialSnapshot?.wishes[0]?.id ?? "",
-  );
+  const [sortMode, setSortMode] = useState<"latest" | "queue">("latest");
+  const [selectedId, setSelectedId] = useState(() => {
+    if (!initialSnapshot?.wishes.length) return "";
+    return sortWishesLatestFirst(initialSnapshot.wishes)[0]?.id ?? "";
+  });
   const [filter, setFilter] = useState<(typeof FILTERS)[number]>("all");
   const [query, setQuery] = useState("");
   const [error, setError] = useState("");
@@ -191,14 +211,18 @@ export function WishlistBoard({
     snapshot?.wishes.find((wish) => wish.id === selectedId) ?? null;
   const config = snapshot?.config;
   const telemetry = snapshot?.telemetry;
-  const visible =
-    snapshot?.wishes.filter(
-      (wish) =>
-        (filter === "all" || wish.status === filter) &&
-        `${wish.title} ${wish.scope} ${wish.claimed_by_model}`
-          .toLocaleLowerCase()
-          .includes(query.toLocaleLowerCase()),
-    ) ?? [];
+  const orderedWishes = snapshot
+    ? sortMode === "latest"
+      ? sortWishesLatestFirst(snapshot.wishes)
+      : snapshot.wishes
+    : [];
+  const visible = orderedWishes.filter(
+    (wish) =>
+      (filter === "all" || wish.status === filter) &&
+      `${wish.title} ${wish.scope} ${wish.claimed_by_model}`
+        .toLocaleLowerCase()
+        .includes(query.toLocaleLowerCase()),
+  );
 
   const load = useCallback(async (manual = false) => {
     if (mutation.current) return;
@@ -212,7 +236,7 @@ export function WishlistBoard({
       setSelectedId((current) =>
         data.wishes.some((wish) => wish.id === current)
           ? current
-          : (data.wishes[0]?.id ?? ""),
+          : (sortWishesLatestFirst(data.wishes)[0]?.id ?? ""),
       );
     } catch (failure) {
       if (request === generation.current) setError(errorMessage(failure));
@@ -251,7 +275,7 @@ export function WishlistBoard({
       setSelectedId((current) =>
         data.wishes.some((wish) => wish.id === current)
           ? current
-          : (data.wishes[0]?.id ?? ""),
+          : (sortWishesLatestFirst(data.wishes)[0]?.id ?? ""),
       );
       setError("");
       return true;
@@ -596,15 +620,27 @@ export function WishlistBoard({
                 <RefreshCw size={13} className={isRefreshing ? "spin" : ""} />
               </button>
             </div>
-            <label className="wishlist-search">
-              <Search size={13} />
-              <input
-                aria-label={t("搜索许愿标题或模块…")}
-                placeholder={t("搜索许愿标题或模块…")}
-                value={query}
-                onChange={(event) => setQuery(event.target.value)}
-              />
-            </label>
+            <div className="wishlist-search-bar">
+              <label className="wishlist-search">
+                <Search size={13} />
+                <input
+                  aria-label={t("搜索许愿标题或模块…")}
+                  placeholder={t("搜索许愿标题或模块…")}
+                  value={query}
+                  onChange={(event) => setQuery(event.target.value)}
+                />
+              </label>
+              <button
+                type="button"
+                className="wishlist-sort-toggle"
+                aria-label={t("排序切换")}
+                onClick={() =>
+                  setSortMode((mode) => (mode === "latest" ? "queue" : "latest"))
+                }
+              >
+                {t(sortMode === "latest" ? "最新优先" : "队列顺序")}
+              </button>
+            </div>
           </div>
           <div className="wishlist-rows" aria-busy={isLoading || isBusy}>
             {isLoading && (
@@ -683,6 +719,14 @@ export function WishlistBoard({
                   >
                     <span className="wishlist-row-title">{wish.title}</span>
                     <span className="wishlist-row-meta">
+                      {wish.created_at && (
+                        <time
+                          className="wishlist-row-time"
+                          dateTime={wish.created_at}
+                        >
+                          {formatWishTime(wish.created_at, now > 0)}
+                        </time>
+                      )}
                       {wish.claimed_by_model && (
                         <span className="wishlist-chip model">
                           {wish.claimed_by_model}
@@ -714,7 +758,7 @@ export function WishlistBoard({
                     {wish.scope}
                   </span>
                 </div>
-                {snapshot?.window_rank === wish.rank && (
+                {sortMode === "queue" && snapshot?.window_rank === wish.rank && (
                   <div className="wishlist-cut">
                     <span>{t("本次消费截止")}</span>
                   </div>
@@ -830,6 +874,23 @@ export function WishlistBoard({
                         ? ` · ${selected.claimed_by_model}`
                         : ""}
                     </span>
+                    {selected.created_at && (
+                      <time
+                        className="wishlist-row-time"
+                        dateTime={selected.created_at}
+                      >
+                        {t("创建于 {0}", formatWishTime(selected.created_at, now > 0))}
+                      </time>
+                    )}
+                    {selected.updated_at &&
+                      selected.updated_at !== selected.created_at && (
+                        <time
+                          className="wishlist-row-time"
+                          dateTime={selected.updated_at}
+                        >
+                          {t("更新于 {0}", formatWishTime(selected.updated_at, now > 0))}
+                        </time>
+                      )}
                   </div>
                 </div>
                 <div className="wishlist-detail-actions">
