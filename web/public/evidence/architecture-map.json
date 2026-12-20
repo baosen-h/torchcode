@@ -220,6 +220,20 @@
   ],
   "changes": [
     {
+      "id": "wishlist-ui-stitch-polish-newlines-and-idea-prompt",
+      "date": "2026-12-20",
+      "title": {
+        "zh-CN": "许愿池自动加载、回车换行渲染、Web AI 想法补全与 Stitch 视觉规范升级",
+        "en": "Wish pool auto-refresh, Enter newline preservation, idea-focused Web AI prompt, and Stitch UI alignment"
+      },
+      "summary": {
+        "zh-CN": "修复进入许愿池时受 Next.js 路由缓存影响必须手动刷新才显示条目的问题，改为挂载与标签页聚焦时自动无缓存拉取最新队列；为许愿池需求说明启用代码块与公式安全的软换行保留，直接回车即渲染换行；将 Web AI 提示词与模板从“验收命令”重构为“补全遗漏细节与可直接贴回的清晰 Spec”，测试验收交由执行 Agent 负责，并支持补充重点提问；对照 Google Stitch 基准图完成 1640px 容器对齐、全页 >=12px 字体规范、阀门下拉替换统一 Radix Select、状态彩色胶囊、内嵌需求说明卡片与浅色模式同步。",
+        "en": "Fetch fresh wish-pool data on mount and tab visibility instead of skipping when Next.js router cache passes a stale snapshot; preserve single Enter line breaks in wish specifications while keeping fenced code and math blocks intact; refocus the Web AI prompt and spec template on completing user ideas rather than user-written verification commands; align layout to the 1640px Stitch-checked shell with >=12px controls, Radix Select valve dropdowns, tinted status pills, elevated spec card, and light-mode parity."
+      },
+      "problemKey": "torchcode-build.preserve-markdown-soft-breaks",
+      "problemId": "custom_116e82c15fe5581483784a4d38e5e738"
+    },
+    {
       "id": "wishlist-wish-and-attachment-deletion",
       "date": "2026-12-20",
       "title": {

@@ -108,7 +108,7 @@ const FILTERS = [
   "done",
   "draft",
 ] as const;
-const SPEC_TEMPLATE = `## 目标与范围\n\n- 要解决的问题\n- 实现范围\n\n## 涉及文件\n\n- \n\n## 验收与测试命令\n\n- \n`;
+const SPEC_TEMPLATE = `## 现象与痛点\n\n- 现在哪里不好用，或遇到了什么问题\n\n## 期望效果\n\n- 改完后希望怎样交互或展示\n\n## 补充细节（可选）\n\n- \n`;
 
 function StatusIcon({ status }: { status: WishStatus }) {
   if (status === "running")
@@ -155,6 +155,7 @@ export function WishlistBoard({
   const [query, setQuery] = useState("");
   const [error, setError] = useState("");
   const [isLoading, setIsLoading] = useState(!initialSnapshot);
+  const [isRefreshing, setIsRefreshing] = useState(false);
   const [isBusy, setIsBusy] = useState(false);
   const mutation = useRef(false);
   const generation = useRef(0);
@@ -189,11 +190,12 @@ export function WishlistBoard({
           .includes(query.toLocaleLowerCase()),
     ) ?? [];
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (manual = false) => {
     if (mutation.current) return;
     const request = ++generation.current;
+    if (manual) setIsRefreshing(true);
     try {
-      const data = await api<Snapshot>("/wishes");
+      const data = await api<Snapshot>("/wishes", { cache: "no-store" });
       if (request !== generation.current) return;
       setSnapshot(data);
       setError("");
@@ -205,16 +207,24 @@ export function WishlistBoard({
     } catch (failure) {
       if (request === generation.current) setError(errorMessage(failure));
     } finally {
-      setIsLoading(false);
+      if (request === generation.current) {
+        setIsLoading(false);
+        setIsRefreshing(false);
+      }
     }
   }, []);
   useEffect(() => {
-    if (!initialSnapshot) void load();
-    const refresh = window.setInterval(() => {
+    void load();
+    const onVisible = () => {
       if (!document.hidden) void load();
-    }, 15000);
-    return () => window.clearInterval(refresh);
-  }, [load, initialSnapshot]);
+    };
+    const refresh = window.setInterval(onVisible, 15000);
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      window.clearInterval(refresh);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, [load]);
   useEffect(() => {
     const timer = window.setInterval(() => setNow(Date.now()), 1000);
     return () => window.clearInterval(timer);
@@ -301,6 +311,7 @@ export function WishlistBoard({
 
   return (
     <main className="wishlist-page">
+      <div className="wishlist-shell">
       <div className="wishlist-toolbar">
         <div className="wishlist-heading">
           <h1>{t("许愿池")}</h1>
@@ -382,61 +393,84 @@ export function WishlistBoard({
                   }
                 />
               </label>
-              <label className="wishlist-valve-row">
-                {t("搜索指定某条")}
-                <select
-                  className="field"
-                  aria-label={t("搜索指定某条")}
-                  value={config?.target_wish_id || ""}
+              <div className="wishlist-valve-row">
+                <span>{t("搜索指定某条")}</span>
+                <Select
+                  value={config?.target_wish_id || "__none__"}
                   disabled={isBusy}
-                  onChange={(event) => {
-                    if (event.target.value)
-                      patchConfig({ target_wish_id: event.target.value });
+                  onValueChange={(value) => {
+                    if (value === "__none__") {
+                      patchConfig({ clear_target: true });
+                    } else {
+                      patchConfig({ target_wish_id: value });
+                    }
                   }}
                 >
-                  <option value="">{t("选择待认领许愿")}</option>
-                  {snapshot?.wishes
-                    .filter((wish) => wish.status === "ready")
-                    .map((wish) => (
-                      <option key={wish.id} value={wish.id}>
-                        {wish.title}
-                      </option>
+                  <SelectTrigger
+                    aria-label={t("搜索指定某条")}
+                    className="wishlist-valve-select"
+                  >
+                    <SelectValue placeholder={t("选择待认领许愿")} />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="__none__">
+                      {t("不指定（按顺序消费）")}
+                    </SelectItem>
+                    {snapshot?.wishes
+                      .filter((wish) => wish.status === "ready")
+                      .map((wish) => (
+                        <SelectItem key={wish.id} value={wish.id}>
+                          {wish.title}
+                        </SelectItem>
+                      ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="wishlist-valve-row">
+                <span>{t("并发上限")}</span>
+                <Select
+                  value={String(config?.max_concurrency ?? 1)}
+                  disabled={isBusy}
+                  onValueChange={(value) =>
+                    patchConfig({ max_concurrency: Number(value) })
+                  }
+                >
+                  <SelectTrigger
+                    aria-label={t("并发上限")}
+                    className="wishlist-valve-select"
+                  >
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="1">1</SelectItem>
+                    <SelectItem value="2">2</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="wishlist-valve-row">
+                <span>{t("待审上限")}</span>
+                <Select
+                  value={String(config?.max_in_review ?? 3)}
+                  disabled={isBusy}
+                  onValueChange={(value) =>
+                    patchConfig({ max_in_review: Number(value) })
+                  }
+                >
+                  <SelectTrigger
+                    aria-label={t("待审上限")}
+                    className="wishlist-valve-select"
+                  >
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {[1, 2, 3].map((limit) => (
+                      <SelectItem key={limit} value={String(limit)}>
+                        {limit}
+                      </SelectItem>
                     ))}
-                </select>
-              </label>
-              <label className="wishlist-valve-row">
-                {t("并发上限")}
-                <select
-                  className="field"
-                  aria-label={t("并发上限")}
-                  value={config?.max_concurrency ?? 1}
-                  disabled={isBusy}
-                  onChange={(event) =>
-                    patchConfig({ max_concurrency: Number(event.target.value) })
-                  }
-                >
-                  <option value={1}>1</option>
-                  <option value={2}>2</option>
-                </select>
-              </label>
-              <label className="wishlist-valve-row">
-                {t("待审上限")}
-                <select
-                  className="field"
-                  aria-label={t("待审上限")}
-                  value={config?.max_in_review ?? 3}
-                  disabled={isBusy}
-                  onChange={(event) =>
-                    patchConfig({ max_in_review: Number(event.target.value) })
-                  }
-                >
-                  {[1, 2, 3].map((limit) => (
-                    <option key={limit} value={limit}>
-                      {limit}
-                    </option>
-                  ))}
-                </select>
-              </label>
+                  </SelectContent>
+                </Select>
+              </div>
             </PopoverContent>
           </Popover>
           {canEdit && (
@@ -488,10 +522,10 @@ export function WishlistBoard({
                 type="button"
                 className="icon-button wishlist-refresh"
                 aria-label={t("刷新许愿池")}
-                onClick={() => void load()}
-                disabled={isBusy}
+                onClick={() => void load(true)}
+                disabled={isBusy || isRefreshing}
               >
-                <RefreshCw size={12} />
+                <RefreshCw size={13} className={isRefreshing ? "spin" : ""} />
               </button>
             </div>
             <label className="wishlist-search">
@@ -668,30 +702,13 @@ export function WishlistBoard({
                   </div>
                 </div>
                 <div className="wishlist-detail-actions">
-                  {canEdit && (
-                    <button
-                      type="button"
-                      className="button button-small wishlist-delete"
-                      disabled={isBusy}
-                      onClick={() => {
-                        setError("");
-                        setDeleteTarget({
-                          wishId: selected.id,
-                          title: selected.title,
-                        });
-                      }}
-                    >
-                      <Trash2 size={13} />
-                      {t("删除许愿")}
-                    </button>
-                  )}
                   <button
                     type="button"
-                    className="button button-small"
+                    className="button button-small wishlist-ai-btn"
                     onClick={() => void openPrompt(selected)}
                   >
                     <Sparkles size={13} />
-                    {t("问 Web AI 完善 Spec")}
+                    {t("问 Web AI 完善想法")}
                   </button>
                   {canEdit && selected.status === "draft" && (
                     <button
@@ -724,6 +741,25 @@ export function WishlistBoard({
                       }
                     >
                       {t("释放锁")}
+                    </button>
+                  )}
+                  {canEdit && (
+                    <button
+                      type="button"
+                      className="button button-small wishlist-delete-btn"
+                      aria-label={t("删除许愿")}
+                      title={t("删除许愿")}
+                      disabled={isBusy}
+                      onClick={() => {
+                        setError("");
+                        setDeleteTarget({
+                          wishId: selected.id,
+                          title: selected.title,
+                        });
+                      }}
+                    >
+                      <Trash2 size={14} />
+                      <span>{t("删除")}</span>
                     </button>
                   )}
                 </div>
@@ -763,7 +799,7 @@ export function WishlistBoard({
                   </p>
                 )}
                 <div className="wishlist-section-head">
-                  <h3>SPECIFICATION</h3>
+                  <h3>{t("需求说明")}</h3>
                   {canEdit && editingId !== selected.id && (
                     <button
                       type="button"
@@ -773,7 +809,7 @@ export function WishlistBoard({
                         setSpecDraft(selected.spec_md);
                       }}
                     >
-                      <Pencil size={12} />
+                      <Pencil size={13} />
                       {t("编辑")}
                     </button>
                   )}
@@ -781,7 +817,7 @@ export function WishlistBoard({
                 {editingId === selected.id ? (
                   <div className="wishlist-spec-editor">
                     <textarea
-                      aria-label={t("Spec（Markdown）")}
+                      aria-label={t("需求说明（支持 Markdown，回车直接换行）")}
                       className="field wishlist-spec-input"
                       rows={14}
                       value={specDraft}
@@ -799,7 +835,7 @@ export function WishlistBoard({
                       </button>
                       <button
                         type="button"
-                        className="button button-small"
+                        className="button button-small button-primary"
                         disabled={isBusy}
                         onClick={async () => {
                           const saved = await apply(() =>
@@ -818,9 +854,9 @@ export function WishlistBoard({
                 ) : (
                   <div className="wishlist-spec">
                     {selected.spec_md ? (
-                      <Markdown>{selected.spec_md}</Markdown>
+                      <Markdown preserveLineBreaks>{selected.spec_md}</Markdown>
                     ) : (
-                      <p className="muted">{t("还没有填写 Spec。")}</p>
+                      <p className="muted">{t("还没有填写需求说明。")}</p>
                     )}
                   </div>
                 )}
@@ -992,6 +1028,7 @@ export function WishlistBoard({
           </a>
         </Modal>
       )}
+      </div>
     </main>
   );
 }
@@ -1166,7 +1203,7 @@ function NewWishModal({
             </label>
           </div>
           <label className="form-label">
-            {t("Spec（Markdown）")}
+            {t("需求说明（支持 Markdown，回车直接换行）")}
             <textarea
               className="field wishlist-spec-input"
               value={spec}
@@ -1292,11 +1329,30 @@ function WishPromptModal({
   onClose: () => void;
 }) {
   const { t } = useLanguage();
+  const [promptText, setPromptText] = useState(wish.prompt);
+  const [question, setQuestion] = useState("");
+  const [isUpdating, setIsUpdating] = useState(false);
   const [copied, setCopied] = useState(false);
+
+  async function regeneratePrompt() {
+    setIsUpdating(true);
+    try {
+      const qs = question.trim()
+        ? `?question=${encodeURIComponent(question.trim())}`
+        : "";
+      const data = await api<{ prompt: string }>(`/wishes/${wish.id}/prompt${qs}`);
+      setPromptText(data.prompt);
+      setCopied(false);
+    } catch (failure) {
+      toast.error(errorMessage(failure));
+    } finally {
+      setIsUpdating(false);
+    }
+  }
 
   async function copyPrompt() {
     try {
-      await navigator.clipboard.writeText(wish.prompt);
+      await navigator.clipboard.writeText(promptText);
       setCopied(true);
       toast.success(t("已复制提示词"));
       window.setTimeout(() => setCopied(false), 2000);
@@ -1306,13 +1362,37 @@ function WishPromptModal({
   }
 
   return (
-    <Modal title={t("问 Web AI · 完善 Spec")} onClose={onClose}>
+    <Modal title={t("问 Web AI · 完善想法")} onClose={onClose}>
       <div className="doc-webai-modal">
         <p className="muted">
           {t(
-            "复制下面这段提示词，发给任意 Web AI 就能得到更清晰的目标、步骤与验收清单。",
+            "复制下方提示词发给任意 Web AI，它会帮你补全遗漏细节并整理成可直接贴回的清晰 Spec（测试与验收由后续执行 Agent 负责）。",
           )}
         </p>
+        <div className="wishlist-prompt-question">
+          <input
+            className="field"
+            value={question}
+            maxLength={500}
+            onChange={(event) => setQuestion(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === "Enter") {
+                event.preventDefault();
+                void regeneratePrompt();
+              }
+            }}
+            placeholder={t("想让 Web AI 重点帮你补全或澄清什么？（可选）")}
+            aria-label={t("补充提问（可选）")}
+          />
+          <button
+            type="button"
+            className="button button-small"
+            disabled={isUpdating}
+            onClick={() => void regeneratePrompt()}
+          >
+            {isUpdating ? t("更新中…") : t("更新提示词")}
+          </button>
+        </div>
         <div className="doc-webai-btn-row">
           <button
             type="button"
@@ -1325,7 +1405,7 @@ function WishPromptModal({
         </div>
         <details className="doc-webai-prompt-details" open>
           <summary>{t("预览将发送给 Web AI 的完整提示词")}</summary>
-          <pre className="doc-webai-prompt-pre">{wish.prompt}</pre>
+          <pre className="doc-webai-prompt-pre">{promptText}</pre>
         </details>
       </div>
     </Modal>
