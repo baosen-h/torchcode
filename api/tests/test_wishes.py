@@ -5,6 +5,9 @@ from __future__ import annotations
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
+
+from api.wishes import WishStore
 
 from fastapi.testclient import TestClient
 
@@ -152,6 +155,109 @@ class WishPoolTests(unittest.TestCase):
         download = self.client.get(attachments[0]["url"])
         self.assertEqual(download.status_code, 200)
         self.assertEqual(download.content, payload)
+
+    def upload_file(self, wish_id, name="report.md"):
+        response = self.client.post(f"/api/wishes/{wish_id}/attachments?filename={name}",
+                                    content=b"details", headers={"Content-Type": "text/plain"})
+        self.assertEqual(response.status_code, 201, response.text)
+        return next(wish for wish in response.json()["wishes"] if wish["id"] == wish_id)["attachments"][-1]
+
+    def test_delete_attachment_updates_count_and_removes_file(self):
+        wish = self.create_wish("附件删除")
+        item = self.upload_file(wish["id"])
+        retained = self.upload_file(wish["id"], "keep.log")
+        files = list(Path(self._directory.name).rglob("*_report.md"))
+        self.assertEqual(len(files), 1)
+        deleted = self.client.delete(item["url"])
+        self.assertEqual(deleted.status_code, 200, deleted.text)
+        self.assertEqual(deleted.json()["wishes"][0]["attachments"], [retained])
+        self.assertFalse(files[0].exists())
+        self.assertEqual(self.client.get(item["url"]).status_code, 404)
+        self.assertEqual(self.client.get(retained["url"]).status_code, 200)
+        self.assertEqual(self.client.delete(item["url"]).status_code, 200)
+
+    def test_delete_attachment_is_scoped_and_accepts_missing_file(self):
+        first = self.create_wish("一")
+        second = self.create_wish("二")
+        item = self.upload_file(first["id"])
+        wrong_url = f"/api/wishes/{second['id']}/attachments/{item['id']}"
+        self.assertEqual(self.client.delete(wrong_url).status_code, 200)
+        self.assertEqual(self.client.get(item["url"]).status_code, 200)
+        next(Path(self._directory.name).rglob("*_report.md")).unlink()
+        self.assertEqual(self.client.delete(item["url"]).status_code, 200)
+        self.assertEqual(self.client.get("/api/wishes").json()["wishes"][0]["attachments"], [])
+
+    def test_file_delete_failure_keeps_metadata_and_allows_retry(self):
+        wish = self.create_wish("失败重试")
+        item = self.upload_file(wish["id"])
+        with patch("api.wishes.Path.unlink", side_effect=PermissionError("locked")):
+            self.assertEqual(self.client.delete(item["url"]).status_code, 503)
+            self.assertEqual(self.client.delete(f"/api/wishes/{wish['id']}").status_code, 503)
+        self.assertEqual(self.client.get(item["url"]).status_code, 200)
+        self.assertEqual(len(self.client.get("/api/wishes").json()["wishes"][0]["attachments"]), 1)
+        self.assertEqual(self.client.delete(item["url"]).status_code, 200)
+
+    def test_delete_wish_removes_files_and_closes_target_valve(self):
+        wish = self.create_wish("完整删除")
+        retained = self.create_wish("保留条目", scope="api")
+        item = self.upload_file(wish["id"])
+        self.client.patch("/api/wishes/config", json={"target_wish_id": wish["id"]})
+        response = self.client.delete(f"/api/wishes/{wish['id']}")
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertEqual([item["id"] for item in response.json()["wishes"]], [retained["id"]])
+        self.assertEqual(response.json()["telemetry"]["total"], 1)
+        self.assertEqual(response.json()["config"]["target_wish_id"], "")
+        self.assertFalse(response.json()["config"]["auto_consume"])
+        self.assertFalse(list(Path(self._directory.name).rglob("*_report.md")))
+        self.assertEqual(self.client.get(item["url"]).status_code, 404)
+        self.assertEqual(self.client.delete(f"/api/wishes/{wish['id']}").status_code, 200)
+        self.assertEqual(self.client.delete(f"/api/wishes/{retained['id']}").json()["wishes"], [])
+
+    def test_partial_wish_delete_keeps_only_remaining_files_and_can_retry(self):
+        wish = self.create_wish("部分删除重试")
+        first = self.upload_file(wish["id"], "first.log")
+        second = self.upload_file(wish["id"], "locked.log")
+        unlink = Path.unlink
+
+        def fail_locked(path, **kwargs):
+            if path.name.endswith("_locked.log"):
+                raise PermissionError("locked")
+            return unlink(path, **kwargs)
+
+        with patch("api.wishes.Path.unlink", fail_locked):
+            self.assertEqual(self.client.delete(f"/api/wishes/{wish['id']}").status_code, 503)
+        remaining = self.client.get("/api/wishes").json()["wishes"][0]["attachments"]
+        self.assertEqual(remaining, [second])
+        self.assertEqual(self.client.get(first["url"]).status_code, 404)
+        self.assertEqual(self.client.get(second["url"]).status_code, 200)
+        self.assertEqual(self.client.delete(f"/api/wishes/{wish['id']}").json()["wishes"], [])
+
+    def test_delete_wish_waits_for_attachment_upload(self):
+        import threading
+        from concurrent.futures import ThreadPoolExecutor
+        store = WishStore(Path(self._directory.name) / "race.db")
+        store.initialize()
+        from api.wishes import WishCreate
+        wish_id = store.create(WishCreate(title="并发附件"))["created_wish_id"]
+        writing = threading.Event()
+        resume = threading.Event()
+        write_bytes = Path.write_bytes
+
+        def delayed_write(path, data):
+            writing.set()
+            self.assertTrue(resume.wait(timeout=5))
+            return write_bytes(path, data)
+
+        with ThreadPoolExecutor(max_workers=2) as executor:
+            with patch("api.wishes.Path.write_bytes", delayed_write):
+                uploading = executor.submit(store.add_attachment, wish_id, "race.log", "text/plain", b"data")
+                self.assertTrue(writing.wait(timeout=5))
+                deleting = executor.submit(store.delete, wish_id)
+                resume.set()
+                uploading.result(timeout=10)
+                deleting.result(timeout=10)
+        self.assertEqual(store.snapshot()["wishes"], [])
+        self.assertFalse(list(store.attachments_dir.rglob("*race.log")))
 
     def test_reorder_changes_priority_order(self):
         first = self.create_wish("一")

@@ -297,17 +297,43 @@ class WishStore:
         return self.snapshot()
 
     def delete(self, wish_id: str) -> dict:
+        failure = None
         with self.connection() as connection:
             connection.execute("BEGIN IMMEDIATE")
-            self.wish_row(connection, wish_id)
-            for row in connection.execute("SELECT file_path FROM wish_attachments WHERE wish_id = ?", (wish_id,)):
+            attachments = connection.execute(
+                "SELECT id, file_path FROM wish_attachments WHERE wish_id = ?", (wish_id,)
+            ).fetchall()
+            for row in attachments:
                 try:
                     Path(row["file_path"]).unlink(missing_ok=True)
-                except OSError:
-                    pass
-            connection.execute("DELETE FROM wish_attachments WHERE wish_id = ?", (wish_id,))
-            connection.execute("DELETE FROM wishes WHERE id = ?", (wish_id,))
-            connection.execute("UPDATE wishlist_config SET target_wish_id = NULL WHERE target_wish_id = ?", (wish_id,))
+                except OSError as error:
+                    failure = error
+                    break
+                connection.execute("DELETE FROM wish_attachments WHERE id = ? AND wish_id = ?", (row["id"], wish_id))
+            if failure is None:
+                connection.execute("DELETE FROM wishes WHERE id = ?", (wish_id,))
+                connection.execute(
+                    "UPDATE wishlist_config SET target_wish_id = NULL, auto_consume = 0 WHERE target_wish_id = ?",
+                    (wish_id,),
+                )
+        if failure is not None:
+            raise HTTPException(503, "附件删除失败，请稍后重试。") from failure
+        return self.snapshot()
+
+    def delete_attachment(self, wish_id: str, attachment_id: str) -> dict:
+        with self.connection() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            row = connection.execute(
+                "SELECT file_path FROM wish_attachments WHERE wish_id = ? AND id = ?", (wish_id, attachment_id)
+            ).fetchone()
+            if row is not None:
+                try:
+                    Path(row["file_path"]).unlink(missing_ok=True)
+                except OSError as error:
+                    raise HTTPException(503, "附件删除失败，请稍后重试。") from error
+                connection.execute(
+                    "DELETE FROM wish_attachments WHERE wish_id = ? AND id = ?", (wish_id, attachment_id)
+                )
         return self.snapshot()
 
     def reorder(self, ids: list[str]) -> dict:
@@ -449,18 +475,20 @@ class WishStore:
             used = connection.execute("SELECT COUNT(*) FROM wish_attachments WHERE wish_id = ?", (wish_id,)).fetchone()[0]
             if used >= MAX_ATTACHMENTS:
                 raise HTTPException(413, f"每条许愿最多 {MAX_ATTACHMENTS} 个附件。")
-        folder = self.attachments_dir / wish_id
-        folder.mkdir(parents=True, exist_ok=True)
-        attachment_id = uuid4().hex[:12]
-        stored = folder / f"{attachment_id}_{safe_filename(filename)}"
-        stored.write_bytes(content)
-        with self.connection() as connection:
-            connection.execute("BEGIN IMMEDIATE")
-            connection.execute(
-                """INSERT INTO wish_attachments (id, wish_id, filename, file_path, mime_type, size_bytes, created_at)
-                   VALUES (?, ?, ?, ?, ?, ?, ?)""",
-                (attachment_id, wish_id, filename[:200], str(stored), mime_type[:120], len(content), timestamp()),
-            )
+            folder = self.attachments_dir / wish_id
+            folder.mkdir(parents=True, exist_ok=True)
+            attachment_id = uuid4().hex[:12]
+            stored = folder / f"{attachment_id}_{safe_filename(filename)}"
+            try:
+                stored.write_bytes(content)
+                connection.execute(
+                    """INSERT INTO wish_attachments (id, wish_id, filename, file_path, mime_type, size_bytes, created_at)
+                       VALUES (?, ?, ?, ?, ?, ?, ?)""",
+                    (attachment_id, wish_id, filename[:200], str(stored), mime_type[:120], len(content), timestamp()),
+                )
+            except Exception:
+                stored.unlink(missing_ok=True)
+                raise
         return self.snapshot()
 
     def attachment(self, wish_id: str, attachment_id: str):
@@ -471,9 +499,10 @@ class WishStore:
         if row is None:
             raise HTTPException(404, "附件不存在。")
         path = Path(row["file_path"])
-        if not path.exists():
-            raise HTTPException(404, "附件文件已丢失。")
-        return row, path.read_bytes()
+        try:
+            return row, path.read_bytes()
+        except FileNotFoundError as error:
+            raise HTTPException(404, "附件文件已丢失。") from error
 
 
 def build_wish_prompt(wish: dict, attachments: list[dict], question: str = "") -> str:
@@ -589,6 +618,11 @@ def create_wish_router(store: WishStore, agent_token: str = "") -> APIRouter:
         if not content:
             raise HTTPException(400, "附件内容为空。")
         return JSONResponse(store.add_attachment(wish_id, filename, mime_type or "application/octet-stream", bytes(content)), status_code=201)
+
+    @router.delete("/{wish_id}/attachments/{attachment_id}")
+    def delete_attachment(wish_id: str, attachment_id: str, request: Request):
+        guard(request, True)
+        return JSONResponse(store.delete_attachment(wish_id, attachment_id))
 
     @router.get("/{wish_id}/attachments/{attachment_id}")
     def download_attachment(wish_id: str, attachment_id: str, request: Request):

@@ -20,6 +20,7 @@ import {
   Search,
   Sparkles,
   TriangleAlert,
+  Trash2,
   Upload,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -164,6 +165,11 @@ export function WishlistBoard({
     prompt: string;
   } | null>(null);
   const [preview, setPreview] = useState<Attachment | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<{
+    wishId: string;
+    title: string;
+    attachment?: Attachment;
+  } | null>(null);
   const [dragId, setDragId] = useState("");
   const [dropId, setDropId] = useState("");
   const [now, setNow] = useState(0);
@@ -220,7 +226,13 @@ export function WishlistBoard({
     generation.current += 1;
     setIsBusy(true);
     try {
-      setSnapshot(await operation());
+      const data = await operation();
+      setSnapshot(data);
+      setSelectedId((current) =>
+        data.wishes.some((wish) => wish.id === current)
+          ? current
+          : (data.wishes[0]?.id ?? ""),
+      );
       setError("");
       return true;
     } catch (failure) {
@@ -230,6 +242,19 @@ export function WishlistBoard({
       mutation.current = false;
       setIsBusy(false);
     }
+  }
+  async function confirmDelete() {
+    if (!deleteTarget) return;
+    const path = deleteTarget.attachment
+      ? `/wishes/${deleteTarget.wishId}/attachments/${deleteTarget.attachment.id}`
+      : `/wishes/${deleteTarget.wishId}`;
+    const removed = await apply(() =>
+      api<Snapshot>(path, { method: "DELETE" }),
+    );
+    if (!removed) return;
+    setPreview(null);
+    setDeleteTarget(null);
+    toast.success(t(deleteTarget.attachment ? "附件已删除" : "许愿已删除"));
   }
   function patchConfig(body: Record<string, unknown>) {
     void apply(() =>
@@ -643,6 +668,23 @@ export function WishlistBoard({
                   </div>
                 </div>
                 <div className="wishlist-detail-actions">
+                  {canEdit && (
+                    <button
+                      type="button"
+                      className="button button-small wishlist-delete"
+                      disabled={isBusy}
+                      onClick={() => {
+                        setError("");
+                        setDeleteTarget({
+                          wishId: selected.id,
+                          title: selected.title,
+                        });
+                      }}
+                    >
+                      <Trash2 size={13} />
+                      {t("删除许愿")}
+                    </button>
+                  )}
                   <button
                     type="button"
                     className="button button-small"
@@ -837,13 +879,34 @@ export function WishlistBoard({
                             {item.filename}
                             <small>{fileSize(item.size_bytes)}</small>
                           </span>
-                          <a
-                            href={item.url}
-                            download={item.filename}
-                            aria-label={t("下载附件 {0}", item.filename)}
-                          >
-                            <Download size={13} />
-                          </a>
+                          <div className="wishlist-attachment-actions">
+                            <a
+                              href={item.url}
+                              download={item.filename}
+                              aria-label={t("下载附件 {0}", item.filename)}
+                            >
+                              <Download size={13} />
+                            </a>
+                            {canEdit && (
+                              <button
+                                type="button"
+                                className="wishlist-delete"
+                                disabled={isBusy}
+                                aria-label={t("删除附件 {0}", item.filename)}
+                                onClick={() => {
+                                  setError("");
+                                  setDeleteTarget({
+                                    wishId: selected.id,
+                                    title: selected.title,
+                                    attachment: item,
+                                  });
+                                }}
+                              >
+                                <Trash2 size={13} />
+                                <span>{t("删除")}</span>
+                              </button>
+                            )}
+                          </div>
                         </div>
                       </article>
                     ))}
@@ -854,6 +917,44 @@ export function WishlistBoard({
           )}
         </section>
       </div>
+      {deleteTarget && (
+        <Modal
+          title={t(
+            deleteTarget.attachment ? "删除这个附件？" : "删除这条许愿？",
+          )}
+          onClose={() => setDeleteTarget(null)}
+          isBusy={isBusy}
+        >
+          <p className="muted">
+            {deleteTarget.attachment
+              ? t("将永久删除附件“{0}”。", deleteTarget.attachment.filename)
+              : t("将永久删除许愿“{0}”、Spec 和全部附件。", deleteTarget.title)}
+          </p>
+          {error && (
+            <p className="wishlist-error" role="alert">
+              {error}
+            </p>
+          )}
+          <div className="modal-actions">
+            <button
+              type="button"
+              className="button"
+              disabled={isBusy}
+              onClick={() => setDeleteTarget(null)}
+            >
+              {t("取消")}
+            </button>
+            <button
+              type="button"
+              className="button button-danger"
+              disabled={isBusy}
+              onClick={() => void confirmDelete()}
+            >
+              {t(isBusy ? "处理中…" : "确认删除")}
+            </button>
+          </div>
+        </Modal>
+      )}
       {isCreating && (
         <NewWishModal
           onClose={() => setIsCreating(false)}

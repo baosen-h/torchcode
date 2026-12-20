@@ -688,3 +688,11 @@
   min-width: 0;
   overflow-wrap: anywhere;
 }
+
+.wishlist-detail-head .wishlist-detail-actions { flex-wrap: wrap; flex-shrink: 1; }
+.wishlist-delete { color: var(--status-danger); }
+.wishlist-detail-actions .wishlist-delete svg { color: currentColor; }
+.wishlist-attachment-actions { display: flex; align-items: center; gap: 12px; flex-shrink: 0; }
+.wishlist-attachment-actions > a, .wishlist-attachment-actions > button { display: inline-flex; align-items: center; gap: 4px; min-height: 28px; }
+.wishlist-attachment-actions > button { padding: 0; border: 0; background: none; font: inherit; cursor: pointer; }
+.wishlist-attachment-actions > button:disabled { cursor: default; opacity: .5; }

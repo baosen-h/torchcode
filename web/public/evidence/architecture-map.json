@@ -220,6 +220,20 @@
   ],
   "changes": [
     {
+      "id": "wishlist-wish-and-attachment-deletion",
+      "date": "2026-12-20",
+      "title": {
+        "zh-CN": "许愿与附件删除入口",
+        "en": "Wish and attachment deletion controls"
+      },
+      "summary": {
+        "zh-CN": "许愿详情增加可见的删除许愿按钮，附件的下载操作旁增加单文件删除按钮。两种操作均显示对象名称并确认后执行。删除后即时更新附件数量、队列和详情，删除指定许愿时关闭消费阀门。新增所属许愿约束、权限、磁盘清理、重复请求、失败重试及上传并发回归测试。",
+        "en": "Add a visible Delete wish action in the detail header and individual attachment deletion beside download. Both show the object name and require confirmation. Refresh counts, queue, and detail after deletion, closing consumption when the targeted wish is removed. Add parent-scope, permissions, disk cleanup, repeated requests, failure retry, and concurrent upload regressions."
+      },
+      "problemKey": "torchcode-build.delete-scoped-wish-attachment",
+      "problemId": "custom_28604ba0d41757c1922e9c33219e6b07"
+    },
+    {
       "id": "wishlist-reference-layout-and-context-notes",
       "date": "2026-12-20",
       "title": {

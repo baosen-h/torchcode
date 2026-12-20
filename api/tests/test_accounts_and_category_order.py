@@ -52,6 +52,18 @@ class WorkspaceAccessTests(unittest.TestCase):
         self.assertEqual(reused_code.status_code, 400)
         return {"Origin": ORIGIN, "X-TorchCode-Account": response.json()["id"]}, invitation
 
+    def test_wish_deletion_requires_owner_permissions(self):
+        owner_headers, _ = self.register(self.owner, "owner", "owner@example.com")
+        member_headers, _ = self.register(self.member, "member", "member@example.com")
+        wish_id = self.owner.post("/api/wishes", headers=owner_headers, json={"title": "Owner wish"}).json()["created_wish_id"]
+        uploaded = self.owner.post(f"/api/wishes/{wish_id}/attachments?filename=report.log", headers=owner_headers, content=b"log").json()
+        attachment_url = uploaded["wishes"][0]["attachments"][0]["url"]
+        self.assertEqual(self.member.delete(attachment_url, headers=member_headers).status_code, 403)
+        self.assertEqual(self.member.delete(f"/api/wishes/{wish_id}", headers=member_headers).status_code, 403)
+        self.assertEqual(self.owner.get(attachment_url).status_code, 200)
+        self.assertEqual(self.owner.delete(attachment_url, headers=owner_headers).status_code, 200)
+        self.assertEqual(self.owner.delete(f"/api/wishes/{wish_id}", headers=owner_headers).status_code, 200)
+
     def test_problem_annotations_are_private_to_each_account(self):
         from api.tests.test_problem_annotations import annotation
         owner_headers, _ = self.register(self.owner, "owner", "owner@example.com")

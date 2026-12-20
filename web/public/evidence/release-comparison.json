@@ -1,52 +1,52 @@
 {
   "protocol": 2,
   "date": "2026-12-20",
-  "previous_release": "problem-notes-web-ai-and-wish-pool",
-  "current_release": "wishlist-reference-layout-and-context-notes",
-  "comparison_id": "wishlist-context-notes-20261220",
+  "previous_release": "602fb4a",
+  "current_release": "wishlist-wish-and-attachment-deletion",
+  "comparison_id": "wishlist-delete-20261220",
   "profile": "windows-local-v2",
   "runs": 9,
   "dataset_sha256": "9940cfac68f8d6a88e25541e015c3f5cf57e9b065a60d71c32993d025c10918e",
   "metrics": {
     "library-desktop": {
-      "before_ms": 154,
+      "before_ms": 143,
       "after_ms": 136,
-      "delta_pct": -11.7
+      "delta_pct": -4.9
     },
     "problem-desktop": {
-      "before_ms": 130,
-      "after_ms": 128,
-      "delta_pct": -1.5
+      "before_ms": 143,
+      "after_ms": 130,
+      "delta_pct": -9.1
     },
     "library-mobile": {
-      "before_ms": 976,
-      "after_ms": 911,
-      "delta_pct": -6.7
+      "before_ms": 909,
+      "after_ms": 910,
+      "delta_pct": 0.1
     },
     "problem-mobile": {
-      "before_ms": 953,
-      "after_ms": 922,
-      "delta_pct": -3.3
+      "before_ms": 943,
+      "after_ms": 930,
+      "delta_pct": -1.4
     }
   },
-  "measurement_scope": "Single before/after pair on the frozen dataset. Workflow and course checks cover the candidate. Timing differences are descriptive.",
+  "measurement_scope": "Single before/after pair on frozen data. Candidate workflows and course checks passed. Timing differences are descriptive.",
   "validation": {
-    "backend_tests": 231,
+    "backend_tests": 238,
     "backend_result": "passed",
     "typescript": "passed",
     "lint": "passed",
     "production_build": "passed",
-    "wishlist_filters_search_spec_edit": "passed",
-    "attachment_preview_and_upload_retry": "passed",
-    "staged_draft_then_atomic_publish": "passed",
-    "problem_and_solution_notes": "passed",
-    "quote_and_note_prompt_inclusion": "passed",
-    "annotation_persistence_and_account_isolation": "passed",
-    "code_pane_bounds_preserved": true,
-    "dom_range_round_trip": "passed",
-    "mobile_scroll_and_width": "passed",
-    "mobile_light_theme": "passed",
+    "delete_attachment": "passed",
+    "cancel_deletion": "passed",
+    "failure_retry": "passed",
+    "reload": "passed",
+    "delete_wish_and_files": "passed",
+    "next_selection": "passed",
+    "last_wish_empty_state": "passed",
+    "mobile": "passed",
+    "owner_permissions": "passed",
+    "partial_file_failure_retry": "passed",
+    "upload_delete_concurrency": "passed",
     "workflow_failures": 0
-  },
-  "visual_reference": "User-uploaded screenshot. Stitch screen retrieval was unavailable."
+  }
 }

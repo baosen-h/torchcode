@@ -1367,4 +1367,12 @@ export const ENGLISH: Record<string, string> = {
   "编辑": "Edit",
   "保存": "Save",
   "下载": "Download",
+  "删除许愿": "Delete wish",
+  "删除附件 {0}": "Delete attachment {0}",
+  "删除这个附件？": "Delete this attachment?",
+  "删除这条许愿？": "Delete this wish?",
+  "将永久删除附件“{0}”。": "Permanently delete the attachment “{0}”.",
+  "将永久删除许愿“{0}”、Spec 和全部附件。": "Permanently delete the wish “{0}”, its spec, and all attachments.",
+  "附件已删除": "Attachment deleted",
+  "许愿已删除": "Wish deleted",
 };

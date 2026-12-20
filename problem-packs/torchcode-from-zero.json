@@ -120,7 +120,8 @@
           "torchcode-build.structured-example-blockquote-card-parser",
           "torchcode-build.web-ai-prompt-section-budget",
           "torchcode-build.pick-next-wish-under-valve",
-          "torchcode-build.filter-wish-queue"
+          "torchcode-build.filter-wish-queue",
+          "torchcode-build.delete-scoped-wish-attachment"
         ]
       },
       {
@@ -4214,6 +4215,60 @@
           "name": "Unicode 与输入保留",
           "enabled": true,
           "code": "items=[{'id':'u','title':'Straße','status':'ready'}]\nassert filter_wishes(items,'all','STRASSE') == ['u']\nassert items == [{'id':'u','title':'Straße','status':'ready'}]"
+        }
+      ]
+    },
+    {
+      "key": "torchcode-build.delete-scoped-wish-attachment",
+      "title": "按所属许愿删除附件",
+      "title_en": "Delete an attachment within its wish",
+      "difficulty": "Easy",
+      "categories": [
+        "Agent 与检索系统/智能体协作与流程控制"
+      ],
+      "description": "实现 `remove_attachment(items, wish_id, attachment_id)`，返回删除指定附件后的列表。\n\n### 函数签名\n```python\ndef remove_attachment(items: list[dict], wish_id: str, attachment_id: str) -> list[dict]:\n    pass\n```\n\n### 行为要求\n- 每条记录包含字符串字段 `id` 和 `wish_id`，可以有其他字段。`(wish_id, id)` 在输入中唯一。\n- 仅移除两个字段同时匹配参数的记录。\n- 保留其他记录的顺序与所有字段，为每条保留记录创建字典浅拷贝。\n- 目标不存在时返回内容相同的新列表，重复删除得到相同内容。\n- 输入列表和字典保持原样。",
+      "description_en": "Implement `remove_attachment(items, wish_id, attachment_id)` to return attachments after deleting the specified item.\n\n### Signature\n```python\ndef remove_attachment(items: list[dict], wish_id: str, attachment_id: str) -> list[dict]:\n    pass\n```\n\n### Requirements\n- Every record contains string fields `id` and `wish_id`, with optional extra fields. The pair `(wish_id, id)` is unique.\n- Remove a record only when both fields match the parameters.\n- Preserve order and all fields of other records, shallow-copying each retained dictionary.\n- A missing target produces an equal new list. Repeated deletion produces equal contents.\n- Preserve the input list and dictionaries.",
+      "examples": [
+        {
+          "input": "remove_attachment([{'id':'a','wish_id':'w'}], 'w', 'a')",
+          "output": "[]",
+          "explanation": "两个字段同时匹配，移除记录。",
+          "explanation_en": "Both fields match, so the record is removed."
+        },
+        {
+          "input": "remove_attachment([{'id':'a','wish_id':'x'}], 'w', 'a')",
+          "output": "[{'id':'a','wish_id':'x'}]",
+          "explanation": "所属许愿不同，保留记录。",
+          "explanation_en": "The wish differs, so the record remains."
+        },
+        {
+          "input": "remove_attachment([], 'w', 'a')",
+          "output": "[]",
+          "explanation": "空列表保持为空。",
+          "explanation_en": "An empty list remains empty."
+        }
+      ],
+      "initial_code": "# ✏️ YOUR IMPLEMENTATION HERE\n\ndef remove_attachment(items: list[dict], wish_id: str, attachment_id: str) -> list[dict]:\n    pass\n",
+      "solution": "### 背景与直觉\n删除需要同时确认附件和所属许愿，界面重试也应得到稳定结果。\n\n### 核心思路与手算推演\n逐项比较二元组 `(wish_id, id)`，保留不匹配项的浅拷贝。对于 `(w,a)` 删除 `(w,a)`，得到空列表。对于 `(x,a)` 删除 `(w,a)`，所属许愿不同，结果保留原记录。\n\n### 完整代码\n```python\ndef remove_attachment(items, wish_id, attachment_id):\n    return [item.copy() for item in items\n            if (item[\"wish_id\"], item[\"id\"]) != (wish_id, attachment_id)]\n```\n\n### 复杂度分析\n设所有字典字段总数为 $K$，输入条数为 $N$。时间和输出空间均为 $O(N+K)$。\n\n### 常见误区\n只比较附件 ID 会丢失所属许愿约束。直接返回原字典会共享可变对象。原地删除容易跳过相邻条目。\n\n**一句话记住**\n同时匹配所属许愿和附件，再保留其余记录的浅拷贝。",
+      "solution_en": "### Context & Intuition\nDeletion verifies both attachment identity and its parent wish. Retrying should produce a stable result.\n\n### Core Idea & Hand-Worked Trace\nCompare each `(wish_id, id)` pair, copying every unmatched record. Deleting `(w,a)` from `[(w,a)]` yields an empty list. Deleting `(w,a)` from `[(x,a)]` retains the record because its wish differs.\n\n### Complete Code\n```python\ndef remove_attachment(items, wish_id, attachment_id):\n    return [item.copy() for item in items\n            if (item[\"wish_id\"], item[\"id\"]) != (wish_id, attachment_id)]\n```\n\n### Complexity Analysis\nFor $N$ records with $K$ total dictionary fields, time and output space are $O(N+K)$.\n\n### Common Pitfalls\nChecking only attachment identity omits the parent constraint. Reusing dictionaries shares mutable objects. In-place removal can skip adjacent records.\n\n**Key Takeaway**\nMatch both identifiers and copy the remaining records.",
+      "test_cases": [
+        {
+          "id": "scope",
+          "name": "所属许愿与重复删除",
+          "enabled": true,
+          "code": "items=[{'id':'a','wish_id':'w'},{'id':'a','wish_id':'x'}]\nassert remove_attachment(items,'w','a') == [{'id':'a','wish_id':'x'}]\nassert remove_attachment(remove_attachment(items,'w','a'),'w','a') == [{'id':'a','wish_id':'x'}]"
+        },
+        {
+          "id": "order",
+          "name": "字段顺序与输入保护",
+          "enabled": true,
+          "code": "items=[{'id':'b','wish_id':'w','name':'keep'},{'id':'a','wish_id':'w'}]\nout=remove_attachment(items,'w','a')\nassert out == [{'id':'b','wish_id':'w','name':'keep'}]\nassert len(items)==2\nassert out[0] is not items[0]"
+        },
+        {
+          "id": "empty",
+          "name": "空列表与不存在",
+          "enabled": true,
+          "code": "assert remove_attachment([], 'w', 'a') == []\nitems=[{'id':'a','wish_id':'w'}]\nassert remove_attachment(items,'w','missing') == items\nassert remove_attachment(items,'w','missing') is not items"
         }
       ]
     }
