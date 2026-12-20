@@ -77,6 +77,15 @@ def create_problem_annotations_router(workspace, builtin_ids):
             )
         return body
 
+    @router.delete("/{task_id}/annotations")
+    def clear_annotations(task_id: str):
+        store = workspace()
+        with store.connection() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            require_task(connection, task_id)
+            cursor = connection.execute("DELETE FROM problem_annotations WHERE task_id = ?", (task_id,))
+        return {"deleted_count": cursor.rowcount}
+
     @router.delete("/{task_id}/annotations/{annotation_id}")
     def delete_annotation(task_id: str, annotation_id: str):
         store = workspace()

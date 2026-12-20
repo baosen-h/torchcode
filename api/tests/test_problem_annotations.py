@@ -73,3 +73,13 @@ class ProblemAnnotationTests(unittest.TestCase):
         self.client.delete(f"/api/tasks/{task['id']}")
         backup = self.client.get("/api/library/backup").json()
         self.assertNotIn(task["id"], backup["problem_annotations"])
+
+    def test_clear_all_annotations_only_removes_target_task(self):
+        self.client.put(self.url + "/note-1", json=annotation("note-1"))
+        self.client.put(self.url + "/note-2", json=annotation("note-2", section="solution"))
+        self.client.put("/api/tasks/softmax/annotations/note-s", json=annotation("note-s"))
+        cleared = self.client.delete(self.url)
+        self.assertEqual(cleared.status_code, 200, cleared.text)
+        self.assertEqual(cleared.json()["deleted_count"], 2)
+        self.assertEqual(self.client.get(self.url).json()["annotations"], [])
+        self.assertEqual(len(self.client.get("/api/tasks/softmax/annotations").json()["annotations"]), 1)

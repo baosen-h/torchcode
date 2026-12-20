@@ -289,6 +289,39 @@ class WishPoolTests(unittest.TestCase):
         self.assertNotIn("验收清单", prompt)
         self.assertNotIn("验证命令", prompt)
 
+    def test_batch_claim_respects_max_batch_size_and_direct_merge_done(self):
+        w1 = self.create_wish("批一", scope="ui")
+        w2 = self.create_wish("批二", scope="ui")
+        w3 = self.create_wish("批三", scope="api")
+        self.client.patch("/api/wishes/config", json={"auto_consume": True, "consume_top_n": 5, "max_batch_size": 2})
+        claimed = self.client.post("/api/wishes/claim", json={"model": "gemini", "batch": True}).json()
+        self.assertEqual([w["id"] for w in claimed["wishes"]], [w1["id"], w2["id"]])
+        self.assertEqual(claimed["wish"]["id"], w1["id"])
+        snap = self.client.get("/api/wishes").json()
+        self.assertEqual(snap["config"]["consume_top_n"], 3)
+        self.assertEqual(snap["config"]["max_batch_size"], 2)
+        for item in claimed["wishes"]:
+            finished = self.client.post(f"/api/wishes/{item['id']}/done", json={"merged": True, "note": "已直合 main"})
+            self.assertEqual(finished.status_code, 200, finished.text)
+        states = {w["id"]: w["status"] for w in self.client.get("/api/wishes").json()["wishes"]}
+        self.assertEqual(states[w1["id"]], "done")
+        self.assertEqual(states[w2["id"]], "done")
+        self.assertEqual(states[w3["id"]], "ready")
+
+    def test_rename_wish_and_replace_attachment_for_markup(self):
+        wish = self.create_wish("旧标题")
+        renamed = self.client.patch(f"/api/wishes/{wish['id']}", json={"title": "  新标题  "})
+        self.assertEqual(renamed.status_code, 200, renamed.text)
+        self.assertEqual(renamed.json()["wishes"][0]["title"], "新标题")
+        item = self.upload_file(wish["id"], "shot.png")
+        updated = self.client.put(
+            item["url"],
+            content=b"\x89PNG\r\n\x1a\n-annotated-bytes",
+            headers={"Content-Type": "image/png"},
+        )
+        self.assertEqual(updated.status_code, 200, updated.text)
+        self.assertEqual(self.client.get(item["url"]).content, b"\x89PNG\r\n\x1a\n-annotated-bytes")
+
 
 if __name__ == "__main__":
     unittest.main()

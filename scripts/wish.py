@@ -64,27 +64,39 @@ def download_attachments(wish: dict) -> list[str]:
 
 
 def cmd_next(args) -> int:
-    result = call_json("POST", "/api/wishes/claim", {"model": args.model})
-    wish = result.get("wish")
-    if not wish:
+    payload: dict = {"model": args.model, "batch": True}
+    if args.limit is not None:
+        payload["limit"] = args.limit
+    result = call_json("POST", "/api/wishes/claim", payload)
+    wishes = result.get("wishes") or ([result["wish"]] if result.get("wish") else [])
+    if not wishes:
         print(f"没有可领取的许愿：{result.get('reason') or '未知原因'}")
         return 0
-    paths = download_attachments(wish)
-    print(f"# 许愿 {wish['id']} · {wish['title']}")
-    print(f"scope={wish['scope']} priority={wish['priority']} branch={wish['branch_name']} model={wish['claimed_by_model']}")
-    print()
-    print(wish.get("spec_md") or "（没有填写 Spec，请先补全需求描述。）")
-    if paths:
+    for idx, wish in enumerate(wishes, start=1):
+        if idx > 1:
+            print("\n" + "=" * 60 + "\n")
+        paths = download_attachments(wish)
+        print(f"# [{idx}/{len(wishes)}] 许愿 {wish['id']} · {wish['title']}")
+        print(f"scope={wish['scope']} priority={wish['priority']} branch={wish['branch_name']} model={wish['claimed_by_model']}")
         print()
-        print("附件：")
-        for path in paths:
-            print(f"- {path}")
+        print(wish.get("spec_md") or "（没有填写 Spec，请先补全需求描述。）")
+        if paths:
+            print()
+            print("附件：")
+            for path in paths:
+                print(f"- {path}")
     return 0
 
 
 def cmd_done(args) -> int:
-    call_json("POST", f"/api/wishes/{args.id}/done", {"pr_url": args.pr_url, "note": args.note or ""})
-    print(f"许愿 {args.id} 已标记为待审：{args.pr_url}")
+    merged = bool(args.merged or not (args.pr_url or "").strip())
+    call_json(
+        "POST",
+        f"/api/wishes/{args.id}/done",
+        {"pr_url": args.pr_url or "", "note": args.note or "", "merged": merged},
+    )
+    label = "已完成（已合入 main）" if merged else f"已标记为待审：{args.pr_url}"
+    print(f"许愿 {args.id} {label}")
     return 0
 
 
@@ -104,8 +116,11 @@ def cmd_list(args) -> int:
     snapshot = call_json("GET", "/api/wishes")
     config = snapshot["config"]
     telemetry = snapshot["telemetry"]
-    print(f"阀门：{'允许消费' if config['auto_consume'] else '暂停消费'} ｜ 剩余额度 {config['consume_top_n']} ｜ "
-          f"并发 {telemetry['running']}/{config['max_concurrency']} ｜ 待审 {telemetry['in_review']}/{config['max_in_review']}")
+    print(
+        f"阀门：{'允许消费' if config['auto_consume'] else '暂停消费'} ｜ 剩余额度 {config['consume_top_n']} ｜ "
+        f"单次批量上限 {config.get('max_batch_size', 3)} ｜ "
+        f"并发 {telemetry['running']}/{config['max_concurrency']} ｜ 待审 {telemetry['in_review']}/{config['max_in_review']}"
+    )
     for wish in snapshot["wishes"]:
         mark = {"ready": "○", "running": "◐", "in_review": "✓", "done": "✓", "blocked": "✗", "draft": "·"}.get(wish["status"], "·")
         print(f"{mark} {wish['id']}  {wish['title']}  [{wish['scope']}]  {wish['status']}  {wish['claimed_by_model'] or '—'}")
@@ -116,13 +131,15 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="TorchCode 许愿池命令行")
     sub = parser.add_subparsers(dest="command", required=True)
 
-    claim = sub.add_parser("next", help="领取一条许愿（受阀门限制）")
+    claim = sub.add_parser("next", help="按批量上限领取待认领许愿（受阀门限制）")
     claim.add_argument("--model", required=True, help="执行模型名，例如 gpt-5.5")
+    claim.add_argument("--limit", type=int, default=None, help="本次最多领取条数（默认采用许愿池配置的批量上限）")
     claim.set_defaults(handler=cmd_next)
 
-    done = sub.add_parser("done", help="标记为待审并登记 PR 链接")
+    done = sub.add_parser("done", help="标记为已完成（默认直合 main）或待审")
     done.add_argument("id")
-    done.add_argument("pr_url")
+    done.add_argument("pr_url", nargs="?", default="")
+    done.add_argument("--merged", action="store_true", help="已直接合入 main 并标记为 done")
     done.add_argument("--note", default="")
     done.set_defaults(handler=cmd_done)
 

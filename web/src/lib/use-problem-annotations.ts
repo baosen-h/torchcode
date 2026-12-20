@@ -139,6 +139,27 @@ export function useProblemAnnotations(taskId: string, readOnly: boolean) {
     scheduleSave(id, null);
   }
 
+  function clearAllAnnotations() {
+    if (readOnly || !isReady) return;
+    clearTimeout(timer.current);
+    pending.current.clear();
+    cachePending();
+    setAnnotations([]);
+    const operation = queue.current
+      .catch(() => undefined)
+      .then(async () => {
+        setIsSaving(true);
+        await api(`/tasks/${encodeURIComponent(taskId)}/annotations`, {
+          method: "DELETE",
+        });
+        setSaveError("");
+      });
+    queue.current = operation;
+    void operation
+      .catch((error) => setSaveError(errorMessage(error)))
+      .finally(() => setIsSaving(false));
+  }
+
   function retry() {
     if (!isReady) setReload((current) => current + 1);
     if (isReady) void flush();
@@ -151,6 +172,7 @@ export function useProblemAnnotations(taskId: string, readOnly: boolean) {
     saveError,
     saveAnnotation,
     deleteAnnotation,
+    clearAllAnnotations,
     flush,
     retry,
   };

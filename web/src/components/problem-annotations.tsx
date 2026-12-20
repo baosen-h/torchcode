@@ -242,6 +242,7 @@ export function ProblemAnnotationsPanel({
   error,
   onSave,
   onDelete,
+  onClearAll,
   onFocus,
   onAsk,
   onRetry,
@@ -254,6 +255,7 @@ export function ProblemAnnotationsPanel({
   error: string;
   onSave: (annotation: ProblemAnnotation) => void;
   onDelete: (id: string) => void;
+  onClearAll: () => void;
   onFocus: (annotation: ProblemAnnotation) => void;
   onAsk: () => void;
   onRetry: () => void;
@@ -261,13 +263,29 @@ export function ProblemAnnotationsPanel({
 }) {
   const { t } = useLanguage();
   const container = useRef<HTMLElement>(null);
+  const [editingNoteId, setEditingNoteId] = useState("");
+  const [confirmClearAll, setConfirmClearAll] = useState(false);
+
   useEffect(() => {
+    if (!focusedId) return;
     const row = container.current?.querySelector<HTMLElement>(
       `[data-note-id="${CSS.escape(focusedId)}"]`,
     );
     row?.scrollIntoView({ block: "nearest" });
+    const focused = annotations.find((item) => item.id === focusedId);
+    if (!readOnly && focused && !focused.note.trim()) {
+      const openTimer = window.setTimeout(() => setEditingNoteId(focusedId), 0);
+      return () => window.clearTimeout(openTimer);
+    }
+  }, [focusedId, annotations, readOnly]);
+
+  useEffect(() => {
+    if (!editingNoteId) return;
+    const row = container.current?.querySelector<HTMLElement>(
+      `[data-note-id="${CSS.escape(editingNoteId)}"]`,
+    );
     row?.querySelector("textarea")?.focus({ preventScroll: true });
-  }, [focusedId]);
+  }, [editingNoteId]);
 
   return (
     <aside
@@ -280,77 +298,143 @@ export function ProblemAnnotationsPanel({
           <StickyNote size={15} />
           {t("高亮与笔记")} <span>{annotations.length}</span>
         </strong>
-        <button
-          type="button"
-          className="icon-button"
-          aria-label={t("关闭笔记")}
-          onClick={onClose}
-        >
-          <X size={16} />
-        </button>
+        <div className="problem-annotations-head-actions">
+          {!readOnly && annotations.length > 0 && (
+            confirmClearAll ? (
+              <div className="problem-clear-confirm">
+                <button
+                  type="button"
+                  className="problem-clear-confirm-btn"
+                  onClick={() => {
+                    onClearAll();
+                    setConfirmClearAll(false);
+                    setEditingNoteId("");
+                  }}
+                >
+                  {t("确认清空")}
+                </button>
+                <button
+                  type="button"
+                  className="text-button"
+                  onClick={() => setConfirmClearAll(false)}
+                >
+                  {t("取消")}
+                </button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                className="problem-clear-all-btn"
+                title={t("一键清空全部笔记")}
+                aria-label={t("一键清空全部笔记")}
+                onClick={() => setConfirmClearAll(true)}
+              >
+                <Trash2 size={13} />
+                <span>{t("清空全部")}</span>
+              </button>
+            )
+          )}
+          <button
+            type="button"
+            className="icon-button"
+            aria-label={t("关闭笔记")}
+            onClick={onClose}
+          >
+            <X size={16} />
+          </button>
+        </div>
       </header>
       <div className="problem-annotations-list">
         {!annotations.length && (
-          <p className="muted">
+          <p className="problem-annotations-empty">
             {t("选中题目或题解里的文字，添加高亮与笔记。")}
           </p>
         )}
-        {annotations.map((annotation) => (
-          <article
-            key={annotation.id}
-            data-note-id={annotation.id}
-            className={`problem-annotation color-${annotation.color}${focusedId === annotation.id ? " is-focused" : ""}`}
-          >
-            <div className="problem-annotation-meta">
-              <span>
-                {t(annotation.section === "solution" ? "题解" : "问题描述")} ·{" "}
-                {annotation.locale === "en" ? "EN" : "中文"}
-              </span>
-              {!readOnly && (
-                <button
-                  type="button"
-                  className="icon-button"
-                  aria-label={t("删除笔记")}
-                  onClick={() => onDelete(annotation.id)}
-                >
-                  <Trash2 size={13} />
-                </button>
-              )}
-            </div>
-            <button
-              type="button"
-              className="problem-annotation-quote"
-              onClick={() => onFocus(annotation)}
+        {annotations.map((annotation) => {
+          const isEditing = !readOnly && editingNoteId === annotation.id;
+          return (
+            <article
+              key={annotation.id}
+              data-note-id={annotation.id}
+              className={`problem-annotation color-${annotation.color}${focusedId === annotation.id ? " is-focused" : ""}`}
             >
-              {annotation.quote}
-            </button>
-            <textarea
-              aria-label={t("我的批注")}
-              placeholder={t("写下你的理解、推导或疑问…")}
-              value={annotation.note}
-              rows={3}
-              maxLength={8000}
-              readOnly={readOnly}
-              onChange={(event) =>
-                onSave({ ...annotation, note: event.target.value })
-              }
-            />
-            {!readOnly && (
-              <div className="problem-annotation-colors">
-                {COLORS.map(({ id, label }) => (
-                  <button
-                    key={id}
-                    type="button"
-                    className={`problem-highlight-color color-${id}`}
-                    aria-label={t(label)}
-                    aria-pressed={annotation.color === id}
-                    onClick={() => onSave({ ...annotation, color: id })}
-                  />
-                ))}
+              <div className="problem-annotation-meta">
+                <span className="problem-annotation-tag">
+                  {t(annotation.section === "solution" ? "题解" : "问题描述")} ·{" "}
+                  {annotation.locale === "en" ? "EN" : "中文"}
+                </span>
+                {!readOnly && (
+                  <div className="problem-annotation-tools">
+                    <div className="problem-annotation-colors">
+                      {COLORS.map(({ id, label }) => (
+                        <button
+                          key={id}
+                          type="button"
+                          className={`problem-highlight-color color-${id}`}
+                          aria-label={t(label)}
+                          aria-pressed={annotation.color === id}
+                          onClick={() => onSave({ ...annotation, color: id })}
+                        />
+                      ))}
+                    </div>
+                    <button
+                      type="button"
+                      className="icon-button problem-annotation-delete"
+                      aria-label={t("删除笔记")}
+                      onClick={() => onDelete(annotation.id)}
+                    >
+                      <Trash2 size={13} />
+                    </button>
+                  </div>
+                )}
               </div>
-            )}
-          </article>
-        ))}
+              <button
+                type="button"
+                className="problem-annotation-quote"
+                onClick={() => onFocus(annotation)}
+              >
+                {annotation.quote}
+              </button>
+              {isEditing ? (
+                <textarea
+                  className="problem-note-inline-input"
+                  aria-label={t("我的批注")}
+                  placeholder={t("写下你的理解、推导或疑问…")}
+                  value={annotation.note}
+                  rows={3}
+                  maxLength={8000}
+                  onChange={(event) =>
+                    onSave({ ...annotation, note: event.target.value })
+                  }
+                  onBlur={() => setEditingNoteId("")}
+                  onKeyDown={(event) => {
+                    if (event.key === "Escape") {
+                      event.preventDefault();
+                      setEditingNoteId("");
+                    }
+                  }}
+                />
+              ) : (
+                <div
+                  role={readOnly ? undefined : "button"}
+                  tabIndex={readOnly ? undefined : 0}
+                  className={`problem-note-text${annotation.note.trim() ? "" : " is-placeholder"}`}
+                  onClick={() => {
+                    if (!readOnly) setEditingNoteId(annotation.id);
+                  }}
+                  onKeyDown={(event) => {
+                    if (!readOnly && (event.key === "Enter" || event.key === " ")) {
+                      event.preventDefault();
+                      setEditingNoteId(annotation.id);
+                    }
+                  }}
+                >
+                  {annotation.note.trim() || t("点击写下你的理解、推导或疑问…")}
+                </div>
+              )}
+            </article>
+          );
+        })}
       </div>
       <footer>
         {error ? (

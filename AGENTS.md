@@ -34,9 +34,9 @@
 
 ## 3. Wish Pool Protocol（许愿池）
 
-1. 完成用户当前请求且 `git status` 干净后，执行 `python scripts/wish.py next --model <模型名>`（每次会话最多消费 1 条）。
-2. 返回空（阀门关闭、额度用尽、并发/待审已满、同 scope 冲突或没有可认领条目）就立刻结束，不要重试或绕过阀门。
-3. 拿到条目后：从 `main` 切分支 `wish/<id>`（或新建 worktree），按 Spec 实现并跑通验收命令与 `python scripts/check_architecture.py`，推送分支并 `gh pr create`，随后 `python scripts/wish.py done <id> <pr_url>`。
-4. 遇错或超时不死循环、不强推：执行 `python scripts/wish.py block <id> "<原因>"` 并停止。
+1. 完成用户当前请求且 `git status` 干净后，若许愿池消费阀门处于开启状态（`auto_consume=true`），执行 `python scripts/wish.py next --model <模型名>`，按用户配置的 `max_batch_size` **一次批量认领多条已批准（`ready`）许愿**合并实现，减少重复构建与测速耗时。
+2. 持续循环消费：一批完成后继续调用 `wish.py next`，**直到用户关闭自动消费阀门、额度耗尽或没有可认领条目**才停止；返回空则立刻结束，不绕过阀门。
+3. 交付与自动合并：同一批许愿实现完毕后，跑通单测、`npm run build`、性能基准及全部门禁（`check_architecture.py` / `check_release_evidence.py` / `publish_transparency.py`），直接合入并推送 `main`（自动触发 VPS 部署，无需额外留置待审分支/PR），随后对本批每条许愿执行 `python scripts/wish.py done <id> --merged --note "<交付摘要>"`。
+4. 遇错或明确阻塞时不死循环、不强推：执行 `python scripts/wish.py block <id> "<原因>"` 并向用户说明。
 
-环境变量：`TORCHCODE_API_URL`（默认 `http://127.0.0.1:8000`）与 `TORCHCODE_WISH_TOKEN`（本地 Agent 访问 `/api/wishes` 的 Bearer 令牌；未配置时只能靠浏览器会话）。
+环境变量：`TORCHCODE_API_URL`（默认 `http://127.0.0.1:8000`）与 `TORCHCODE_WISH_TOKEN`（本地 Agent 访问 `/api/wishes` 的 Bearer 令牌；未配置时可由用户授权会话登录）。

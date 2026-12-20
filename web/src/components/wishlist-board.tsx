@@ -14,6 +14,7 @@ import {
   Loader2,
   Paperclip,
   Pause,
+  PenTool,
   Pencil,
   Plus,
   RefreshCw,
@@ -22,6 +23,7 @@ import {
   TriangleAlert,
   Trash2,
   Upload,
+  X,
 } from "lucide-react";
 import { toast } from "sonner";
 import { api, errorMessage } from "@/lib/api";
@@ -29,6 +31,7 @@ import { useLanguage } from "@/lib/i18n";
 import { useLibraryIdentity } from "./library-provider";
 import { MarkdownContent as Markdown } from "./markdown-content";
 import { Modal } from "./ui";
+import { WishImageAnnotatorModal } from "./wish-image-annotator";
 import {
   Popover,
   PopoverContent,
@@ -48,6 +51,7 @@ type Attachment = {
   filename: string;
   mime_type: string;
   size_bytes: number;
+  created_at?: string;
   url: string;
 };
 type Wish = {
@@ -77,6 +81,7 @@ export type WishlistSnapshot = {
     target_wish_id: string;
     max_concurrency: number;
     max_in_review: number;
+    max_batch_size?: number;
   };
   telemetry: Record<WishStatus | "total", number>;
   window_rank: number | null;
@@ -128,6 +133,9 @@ function elapsed(startedAt: string, now: number) {
 function fileSize(bytes: number) {
   return bytes < 1024 ? `${bytes} B` : `${Math.round(bytes / 1024)} KB`;
 }
+function attachmentSrc(item: Attachment) {
+  return item.created_at ? `${item.url}?v=${encodeURIComponent(item.created_at)}` : item.url;
+}
 async function uploadAttachment(wishId: string, file: File): Promise<Snapshot> {
   return api<Snapshot>(
     `/wishes/${wishId}/attachments?filename=${encodeURIComponent(file.name)}`,
@@ -176,6 +184,8 @@ export function WishlistBoard({
   const [now, setNow] = useState(0);
   const [editingId, setEditingId] = useState("");
   const [specDraft, setSpecDraft] = useState("");
+  const [editingTitleId, setEditingTitleId] = useState("");
+  const [titleDraft, setTitleDraft] = useState("");
   const fileInput = useRef<HTMLInputElement>(null);
   const selected =
     snapshot?.wishes.find((wish) => wish.id === selectedId) ?? null;
@@ -300,6 +310,40 @@ export function WishlistBoard({
       }),
     );
   }
+  async function saveTitle(wish: Wish) {
+    const trimmed = titleDraft.trim();
+    if (!trimmed) {
+      setError(t("请先填写标题。"));
+      return;
+    }
+    if (trimmed === wish.title) {
+      setEditingTitleId("");
+      return;
+    }
+    const saved = await apply(() =>
+      api<Snapshot>(`/wishes/${wish.id}`, {
+        method: "PATCH",
+        body: JSON.stringify({ title: trimmed }),
+      }),
+    );
+    if (saved) {
+      setEditingTitleId("");
+      toast.success(t("标题已更新"));
+    }
+  }
+  async function saveAnnotatedAttachment(wishId: string, item: Attachment, blob: Blob) {
+    const ok = await apply(() =>
+      api<Snapshot>(`/wishes/${wishId}/attachments/${item.id}`, {
+        method: "PUT",
+        body: blob,
+        headers: { "Content-Type": "image/png" },
+      }),
+    );
+    if (ok) {
+      setPreview(null);
+    }
+    return ok;
+  }
   async function openPrompt(wish: Wish) {
     try {
       const data = await api<{ prompt: string }>(`/wishes/${wish.id}/prompt`);
@@ -316,7 +360,7 @@ export function WishlistBoard({
         <div className="wishlist-heading">
           <h1>{t("许愿池")}</h1>
           <p>
-            {t("记录开发想法与截图，由本地 Agent 按序认领并在独立分支交付 PR")}
+            {t("记录开发想法与截图，支持批量认领并在验证通过后自动合入部署")}
           </p>
         </div>
         <div className="wishlist-toolbar-actions">
@@ -423,6 +467,30 @@ export function WishlistBoard({
                           {wish.title}
                         </SelectItem>
                       ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="wishlist-valve-row">
+                <span>{t("单次批量上限")}</span>
+                <Select
+                  value={String(config?.max_batch_size ?? 3)}
+                  disabled={isBusy}
+                  onValueChange={(value) =>
+                    patchConfig({ max_batch_size: Number(value) })
+                  }
+                >
+                  <SelectTrigger
+                    aria-label={t("单次批量上限")}
+                    className="wishlist-valve-select"
+                  >
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {[1, 2, 3, 5, 10].map((limit) => (
+                      <SelectItem key={limit} value={String(limit)}>
+                        {t("{0} 条/批", limit)}
+                      </SelectItem>
+                    ))}
                   </SelectContent>
                 </Select>
               </div>
@@ -686,8 +754,71 @@ export function WishlistBoard({
           ) : (
             <>
               <header className="wishlist-detail-head">
-                <div>
-                  <h2>{selected.title}</h2>
+                <div className="wishlist-detail-title-col">
+                  {editingTitleId === selected.id ? (
+                    <div className="wishlist-title-editor">
+                      <input
+                        className="field wishlist-title-input"
+                        aria-label={t("编辑许愿标题")}
+                        value={titleDraft}
+                        maxLength={120}
+                        autoFocus
+                        onChange={(event) => setTitleDraft(event.target.value)}
+                        onKeyDown={(event) => {
+                          if (event.key === "Enter") {
+                            event.preventDefault();
+                            void saveTitle(selected);
+                          } else if (event.key === "Escape") {
+                            setEditingTitleId("");
+                          }
+                        }}
+                      />
+                      <button
+                        type="button"
+                        className="button button-small button-primary"
+                        disabled={isBusy}
+                        aria-label={t("保存标题")}
+                        onClick={() => void saveTitle(selected)}
+                      >
+                        <Check size={14} />
+                      </button>
+                      <button
+                        type="button"
+                        className="button button-small"
+                        disabled={isBusy}
+                        aria-label={t("取消")}
+                        onClick={() => setEditingTitleId("")}
+                      >
+                        <X size={14} />
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="wishlist-title-row">
+                      <h2
+                        onDoubleClick={() => {
+                          if (!canEdit) return;
+                          setEditingTitleId(selected.id);
+                          setTitleDraft(selected.title);
+                        }}
+                      >
+                        {selected.title}
+                      </h2>
+                      {canEdit && (
+                        <button
+                          type="button"
+                          className="icon-button wishlist-title-edit-btn"
+                          aria-label={t("修改标题")}
+                          title={t("修改标题")}
+                          onClick={() => {
+                            setEditingTitleId(selected.id);
+                            setTitleDraft(selected.title);
+                          }}
+                        >
+                          <Pencil size={13} />
+                        </button>
+                      )}
+                    </div>
+                  )}
                   <div className="wishlist-row-meta">
                     <span className="wishlist-chip">{selected.scope}</span>
                     <span
@@ -899,11 +1030,11 @@ export function WishlistBoard({
                           <button
                             type="button"
                             className="wishlist-image-preview"
-                            aria-label={t("放大截图")}
+                            aria-label={t("放大并标注截图")}
                             onClick={() => setPreview(item)}
                           >
                             {/* eslint-disable-next-line @next/next/no-img-element */}
-                            <img src={item.url} alt={item.filename} />
+                            <img src={attachmentSrc(item)} alt={item.filename} />
                           </button>
                         ) : (
                           <div className="wishlist-file-preview">
@@ -916,8 +1047,20 @@ export function WishlistBoard({
                             <small>{fileSize(item.size_bytes)}</small>
                           </span>
                           <div className="wishlist-attachment-actions">
+                            {canEdit && item.mime_type.startsWith("image/") && (
+                              <button
+                                type="button"
+                                className="wishlist-mark-btn"
+                                disabled={isBusy}
+                                aria-label={t("标注截图 {0}", item.filename)}
+                                onClick={() => setPreview(item)}
+                              >
+                                <PenTool size={13} />
+                                <span>{t("标注")}</span>
+                              </button>
+                            )}
                             <a
-                              href={item.url}
+                              href={attachmentSrc(item)}
                               download={item.filename}
                               aria-label={t("下载附件 {0}", item.filename)}
                             >
@@ -1010,23 +1153,14 @@ export function WishlistBoard({
           onClose={() => setPromptWish(null)}
         />
       )}
-      {preview && (
-        <Modal title={preview.filename} onClose={() => setPreview(null)}>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            className="wishlist-full-image"
-            src={preview.url}
-            alt={preview.filename}
-          />
-          <a
-            className="button button-small"
-            href={preview.url}
-            download={preview.filename}
-          >
-            <Download size={14} />
-            {t("下载")}
-          </a>
-        </Modal>
+      {preview && selected && (
+        <WishImageAnnotatorModal
+          filename={preview.filename}
+          src={attachmentSrc(preview)}
+          canEdit={canEdit}
+          onClose={() => setPreview(null)}
+          onSave={(blob) => saveAnnotatedAttachment(selected.id, preview, blob)}
+        />
       )}
       </div>
     </main>

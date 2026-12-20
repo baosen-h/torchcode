@@ -220,6 +220,20 @@
   ],
   "changes": [
     {
+      "id": "wishlist-batch-claim-markup-nav-and-problem-notes-parity",
+      "date": "2026-12-20",
+      "title": {
+        "zh-CN": "许愿池批量认领直合、标题修改、截图涂鸦标注、入口收进账号菜单与题目笔记统一样式",
+        "en": "Wish pool batch claiming & direct merge, title editing, screenshot markup, account-menu nav placement, and unified problem notes with clear-all"
+      },
+      "summary": {
+        "zh-CN": "一次性完成许愿池 4 项队列需求：1）支持单次批量认领上限（max_batch_size 1–10 可配）与自动直合 main 协议，更新 AGENTS.md 与 scripts/wish.py，并支持详情页直接修改许愿标题；2）将「许愿池」从顶栏主导航移至右上角账号菜单中与「分类管理」「运行环境」同级；3）为许愿池截图新增画笔、框选、荧光笔、橡皮擦、撤销/重做与覆盖保存标注功能；4）题目工作台笔记侧栏新增一键清空全部笔记（含防误触确认），并把卡片视觉与点击内联编辑统一为文档笔记风格。",
+        "en": "Deliver all 4 queued wishes in a single verified batch: (1) configurable batch claiming (max_batch_size 1–10), continuous auto-consume & direct-merge-to-main protocol in AGENTS.md/scripts/wish.py, and inline wish title editing; (2) move Wish Pool from the top nav bar into the account menu alongside Categories and Environments; (3) add pen, rectangle, highlighter, eraser, undo/redo, and save-back screenshot markup in Wish Pool; (4) add one-click clear-all notes with confirmation in Problem Studio and unify its note cards with Document Notes."
+      },
+      "problemKey": "torchcode-build.batch-claim-wishes-with-limit",
+      "problemId": "custom_18e6526e792952e3ae61d84040aee0fb"
+    },
+    {
       "id": "wishlist-ui-stitch-polish-newlines-and-idea-prompt",
       "date": "2026-12-20",
       "title": {

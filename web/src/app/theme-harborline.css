@@ -1350,3 +1350,40 @@ html[data-theme="light"] .wishlist-upload-zone:hover {
   border-color: #c24417;
   color: #0f172a;
 }
+html[data-theme="light"] .wishlist-annotator-bar,
+html[data-theme="light"] .wishlist-annotator-stage {
+  background: #f8fafc;
+  border-color: #e2e8f0;
+}
+html[data-theme="light"] .wishlist-annotator-bar .button.is-active-tool {
+  background: #fff7f3;
+  border-color: #c24417;
+  color: #9a3412;
+}
+html[data-theme="light"] .problem-annotations-panel {
+  background: #ffffff;
+  border-left-color: #e2e8f0;
+  box-shadow: -8px 0 24px rgba(15, 23, 42, 0.08);
+}
+html[data-theme="light"] .problem-annotation {
+  background: #f8fafc;
+  border-color: #e2e8f0;
+  box-shadow: none;
+}
+html[data-theme="light"] .problem-annotation:hover,
+html[data-theme="light"] .problem-annotation.is-focused {
+  background: #ffffff;
+  border-color: #cbd5e1;
+}
+html[data-theme="light"] .problem-annotation-quote {
+  background: #f1f5f9;
+  color: #475569;
+}
+html[data-theme="light"] .problem-note-text {
+  color: #0f172a;
+}
+html[data-theme="light"] .problem-note-inline-input {
+  background: #ffffff;
+  border-color: #cbd5e1;
+  color: #0f172a;
+}

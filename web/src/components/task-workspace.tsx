@@ -389,6 +389,7 @@ function LoadedWorkspace({ task, onTaskChange }: { task: TaskDetails; onTaskChan
         error={problemAnnotations.saveError}
         onSave={problemAnnotations.saveAnnotation}
         onDelete={problemAnnotations.deleteAnnotation}
+        onClearAll={problemAnnotations.clearAllAnnotations}
         onFocus={(annotation) => { setActiveTab(annotation.section); setLocale(annotation.locale); focusAnnotation(annotation.id); }}
         onAsk={() => setWebAiMode(activeTab === "solution" ? "solution" : "problem")}
         onRetry={problemAnnotations.retry}

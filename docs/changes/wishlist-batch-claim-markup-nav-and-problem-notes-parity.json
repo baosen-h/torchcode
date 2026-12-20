@@ -1,0 +1,68 @@
+{
+  "change": {
+    "id": "wishlist-batch-claim-markup-nav-and-problem-notes-parity",
+    "date": "2026-12-20",
+    "title": {
+      "zh-CN": "许愿池批量认领直合、标题修改、截图涂鸦标注、入口收进账号菜单与题目笔记统一样式",
+      "en": "Wish pool batch claiming & direct merge, title editing, screenshot markup, account-menu nav placement, and unified problem notes with clear-all"
+    },
+    "summary": {
+      "zh-CN": "一次性完成许愿池 4 项队列需求：1）支持单次批量认领上限（max_batch_size 1–10 可配）与自动直合 main 协议，更新 AGENTS.md 与 scripts/wish.py，并支持详情页直接修改许愿标题；2）将「许愿池」从顶栏主导航移至右上角账号菜单中与「分类管理」「运行环境」同级；3）为许愿池截图新增画笔、框选、荧光笔、橡皮擦、撤销/重做与覆盖保存标注功能；4）题目工作台笔记侧栏新增一键清空全部笔记（含防误触确认），并把卡片视觉与点击内联编辑统一为文档笔记风格。",
+      "en": "Deliver all 4 queued wishes in a single verified batch: (1) configurable batch claiming (max_batch_size 1–10), continuous auto-consume & direct-merge-to-main protocol in AGENTS.md/scripts/wish.py, and inline wish title editing; (2) move Wish Pool from the top nav bar into the account menu alongside Categories and Environments; (3) add pen, rectangle, highlighter, eraser, undo/redo, and save-back screenshot markup in Wish Pool; (4) add one-click clear-all notes with confirmation in Problem Studio and unify its note cards with Document Notes."
+    }
+  },
+  "problem": {
+    "key": "torchcode-build.batch-claim-wishes-with-limit",
+    "title": "按批量上限与剩余额度原子认领许愿批次",
+    "title_en": "Claim a batch of wishes within batch size and quota",
+    "difficulty": "Easy",
+    "categories": [
+      "Agent 与检索系统/智能体协作与流程控制"
+    ],
+    "description": "实现 `select_wish_batch(wishes, running_scopes, max_batch_size, remaining_quota)`，返回单个 Agent 本次最多可批量认领的许愿 ID 列表与扣减后的剩余额度。\n\n### 函数签名\n```python\ndef select_wish_batch(\n    wishes: list[dict],\n    running_scopes: set[str],\n    max_batch_size: int,\n    remaining_quota: int,\n) -> tuple[list[str], int]:\n    pass\n```\n\n### 行为要求\n- 每条记录包含 `id`、`status`、`scope`、`rank` 字段；仅考虑 `status == \"ready\"` 且 `scope` 不在 `running_scopes`（其他正在运行任务占用范围）中的条目。\n- 按 `(rank, 原列表下标)` 升序选取，单次最多取 `min(max_batch_size, remaining_quota)` 条；同一批次内允许包含相同 `scope` 的多条许愿（由同一 Agent 合并实现与验证）。\n- 若 `max_batch_size <= 0` 或 `remaining_quota <= 0` 或没有可选条目，返回 `([], max(0, remaining_quota))`。\n- 返回 `(selected_ids, new_remaining_quota)`，不修改输入列表与字典。",
+    "description_en": "Implement `select_wish_batch(wishes, running_scopes, max_batch_size, remaining_quota)` to pick the wish IDs a single agent may claim in one batch together with the updated remaining quota.\n\n### Signature\n```python\ndef select_wish_batch(\n    wishes: list[dict],\n    running_scopes: set[str],\n    max_batch_size: int,\n    remaining_quota: int,\n) -> tuple[list[str], int]:\n    pass\n```\n\n### Requirements\n- Each wish dict has `id`, `status`, `scope`, and `rank`. Consider only items with `status == \"ready\"` whose `scope` is not in `running_scopes`.\n- Sort eligible wishes by `(rank, original_index)` ascending and take at most `min(max_batch_size, remaining_quota)` items. Multiple items sharing the same `scope` are allowed within the same single-agent batch.\n- If `max_batch_size <= 0`, `remaining_quota <= 0`, or no item is eligible, return `([], max(0, remaining_quota))`.\n- Return `(selected_ids, new_remaining_quota)` without mutating inputs.",
+    "examples": [
+      {
+        "input": "select_wish_batch([{'id':'a','status':'ready','scope':'ui','rank':1},{'id':'b','status':'ready','scope':'ui','rank':2}], set(), 3, 5)",
+        "output": "(['a', 'b'], 3)",
+        "explanation": "同一 Agent 批量认领可合并 2 条同 scope 许愿，剩余额度从 5 扣至 3。",
+        "explanation_en": "A single agent batch may combine both ready UI wishes, reducing quota from 5 to 3."
+      },
+      {
+        "input": "select_wish_batch([{'id':'a','status':'ready','scope':'ui','rank':1},{'id':'b','status':'ready','scope':'api','rank':2}], {'ui'}, 2, 4)",
+        "output": "(['b'], 3)",
+        "explanation": "ui 正被其他运行中任务占用，跳过 a 并认领 b。",
+        "explanation_en": "Skip 'a' because 'ui' is currently running elsewhere; claim 'b'."
+      },
+      {
+        "input": "select_wish_batch([{'id':'a','status':'ready','scope':'ui','rank':1}], set(), 2, 0)",
+        "output": "([], 0)",
+        "explanation": "剩余额度为 0，不认领任何条目。",
+        "explanation_en": "Zero remaining quota yields an empty batch."
+      }
+    ],
+    "initial_code": "# ✏️ YOUR IMPLEMENTATION HERE\n\ndef select_wish_batch(\n    wishes: list[dict],\n    running_scopes: set[str],\n    max_batch_size: int,\n    remaining_quota: int,\n) -> tuple[list[str], int]:\n    pass\n",
+    "solution": "### 背景与直觉\n每次只认领 1 条许愿会导致重复跑构建、测速与门禁；按 `max_batch_size` 与 `remaining_quota` 的较小值一次打包认领多条，可大幅压缩验证总耗时，同时仍避开已被其他并发任务占用的 `scope`。\n\n### 核心思路与手算推演\n若上限或额度非正则直接返回空批次。否则先用 `enumerate` 过滤 `status == \"ready\"` 且 `scope not in running_scopes` 的条目，按 `(rank, index)` 排序后截取前 `take = min(max_batch_size, remaining_quota)` 条，再从 `remaining_quota` 减去实际认领数量。\n\n### 完整代码\n```python\ndef select_wish_batch(\n    wishes: list[dict],\n    running_scopes: set[str],\n    max_batch_size: int,\n    remaining_quota: int,\n) -> tuple[list[str], int]:\n    quota = max(0, remaining_quota)\n    if max_batch_size <= 0 or quota <= 0:\n        return [], quota\n    eligible = [\n        (item[\"rank\"], idx, item[\"id\"])\n        for idx, item in enumerate(wishes)\n        if item.get(\"status\") == \"ready\" and item.get(\"scope\") not in running_scopes\n    ]\n    eligible.sort(key=lambda entry: (entry[0], entry[1]))\n    take = min(max_batch_size, quota)\n    selected = [wish_id for _, _, wish_id in eligible[:take]]\n    return selected, quota - len(selected)\n```\n\n### 复杂度分析\n设共有 $N$ 条许愿，过滤与排序的时间复杂度为 $O(N \\log N)$，额外空间复杂度为 $O(N)$。\n\n### 常见误区\n误把批次内已选的 `scope` 加入 `running_scopes` 会导致单个 Agent 无法合并处理多条同类前端需求；未按原下标打破同 `rank` 平局会导致顺序不稳定。\n\n**一句话记住**\n避开外部已占 `scope` 后按 `(rank, index)` 排序，取 `min(批量上限, 剩余额度)` 条并同步扣减额度。",
+    "solution_en": "### Context & Intuition\nClaiming one wish at a time forces repeated builds and benchmarks. Batching up to `min(max_batch_size, remaining_quota)` ready items for one agent avoids redundant test cycles while still respecting scopes locked by other active runs.\n\n### Core Idea & Hand-Worked Trace\nReturn early when either cap is non-positive. Otherwise filter items with `status == \"ready\"` and `scope not in running_scopes`, sort by `(rank, original_index)`, slice the first `min(max_batch_size, quota)` IDs, and subtract the claimed count from quota.\n\n### Complete Code\n```python\ndef select_wish_batch(\n    wishes: list[dict],\n    running_scopes: set[str],\n    max_batch_size: int,\n    remaining_quota: int,\n) -> tuple[list[str], int]:\n    quota = max(0, remaining_quota)\n    if max_batch_size <= 0 or quota <= 0:\n        return [], quota\n    eligible = [\n        (item[\"rank\"], idx, item[\"id\"])\n        for idx, item in enumerate(wishes)\n        if item.get(\"status\") == \"ready\" and item.get(\"scope\") not in running_scopes\n    ]\n    eligible.sort(key=lambda entry: (entry[0], entry[1]))\n    take = min(max_batch_size, quota)\n    selected = [wish_id for _, _, wish_id in eligible[:take]]\n    return selected, quota - len(selected)\n```\n\n### Complexity Analysis\nFiltering and sorting $N$ wishes takes $O(N \\log N)$ time and $O(N)$ auxiliary space.\n\n### Common Pitfalls\nExcluding same-scope items inside the same single-agent batch defeats batching; omitting original index as a tie-breaker makes equal-rank ordering unstable.\n\n**Key Takeaway**\nExclude externally running scopes, sort stably by `(rank, index)`, slice by `min(batch_size, quota)`, and decrement quota.",
+    "test_cases": [
+      {
+        "id": "batch_same_scope",
+        "name": "同范围批量合并与额度扣减",
+        "enabled": true,
+        "code": "wishes=[{'id':'w2','status':'ready','scope':'ui','rank':2},{'id':'w1','status':'ready','scope':'ui','rank':1},{'id':'w3','status':'ready','scope':'api','rank':3}]\nassert select_wish_batch(wishes, set(), 2, 5) == (['w1', 'w2'], 3)\nassert select_wish_batch(wishes, set(), 5, 2) == (['w1', 'w2'], 0)"
+      },
+      {
+        "id": "running_scope_and_status",
+        "name": "跳过占用范围与非待认领条目",
+        "enabled": true,
+        "code": "wishes=[{'id':'d','status':'draft','scope':'api','rank':1},{'id':'u','status':'ready','scope':'ui','rank':2},{'id':'a','status':'ready','scope':'api','rank':3}]\nassert select_wish_batch(wishes, {'ui'}, 3, 4) == (['a'], 3)"
+      },
+      {
+        "id": "tie_and_empty",
+        "name": "同排序稳定与零额度边界",
+        "enabled": true,
+        "code": "wishes=[{'id':'first','status':'ready','scope':'ui','rank':1},{'id':'second','status':'ready','scope':'ui','rank':1}]\nassert select_wish_batch(wishes, set(), 2, 2) == (['first', 'second'], 0)\nassert select_wish_batch(wishes, set(), 0, 5) == ([], 5)\nassert select_wish_batch(wishes, set(), 3, 0) == ([], 0)"
+      }
+    ]
+  }
+}
