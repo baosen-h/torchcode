@@ -1,0 +1,68 @@
+{
+  "change": {
+    "id": "wishlist-ui-stitch-polish-newlines-and-idea-prompt",
+    "date": "2026-12-20",
+    "title": {
+      "zh-CN": "许愿池自动加载、回车换行渲染、Web AI 想法补全与 Stitch 视觉规范升级",
+      "en": "Wish pool auto-refresh, Enter newline preservation, idea-focused Web AI prompt, and Stitch UI alignment"
+    },
+    "summary": {
+      "zh-CN": "修复进入许愿池时受 Next.js 路由缓存影响必须手动刷新才显示条目的问题，改为挂载与标签页聚焦时自动无缓存拉取最新队列；为许愿池需求说明启用代码块与公式安全的软换行保留，直接回车即渲染换行；将 Web AI 提示词与模板从“验收命令”重构为“补全遗漏细节与可直接贴回的清晰 Spec”，测试验收交由执行 Agent 负责，并支持补充重点提问；对照 Google Stitch 基准图完成 1640px 容器对齐、全页 >=12px 字体规范、阀门下拉替换统一 Radix Select、状态彩色胶囊、内嵌需求说明卡片与浅色模式同步。",
+      "en": "Fetch fresh wish-pool data on mount and tab visibility instead of skipping when Next.js router cache passes a stale snapshot; preserve single Enter line breaks in wish specifications while keeping fenced code and math blocks intact; refocus the Web AI prompt and spec template on completing user ideas rather than user-written verification commands; align layout to the 1640px Stitch-checked shell with >=12px controls, Radix Select valve dropdowns, tinted status pills, elevated spec card, and light-mode parity."
+    }
+  },
+  "problem": {
+    "key": "torchcode-build.preserve-markdown-soft-breaks",
+    "title": "保留 Markdown 正文软换行（保护代码块与公式）",
+    "title_en": "Preserve Markdown soft line breaks outside code and math",
+    "difficulty": "Easy",
+    "categories": [
+      "Web 开发与数据工程/前端状态、渲染与交互"
+    ],
+    "description": "实现 `preserve_soft_line_breaks(markdown)`，将普通正文中的单次回车转为 Markdown 硬换行（行尾追加两个空格），同时保护代码块、行间公式块与块级结构不被破坏。\n\n### 函数签名\n```python\ndef preserve_soft_line_breaks(markdown: str) -> str:\n    pass\n```\n\n### 行为要求\n- 先将 `\\r\\n` 与 `\\r` 统一为 `\\n`。\n- 处于围栏代码块（` ``` ` 或 `~~~`）或行间公式块（独占一行的 `$$`）内部的行保持原样。\n- 对于普通非空行，若下一行也非空，且当前行不以至少两个空格或 `\\` 结尾、不是标题（`#`）、表格行（`|`）或分隔线，且下一行不是标题、列表项（`-`/`*`/`+`/`1.`）、引用（`>`）、表格、围栏或 `$$`，则在当前行末尾追加两个空格 `\"  \"`。\n- 空行及不满足条件的行保持原样，不修改原字符串（返回新字符串）。",
+    "description_en": "Implement `preserve_soft_line_breaks(markdown)` to convert single newlines in prose into Markdown hard line breaks (trailing two spaces) while keeping fenced code blocks, display math blocks, and block-level elements untouched.\n\n### Signature\n```python\ndef preserve_soft_line_breaks(markdown: str) -> str:\n    pass\n```\n\n### Requirements\n- Normalize `\\r\\n` and `\\r` line endings to `\\n` first.\n- Leave every line inside fenced code blocks (` ``` ` or `~~~`) or display math blocks (`$$` on its own line) completely unchanged.\n- For a non-empty line whose next line is also non-empty, append two spaces `\"  \"` unless the current line already ends with at least two spaces or `\\`, is a heading (`#`), table row (`|`), or horizontal rule, or the next line starts a heading, list item (`-`/`*`/`+`/`1.`), blockquote (`>`), table row, code fence, or `$$`.\n- Return a new string leaving blank lines and all other lines intact.",
+    "examples": [
+      {
+        "input": "preserve_soft_line_breaks('第一行\\n第二行')",
+        "output": "'第一行  \\n第二行'",
+        "explanation": "两行连续正文之间单次换行，行尾补两个空格转为硬换行。",
+        "explanation_en": "Two consecutive prose lines get two trailing spaces on the first line."
+      },
+      {
+        "input": "preserve_soft_line_breaks('```python\\na = 1\\nb = 2\\n```')",
+        "output": "'```python\\na = 1\\nb = 2\\n```'",
+        "explanation": "围栏代码块内部不做任何改动。",
+        "explanation_en": "Lines inside fenced code blocks stay untouched."
+      },
+      {
+        "input": "preserve_soft_line_breaks('## 标题\\n正文一\\n- 列表项')",
+        "output": "'## 标题\\n正文一\\n- 列表项'",
+        "explanation": "标题行以及紧邻块级列表项的行无需补空格。",
+        "explanation_en": "Headings and lines directly preceding a list item are not modified."
+      }
+    ],
+    "initial_code": "# ✏️ YOUR IMPLEMENTATION HERE\n\ndef preserve_soft_line_breaks(markdown: str) -> str:\n    pass\n",
+    "solution": "### 背景与直觉\nCommonMark 默认把段落内的单个 `\\n` 渲染为空格，导致用户在需求框里敲回车后文字粘连成一行；按行扫描并在安全边界补 `\"  \"` 即可还原“所见即换行”，且不破坏代码或公式。\n\n### 核心思路与手算推演\n用状态变量 `fence` 和 `in_math` 跟踪当前是否处于围栏代码块或 `$$` 公式块中。遍历到第 `i` 行时，若不在保护块内且 `lines[i]` 与 `lines[i + 1]` 均非空，检查当前行是否已是硬换行或不可折行块元素、下一行是否为块级起点；均不是则输出 `line + \"  \"`。\n\n### 完整代码\n```python\nimport re\n\n_BLOCK_START = re.compile(\n    r'^\\s{0,3}(?:#{1,6}\\s|>\\s?|[-*+]\\s+|\\d+[.)]\\s+|\\||\\x60{3}|~{3}|\\$\\$|(?:[-*_]\\s*){3,}$)'\n)\n_SELF_SKIP = re.compile(r'^\\s{0,3}(?:#{1,6}\\s|\\||(?:[-*_]\\s*){3,}$)')\n_HARD_END = re.compile(r'(?:\\s{2,}|\\\\)$')\n_FENCE = re.compile(r'^(\\x60{3,}|~{3,})')\n\ndef preserve_soft_line_breaks(markdown: str) -> str:\n    lines = markdown.replace('\\r\\n', '\\n').replace('\\r', '\\n').split('\\n')\n    fence = ''\n    in_math = False\n    out = []\n    for i, line in enumerate(lines):\n        stripped = line.strip()\n        if not in_math:\n            m = _FENCE.match(stripped)\n            if m:\n                if not fence:\n                    fence = m.group(1)[0]\n                elif stripped.startswith(fence * 3):\n                    fence = ''\n                out.append(line)\n                continue\n        if fence:\n            out.append(line)\n            continue\n        if stripped == '$$':\n            in_math = not in_math\n            out.append(line)\n            continue\n        if in_math:\n            out.append(line)\n            continue\n        nxt = lines[i + 1] if i + 1 < len(lines) else ''\n        if (\n            stripped\n            and nxt.strip()\n            and not _HARD_END.search(line)\n            and not _SELF_SKIP.match(line)\n            and not _BLOCK_START.match(nxt)\n        ):\n            out.append(line + '  ')\n        else:\n            out.append(line)\n    return '\\n'.join(out)\n```\n\n### 复杂度分析\n对长度为 $L$ 的字符串按行单遍扫描，时间复杂度与输出空间复杂度均为 $O(L)$。\n\n### 常见误区\n直接全局把 `\\n` 替换成 `  \\n` 会污染代码块、公式和 Markdown 表格；未先归一化 `\\r\\n` 在 Windows 剪贴板粘贴时会失效。\n\n**一句话记住**\n维护代码块与公式块状态机，只在连续普通正文行尾安全补两个空格。",
+    "solution_en": "### Context & Intuition\nCommonMark renders a single `\\n` inside a paragraph as a space, merging lines when users press Enter in a spec box. A single-pass line state machine safely inserts two trailing spaces only on prose lines.\n\n### Core Idea & Hand-Worked Trace\nTrack `fence` and `in_math` while iterating through lines. Outside fenced code and `$$` blocks, whenever both `lines[i]` and `lines[i + 1]` are non-empty, the current line is not already a hard break or heading/table/rule, and the next line does not start a block element, append `\"  \"`.\n\n### Complete Code\n```python\nimport re\n\n_BLOCK_START = re.compile(\n    r'^\\s{0,3}(?:#{1,6}\\s|>\\s?|[-*+]\\s+|\\d+[.)]\\s+|\\||\\x60{3}|~{3}|\\$\\$|(?:[-*_]\\s*){3,}$)'\n)\n_SELF_SKIP = re.compile(r'^\\s{0,3}(?:#{1,6}\\s|\\||(?:[-*_]\\s*){3,}$)')\n_HARD_END = re.compile(r'(?:\\s{2,}|\\\\)$')\n_FENCE = re.compile(r'^(\\x60{3,}|~{3,})')\n\ndef preserve_soft_line_breaks(markdown: str) -> str:\n    lines = markdown.replace('\\r\\n', '\\n').replace('\\r', '\\n').split('\\n')\n    fence = ''\n    in_math = False\n    out = []\n    for i, line in enumerate(lines):\n        stripped = line.strip()\n        if not in_math:\n            m = _FENCE.match(stripped)\n            if m:\n                if not fence:\n                    fence = m.group(1)[0]\n                elif stripped.startswith(fence * 3):\n                    fence = ''\n                out.append(line)\n                continue\n        if fence:\n            out.append(line)\n            continue\n        if stripped == '$$':\n            in_math = not in_math\n            out.append(line)\n            continue\n        if in_math:\n            out.append(line)\n            continue\n        nxt = lines[i + 1] if i + 1 < len(lines) else ''\n        if (\n            stripped\n            and nxt.strip()\n            and not _HARD_END.search(line)\n            and not _SELF_SKIP.match(line)\n            and not _BLOCK_START.match(nxt)\n        ):\n            out.append(line + '  ')\n        else:\n            out.append(line)\n    return '\\n'.join(out)\n```\n\n### Complexity Analysis\nSingle linear pass over input length $L$: both time and output space are $O(L)$.\n\n### Common Pitfalls\nNaively replacing every `\\n` corrupts code fences, math blocks, and tables; forgetting `\\r\\n` normalization breaks pasted Windows text.\n\n**Key Takeaway**\nUse a small fence/math state machine and append two spaces only between plain prose lines.",
+    "test_cases": [
+      {
+        "id": "prose",
+        "name": "连续正文与CRLF归一化",
+        "enabled": true,
+        "code": "assert preserve_soft_line_breaks('a\\nb\\nc') == 'a  \\nb  \\nc'\nassert preserve_soft_line_breaks('a\\r\\nb\\r\\n\\r\\nc') == 'a  \\nb\\n\\nc'\nassert preserve_soft_line_breaks('already  \\nnext') == 'already  \\nnext'"
+      },
+      {
+        "id": "code_and_math",
+        "name": "保护代码块与公式块",
+        "enabled": true,
+        "code": "src = 'intro\\nline2\\n```py\\nx = 1\\ny = 2\\n```\\n$$\\na + b\\nc + d\\n$$\\nend1\\nend2'\nexpected = 'intro  \\nline2\\n```py\\nx = 1\\ny = 2\\n```\\n$$\\na + b\\nc + d\\n$$\\nend1  \\nend2'\nassert preserve_soft_line_breaks(src) == expected"
+      },
+      {
+        "id": "blocks",
+        "name": "标题列表与表格边界",
+        "enabled": true,
+        "code": "src = '## 标题\\n说明1\\n说明2\\n- 项1\\n  续行\\n- 项2\\n| a | b |\\n| - | - |'\nexpected = '## 标题\\n说明1  \\n说明2\\n- 项1  \\n  续行\\n- 项2\\n| a | b |\\n| - | - |'\nassert preserve_soft_line_breaks(src) == expected"
+      }
+    ]
+  }
+}

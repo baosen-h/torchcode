@@ -276,6 +276,19 @@ class WishPoolTests(unittest.TestCase):
         self.assertIsNotNone(snapshot["window_rank"])
         self.assertEqual(snapshot["telemetry"]["ready"], 3)
 
+    def test_prompt_focuses_on_completing_idea_without_verification_commands(self):
+        wish = self.create_wish("优化许愿池交互")
+        response = self.client.get(f"/api/wishes/{wish['id']}/prompt", params={"question": "入口放哪里更顺手？"})
+        self.assertEqual(response.status_code, 200, response.text)
+        prompt = response.json()["prompt"]
+        self.assertIn("补全遗漏细节", prompt)
+        self.assertIn("现象与痛点", prompt)
+        self.assertIn("期望效果", prompt)
+        self.assertIn("不要输出测试命令或验收脚本", prompt)
+        self.assertIn("入口放哪里更顺手？", prompt)
+        self.assertNotIn("验收清单", prompt)
+        self.assertNotIn("验证命令", prompt)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -252,10 +252,73 @@ function normalizeCjkBoldDelimiters(markdown: string): string {
     .join("");
 }
 
-export const MarkdownContent = memo(function MarkdownContent({ children, preserveHeading = false }: { children: string; preserveHeading?: boolean }) {
+const BLOCK_LINE_START_RE = /^\s{0,3}(?:#{1,6}\s|>\s?|[-*+]\s+|\d+[.)]\s+|\||```|~~~|\$\$|<(?:div|table|ul|ol|li|pre|blockquote|hr|details|summary|section|article|header|footer|aside|nav|p|h[1-6])\b|(?:[-*_]\s*){3,}$)/i;
+
+function preserveSoftLineBreaks(markdown: string): string {
+  const lines = markdown.replace(/\r\n?/g, "\n").split("\n");
+  let fenceMarker = "";
+  let inMathBlock = false;
+  const output: string[] = [];
+
+  for (let i = 0; i < lines.length; i += 1) {
+    const line = lines[i];
+    const trimmed = line.trim();
+
+    if (!inMathBlock) {
+      const fenceMatch = trimmed.match(/^(`{3,}|~{3,})/);
+      if (fenceMatch) {
+        if (!fenceMarker) {
+          fenceMarker = fenceMatch[1][0];
+        } else if (trimmed.startsWith(fenceMarker.repeat(3))) {
+          fenceMarker = "";
+        }
+        output.push(line);
+        continue;
+      }
+    }
+    if (fenceMarker) {
+      output.push(line);
+      continue;
+    }
+    if (trimmed === "$$") {
+      inMathBlock = !inMathBlock;
+      output.push(line);
+      continue;
+    }
+    if (inMathBlock) {
+      output.push(line);
+      continue;
+    }
+
+    const next = i + 1 < lines.length ? lines[i + 1] : "";
+    const isNonEmpty = trimmed.length > 0;
+    const nextIsNonEmpty = next.trim().length > 0;
+    const alreadyHardBreak = /\s{2,}$|\\$/.test(line);
+    const isSelfNonBreakable = /^\s{0,3}(?:#{1,6}\s|\||(?:[-*_]\s*){3,}$|<(?:div|table|pre|hr|details|summary)\b)/i.test(line);
+    const nextStartsBlock = BLOCK_LINE_START_RE.test(next);
+
+    if (isNonEmpty && nextIsNonEmpty && !alreadyHardBreak && !isSelfNonBreakable && !nextStartsBlock) {
+      output.push(`${line}  `);
+    } else {
+      output.push(line);
+    }
+  }
+  return output.join("\n");
+}
+
+export const MarkdownContent = memo(function MarkdownContent({
+  children,
+  preserveHeading = false,
+  preserveLineBreaks = false,
+}: {
+  children: string;
+  preserveHeading?: boolean;
+  preserveLineBreaks?: boolean;
+}) {
   const { locale } = useLanguage();
   const cleaned = children.replace(/^<!-- \/?torchcode:(?:examples|images) -->\r?$/gm, "");
-  const content = normalizeCjkBoldDelimiters(normalizeLatexDelimiters(splitMergedHints(cleaned)));
+  const normalized = normalizeCjkBoldDelimiters(normalizeLatexDelimiters(splitMergedHints(cleaned)));
+  const content = preserveLineBreaks ? preserveSoftLineBreaks(normalized) : normalized;
   const Renderer = /\$|\\\(|\\\[/.test(content) ? MathMarkdown : ReactMarkdown;
   return <div className={`markdown-body ${preserveHeading ? "preserve-heading" : ""}`}>
     <Renderer urlTransform={(url, key, node) => {

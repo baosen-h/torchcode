@@ -506,25 +506,26 @@ class WishStore:
 
 
 def build_wish_prompt(wish: dict, attachments: list[dict], question: str = "") -> str:
-    """Copy-ready prompt that asks any Web AI to sharpen a wish specification."""
+    """Copy-ready prompt that asks any Web AI to help complete and clarify a wish idea."""
     lines = [
-        f"# 许愿 Spec 完善（{wish['title']}）",
+        f"# 许愿想法完善（{wish['title']}）",
         "",
-        "**回答原则：简短清晰、分点直击本质，禁止客套与长篇铺垫；每条 ≤ 2–3 句，关键结论/公式加粗。**",
+        "**回答原则：简短清晰、分点直击本质，禁止客套与长篇铺垫；每条 ≤ 2–3 句，关键结论加粗。**",
+        "**分工说明：我只需把想法和期望说清楚，具体测试与验收由后续执行 Agent 负责，请不要输出测试命令或验收脚本。**",
         "",
         f"**许愿信息**：范围 {wish['scope']} ｜ 优先级 {wish['priority']} ｜ 状态 {wish['status']}",
     ]
     if question.strip():
-        lines += ["", f"**我的问题**：{question.strip()}"]
+        lines += ["", f"**我想重点厘清**：{question.strip()}"]
     lines += [
         "",
-        "请按 3 点简洁回复：",
-        "1. **目标澄清**：2–4 条点出这条许愿真正要解决的问题与验收边界。",
-        "2. **实现建议**：给出涉及的文件或模块、关键步骤与最小可行实现顺序。",
-        "3. **验收清单**：给 3 条可直接运行的验证命令或测试点，指出最可能翻车的边界。",
+        "请按以下 3 部分帮我把这条想法补全成零歧义的需求说明：",
+        "1. **补全遗漏细节**：指出当前描述里模糊或容易做偏的 2–4 个产品/交互细节（如入口位置、触发时机、空态/报错、深浅色表现），并给出你的推荐方案。",
+        "2. **可直接贴回的完善版 Spec（Markdown）**：输出一段可直接复制回许愿池的精简 Spec（按「现象与痛点」「期望效果」「补充细节」组织），让后续执行 Agent 无需反复猜测即可动手。",
+        "3. **待拍板取舍（如有）**：若有 1–2 个必须由我决定的产品取舍，用简短选项列出；没有则省略。",
     ]
     if wish.get("spec_md"):
-        lines += ["", "## 当前 Spec", "```markdown", wish["spec_md"][:MAX_SPEC_CHARS], "```"]
+        lines += ["", "## 当前想法 / Spec", "```markdown", wish["spec_md"][:MAX_SPEC_CHARS], "```"]
     if attachments:
         lines += ["", "## 附件"]
         for item in attachments:
