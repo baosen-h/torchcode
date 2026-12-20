@@ -734,8 +734,6 @@ fieldset.form-stack { border: 0; min-width: 0; margin: 0; padding: 0; }
 .notes-editor { width: 100%; min-height: 360px; flex: 1 1 auto; resize: none; border: 1px solid var(--border-subtle); border-radius: 10px; padding: 16px 18px; background: var(--surface-0); color: var(--ink-0); font-family: var(--font-mono), Consolas, monospace; font-size: 13.5px; line-height: 1.85; }
 .notes-editor:focus { border-color: var(--accent-warm); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent-warm) 16%, transparent); outline: none; }
 .notes-heading-actions { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
-.notes-ask-strip { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
-.notes-ask-input { flex: 1 1 auto; min-width: 0; }
 .notes-preview-body { flex: 1 1 auto; overflow: auto; padding: 14px 16px; border-radius: 10px; border: 1px solid var(--border-subtle); background: var(--surface-0); }
 .notes-pane .markdown-body h1:first-child, .markdown-body.preserve-heading h1:first-child { display: block; }
 .tc-seg-switch {

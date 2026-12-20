@@ -58,6 +58,7 @@ class WishCreate(BaseModel):
 
 class WishUpdate(BaseModel):
     model_config = {"extra": "forbid"}
+    target_execution: bool = False
     title: str | None = Field(default=None, min_length=1, max_length=MAX_TITLE_CHARS)
     spec_md: str | None = Field(default=None, max_length=MAX_SPEC_CHARS)
     scope: WishScope | None = None
@@ -262,25 +263,33 @@ class WishStore:
             connection.execute("BEGIN IMMEDIATE")
             now = timestamp()
             wish_id = uuid4().hex[:12]
-            rank = 0 if body.pin else self.next_rank(connection)
-            if body.pin:
+            rank = 0 if body.pin or body.target_execution else self.next_rank(connection)
+            if body.pin or body.target_execution:
                 connection.execute("UPDATE wishes SET rank = rank + 1")
             connection.execute(
                 """INSERT INTO wishes (id, title, spec_md, scope, priority, rank, status, created_at, updated_at)
                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
                 (wish_id, body.title.strip(), body.spec_md.strip(), body.scope, body.priority, rank, body.status, now, now),
             )
-            if body.target_execution:
+            if body.target_execution and body.status == "ready":
                 connection.execute(
-                    "UPDATE wishlist_config SET auto_consume = 1, target_wish_id = ?, consume_top_n = 0 WHERE id = 1"
+                    "UPDATE wishlist_config SET auto_consume = 1, target_wish_id = ?, consume_top_n = 0 WHERE id = 1",
+                    (wish_id,),
                 )
-        return self.snapshot()
+        return {**self.snapshot(), "created_wish_id": wish_id}
 
     def update(self, wish_id: str, body: WishUpdate) -> dict:
         with self.connection() as connection:
             connection.execute("BEGIN IMMEDIATE")
-            self.wish_row(connection, wish_id)
-            fields = {key: value for key, value in body.model_dump().items() if value is not None}
+            wish = self.wish_row(connection, wish_id)
+            fields = {key: value for key, value in body.model_dump(exclude={"target_execution"}).items() if value is not None}
+            if body.target_execution:
+                if fields.get("status", wish["status"]) != "ready":
+                    raise HTTPException(409, "只有待认领许愿可以指定执行。")
+                connection.execute(
+                    "UPDATE wishlist_config SET auto_consume = 1, target_wish_id = ?, consume_top_n = 0 WHERE id = 1",
+                    (wish_id,),
+                )
             if fields:
                 fields["updated_at"] = timestamp()
                 assignments = ", ".join(f"{key} = ?" for key in fields)

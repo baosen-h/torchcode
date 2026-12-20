@@ -28,6 +28,7 @@ from api.problem_content import (
     summarize_pack_quality,
 )
 from api.learning_review import write_review
+from api.problem_annotations import initialize_problem_annotations
 
 
 DEFAULT_CATEGORIES = {
@@ -153,6 +154,7 @@ class LibraryStore:
         self.path.parent.mkdir(parents=True, exist_ok=True)
         with self.connection() as connection:
             connection.execute("PRAGMA journal_mode = WAL")
+            initialize_problem_annotations(connection)
             connection.executescript("""
                 CREATE TABLE IF NOT EXISTS metadata (key TEXT PRIMARY KEY, value TEXT NOT NULL);
                 CREATE TABLE IF NOT EXISTS custom_tasks (
@@ -1010,6 +1012,7 @@ class LibraryStore:
                 raise KeyError("未找到自建问题")
             connection.execute("DELETE FROM task_categories WHERE task_id = ?", (task_id,))
             connection.execute("DELETE FROM progress WHERE task_id = ?", (task_id,))
+            connection.execute("DELETE FROM problem_annotations WHERE task_id = ?", (task_id,))
             connection.execute("DELETE FROM learning_reviews WHERE task_id = ?", (task_id,))
             connection.execute("DELETE FROM task_titles WHERE task_id = ?", (task_id,))
             affected = connection.execute("""SELECT * FROM study_plans WHERE EXISTS (
@@ -1856,10 +1859,15 @@ class LibraryStore:
         with self.connection() as connection:
             next_number = int(connection.execute("SELECT value FROM metadata WHERE key = 'next_problem_number'").fetchone()[0])
             images = export_images(connection)
+            annotations = {}
+            for row in connection.execute("SELECT task_id, payload FROM problem_annotations"):
+                if task_ids is None or row["task_id"] in task_ids:
+                    annotations.setdefault(row["task_id"], []).append(json.loads(row["payload"]))
         snapshot = self.snapshot()
         if task_ids is not None:
             snapshot, images = self._filter_backup_snapshot(snapshot, task_ids, images)
-        return {"version": 1, "exported_at": timestamp(), "next_problem_number": next_number, 'images': images, **snapshot}
+        return {"version": 1, "exported_at": timestamp(), "next_problem_number": next_number,
+                "problem_annotations": annotations, 'images': images, **snapshot}
 
     def save_image(self, content):
         with self.connection() as connection:
@@ -1977,6 +1985,18 @@ class LibraryStore:
                 self._assign_categories(connection, task_id, assignments.get(task_id, []))
             written_progress = 0
             if include_progress:
+                for task_id, annotations in backup.get("problem_annotations", {}).items():
+                    if task_id in skipped_ids:
+                        continue
+                    if task_id not in known_ids:
+                        raise ValueError("备份中存在未知题目的批注")
+                    if len(annotations) > 300 or len({item["id"] for item in annotations}) != len(annotations):
+                        raise ValueError("备份批注超过上限或包含重复 ID")
+                    connection.execute("DELETE FROM problem_annotations WHERE task_id = ?", (task_id,))
+                    connection.executemany(
+                        "INSERT INTO problem_annotations (task_id, id, payload) VALUES (?, ?, ?)",
+                        [(task_id, item["id"], json.dumps(item, ensure_ascii=False)) for item in annotations],
+                    )
                 for task_id, progress in backup["progress"].items():
                     if task_id in skipped_ids:
                         continue

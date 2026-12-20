@@ -1,42 +1,52 @@
 {
   "protocol": 2,
-  "date": "2026-12-17",
-  "previous_release": "project-ghost-module-cleanup-and-auto-detach",
-  "current_release": "webai-prompt-dedup-and-example-io-cards",
-  "comparison_id": "modern-arch-chrome159-20261216",
+  "date": "2026-12-20",
+  "previous_release": "problem-notes-web-ai-and-wish-pool",
+  "current_release": "wishlist-reference-layout-and-context-notes",
+  "comparison_id": "wishlist-context-notes-20261220",
   "profile": "windows-local-v2",
   "runs": 9,
   "dataset_sha256": "9940cfac68f8d6a88e25541e015c3f5cf57e9b065a60d71c32993d025c10918e",
   "metrics": {
     "library-desktop": {
-      "before_ms": 327,
-      "after_ms": 296,
-      "delta_pct": -9.5
+      "before_ms": 154,
+      "after_ms": 136,
+      "delta_pct": -11.7
     },
     "problem-desktop": {
-      "before_ms": 121,
-      "after_ms": 281,
-      "delta_pct": 132.2
+      "before_ms": 130,
+      "after_ms": 128,
+      "delta_pct": -1.5
     },
     "library-mobile": {
-      "before_ms": 878,
-      "after_ms": 2018,
-      "delta_pct": 129.8
+      "before_ms": 976,
+      "after_ms": 911,
+      "delta_pct": -6.7
     },
     "problem-mobile": {
-      "before_ms": 874,
-      "after_ms": 2232,
-      "delta_pct": 155.4
+      "before_ms": 953,
+      "after_ms": 922,
+      "delta_pct": -3.3
     }
   },
+  "measurement_scope": "Single before/after pair on the frozen dataset. Workflow and course checks cover the candidate. Timing differences are descriptive.",
   "validation": {
+    "backend_tests": 231,
+    "backend_result": "passed",
     "typescript": "passed",
+    "lint": "passed",
     "production_build": "passed",
-    "architecture": "passed",
-    "ui_ux_audit": "passed",
-    "accessibility_audit": "passed",
-    "design_tokens_dual_theme": "passed",
-    "workflows_failures": 0
+    "wishlist_filters_search_spec_edit": "passed",
+    "attachment_preview_and_upload_retry": "passed",
+    "staged_draft_then_atomic_publish": "passed",
+    "problem_and_solution_notes": "passed",
+    "quote_and_note_prompt_inclusion": "passed",
+    "annotation_persistence_and_account_isolation": "passed",
+    "code_pane_bounds_preserved": true,
+    "dom_range_round_trip": "passed",
+    "mobile_scroll_and_width": "passed",
+    "mobile_light_theme": "passed",
+    "workflow_failures": 0
   },
-  "scope": "Removed redundant standalone ### 子模块与辅助组件 / ### Components from Web AI prompts and canonical problem specs (consolidating helper recipes into ### API 实现步骤 / ### API Implementation Steps across api/problem_content.py, web/public/problem-import/format.md, and docs/prompt-and-learnability-standard.md), and upgraded ### 示例 N / ### Examples N blockquote rendering in web/src/lib/markdown-section-cards.ts, globals.css, and theme-harborline.css into structured Input/Output/Explanation cards across dark and light themes."
+  "visual_reference": "User-uploaded screenshot. Stitch screen retrieval was unavailable."
 }

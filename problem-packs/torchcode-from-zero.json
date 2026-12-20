@@ -119,7 +119,8 @@
           "torchcode-build.dangling-project-module-ref-detector",
           "torchcode-build.structured-example-blockquote-card-parser",
           "torchcode-build.web-ai-prompt-section-budget",
-          "torchcode-build.pick-next-wish-under-valve"
+          "torchcode-build.pick-next-wish-under-valve",
+          "torchcode-build.filter-wish-queue"
         ]
       },
       {
@@ -4159,6 +4160,60 @@
           "name": "阀门关闭或额度用尽返回 None",
           "enabled": true,
           "code": "wishes = [{\"id\": \"a\", \"scope\": \"ui\", \"status\": \"ready\", \"rank\": 1}]\nassert pick_next_wish(wishes, {\"auto_consume\": False, \"consume_top_n\": 3, \"target_wish_id\": \"\"}, set()) is None\nassert pick_next_wish(wishes, {\"auto_consume\": True, \"consume_top_n\": 0, \"target_wish_id\": \"\"}, set()) is None\nassert pick_next_wish([{\"id\": \"a\", \"scope\": \"ui\", \"status\": \"done\", \"rank\": 1}], {\"auto_consume\": True, \"consume_top_n\": 3, \"target_wish_id\": \"\"}, set()) is None"
+        }
+      ]
+    },
+    {
+      "key": "torchcode-build.filter-wish-queue",
+      "title": "筛选许愿队列",
+      "title_en": "Filter the wish queue",
+      "difficulty": "Easy",
+      "categories": [
+        "Agent 与检索系统/智能体协作与流程控制"
+      ],
+      "description": "按状态和搜索词筛选许愿，保持输入顺序。\n\n### 函数签名\n```python\ndef filter_wishes(wishes: list[dict], status: str, query: str) -> list[str]:\n    pass\n```\n\n### 行为要求\n- 每条记录包含 `id`、`status` 和 `title`，可包含 `scope` 和 `model`。所有字段均为字符串。\n- `status` 等于 `all` 时接受任意状态，否则仅接受状态相等的记录。\n- 搜索词去除首尾空白，搜索文本由标题、scope 和 model 用空格连接。\n- 搜索忽略大小写，使用 Unicode `casefold()` 规则。空搜索词接受任意文本。\n- 返回同时满足两项条件的记录 ID，保留顺序，输入保持原样。",
+      "description_en": "Filter wishes by status and a search phrase while preserving input order.\n\n### Signature\n```python\ndef filter_wishes(wishes: list[dict], status: str, query: str) -> list[str]:\n    pass\n```\n\n### Requirements\n- Each record has string fields `id`, `status`, and `title`. String fields `scope` and `model` are optional.\n- Status `all` accepts every state. Other values require an exact status match.\n- Strip surrounding whitespace from the query. Join title, scope, and model with spaces to form searchable text.\n- Use Unicode `casefold()` for case-insensitive matching. An empty query matches all text.\n- Return IDs matching both conditions in their original order. Preserve the inputs.",
+      "examples": [
+        {
+          "input": "filter_wishes([{'id':'a','title':'Notes','status':'ready'}], 'ready', 'notes')",
+          "output": "['a']",
+          "explanation": "标题命中搜索词，状态也相同。",
+          "explanation_en": "Both the title search and state match."
+        },
+        {
+          "input": "filter_wishes([{'id':'a','title':'Notes','status':'ready'}], 'running', '')",
+          "output": "[]",
+          "explanation": "空搜索词命中，但状态不匹配。",
+          "explanation_en": "The empty query matches, but the status differs."
+        },
+        {
+          "input": "filter_wishes([{'id':'b','title':'Fix','status':'done','scope':'api'}], 'all', ' API ')",
+          "output": "['b']",
+          "explanation": "去掉搜索词空白后命中 scope。",
+          "explanation_en": "Trimming the phrase produces a scope match."
+        }
+      ],
+      "initial_code": "# ✏️ YOUR IMPLEMENTATION HERE\n\ndef filter_wishes(wishes: list[dict], status: str, query: str) -> list[str]:\n    pass\n",
+      "solution": "### 背景与直觉\n界面上的状态和搜索词共同决定哪些条目可见。保留原顺序可以让用户持续理解队列的位置。\n\n### 核心思路与手算推演\n按输入顺序扫描，每次先检查状态，再检查文本。对 `a(ready, Notes)` 搜索 `notes`，状态相同且标题匹配，结果加入 `a`。状态换成 `running` 后跳过此条，结果为空。\n\n### 完整代码\n```python\ndef filter_wishes(wishes, status, query):\n    needle = query.strip().casefold()\n    selected = []\n    for wish in wishes:\n        if status != \"all\" and wish[\"status\"] != status:\n            continue\n        text = \" \".join(str(wish.get(key, \"\")) for key in (\"title\", \"scope\", \"model\")).casefold()\n        if needle in text:\n            selected.append(wish[\"id\"])\n    return selected\n```\n\n### 复杂度分析\n所有文本总长度为 $L$，记录数为 $N$。时间为 $O(N+L)$，输出空间为 $O(N)$，临时文本空间由最长记录决定。\n\n### 常见误区\n仅搜索标题会遗漏 scope 和模型。先排序会改变队列顺序。缺失可选字段应作为空串处理。\n\n**一句话记住**\n顺序扫描，同时检查状态与搜索词。",
+      "solution_en": "### Context & Intuition\nStatus and search jointly determine visibility. Preserving order keeps queue positions predictable.\n\n### Core Idea & Hand-Worked Trace\nScan records in input order, testing status and searchable text. Record `a(ready, Notes)` matches state `ready` and phrase `notes`, so append `a`. State `running` rejects the same record and produces an empty result.\n\n### Complete Code\n```python\ndef filter_wishes(wishes, status, query):\n    needle = query.strip().casefold()\n    selected = []\n    for wish in wishes:\n        if status != \"all\" and wish[\"status\"] != status:\n            continue\n        text = \" \".join(str(wish.get(key, \"\")) for key in (\"title\", \"scope\", \"model\")).casefold()\n        if needle in text:\n            selected.append(wish[\"id\"])\n    return selected\n```\n\n### Complexity Analysis\nFor $N$ records containing $L$ characters, time is $O(N+L)$. Output space is $O(N)$ and temporary text space depends on the longest record.\n\n### Common Pitfalls\nSearching only titles misses scope and model names. Sorting changes queue order. Missing optional fields contribute empty strings.\n\n**Key Takeaway**\nScan in order and apply both matching conditions.",
+      "test_cases": [
+        {
+          "id": "status",
+          "name": "状态与顺序",
+          "enabled": true,
+          "code": "items=[{'id':'b','title':'B','status':'ready'},{'id':'a','title':'A','status':'done'}]\nassert filter_wishes(items,'all','') == ['b','a']\nassert filter_wishes(items,'ready','') == ['b']\nassert filter_wishes(items,'running','') == []"
+        },
+        {
+          "id": "search",
+          "name": "搜索与可选字段",
+          "enabled": true,
+          "code": "items=[{'id':'a','title':'Fix','status':'ready','scope':'API','model':'Codex'}]\nassert filter_wishes(items,'all',' api ') == ['a']\nassert filter_wishes(items,'all','CODEX') == ['a']\nassert filter_wishes(items,'all','missing') == []\nassert filter_wishes([], 'all', '') == []"
+        },
+        {
+          "id": "unicode",
+          "name": "Unicode 与输入保留",
+          "enabled": true,
+          "code": "items=[{'id':'u','title':'Straße','status':'ready'}]\nassert filter_wishes(items,'all','STRASSE') == ['u']\nassert items == [{'id':'u','title':'Straße','status':'ready'}]"
         }
       ]
     }

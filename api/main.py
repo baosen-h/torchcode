@@ -11,7 +11,7 @@ from datetime import datetime, timezone
 from functools import lru_cache
 from hashlib import sha256
 from pathlib import Path
-from typing import Literal
+from typing import Annotated, Literal
 from urllib.parse import urlsplit
 
 from fastapi import FastAPI, HTTPException, Request
@@ -24,6 +24,7 @@ from starlette.concurrency import run_in_threadpool
 sys.path.append(str(Path(__file__).resolve().parent.parent))
 
 from api.auth import AccountStore, add_authentication, configured_origin
+from api.problem_annotations import ProblemAnnotation, create_problem_annotations_router
 from api.wishes import create_wish_router, wish_agent_token, wish_store_for
 from api.custom_runner import run_custom_code, run_builtin_code as execute_code
 from api.environments import EnvironmentManager, EnvironmentBusyError
@@ -314,6 +315,7 @@ class Backup(BaseModel):
     study_plans: list[StudyPlanBackup] = Field(default_factory=list, max_length=1000)
     task_categories: list[BackupAssignment] = Field(max_length=100000)
     progress: dict[str, BackupProgress] = Field(max_length=10000)
+    problem_annotations: dict[str, Annotated[list[ProblemAnnotation], Field(max_length=300)]] = Field(default_factory=dict, max_length=10000)
     task_titles: dict[str, BackupTaskTitles] = Field(default_factory=dict, max_length=10000)
     learning_reviews: list[LearningReview] = Field(default_factory=list, max_length=10000)
 
@@ -323,6 +325,10 @@ class Backup(BaseModel):
             identifiers = [value.id for value in values]
             if len(identifiers) != len(set(identifiers)):
                 raise ValueError("备份中包含重复 ID")
+        for annotations in self.problem_annotations.values():
+            identifiers = [annotation.id for annotation in annotations]
+            if len(identifiers) != len(set(identifiers)):
+                raise ValueError("备份中包含重复的批注 ID")
         names = [category.name.casefold() for category in self.categories]
         if len(names) != len(set(names)):
             raise ValueError("备份中包含重名分类")
@@ -483,6 +489,7 @@ def create_app(database_path=None, environment_manager=None):
     application.state.environments = environments
     application.include_router(create_environment_router(environments))
     application.include_router(create_document_router(workspace))
+    application.include_router(create_problem_annotations_router(workspace, set(TASKS)))
     application.include_router(agent_router)
     application.include_router(create_wish_router(wish_store, wish_token))
     application.mount("/api/mcp", mcp_app)

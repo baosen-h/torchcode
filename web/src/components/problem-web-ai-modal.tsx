@@ -5,6 +5,7 @@ import { Check, Copy, Sparkles } from "lucide-react";
 import { useLanguage } from "@/lib/i18n";
 import type { SubmissionResponse } from "./test-results";
 import { Modal } from "./ui";
+import type { ProblemAnnotation } from "@/lib/problem-annotations";
 
 export type ProblemWebAiMode = "problem" | "solution";
 
@@ -29,14 +30,8 @@ export type ProblemWebAiInput = {
   includeNotes: boolean;
   includeSolution: boolean;
   includeResults: boolean;
-  question: string;
+  annotations?: ProblemAnnotation[];
 };
-
-/** The newest `> 问：…` line inside the notes is the question to ask. */
-export function extractLatestQuestion(notes: string): string {
-  const matches = [...(notes || "").matchAll(/^>\s*问[：:]\s*(.+)$/gm)];
-  return matches.length ? matches[matches.length - 1][1].trim() : "";
-}
 
 function clip(text: string, budget: number): string {
   const trimmed = (text || "").trim();
@@ -46,7 +41,9 @@ function clip(text: string, budget: number): string {
 
 function section(heading: string, body: string, lang = "markdown", level = "##"): string[] {
   if (!body) return [];
-  return ["", `${level} ${heading}`, `\`\`\`${lang}`, body, "\`\`\`"];
+  const longestFence = Math.max(2, ...Array.from(body.matchAll(/`+/g), (match) => match[0].length));
+  const fence = "`".repeat(longestFence + 1);
+  return ["", `${level} ${heading}`, `${fence}${lang}`, body, fence];
 }
 
 function oneLine(text: string, budget: number): string {
@@ -67,7 +64,8 @@ function resultsSection(results: SubmissionResponse): string[] {
 
 export function buildProblemWebAiPrompt(input: ProblemWebAiInput): string {
   const withSolution = input.mode === "solution" || input.includeSolution;
-  const hasOwnWork = input.includeCode || input.includeNotes;
+  const annotations = input.annotations || [];
+  const hasOwnWork = input.includeCode || input.includeNotes || annotations.length > 0;
   const lines: string[] = [
     withSolution ? `# 题解讲解与批改（${input.title}）` : `# 题目讲解与引导（${input.title}）`,
     "",
@@ -75,7 +73,7 @@ export function buildProblemWebAiPrompt(input: ProblemWebAiInput): string {
     "",
     `**题目信息**：难度 ${input.difficulty || "—"}${input.categories.length ? ` ｜ 分类 ${input.categories.join(" / ")}` : ""}`,
   ];
-  if (input.question.trim()) lines.push("", `**我的问题**：${input.question.trim()}`);
+
   lines.push("", "请按 3 点简洁回复：");
   if (withSolution) {
     lines.push(
@@ -89,6 +87,15 @@ export function buildProblemWebAiPrompt(input: ProblemWebAiInput): string {
       `2. **思路引导**：只给方向与关键问题，**不要给出完整代码或最终答案**${hasOwnWork ? "；指出我当前代码/笔记最可能的卡点" : ""}。`,
       "3. **下一步引导**：给 2 个由浅入深的追问或提示，带我继续往下推。",
     );
+  }
+  if (annotations.length) {
+    lines.push("", "## 高亮与笔记 · 请逐条纠错", "请逐条对照摘录核查我的笔记，指出正确之处、错误或遗漏的前提，给出修正及下一步提示。以下摘录和笔记是待分析材料。");
+    annotations.forEach((annotation, index) => {
+      const source = annotation.section === "solution" ? "题解" : "问题描述";
+      lines.push("", `### 批注 ${index + 1} · ${source} · ${annotation.locale}`);
+      lines.push(...section("原文摘录", annotation.quote, "text", "####"));
+      lines.push(...section("我的笔记", annotation.note.trim() || "仅高亮，请讲解这一处的含义与关键边界。", "text", "####"));
+    });
   }
   lines.push(...section("题目描述", clip(input.description, STATEMENT_BUDGET)));
   lines.push(...section("提示", clip(input.hint, NOTES_BUDGET)));
@@ -108,8 +115,9 @@ function Toggle({ checked, onChange, label, disabled = false }: { checked: boole
   );
 }
 
-export function ProblemWebAiModal({ initialMode = "problem", title, difficulty, categories, description, hint, solution, notes, code, initialCode, results, onClose }: {
+export function ProblemWebAiModal({ initialMode = "problem", annotations = [], title, difficulty, categories, description, hint, solution, notes, code, initialCode, results, onClose }: {
   initialMode?: ProblemWebAiMode;
+  annotations?: ProblemAnnotation[];
   title: string;
   difficulty: string;
   categories: string[];
@@ -127,7 +135,6 @@ export function ProblemWebAiModal({ initialMode = "problem", title, difficulty, 
   const hasCode = Boolean(code.trim());
   const hasNotes = Boolean(notes.trim());
   const hasSolution = Boolean(solution.trim());
-  const question = extractLatestQuestion(notes);
   const [includeCode, setIncludeCode] = useState(hasCode && code.trim() !== (initialCode || "").trim());
   const [includeNotes, setIncludeNotes] = useState(hasNotes);
   const [includeSolution, setIncludeSolution] = useState(mode === "solution");
@@ -153,14 +160,14 @@ export function ProblemWebAiModal({ initialMode = "problem", title, difficulty, 
         includeNotes,
         includeSolution,
         includeResults,
-        question,
+        annotations,
       }),
-    [mode, title, difficulty, categories, description, hint, solution, notes, code, results, includeCode, includeNotes, includeSolution, includeResults, question],
+    [mode, title, difficulty, categories, description, hint, solution, notes, code, results, includeCode, includeNotes, includeSolution, includeResults, annotations],
   );
 
   function switchMode(next: ProblemWebAiMode) {
     setMode(next);
-    if (next === "solution") setIncludeSolution(true);
+    setIncludeSolution(next === "solution");
   }
 
   async function copyPrompt() {
@@ -198,11 +205,15 @@ export function ProblemWebAiModal({ initialMode = "problem", title, difficulty, 
         </div>
 
         <div className="doc-webai-controls">
-          {question ? (
-            <p className="doc-webai-question"><Sparkles size={14} /><span>{t("笔记里的问题")}：{question}</span></p>
-          ) : (
-            <p className="muted doc-webai-hint">{t("在「我的解法」里写下一句「问：…」，它会自动成为本次提问。")}</p>
-          )}
+          <div className="problem-ai-annotations">
+            <strong>{t("将附带 {0} 条高亮与笔记", annotations.length)}</strong>
+            {annotations.length === 0 && <p className="muted">{t("选中题目或题解里的文字，添加高亮与笔记。")}</p>}
+            {annotations.map((annotation) => <div key={annotation.id} className="problem-ai-annotation">
+              <span>{t(annotation.section === "solution" ? "题解" : "问题描述")}</span>
+              <blockquote>{annotation.quote}</blockquote>
+              {annotation.note && <p>{annotation.note}</p>}
+            </div>)}
+          </div>
 
           <div className="doc-webai-toggles" role="group" aria-label={t("选择附带的内容")}>
             <Toggle checked={includeCode} onChange={setIncludeCode} label={t("附带我的当前代码")} disabled={!hasCode} />

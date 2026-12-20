@@ -124,7 +124,11 @@
         "web/src/components/wishlist-board.tsx",
         "web/src/app/(workspace)/wishlist/page.tsx",
         "web/src/app/wishlist.css",
-        "scripts/wish.py"
+        "scripts/wish.py",
+        "web/src/components/problem-annotations.tsx",
+        "web/src/lib/problem-annotations.ts",
+        "web/src/lib/use-problem-annotations.ts",
+        "web/src/app/problem-annotations.css"
       ]
     },
     {
@@ -152,7 +156,9 @@
         "api/project_templates.py",
         "api/tests/test_project_export.py",
         "api/wishes.py",
-        "api/tests/test_wishes.py"
+        "api/tests/test_wishes.py",
+        "api/problem_annotations.py",
+        "api/tests/test_problem_annotations.py"
       ]
     }
   ],
@@ -213,6 +219,20 @@
     }
   ],
   "changes": [
+    {
+      "id": "wishlist-reference-layout-and-context-notes",
+      "date": "2026-12-20",
+      "title": {
+        "zh-CN": "许愿池双栏重做与题目高亮批注",
+        "en": "Wish pool split view and contextual problem notes"
+      },
+      "summary": {
+        "zh-CN": "按用户截图重做许愿池的双栏比例、状态筛选、搜索、扁平队列、执行条、Spec 编辑及附件预览。修复请求路径重复和新建指定执行失败。题目与题解支持选中文字、高亮、关联笔记和账户内持久保存。Web AI 提示词附带原文摘录及笔记并要求逐条纠错。笔记通过按需浮层打开。补充保存、备份、隔离与指定执行回归测试。",
+        "en": "Rebuild the wish pool with the supplied split-view proportions, status filters, search, flat rows, execution status, editable specs, and attachment previews. Fix duplicated API prefixes and targeted creation. Add text selection, highlights, linked notes, and account-scoped persistence to statements and solutions. Web AI prompts include quotes and notes for individual correction. Notes open in an on-demand overlay. Add save, backup, isolation, and targeted-claim regressions."
+      },
+      "problemKey": "torchcode-build.filter-wish-queue",
+      "problemId": "custom_901d1c10593c58748f65491dd3955321"
+    },
     {
       "id": "problem-notes-web-ai-and-wish-pool",
       "date": "2026-12-20",

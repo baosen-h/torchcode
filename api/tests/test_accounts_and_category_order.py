@@ -52,6 +52,18 @@ class WorkspaceAccessTests(unittest.TestCase):
         self.assertEqual(reused_code.status_code, 400)
         return {"Origin": ORIGIN, "X-TorchCode-Account": response.json()["id"]}, invitation
 
+    def test_problem_annotations_are_private_to_each_account(self):
+        from api.tests.test_problem_annotations import annotation
+        owner_headers, _ = self.register(self.owner, "owner", "owner@example.com")
+        member_headers, _ = self.register(self.member, "member", "member@example.com")
+        url = "/api/tasks/relu/annotations/note-1"
+        self.assertEqual(self.owner.put(url, headers=owner_headers, json=annotation()).status_code, 200)
+        self.assertEqual(self.member.get("/api/tasks/relu/annotations").json()["annotations"], [])
+        self.assertEqual(self.member.delete(url, headers=member_headers).status_code, 200)
+        self.assertEqual(len(self.owner.get("/api/tasks/relu/annotations").json()["annotations"]), 1)
+        self.assertEqual(self.member.put(url, headers=member_headers, json=annotation(note="Member")).status_code, 200)
+        self.assertEqual(self.owner.get("/api/tasks/relu/annotations").json()["annotations"][0]["note"], "我的理解")
+
     def test_documents_are_isolated_between_accounts(self):
         owner_headers, _ = self.register(self.owner, "owner", "owner@example.com")
         member_headers, _ = self.register(self.member, "member", "member@example.com")

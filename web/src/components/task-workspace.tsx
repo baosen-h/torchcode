@@ -1,12 +1,14 @@
 "use client";
 
+import "@/app/problem-annotations.css";
+
 import { useLanguage } from "@/lib/i18n";
 
 import { type ComponentType, type ReactNode, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ArrowLeft, BookOpen, Bot, Check, ChevronDown, Code2, ExternalLink, FolderTree, Pencil, Play, RotateCcw, Trash2 } from "lucide-react";
+import { ArrowLeft, BookOpen, Bot, Check, ChevronDown, Code2, ExternalLink, FolderTree, Pencil, Play, RotateCcw, StickyNote, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { api, COMPLETION_LABELS, deleteCustomProblem, errorMessage, problemTitle, safeReturnPath, STATUS_LABELS, TaskDetails, TaskStatus, TestCase } from "@/lib/api";
 import { studyPlanPath, studyProblemPath } from "@/lib/study-plans";
@@ -21,6 +23,8 @@ import { CategoryPicker, DifficultyBadge, ErrorNotice, Modal } from "./ui";
 import { DialogLoading, LoadingState } from "./loading-state";
 import type { SubmissionResponse } from "./test-results";
 import { ProblemWebAiModal, type ProblemWebAiMode } from "./problem-web-ai-modal";
+import { AnnotatedProblemContent, ProblemAnnotationsPanel } from "./problem-annotations";
+import { useProblemAnnotations } from "@/lib/use-problem-annotations";
 import { MarkdownContent as Markdown } from "./markdown-content";
 
 const Editor = dynamic(() => import("./workspace-code-editor"), { ssr: false, loading: LoadingState });
@@ -145,7 +149,7 @@ export function TaskWorkspace({ taskId, initialTask = null }: { taskId: string; 
 }
 
 function LoadedWorkspace({ task, onTaskChange }: { task: TaskDetails; onTaskChange: (task: TaskDetails) => void }) {
-  const { t, locale, categoryLabel } = useLanguage();
+  const { t, locale, setLocale, categoryLabel } = useLanguage();
   const localizedTitle = problemTitle(task, locale);
   const description = (locale === "en" && task.description_en) || task.description;
   const solution = (locale === "en" && task.solution_en) || task.solution;
@@ -174,7 +178,8 @@ function LoadedWorkspace({ task, onTaskChange }: { task: TaskDetails; onTaskChan
   const [confirmation, setConfirmation] = useState<"delete" | "reset" | null>(null);
   const [notesPreview, setNotesPreview] = useState(false);
   const [webAiMode, setWebAiMode] = useState<ProblemWebAiMode | null>(null);
-  const [askText, setAskText] = useState("");
+  const [isAnnotationPanelOpen, setIsAnnotationPanelOpen] = useState(false);
+  const [focusedAnnotationId, setFocusedAnnotationId] = useState("");
   const isCompact = useSyncExternalStore(subscribeToCompactWorkspace, isCompactWorkspace, isServerCompact);
   const [compactPanel, setCompactPanel] = useState<"details" | "editor">("details");
   const [hasOpenedEditor, setHasOpenedEditor] = useState(false);
@@ -189,6 +194,12 @@ function LoadedWorkspace({ task, onTaskChange }: { task: TaskDetails; onTaskChan
   }, [isCompact, SplitView]);
   const isCustom = task.source === "custom";
   const isGuest = account?.role === "guest";
+  const problemAnnotations = useProblemAnnotations(task.id, isGuest);
+
+  function focusAnnotation(id: string) {
+    setFocusedAnnotationId(id);
+    setIsAnnotationPanelOpen(true);
+  }
   const canRunCode = account?.role !== "member" && account?.role !== "guest";
   const testSuite = useTestCases(task, (updated) => {
     onTaskChange(updated);
@@ -203,19 +214,11 @@ function LoadedWorkspace({ task, onTaskChange }: { task: TaskDetails; onTaskChan
     setError("");
     try {
       await flush();
+      await problemAnnotations.flush();
       router.push(path, { scroll: false });
       if (draft.draft_updated_at !== task.progress.draft_updated_at) void refresh().catch(() => undefined);
     }
     catch (error) { setError(errorMessage(error)); setIsBusy(false); }
-  }
-
-  function askWebAi() {
-    const question = askText.trim();
-    if (!question) return;
-    const stamp = `> 问：${question}`;
-    updateDraft({ notes: draft.notes.trim() ? `${draft.notes.trim()}\n\n${stamp}` : stamp });
-    setAskText("");
-    setWebAiMode("problem");
   }
 
   async function updateStatus(status: TaskStatus) {
@@ -333,9 +336,12 @@ function LoadedWorkspace({ task, onTaskChange }: { task: TaskDetails; onTaskChan
 
   const leftPane = (
     <div className="workspace-left"><div className="workspace-tabs-row"><div className="workspace-tabs"><button className={activeTab === "problem" ? "active" : ""} onClick={() => setActiveTab("problem")}>{t("问题描述")}</button>{task.solution?.trim() && <button className={activeTab === "solution" ? "active" : ""} onClick={() => setActiveTab("solution")}>{t("题解")}</button>}{!isGuest && <button className={activeTab === "notes" ? "active" : ""} onClick={() => setActiveTab("notes")}>{t("我的解法")}</button>}{isCustom && <button className={activeTab === "tests" ? "active" : ""} onClick={() => setActiveTab("tests")}>{t("测试用例")}{testSuite.isDirty && <span className="tests-unsaved" aria-hidden="true" title={t("有未保存的用例")}>●</span>}</button>}<button className={activeTab === "results" ? "active" : ""} onClick={() => setActiveTab("results")}>{t("测试结果")}{results && results.mode !== "run" && <span className={results.success ? "text-success" : "text-error"}>{results.passed}/{results.total}</span>}</button></div>{(activeTab === "problem" || activeTab === "solution") && (
+        <div className="workspace-reading-actions">
+        {!isGuest && <button type="button" className="workspace-webai-btn" aria-pressed={isAnnotationPanelOpen} onClick={() => setIsAnnotationPanelOpen((open) => !open)}><StickyNote size={14} />{t("笔记")}{problemAnnotations.annotations.length > 0 && <span>{problemAnnotations.annotations.length}</span>}</button>}
         <Tip content={activeTab === "solution" ? t("复制题解与我的代码，生成 Web AI 讲解批改提示词") : t("复制题目描述、提示与我的代码，生成 Web AI 讲解引导提示词")}>
           <button type="button" className="workspace-webai-btn" onClick={() => setWebAiMode(activeTab === "solution" ? "solution" : "problem")}><Bot size={14} /><span>{t("问 Web AI")}</span></button>
         </Tip>
+        </div>
       )}</div>
       <div className={`workspace-description ${activeTab === "notes" ? "notes-pane" : ""}`}>
         {activeTab === "problem" && <>
@@ -353,26 +359,17 @@ function LoadedWorkspace({ task, onTaskChange }: { task: TaskDetails; onTaskChan
               {!isGuest && <button className="text-button" onClick={() => { setSelectedCategories(task.category_ids); setError(""); setIsEditingCategories(true); }}><FolderTree size={14} />{t("调整分类")}</button>}
             </div>
           </div>
-          {description ? <Markdown preserveHeading={isCustom}>{description}</Markdown> : <p className="muted">{t("还没有问题描述，点击编辑补充背景和细节。")}</p>}
-          {task.hint && <details className="task-hint"><summary><ChevronDown size={16} />{t("提示")}</summary><Markdown>{task.hint}</Markdown></details>}
+          <AnnotatedProblemContent section="problem" locale={locale} annotations={problemAnnotations.annotations} focusedId={focusedAnnotationId} disabled={isGuest || !problemAnnotations.isReady} onSave={problemAnnotations.saveAnnotation} onFocus={focusAnnotation}>
+            {description ? <Markdown preserveHeading={isCustom}>{description}</Markdown> : <p className="muted">{t("还没有问题描述，点击编辑补充背景和细节。")}</p>}
+            {task.hint && <details className="task-hint"><summary><ChevronDown size={16} />{t("提示")}</summary><Markdown>{task.hint}</Markdown></details>}
+          </AnnotatedProblemContent>
           {isCustom && <div className="personal-task-note">{enabledTestCount ? t("已启用 {0} 个自定义用例。点击“运行测试”检查代码，全部通过后自动标记完成。", enabledTestCount) : <>{t("可以直接运行右侧代码查看输出，或在")}<button className="text-button" onClick={() => setActiveTab("tests")}>{t("测试用例")}</button>{t("中添加断言来验证结果。")}</>}{t("你也可以手动标记“已解决”。")}</div>}
           {task.progress.solved_at && <p className="solved-date">{t("解决于 {0}", new Date(task.progress.solved_at).toLocaleString(locale))}</p>}
           {task.progress.last_opened_at && <p className="solved-date">{t("最近打开：{0}", new Date(task.progress.last_opened_at).toLocaleString(locale))}</p>}
         </>}
-        {activeTab === "solution" && solution && <Markdown preserveHeading>{solution}</Markdown>}
+        {activeTab === "solution" && solution && <AnnotatedProblemContent section="solution" locale={locale} annotations={problemAnnotations.annotations} focusedId={focusedAnnotationId} disabled={isGuest || !problemAnnotations.isReady} onSave={problemAnnotations.saveAnnotation} onFocus={focusAnnotation}><Markdown preserveHeading>{solution}</Markdown></AnnotatedProblemContent>}
         {!isGuest && activeTab === "notes" && <div className="notes-workspace-card"><div className="notes-heading"><div><h2>{t("我的解法")}</h2><p className="muted">{t("记录思路、关键代码与踩过的坑，支持 Markdown。")}</p></div><div className="notes-heading-actions"><Tip content={t("把我的笔记与代码复制成提示词，发给任意 Web AI 解答")}><button type="button" className="button button-small" disabled={isBusy} onClick={() => setWebAiMode("problem")}><Bot size={14} />{t("问 Web AI")}</button></Tip><div className="tc-seg-switch" role="tablist" aria-label={t("编辑或预览")}><button type="button" role="tab" aria-selected={!notesPreview} className={!notesPreview ? "is-active" : ""} onClick={() => setNotesPreview(false)}>{t("编辑")}</button><button type="button" role="tab" aria-selected={notesPreview} className={notesPreview ? "is-active" : ""} onClick={() => setNotesPreview(true)}>{t("预览")}</button></div></div></div>{notesPreview ? draft.notes ? <div className="notes-preview-body"><Markdown>{draft.notes}</Markdown></div> : <div className="empty-state">{t("还没有解法记录。")}</div> : <MarkdownEditor className="notes-editor" rows={14} ariaLabel={t("我的解法")} value={draft.notes} onChange={(notes) => updateDraft({ notes })} placeholder={t("## 解决思路\n\n这次问题的原因是什么？\n\n## 关键实现\n\n## 下次遇到时要注意")} disabled={isBusy} />}
-          <div className="notes-ask-strip">
-            <input
-              className="field notes-ask-input"
-              value={askText}
-              onChange={(event) => setAskText(event.target.value)}
-              onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); askWebAi(); } }}
-              placeholder={t("想问什么？例如：为什么第 3 个用例超时？")}
-              aria-label={t("想问什么？")}
-              disabled={isBusy}
-            />
-            <button type="button" className="button" disabled={isBusy || !askText.trim()} onClick={askWebAi}><Bot size={15} />{t("问 Web AI")}</button>
-          </div></div>}
+          </div>}
         {activeTab === "results" && <><TestResults results={results} isSubmitting={isSubmitting} onRunTests={canRunCode ? () => void runTests() : undefined} />
           {results?.success && results.mode !== "run" && results.total > 0 && <aside className="learning-reflection">
             <strong>{t("这一步完成了")}</strong><p>{t("试着用自己的话写下：关键思路是什么，哪个边界最容易出错？")}</p>
@@ -384,6 +381,19 @@ function LoadedWorkspace({ task, onTaskChange }: { task: TaskDetails; onTaskChan
         </>}
         {activeTab === "tests" && isCustom && <TestCasesEditor cases={testSuite.cases} onChange={changeTestCases} onSave={() => void testSuite.save().catch(() => undefined)} onDiscard={() => { testSuite.discard(); setFailedResult(null); sendRun({ type: "RESET" }); }} isDirty={testSuite.isDirty} isSaving={testSuite.isSaving} disabled={isBusy || isSubmitting} error={testSuite.error} />}
       </div>
+      {isAnnotationPanelOpen && <ProblemAnnotationsPanel
+        annotations={problemAnnotations.annotations}
+        focusedId={focusedAnnotationId}
+        readOnly={isGuest}
+        isSaving={problemAnnotations.isSaving}
+        error={problemAnnotations.saveError}
+        onSave={problemAnnotations.saveAnnotation}
+        onDelete={problemAnnotations.deleteAnnotation}
+        onFocus={(annotation) => { setActiveTab(annotation.section); setLocale(annotation.locale); focusAnnotation(annotation.id); }}
+        onAsk={() => setWebAiMode(activeTab === "solution" ? "solution" : "problem")}
+        onRetry={problemAnnotations.retry}
+        onClose={() => setIsAnnotationPanelOpen(false)}
+      />}
     </div>
   );
 
@@ -423,7 +433,7 @@ function LoadedWorkspace({ task, onTaskChange }: { task: TaskDetails; onTaskChan
           onClick={() => nextProblem && void navigateAfterSave(studyProblemPath(nextProblem.task_id, returnPath))}>{t("下一题")}</button>
       </div>
     </nav>}
-    <ErrorNotice message={error || saveError || storageWarning} onRetry={saveError ? () => void flush().catch(() => undefined) : undefined} />
+    <ErrorNotice message={error || saveError || storageWarning || problemAnnotations.saveError} onRetry={saveError ? () => void flush().catch(() => undefined) : undefined} />
     {isCompact && <nav className="workspace-switch" aria-label={t("做题面板")}>
       <button type="button" className="button" aria-pressed={compactPanel === "details"} onClick={() => setCompactPanel("details")}><BookOpen size={16} />{t("题目与结果")}</button>
       <button type="button" className="button" aria-pressed={compactPanel === "editor"} onClick={() => { setCompactPanel("editor"); setHasOpenedEditor(true); }}><Code2 size={16} />{t("代码编辑器")}</button>
@@ -437,6 +447,7 @@ function LoadedWorkspace({ task, onTaskChange }: { task: TaskDetails; onTaskChan
     </div>
     {webAiMode && <ProblemWebAiModal
       initialMode={webAiMode}
+      annotations={problemAnnotations.annotations}
       title={localizedTitle}
       difficulty={task.difficulty}
       categories={categoryNames}

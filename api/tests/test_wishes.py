@@ -27,6 +27,34 @@ class WishPoolTests(unittest.TestCase):
         self.assertEqual(response.status_code, 201, response.text)
         return response.json()["wishes"][-1]
 
+    def test_create_pinned_target_can_be_claimed_once(self):
+        self.create_wish("旧条目")
+        response = self.client.post("/api/wishes", json={"title": "新指定条目", "target_execution": True})
+        self.assertEqual(response.status_code, 201, response.text)
+        snapshot = response.json()
+        identifier = snapshot["created_wish_id"]
+        self.assertEqual(snapshot["wishes"][0]["id"], identifier)
+        self.assertEqual(snapshot["config"]["target_wish_id"], identifier)
+        claimed = self.client.post("/api/wishes/claim", json={"model": "test"}).json()["wish"]
+        self.assertEqual(claimed["id"], identifier)
+        self.assertFalse(self.client.get("/api/wishes").json()["config"]["auto_consume"])
+
+    def test_publish_staged_attachments_and_target_together(self):
+        wish = self.create_wish("带附件的草稿", status="draft")
+        self.client.patch("/api/wishes/config", json={"auto_consume": True, "consume_top_n": 1})
+        self.assertIsNone(self.client.post("/api/wishes/claim", json={"model": "a"}).json()["wish"])
+        self.client.post(f"/api/wishes/{wish['id']}/attachments?filename=details.log", content=b"details", headers={"Content-Type": "text/plain"})
+        published = self.client.patch(f"/api/wishes/{wish['id']}", json={"status": "ready", "target_execution": True})
+        self.assertEqual(published.status_code, 200, published.text)
+        claimed = self.client.post("/api/wishes/claim", json={"model": "a"}).json()["wish"]
+        self.assertEqual(claimed["id"], wish["id"])
+        self.assertEqual(len(claimed["attachments"]), 1)
+
+    def test_targeted_draft_keeps_consumption_paused(self):
+        response = self.client.post("/api/wishes", json={"title": "草稿", "status": "draft", "target_execution": True})
+        self.assertEqual(response.status_code, 201, response.text)
+        self.assertFalse(response.json()["config"]["auto_consume"])
+
     def test_claim_requires_the_valve(self):
         self.create_wish("需要有人来拉")
         refused = self.client.post("/api/wishes/claim", json={"model": "gpt-5.5"})
