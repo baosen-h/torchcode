@@ -1457,10 +1457,21 @@ body {
   background: transparent;
 }
 .md-structured-title {
-  font-size: 13px;
-  font-weight: 640;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13.5px;
+  font-weight: 660;
   letter-spacing: 0.015em;
   color: var(--ink-0);
+}
+.md-structured-title::before {
+  content: "";
+  width: 3px;
+  height: 13px;
+  border-radius: 999px;
+  background: var(--accent-warm);
+  opacity: 0.88;
 }
 .md-structured-body {
   padding: 0;
@@ -1507,15 +1518,15 @@ body {
   padding-left: 0;
   margin: 0;
   display: grid;
-  gap: 11px;
+  gap: 13px;
 }
 .md-structured-card.is-requirements li,
 .md-structured-card.is-pitfalls li {
   position: relative;
-  padding-left: 16px;
+  padding-left: 17px;
   margin: 0;
-  line-height: 1.78;
-  color: var(--ink-1);
+  line-height: 1.84;
+  color: #e4e7ef;
 }
 .md-structured-card.is-requirements li::before,
 .md-structured-card.is-pitfalls li::before {
@@ -1523,9 +1534,70 @@ body {
   position: absolute;
   left: 2px;
   top: 0.72em;
-  width: 5px;
-  height: 5px;
+  width: 5.5px;
+  height: 5.5px;
   border-radius: 999px;
+  background: color-mix(in srgb, var(--accent-warm) 78%, #ffd7b5);
+}
+.md-boundary-checks {
+  margin-top: 16px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--surface-1) 42%, var(--surface-0));
+  overflow: hidden;
+}
+.md-boundary-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 14px;
+  font-size: 12.5px;
+  font-weight: 560;
+  color: var(--ink-2);
+  cursor: pointer;
+  list-style: none;
+  user-select: none;
+  transition: color 140ms ease, background-color 140ms ease;
+}
+.md-boundary-summary::-webkit-details-marker { display: none; }
+.md-boundary-summary:hover,
+.md-boundary-checks[open] .md-boundary-summary {
+  color: var(--ink-1);
+  background: color-mix(in srgb, var(--ink-0) 3.5%, transparent);
+}
+.md-boundary-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+.md-boundary-title::before {
+  content: "▸";
+  font-size: 11px;
+  color: var(--ink-2);
+  transition: transform 150ms ease;
+}
+.md-boundary-checks[open] .md-boundary-title::before {
+  transform: rotate(90deg);
+}
+.md-boundary-hint {
+  font-size: 11.5px;
+  color: var(--ink-2);
+  opacity: 0.8;
+}
+.md-structured-card.is-requirements .md-boundary-list {
+  padding: 10px 14px 13px;
+  border-top: 1px solid var(--border-subtle);
+  gap: 8px;
+}
+.md-structured-card.is-requirements .md-boundary-list li {
+  font-size: 13.5px;
+  line-height: 1.72;
+  color: var(--ink-2);
+}
+.md-structured-card.is-requirements .md-boundary-list li::before {
+  width: 4.5px;
+  height: 4.5px;
   background: var(--ink-2);
   opacity: 0.55;
 }

@@ -221,6 +221,20 @@
   ],
   "changes": [
     {
+      "id": "intuition-learn-mode-aligned-projects-and-feedback-webai",
+      "date": "2026-12-23",
+      "title": {
+        "zh-CN": "上线「轻松学 · 直觉模式」、精修题面清晰色彩与核心/边界分层、对齐项目卡片并打通反馈问 Web AI",
+        "en": "Add Intuition Easy-Learn Mode, sharpen problem pane color & core/boundary hierarchy, align project cards, and unify feedback into Ask Web AI"
+      },
+      "summary": {
+        "zh-CN": "一次交付 4 项深度体验升级：1) 针对深度学习题「手敲大量样板校验太累」的痛点，在保留右侧完整代码编辑器原样不动的基础上，新增「⚡ 轻松学 · 直觉模式」（IntuitionPlayPane）：提炼 30 秒核心直觉与一句话记住、把繁琐参数校验全部填好、只将 2–3 行真正承载算法/系统思想的关键表达式做成互动填空挑选题，支持一键载入完整代码跑测试、标记「核心直觉已看懂」并同步到项目库进度与「轻松学」入口；2) 响应做题页左侧阅读反馈：提亮正文清晰度、恢复难度/分类标签与行内代码克制且易辨识的色彩对比（无碎框边框），并在「行为要求」内自动将 ValueError/输入守卫归类去重为次要可折叠「边界与参数校验」，让核心逻辑一目了然；3) 统一项目库并排卡片的绝对水平对齐：单行省略标题+内联标签、固定 2 行描述高度与单行不换行统计/目录条，彻底消除左右卡片高度与「展开模块列表」错位；4) 许愿池「问 Web AI 完善想法」全面接入体验反馈历史、未提交反馈草稿与反馈配图，并支持在反馈区直接发起与一键回填/更新最新体验反馈。",
+        "en": "Shipped four user-requested upgrades: (1) added an interactive Easy-Learn Intuition Mode alongside the untouched full Monaco code editor — showing a 30-second intuition spark, interactive 2–3 core-line cloze challenges with boilerplate pre-filled, one-click load-full-code bridge, analogy prompt export, and synced concept mastery progress in Projects; (2) addressed left problem pane feedback by sharpening prose legibility, restoring cohesive recognizable colors to difficulty/category badges and borderless inline code, and partitioning repetitive ValueError input guards into a tidy secondary collapsible Boundary Checks section under Core Requirements; (3) enforced pixel-aligned Project Library cards via single-line truncated title/badge rows, fixed 2-line description slots, and non-wrapping truncated stats/slug bars; (4) unified feedback history, unsaved feedback drafts, and feedback screenshots into the Ask Web AI wish prompt with one-click write-back to active feedback."
+      },
+      "problemKey": "torchcode-build.partition-core-and-boundary-requirements",
+      "problemId": "custom_c6cda252dc4557be9f483c54f082bccc"
+    },
+    {
       "id": "fix-wishlist-detail-scroll-and-calm-problem-pane",
       "date": "2026-12-23",
       "title": {

@@ -743,9 +743,23 @@ html[data-theme="light"] .md-code-head {
 }
 html[data-theme="light"] .markdown-body code,
 html[data-theme="light"] .workspace-description .markdown-body :not(pre) > code {
-  background: rgba(15, 23, 42, 0.055);
+  background: rgba(37, 99, 235, 0.08);
   border: 0;
+  color: #1d4ed8;
+}
+html[data-theme="light"] .workspace-description .markdown-body,
+html[data-theme="light"] .md-structured-card.is-requirements li,
+html[data-theme="light"] .md-structured-card.is-pitfalls li {
   color: #1e293b;
+}
+html[data-theme="light"] .workspace-description .markdown-body strong {
+  color: #0f172a;
+}
+html[data-theme="light"] .workspace-description .category-tag,
+html[data-theme="light"] .workspace-description .category-tag-primary {
+  background: #eff6ff;
+  border-color: #bfdbfe;
+  color: #1d4ed8;
 }
 html[data-theme="light"] .markdown-body pre code {
   background: transparent;

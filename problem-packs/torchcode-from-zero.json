@@ -146,7 +146,8 @@
           "torchcode-build.normalize-local-environments",
           "torchcode-build.select-passed-draft-or-reference",
           "torchcode-build.paginate-with-clamped-page",
-          "torchcode-build.collapse-recipe-scaffold-sections"
+          "torchcode-build.collapse-recipe-scaffold-sections",
+          "torchcode-build.partition-core-and-boundary-requirements"
         ]
       },
       {
@@ -5422,6 +5423,48 @@
           "name": "忽略空标题并将其他章节归为普通展开块",
           "enabled": true,
           "code": "src = ['', '   ', '架构说明']\nout = classify_problem_sections(src)\nassert out == [{'heading': '架构说明', 'kind': 'section', 'collapsible': False, 'default_open': True}]\nassert len(src) == 3"
+        }
+      ]
+    },
+    {
+      "key": "torchcode-build.partition-core-and-boundary-requirements",
+      "title": "自动分离题面中的核心逻辑要求与边界参数校验",
+      "title_en": "Partition Core Problem Requirements from Secondary Boundary Validation Checks",
+      "difficulty": "Easy",
+      "categories": [
+        "Web 开发与数据工程/前端组件与设计系统"
+      ],
+      "description": "实现 `partition_requirements(items: list[str]) -> dict`，将题面「行为要求」列表中的核心算法/系统逻辑与 `ValueError`/输入守卫校验分离并对边界条去重，让核心要求在首屏一目了然。\n\n### 函数签名\n```python\ndef partition_requirements(items: list[str]) -> dict:\n    pass\n```\n\n### 行为要求\n- 跳过去除首尾空白后为空的条目。\n- 若条目包含 `ValueError`、`TypeError`、`->` / `→` 后接 `Error`，或包含 `非正整数` / `非浮点` / `dtype 不一致`，则归入 `boundary`；其余归入 `core`。\n- 对 `boundary` 按去多余空格并转小写后的文本去重，保持首次出现顺序。\n- 当 `len(core) > 0` 且 `len(boundary) >= 2` 时，返回 `{\"core\": core, \"boundary\": boundary}`；否则不拆分，将所有非空原条目按原顺序放入 `core`，`boundary` 为 `[]`。",
+      "description_en": "Implement `partition_requirements(items: list[str]) -> dict` to separate core logic bullets from repetitive input-validation guards (`ValueError`, `TypeError`, etc.) with deduplication.\n\n### Signature\n```python\ndef partition_requirements(items: list[str]) -> dict:\n    pass\n```\n\n### Requirements\n- Skip empty strings after stripping.\n- Classify bullets mentioning `ValueError`, `TypeError`, `->`/`→` followed by `Error`, `非正整数`, `非浮点`, or `dtype 不一致` into `boundary`; all others go to `core`.\n- Deduplicate `boundary` by whitespace-collapsed lowercase key preserving order.\n- Split only when `len(core) > 0 and len(boundary) >= 2`; otherwise keep all non-empty items in `core` and return `boundary: []`.",
+      "examples": [
+        {
+          "input": "partition_requirements(['if n <= 0 -> ValueError', 'if dtype 非浮点 -> ValueError', '计算缩放点积注意力'])",
+          "output": "{'core': ['计算缩放点积注意力'], 'boundary': ['if n <= 0 -> ValueError', 'if dtype 非浮点 -> ValueError']}",
+          "explanation": "核心逻辑与 2 条以上边界守卫自动分层。",
+          "explanation_en": "Core logic separates cleanly once at least two boundary guards are present."
+        }
+      ],
+      "initial_code": "# ✏️ YOUR IMPLEMENTATION HERE\nimport re\n\ndef partition_requirements(items: list[str]) -> dict:\n    pass\n",
+      "solution": "### 背景与直觉\n许多工程/深度学习题会在行为要求中列出 5–6 条 `ValueError` 参数校验，和核心公式混排在一起容易淹没重点。自动把重复守卫下沉到次要折叠区，能显著降低阅读疲劳。\n\n### 核心思路与手算推演\n一次线性扫描所有非空条，用正则判定是否属于边界守卫并用归一化键去重；最后检查阈值 `core and len(boundary) >= 2`，不足则保持原列表不拆分。\n\n### 完整代码\n```python\nimport re\n\n_BOUNDARY_RE = re.compile(\n    r\"(?:->|→)\\s*[A-Za-z_]*Error\\b|\\bValueError\\b|\\bTypeError\\b|非正整数|非浮点|dtype\\s*不一致\",\n    re.IGNORECASE,\n)\n\ndef partition_requirements(items: list[str]) -> dict:\n    cleaned = [s.strip() for s in items if str(s or \"\").strip()]\n    core: list[str] = []\n    boundary: list[str] = []\n    seen_boundary: set[str] = set()\n    for text in cleaned:\n        if _BOUNDARY_RE.search(text):\n            key = re.sub(r\"\\s+\", \" \", text).lower()\n            if key not in seen_boundary:\n                seen_boundary.add(key)\n                boundary.append(text)\n        else:\n            core.append(text)\n    if core and len(boundary) >= 2:\n        return {\"core\": core, \"boundary\": boundary}\n    return {\"core\": cleaned, \"boundary\": []}\n```\n\n### 复杂度分析\n时间与空间复杂度均为 `O(N)`。\n\n### 常见误区\n如果整个列表全都是校验条导致 `core` 为空，不能盲目把所有条目都折叠掉，必须保留在 `core` 中。\n\n**一句话记住**：仅在核心条非空且边界守卫达到 2 条以上时分层折叠，并按归一化文本去重。",
+      "solution_en": "### Context & Intuition\nEngineering-heavy ML problems often mix half a dozen `ValueError` checks with core algorithmic requirements. Partitioning repetitive guards into a secondary bucket keeps core logic immediately scannable.\n\n### Core Idea & Hand-Worked Trace\nScan non-empty bullets once, match validation rules with regex, deduplicate boundary items by normalized lowercase text, and only split when `core` is non-empty and `len(boundary) >= 2`.\n\n### Complete Code\n```python\nimport re\n\n_BOUNDARY_RE = re.compile(\n    r\"(?:->|→)\\s*[A-Za-z_]*Error\\b|\\bValueError\\b|\\bTypeError\\b|非正整数|非浮点|dtype\\s*不一致\",\n    re.IGNORECASE,\n)\n\ndef partition_requirements(items: list[str]) -> dict:\n    cleaned = [s.strip() for s in items if str(s or \"\").strip()]\n    core: list[str] = []\n    boundary: list[str] = []\n    seen_boundary: set[str] = set()\n    for text in cleaned:\n        if _BOUNDARY_RE.search(text):\n            key = re.sub(r\"\\s+\", \" \", text).lower()\n            if key not in seen_boundary:\n                seen_boundary.add(key)\n                boundary.append(text)\n        else:\n            core.append(text)\n    if core and len(boundary) >= 2:\n        return {\"core\": core, \"boundary\": boundary}\n    return {\"core\": cleaned, \"boundary\": []}\n```\n\n### Complexity Analysis\n`O(N)` time and space.\n\n### Common Pitfalls\nSplitting when `core` is empty would hide the entire section; always require at least one core bullet and two boundary guards.\n\n**Key Takeaway**: Partition only when both core bullets exist and at least two boundary guards can be grouped.",
+      "test_cases": [
+        {
+          "id": "splits_core_and_deduped_boundary",
+          "name": "分离核心要求并对边界校验去重",
+          "enabled": true,
+          "code": "items = ['if n <= 0 -> ValueError', 'if n <= 0  ->  valueerror', 'if dtype 非浮点 -> ValueError', '计算缩放点积注意力']\nout = partition_requirements(items)\nassert out['core'] == ['计算缩放点积注意力']\nassert len(out['boundary']) == 2"
+        },
+        {
+          "id": "keeps_unsplit_below_threshold",
+          "name": "边界项不足 2 条时不拆分",
+          "enabled": true,
+          "code": "items = ['if n <= 0 -> ValueError', '保留显式 scores 矩阵']\nout = partition_requirements(items)\nassert out == {'core': items, 'boundary': []}"
+        },
+        {
+          "id": "does_not_hide_all_boundary_list",
+          "name": "无核心条时不清空主列表",
+          "enabled": true,
+          "code": "items = ['a -> ValueError', 'b -> TypeError']\nassert partition_requirements(items) == {'core': items, 'boundary': []}"
         }
       ]
     }

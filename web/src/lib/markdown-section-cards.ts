@@ -478,6 +478,79 @@ function buildStructuredExampleCard(title: string, bodyNodes: HastNode[], locale
   return createElement("section", ["md-structured-card", "is-examples", "is-example-io"], children);
 }
 
+const BOUNDARY_CHECK_PATTERN =
+  /(?:→|->|=>)\s*(?:[A-Za-z_]*Error|Exception)\b|\braise\s+[A-Za-z_]*Error\b|\bValueError\b|\bTypeError\b|\bAssertionError\b|非正整数|非浮点|dtype\s*不一致|维度不匹配|为空或含非正|不可调用|排除\s*bool/i;
+
+function isBoundaryValidationItem(item: HastNode): boolean {
+  const text = extractPlainText(item).trim();
+  if (!text) return false;
+  return BOUNDARY_CHECK_PATTERN.test(text);
+}
+
+function partitionRequirementsBody(bodyNodes: HastNode[], locale: SectionLocale): HastNode[] {
+  const zh = locale === "zh-CN";
+  const result: HastNode[] = [];
+  const boundaryItems: HastElementNode[] = [];
+  const seenBoundary = new Set<string>();
+
+  for (const node of bodyNodes) {
+    if (isElement(node) && node.tagName === "ul") {
+      const coreLis: HastNode[] = [];
+      const localBoundary: HastElementNode[] = [];
+      for (const child of node.children) {
+        if (isElement(child) && child.tagName === "li") {
+          if (isBoundaryValidationItem(child)) {
+            const norm = extractPlainText(child).replace(/\s+/g, " ").trim().toLowerCase();
+            if (!seenBoundary.has(norm)) {
+              seenBoundary.add(norm);
+              localBoundary.push(child);
+            }
+          } else {
+            coreLis.push(child);
+          }
+        }
+      }
+      if (coreLis.length > 0 && localBoundary.length >= 2) {
+        result.push({ ...node, children: coreLis });
+        boundaryItems.push(...localBoundary);
+        continue;
+      }
+    }
+    result.push(node);
+  }
+
+  if (boundaryItems.length > 0) {
+    result.push({
+      type: "element",
+      tagName: "details",
+      properties: { className: ["md-boundary-checks"] },
+      children: [
+        {
+          type: "element",
+          tagName: "summary",
+          properties: { className: ["md-boundary-summary"] },
+          children: [
+            createElement("span", ["md-boundary-title"], [
+              {
+                type: "text",
+                value: zh
+                  ? `边界与参数校验（${boundaryItems.length} 项）`
+                  : `Boundary & Input Validation (${boundaryItems.length})`,
+              },
+            ]),
+            createElement("span", ["md-boundary-hint"], [
+              { type: "text", value: zh ? "次要守卫 · 点击展开" : "Secondary guards" },
+            ]),
+          ],
+        },
+        createElement("ul", ["md-boundary-list"], boundaryItems),
+      ],
+    });
+  }
+
+  return result;
+}
+
 export function transformSectionCardsTree(tree: HastRootNode, locale: SectionLocale = "zh-CN"): void {
   if (!tree || !Array.isArray(tree.children)) return;
   const zh = locale === "zh-CN";
@@ -588,12 +661,16 @@ export function transformSectionCardsTree(tree: HastRootNode, locale: SectionLoc
               continue;
             }
           }
+          const finalBodyNodes =
+            matched.kind === "requirements"
+              ? partitionRequirementsBody(bodyNodes, locale)
+              : bodyNodes;
           wrapped.push(
             createElement("section", ["md-structured-card", `is-${matched.kind}`], [
               createElement("div", ["md-structured-head"], [
                 createElement("span", ["md-structured-title"], [{ type: "text", value: matched.title }]),
               ]),
-              createElement("div", ["md-structured-body"], bodyNodes),
+              createElement("div", ["md-structured-body"], finalBodyNodes),
             ]),
           );
           i = j - 1;

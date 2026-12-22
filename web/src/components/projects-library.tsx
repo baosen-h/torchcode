@@ -20,6 +20,7 @@ import {
 import { toast } from "sonner";
 import { api, apiResponse, errorMessage } from "@/lib/api";
 import { useLanguage } from "@/lib/i18n";
+import { INTUITION_EVENT, loadIntuitionMastered } from "@/lib/intuition-mode";
 import {
   getDefaultLocalEnv,
   loadSavedLocalEnvs,
@@ -53,6 +54,18 @@ export function ProjectsLibrary({
   const { account, tasks, categories, study_plans: plans = [], refresh: refreshLibrary } = useLibrary();
   const [projects, setProjects] = useState<SavedProject[]>(() => initialData?.projects ?? []);
   const [projectCategories, setProjectCategories] = useState<ProjectCategory[]>(() => initialData?.categories ?? []);
+  const [intuitionMastered, setIntuitionMastered] = useState<Set<string>>(() => new Set());
+
+  useEffect(() => {
+    const sync = () => setIntuitionMastered(loadIntuitionMastered());
+    sync();
+    window.addEventListener(INTUITION_EVENT, sync);
+    window.addEventListener("storage", sync);
+    return () => {
+      window.removeEventListener(INTUITION_EVENT, sync);
+      window.removeEventListener("storage", sync);
+    };
+  }, []);
   const [categoryFilter, setCategoryFilter] = useState("");
   const [projectQuery, setProjectQuery] = useState("");
   const [isCreatingCategory, setIsCreatingCategory] = useState(false);
@@ -459,7 +472,11 @@ export function ProjectsLibrary({
           )}
         <div className="projects-list">
           {visibleProjects.map((project) => {
-            const pct = project.module_count ? Math.round((project.solved_count / project.module_count) * 100) : 0;
+            const intuitionOnlyCount = project.modules.filter(
+              (m) => m.status !== "solved" && m.status !== "missing" && intuitionMastered.has(m.task_id),
+            ).length;
+            const understoodCount = Math.min(project.module_count, project.solved_count + intuitionOnlyCount);
+            const pct = project.module_count ? Math.round((understoodCount / project.module_count) * 100) : 0;
             const clips = project.data_clips || [];
             const catLabel = projectCatPath(project.category_id);
             const missingModules = project.modules.filter((m) => m.status === "missing");
@@ -472,27 +489,35 @@ export function ProjectsLibrary({
                       percent={pct}
                       size={44}
                       strokeWidth={3.5}
-                      label={t("{0} / {1} 模块已通过", project.solved_count, project.module_count)}
+                      label={t("已掌握 {0} / {1} 模块", understoodCount, project.module_count)}
                     />
                     <div className="project-card-meta">
                       <div className="project-card-title-line">
-                        <h2>{project.title}</h2>
+                        <h2 title={project.title}>{project.title}</h2>
                         {catLabel && <span className="project-category-badge">{catLabel}</span>}
                         {project.data_mode === "real" && (
                           <span className="projects-env-badge is-ready">{t("真实数据 ({0})", clips.length)}</span>
                         )}
                       </div>
-                      {project.description && <p className="project-row-desc">{project.description}</p>}
+                      <p className="project-row-desc" title={project.description || ""}>
+                        {project.description || "\u00a0"}
+                      </p>
                       <div className="project-row-stats">
-                        <span>{t("{0} / {1} 模块已通过", project.solved_count, project.module_count)}</span>
+                        <span className="project-row-stat-main">
+                          {intuitionOnlyCount > 0
+                            ? t("{0}/{1} 通过 · {2} 已看懂", project.solved_count, project.module_count, intuitionOnlyCount)
+                            : t("{0} / {1} 模块已通过", project.solved_count, project.module_count)}
+                        </span>
                         <span className="project-inline-bar" aria-hidden="true">
                           <span
                             className={`project-inline-bar-fill${pct === 100 && project.module_count > 0 ? " is-complete" : ""}`}
                             style={{ width: `${pct}%` }}
                           />
                         </span>
-                        {project.draft_count > 0 && <span>{t("{0} 份实时草稿", project.draft_count)}</span>}
-                        <code className="project-row-slug">{project.slug}/</code>
+                        {project.draft_count > 0 && (
+                          <span className="project-row-drafts">{t("{0} 份草稿", project.draft_count)}</span>
+                        )}
+                        <code className="project-row-slug" title={`${project.slug}/`}>{project.slug}/</code>
                       </div>
                     </div>
                   </div>
@@ -603,12 +628,25 @@ export function ProjectsLibrary({
                           </li>
                         );
                       }
+                      const isIntuitionDone = m.status !== "solved" && intuitionMastered.has(m.task_id);
                       const statusLabel =
-                        m.status === "solved" ? t("已通过") : m.has_draft ? t("草稿") : t("待完成");
+                        m.status === "solved"
+                          ? t("已通过")
+                          : isIntuitionDone
+                            ? t("已看懂")
+                            : m.has_draft
+                              ? t("草稿")
+                              : t("待探索");
                       const statusClass =
-                        m.status === "solved" ? "is-solved" : m.has_draft ? "is-draft" : "is-todo";
+                        m.status === "solved"
+                          ? "is-solved"
+                          : isIntuitionDone
+                            ? "is-understood"
+                            : m.has_draft
+                              ? "is-draft"
+                              : "is-todo";
                       return (
-                        <li key={m.task_id}>
+                        <li key={m.task_id} className="project-module-item">
                           <Link
                             href={`/problems/${encodeURIComponent(m.task_id)}?returnTo=${encodeURIComponent("/projects")}`}
                             className="project-module-row"
@@ -621,6 +659,16 @@ export function ProjectsLibrary({
                               <ArrowRight size={13} />
                             </span>
                           </Link>
+                          {m.status !== "solved" && (
+                            <Link
+                              href={`/problems/${encodeURIComponent(m.task_id)}?mode=learn&returnTo=${encodeURIComponent("/projects")}`}
+                              className="project-module-learn-btn"
+                              title={t("用直觉模式轻松看懂这一节")}
+                            >
+                              <Sparkles size={11} />
+                              {t("轻松学")}
+                            </Link>
+                          )}
                         </li>
                       );
                     })}

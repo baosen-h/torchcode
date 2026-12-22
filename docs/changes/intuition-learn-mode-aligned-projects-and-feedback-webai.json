@@ -1,0 +1,56 @@
+{
+  "change": {
+    "id": "intuition-learn-mode-aligned-projects-and-feedback-webai",
+    "date": "2026-12-23",
+    "title": {
+      "zh-CN": "上线「轻松学 · 直觉模式」、精修题面清晰色彩与核心/边界分层、对齐项目卡片并打通反馈问 Web AI",
+      "en": "Add Intuition Easy-Learn Mode, sharpen problem pane color & core/boundary hierarchy, align project cards, and unify feedback into Ask Web AI"
+    },
+    "summary": {
+      "zh-CN": "一次交付 4 项深度体验升级：1) 针对深度学习题「手敲大量样板校验太累」的痛点，在保留右侧完整代码编辑器原样不动的基础上，新增「⚡ 轻松学 · 直觉模式」（IntuitionPlayPane）：提炼 30 秒核心直觉与一句话记住、把繁琐参数校验全部填好、只将 2–3 行真正承载算法/系统思想的关键表达式做成互动填空挑选题，支持一键载入完整代码跑测试、标记「核心直觉已看懂」并同步到项目库进度与「轻松学」入口；2) 响应做题页左侧阅读反馈：提亮正文清晰度、恢复难度/分类标签与行内代码克制且易辨识的色彩对比（无碎框边框），并在「行为要求」内自动将 ValueError/输入守卫归类去重为次要可折叠「边界与参数校验」，让核心逻辑一目了然；3) 统一项目库并排卡片的绝对水平对齐：单行省略标题+内联标签、固定 2 行描述高度与单行不换行统计/目录条，彻底消除左右卡片高度与「展开模块列表」错位；4) 许愿池「问 Web AI 完善想法」全面接入体验反馈历史、未提交反馈草稿与反馈配图，并支持在反馈区直接发起与一键回填/更新最新体验反馈。",
+      "en": "Shipped four user-requested upgrades: (1) added an interactive Easy-Learn Intuition Mode alongside the untouched full Monaco code editor — showing a 30-second intuition spark, interactive 2–3 core-line cloze challenges with boilerplate pre-filled, one-click load-full-code bridge, analogy prompt export, and synced concept mastery progress in Projects; (2) addressed left problem pane feedback by sharpening prose legibility, restoring cohesive recognizable colors to difficulty/category badges and borderless inline code, and partitioning repetitive ValueError input guards into a tidy secondary collapsible Boundary Checks section under Core Requirements; (3) enforced pixel-aligned Project Library cards via single-line truncated title/badge rows, fixed 2-line description slots, and non-wrapping truncated stats/slug bars; (4) unified feedback history, unsaved feedback drafts, and feedback screenshots into the Ask Web AI wish prompt with one-click write-back to active feedback."
+    }
+  },
+  "problem": {
+    "key": "torchcode-build.partition-core-and-boundary-requirements",
+    "title": "自动分离题面中的核心逻辑要求与边界参数校验",
+    "title_en": "Partition Core Problem Requirements from Secondary Boundary Validation Checks",
+    "difficulty": "Easy",
+    "categories": [
+      "Web 开发与数据工程/前端组件与设计系统"
+    ],
+    "description": "实现 `partition_requirements(items: list[str]) -> dict`，将题面「行为要求」列表中的核心算法/系统逻辑与 `ValueError`/输入守卫校验分离并对边界条去重，让核心要求在首屏一目了然。\n\n### 函数签名\n```python\ndef partition_requirements(items: list[str]) -> dict:\n    pass\n```\n\n### 行为要求\n- 跳过去除首尾空白后为空的条目。\n- 若条目包含 `ValueError`、`TypeError`、`->` / `→` 后接 `Error`，或包含 `非正整数` / `非浮点` / `dtype 不一致`，则归入 `boundary`；其余归入 `core`。\n- 对 `boundary` 按去多余空格并转小写后的文本去重，保持首次出现顺序。\n- 当 `len(core) > 0` 且 `len(boundary) >= 2` 时，返回 `{\"core\": core, \"boundary\": boundary}`；否则不拆分，将所有非空原条目按原顺序放入 `core`，`boundary` 为 `[]`。",
+    "description_en": "Implement `partition_requirements(items: list[str]) -> dict` to separate core logic bullets from repetitive input-validation guards (`ValueError`, `TypeError`, etc.) with deduplication.\n\n### Signature\n```python\ndef partition_requirements(items: list[str]) -> dict:\n    pass\n```\n\n### Requirements\n- Skip empty strings after stripping.\n- Classify bullets mentioning `ValueError`, `TypeError`, `->`/`→` followed by `Error`, `非正整数`, `非浮点`, or `dtype 不一致` into `boundary`; all others go to `core`.\n- Deduplicate `boundary` by whitespace-collapsed lowercase key preserving order.\n- Split only when `len(core) > 0 and len(boundary) >= 2`; otherwise keep all non-empty items in `core` and return `boundary: []`.",
+    "examples": [
+      {
+        "input": "partition_requirements(['if n <= 0 -> ValueError', 'if dtype 非浮点 -> ValueError', '计算缩放点积注意力'])",
+        "output": "{'core': ['计算缩放点积注意力'], 'boundary': ['if n <= 0 -> ValueError', 'if dtype 非浮点 -> ValueError']}",
+        "explanation": "核心逻辑与 2 条以上边界守卫自动分层。",
+        "explanation_en": "Core logic separates cleanly once at least two boundary guards are present."
+      }
+    ],
+    "initial_code": "# ✏️ YOUR IMPLEMENTATION HERE\nimport re\n\ndef partition_requirements(items: list[str]) -> dict:\n    pass\n",
+    "solution": "### 背景与直觉\n许多工程/深度学习题会在行为要求中列出 5–6 条 `ValueError` 参数校验，和核心公式混排在一起容易淹没重点。自动把重复守卫下沉到次要折叠区，能显著降低阅读疲劳。\n\n### 核心思路与手算推演\n一次线性扫描所有非空条，用正则判定是否属于边界守卫并用归一化键去重；最后检查阈值 `core and len(boundary) >= 2`，不足则保持原列表不拆分。\n\n### 完整代码\n```python\nimport re\n\n_BOUNDARY_RE = re.compile(\n    r\"(?:->|→)\\s*[A-Za-z_]*Error\\b|\\bValueError\\b|\\bTypeError\\b|非正整数|非浮点|dtype\\s*不一致\",\n    re.IGNORECASE,\n)\n\ndef partition_requirements(items: list[str]) -> dict:\n    cleaned = [s.strip() for s in items if str(s or \"\").strip()]\n    core: list[str] = []\n    boundary: list[str] = []\n    seen_boundary: set[str] = set()\n    for text in cleaned:\n        if _BOUNDARY_RE.search(text):\n            key = re.sub(r\"\\s+\", \" \", text).lower()\n            if key not in seen_boundary:\n                seen_boundary.add(key)\n                boundary.append(text)\n        else:\n            core.append(text)\n    if core and len(boundary) >= 2:\n        return {\"core\": core, \"boundary\": boundary}\n    return {\"core\": cleaned, \"boundary\": []}\n```\n\n### 复杂度分析\n时间与空间复杂度均为 `O(N)`。\n\n### 常见误区\n如果整个列表全都是校验条导致 `core` 为空，不能盲目把所有条目都折叠掉，必须保留在 `core` 中。\n\n**一句话记住**：仅在核心条非空且边界守卫达到 2 条以上时分层折叠，并按归一化文本去重。",
+    "solution_en": "### Context & Intuition\nEngineering-heavy ML problems often mix half a dozen `ValueError` checks with core algorithmic requirements. Partitioning repetitive guards into a secondary bucket keeps core logic immediately scannable.\n\n### Core Idea & Hand-Worked Trace\nScan non-empty bullets once, match validation rules with regex, deduplicate boundary items by normalized lowercase text, and only split when `core` is non-empty and `len(boundary) >= 2`.\n\n### Complete Code\n```python\nimport re\n\n_BOUNDARY_RE = re.compile(\n    r\"(?:->|→)\\s*[A-Za-z_]*Error\\b|\\bValueError\\b|\\bTypeError\\b|非正整数|非浮点|dtype\\s*不一致\",\n    re.IGNORECASE,\n)\n\ndef partition_requirements(items: list[str]) -> dict:\n    cleaned = [s.strip() for s in items if str(s or \"\").strip()]\n    core: list[str] = []\n    boundary: list[str] = []\n    seen_boundary: set[str] = set()\n    for text in cleaned:\n        if _BOUNDARY_RE.search(text):\n            key = re.sub(r\"\\s+\", \" \", text).lower()\n            if key not in seen_boundary:\n                seen_boundary.add(key)\n                boundary.append(text)\n        else:\n            core.append(text)\n    if core and len(boundary) >= 2:\n        return {\"core\": core, \"boundary\": boundary}\n    return {\"core\": cleaned, \"boundary\": []}\n```\n\n### Complexity Analysis\n`O(N)` time and space.\n\n### Common Pitfalls\nSplitting when `core` is empty would hide the entire section; always require at least one core bullet and two boundary guards.\n\n**Key Takeaway**: Partition only when both core bullets exist and at least two boundary guards can be grouped.",
+    "test_cases": [
+      {
+        "id": "splits_core_and_deduped_boundary",
+        "name": "分离核心要求并对边界校验去重",
+        "enabled": true,
+        "code": "items = ['if n <= 0 -> ValueError', 'if n <= 0  ->  valueerror', 'if dtype 非浮点 -> ValueError', '计算缩放点积注意力']\nout = partition_requirements(items)\nassert out['core'] == ['计算缩放点积注意力']\nassert len(out['boundary']) == 2"
+      },
+      {
+        "id": "keeps_unsplit_below_threshold",
+        "name": "边界项不足 2 条时不拆分",
+        "enabled": true,
+        "code": "items = ['if n <= 0 -> ValueError', '保留显式 scores 矩阵']\nout = partition_requirements(items)\nassert out == {'core': items, 'boundary': []}"
+      },
+      {
+        "id": "does_not_hide_all_boundary_list",
+        "name": "无核心条时不清空主列表",
+        "enabled": true,
+        "code": "items = ['a -> ValueError', 'b -> TypeError']\nassert partition_requirements(items) == {'core': items, 'boundary': []}"
+      }
+    ]
+  }
+}

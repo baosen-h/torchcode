@@ -811,9 +811,26 @@ class WishStore:
             raise HTTPException(404, "附件文件已丢失。") from error
 
 
-def build_wish_prompt(wish: dict, attachments: list[dict], question: str = "") -> str:
+def build_wish_prompt(
+    wish: dict,
+    attachments: list[dict],
+    question: str = "",
+    draft_feedback: str = "",
+) -> str:
     """Copy-ready prompt that asks Web AI to clarify ONLY problem, feeling & expected UX (never solutions)."""
-    image_attachments = [item for item in attachments if str(item.get("mime_type", "")).startswith("image/")]
+    feedbacks = list(wish.get("feedbacks") or [])
+    seen_att_ids: set[str] = set()
+    all_attachments: list[dict] = []
+    for item in [*(attachments or []), *(att for fb in feedbacks for att in (fb.get("attachments") or []))]:
+        aid = str(item.get("id") or item.get("filename") or "")
+        if aid and aid in seen_att_ids:
+            continue
+        if aid:
+            seen_att_ids.add(aid)
+        all_attachments.append(item)
+    image_attachments = [item for item in all_attachments if str(item.get("mime_type", "")).startswith("image/")]
+    active_feedback = next((fb for fb in reversed(feedbacks) if fb.get("status") == "active"), None)
+    has_new_feedback = bool(draft_feedback.strip() or active_feedback)
     lines = [
         f"# 许愿体验梳理（{wish['title']}）",
         "",
@@ -825,15 +842,37 @@ def build_wish_prompt(wish: dict, attachments: list[dict], question: str = "") -
     ]
     if question.strip():
         lines += ["", f"**我特别想表达清楚的感受**：{question.strip()}"]
-    lines += [
-        "",
-        "请帮我把这条想法整理成一段**只描述痛点、感受与期望体验**的清晰说明（可直接贴回许愿池给 Agent）：",
-        "1. **当前现象与不舒服的地方**：具体哪里难用、割裂、别扭或让人出戏（如有配图，请结合我贴给你的合成长图直接指出画面问题）。",
-        "2. **理想中的直观体验**：用完后希望用户第一眼看到什么、操作起来是什么感觉（只谈感受与效果，不谈实现技术）。",
-        "3. **需补充确认的感受盲区（可选）**：仅当描述明显有歧义时，用 1–2 个极短问题帮我确认偏好；没有则省略。",
-    ]
+    if has_new_feedback:
+        lines += [
+            "",
+            "请结合原始需求与下方**最新一轮体验反馈**，帮我把最新这轮反馈整理成一段**只描述痛点、感受与期望体验**的清晰说明（可直接贴回许愿池反馈给 Agent 继续改）：",
+            "1. **当前现象与不舒服的地方**：具体哪里仍然难用、割裂、别扭或让人出戏（如有配图，请结合我贴给你的合成长图直接指出画面问题）。",
+            "2. **理想中的直观体验**：改完后希望第一眼看到什么、操作起来是什么感觉（只谈感受与效果，不谈实现技术）。",
+            "3. **需补充确认的感受盲区（可选）**：仅当描述明显有歧义时，用 1–2 个极短问题帮我确认偏好；没有则省略。",
+        ]
+    else:
+        lines += [
+            "",
+            "请帮我把这条想法整理成一段**只描述痛点、感受与期望体验**的清晰说明（可直接贴回许愿池给 Agent）：",
+            "1. **当前现象与不舒服的地方**：具体哪里难用、割裂、别扭或让人出戏（如有配图，请结合我贴给你的合成长图直接指出画面问题）。",
+            "2. **理想中的直观体验**：用完后希望用户第一眼看到什么、操作起来是什么感觉（只谈感受与效果，不谈实现技术）。",
+            "3. **需补充确认的感受盲区（可选）**：仅当描述明显有歧义时，用 1–2 个极短问题帮我确认偏好；没有则省略。",
+        ]
     if wish.get("spec_md"):
-        lines += ["", "## 我现在的原始想法", "```markdown", wish["spec_md"][:MAX_SPEC_CHARS], "```"]
+        lines += ["", "## 原始想法与背景", "```markdown", wish["spec_md"][:MAX_SPEC_CHARS], "```"]
+    if feedbacks or draft_feedback.strip():
+        lines += ["", "## 体验反馈与多轮迭代"]
+        for idx, fb in enumerate(feedbacks, start=1):
+            status = fb.get("status") or "active"
+            tag = "当前最新待处理反馈" if status == "active" else ("已交付" if status == "resolved" else "已撤回")
+            feel_text = str(fb.get("feel") or "").strip()
+            if feel_text:
+                lines += [f"### Round #{idx}（{tag}）", feel_text]
+            reply_text = str(fb.get("agent_reply") or "").strip()
+            if reply_text:
+                lines.append(f"> Agent 交付记录：{reply_text[:400]}")
+        if draft_feedback.strip():
+            lines += ["### 本轮待完善的最新体验反馈（草稿）", draft_feedback.strip()[:4000]]
     if image_attachments:
         lines += [
             "",
@@ -841,9 +880,9 @@ def build_wish_prompt(wish: dict, attachments: list[dict], question: str = "") -
         ]
         for item in image_attachments:
             lines.append(f"- {item['filename']}")
-    elif attachments:
+    elif all_attachments:
         lines += ["", "## 附件"]
-        for item in attachments:
+        for item in all_attachments:
             lines.append(f"- {item['filename']}（{item['mime_type']}，{item['size_bytes']} 字节）")
     return "\n".join(lines)
 
@@ -979,13 +1018,18 @@ def create_wish_router(store: WishStore, agent_token: str = "") -> APIRouter:
         return JSONResponse(delete_draft_visual_asset(filename))
 
     @router.get("/{wish_id}/prompt")
-    def wish_prompt(wish_id: str, request: Request, question: str = Query(default="", max_length=2000)):
+    def wish_prompt(
+        wish_id: str,
+        request: Request,
+        question: str = Query(default="", max_length=2000),
+        draft_feedback: str = Query(default="", max_length=4000),
+    ):
         guard(request, False)
         snapshot = store.snapshot()
         wish = next((item for item in snapshot["wishes"] if item["id"] == wish_id), None)
         if wish is None:
             raise HTTPException(404, "许愿不存在，可能已被删除。")
-        return JSONResponse({"prompt": build_wish_prompt(wish, wish["attachments"], question)})
+        return JSONResponse({"prompt": build_wish_prompt(wish, wish["attachments"], question, draft_feedback)})
 
     @router.patch("/{wish_id}")
     def update_wish(wish_id: str, body: WishUpdate, request: Request):

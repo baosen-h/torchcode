@@ -593,6 +593,30 @@ class WishPoolTests(unittest.TestCase):
         self.assertEqual(envs[0]["name"], "WSL2 · assignment2-systems-main")
         self.assertIn("RTX 3060", envs[0]["note"])
 
+    def test_prompt_includes_latest_feedback_draft_and_feedback_attachments(self):
+        wish = self.create_wish("测试反馈接入问 Web AI")
+        self.client.post(f"/api/wishes/{wish['id']}/done", json={"merged": True, "note": "首版上线"})
+        fb_res = self.client.post(
+            f"/api/wishes/{wish['id']}/feedback",
+            json={"feel": "文字变细发灰，颜色太素看不清重点", "reopen": True},
+        )
+        fb_id = fb_res.json()["created_feedback_id"]
+        self.client.post(
+            f"/api/wishes/{wish['id']}/attachments?filename=feedback_shot.png&feedback_id={fb_id}",
+            content=b"\x89PNG\r\n\x1a\n-fbshot",
+            headers={"Content-Type": "image/png"},
+        )
+        resp = self.client.get(
+            f"/api/wishes/{wish['id']}/prompt",
+            params={"draft_feedback": "希望顺便区分核心要求和边界检查"},
+        )
+        self.assertEqual(resp.status_code, 200, resp.text)
+        prompt = resp.json()["prompt"]
+        self.assertIn("体验反馈与多轮迭代", prompt)
+        self.assertIn("文字变细发灰，颜色太素看不清重点", prompt)
+        self.assertIn("希望顺便区分核心要求和边界检查", prompt)
+        self.assertIn("feedback_shot.png", prompt)
+
 
 if __name__ == "__main__":
     unittest.main()

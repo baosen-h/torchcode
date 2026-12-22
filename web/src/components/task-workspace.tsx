@@ -8,7 +8,7 @@ import { type ComponentType, type ReactNode, useEffect, useRef, useState, useSyn
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ArrowLeft, BookOpen, Bot, Check, ChevronDown, Code2, ExternalLink, FolderTree, Pencil, Play, RotateCcw, StickyNote, Trash2 } from "lucide-react";
+import { ArrowLeft, BookOpen, Bot, Check, ChevronDown, Code2, ExternalLink, FolderTree, Pencil, Play, RotateCcw, Sparkles, StickyNote, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { api, COMPLETION_LABELS, deleteCustomProblem, errorMessage, problemTitle, safeReturnPath, STATUS_LABELS, TaskDetails, TaskStatus, TestCase } from "@/lib/api";
 import { studyPlanPath, studyProblemPath } from "@/lib/study-plans";
@@ -26,6 +26,7 @@ import { ProblemWebAiModal, type ProblemWebAiMode } from "./problem-web-ai-modal
 import { AnnotatedProblemContent, ProblemAnnotationsPanel } from "./problem-annotations";
 import { useProblemAnnotations } from "@/lib/use-problem-annotations";
 import { MarkdownContent as Markdown } from "./markdown-content";
+import { IntuitionPlayPane } from "./intuition-play-pane";
 
 const Editor = dynamic(() => import("./workspace-code-editor"), { ssr: false, loading: LoadingState });
 const EnvironmentPicker = dynamic(() => import("./environment-picker").then((module) => module.EnvironmentPicker), { ssr: false });
@@ -175,6 +176,9 @@ function LoadedWorkspace({ task, onTaskChange }: { task: TaskDetails; onTaskChan
   const previousProblem = currentPosition > 0 ? currentPlan?.items[currentPosition - 1] : undefined;
   const { draft, updateDraft, flush, saveState, saveError, storageWarning } = useTaskDraft(task);
   const [activeTab, setActiveTab] = useState<"problem" | "solution" | "notes" | "tests" | "results">("problem");
+  const [rightMode, setRightMode] = useState<"code" | "learn">(() =>
+    searchParams.get("mode") === "learn" ? "learn" : "code",
+  );
   const [runMachine, sendRun] = useStateMachine(SUBMISSION_MACHINE);
   const [isBusy, setIsBusy] = useState(false);
   const [failedResult, setFailedResult] = useState<SubmissionResponse | null>(null);
@@ -414,7 +418,7 @@ function LoadedWorkspace({ task, onTaskChange }: { task: TaskDetails; onTaskChan
   );
 
   const rightPane = (
-    <div className="workspace-right"><div className="editor-heading"><span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}><span className="editor-language-dot" />{isCustom ? (
+    <div className="workspace-right"><div className="editor-heading"><span style={{ display: "inline-flex", alignItems: "center", gap: 10 }}><span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}><span className="editor-language-dot" />{isCustom ? (
       <select
         aria-label={t("选择编程语言")}
         className="status-select"
@@ -426,9 +430,30 @@ function LoadedWorkspace({ task, onTaskChange }: { task: TaskDetails; onTaskChan
         <option value="c">C (GCC)</option>
         <option value="cpp">C++ (G++)</option>
       </select>
-    ) : "Python · PyTorch"}</span>{canRunCode && codeLanguage === "python" && <EnvironmentPicker />}{account?.role !== "guest" && <button className={`save-indicator ${saveState === "error" ? "text-error" : ""}`} onClick={() => void flush().catch(() => undefined)} disabled={saveState === "saving"}>{saveLabels[saveState]}</button>}</div>
-      <div className="editor-container">{(!isCompact || hasOpenedEditor) && <Editor height="100%" language={codeLanguage === "c" ? "c" : codeLanguage === "cpp" ? "cpp" : "python"} value={draft.code} onChange={(value) => { if ((value ?? "") !== draft.code) updateDraft({ code: value ?? "" }); }} loading={<LoadingState />} options={{ readOnly: isSubmitting || isGuest, automaticLayout: true, minimap: { enabled: false }, fontSize: 14, fontFamily: "'JetBrains Mono', 'Consolas', monospace", lineHeight: 24, padding: { top: 16 }, scrollBeyondLastLine: false, wordWrap: "on", formatOnPaste: true }} />}</div>
-      <div className="editor-footer"><span>{t(STATUS_LABELS[task.progress.status])}</span><span>{isCustom ? t("代码与解法自动保存 · 用例需保存") : t("代码与解法自动保存")}</span></div>
+    ) : "Python · PyTorch"}</span><span className="workspace-mode-switch" role="tablist" aria-label={t("学习模式切换")}><button type="button" role="tab" aria-selected={rightMode === "code"} className={rightMode === "code" ? "is-active" : ""} onClick={() => setRightMode("code")}><Code2 size={12} />{t("完整代码")}</button><button type="button" role="tab" aria-selected={rightMode === "learn"} className={rightMode === "learn" ? "is-active is-learn" : ""} onClick={() => setRightMode("learn")}><Sparkles size={12} />{t("轻松学")}</button></span></span><span style={{ display: "inline-flex", alignItems: "center", gap: 10 }}>{canRunCode && codeLanguage === "python" && rightMode === "code" && <EnvironmentPicker />}{account?.role !== "guest" && <button className={`save-indicator ${saveState === "error" ? "text-error" : ""}`} onClick={() => void flush().catch(() => undefined)} disabled={saveState === "saving"}>{saveLabels[saveState]}</button>}</span></div>
+      {rightMode === "learn" ? (
+        <div className="intuition-scroll-shell">
+          <IntuitionPlayPane
+            taskId={task.id}
+            title={localizedTitle}
+            description={description}
+            solution={solution || ""}
+            onSwitchToCode={() => setRightMode("code")}
+            onLoadFullCodeAndRun={
+              !isGuest
+                ? (fullCode) => {
+                    updateDraft({ code: fullCode });
+                    setRightMode("code");
+                    toast.success(t("已将完整可运行代码填入右侧编辑器，可直接点击「运行测试」验证！"));
+                  }
+                : undefined
+            }
+          />
+        </div>
+      ) : (
+        <div className="editor-container">{(!isCompact || hasOpenedEditor) && <Editor height="100%" language={codeLanguage === "c" ? "c" : codeLanguage === "cpp" ? "cpp" : "python"} value={draft.code} onChange={(value) => { if ((value ?? "") !== draft.code) updateDraft({ code: value ?? "" }); }} loading={<LoadingState />} options={{ readOnly: isSubmitting || isGuest, automaticLayout: true, minimap: { enabled: false }, fontSize: 14, fontFamily: "'JetBrains Mono', 'Consolas', monospace", lineHeight: 24, padding: { top: 16 }, scrollBeyondLastLine: false, wordWrap: "on", formatOnPaste: true }} />}</div>
+      )}
+      <div className="editor-footer"><span>{t(STATUS_LABELS[task.progress.status])}</span><span>{rightMode === "learn" ? t("直觉探索模式 · 完整代码随时保留且可一键载入") : isCustom ? t("代码与解法自动保存 · 用例需保存") : t("代码与解法自动保存")}</span></div>
     </div>
   );
 

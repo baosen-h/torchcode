@@ -329,6 +329,9 @@ export function WishlistBoard({
     title: string;
     prompt: string;
     images: Attachment[];
+    draftFeedback?: string;
+    activeFeedbackId?: string;
+    fromFeedbackComposer?: boolean;
   } | null>(null);
   const [preview, setPreview] = useState<Attachment | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<{
@@ -623,9 +626,21 @@ export function WishlistBoard({
       toast.success(t("已取消提交，退回草稿"));
     }
   }
-  async function openPrompt(wish: Wish) {
+  async function openPrompt(
+    wish: Wish,
+    options?: { draftFeedback?: string; fromFeedbackComposer?: boolean },
+  ) {
     try {
-      const data = await api<{ prompt: string }>(`/wishes/${wish.id}/prompt`);
+      const effectiveDraft =
+        options?.draftFeedback !== undefined
+          ? options.draftFeedback
+          : feedbackOpen && feedbackDraft.trim()
+            ? feedbackDraft
+            : "";
+      const qs = effectiveDraft.trim()
+        ? `?draft_feedback=${encodeURIComponent(effectiveDraft.trim())}`
+        : "";
+      const data = await api<{ prompt: string }>(`/wishes/${wish.id}/prompt${qs}`);
       const seen = new Set<string>();
       const allImages: Attachment[] = [];
       for (const att of [
@@ -637,7 +652,16 @@ export function WishlistBoard({
           allImages.push(att);
         }
       }
-      setPromptWish({ id: wish.id, title: wish.title, prompt: data.prompt, images: allImages });
+      const activeFb = [...(wish.feedbacks ?? [])].reverse().find((fb) => fb.status === "active");
+      setPromptWish({
+        id: wish.id,
+        title: wish.title,
+        prompt: data.prompt,
+        images: allImages,
+        draftFeedback: effectiveDraft.trim(),
+        activeFeedbackId: activeFb?.id,
+        fromFeedbackComposer: Boolean(options?.fromFeedbackComposer),
+      });
     } catch (failure) {
       setError(errorMessage(failure));
     }
@@ -1578,6 +1602,20 @@ export function WishlistBoard({
                         <Paperclip size={13} />
                         {t("附带截图")}
                       </button>
+                      <button
+                        type="button"
+                        className="button button-small"
+                        disabled={isBusy}
+                        onClick={() =>
+                          void openPrompt(selected, {
+                            draftFeedback: feedbackDraft,
+                            fromFeedbackComposer: true,
+                          })
+                        }
+                      >
+                        <Sparkles size={13} />
+                        {t("问 Web AI 完善想法")}
+                      </button>
                       <input
                         ref={feedbackFileInput}
                         type="file"
@@ -1675,6 +1713,15 @@ export function WishlistBoard({
                                     >
                                       <Paperclip size={12} />
                                       {t("补图")}
+                                    </button>
+                                    <button
+                                      type="button"
+                                      className="text-button"
+                                      disabled={isBusy}
+                                      onClick={() => void openPrompt(selected)}
+                                    >
+                                      <Sparkles size={12} />
+                                      {t("问 Web AI")}
                                     </button>
                                     <button
                                       type="button"
@@ -1837,6 +1884,31 @@ export function WishlistBoard({
           wish={promptWish}
           canEdit={canEdit}
           onClose={() => setPromptWish(null)}
+          onApplyFeedback={
+            promptWish.fromFeedbackComposer
+              ? async (refinedFeel) => {
+                  setFeedbackDraft(refinedFeel);
+                  setFeedbackOpen(true);
+                  toast.success(t("已回填到体验反馈框，可检查后直接提交"));
+                  setPromptWish(null);
+                  return true;
+                }
+              : promptWish.activeFeedbackId
+                ? async (refinedFeel) => {
+                    const saved = await apply(() =>
+                      api<Snapshot>(`/wishes/${promptWish.id}/feedback/${promptWish.activeFeedbackId}`, {
+                        method: "PATCH",
+                        body: JSON.stringify({ feel: refinedFeel }),
+                      }),
+                    );
+                    if (saved) {
+                      toast.success(t("已将 Web AI 整理的内容更新到最新体验反馈"));
+                      setPromptWish(null);
+                    }
+                    return saved;
+                  }
+                : undefined
+          }
           onApplySpec={async (refinedSpec) => {
             const saved = await apply(() =>
               api<Snapshot>(`/wishes/${promptWish.id}`, {
@@ -2245,11 +2317,21 @@ function WishPromptModal({
   wish,
   canEdit,
   onClose,
+  onApplyFeedback,
   onApplySpec,
 }: {
-  wish: { id: string; title: string; prompt: string; images: Attachment[] };
+  wish: {
+    id: string;
+    title: string;
+    prompt: string;
+    images: Attachment[];
+    draftFeedback?: string;
+    activeFeedbackId?: string;
+    fromFeedbackComposer?: boolean;
+  };
   canEdit: boolean;
   onClose: () => void;
+  onApplyFeedback?: (feel: string) => Promise<boolean>;
   onApplySpec?: (specMd: string) => Promise<boolean>;
 }) {
   const { t } = useLanguage();
@@ -2265,9 +2347,10 @@ function WishPromptModal({
   async function regeneratePrompt() {
     setIsUpdating(true);
     try {
-      const qs = question.trim()
-        ? `?question=${encodeURIComponent(question.trim())}`
-        : "";
+      const params = new URLSearchParams();
+      if (question.trim()) params.set("question", question.trim());
+      if (wish.draftFeedback?.trim()) params.set("draft_feedback", wish.draftFeedback.trim());
+      const qs = params.toString() ? `?${params.toString()}` : "";
       const data = await api<{ prompt: string }>(`/wishes/${wish.id}/prompt${qs}`);
       setPromptText(data.prompt);
       setCopied(false);
@@ -2388,7 +2471,7 @@ function WishPromptModal({
           <summary>{t("预览将发送给 Web AI 的完整提示词")}</summary>
           <pre className="doc-webai-prompt-pre">{promptText}</pre>
         </details>
-        {canEdit && onApplySpec && (
+        {canEdit && (onApplyFeedback || onApplySpec) && (
           <div className="wishlist-prompt-apply">
             <label className="form-label">
               {t("第 2 步：贴回 Web AI 整理好的内容，一键保存")}
@@ -2399,26 +2482,50 @@ function WishPromptModal({
                 value={replyDraft}
                 disabled={isSavingReply}
                 onChange={(event) => setReplyDraft(event.target.value)}
-                placeholder={t("把 Web AI 回复里整理好的需求说明粘贴到这里…")}
+                placeholder={t(
+                  onApplyFeedback
+                    ? "把 Web AI 回复里整理好的体验反馈或需求说明粘贴到这里…"
+                    : "把 Web AI 回复里整理好的需求说明粘贴到这里…",
+                )}
               />
             </label>
             <div className="wishlist-feedback-actions">
-              <button
-                type="button"
-                className="button button-small button-primary"
-                disabled={isSavingReply || !replyDraft.trim()}
-                onClick={async () => {
-                  setIsSavingReply(true);
-                  try {
-                    await onApplySpec(replyDraft.trim());
-                  } finally {
-                    setIsSavingReply(false);
-                  }
-                }}
-              >
-                <Check size={13} />
-                {t("一键写入需求说明")}
-              </button>
+              {onApplyFeedback && (
+                <button
+                  type="button"
+                  className="button button-small button-primary"
+                  disabled={isSavingReply || !replyDraft.trim()}
+                  onClick={async () => {
+                    setIsSavingReply(true);
+                    try {
+                      await onApplyFeedback(replyDraft.trim());
+                    } finally {
+                      setIsSavingReply(false);
+                    }
+                  }}
+                >
+                  <Check size={13} />
+                  {t(wish.fromFeedbackComposer ? "回填到体验反馈框" : "一键更新最新体验反馈")}
+                </button>
+              )}
+              {onApplySpec && (
+                <button
+                  type="button"
+                  className={onApplyFeedback ? "button button-small" : "button button-small button-primary"}
+                  disabled={isSavingReply || !replyDraft.trim()}
+                  onClick={async () => {
+                    setIsSavingReply(true);
+                    try {
+                      await onApplySpec(replyDraft.trim());
+                    } finally {
+                      setIsSavingReply(false);
+                    }
+                  }}
+                >
+                  <Check size={13} />
+                  {t("一键写入需求说明")}
+                </button>
+              )}
             </div>
           </div>
         )}
