@@ -17,7 +17,7 @@
   },
   "cache": "cold browser; warmed server routes",
   "load_only": false,
-  "comparison_id": "wishlist-delete-20261220",
+  "comparison_id": "ci-cache-chrome159-20261222",
   "workflow_dataset": "quality-course-v2",
   "results": {
     "library-desktop": {

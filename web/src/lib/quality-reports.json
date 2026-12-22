@@ -18,7 +18,7 @@
     },
     "cache": "cold browser; warmed server routes",
     "load_only": false,
-    "comparison_id": "wishlist-delete-20261220",
+    "comparison_id": "ci-cache-chrome159-20261222",
     "workflow_dataset": "quality-course-v2",
     "results": {
       "library-desktop": {
@@ -375,6 +375,214 @@
       "reference": {
         "value": 1.0,
         "count": 93,
+        "failed": []
+      }
+    }
+  },
+  {
+    "release": "99c87c2",
+    "rubric": 2,
+    "profile": "windows-local-v2",
+    "date": "2026-12-22T05:11:09+00:00",
+    "chromium": "159.0.8154.113",
+    "course_sha256": "101a226296229e9d3e88c6eed480ad38ccc7225b778b68840700e9219ccf9dd3",
+    "runs": 9,
+    "dataset_sha256": "9940cfac68f8d6a88e25541e015c3f5cf57e9b065a60d71c32993d025c10918e",
+    "environment": {
+      "platform": "Windows-10-10.0.26300-SP0",
+      "machine": "AMD64",
+      "cpu": "Intel64 Family 6 Model 154 Stepping 3, GenuineIntel",
+      "logical_cpus": 20,
+      "python": "3.11.7",
+      "node": "v24.11.1"
+    },
+    "cache": "cold browser; warmed server routes",
+    "load_only": true,
+    "comparison_id": "ci-cache-chrome159-20261222",
+    "workflow_dataset": "quality-course-v2",
+    "results": {
+      "library-desktop": {
+        "value": 292,
+        "samples": [
+          144,
+          145,
+          149,
+          270,
+          275,
+          284,
+          292,
+          310,
+          329
+        ],
+        "trials": [
+          {
+            "duration_ms": 310
+          },
+          {
+            "duration_ms": 275
+          },
+          {
+            "duration_ms": 329
+          },
+          {
+            "duration_ms": 292
+          },
+          {
+            "duration_ms": 270
+          },
+          {
+            "duration_ms": 284
+          },
+          {
+            "duration_ms": 144
+          },
+          {
+            "duration_ms": 145
+          },
+          {
+            "duration_ms": 149
+          }
+        ],
+        "count": 9,
+        "successes": 9,
+        "failed": []
+      },
+      "problem-desktop": {
+        "value": 135,
+        "samples": [
+          126,
+          128,
+          129,
+          132,
+          133,
+          134,
+          135,
+          138,
+          140
+        ],
+        "trials": [
+          {
+            "duration_ms": 138
+          },
+          {
+            "duration_ms": 128
+          },
+          {
+            "duration_ms": 140
+          },
+          {
+            "duration_ms": 126
+          },
+          {
+            "duration_ms": 129
+          },
+          {
+            "duration_ms": 132
+          },
+          {
+            "duration_ms": 134
+          },
+          {
+            "duration_ms": 135
+          },
+          {
+            "duration_ms": 133
+          }
+        ],
+        "count": 9,
+        "successes": 9,
+        "failed": []
+      },
+      "library-mobile": {
+        "value": 1152,
+        "samples": [
+          867,
+          903,
+          925,
+          927,
+          934,
+          1010,
+          1152,
+          1173,
+          1359
+        ],
+        "trials": [
+          {
+            "duration_ms": 927
+          },
+          {
+            "duration_ms": 903
+          },
+          {
+            "duration_ms": 925
+          },
+          {
+            "duration_ms": 934
+          },
+          {
+            "duration_ms": 1152
+          },
+          {
+            "duration_ms": 1173
+          },
+          {
+            "duration_ms": 1010
+          },
+          {
+            "duration_ms": 867
+          },
+          {
+            "duration_ms": 1359
+          }
+        ],
+        "count": 9,
+        "successes": 9,
+        "failed": []
+      },
+      "problem-mobile": {
+        "value": 1038,
+        "samples": [
+          811,
+          907,
+          992,
+          994,
+          995,
+          995,
+          1038,
+          1225,
+          1336
+        ],
+        "trials": [
+          {
+            "duration_ms": 907
+          },
+          {
+            "duration_ms": 995
+          },
+          {
+            "duration_ms": 995
+          },
+          {
+            "duration_ms": 811
+          },
+          {
+            "duration_ms": 1336
+          },
+          {
+            "duration_ms": 1038
+          },
+          {
+            "duration_ms": 994
+          },
+          {
+            "duration_ms": 1225
+          },
+          {
+            "duration_ms": 992
+          }
+        ],
+        "count": 9,
+        "successes": 9,
         "failed": []
       }
     }
