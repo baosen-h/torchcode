@@ -553,6 +553,44 @@ def create_app(database_path=None, environment_manager=None):
                 "project_root": str(Path(__file__).resolve().parent.parent),
                 'api_version': API_VERSION, 'backend_revision': loaded_revision, 'pid': os.getpid()}
 
+    @application.get("/api/agent/manifest")
+    def agent_manifest():
+        return {
+            "schema_version": "torchcode-agent-manifest/v1",
+            "name": "TorchCode",
+            "api_version": API_VERSION,
+            "llms_txt": "/llms.txt",
+            "mcp_endpoint": "/api/mcp",
+            "routes": {
+                "home": "/",
+                "problems": "/problems",
+                "study_plans": "/study-plans",
+                "projects": "/projects",
+                "documents": "/documents",
+                "architecture": "/architecture",
+                "wishlist": "/wishlist",
+            },
+            "endpoints": {
+                "health": "/api/health",
+                "library": "/api/library?view=search",
+                "wishes": "/api/wishes",
+                "problem_import_format": "/problem-import/format.md",
+                "evidence_architecture": "/evidence/architecture-map.json",
+            },
+            "capabilities": [
+                "problem_pack_mcp_import",
+                "wish_pool_batch_claim",
+                "pc_bound_bearer_token_auth",
+                "bilingual_zh_en_ui",
+            ],
+            "wish_pool_cli": {
+                "auth": "python scripts/wish.py auth --url <url> --token <token>",
+                "claim": "python scripts/wish.py next --model <model>",
+                "done": "python scripts/wish.py done <id> --merged --note <summary>",
+                "block": "python scripts/wish.py block <id> <reason>",
+            },
+        }
+
     standards_audit_cache = {"at": 0.0, "owner": None, "public": None}
 
     @application.get("/api/standards/live")

@@ -2,7 +2,7 @@
   "protocol": 2,
   "date": "2026-12-22",
   "previous_release": "99c87c2",
-  "current_release": "ci-caching-and-local-wish-token-auth",
+  "current_release": "agent-friendly-llms-manifest-and-primer-geist-craft",
   "comparison_id": "ci-cache-chrome159-20261222",
   "profile": "windows-local-v2",
   "runs": 9,
@@ -10,31 +10,32 @@
   "metrics": {
     "library-desktop": {
       "before_ms": 292,
-      "after_ms": 141,
-      "delta_pct": -51.7
+      "after_ms": 299,
+      "delta_pct": 2.4
     },
     "problem-desktop": {
       "before_ms": 135,
-      "after_ms": 133,
-      "delta_pct": -1.5
+      "after_ms": 132,
+      "delta_pct": -2.2
     },
     "library-mobile": {
       "before_ms": 1152,
-      "after_ms": 942,
-      "delta_pct": -18.2
+      "after_ms": 938,
+      "delta_pct": -18.6
     },
     "problem-mobile": {
       "before_ms": 1038,
-      "after_ms": 953,
-      "delta_pct": -8.2
+      "after_ms": 986,
+      "delta_pct": -5.0
     }
   },
-  "measurement_scope": "Single before/after pair on frozen data. Candidate workflows, 93/93 course reference checks, and 23/23 wish pool API/CLI tests passed. Timing differences are descriptive.",
+  "measurement_scope": "Single before/after pair on frozen data. All frozen workflows, 94/94 course reference checks, 24/24 wish/agent-manifest backend tests, design token audit, UX audit, and 8-route accessibility audit passed. Timing differences are descriptive.",
   "validation": {
-    "wish_api_and_cli_tests": 23,
+    "wish_and_agent_manifest_tests": 24,
     "backend_result": "passed",
-    "ci_caching_workflow_updated": "passed",
-    "pc_bound_wish_auth_cli": "passed",
+    "llms_txt_and_agent_manifest_live": "passed",
+    "in_person_playwright_5_route_visual_audit": "passed",
+    "design_tokens_ux_and_a11y_audits": "passed",
     "workflow_failures": 0
   }
 }

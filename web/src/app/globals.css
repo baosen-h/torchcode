@@ -1470,12 +1470,49 @@ body {
 .md-structured-body > :first-child { margin-top: 0; }
 .md-structured-body > :last-child { margin-bottom: 0; }
 .md-structured-card.is-signature .md-structured-body,
-.md-structured-card.is-code .md-structured-body {
-  padding: 12px 14px;
+.md-structured-card.is-code .md-structured-body,
+.md-structured-card.is-examples .md-structured-body {
+  padding: 0;
 }
 .md-structured-card.is-signature .md-code-block,
-.md-structured-card.is-code .md-code-block {
+.md-structured-card.is-code .md-code-block,
+.md-structured-card.is-examples .md-code-block {
   margin: 0;
+  border: 0;
+  border-radius: 0;
+  background: var(--surface-0);
+  box-shadow: none;
+}
+.md-structured-card.is-signature .md-code-head,
+.md-structured-card.is-examples .md-code-head {
+  background: color-mix(in srgb, var(--surface-1) 50%, var(--surface-0));
+  border-bottom-color: color-mix(in srgb, var(--border-subtle) 70%, transparent);
+}
+.md-structured-card.is-examples .md-structured-body > :not(.md-code-block) {
+  padding-inline: 16px;
+}
+.md-structured-card.is-examples .md-structured-body > p:last-child {
+  padding-bottom: 12px;
+}
+.button:active:not(:disabled) {
+  transform: translateY(0.5px);
+}
+.button:focus-visible,
+.icon-button:focus-visible,
+.field:focus-visible {
+  outline: 2px solid var(--accent-warm);
+  outline-offset: 2px;
+}
+.editor-footer {
+  font-size: 12px;
+  color: var(--ink-2);
+}
+.projects-empty-card,
+.bookshelf-empty-state {
+  background-image:
+    radial-gradient(circle at 50% 0%, color-mix(in srgb, var(--accent-warm) 8%, transparent) 0%, transparent 56%),
+    radial-gradient(color-mix(in srgb, var(--ink-0) 7%, transparent) 1px, transparent 1px);
+  background-size: 100% 100%, 22px 22px;
 }
 .md-structured-card.is-requirements ul,
 .md-structured-card.is-pitfalls ul {

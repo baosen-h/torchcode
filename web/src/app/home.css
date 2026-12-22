@@ -475,11 +475,12 @@
   display: grid;
   grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
   gap: 18px;
-  align-items: start;
+  align-items: stretch;
 }
 
 .home-panel {
   display: grid;
+  align-content: start;
   gap: 16px;
   padding: 22px 24px;
   border-radius: 16px;

@@ -1,0 +1,62 @@
+{
+  "change": {
+    "id": "agent-friendly-llms-manifest-and-primer-geist-craft",
+    "date": "2026-12-22",
+    "title": {
+      "zh-CN": "上线 Agent-Friendly 接口层（/llms.txt + /api/agent/manifest）与 Primer/Geist 视觉工艺精修",
+      "en": "Add Agent-Friendly web discovery (/llms.txt + /api/agent/manifest) and Primer/Geist UI craft upgrades"
+    },
+    "summary": {
+      "zh-CN": "围绕「Agent 全权执行、用户专注提需求」共识完成三项核心升级：1）新增符合 ACI 与 llms.txt 规范的 /llms.txt 站点说明、公开只读能力清单 GET /api/agent/manifest、顶栏语义路由属性 data-tc-route，并在 AGENTS.md 写入 §0.5 Agent Ownership 硬规则；2）由 Agent 亲自完成 VPS Caddy /api/wishes Bearer 透传修复与本机免密令牌 ~/.torchcode/wish.json 全链路配置；3）亲眼实拍 5 大核心页面后按 GitHub Primer 与 Vercel Geist 工艺修复实测视觉瑕疵——拉平首页底部 Bento 等高基线、消除做题工作台签名/示例卡片双层嵌套黑框、根除项目库与书架空态双橙主按钮冲突、增加空态微光点阵与全站焦点环/按压微反馈。",
+      "en": "Deliver three upgrades grounded in Agent-Owned Execution and Agent-Computer Interface (ACI) principles: (1) publish /llms.txt, public GET /api/agent/manifest, semantic data-tc-route header metadata, and AGENTS.md §0.5 ownership rules; (2) fix Caddy Authorization stripping on /api/wishes and complete end-to-end VPS + PC-bound wish token auth; (3) inspect 5 core pages via Playwright and apply GitHub Primer / Vercel Geist craft fixes—aligning Overview Bento bottom edges, flattening double-boxed code blocks in Problem Studio, removing duplicate empty-state primary CTAs in Projects & Bookshelf, and adding dot-grid empty ambiance plus crisp focus/press micro-feedback."
+    }
+  },
+  "problem": {
+    "key": "torchcode-build.build-agent-manifest-summary",
+    "title": "为 Agent-Friendly 站点生成精简能力清单与 Token 预算裁剪",
+    "title_en": "Build a token-budgeted agent manifest for web capability discovery",
+    "difficulty": "Easy",
+    "categories": [
+      "Agent 与检索系统/智能体协作与流程控制"
+    ],
+    "description": "实现 `build_agent_manifest(name, routes, capabilities, max_capabilities)`，按 Agent-Computer Interface (ACI) 原则输出干净、去重、无敏感字段且受数量上限约束的站点能力清单。\n\n### 函数签名\n```python\ndef build_agent_manifest(\n    name: str,\n    routes: dict[str, str],\n    capabilities: list[str],\n    max_capabilities: int = 8,\n) -> dict:\n    pass\n```\n\n### 行为要求\n- 返回字典包含 `schema_version`（固定为 `\"torchcode-agent-manifest/v1\"`）、`name`（去除首尾空白）、`routes`、`capabilities` 与 `truncated`（布尔值）。\n- `routes` 仅保留值以 `\"/\"` 开头且键名不包含敏感词（`secret`、`token`、`password`、`key`，不区分大小写）的项，按键名升序构造新字典。\n- `capabilities` 去除每项首尾空白、丢弃空字符串、按首次出现顺序去重，并最多保留 `max(0, max_capabilities)` 项；若被截断则 `truncated = True`，否则为 `False`。\n- 不修改输入字典与列表。",
+    "description_en": "Implement `build_agent_manifest(name, routes, capabilities, max_capabilities)` to emit a clean, deduplicated, secret-free, budget-capped capability manifest following Agent-Computer Interface (ACI) design principles.\n\n### Signature\n```python\ndef build_agent_manifest(\n    name: str,\n    routes: dict[str, str],\n    capabilities: list[str],\n    max_capabilities: int = 8,\n) -> dict:\n    pass\n```\n\n### Requirements\n- Return a dict with `schema_version` (`\"torchcode-agent-manifest/v1\"`), stripped `name`, `routes`, `capabilities`, and boolean `truncated`.\n- In `routes`, keep only entries whose value starts with `\"/\"` and whose key does not contain `secret`, `token`, `password`, or `key` (case-insensitive), sorted by key ascending.\n- Strip each entry in `capabilities`, drop blanks, deduplicate preserving first-seen order, and keep at most `max(0, max_capabilities)` items; set `truncated` to `True` iff items were cut.\n- Never mutate input dicts or lists.",
+    "examples": [
+      {
+        "input": "build_agent_manifest('TorchCode', {'wishlist': '/wishlist', 'api_token': '/secret'}, ['mcp', 'mcp', 'cli'], 2)",
+        "output": "{'schema_version': 'torchcode-agent-manifest/v1', 'name': 'TorchCode', 'routes': {'wishlist': '/wishlist'}, 'capabilities': ['mcp', 'cli'], 'truncated': False}",
+        "explanation": "过滤掉含敏感词 token 的路由，并对 capabilities 去重。",
+        "explanation_en": "Filters out the sensitive 'api_token' route and deduplicates capabilities."
+      },
+      {
+        "input": "build_agent_manifest('App', {'home': '/', 'bad': 'http://x'}, ['a', 'b', 'c'], 2)",
+        "output": "{'schema_version': 'torchcode-agent-manifest/v1', 'name': 'App', 'routes': {'home': '/'}, 'capabilities': ['a', 'b'], 'truncated': True}",
+        "explanation": "丢弃非相对路径路由，截断超出上限的能力并置 truncated=True。",
+        "explanation_en": "Drops non-relative route, truncates capabilities to 2, and marks truncated=True."
+      }
+    ],
+    "initial_code": "# ✏️ YOUR IMPLEMENTATION HERE\n\ndef build_agent_manifest(\n    name: str,\n    routes: dict[str, str],\n    capabilities: list[str],\n    max_capabilities: int = 8,\n) -> dict:\n    pass\n",
+    "solution": "### 背景与直觉\n公开的 `/api/agent/manifest` 接口供任意外部 Agent 快速发现站点能力，因此必须同时满足三件事：绝不泄露任何含密钥特征的键、只输出规范站内路径、并对能力列表去重与设上限避免上下文膨胀。\n\n### 核心思路与手算推演\n先遍历 `sorted(routes.items())`，跳过键名命中敏感词或值不以 `/` 开头的项；再按首次出现顺序清洗并去重 `capabilities`，根据 `limit = max(0, max_capabilities)` 切片并计算 `truncated = len(unique) > limit`。\n\n### 完整代码\n```python\n_SENSITIVE = (\"secret\", \"token\", \"password\", \"key\")\n\ndef build_agent_manifest(\n    name: str,\n    routes: dict[str, str],\n    capabilities: list[str],\n    max_capabilities: int = 8,\n) -> dict:\n    clean_routes = {}\n    for route_key, path in sorted(routes.items()):\n        low = route_key.lower()\n        if any(word in low for word in _SENSITIVE):\n            continue\n        if isinstance(path, str) and path.startswith(\"/\"):\n            clean_routes[route_key] = path\n\n    unique_caps = []\n    seen = set()\n    for cap in capabilities:\n        item = cap.strip()\n        if item and item not in seen:\n            seen.add(item)\n            unique_caps.append(item)\n\n    limit = max(0, max_capabilities)\n    return {\n        \"schema_version\": \"torchcode-agent-manifest/v1\",\n        \"name\": name.strip(),\n        \"routes\": clean_routes,\n        \"capabilities\": unique_caps[:limit],\n        \"truncated\": len(unique_caps) > limit,\n    }\n```\n\n### 复杂度分析\n设路由数为 $R$、能力条数为 $C$，路由排序耗时 $O(R \\log R)$，能力去重耗时 $O(C)$，总时间复杂度 $O(R \\log R + C)$，额外空间 $O(R + C)$。\n\n### 常见误区\n把 `truncated` 写成 `len(capabilities) > limit`（去重前计数）会在去重后刚好不超限时误报截断；未忽略大小写会漏掉 `API_KEY` 等敏感键。\n\n**一句话记住**\n公开清单严守“去敏感键 + 相对路径 + 先去重再截断”三条底线。",
+    "solution_en": "### Context & Intuition\nA public `/api/agent/manifest` endpoint lets external agents discover capabilities without scraping HTML, so it must strip sensitive keys, enforce relative paths, and deduplicate + cap capabilities to protect agent token budgets.\n\n### Core Idea & Hand-Worked Trace\nFilter `sorted(routes.items())` excluding sensitive substrings and non-`/` values; deduplicate non-empty stripped capabilities preserving order; slice by `limit = max(0, max_capabilities)` and set `truncated = len(unique_caps) > limit`.\n\n### Complete Code\n```python\n_SENSITIVE = (\"secret\", \"token\", \"password\", \"key\")\n\ndef build_agent_manifest(\n    name: str,\n    routes: dict[str, str],\n    capabilities: list[str],\n    max_capabilities: int = 8,\n) -> dict:\n    clean_routes = {}\n    for route_key, path in sorted(routes.items()):\n        low = route_key.lower()\n        if any(word in low for word in _SENSITIVE):\n            continue\n        if isinstance(path, str) and path.startswith(\"/\"):\n            clean_routes[route_key] = path\n\n    unique_caps = []\n    seen = set()\n    for cap in capabilities:\n        item = cap.strip()\n        if item and item not in seen:\n            seen.add(item)\n            unique_caps.append(item)\n\n    limit = max(0, max_capabilities)\n    return {\n        \"schema_version\": \"torchcode-agent-manifest/v1\",\n        \"name\": name.strip(),\n        \"routes\": clean_routes,\n        \"capabilities\": unique_caps[:limit],\n        \"truncated\": len(unique_caps) > limit,\n    }\n```\n\n### Complexity Analysis\nSorting $R$ routes and deduplicating $C$ capabilities takes $O(R \\log R + C)$ time and $O(R + C)$ space.\n\n### Common Pitfalls\nChecking `truncated` against the raw list length before deduplication produces false positives; case-sensitive filtering misses `API_KEY`.\n\n**Key Takeaway**\nStrip sensitive keys case-insensitively, keep only `/` routes, and deduplicate before applying the cap.",
+    "test_cases": [
+      {
+        "id": "sensitive_and_dedup",
+        "name": "过滤敏感路由与能力去重",
+        "enabled": true,
+        "code": "res = build_agent_manifest(' TorchCode ', {'z': '/z', 'a': '/a', 'API_KEY': '/k', 'userPassword': '/p', 'ext': 'https://x'}, [' mcp ', 'cli', 'mcp', ''], 5)\nassert res == {'schema_version': 'torchcode-agent-manifest/v1', 'name': 'TorchCode', 'routes': {'a': '/a', 'z': '/z'}, 'capabilities': ['mcp', 'cli'], 'truncated': False}"
+      },
+      {
+        "id": "truncation_after_dedup",
+        "name": "先去重再按上限截断",
+        "enabled": true,
+        "code": "assert build_agent_manifest('X', {}, ['a', 'a', 'b'], 2)['truncated'] is False\nr = build_agent_manifest('X', {}, ['a', 'b', 'c'], 2)\nassert r['capabilities'] == ['a', 'b'] and r['truncated'] is True\nr0 = build_agent_manifest('X', {}, ['a'], 0)\nassert r0['capabilities'] == [] and r0['truncated'] is True"
+      },
+      {
+        "id": "immutability",
+        "name": "不修改输入字典与列表",
+        "enabled": true,
+        "code": "routes = {'b': '/b', 'secret_url': '/s'}\ncaps = ['x', 'y']\nbuild_agent_manifest('T', routes, caps, 1)\nassert routes == {'b': '/b', 'secret_url': '/s'} and caps == ['x', 'y']"
+      }
+    ]
+  }
+}

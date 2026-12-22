@@ -220,6 +220,20 @@
   ],
   "changes": [
     {
+      "id": "agent-friendly-llms-manifest-and-primer-geist-craft",
+      "date": "2026-12-22",
+      "title": {
+        "zh-CN": "上线 Agent-Friendly 接口层（/llms.txt + /api/agent/manifest）与 Primer/Geist 视觉工艺精修",
+        "en": "Add Agent-Friendly web discovery (/llms.txt + /api/agent/manifest) and Primer/Geist UI craft upgrades"
+      },
+      "summary": {
+        "zh-CN": "围绕「Agent 全权执行、用户专注提需求」共识完成三项核心升级：1）新增符合 ACI 与 llms.txt 规范的 /llms.txt 站点说明、公开只读能力清单 GET /api/agent/manifest、顶栏语义路由属性 data-tc-route，并在 AGENTS.md 写入 §0.5 Agent Ownership 硬规则；2）由 Agent 亲自完成 VPS Caddy /api/wishes Bearer 透传修复与本机免密令牌 ~/.torchcode/wish.json 全链路配置；3）亲眼实拍 5 大核心页面后按 GitHub Primer 与 Vercel Geist 工艺修复实测视觉瑕疵——拉平首页底部 Bento 等高基线、消除做题工作台签名/示例卡片双层嵌套黑框、根除项目库与书架空态双橙主按钮冲突、增加空态微光点阵与全站焦点环/按压微反馈。",
+        "en": "Deliver three upgrades grounded in Agent-Owned Execution and Agent-Computer Interface (ACI) principles: (1) publish /llms.txt, public GET /api/agent/manifest, semantic data-tc-route header metadata, and AGENTS.md §0.5 ownership rules; (2) fix Caddy Authorization stripping on /api/wishes and complete end-to-end VPS + PC-bound wish token auth; (3) inspect 5 core pages via Playwright and apply GitHub Primer / Vercel Geist craft fixes—aligning Overview Bento bottom edges, flattening double-boxed code blocks in Problem Studio, removing duplicate empty-state primary CTAs in Projects & Bookshelf, and adding dot-grid empty ambiance plus crisp focus/press micro-feedback."
+      },
+      "problemKey": "torchcode-build.build-agent-manifest-summary",
+      "problemId": "custom_dc1eb3ff2916500582bd8893544bd644"
+    },
+    {
       "id": "ci-caching-and-local-wish-token-auth",
       "date": "2026-12-22",
       "title": {

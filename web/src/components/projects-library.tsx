@@ -401,7 +401,11 @@ export function ProjectsLibrary({
               <Plus size={15} />
               {t("新建分类")}
             </button>
-            <button type="button" className="button button-primary" onClick={() => setAssemblerTarget(null)}>
+            <button
+              type="button"
+              className={projects.length > 0 ? "button button-primary" : "button"}
+              onClick={() => setAssemblerTarget(null)}
+            >
               <Plus size={16} />
               {t("新建项目")}
             </button>

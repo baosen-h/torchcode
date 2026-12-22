@@ -1,0 +1,31 @@
+# TorchCode
+
+> PyTorch, ML systems, and software engineering practice workspace: interactive coding studio, PDF/document annotation reader, local WSL2/GPU project builder, and agent-driven wish pool.
+
+## Agent-Friendly Entry Points
+- Agent Manifest (JSON): `/api/agent/manifest`
+- Health Check (JSON): `/api/health`
+- MCP Server (Streamable HTTP): `/api/mcp`
+- Problem Import Format (Markdown): `/problem-import/format.md`
+- Problem Import Example (JSON): `/problem-import/example.json`
+- Architecture & Transparency Evidence: `/evidence/architecture-map.json`
+
+## Core Web Routes
+- `/` — Overview cockpit (mastery ring, activity heatmap, recent practice, workspace shortcuts)
+- `/problems` — Problem bank (ML practice & custom problems, 2-level categories, instant search)
+- `/problems/[id]` — Coding studio (statement, solution, personal notes, highlights/margin notes, Monaco editor, live PyTorch test runner)
+- `/study-plans` — Curated courses & personal study plans
+- `/projects` — Hands-on local WSL2/GPU project library & `.zip` exporter
+- `/documents` — Document bookshelf & PDF/Markdown reader with drawing, highlights, inline answer areas, and Web AI prompts
+- `/architecture` — Interactive system architecture, database boundary, live quality reports, and standards scorecard
+- `/wishlist` — Shared Wish Pool (account menu) for agent batch claiming & direct-merge delivery
+
+## Local Agent Workflow (Wish Pool)
+- Auth (PC-bound, outside git): `python scripts/wish.py auth --url https://torchcode.duckdns.org --token <TORCHCODE_WISH_TOKEN>`
+- Claim approved batch: `python scripts/wish.py next --model <model>`
+- Complete after verification & push to `main`: `python scripts/wish.py done <id> --merged --note "<summary>"`
+- Report blocker: `python scripts/wish.py block <id> "<reason>"`
+
+## Engineering Invariants
+- Style North Star: short & clear, 1 primary CTA per screen, >= 12px controls, unified dark/light tokens, aligned 1640px shell.
+- Release Gates: `docs/changes/<id>.json` -> `apply_change_drops.py --write` -> `measure_quality.py` -> `publish_transparency.py --write` -> `check_architecture.py` + `check_release_evidence.py`.

@@ -75,7 +75,7 @@ export function SiteHeader() {
     }
   }
   return <>
-    <header className="site-header">
+    <header className="site-header" data-tc-route={pathname}>
       <div className="site-header-inner">
       <Link href="/architecture" className="brand" aria-current={pathname.startsWith("/architecture") ? "page" : undefined} onClick={() => playSectionSfx("/architecture")}><b className="brand-wordmark"><em className="brand-ember">Torch</em>Code</b><span className="brand-sub">{t("网站架构")}</span></Link>
       <nav aria-label={t("主导航")}>

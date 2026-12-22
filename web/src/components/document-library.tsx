@@ -455,7 +455,7 @@ export function DocumentLibrary({ initialLibrary = null }: { initialLibrary?: Li
                 {!isReadOnly && (
                   <button
                     type="button"
-                    className="button button-primary"
+                    className={documents.length > 0 ? "button button-primary" : "button"}
                     disabled={isUploading}
                     onClick={() => fileInput.current?.click()}
                   >

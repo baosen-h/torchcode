@@ -337,6 +337,16 @@ class WishPoolTests(unittest.TestCase):
         self.assertEqual(wish_cli.mask_token("tc_secret_token_9988"), "tc_s…9988")
         self.assertEqual(wish_cli.mask_token("short"), "****")
 
+    def test_agent_manifest_exposes_machine_readable_capabilities(self):
+        response = self.client.get("/api/agent/manifest")
+        self.assertEqual(response.status_code, 200, response.text)
+        body = response.json()
+        self.assertEqual(body["schema_version"], "torchcode-agent-manifest/v1")
+        self.assertEqual(body["llms_txt"], "/llms.txt")
+        self.assertEqual(body["mcp_endpoint"], "/api/mcp")
+        self.assertIn("wishlist", body["routes"])
+        self.assertIn("wish_pool_batch_claim", body["capabilities"])
+
 
 if __name__ == "__main__":
     unittest.main()
