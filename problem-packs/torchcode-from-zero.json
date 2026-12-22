@@ -149,7 +149,8 @@
           "torchcode-build.collapse-recipe-scaffold-sections",
           "torchcode-build.partition-core-and-boundary-requirements",
           "torchcode-build.resolve-group-checkbox-state",
-          "torchcode-build.select-adaptive-intuition-checkpoints"
+          "torchcode-build.select-adaptive-intuition-checkpoints",
+          "torchcode-build.find-next-unsolved-checkpoint"
         ]
       },
       {
@@ -5539,6 +5540,42 @@
           "name": "按代码行数自适应上限与行距过滤",
           "enabled": true,
           "code": "cands = [\n    {'line': 1, 'concept': 'a', 'score': 90},\n    {'line': 2, 'concept': 'b', 'score': 85},\n    {'line': 5, 'concept': 'c', 'score': 80},\n    {'line': 10, 'concept': 'd', 'score': 75},\n    {'line': 15, 'concept': 'e', 'score': 70},\n    {'line': 20, 'concept': 'f', 'score': 65},\n]\nassert len(select_intuition_checkpoints(cands, 6)) == 1\nassert [c['concept'] for c in select_intuition_checkpoints(cands, 45)] == ['a', 'c', 'd', 'e', 'f']"
+        }
+      ]
+    },
+    {
+      "key": "torchcode-build.find-next-unsolved-checkpoint",
+      "title": "在直觉步进轨中循环定位下一个未掌握检查点",
+      "title_en": "Find Next Unsolved Checkpoint in Circular Stepper Rail",
+      "difficulty": "Easy",
+      "categories": [
+        "Web 开发与数据工程/前端组件与设计系统"
+      ],
+      "description": "实现 `next_unsolved_checkpoint(total: int, current_idx: int, solved: set[int]) -> int`，在「专注单步」模式下，答对当前检查点后从 `current_idx` 之后按环形顺序找到下一个尚未掌握的检查点下标；若全部已掌握则返回 `-1`。\n\n### 函数签名\n```python\ndef next_unsolved_checkpoint(total: int, current_idx: int, solved: set[int]) -> int:\n    pass\n```\n\n### 行为要求\n- 若 `total <= 1`，返回 `-1`。\n- 从 `offset = 1` 到 `total - 1` 依次检查 `idx = (current_idx + offset) % total`，返回第一个不在 `solved` 中的 `idx`。\n- 若除 `current_idx` 外其余检查点均已在 `solved` 中，返回 `-1`。",
+      "description_en": "Implement `next_unsolved_checkpoint(total: int, current_idx: int, solved: set[int]) -> int` to locate the next unsolved checkpoint index in wrap-around order after `current_idx`, returning `-1` if all others are already mastered.\n\n### Signature\n```python\ndef next_unsolved_checkpoint(total: int, current_idx: int, solved: set[int]) -> int:\n    pass\n```\n\n### Requirements\n- Return `-1` when `total <= 1`.\n- Iterate `offset` from `1` to `total - 1`, checking `idx = (current_idx + offset) % total`, and return the first `idx` not in `solved`.\n- Return `-1` if no unsolved checkpoint remains.",
+      "examples": [
+        {
+          "input": "next_unsolved_checkpoint(4, 2, {1, 2, 3})",
+          "output": "0",
+          "explanation": "第 3 项已掌握，环形回绕后第 0 项未掌握，返回 0。",
+          "explanation_en": "Index 3 is solved; wrapping around finds index 0 unsolved."
+        }
+      ],
+      "initial_code": "# ✏️ YOUR IMPLEMENTATION HERE\n\ndef next_unsolved_checkpoint(total: int, current_idx: int, solved: set[int]) -> int:\n    pass\n",
+      "solution": "### 背景与直觉\n用户在「专注单步」步进轨里可能先跳着做中间几步；通过环形取模查找下一个未掌握项，可以让「下一处直觉 →」按钮无缝引导直到全部通关。\n\n### 核心思路与手算推演\n只需遍历 `offset in range(1, total)`，用 `(current_idx + offset) % total` 生成环形下标，命中第一个不在 `solved` 的下标立即返回。\n\n### 完整代码\n```python\ndef next_unsolved_checkpoint(total: int, current_idx: int, solved: set[int]) -> int:\n    if total <= 1:\n        return -1\n    for offset in range(1, total):\n        idx = (current_idx + offset) % total\n        if idx not in solved:\n            return idx\n    return -1\n```\n\n### 复杂度分析\n时间 `O(total)`，额外空间 `O(1)`。\n\n### 常见误区\n只向后扫描而不取模会漏掉前面跳过的未完成步骤；`offset` 从 `0` 开始则会错误返回当前正在看的那一步。\n\n**一句话记住**：从偏移 1 开始取模绕一圈，第一个未解即下一站。",
+      "solution_en": "### Context & Intuition\nLearners in Focused Step mode often jump to later checkpoints first. Wrap-around search guarantees the Next Checkpoint button smoothly visits every remaining gap.\n\n### Core Idea & Hand-Worked Trace\nScan `offset` in `range(1, total)` with `(current_idx + offset) % total` and return the first index absent from `solved`.\n\n### Complete Code\n```python\ndef next_unsolved_checkpoint(total: int, current_idx: int, solved: set[int]) -> int:\n    if total <= 1:\n        return -1\n    for offset in range(1, total):\n        idx = (current_idx + offset) % total\n        if idx not in solved:\n            return idx\n    return -1\n```\n\n### Complexity Analysis\n`O(total)` time and `O(1)` extra space.\n\n### Common Pitfalls\nScanning only `current_idx + 1..total - 1` misses skipped earlier steps; starting `offset` at `0` returns the current step.\n\n**Key Takeaway**: Wrap around with modulo starting at offset 1 to find the next unfinished step.",
+      "test_cases": [
+        {
+          "id": "wraps_around",
+          "name": "环形回绕定位未完成项",
+          "enabled": true,
+          "code": "assert next_unsolved_checkpoint(4, 2, {1, 2, 3}) == 0\nassert next_unsolved_checkpoint(3, 0, {0}) == 1"
+        },
+        {
+          "id": "all_done_or_single",
+          "name": "全部掌握或单题返回 -1",
+          "enabled": true,
+          "code": "assert next_unsolved_checkpoint(3, 1, {0, 1, 2}) == -1\nassert next_unsolved_checkpoint(1, 0, set()) == -1"
         }
       ]
     }

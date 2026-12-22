@@ -221,6 +221,20 @@
   ],
   "changes": [
     {
+      "id": "stitch-easylearning-cockpit-stepper-ui",
+      "date": "2026-12-23",
+      "title": {
+        "zh-CN": "基于 Google Stitch 设计稿重构「轻松学 · 直觉模式」座舱界面（单步专注轨 + 行号代码台 + 选项内联解析）",
+        "en": "Redesign Easy Learning cockpit with Google Stitch (stepper rail, numbered IDE code stage, inline option diagnostics, and pinned action bar)"
+      },
+      "summary": {
+        "zh-CN": "调用 Google Stitch（基于 TorchCode `Matte Obsidian Cockpit` 设计系统）生成桌面端「轻松学 · 直觉模式」方案并完整落地：1) 去除包裹心智模型的冗余外框，将直觉讲解、KaTeX 公式与细青边「一句话记住」直接平铺于画布，视觉呼吸感大幅提升；2) 新增横向检查点步进轨（显示编号、概念名与 ✓/● 状态）以及「专注单步 / 展开全部」双视图切换，避免长列表滚屏疲劳；3) 升级为带真实等宽行号、顶栏行号提示与青/绿左侧高亮轨的深邃 IDE 代码台，选中任意选项即时填槽；4) 将诊断解析与「下一处直觉 →」按钮紧贴挂在所选选项下方，底部固定操作栏始终承接「切回完整代码」与主按钮「载入完整代码并跑通测试」。",
+        "en": "Generated a fresh Easy Learning design in Google Stitch using TorchCode's Matte Obsidian Cockpit design system and implemented it end-to-end: 1) Removed box-in-box hero wrappers so intuition prose, KaTeX math, and the thin cyan-accented Key Takeaway sit directly on the canvas; 2) Added a horizontal checkpoint stepper rail with live completion ticks plus a Focused Step / Show All view toggle; 3) Upgraded the code stage with a metadata header, monospace line numbers, and a cyan/mint active target rail with live slot preview; 4) Anchored inline Markdown+KaTeX diagnostics and Next Checkpoint buttons directly beneath the chosen option, paired with a pinned bottom action bar."
+      },
+      "problemKey": "torchcode-build.find-next-unsolved-checkpoint",
+      "problemId": "custom_c77e26ec2b5f55089132ab8ca78ad9f1"
+    },
+    {
       "id": "easy-learning-math-adaptive-layout-and-module-alignment",
       "date": "2026-12-23",
       "title": {

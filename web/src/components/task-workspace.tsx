@@ -432,24 +432,22 @@ function LoadedWorkspace({ task, onTaskChange }: { task: TaskDetails; onTaskChan
       </select>
     ) : "Python · PyTorch"}</span><span className="workspace-mode-switch" role="tablist" aria-label={t("学习模式切换")}><button type="button" role="tab" aria-selected={rightMode === "code"} className={rightMode === "code" ? "is-active" : ""} onClick={() => setRightMode("code")}><Code2 size={12} />{t("完整代码")}</button><button type="button" role="tab" aria-selected={rightMode === "learn"} className={rightMode === "learn" ? "is-active is-learn" : ""} onClick={() => setRightMode("learn")}><Sparkles size={12} />{t("轻松学")}</button></span></span><span style={{ display: "inline-flex", alignItems: "center", gap: 10 }}>{canRunCode && codeLanguage === "python" && rightMode === "code" && <EnvironmentPicker />}{account?.role !== "guest" && <button className={`save-indicator ${saveState === "error" ? "text-error" : ""}`} onClick={() => void flush().catch(() => undefined)} disabled={saveState === "saving"}>{saveLabels[saveState]}</button>}</span></div>
       {rightMode === "learn" ? (
-        <div className="intuition-scroll-shell">
-          <IntuitionPlayPane
-            taskId={task.id}
-            title={localizedTitle}
-            description={description}
-            solution={solution || ""}
-            onSwitchToCode={() => setRightMode("code")}
-            onLoadFullCodeAndRun={
-              !isGuest
-                ? (fullCode) => {
-                    updateDraft({ code: fullCode });
-                    setRightMode("code");
-                    toast.success(t("已将完整可运行代码填入右侧编辑器，可直接点击「运行测试」验证！"));
-                  }
-                : undefined
-            }
-          />
-        </div>
+        <IntuitionPlayPane
+          taskId={task.id}
+          title={localizedTitle}
+          description={description}
+          solution={solution || ""}
+          onSwitchToCode={() => setRightMode("code")}
+          onLoadFullCodeAndRun={
+            !isGuest
+              ? (fullCode) => {
+                  updateDraft({ code: fullCode });
+                  setRightMode("code");
+                  toast.success(t("已将完整可运行代码填入右侧编辑器，可直接点击「运行测试」验证！"));
+                }
+              : undefined
+          }
+        />
       ) : (
         <div className="editor-container">{(!isCompact || hasOpenedEditor) && <Editor height="100%" language={codeLanguage === "c" ? "c" : codeLanguage === "cpp" ? "cpp" : "python"} value={draft.code} onChange={(value) => { if ((value ?? "") !== draft.code) updateDraft({ code: value ?? "" }); }} loading={<LoadingState />} options={{ readOnly: isSubmitting || isGuest, automaticLayout: true, minimap: { enabled: false }, fontSize: 14, fontFamily: "'JetBrains Mono', 'Consolas', monospace", lineHeight: 24, padding: { top: 16 }, scrollBeyondLastLine: false, wordWrap: "on", formatOnPaste: true }} />}</div>
       )}
