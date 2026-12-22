@@ -4,7 +4,10 @@
 
 ## Agent-Friendly Entry Points
 - Agent Manifest (JSON): `/api/agent/manifest`
+- Pluggable Skills & Project Templates (JSON): `/api/plugins`
+- Learning Event & Error Summary (JSON): `/api/events/summary`
 - Health Check (JSON): `/api/health`
+- Local Companion Runner (WSL2/GPU bridge): `python scripts/torchcode_local.py` (`http://127.0.0.1:4190`)
 - MCP Server (Streamable HTTP): `/api/mcp`
 - Problem Import Format (Markdown): `/problem-import/format.md`
 - Problem Import Example (JSON): `/problem-import/example.json`

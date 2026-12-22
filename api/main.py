@@ -25,6 +25,7 @@ sys.path.append(str(Path(__file__).resolve().parent.parent))
 
 from api.auth import AccountStore, add_authentication, configured_origin
 from api.problem_annotations import ProblemAnnotation, create_problem_annotations_router
+from api.plugins import list_plugins_payload
 from api.wishes import create_wish_router, wish_agent_token, wish_store_for
 from api.custom_runner import run_custom_code, run_builtin_code as execute_code
 from api.environments import EnvironmentManager, EnvironmentBusyError
@@ -574,15 +575,25 @@ def create_app(database_path=None, environment_manager=None):
                 "health": "/api/health",
                 "library": "/api/library?view=search",
                 "wishes": "/api/wishes",
+                "plugins": "/api/plugins",
+                "events_summary": "/api/events/summary",
                 "problem_import_format": "/problem-import/format.md",
                 "evidence_architecture": "/evidence/architecture-map.json",
             },
             "capabilities": [
                 "problem_pack_mcp_import",
                 "wish_pool_batch_claim",
+                "wish_pool_human_feel_feedback",
                 "pc_bound_bearer_token_auth",
+                "pluggable_skill_and_template_registry",
+                "append_only_learning_event_stream",
+                "local_companion_runner",
                 "bilingual_zh_en_ui",
             ],
+            "local_companion": {
+                "command": "python scripts/torchcode_local.py",
+                "url": "http://127.0.0.1:4190",
+            },
             "wish_pool_cli": {
                 "auth": "python scripts/wish.py auth --url <url> --token <token>",
                 "claim": "python scripts/wish.py next --model <model>",
@@ -590,6 +601,14 @@ def create_app(database_path=None, environment_manager=None):
                 "block": "python scripts/wish.py block <id> <reason>",
             },
         }
+
+    @application.get("/api/plugins")
+    def get_plugins():
+        return list_plugins_payload()
+
+    @application.get("/api/events/summary")
+    def get_events_summary():
+        return workspace().learning_events_summary()
 
     standards_audit_cache = {"at": 0.0, "owner": None, "public": None}
 
@@ -806,6 +825,34 @@ def create_app(database_path=None, environment_manager=None):
         except ReviewConflictError as error:
             raise HTTPException(status_code=409, detail=str(error)) from error
 
+    def _record_run_event(task_id: str, result: dict) -> None:
+        if result.get("mode") == "run":
+            return
+        success = bool(result.get("success"))
+        err_kind = ""
+        if not success:
+            raw = str(result.get("error") or "")
+            if not raw:
+                for case in result.get("tests") or []:
+                    if not case.get("passed"):
+                        raw = str(case.get("error_msg") or case.get("error_traceback") or "AssertionError")
+                        break
+            for label in ("Shape", "SyntaxError", "TypeError", "ValueError", "RuntimeError", "IndexError", "KeyError", "NameError", "Timeout", "AssertionError"):
+                if label.lower() in raw.lower():
+                    err_kind = "ShapeMismatch" if label == "Shape" else label
+                    break
+            if not err_kind:
+                err_kind = "AssertionError"
+        try:
+            workspace().record_learning_event(
+                "run_pass" if success else "run_fail",
+                task_id,
+                err_kind,
+                int(result.get("total_time_ms") or 0),
+            )
+        except Exception:
+            pass
+
     @application.post("/api/submit/{task_id}")
     def submit_code(task_id: str, request: SubmitRequest):
         task = task_details(task_id)
@@ -821,6 +868,7 @@ def create_app(database_path=None, environment_manager=None):
                     result["progress"] = store.update_progress(task_id, {"status": status}, "tests", task["tests_revision"])
                 except TestCasesConflictError:
                     result["warning"] = "运行期间测试用例已修改。本次结果对应旧用例，未更新完成状态，请重新运行。"
+            _record_run_event(task_id, result)
             return result
         with environments.lease() as (environment, command):
             result = execute_code(task_id, request.code, **({"command_prefix": command} if command else {}))
@@ -829,6 +877,7 @@ def create_app(database_path=None, environment_manager=None):
             result["progress"] = store.update_progress(task_id, {"status": "solved"}, "tests")
         if not result.get("success") and task["progress"]["status"] != "solved":
             result["progress"] = store.update_progress(task_id, {"status": "attempted"}, "tests")
+        _record_run_event(task_id, result)
         return result
 
     @application.get("/api/categories/export")

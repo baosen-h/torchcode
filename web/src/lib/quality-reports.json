@@ -1,5 +1,384 @@
 [
   {
+    "release": "blueprint-completion-harness-and-wish-cancel",
+    "rubric": 2,
+    "profile": "windows-local-v2",
+    "date": "2026-12-22T06:44:56+00:00",
+    "chromium": "159.0.8154.113",
+    "course_sha256": "ef973a51c92786280a4e6cd83ea22d22d943eb7c60efb2006ca3dadc5ed425e7",
+    "runs": 9,
+    "dataset_sha256": "9940cfac68f8d6a88e25541e015c3f5cf57e9b065a60d71c32993d025c10918e",
+    "environment": {
+      "platform": "Windows-10-10.0.26300-SP0",
+      "machine": "AMD64",
+      "cpu": "Intel64 Family 6 Model 154 Stepping 3, GenuineIntel",
+      "logical_cpus": 20,
+      "python": "3.11.7",
+      "node": "v24.11.1"
+    },
+    "cache": "cold browser; warmed server routes",
+    "load_only": false,
+    "comparison_id": "ci-cache-chrome159-20261222",
+    "workflow_dataset": "quality-course-v2",
+    "results": {
+      "library-desktop": {
+        "value": 337,
+        "samples": [
+          301,
+          306,
+          309,
+          319,
+          322,
+          331,
+          337,
+          337,
+          345
+        ],
+        "trials": [
+          {
+            "duration_ms": 331
+          },
+          {
+            "duration_ms": 345
+          },
+          {
+            "duration_ms": 337
+          },
+          {
+            "duration_ms": 306
+          },
+          {
+            "duration_ms": 319
+          },
+          {
+            "duration_ms": 301
+          },
+          {
+            "duration_ms": 322
+          },
+          {
+            "duration_ms": 309
+          },
+          {
+            "duration_ms": 337
+          }
+        ],
+        "count": 9,
+        "successes": 9,
+        "failed": []
+      },
+      "problem-desktop": {
+        "value": 294,
+        "samples": [
+          270,
+          274,
+          275,
+          283,
+          288,
+          292,
+          294,
+          304,
+          307
+        ],
+        "trials": [
+          {
+            "duration_ms": 304
+          },
+          {
+            "duration_ms": 294
+          },
+          {
+            "duration_ms": 288
+          },
+          {
+            "duration_ms": 270
+          },
+          {
+            "duration_ms": 283
+          },
+          {
+            "duration_ms": 307
+          },
+          {
+            "duration_ms": 274
+          },
+          {
+            "duration_ms": 292
+          },
+          {
+            "duration_ms": 275
+          }
+        ],
+        "count": 9,
+        "successes": 9,
+        "failed": []
+      },
+      "library-mobile": {
+        "value": 1450,
+        "samples": [
+          1012,
+          1214,
+          1277,
+          1278,
+          1434,
+          1446,
+          1450,
+          1519,
+          1568
+        ],
+        "trials": [
+          {
+            "duration_ms": 1277
+          },
+          {
+            "duration_ms": 1278
+          },
+          {
+            "duration_ms": 1434
+          },
+          {
+            "duration_ms": 1519
+          },
+          {
+            "duration_ms": 1450
+          },
+          {
+            "duration_ms": 1012
+          },
+          {
+            "duration_ms": 1446
+          },
+          {
+            "duration_ms": 1568
+          },
+          {
+            "duration_ms": 1214
+          }
+        ],
+        "count": 9,
+        "successes": 9,
+        "failed": []
+      },
+      "problem-mobile": {
+        "value": 1693,
+        "samples": [
+          1163,
+          1163,
+          1187,
+          1274,
+          1352,
+          1507,
+          1693,
+          1762,
+          1774
+        ],
+        "trials": [
+          {
+            "duration_ms": 1762
+          },
+          {
+            "duration_ms": 1507
+          },
+          {
+            "duration_ms": 1163
+          },
+          {
+            "duration_ms": 1274
+          },
+          {
+            "duration_ms": 1774
+          },
+          {
+            "duration_ms": 1693
+          },
+          {
+            "duration_ms": 1187
+          },
+          {
+            "duration_ms": 1163
+          },
+          {
+            "duration_ms": 1352
+          }
+        ],
+        "count": 9,
+        "successes": 9,
+        "failed": []
+      },
+      "random-draw": {
+        "value": 1,
+        "count": 5,
+        "successes": 5
+      },
+      "random-draw-time": {
+        "value": 269,
+        "samples": [
+          206,
+          231,
+          231,
+          269,
+          272
+        ],
+        "count": 5
+      },
+      "database-link": {
+        "value": 1,
+        "count": 5,
+        "successes": 5
+      },
+      "database-link-time": {
+        "value": 584,
+        "samples": [
+          545,
+          547,
+          576,
+          584,
+          618
+        ],
+        "count": 5
+      },
+      "course-link": {
+        "value": 1,
+        "count": 5,
+        "successes": 5
+      },
+      "course-link-time": {
+        "value": 679,
+        "samples": [
+          652,
+          663,
+          670,
+          679,
+          693
+        ],
+        "count": 5
+      },
+      "library-search": {
+        "value": 1,
+        "count": 5,
+        "successes": 5
+      },
+      "library-search-time": {
+        "value": 361,
+        "samples": [
+          332,
+          348,
+          354,
+          361,
+          363
+        ],
+        "count": 5
+      },
+      "mobile-width": {
+        "value": 1,
+        "count": 1,
+        "successes": 1
+      },
+      "draft-save": {
+        "value": 0,
+        "count": 5,
+        "successes": 3,
+        "detail": "Locator.fill: Timeout 5000ms exceeded."
+      },
+      "draft-save-time": {
+        "value": 1121,
+        "samples": [
+          1096,
+          1100,
+          1121
+        ],
+        "count": 5
+      },
+      "run-tests": {
+        "value": 1,
+        "count": 5,
+        "successes": 5
+      },
+      "run-tests-time": {
+        "value": 1299,
+        "samples": [
+          1264,
+          1273,
+          1281,
+          1299,
+          1311
+        ],
+        "count": 5
+      },
+      "read-document": {
+        "value": 1,
+        "count": 5,
+        "successes": 5
+      },
+      "read-document-time": {
+        "value": 741,
+        "samples": [
+          430,
+          478,
+          723,
+          741,
+          834
+        ],
+        "count": 5
+      },
+      "auto-preview": {
+        "value": 1.0,
+        "count": 5,
+        "successes": 5
+      },
+      "auto-apply": {
+        "value": 1.0,
+        "count": 5,
+        "successes": 5
+      },
+      "auto-retry": {
+        "value": 1.0,
+        "count": 5,
+        "successes": 5
+      },
+      "auto-reject": {
+        "value": 1.0,
+        "count": 5,
+        "successes": 5
+      },
+      "auto-end-to-end": {
+        "value": 1.0,
+        "count": 5,
+        "successes": 5
+      },
+      "auto-time": {
+        "value": 118,
+        "samples": [
+          98,
+          99,
+          104,
+          118,
+          124
+        ]
+      },
+      "statement": {
+        "value": 1.0,
+        "count": 96,
+        "failed": []
+      },
+      "examples": {
+        "value": 1.0,
+        "count": 96,
+        "failed": []
+      },
+      "assertions": {
+        "value": 1.0,
+        "count": 96,
+        "failed": []
+      },
+      "reference": {
+        "value": 1.0,
+        "count": 96,
+        "failed": []
+      }
+    }
+  },
+  {
     "release": "wishlist-human-feel-loop-and-intent-first-ui",
     "rubric": 2,
     "profile": "windows-local-v2",

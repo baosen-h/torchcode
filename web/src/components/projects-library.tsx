@@ -11,7 +11,6 @@ import {
   Database,
   Download,
   FileCode2,
-  FolderKanban,
   FolderTree,
   Layers,
   Package,
@@ -48,8 +47,10 @@ import {
   type ProjectCategory,
   type SavedProject,
 } from "@/lib/project-helpers";
+import { ProjectsEmptyIllustration } from "./empty-illustrations";
 import { useLibrary } from "./library-provider";
 import { LoadingState } from "./loading-state";
+import { LocalCompanionModal } from "./local-companion-modal";
 import { LocalEnvsModal } from "./local-envs-modal";
 import { ProjectAssemblerModal } from "./project-assembler-modal";
 import { ErrorNotice, Modal } from "./ui";
@@ -91,6 +92,7 @@ export function ProjectsLibrary({
   const [statusBanner, setStatusBanner] = useState("");
   const [savedLocalEnvs, setSavedLocalEnvs] = useState<SavedLocalEnv[]>([]);
   const [isManagingEnvs, setIsManagingEnvs] = useState(false);
+  const [isOpeningCompanion, setIsOpeningCompanion] = useState(false);
 
   useEffect(() => {
     const frame = window.requestAnimationFrame(() => {
@@ -393,6 +395,10 @@ export function ProjectsLibrary({
         </div>
         {canEdit && (
           <div className="projects-header-actions">
+            <button type="button" className="button" onClick={() => setIsOpeningCompanion(true)}>
+              <Terminal size={15} />
+              {t("本机伴侣")}
+            </button>
             <button type="button" className="button" onClick={() => setIsManagingEnvs(true)}>
               <Cpu size={15} />
               {t("本机环境 ({0})", savedLocalEnvs.length)}
@@ -445,9 +451,7 @@ export function ProjectsLibrary({
 
       {!isLoading && !projects.length && !error && (
         <section className="projects-empty-card">
-          <span className="project-row-icon project-empty-icon">
-            <FolderKanban size={24} />
-          </span>
+          <ProjectsEmptyIllustration />
           <h2>{t("创建你的第一个实战项目")}</h2>
           <p>
             {t("既可以从书架里的论文/讲义直接同时生成「配套题目 + 可运行项目」，也可以挑选已做题目拼装本地实验。")}
@@ -1204,6 +1208,13 @@ export function ProjectsLibrary({
               void refreshLibrary().catch(() => undefined);
             }
           }}
+        />
+      )}
+
+      {isOpeningCompanion && (
+        <LocalCompanionModal
+          projects={projects}
+          onClose={() => setIsOpeningCompanion(false)}
         />
       )}
 

@@ -46,8 +46,10 @@
 }
 .projects-header-actions {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
+  max-width: 100%;
 }
 
 /* 3-step visual workflow strip */

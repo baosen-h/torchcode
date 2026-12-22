@@ -5,7 +5,6 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
-  BookOpen,
   Clock,
   FolderKanban,
   FolderOpen,
@@ -36,6 +35,7 @@ import { useLibrary } from "./library-provider";
 import { DocumentBookCover } from "./document-cover";
 import type { ProblemImportReport } from "./problem-import";
 import type { SavedProject } from "./projects-library";
+import { BookshelfEmptyIllustration } from "./empty-illustrations";
 import { DialogLoading, LoadingState } from "./loading-state";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue, SnapCarousel } from "./primitives";
 import { ErrorNotice, Modal } from "./ui";
@@ -635,9 +635,7 @@ export function DocumentLibrary({ initialLibrary = null }: { initialLibrary?: Li
             {!library && !error && <p className="muted bookshelf-status" role="status">{t("加载中…")}</p>}
             {library && !documents.length && (
               <section className="bookshelf-empty-state">
-                <div className="document-welcome-icon">
-                  <BookOpen size={36} strokeWidth={1.3} />
-                </div>
+                <BookshelfEmptyIllustration />
                 <h2>{t("你的个人学习书架还是空的")}</h2>
                 <p>{t("拖入或上传论文、课程讲义与技术笔记（PDF / DOCX / MD / TXT，单份最大 30 MB），即可高清阅读、画笔批注，或一键生成实战项目。")}</p>
                 {!isReadOnly && (

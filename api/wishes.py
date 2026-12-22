@@ -502,6 +502,33 @@ class WishStore:
                 )
         return self.snapshot()
 
+    def cancel_feedback(self, wish_id: str) -> dict:
+        with self.connection() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            row = self.wish_row(connection, wish_id)
+            spec = (row["spec_md"] or "").rstrip()
+            marker = "\n\n## 体验反馈（"
+            idx = spec.rfind(marker)
+            if idx >= 0:
+                updated_spec = spec[:idx].rstrip()
+            elif spec.startswith("## 体验反馈（"):
+                updated_spec = ""
+            else:
+                updated_spec = spec
+            restored_status = "done" if (row["notes"] or "").strip() else "draft"
+            now = timestamp()
+            connection.execute(
+                """UPDATE wishes
+                   SET spec_md = ?, status = ?, claimed_by_model = '', branch_name = '', started_at = '', updated_at = ?
+                   WHERE id = ?""",
+                (updated_spec, restored_status, now, wish_id),
+            )
+            connection.execute(
+                "UPDATE wishlist_config SET target_wish_id = NULL WHERE target_wish_id = ?",
+                (wish_id,),
+            )
+        return self.snapshot()
+
     def update_config(self, body: WishConfigUpdate) -> dict:
         with self.connection() as connection:
             connection.execute("BEGIN IMMEDIATE")
@@ -702,6 +729,11 @@ def create_wish_router(store: WishStore, agent_token: str = "") -> APIRouter:
     def feedback_wish(wish_id: str, body: WishFeedback, request: Request):
         guard(request, True)
         return JSONResponse(store.add_feedback(wish_id, body))
+
+    @router.post("/{wish_id}/cancel-feedback")
+    def cancel_feedback_wish(wish_id: str, request: Request):
+        guard(request, True)
+        return JSONResponse(store.cancel_feedback(wish_id))
 
     @router.post("/{wish_id}/attachments", status_code=201)
     async def upload_attachment(wish_id: str, request: Request, filename: str = Query(min_length=1, max_length=200)):

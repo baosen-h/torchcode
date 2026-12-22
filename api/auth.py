@@ -385,7 +385,7 @@ def add_authentication(app, accounts, origin, guest_origin, current_workspace, w
     router = APIRouter(prefix="/api/auth", route_class=AuthRoute)
     secure_cookie = origin.startswith("https://")
     public_paths = {"/api/auth/session", "/api/auth/login", "/api/auth/login-code", "/api/auth/email-code",
-                    "/api/auth/register", "/api/auth/logout", "/api/health", "/api/agent/manifest"}
+                    "/api/auth/register", "/api/auth/logout", "/api/health", "/api/agent/manifest", "/api/plugins"}
 
     @app.middleware("http")
     async def authenticate(request: Request, call_next):

@@ -18,6 +18,7 @@ import {
   Pencil,
   Plus,
   RefreshCw,
+  RotateCcw,
   Search,
   Send,
   Sparkles,
@@ -400,6 +401,27 @@ export function WishlistBoard({
     if (saved) {
       setFeedbackDraft("");
       toast.success(t("已提交体验反馈，已重新排入队列等待 Agent 优化"));
+    }
+  }
+  async function cancelFeedback(wish: Wish) {
+    const canceled = await apply(() =>
+      api<Snapshot>(`/wishes/${wish.id}/cancel-feedback`, {
+        method: "POST",
+      }),
+    );
+    if (canceled) {
+      toast.success(t("已取消本次体验反馈"));
+    }
+  }
+  async function withdrawToDraft(wish: Wish) {
+    const withdrawn = await apply(() =>
+      api<Snapshot>(`/wishes/${wish.id}`, {
+        method: "PATCH",
+        body: JSON.stringify({ status: "draft" }),
+      }),
+    );
+    if (withdrawn) {
+      toast.success(t("已取消提交，退回草稿"));
     }
   }
   async function openPrompt(wish: Wish) {
@@ -950,7 +972,26 @@ export function WishlistBoard({
                         )
                       }
                     >
-                      {t("发布为待认领")}
+                      {t("提交给 Agent")}
+                    </button>
+                  )}
+                  {canEdit && selected.status === "ready" && (
+                    <button
+                      type="button"
+                      className="button button-small"
+                      disabled={isBusy}
+                      onClick={() =>
+                        selected.spec_md.includes("## 体验反馈（")
+                          ? void cancelFeedback(selected)
+                          : void withdrawToDraft(selected)
+                      }
+                    >
+                      <RotateCcw size={13} />
+                      {t(
+                        selected.spec_md.includes("## 体验反馈（")
+                          ? "取消体验反馈"
+                          : "取消需求",
+                      )}
                     </button>
                   )}
                   {canEdit && selected.status === "running" && (
@@ -1049,6 +1090,16 @@ export function WishlistBoard({
                       }}
                     />
                     <div className="wishlist-feedback-actions">
+                      {feedbackDraft.trim() && (
+                        <button
+                          type="button"
+                          className="button button-small"
+                          disabled={isBusy}
+                          onClick={() => setFeedbackDraft("")}
+                        >
+                          {t("取消")}
+                        </button>
+                      )}
                       <button
                         type="button"
                         className="button button-small button-primary"

@@ -220,6 +220,20 @@
   ],
   "changes": [
     {
+      "id": "blueprint-completion-harness-and-wish-cancel",
+      "date": "2026-12-22",
+      "title": {
+        "zh-CN": "收官演进蓝图全三阶段（零 VPS 编译部署、标准瘦身、本机伴侣与插件/事件流）并补齐许愿撤回按钮",
+        "en": "Complete all three blueprint phases (zero-VPS-build deploy, standards slimming, local runner, plugins & event stream) plus wish feedback cancel"
+      },
+      "summary": {
+        "zh-CN": "一次收官未来演进蓝图全部未完成项并响应许愿池体验反馈：1）CI 预编译 Next.js 生产包直推 VPS，消除小内存主机重编耗时；2）标准瘦身 v2 正式归档 6 条已退役的每日见闻/星图历史标准；3）做题工作台运行结果新增单用例相对耗时对比条与 Ctrl+Enter 提示，项目库与文档书架空态升级为单色技术线框 SVG 插画；4）落地 TorchCode Harness 三件套——零依赖本机伴侣 scripts/torchcode_local.py 与项目库直连弹窗、可插拔技能/模板注册表 GET /api/plugins、追加式学习事件流与错因汇总 GET /api/events/summary；5）许愿池新增「取消体验反馈」「取消需求」与输入区取消按钮及 POST /api/wishes/{id}/cancel-feedback。",
+        "en": "Complete every remaining blueprint milestone and ship Wish Pool cancellation UX: (1) prebuild Next.js on GitHub Actions and rsync .next directly to VPS for zero-build deploys; (2) archive 6 retired Daily News & Universe standards in Standards Slimming v2; (3) add per-case timing comparison bars and Ctrl+Enter hints to Problem Studio plus monochrome technical wireframe SVG empty illustrations for Projects and Bookshelf; (4) launch the TorchCode Harness trio—zero-dependency local runner scripts/torchcode_local.py with Projects modal, pluggable GET /api/plugins registry, and append-only learning event stream GET /api/events/summary; (5) add Cancel Feedback / Cancel Request controls and POST /api/wishes/{id}/cancel-feedback."
+      },
+      "problemKey": "torchcode-build.summarize-learning-events",
+      "problemId": "custom_bb8b6d1cc778581286d00ce1a79170ff"
+    },
+    {
       "id": "wishlist-human-feel-loop-and-intent-first-ui",
       "date": "2026-12-22",
       "title": {

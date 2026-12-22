@@ -368,6 +368,37 @@ class WishPoolTests(unittest.TestCase):
         bad = self.client.post(f"/api/wishes/{w1['id']}/feedback", json={"feel": "   "})
         self.assertEqual(bad.status_code, 400)
 
+    def test_cancel_feedback_strips_latest_feel_and_restores_done_or_draft(self):
+        w = self.create_wish("测试撤回反馈", scope="ui")
+        self.client.post(f"/api/wishes/{w['id']}/done", json={"merged": True, "note": "已交付首版"})
+        self.client.post(f"/api/wishes/{w['id']}/feedback", json={"feel": "按钮位置可以微调", "reopen": True})
+        canceled = self.client.post(f"/api/wishes/{w['id']}/cancel-feedback")
+        self.assertEqual(canceled.status_code, 200, canceled.text)
+        item = next(x for x in canceled.json()["wishes"] if x["id"] == w["id"])
+        self.assertEqual(item["status"], "done")
+        self.assertEqual(item["spec_md"], "细节")
+        self.assertNotIn("体验反馈", item["spec_md"])
+
+    def test_plugins_registry_events_summary_and_local_companion_safety(self):
+        from scripts import torchcode_local
+
+        plugins = self.client.get("/api/plugins")
+        self.assertEqual(plugins.status_code, 200, plugins.text)
+        payload = plugins.json()
+        self.assertEqual(payload["schema_version"], "torchcode-plugins/v1")
+        self.assertGreaterEqual(len(payload["skills"]), 4)
+        self.assertGreaterEqual(len(payload["project_templates"]), 3)
+
+        events = self.client.get("/api/events/summary")
+        self.assertEqual(events.status_code, 200, events.text)
+        self.assertEqual(events.json()["total_events"], 0)
+
+        info = torchcode_local.detect_runtime_info()
+        self.assertTrue(info["ok"])
+        self.assertEqual(info["service"], "torchcode-local")
+        with self.assertRaises(ValueError):
+            torchcode_local.safe_relpath("../escape.py")
+
 
 if __name__ == "__main__":
     unittest.main()

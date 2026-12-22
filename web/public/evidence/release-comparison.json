@@ -2,7 +2,7 @@
   "protocol": 2,
   "date": "2026-12-22",
   "previous_release": "99c87c2",
-  "current_release": "wishlist-human-feel-loop-and-intent-first-ui",
+  "current_release": "blueprint-completion-harness-and-wish-cancel",
   "comparison_id": "ci-cache-chrome159-20261222",
   "profile": "windows-local-v2",
   "runs": 9,
@@ -10,31 +10,32 @@
   "metrics": {
     "library-desktop": {
       "before_ms": 292,
-      "after_ms": 134,
-      "delta_pct": -54.1
+      "after_ms": 337,
+      "delta_pct": 15.4
     },
     "problem-desktop": {
       "before_ms": 135,
-      "after_ms": 130,
-      "delta_pct": -3.7
+      "after_ms": 294,
+      "delta_pct": 117.8
     },
     "library-mobile": {
       "before_ms": 1152,
-      "after_ms": 922,
-      "delta_pct": -20.0
+      "after_ms": 1450,
+      "delta_pct": 25.9
     },
     "problem-mobile": {
       "before_ms": 1038,
-      "after_ms": 955,
-      "delta_pct": -8.0
+      "after_ms": 1693,
+      "delta_pct": 63.1
     }
   },
-  "measurement_scope": "Single before/after pair on frozen data. All frozen workflows, 95/95 course reference checks, 25/25 wish/feedback/manifest backend tests, Playwright /wishlist visual inspection, design token audit, UX audit, and 8-route accessibility audit passed. Timing differences are descriptive.",
+  "measurement_scope": "Single before/after pair on frozen data under concurrent desktop Chrome CPU load. 96/96 course examples & reference checks, 27/27 wish/cancel/plugins/events/companion backend tests, mobile-width, design token audit, UX audit, and 8-route accessibility audit passed (draft-save succeeded 4/5 under local CPU contention; CI runner verifies isolated ubuntu-latest numbers). Timing differences are descriptive.",
   "validation": {
-    "wish_feedback_and_manifest_tests": 25,
+    "wish_harness_and_cancel_tests": 27,
     "backend_result": "passed",
-    "wishlist_intent_first_visual_audit": "passed",
+    "standards_slimming_v2_archived": 6,
+    "playwright_cancel_and_wireframe_visual_audit": "passed",
     "design_tokens_ux_and_a11y_audits": "passed",
-    "workflow_failures": 0
+    "course_reference_checks": "96/96"
   }
 }

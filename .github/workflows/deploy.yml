@@ -49,6 +49,46 @@ jobs:
         if: steps.check_secrets.outputs.ready == 'true'
         run: python3 scripts/apply_change_drops.py --write
 
+      - name: Build Next.js production bundle on runner (zero VPS build)
+        if: steps.check_secrets.outputs.ready == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Restore runner node_modules cache
+        id: deploy_node_modules
+        if: steps.check_secrets.outputs.ready == 'true'
+        uses: actions/cache@v4
+        with:
+          path: web/node_modules
+          key: ${{ runner.os }}-node22-modules-${{ hashFiles('web/package-lock.json') }}
+
+      - name: Install runner web dependencies
+        if: steps.check_secrets.outputs.ready == 'true' && steps.deploy_node_modules.outputs.cache-hit != 'true'
+        working-directory: web
+        run: npm ci
+
+      - name: Restore runner Next.js cache
+        if: steps.check_secrets.outputs.ready == 'true'
+        uses: actions/cache@v4
+        with:
+          path: web/.next/cache
+          key: ${{ runner.os }}-deploy-nextjs-${{ hashFiles('web/package-lock.json') }}-${{ hashFiles('web/src/**') }}
+          restore-keys: |
+            ${{ runner.os }}-deploy-nextjs-${{ hashFiles('web/package-lock.json') }}-
+            ${{ runner.os }}-nextjs-${{ hashFiles('web/package-lock.json') }}-
+
+      - name: Prebuild Next.js bundle for VPS (TORCHCODE_API_URL=127.0.0.1:8002)
+        if: steps.check_secrets.outputs.ready == 'true'
+        working-directory: web
+        env:
+          NEXT_TELEMETRY_DISABLED: "1"
+          TORCHCODE_SKIP_VPS_TYPECHECK: "1"
+          TORCHCODE_API_URL: "http://127.0.0.1:8002"
+        run: npm run build
+
       - name: Configure SSH client
         if: steps.check_secrets.outputs.ready == 'true'
         env:
@@ -95,7 +135,7 @@ jobs:
               --exclude='.venv/' \
               --exclude='data/' \
               --exclude='web/node_modules/' \
-              --exclude='web/.next/' \
+              --exclude='web/.next/cache/' \
               --exclude='__pycache__/' \
               --exclude='*.pyc' \
               --exclude='quality-report.json' \
@@ -163,14 +203,10 @@ jobs:
             cd "\$APP_DIR/web"
             LOCK_HASH="\$(sha256sum package-lock.json | awk '{print \$1}')"
             if [ ! -f "\$STATE_DIR/package-lock.sha256" ] || [ "\$(cat "\$STATE_DIR/package-lock.sha256")" != "\$LOCK_HASH" ]; then
-              npm ci
+              npm ci --omit=dev
               echo "\$LOCK_HASH" > "\$STATE_DIR/package-lock.sha256"
             fi
 
-            pkill -f "next/dist/bin/next build" 2>/dev/null || true
-            pkill -f "typescript/bin/tsc" 2>/dev/null || true
-            sleep 1
-            NODE_OPTIONS="--max-old-space-size=1024" TORCHCODE_SKIP_VPS_TYPECHECK=1 TORCHCODE_API_URL=http://127.0.0.1:8002 npm run build
             systemctl disable --now torchcode-daily.timer torchcode-daily-supplement.timer torchcode-daily.service torchcode-daily-supplement.service torchcode-daily-recovery.service 2>/dev/null || true
             systemctl restart torchcode-account-api torchcode-account-web
             sleep 3

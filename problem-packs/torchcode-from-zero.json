@@ -127,7 +127,8 @@
           "torchcode-build.safe-i18n-template-filter",
           "torchcode-build.resolve-layered-cli-config",
           "torchcode-build.build-agent-manifest-summary",
-          "torchcode-build.append-human-feel-feedback"
+          "torchcode-build.append-human-feel-feedback",
+          "torchcode-build.summarize-learning-events"
         ]
       },
       {
@@ -4575,6 +4576,48 @@
           "name": "拒绝空白反馈",
           "enabled": true,
           "code": "try:\n    append_feel_feedback('ok', '   \\n ', '2026-12-22 13:45')\n    assert False, 'expected ValueError'\nexcept ValueError:\n    pass"
+        }
+      ]
+    },
+    {
+      "key": "torchcode-build.summarize-learning-events",
+      "title": "统计追加式学习事件流的通过率、高频错因与复盘队列",
+      "title_en": "Summarize an append-only learning event stream into pass rate, top errors, and review queue",
+      "difficulty": "Easy",
+      "categories": [
+        "Agent 与检索系统/智能体协作与流程控制"
+      ],
+      "description": "实现 `summarize_learning_events(events, top_k=3)`，从追加式刷题运行事件流中统计通过率、最高频错误类型与最需复盘的薄弱题目。\n\n### 函数签名\n```python\ndef summarize_learning_events(\n    events: list[dict],\n    top_k: int = 3,\n) -> dict:\n    pass\n```\n\n### 行为要求\n- 每条事件字典含 `event_type`（`\"run_pass\"` 或 `\"run_fail\"`，其它类型忽略）、`task_id` 与可选 `error_kind`。\n- 统计 `passes`、`fails` 与 `pass_rate`：若 `passes + fails == 0`，`pass_rate` 为 `None`；否则为 `round(passes / (passes + fails), 3)`。\n- `top_errors` 统计所有 `run_fail` 事件的 `error_kind`（缺失或空字符串按 `\"AssertionError\"` 计），按 `(count 降序, kind 升序)` 排序后取前 `max(0, top_k)` 项，每项为 `{\"kind\": k, \"count\": c}`。\n- `review_queue` 统计各 `task_id` 的失败次数，按 `(failures 降序, task_id 升序)` 排序后取前 `max(0, top_k)` 项，每项为 `{\"task_id\": tid, \"failures\": cnt}`。",
+      "description_en": "Implement `summarize_learning_events(events, top_k=3)` to aggregate an append-only submission event log into pass rate, top failure kinds, and a weak-task review queue.\n\n### Signature\n```python\ndef summarize_learning_events(\n    events: list[dict],\n    top_k: int = 3,\n) -> dict:\n    pass\n```\n\n### Requirements\n- Each event dict contains `event_type` (`\"run_pass\"` or `\"run_fail\"`; ignore other types), `task_id`, and optional `error_kind`.\n- Compute `passes`, `fails`, and `pass_rate`: `None` when `passes + fails == 0`, else `round(passes / (passes + fails), 3)`.\n- `top_errors` counts `error_kind` across `run_fail` events (defaulting missing/blank to `\"AssertionError\"`), sorted by `(-count, kind)` and sliced to `max(0, top_k)` entries of `{\"kind\": k, \"count\": c}`.\n- `review_queue` counts failures per `task_id`, sorted by `(-failures, task_id)` and sliced to `max(0, top_k)` entries of `{\"task_id\": tid, \"failures\": cnt}`.",
+      "examples": [
+        {
+          "input": "summarize_learning_events([{'event_type': 'run_pass', 'task_id': 'a'}, {'event_type': 'run_fail', 'task_id': 'b', 'error_kind': 'ShapeMismatch'}], top_k=2)",
+          "output": "{'passes': 1, 'fails': 1, 'pass_rate': 0.5, 'top_errors': [{'kind': 'ShapeMismatch', 'count': 1}], 'review_queue': [{'task_id': 'b', 'failures': 1}]}",
+          "explanation": "1 通过 1 失败，通过率 0.5，记录 ShapeMismatch 与薄弱题 b。",
+          "explanation_en": "1 pass and 1 fail yields 0.5 pass rate, ShapeMismatch top error, and task b in review_queue."
+        },
+        {
+          "input": "summarize_learning_events([], top_k=3)",
+          "output": "{'passes': 0, 'fails': 0, 'pass_rate': None, 'top_errors': [], 'review_queue': []}",
+          "explanation": "空事件流不除零，pass_rate 返回 None。",
+          "explanation_en": "Empty event log avoids division by zero and returns pass_rate=None."
+        }
+      ],
+      "initial_code": "# ✏️ YOUR IMPLEMENTATION HERE\n\ndef summarize_learning_events(\n    events: list[dict],\n    top_k: int = 3,\n) -> dict:\n    pass\n",
+      "solution": "### 背景与直觉\n追加式事件流（Event Sourcing）让平台只需记录原始 `run_pass` / `run_fail` 事件，就能按需聚合通过率、错因分布与复盘队列，无需维护易漂移的冗余计数器。\n\n### 核心思路与手算推演\n一次线性遍历计数 `passes`、`fails`、`error_counts` 与 `weak_tasks`，然后按 `(-count, name)` 稳定排序并切片 `max(0, top_k)`。\n\n### 完整代码\n```python\ndef summarize_learning_events(\n    events: list[dict],\n    top_k: int = 3,\n) -> dict:\n    passes = 0\n    fails = 0\n    error_counts: dict[str, int] = {}\n    weak_tasks: dict[str, int] = {}\n    for ev in events:\n        etype = ev.get(\"event_type\")\n        if etype == \"run_pass\":\n            passes += 1\n        elif etype == \"run_fail\":\n            fails += 1\n            kind = (ev.get(\"error_kind\") or \"\").strip() or \"AssertionError\"\n            error_counts[kind] = error_counts.get(kind, 0) + 1\n            tid = str(ev.get(\"task_id\") or \"\")\n            if tid:\n                weak_tasks[tid] = weak_tasks.get(tid, 0) + 1\n    limit = max(0, top_k)\n    total = passes + fails\n    return {\n        \"passes\": passes,\n        \"fails\": fails,\n        \"pass_rate\": round(passes / total, 3) if total else None,\n        \"top_errors\": [\n            {\"kind\": k, \"count\": c}\n            for k, c in sorted(error_counts.items(), key=lambda kv: (-kv[1], kv[0]))[:limit]\n        ],\n        \"review_queue\": [\n            {\"task_id\": tid, \"failures\": cnt}\n            for tid, cnt in sorted(weak_tasks.items(), key=lambda kv: (-kv[1], kv[0]))[:limit]\n        ],\n    }\n```\n\n### 复杂度分析\n设事件数为 $N$、不同错因与题目数为 $K$，时间复杂度 $O(N + K \\log K)$，空间复杂度 $O(K)$。\n\n### 常见误区\n空事件流直接做 `passes / total` 会触发 `ZeroDivisionError`；未设置次级字母排序键会导致同频项顺序不稳定。\n\n**一句话记住**\n追加式事件聚合按「单次扫描计数 + 降序稳定排序 + 零样本返回 None」三步收口。",
+      "solution_en": "### Context & Intuition\nAn append-only event stream lets the workspace derive pass rates, failure modes, and weak-task review queues deterministically without drift-prone counters.\n\n### Core Idea & Hand-Worked Trace\nScan once to count `passes`, `fails`, error kinds, and per-task failures; sort descending by count with lexicographical tie-breaking and slice to `max(0, top_k)`.\n\n### Complete Code\n```python\ndef summarize_learning_events(\n    events: list[dict],\n    top_k: int = 3,\n) -> dict:\n    passes = 0\n    fails = 0\n    error_counts: dict[str, int] = {}\n    weak_tasks: dict[str, int] = {}\n    for ev in events:\n        etype = ev.get(\"event_type\")\n        if etype == \"run_pass\":\n            passes += 1\n        elif etype == \"run_fail\":\n            fails += 1\n            kind = (ev.get(\"error_kind\") or \"\").strip() or \"AssertionError\"\n            error_counts[kind] = error_counts.get(kind, 0) + 1\n            tid = str(ev.get(\"task_id\") or \"\")\n            if tid:\n                weak_tasks[tid] = weak_tasks.get(tid, 0) + 1\n    limit = max(0, top_k)\n    total = passes + fails\n    return {\n        \"passes\": passes,\n        \"fails\": fails,\n        \"pass_rate\": round(passes / total, 3) if total else None,\n        \"top_errors\": [\n            {\"kind\": k, \"count\": c}\n            for k, c in sorted(error_counts.items(), key=lambda kv: (-kv[1], kv[0]))[:limit]\n        ],\n        \"review_queue\": [\n            {\"task_id\": tid, \"failures\": cnt}\n            for tid, cnt in sorted(weak_tasks.items(), key=lambda kv: (-kv[1], kv[0]))[:limit]\n        ],\n    }\n```\n\n### Complexity Analysis\n$O(N + K \\log K)$ time and $O(K)$ space for $N$ events and $K$ unique tasks/error kinds.\n\n### Common Pitfalls\nDividing by zero on an empty event list, or forgetting deterministic lexicographical tie-breaking.\n\n**Key Takeaway**\nCount in one pass, break ties alphabetically, and return `None` for empty pass rate.",
+      "test_cases": [
+        {
+          "id": "empty_stream",
+          "name": "空事件流返回 None 通过率",
+          "enabled": true,
+          "code": "assert summarize_learning_events([]) == {'passes': 0, 'fails': 0, 'pass_rate': None, 'top_errors': [], 'review_queue': []}"
+        },
+        {
+          "id": "aggregation_and_tiebreak",
+          "name": "计数、默认错因与同频字母排序",
+          "enabled": true,
+          "code": "evs = [\n    {'event_type': 'run_pass', 'task_id': 't1'},\n    {'event_type': 'run_fail', 'task_id': 't2', 'error_kind': ''},\n    {'event_type': 'run_fail', 'task_id': 't1', 'error_kind': 'ShapeMismatch'},\n    {'event_type': 'run_fail', 'task_id': 't1', 'error_kind': 'ShapeMismatch'},\n    {'event_type': 'draft_save', 'task_id': 't3'},\n]\nres = summarize_learning_events(evs, top_k=2)\nassert res['passes'] == 1 and res['fails'] == 3 and res['pass_rate'] == 0.25\nassert res['top_errors'] == [{'kind': 'ShapeMismatch', 'count': 2}, {'kind': 'AssertionError', 'count': 1}]\nassert res['review_queue'] == [{'task_id': 't1', 'failures': 2}, {'task_id': 't2', 'failures': 1}]"
         }
       ]
     }

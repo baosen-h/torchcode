@@ -1,0 +1,13 @@
+{
+  "date": "2026-12-22",
+  "title": "Standards Slimming v2 — retire Daily News and Universe legacy metrics",
+  "superseded_metrics": [
+    "universe-return-time",
+    "topic-focus-time",
+    "auto-publication",
+    "content-classic-novelty",
+    "daily-source-runway",
+    "daily-review-efficiency"
+  ],
+  "reason": "Daily News and Knowledge Universe were permanently retired from TorchCode. Their 6 active standards are archived with explicit active successors covering the live problem bank, course quality, and interactive AI workflows."
+}

@@ -831,7 +831,7 @@ fieldset.form-stack { border: 0; min-width: 0; margin: 0; padding: 0; }
 }
 .tc-telemetry-row {
   display: grid;
-  grid-template-columns: auto auto minmax(0, 1fr) auto;
+  grid-template-columns: auto auto minmax(0, 1fr) 64px auto;
   align-items: center;
   gap: 10px;
   width: 100%;

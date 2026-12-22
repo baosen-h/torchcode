@@ -94,6 +94,7 @@ export function TestResults({
           <button type="button" className="button button-small button-primary" onClick={onRunTests}>
             <Play size={14} />
             {t("运行测试")}
+            <kbd className="tc-kbd-hint">Ctrl+Enter</kbd>
           </button>
         )}
       </div>
@@ -178,26 +179,36 @@ export function TestResults({
       {tests.length > 0 && effectiveView === "cases" && (
         <>
           <div className="tc-telemetry-list" role="tablist" aria-label={t("测试用例结果")}>
-            {tests.map((test, index) => {
-              const isActive = index === selectedIndex;
-              return (
-                <button
-                  key={`${index}:${test.name}`}
-                  type="button"
-                  role="tab"
-                  aria-selected={isActive}
-                  className={`tc-telemetry-row ${isActive ? "is-active" : ""} ${test.passed ? "is-pass" : "is-fail"}`}
-                  onClick={() => setSelection({ results, index })}
-                >
-                  <span className={`tc-telemetry-status ${test.passed ? "is-pass" : "is-fail"}`}>
-                    {test.passed ? "PASS" : "FAIL"}
-                  </span>
-                  <span className="tc-telemetry-idx">{String(index + 1).padStart(2, "0")}</span>
-                  <span className="tc-telemetry-name">{test.name || `${zh ? "用例" : "Case"} ${index + 1}`}</span>
-                  <span className="tc-telemetry-ms">{formatMs(test.time_ms)}</span>
-                </button>
-              );
-            })}
+            {(() => {
+              const maxMs = Math.max(1, ...tests.map((item) => Number(item.time_ms) || 0));
+              return tests.map((test, index) => {
+                const isActive = index === selectedIndex;
+                const pct = Math.max(6, Math.min(100, Math.round(((Number(test.time_ms) || 0) / maxMs) * 100)));
+                return (
+                  <button
+                    key={`${index}:${test.name}`}
+                    type="button"
+                    role="tab"
+                    aria-selected={isActive}
+                    className={`tc-telemetry-row ${isActive ? "is-active" : ""} ${test.passed ? "is-pass" : "is-fail"}`}
+                    onClick={() => setSelection({ results, index })}
+                  >
+                    <span className={`tc-telemetry-status ${test.passed ? "is-pass" : "is-fail"}`}>
+                      {test.passed ? "PASS" : "FAIL"}
+                    </span>
+                    <span className="tc-telemetry-idx">{String(index + 1).padStart(2, "0")}</span>
+                    <span className="tc-telemetry-name">{test.name || `${zh ? "用例" : "Case"} ${index + 1}`}</span>
+                    <span className="tc-telemetry-bar" aria-hidden="true">
+                      <span
+                        className={`tc-telemetry-bar-fill ${test.passed ? "is-pass" : "is-fail"}`}
+                        style={{ width: `${pct}%` }}
+                      />
+                    </span>
+                    <span className="tc-telemetry-ms">{formatMs(test.time_ms)}</span>
+                  </button>
+                );
+              });
+            })()}
           </div>
 
           {activeTest && (

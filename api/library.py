@@ -240,6 +240,15 @@ class LibraryStore:
                     task_id TEXT PRIMARY KEY, rating TEXT NOT NULL, stage INTEGER NOT NULL,
                     reviewed_at TEXT NOT NULL, due_at TEXT NOT NULL, reflection TEXT NOT NULL DEFAULT ''
                 );
+                CREATE TABLE IF NOT EXISTS learning_events (
+                    id TEXT PRIMARY KEY,
+                    event_type TEXT NOT NULL,
+                    task_id TEXT NOT NULL,
+                    error_kind TEXT NOT NULL DEFAULT '',
+                    duration_ms INTEGER NOT NULL DEFAULT 0,
+                    created_at TEXT NOT NULL
+                );
+                CREATE INDEX IF NOT EXISTS learning_events_by_time ON learning_events(created_at DESC);
                 CREATE TABLE IF NOT EXISTS documents (
                     id TEXT PRIMARY KEY, name TEXT NOT NULL, format TEXT NOT NULL, size INTEGER NOT NULL,
                     content BLOB NOT NULL, preview BLOB, preview_error TEXT NOT NULL DEFAULT '',
@@ -2021,4 +2030,44 @@ class LibraryStore:
             "skipped": len(skipped_ids),
             "categories": len(category_map),
             "progress": written_progress,
+        }
+
+    def record_learning_event(self, event_type: str, task_id: str, error_kind: str = "", duration_ms: int = 0) -> None:
+        with self.connection() as connection:
+            connection.execute(
+                """INSERT INTO learning_events (id, event_type, task_id, error_kind, duration_ms, created_at)
+                   VALUES (?, ?, ?, ?, ?, ?)""",
+                (uuid4().hex[:16], event_type[:40], task_id[:120], error_kind[:60], max(0, int(duration_ms)), timestamp()),
+            )
+
+    def learning_events_summary(self, limit: int = 200) -> dict:
+        with self.connection() as connection:
+            rows = connection.execute(
+                "SELECT event_type, task_id, error_kind, duration_ms, created_at FROM learning_events ORDER BY created_at DESC LIMIT ?",
+                (max(1, min(limit, 500)),),
+            ).fetchall()
+        passes = sum(1 for r in rows if r["event_type"] == "run_pass")
+        fails = sum(1 for r in rows if r["event_type"] == "run_fail")
+        error_counts: dict[str, int] = {}
+        weak_tasks: dict[str, int] = {}
+        for r in rows:
+            if r["event_type"] == "run_fail":
+                kind = r["error_kind"] or "AssertionError"
+                error_counts[kind] = error_counts.get(kind, 0) + 1
+                weak_tasks[r["task_id"]] = weak_tasks.get(r["task_id"], 0) + 1
+        top_errors = [
+            {"kind": k, "count": c}
+            for k, c in sorted(error_counts.items(), key=lambda kv: (-kv[1], kv[0]))[:5]
+        ]
+        review_queue = [
+            {"task_id": tid, "failures": cnt}
+            for tid, cnt in sorted(weak_tasks.items(), key=lambda kv: (-kv[1], kv[0]))[:6]
+        ]
+        return {
+            "total_events": len(rows),
+            "passes": passes,
+            "fails": fails,
+            "pass_rate": round(passes / (passes + fails), 3) if (passes + fails) else None,
+            "top_errors": top_errors,
+            "review_queue": review_queue,
         }
