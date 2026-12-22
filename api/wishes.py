@@ -95,6 +95,11 @@ class WishFeedback(BaseModel):
     reopen: bool = True
 
 
+class WishFeedbackEdit(BaseModel):
+    model_config = {"extra": "forbid"}
+    feel: str = Field(min_length=1, max_length=4000)
+
+
 class WishConfigUpdate(BaseModel):
     model_config = {"extra": "forbid"}
     auto_consume: bool | None = None
@@ -193,6 +198,11 @@ class WishStore:
                 connection.execute(
                     f"ALTER TABLE wishlist_config ADD COLUMN max_batch_size INTEGER NOT NULL DEFAULT {DEFAULT_BATCH_SIZE}"
                 )
+            att_columns = {row["name"] for row in connection.execute("PRAGMA table_info(wish_attachments)")}
+            if "feedback_id" not in att_columns:
+                connection.execute(
+                    "ALTER TABLE wish_attachments ADD COLUMN feedback_id TEXT NOT NULL DEFAULT ''"
+                )
 
     # ---------- helpers ----------
 
@@ -213,7 +223,16 @@ class WishStore:
         row = connection.execute("SELECT COALESCE(MAX(rank), 0) FROM wishes").fetchone()
         return int(row[0]) + 1
 
-    def attachments(self, connection, wish_id: str):
+    def attachments(self, connection, wish_id: str, feedback_id: str | None = None):
+        if feedback_id is None:
+            rows = connection.execute(
+                "SELECT * FROM wish_attachments WHERE wish_id = ? ORDER BY created_at ASC", (wish_id,)
+            )
+        else:
+            rows = connection.execute(
+                "SELECT * FROM wish_attachments WHERE wish_id = ? AND COALESCE(feedback_id, '') = ? ORDER BY created_at ASC",
+                (wish_id, feedback_id),
+            )
         return [
             {
                 "id": row["id"],
@@ -221,11 +240,10 @@ class WishStore:
                 "mime_type": row["mime_type"],
                 "size_bytes": row["size_bytes"],
                 "created_at": row["created_at"],
+                "feedback_id": row["feedback_id"] if "feedback_id" in row.keys() else "",
                 "url": f"/api/wishes/{wish_id}/attachments/{row['id']}",
             }
-            for row in connection.execute(
-                "SELECT * FROM wish_attachments WHERE wish_id = ? ORDER BY created_at ASC", (wish_id,)
-            )
+            for row in rows
         ]
 
     def feedbacks(self, connection, wish_id: str):
@@ -235,6 +253,7 @@ class WishStore:
                 "feel": row["feel"],
                 "status": row["status"],
                 "created_at": row["created_at"],
+                "attachments": self.attachments(connection, wish_id, feedback_id=row["id"]),
             }
             for row in connection.execute(
                 "SELECT id, feel, status, created_at FROM wish_feedbacks WHERE wish_id = ? ORDER BY created_at ASC",
@@ -529,6 +548,29 @@ class WishStore:
                     "UPDATE wishes SET updated_at = ? WHERE id = ?",
                     (now, wish_id),
                 )
+        return {**self.snapshot(), "created_feedback_id": feedback_id}
+
+    def edit_feedback(self, wish_id: str, feedback_id: str, body: WishFeedbackEdit) -> dict:
+        feel = body.feel.strip()
+        if not feel:
+            raise HTTPException(400, "反馈内容不能为空。")
+        with self.connection() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            self.wish_row(connection, wish_id)
+            row = connection.execute(
+                "SELECT id, status FROM wish_feedbacks WHERE id = ? AND wish_id = ?",
+                (feedback_id, wish_id),
+            ).fetchone()
+            if row is None:
+                raise HTTPException(404, "体验反馈不存在。")
+            if row["status"] != "active":
+                raise HTTPException(409, "历史反馈不可修改，仅可修改当前待处理的反馈。")
+            now = timestamp()
+            connection.execute(
+                "UPDATE wish_feedbacks SET feel = ? WHERE id = ? AND wish_id = ?",
+                (feel, feedback_id, wish_id),
+            )
+            connection.execute("UPDATE wishes SET updated_at = ? WHERE id = ?", (now, wish_id))
         return self.snapshot()
 
     def cancel_feedback(self, wish_id: str) -> dict:
@@ -610,10 +652,18 @@ class WishStore:
             )
         return self.snapshot()
 
-    def add_attachment(self, wish_id: str, filename: str, mime_type: str, content: bytes) -> dict:
+    def add_attachment(self, wish_id: str, filename: str, mime_type: str, content: bytes, feedback_id: str = "") -> dict:
         with self.connection() as connection:
             connection.execute("BEGIN IMMEDIATE")
             self.wish_row(connection, wish_id)
+            clean_feedback_id = (feedback_id or "").strip()
+            if clean_feedback_id:
+                fb = connection.execute(
+                    "SELECT id FROM wish_feedbacks WHERE id = ? AND wish_id = ?",
+                    (clean_feedback_id, wish_id),
+                ).fetchone()
+                if fb is None:
+                    raise HTTPException(404, "关联的体验反馈不存在。")
             used = connection.execute("SELECT COUNT(*) FROM wish_attachments WHERE wish_id = ?", (wish_id,)).fetchone()[0]
             if used >= MAX_ATTACHMENTS:
                 raise HTTPException(413, f"每条许愿最多 {MAX_ATTACHMENTS} 个附件。")
@@ -624,9 +674,9 @@ class WishStore:
             try:
                 stored.write_bytes(content)
                 connection.execute(
-                    """INSERT INTO wish_attachments (id, wish_id, filename, file_path, mime_type, size_bytes, created_at)
-                       VALUES (?, ?, ?, ?, ?, ?, ?)""",
-                    (attachment_id, wish_id, filename[:200], str(stored), mime_type[:120], len(content), timestamp()),
+                    """INSERT INTO wish_attachments (id, wish_id, filename, file_path, mime_type, size_bytes, created_at, feedback_id)
+                       VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+                    (attachment_id, wish_id, filename[:200], str(stored), mime_type[:120], len(content), timestamp(), clean_feedback_id),
                 )
             except Exception:
                 stored.unlink(missing_ok=True)
@@ -773,13 +823,23 @@ def create_wish_router(store: WishStore, agent_token: str = "") -> APIRouter:
         guard(request, True)
         return JSONResponse(store.add_feedback(wish_id, body))
 
+    @router.patch("/{wish_id}/feedback/{feedback_id}")
+    def edit_feedback_wish(wish_id: str, feedback_id: str, body: WishFeedbackEdit, request: Request):
+        guard(request, True)
+        return JSONResponse(store.edit_feedback(wish_id, feedback_id, body))
+
     @router.post("/{wish_id}/cancel-feedback")
     def cancel_feedback_wish(wish_id: str, request: Request):
         guard(request, True)
         return JSONResponse(store.cancel_feedback(wish_id))
 
     @router.post("/{wish_id}/attachments", status_code=201)
-    async def upload_attachment(wish_id: str, request: Request, filename: str = Query(min_length=1, max_length=200)):
+    async def upload_attachment(
+        wish_id: str,
+        request: Request,
+        filename: str = Query(min_length=1, max_length=200),
+        feedback_id: str = Query(default="", max_length=64),
+    ):
         guard(request, True)
         mime_type = request.headers.get("content-type", "application/octet-stream").split(";")[0].strip()[:120]
         content = bytearray()
@@ -789,7 +849,10 @@ def create_wish_router(store: WishStore, agent_token: str = "") -> APIRouter:
             content.extend(chunk)
         if not content:
             raise HTTPException(400, "附件内容为空。")
-        return JSONResponse(store.add_attachment(wish_id, filename, mime_type or "application/octet-stream", bytes(content)), status_code=201)
+        return JSONResponse(
+            store.add_attachment(wish_id, filename, mime_type or "application/octet-stream", bytes(content), feedback_id=feedback_id),
+            status_code=201,
+        )
 
     @router.put("/{wish_id}/attachments/{attachment_id}")
     async def update_attachment(wish_id: str, attachment_id: str, request: Request):

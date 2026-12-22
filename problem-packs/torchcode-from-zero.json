@@ -129,7 +129,8 @@
           "torchcode-build.build-agent-manifest-summary",
           "torchcode-build.append-human-feel-feedback",
           "torchcode-build.summarize-learning-events",
-          "torchcode-build.reconcile-wish-feedback-history"
+          "torchcode-build.reconcile-wish-feedback-history",
+          "torchcode-build.resolve-local-runner-command"
         ]
       },
       {
@@ -4661,6 +4662,48 @@
           "name": "多条活跃反馈保持 ready 且无交付时退回 draft",
           "enabled": true,
           "code": "res1, st1 = cancel_latest_feedback([{'id': 'a', 'feel': '1', 'status': 'active'}, {'id': 'b', 'feel': '2', 'status': 'active'}], False)\nassert st1 == 'ready' and res1[0]['status'] == 'active' and res1[1]['status'] == 'canceled'\nres2, st2 = cancel_latest_feedback([{'id': 'a', 'feel': '1', 'status': 'active'}], False)\nassert st2 == 'draft' and res2[0]['status'] == 'canceled'"
+        }
+      ]
+    },
+    {
+      "key": "torchcode-build.resolve-local-runner-command",
+      "title": "为多语言本机伴侣按项目文件选择运行命令",
+      "title_en": "Resolve multi-language project runner commands for the local companion",
+      "difficulty": "Easy",
+      "categories": [
+        "Agent 与检索系统/智能体协作与流程控制"
+      ],
+      "description": "实现 `resolve_runner_command(filenames, mode)`，根据项目根目录存在的文件集合与运行模式，按固定优先级返回本机伴侣应执行的命令列表。\n\n### 函数签名\n```python\ndef resolve_runner_command(\n    filenames: set[str],\n    mode: str,\n) -> list[str]:\n    pass\n```\n\n### 行为要求\n- 仅接受 `mode` 为 `\"smoke\"`、`\"test\"` 或 `\"full\"`；否则抛出 `ValueError`。\n- 按优先级匹配：`\"run.sh\"` → `[\"bash\", \"run.sh\", mode]`；`\"run.py\"` → `[\"python\", \"-u\", \"run.py\", mode]`；`\"Cargo.toml\"` → `[\"cargo\", \"test\"]`（`mode == \"test\"`）、`[\"cargo\", \"run\"]`（`mode == \"smoke\"`）、`[\"cargo\", \"run\", \"--release\"]`（`mode == \"full\"`）；`\"package.json\"` → `[\"npm\", \"test\"]`（`mode == \"test\"`）或 `[\"npm\", \"run\", mode]`；`\"Makefile\"` → `[\"make\", mode]`。\n- 若以上入口均不存在则抛出 `ValueError`。",
+      "description_en": "Implement `resolve_runner_command(filenames, mode)` to select the local companion runner command from workspace root filenames by fixed priority.\n\n### Signature\n```python\ndef resolve_runner_command(\n    filenames: set[str],\n    mode: str,\n) -> list[str]:\n    pass\n```\n\n### Requirements\n- Accept only `mode` in `{\"smoke\", \"test\", \"full\"}`; raise `ValueError` otherwise.\n- Priority order: `\"run.sh\"` -> `[\"bash\", \"run.sh\", mode]`; `\"run.py\"` -> `[\"python\", \"-u\", \"run.py\", mode]`; `\"Cargo.toml\"` -> `[\"cargo\", \"test\"]` for `\"test\"`, `[\"cargo\", \"run\"]` for `\"smoke\"`, `[\"cargo\", \"run\", \"--release\"]` for `\"full\"`; `\"package.json\"` -> `[\"npm\", \"test\"]` for `\"test\"` else `[\"npm\", \"run\", mode]`; `\"Makefile\"` -> `[\"make\", mode]`.\n- Raise `ValueError` if none of the supported entry files exist.",
+      "examples": [
+        {
+          "input": "resolve_runner_command({'run.sh', 'run.py'}, 'smoke')",
+          "output": "['bash', 'run.sh', 'smoke']",
+          "explanation": "run.sh 优先级最高，返回通用 shell 入口。",
+          "explanation_en": "run.sh has top priority as the universal shell entrypoint."
+        },
+        {
+          "input": "resolve_runner_command({'Cargo.toml', 'src'}, 'full')",
+          "output": "['cargo', 'run', '--release']",
+          "explanation": "Rust 项目在 full 模式下使用 release 构建运行。",
+          "explanation_en": "Rust projects run with --release in full mode."
+        }
+      ],
+      "initial_code": "# ✏️ YOUR IMPLEMENTATION HERE\n\ndef resolve_runner_command(\n    filenames: set[str],\n    mode: str,\n) -> list[str]:\n    pass\n",
+      "solution": "### 背景与直觉\n本机伴侣不仅要跑 Python/PyTorch，还要平滑兼容 Rust、Node.js、C++/Makefile 等未来多语言项目。通过声明式入口优先级表即可无分支混乱地路由到对应工具链。\n\n### 核心思路与手算推演\n先校验 `mode in {\"smoke\", \"test\", \"full\"}`，再依次检查 `run.sh` → `run.py` → `Cargo.toml` → `package.json` → `Makefile`，都不命中则抛 `ValueError`。\n\n### 完整代码\n```python\ndef resolve_runner_command(\n    filenames: set[str],\n    mode: str,\n) -> list[str]:\n    if mode not in {\"smoke\", \"test\", \"full\"}:\n        raise ValueError(f\"unsupported mode: {mode}\")\n    if \"run.sh\" in filenames:\n        return [\"bash\", \"run.sh\", mode]\n    if \"run.py\" in filenames:\n        return [\"python\", \"-u\", \"run.py\", mode]\n    if \"Cargo.toml\" in filenames:\n        if mode == \"test\":\n            return [\"cargo\", \"test\"]\n        return [\"cargo\", \"run\"] if mode == \"smoke\" else [\"cargo\", \"run\", \"--release\"]\n    if \"package.json\" in filenames:\n        return [\"npm\", \"test\"] if mode == \"test\" else [\"npm\", \"run\", mode]\n    if \"Makefile\" in filenames:\n        return [\"make\", mode]\n    raise ValueError(\"no supported project entrypoint found\")\n```\n\n### 复杂度分析\n集合成员判断均为 $O(1)$，总时间与额外空间均为 $O(1)$。\n\n### 常见误区\n忘记在 Python 命令中加 `-u`（无缓冲输出），会导致管道重定向下网页端看不到实时日志；遗漏非法 `mode` 校验容易引入命令注入风险。\n\n**一句话记住**\n多语言 Runner 路由严守「先白名单校验 mode，再按 run.sh→run.py→Cargo→npm→Make 优先级分发」。",
+      "solution_en": "### Context & Intuition\nA multi-language local companion handles Python, Rust, Node.js, and Makefile projects cleanly by validating the mode allowlist and dispatching through a fixed entrypoint priority order.\n\n### Core Idea & Hand-Worked Trace\nValidate `mode`, then check `run.sh`, `run.py`, `Cargo.toml`, `package.json`, and `Makefile` in order; raise `ValueError` if none matches.\n\n### Complete Code\n```python\ndef resolve_runner_command(\n    filenames: set[str],\n    mode: str,\n) -> list[str]:\n    if mode not in {\"smoke\", \"test\", \"full\"}:\n        raise ValueError(f\"unsupported mode: {mode}\")\n    if \"run.sh\" in filenames:\n        return [\"bash\", \"run.sh\", mode]\n    if \"run.py\" in filenames:\n        return [\"python\", \"-u\", \"run.py\", mode]\n    if \"Cargo.toml\" in filenames:\n        if mode == \"test\":\n            return [\"cargo\", \"test\"]\n        return [\"cargo\", \"run\"] if mode == \"smoke\" else [\"cargo\", \"run\", \"--release\"]\n    if \"package.json\" in filenames:\n        return [\"npm\", \"test\"] if mode == \"test\" else [\"npm\", \"run\", mode]\n    if \"Makefile\" in filenames:\n        return [\"make\", mode]\n    raise ValueError(\"no supported project entrypoint found\")\n```\n\n### Complexity Analysis\n$O(1)$ time and $O(1)$ space via set membership checks.\n\n### Common Pitfalls\nOmitting `-u` for Python causes block-buffered stdout over pipes; skipping mode allowlist validation risks unsafe command construction.\n\n**Key Takeaway**\nAllowlist the run mode first, then dispatch strictly by entrypoint priority.",
+      "test_cases": [
+        {
+          "id": "priority_and_multilang",
+          "name": "优先级与多语言分发",
+          "enabled": true,
+          "code": "assert resolve_runner_command({'run.sh', 'run.py'}, 'test') == ['bash', 'run.sh', 'test']\nassert resolve_runner_command({'run.py'}, 'smoke') == ['python', '-u', 'run.py', 'smoke']\nassert resolve_runner_command({'Cargo.toml'}, 'test') == ['cargo', 'test']\nassert resolve_runner_command({'Cargo.toml'}, 'full') == ['cargo', 'run', '--release']\nassert resolve_runner_command({'package.json'}, 'smoke') == ['npm', 'run', 'smoke']\nassert resolve_runner_command({'Makefile'}, 'full') == ['make', 'full']"
+        },
+        {
+          "id": "reject_bad_mode_or_missing",
+          "name": "拒绝非法模式与缺失入口",
+          "enabled": true,
+          "code": "for args in (({'run.sh'}, 'rm -rf'), ({'README.md'}, 'smoke')):\n    try:\n        resolve_runner_command(*args)\n        assert False, 'expected ValueError'\n    except ValueError:\n        pass"
         }
       ]
     }

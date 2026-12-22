@@ -2,10 +2,34 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { Activity, ArrowRight, Check, Copy, Cpu, Layers, Puzzle, Sparkles, Terminal } from "lucide-react";
+import {
+  Activity,
+  ArrowRight,
+  Check,
+  Copy,
+  Cpu,
+  Layers,
+  Palette,
+  Plus,
+  Power,
+  Puzzle,
+  RotateCcw,
+  Sparkles,
+  Terminal,
+  Trash2,
+} from "lucide-react";
 import { toast } from "sonner";
 import { api } from "@/lib/api";
 import { useLanguage } from "@/lib/i18n";
+import {
+  BUILTIN_TOGGLE_PLUGINS,
+  loadInstalledPlugins,
+  saveInstalledPlugins,
+  type InstalledPlugin,
+  type InstalledPluginKind,
+} from "@/lib/plugin-registry";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./primitives";
+import { Modal } from "./ui";
 
 type SkillPlugin = {
   id: string;
@@ -51,12 +75,34 @@ const ROUTE_LABELS: Record<string, { zh: string; en: string }> = {
   "/study-plans": { zh: "去题集", en: "Open Study Plans" },
 };
 
+const KIND_LABELS: Record<InstalledPluginKind, string> = {
+  theme: "主题插件",
+  feature: "功能插件",
+  skill: "自定义技能",
+};
+
 export function PluginsHub({ initialPlugins }: { initialPlugins: PluginsPayload | null }) {
   const { t, locale } = useLanguage();
   const zh = locale === "zh-CN";
   const [plugins, setPlugins] = useState<PluginsPayload | null>(initialPlugins);
   const [events, setEvents] = useState<EventsSummary | null>(null);
+  const [installed, setInstalled] = useState<InstalledPlugin[]>(BUILTIN_TOGGLE_PLUGINS);
   const [copiedId, setCopiedId] = useState("");
+  const [isInstallOpen, setIsInstallOpen] = useState(false);
+
+  // Custom install form state
+  const [newKind, setNewKind] = useState<InstalledPluginKind>("theme");
+  const [newName, setNewName] = useState("");
+  const [newDesc, setNewDesc] = useState("");
+  const [newAccent, setNewAccent] = useState("#8b5cf6");
+  const [newCss, setNewCss] = useState("");
+
+  useEffect(() => {
+    const frame = window.requestAnimationFrame(() => {
+      setInstalled(loadInstalledPlugins());
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, []);
 
   useEffect(() => {
     if (!initialPlugins) {
@@ -64,6 +110,78 @@ export function PluginsHub({ initialPlugins }: { initialPlugins: PluginsPayload 
     }
     void api<EventsSummary>("/events/summary").then(setEvents).catch(() => undefined);
   }, [initialPlugins]);
+
+  function updateInstalled(next: InstalledPlugin[]) {
+    setInstalled(next);
+    saveInstalledPlugins(next);
+  }
+
+  function togglePlugin(target: InstalledPlugin) {
+    const turningOn = !target.enabled;
+    const next = installed.map((item) => {
+      if (item.id === target.id) return { ...item, enabled: turningOn };
+      // Theme plugins are mutually exclusive so enabling one cleanly turns off other theme plugins
+      if (turningOn && target.kind === "theme" && item.kind === "theme" && item.enabled) {
+        return { ...item, enabled: false };
+      }
+      return item;
+    });
+    updateInstalled(next);
+    toast.success(
+      turningOn
+        ? t("已启用插件「{0}」，全站实时生效", target.name)
+        : t("已关闭插件「{0}」，已恢复默认外观", target.name),
+    );
+  }
+
+  function uninstallPlugin(target: InstalledPlugin) {
+    const next = installed.filter((item) => item.id !== target.id);
+    updateInstalled(next);
+    toast.success(t("已一键卸载插件「{0}」", target.name));
+  }
+
+  function restoreDefaults() {
+    const existingIds = new Set(installed.map((p) => p.id));
+    const missing = BUILTIN_TOGGLE_PLUGINS.filter((p) => !existingIds.has(p.id));
+    if (!missing.length) {
+      toast.success(t("内置主题与功能插件均已在列表中"));
+      return;
+    }
+    updateInstalled([...missing, ...installed]);
+    toast.success(t("已恢复 {0} 个内置插件", missing.length));
+  }
+
+  function handleInstallCustom(event: React.FormEvent) {
+    event.preventDefault();
+    const cleanName = newName.trim();
+    if (!cleanName) return;
+    const computedCss =
+      newCss.trim() ||
+      (newKind === "theme"
+        ? `html:not([data-theme="light"]) {\n  --accent-warm: ${newAccent};\n  --accent-solid: ${newAccent};\n}`
+        : "");
+    const item: InstalledPlugin = {
+      id: `custom-${Date.now().toString(36)}`,
+      kind: newKind,
+      name: cleanName,
+      description: newDesc.trim() || t("用户自定义安装的可卸载插件"),
+      enabled: true,
+      builtin: false,
+      accentHex: newKind === "theme" ? newAccent : undefined,
+      css: newKind === "skill" ? undefined : computedCss,
+      prompt: newKind === "skill" ? newCss.trim() : undefined,
+    };
+    const nextBase =
+      newKind === "theme"
+        ? installed.map((p) => (p.kind === "theme" ? { ...p, enabled: false } : p))
+        : installed;
+    updateInstalled([item, ...nextBase]);
+    setNewName("");
+    setNewDesc("");
+    setNewCss("");
+    setIsInstallOpen(false);
+    toast.success(t("已安装并启用插件「{0}」，可随时关闭或一键删除", cleanName));
+  }
 
   async function copySkillPrompt(skill: SkillPlugin) {
     const title = zh ? skill.name["zh-CN"] : skill.name.en;
@@ -81,25 +199,84 @@ export function PluginsHub({ initialPlugins }: { initialPlugins: PluginsPayload 
     }
   }
 
+  const enabledCount = installed.filter((p) => p.enabled).length;
+
   return (
     <main className="plugins-page">
       <div className="plugins-shell">
         <header className="plugins-header">
           <div>
             <h1>{t("插件与扩展中心")}</h1>
-            <p>{t("集中查看 TorchCode 的可插拔技能模板、项目运行时脚手架、本机伴侣入口与近期做题错因复盘。")}</p>
+            <p>{t("按需启用主题与实验功能插件，不污染核心系统，不喜欢可随时一键关闭或卸载删除。")}</p>
           </div>
           <div className="plugins-header-actions">
+            <button type="button" className="button button-small" onClick={restoreDefaults}>
+              <RotateCcw size={13} />
+              {t("恢复内置插件")}
+            </button>
             <Link href="/projects" className="button button-small">
               <Terminal size={14} />
               {t("打开项目库与本机伴侣")}
             </Link>
-            <Link href="/architecture" className="button button-small">
-              <Layers size={14} />
-              {t("网站架构")}
-            </Link>
+            <button type="button" className="button button-small button-primary" onClick={() => setIsInstallOpen(true)}>
+              <Plus size={14} />
+              {t("安装自定义插件")}
+            </button>
           </div>
         </header>
+
+        <section className="plugins-section" aria-label={t("可插拔主题与功能插件")}>
+          <div className="plugins-section-head">
+            <h2>
+              <Palette size={15} />
+              {t("可插拔主题与功能插件")}
+            </h2>
+            <span className="muted">
+              {t("已安装 {0} 个 · 当前启用 {1} 个（即开即用，一键可删）", installed.length, enabledCount)}
+            </span>
+          </div>
+          <div className="plugins-grid">
+            {installed.map((plugin) => (
+              <article key={plugin.id} className={`plugin-card ${plugin.enabled ? "is-enabled" : ""}`}>
+                <div className="plugin-card-head">
+                  <div className="plugin-title-line">
+                    {plugin.accentHex && (
+                      <span
+                        className="plugin-swatch"
+                        style={{ backgroundColor: plugin.accentHex }}
+                        aria-hidden="true"
+                      />
+                    )}
+                    <strong>{plugin.name}</strong>
+                  </div>
+                  <div className="plugin-card-tags">
+                    <span className="plugin-tag">{t(KIND_LABELS[plugin.kind])}</span>
+                    {plugin.enabled && <span className="plugin-pass-pill">{t("已生效")}</span>}
+                  </div>
+                </div>
+                <p className="plugin-card-desc">{plugin.description}</p>
+                <div className="plugin-card-footer">
+                  <button
+                    type="button"
+                    className={plugin.enabled ? "button button-small button-primary" : "button button-small"}
+                    onClick={() => togglePlugin(plugin)}
+                  >
+                    <Power size={13} />
+                    {t(plugin.enabled ? "关闭插件" : "启用插件")}
+                  </button>
+                  <button
+                    type="button"
+                    className="text-button plugin-uninstall-btn"
+                    onClick={() => uninstallPlugin(plugin)}
+                  >
+                    <Trash2 size={13} />
+                    {t("卸载删除")}
+                  </button>
+                </div>
+              </article>
+            ))}
+          </div>
+        </section>
 
         <section className="plugins-section" aria-label={t("可插拔技能模板")}>
           <div className="plugins-section-head">
@@ -220,6 +397,88 @@ export function PluginsHub({ initialPlugins }: { initialPlugins: PluginsPayload 
           </section>
         </div>
       </div>
+
+      {isInstallOpen && (
+        <Modal title={t("安装自定义插件（可随时一键卸载）")} onClose={() => setIsInstallOpen(false)}>
+          <form className="form-stack" onSubmit={handleInstallCustom}>
+            <label className="form-label">
+              {t("插件类型")}
+              <Select value={newKind} onValueChange={(v) => setNewKind(v as InstalledPluginKind)}>
+                <SelectTrigger className="wishlist-select">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="theme">{t("主题插件（改配色/外观）")}</SelectItem>
+                  <SelectItem value="feature">{t("功能插件（自定义 CSS 样式增强）")}</SelectItem>
+                  <SelectItem value="skill">{t("自定义技能提示词")}</SelectItem>
+                </SelectContent>
+              </Select>
+            </label>
+            <label className="form-label">
+              {t("插件名称")}
+              <input
+                className="field"
+                required
+                maxLength={60}
+                value={newName}
+                onChange={(event) => setNewName(event.target.value)}
+                placeholder={t("例如：星夜紫主题 / 极简阅读模式")}
+              />
+            </label>
+            <label className="form-label">
+              {t("简短说明（可选）")}
+              <input
+                className="field"
+                maxLength={140}
+                value={newDesc}
+                onChange={(event) => setNewDesc(event.target.value)}
+                placeholder={t("说明这个插件做什么，方便以后决定是否保留")}
+              />
+            </label>
+            {newKind === "theme" && (
+              <label className="form-label">
+                {t("主题主色（Hex）")}
+                <div className="plugin-color-input-row">
+                  <input
+                    type="color"
+                    value={newAccent}
+                    onChange={(event) => setNewAccent(event.target.value)}
+                    aria-label={t("主题主色（Hex）")}
+                  />
+                  <input
+                    className="field project-mono-input"
+                    value={newAccent}
+                    onChange={(event) => setNewAccent(event.target.value)}
+                  />
+                </div>
+              </label>
+            )}
+            <label className="form-label">
+              {t(newKind === "skill" ? "技能提示词内容" : "自定义 CSS 覆盖（可选，留空自动按主色生成）")}
+              <textarea
+                className="field wishlist-spec-input"
+                rows={4}
+                value={newCss}
+                onChange={(event) => setNewCss(event.target.value)}
+                placeholder={
+                  newKind === "skill"
+                    ? t("粘贴你的自定义 AI 技能指令…")
+                    : "html:not([data-theme=\"light\"]) { --accent-warm: #8b5cf6; }"
+                }
+              />
+            </label>
+            <div className="modal-actions">
+              <button type="button" className="button" onClick={() => setIsInstallOpen(false)}>
+                {t("取消")}
+              </button>
+              <button type="submit" className="button button-primary" disabled={!newName.trim()}>
+                <Layers size={14} />
+                {t("安装并启用")}
+              </button>
+            </div>
+          </form>
+        </Modal>
+      )}
     </main>
   );
 }

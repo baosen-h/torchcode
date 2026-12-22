@@ -374,7 +374,21 @@ class WishPoolTests(unittest.TestCase):
     def test_cancel_feedback_strips_latest_feel_and_restores_done_or_draft(self):
         w = self.create_wish("测试撤回反馈", scope="ui")
         self.client.post(f"/api/wishes/{w['id']}/done", json={"merged": True, "note": "已交付首版"})
-        self.client.post(f"/api/wishes/{w['id']}/feedback", json={"feel": "按钮位置可以微调", "reopen": True})
+        fb_res = self.client.post(f"/api/wishes/{w['id']}/feedback", json={"feel": "按钮位置可以微调", "reopen": True})
+        fb_id = fb_res.json()["created_feedback_id"]
+        # Active feedback can be edited and receive bound screenshots
+        edited = self.client.patch(f"/api/wishes/{w['id']}/feedback/{fb_id}", json={"feel": "按钮再宽一点"})
+        self.assertEqual(edited.status_code, 200, edited.text)
+        att = self.client.post(
+            f"/api/wishes/{w['id']}/attachments?filename=fb.png&feedback_id={fb_id}",
+            content=b"\x89PNG\r\n\x1a\n-fb",
+            headers={"Content-Type": "image/png"},
+        )
+        self.assertEqual(att.status_code, 201, att.text)
+        item_after = next(x for x in att.json()["wishes"] if x["id"] == w["id"])
+        self.assertEqual(item_after["feedbacks"][0]["feel"], "按钮再宽一点")
+        self.assertEqual(len(item_after["feedbacks"][0]["attachments"]), 1)
+        # Cancel marks active feedback as canceled while preserving history
         canceled = self.client.post(f"/api/wishes/{w['id']}/cancel-feedback")
         self.assertEqual(canceled.status_code, 200, canceled.text)
         item = next(x for x in canceled.json()["wishes"] if x["id"] == w["id"])
@@ -382,6 +396,9 @@ class WishPoolTests(unittest.TestCase):
         self.assertEqual(item["spec_md"], "细节")
         self.assertEqual(len(item["feedbacks"]), 1)
         self.assertEqual(item["feedbacks"][0]["status"], "canceled")
+        # Editing a non-active historical feedback is rejected (409)
+        immutable = self.client.patch(f"/api/wishes/{w['id']}/feedback/{fb_id}", json={"feel": "想改历史"})
+        self.assertEqual(immutable.status_code, 409)
 
     def test_plugins_registry_events_summary_and_local_companion_safety(self):
         import base64

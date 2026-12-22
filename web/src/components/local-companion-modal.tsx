@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Check, Copy, Cpu, Play, RefreshCw, Terminal } from "lucide-react";
+import { Check, Copy, Cpu, Maximize2, Minimize2, Play, RefreshCw, Terminal } from "lucide-react";
 import { toast } from "sonner";
 import { apiResponse } from "@/lib/api";
 import { useLanguage } from "@/lib/i18n";
@@ -15,10 +15,12 @@ const START_COMMAND = "python scripts/torchcode_local.py";
 type CompanionHealth = {
   ok: boolean;
   service?: string;
+  version?: string;
   platform?: string;
   wsl_available?: boolean;
   uv_available?: boolean;
   gpu_name?: string | null;
+  toolchains?: string[];
   workspace_root?: string;
 };
 
@@ -55,10 +57,13 @@ export function LocalCompanionModal({
   const [checking, setChecking] = useState(false);
   const [offlineNote, setOfflineNote] = useState("");
   const [copiedCmd, setCopiedCmd] = useState(false);
+  const [copiedLog, setCopiedLog] = useState(false);
   const [selectedSlug, setSelectedSlug] = useState(() => projects[0]?.slug ?? "");
   const [activeJob, setActiveJob] = useState<CompanionJob | null>(null);
   const [runningMode, setRunningMode] = useState("");
+  const [isTerminalExpanded, setIsTerminalExpanded] = useState(false);
   const pollRef = useRef<number | null>(null);
+  const logRef = useRef<HTMLPreElement | null>(null);
 
   async function probeHealth() {
     setChecking(true);
@@ -84,6 +89,13 @@ export function LocalCompanionModal({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  useEffect(() => {
+    const el = logRef.current;
+    if (el) {
+      el.scrollTop = el.scrollHeight;
+    }
+  }, [activeJob?.log]);
+
   async function copyStartCmd() {
     try {
       await navigator.clipboard.writeText(START_COMMAND);
@@ -95,12 +107,23 @@ export function LocalCompanionModal({
     }
   }
 
+  async function copyTerminalLog() {
+    if (!activeJob?.log) return;
+    try {
+      await navigator.clipboard.writeText(activeJob.log);
+      setCopiedLog(true);
+      toast.success(t("已复制终端日志"));
+      window.setTimeout(() => setCopiedLog(false), 1800);
+    } catch {
+      toast.error(t("复制失败，请手动复制。"));
+    }
+  }
+
   async function runDirect(mode: "smoke" | "test" | "full") {
     const proj = projects.find((p) => p.slug === selectedSlug) ?? projects[0];
     if (!proj) return;
     setRunningMode(mode);
     try {
-      // Export the FULL runnable zip (run.py, run.sh, modules/*.py, pyproject.toml, experiment.py)
       const zipRes = await apiResponse(`/projects/${proj.id}/export`, {
         method: "POST",
         body: JSON.stringify({
@@ -142,7 +165,7 @@ export function LocalCompanionModal({
         } catch {
           // ignore transient poll errors
         }
-      }, 900);
+      }, 700);
     } catch (failure) {
       toast.error(
         failure instanceof Error && failure.message
@@ -155,17 +178,24 @@ export function LocalCompanionModal({
   }
 
   return (
-    <Modal title={t("本机伴侣直连（torchcode-local）")} onClose={onClose}>
+    <Modal
+      title={t("本机伴侣直连（torchcode-local）")}
+      onClose={onClose}
+      wide
+      className={isTerminalExpanded ? "companion-modal is-expanded" : "companion-modal"}
+    >
       <div className="companion-modal-body">
         <p className="muted">
-          {t("在你的电脑上启动轻量本机桥接后，网页会自动打包完整项目（含 run.sh / run.py / modules）同步到本地并通过 WSL2 / GPU 直跑，实时回传日志。")}
+          {t("通用多语言本机运行桥接：自动解包项目并识别 run.sh / Python / Rust (Cargo) / Node.js / Makefile / WSL2 GPU，实时无缓冲回传终端输出。")}
         </p>
 
         <div className={`companion-status-card ${health?.ok ? "is-online" : ""}`}>
           <div className="companion-status-head">
             <span className="companion-status-label">
               <Cpu size={14} />
-              {health?.ok ? t("已连接本机伴侣") : t("本机伴侣未运行")}
+              {health?.ok
+                ? t("已连接本机伴侣{0}", health.version ? ` v${health.version}` : "")
+                : t("本机伴侣未运行")}
             </span>
             <button type="button" className="button button-small" onClick={() => void probeHealth()} disabled={checking}>
               <RefreshCw size={12} className={checking ? "spin" : ""} />
@@ -174,10 +204,14 @@ export function LocalCompanionModal({
           </div>
           {health?.ok ? (
             <div className="companion-meta-pills">
-              <span className="wishlist-chip">{health.platform || "Local"}</span>
-              <span className="wishlist-chip">{health.gpu_name || "CPU"}</span>
-              {health.wsl_available && <span className="wishlist-chip">WSL2</span>}
-              {health.uv_available && <span className="wishlist-chip">uv</span>}
+              <span className="companion-pill">{health.platform || "Local"}</span>
+              {health.gpu_name && <span className="companion-pill is-accent">{health.gpu_name}</span>}
+              {(health.toolchains ?? [
+                ...(health.wsl_available ? ["WSL2"] : []),
+                ...(health.uv_available ? ["uv"] : []),
+              ]).map((tool) => (
+                <span key={tool} className="companion-pill">{tool}</span>
+              ))}
             </div>
           ) : (
             <>
@@ -195,34 +229,35 @@ export function LocalCompanionModal({
 
         {health?.ok && projects.length > 0 && (
           <div className="companion-run-box">
-            <label className="form-label">
-              {t("选择要直跑的项目")}
-              <Select value={selectedSlug} onValueChange={setSelectedSlug}>
-                <SelectTrigger className="wishlist-select">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {projects.map((p) => (
-                    <SelectItem key={p.id} value={p.slug}>
-                      {p.title} ({p.slug})
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </label>
-            <div className="companion-run-actions">
-              {(["smoke", "test", "full"] as const).map((mode) => (
-                <button
-                  key={mode}
-                  type="button"
-                  className={mode === "smoke" ? "button button-small button-primary" : "button button-small"}
-                  disabled={Boolean(runningMode) || activeJob?.status === "running"}
-                  onClick={() => void runDirect(mode)}
-                >
-                  <Play size={12} />
-                  {t("本机直跑 {0}", mode)}
-                </button>
-              ))}
+            <div className="companion-run-bar">
+              <div className="companion-project-picker">
+                <Select value={selectedSlug} onValueChange={setSelectedSlug}>
+                  <SelectTrigger aria-label={t("选择要直跑的项目")}>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {projects.map((p) => (
+                      <SelectItem key={p.id} value={p.slug}>
+                        {p.title} ({p.slug})
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="companion-run-actions">
+                {(["smoke", "test", "full"] as const).map((mode) => (
+                  <button
+                    key={mode}
+                    type="button"
+                    className={mode === "smoke" ? "button button-small button-primary" : "button button-small"}
+                    disabled={Boolean(runningMode) || activeJob?.status === "running"}
+                    onClick={() => void runDirect(mode)}
+                  >
+                    <Play size={12} />
+                    {t("本机直跑 {0}", mode)}
+                  </button>
+                ))}
+              </div>
             </div>
           </div>
         )}
@@ -230,16 +265,38 @@ export function LocalCompanionModal({
         {activeJob && (
           <div className="companion-log-box">
             <div className="companion-log-head">
-              <span>
+              <span className="companion-log-cmd">
                 <Terminal size={13} />
                 {activeJob.command}
               </span>
-              <span className={`wishlist-state status-${activeJob.status === "done" ? "done" : activeJob.status === "failed" ? "blocked" : "running"}`}>
-                {activeJob.status}
-                {activeJob.returncode !== null ? ` (${activeJob.returncode})` : ""}
-              </span>
+              <div className="companion-log-controls">
+                <span className={`companion-status-badge is-${activeJob.status}`}>
+                  {activeJob.status === "running" && <RefreshCw size={11} className="spin" />}
+                  {activeJob.status}
+                  {activeJob.returncode !== null ? ` (${activeJob.returncode})` : ""}
+                </span>
+                <button
+                  type="button"
+                  className="button button-small"
+                  disabled={!activeJob.log}
+                  onClick={() => void copyTerminalLog()}
+                >
+                  {copiedLog ? <Check size={12} /> : <Copy size={12} />}
+                  {t(copiedLog ? "已复制" : "复制日志")}
+                </button>
+                <button
+                  type="button"
+                  className="button button-small"
+                  onClick={() => setIsTerminalExpanded((v) => !v)}
+                >
+                  {isTerminalExpanded ? <Minimize2 size={12} /> : <Maximize2 size={12} />}
+                  {t(isTerminalExpanded ? "还原窗口" : "放大终端")}
+                </button>
+              </div>
             </div>
-            <pre className="companion-log-pre">{activeJob.log || t("正在等待输出…")}</pre>
+            <pre ref={logRef} className={`companion-log-pre ${isTerminalExpanded ? "is-expanded" : ""}`}>
+              {activeJob.log || t("正在启动进程并等待输出…")}
+            </pre>
           </div>
         )}
       </div>

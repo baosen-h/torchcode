@@ -1,10 +1,10 @@
-"""TorchCode Local Companion Runner (`torchcode-local`).
+"""TorchCode Local Companion Runner (`torchcode-local` v1.2).
 
-Zero-dependency localhost HTTP bridge that connects TorchCode Web directly to
-your local Windows / WSL2 + RTX GPU environment:
-  - GET  /health         — detect OS, WSL2, GPU, uv
-  - GET  /discover-envs  — auto-scan verified WSL2/uv/Python environments (zero human path typing)
-  - POST /run            — unpack full exported project zip (or files) and run smoke/test/full via WSL2 or Python
+Zero-dependency localhost HTTP bridge connecting TorchCode Web to your local
+multi-language runtime (Python / PyTorch / WSL2 + RTX GPU / Rust / C++ / Node.js / CUDA):
+  - GET  /health         — detect OS, WSL2, GPU, uv, and installed language toolchains
+  - GET  /discover-envs  — auto-scan verified WSL2/uv and local Python environments
+  - POST /run            — unpack full exported zip (or files) and run via WSL2/Python/Cargo/Node/Make with unbuffered live logs
   - GET  /jobs/<id>      — poll live stdout/stderr stream and exit status
 
 Usage:
@@ -17,6 +17,7 @@ import argparse
 import base64
 import io
 import json
+import os
 import platform
 import re
 import shutil
@@ -34,13 +35,22 @@ ALLOWED_ORIGIN_RE = re.compile(
     r"^(https://torchcode\.duckdns\.org|http://127\.0\.0\.1(:\d+)?|http://localhost(:\d+)?)$"
 )
 SAFE_SLUG_RE = re.compile(r"[^A-Za-z0-9._-]+")
-MAX_LOG_CHARS = 64_000
+MAX_LOG_CHARS = 128_000
 
 _JOBS_LOCK = threading.Lock()
 _JOBS: dict[str, dict[str, Any]] = {}
+_RUNTIME_CACHE_LOCK = threading.Lock()
+_RUNTIME_CACHE: tuple[float, dict[str, Any]] | None = None
+_RUNTIME_CACHE_TTL_SECONDS = 30.0
 
 
-def detect_runtime_info() -> dict[str, Any]:
+def detect_runtime_info(force_refresh: bool = False) -> dict[str, Any]:
+    global _RUNTIME_CACHE
+    now = time.monotonic()
+    with _RUNTIME_CACHE_LOCK:
+        if not force_refresh and _RUNTIME_CACHE is not None and (now - _RUNTIME_CACHE[0]) < _RUNTIME_CACHE_TTL_SECONDS:
+            return dict(_RUNTIME_CACHE[1])
+
     wsl_bin = shutil.which("wsl")
     uv_bin = shutil.which("uv")
     gpu_name = ""
@@ -51,22 +61,49 @@ def detect_runtime_info() -> dict[str, Any]:
                 [nvidia_smi, "--query-gpu=name", "--format=csv,noheader"],
                 capture_output=True,
                 text=True,
+                encoding="utf-8",
+                errors="replace",
                 timeout=3,
             )
             if proc.returncode == 0:
                 gpu_name = (proc.stdout.strip().splitlines() or [""])[0].strip()
         except (OSError, subprocess.SubprocessError):
             gpu_name = ""
-    return {
+
+    toolchains: list[str] = []
+    if shutil.which("python") or shutil.which("python3"):
+        toolchains.append("Python")
+    if uv_bin:
+        toolchains.append("uv")
+    if wsl_bin:
+        toolchains.append("WSL2")
+    if gpu_name:
+        toolchains.append("CUDA GPU")
+    if shutil.which("node"):
+        toolchains.append("Node.js")
+    if shutil.which("cargo") or shutil.which("rustc"):
+        toolchains.append("Rust")
+    if shutil.which("g++") or shutil.which("clang++") or shutil.which("cl"):
+        toolchains.append("C/C++")
+    if shutil.which("go"):
+        toolchains.append("Go")
+    if shutil.which("nvcc"):
+        toolchains.append("NVCC")
+
+    info = {
         "ok": True,
         "service": "torchcode-local",
-        "version": "1.1",
+        "version": "1.2",
         "platform": platform.system(),
         "wsl_available": bool(wsl_bin),
         "uv_available": bool(uv_bin),
         "gpu_name": gpu_name or None,
+        "toolchains": toolchains,
         "workspace_root": str(RUNS_ROOT),
     }
+    with _RUNTIME_CACHE_LOCK:
+        _RUNTIME_CACHE = (time.monotonic(), info)
+    return dict(info)
 
 
 def discover_local_environments() -> list[dict[str, Any]]:
@@ -78,34 +115,41 @@ def discover_local_environments() -> list[dict[str, Any]]:
 
     if info["wsl_available"]:
         scan_script = (
-            "for d in ~/* ~/.local/share/torchcode-venvs/*; do "
-            "  if [ -d \"$d/.venv\" ] && [ -f \"$d/pyproject.toml\" ]; then "
-            "    printf 'UV_DIR|%s\\n' \"$d\"; "
-            "  elif [ -x \"$d/bin/python\" ]; then "
-            "    printf 'VENV_PY|%s/bin/python\\n' \"$d\"; "
-            "  fi; "
-            "done"
+            'printf "HOME|%s\\n" "$HOME"\n'
+            'for d in "$HOME"/* "$HOME"/.local/share/torchcode-venvs/*; do\n'
+            '  if [ -d "$d/.venv" ] && [ -f "$d/pyproject.toml" ]; then\n'
+            '    printf "UV_DIR|%s\\n" "$d"\n'
+            '  elif [ -x "$d/bin/python" ]; then\n'
+            '    printf "VENV_PY|%s/bin/python\\n" "$d"\n'
+            '  fi\n'
+            'done\n'
         )
         try:
             proc = subprocess.run(
-                ["wsl", "bash", "-lc", scan_script],
+                ["wsl", "bash", "-s"],
+                input=scan_script.encode("utf-8"),
                 capture_output=True,
-                text=True,
-                timeout=6,
+                timeout=12,
             )
             if proc.returncode == 0:
-                home_proc = subprocess.run(
-                    ["wsl", "bash", "-lc", "printf '%s' \"$HOME\""],
-                    capture_output=True,
-                    text=True,
-                    timeout=4,
-                )
-                wsl_home = (home_proc.stdout or "").strip()
-                for line in proc.stdout.splitlines():
+                stdout_text = proc.stdout.decode("utf-8", errors="replace")
+                wsl_home = ""
+                parsed_lines: list[tuple[str, str]] = []
+                for line in stdout_text.splitlines():
                     if "|" not in line:
                         continue
                     kind, raw_path = line.split("|", 1)
-                    display_path = raw_path.replace(wsl_home, "~", 1) if wsl_home and raw_path.startswith(wsl_home) else raw_path
+                    kind, raw_path = kind.strip(), raw_path.strip()
+                    if kind == "HOME":
+                        wsl_home = raw_path
+                    else:
+                        parsed_lines.append((kind, raw_path))
+                for kind, raw_path in parsed_lines:
+                    display_path = (
+                        raw_path.replace(wsl_home, "~", 1)
+                        if wsl_home and raw_path.startswith(wsl_home)
+                        else raw_path
+                    )
                     if kind == "UV_DIR":
                         cmd = f"cd {display_path} && uv run"
                         if cmd not in seen_commands:
@@ -124,7 +168,7 @@ def discover_local_environments() -> list[dict[str, Any]]:
                                 "name": f"WSL2 · {Path(raw_path).parent.parent.name} (.venv)",
                                 "kind": "wsl-venv",
                                 "command": display_path,
-                                "note": "自动发现的 WSL2 虚拟环境",
+                                "note": "自动发现的 WSL2 独立虚拟环境",
                                 "isDefault": False,
                             })
         except (OSError, subprocess.SubprocessError):
@@ -146,7 +190,7 @@ def discover_local_environments() -> list[dict[str, Any]]:
         seen_commands.add(py_bin)
         discovered.append({
             "name": f"{platform.system()} · 默认 Python",
-            "kind": "windows-venv" if platform.system() == "Windows" else "custom",
+            "kind": "windows" if platform.system() == "Windows" else "wsl-venv",
             "command": py_bin,
             "note": "自动发现的系统 Python 解释器",
             "isDefault": len(discovered) == 0,
@@ -179,7 +223,6 @@ def unpack_project_workspace(project_dir: Path, payload: dict[str, Any]) -> None
         raw_zip = base64.b64decode(zip_b64)
         with zipfile.ZipFile(io.BytesIO(raw_zip)) as zf:
             names = [n for n in zf.namelist() if not n.endswith("/")]
-            # Strip single common top-level folder (e.g. "cs336-2/run.py" -> "run.py")
             roots = {Path(n).parts[0] for n in names if len(Path(n).parts) > 1}
             strip_prefix = f"{next(iter(roots))}/" if len(roots) == 1 and all(n.startswith(f"{next(iter(roots))}/") for n in names) else ""
             for info in zf.infolist():
@@ -193,7 +236,10 @@ def unpack_project_workspace(project_dir: Path, payload: dict[str, Any]) -> None
                 if not str(dest).startswith(str(project_dir.resolve())):
                     raise ValueError(f"zip member escapes project dir: {info.filename}")
                 dest.parent.mkdir(parents=True, exist_ok=True)
-                dest.write_bytes(zf.read(info))
+                content = zf.read(info)
+                if dest.suffix == ".sh":
+                    content = content.replace(b"\r\n", b"\n")
+                dest.write_bytes(content)
         return
 
     files = payload.get("files") or []
@@ -210,6 +256,33 @@ def unpack_project_workspace(project_dir: Path, payload: dict[str, Any]) -> None
         dest.write_text(str(item.get("content") or ""), encoding="utf-8", newline="\n")
 
 
+def resolve_project_command(project_dir: Path, mode: str) -> tuple[list[str], str]:
+    """Select the right multi-language runner command for the unpacked workspace."""
+    has_run_sh = (project_dir / "run.sh").is_file()
+    has_run_py = (project_dir / "run.py").is_file()
+    has_cargo = (project_dir / "Cargo.toml").is_file()
+    has_pkg_json = (project_dir / "package.json").is_file()
+    has_makefile = (project_dir / "Makefile").is_file()
+    wsl_bin = shutil.which("wsl")
+
+    if platform.system() == "Windows" and wsl_bin and has_run_sh:
+        wsl_dir = to_wsl_path(project_dir)
+        return [wsl_bin, "bash", "-lc", f"cd '{wsl_dir}' && PYTHONUNBUFFERED=1 bash run.sh {mode}"], f"WSL2 · bash run.sh {mode}"
+    if has_run_sh and shutil.which("bash"):
+        return ["bash", "run.sh", mode], f"bash run.sh {mode}"
+    if has_run_py:
+        return [shutil.which("python") or "python", "-u", "run.py", mode], f"python -u run.py {mode}"
+    if has_cargo and shutil.which("cargo"):
+        sub = ["test"] if mode == "test" else (["run"] if mode == "smoke" else ["run", "--release"])
+        return ["cargo", *sub], f"cargo {' '.join(sub)}"
+    if has_pkg_json and shutil.which("npm"):
+        sub = ["test"] if mode == "test" else ["run", mode]
+        return ["npm", *sub], f"npm {' '.join(sub)}"
+    if has_makefile and shutil.which("make"):
+        return ["make", mode], f"make {mode}"
+    raise ValueError("项目包中未找到可识别的入口（run.sh / run.py / Cargo.toml / package.json / Makefile）。")
+
+
 def start_project_job(payload: dict[str, Any]) -> dict[str, Any]:
     slug = SAFE_SLUG_RE.sub("-", str(payload.get("slug") or "project").strip()).strip("-.") or "project"
     mode = str(payload.get("mode") or "smoke").strip()
@@ -218,28 +291,15 @@ def start_project_job(payload: dict[str, Any]) -> dict[str, Any]:
 
     project_dir = RUNS_ROOT / slug
     unpack_project_workspace(project_dir, payload)
+    command, display_cmd = resolve_project_command(project_dir, mode)
 
     job_id = uuid4().hex[:12]
-    has_run_sh = (project_dir / "run.sh").is_file()
-    has_run_py = (project_dir / "run.py").is_file()
-    wsl_bin = shutil.which("wsl")
-
-    if platform.system() == "Windows" and wsl_bin and has_run_sh:
-        wsl_dir = to_wsl_path(project_dir)
-        command = [wsl_bin, "bash", "-lc", f"cd '{wsl_dir}' && bash run.sh {mode}"]
-    elif has_run_sh and shutil.which("bash"):
-        command = ["bash", "run.sh", mode]
-    elif has_run_py:
-        command = [shutil.which("python") or "python", "run.py", mode]
-    else:
-        raise ValueError("项目压缩包中未找到 run.sh 或 run.py，请先在网页中重新生成完整项目包。")
-
     job = {
         "id": job_id,
         "slug": slug,
         "mode": mode,
         "status": "running",
-        "command": " ".join(command),
+        "command": display_cmd,
         "cwd": str(project_dir),
         "started_at": time.time(),
         "finished_at": None,
@@ -251,14 +311,18 @@ def start_project_job(payload: dict[str, Any]) -> dict[str, Any]:
 
     def _runner() -> None:
         try:
+            env = os.environ.copy()
+            env["PYTHONUNBUFFERED"] = "1"
             proc = subprocess.Popen(
                 command,
                 cwd=str(project_dir),
+                env=env,
                 stdout=subprocess.PIPE,
                 stderr=subprocess.STDOUT,
                 text=True,
                 encoding="utf-8",
                 errors="replace",
+                bufsize=1,
             )
             assert proc.stdout is not None
             for line in proc.stdout:
@@ -349,7 +413,7 @@ def main() -> None:
         raise SystemExit("Refusing to bind non-loopback address for security.")
     server = ThreadingHTTPServer((args.host, args.port), CompanionHandler)
     info = detect_runtime_info()
-    print(f"[torchcode-local] listening on http://{args.host}:{args.port} | gpu={info['gpu_name']} | wsl={info['wsl_available']}", flush=True)
+    print(f"[torchcode-local] v{info['version']} listening on http://{args.host}:{args.port} | gpu={info['gpu_name']} | toolchains={info['toolchains']}", flush=True)
     try:
         server.serve_forever()
     except KeyboardInterrupt:

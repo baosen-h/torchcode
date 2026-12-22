@@ -135,19 +135,25 @@ jobs:
               --exclude='.venv/' \
               --exclude='data/' \
               --exclude='web/node_modules/' \
-              --exclude='web/.next/cache/' \
+              --exclude='web/.next/' \
+              --exclude='web/.next.staging/' \
               --exclude='__pycache__/' \
               --exclude='*.pyc' \
               --exclude='quality-report.json' \
               -e "ssh -i ~/.ssh/deploy_key -p $VPS_PORT -o ServerAliveInterval=10 -o ConnectTimeout=20" \
               ./ "$VPS_USER@$VPS_HOST:$REMOTE_DIR/"; then
               echo "Sync succeeded on attempt $attempt"
-              exit 0
+              break
             fi
             echo "Sync attempt $attempt failed; retrying..."
             sleep 3
+            if [ $attempt -eq 3 ]; then exit 1; fi
           done
-          exit 1
+          # Sync prebuilt Next.js bundle to staging dir so live web server never hits ChunkLoadError mid-sync
+          rsync -az --delete \
+            --exclude='cache/' \
+            -e "ssh -i ~/.ssh/deploy_key -p $VPS_PORT -o ServerAliveInterval=10 -o ConnectTimeout=20" \
+            ./web/.next/ "$VPS_USER@$VPS_HOST:$REMOTE_DIR/web/.next.staging/"
 
       - name: Install changed deps, sync course pack, build web, restart, and verify
         if: steps.check_secrets.outputs.ready == 'true'
@@ -208,7 +214,13 @@ jobs:
             fi
 
             systemctl disable --now torchcode-daily.timer torchcode-daily-supplement.timer torchcode-daily.service torchcode-daily-supplement.service torchcode-daily-recovery.service 2>/dev/null || true
+            if [ -d "\$APP_DIR/web/.next.staging" ]; then
+              rm -rf "\$APP_DIR/web/.next.old"
+              if [ -d "\$APP_DIR/web/.next" ]; then mv "\$APP_DIR/web/.next" "\$APP_DIR/web/.next.old"; fi
+              mv "\$APP_DIR/web/.next.staging" "\$APP_DIR/web/.next"
+            fi
             systemctl restart torchcode-account-api torchcode-account-web
+            rm -rf "\$APP_DIR/web/.next.old"
             sleep 3
             systemctl is-active torchcode-account-api torchcode-account-web
             curl -fsS http://127.0.0.1:8002/api/health

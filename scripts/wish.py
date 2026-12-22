@@ -126,6 +126,8 @@ def cmd_next(args) -> int:
             for fb in feedbacks:
                 stamp = (fb.get("created_at") or "")[:16].replace("T", " ")
                 print(f"- [{fb.get('status', 'active')}] {stamp}: {fb.get('feel', '')}")
+                for att in fb.get("attachments") or []:
+                    print(f"    ↳ 附件：{ATTACHMENT_DIR / wish['id'] / (att['id'] + '_' + Path(att['filename']).name)}")
         if paths:
             print()
             print("附件：")

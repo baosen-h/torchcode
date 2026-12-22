@@ -220,6 +220,20 @@
   ],
   "changes": [
     {
+      "id": "feedback-attachments-editable-wide-companion-and-live-plugins",
+      "date": "2026-12-22",
+      "title": {
+        "zh-CN": "支持反馈绑定专属截图与编辑当前反馈、宽屏多语言本机伴侣终端、真正可热插拔主题/功能插件与旋转加载动效",
+        "en": "Add per-feedback attachments & active editing, wide multi-language Local Runner terminal, live toggleable/uninstallable plugins, and spinner animation"
+      },
+      "summary": {
+        "zh-CN": "全面回应许愿池实测痛点与 `b47d1224a7a7` 加载动画修复：1）为 wish_attachments 新增 feedback_id 列及 PATCH /api/wishes/{id}/feedback/{fb_id}，在体验反馈框 Ctrl+V 贴图自动绑定到本条反馈并在对应历史卡片内嵌展示，且支持修改/补图当前待处理反馈同时锁定历史记录不可删改；2）升级 scripts/torchcode_local.py 至 v1.2（自动检测 Python/WSL2/CUDA/Rust/Node/C++/Go 工具链、多语言入口识别、PYTHONUNBUFFERED=1 无缓冲实时流与 CRLF 修正），并将「本机伴侣」升级为 980px/1320px 宽屏终端（支持放大/还原、复制日志与独立药丸样式）；3）在 /plugins 上线真正的可热插拔主题与功能插件引擎（PluginRuntimeHost），支持实时开关 4 套内置主题/功能插件、安装自定义主题/CSS/技能插件与一键卸载删除；4）补齐全局 .spin 旋转动画修复运行中圆环静止问题，并在 deploy.yml 改为 .next.staging 原子切换以消除部署瞬间 ChunkLoadError。",
+        "en": "Resolve live feedback pain points and fix the frozen running spinner (b47d1224a7a7): (1) bind wish attachments via feedback_id and add PATCH /api/wishes/{id}/feedback/{fb_id} so screenshots stay attached to their feedback card and active feedback can be edited while preserving immutable history; (2) upgrade scripts/torchcode_local.py to v1.2 with multi-language runners (run.sh, Python, Rust Cargo, Node.js, Makefile), unbuffered streaming, and a wide expandable terminal UI; (3) turn /plugins into a real live-toggleable & 1-click uninstallable plugin engine (PluginRuntimeHost) with built-in theme/feature plugins plus custom plugin installation; (4) restore .spin CSS animation site-wide and switch deploy.yml to atomic .next.staging swaps to eliminate mid-deploy ChunkLoadError."
+      },
+      "problemKey": "torchcode-build.resolve-local-runner-command",
+      "problemId": "custom_efcbb4c3949d588aad0719041a13a74d"
+    },
+    {
       "id": "plugins-hub-agent-env-immutable-feedback-and-motion-craft",
       "date": "2026-12-22",
       "title": {

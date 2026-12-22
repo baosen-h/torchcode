@@ -2009,37 +2009,125 @@ body {
   flex-wrap: wrap;
   gap: 8px;
 }
+.companion-modal {
+  width: min(980px, calc(100vw - 32px)) !important;
+}
+.companion-modal.is-expanded {
+  width: min(1320px, calc(100vw - 24px)) !important;
+}
+.companion-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--border-subtle);
+  background: var(--surface-2);
+  color: var(--ink-1);
+  font-family: var(--font-mono), Consolas, monospace;
+  font-size: 12px;
+  line-height: 1.35;
+}
+.companion-pill.is-accent {
+  border-color: color-mix(in srgb, var(--accent-warm) 40%, var(--border-subtle));
+  background: color-mix(in srgb, var(--accent-warm) 10%, var(--surface-2));
+  color: var(--ink-0);
+}
+.companion-run-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.companion-project-picker {
+  flex: 1 1 280px;
+  min-width: 0;
+}
 .companion-log-box {
   display: grid;
-  gap: 8px;
+  gap: 10px;
   border: 1px solid var(--border-subtle);
-  border-radius: 10px;
-  background: var(--surface-0);
-  padding: 10px 12px;
+  border-radius: 12px;
+  background: #090a0d;
+  padding: 12px 14px;
 }
 .companion-log-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap;
   gap: 8px;
   font-size: 12px;
   color: var(--ink-1);
 }
-.companion-log-head > span:first-child {
+.companion-log-cmd {
   display: inline-flex;
   align-items: center;
   gap: 6px;
   font-family: var(--font-mono), Consolas, monospace;
+  color: var(--ink-0);
+}
+.companion-log-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.companion-status-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--border-subtle);
+  background: var(--surface-2);
+  font-family: var(--font-mono), Consolas, monospace;
+  font-size: 12px;
+}
+.companion-status-badge.is-running {
+  color: #f0b849;
+  border-color: rgba(223, 163, 41, 0.38);
+  background: rgba(223, 163, 41, 0.12);
+}
+.companion-status-badge.is-done {
+  color: #54cc95;
+  border-color: rgba(84, 204, 149, 0.34);
+  background: rgba(84, 204, 149, 0.12);
+}
+.companion-status-badge.is-failed {
+  color: #ee8881;
+  border-color: rgba(233, 125, 119, 0.38);
+  background: rgba(233, 125, 119, 0.12);
 }
 .companion-log-pre {
   margin: 0;
-  max-height: 240px;
+  min-height: 300px;
+  max-height: 55vh;
   overflow: auto;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: #060709;
+  border: 1px solid rgba(255, 255, 255, 0.06);
   font-family: var(--font-mono), Consolas, monospace;
-  font-size: 12px;
-  line-height: 1.55;
-  color: var(--ink-1);
+  font-size: 13px;
+  line-height: 1.65;
+  color: #e4e4eb;
   white-space: pre-wrap;
+  word-break: break-word;
+}
+.companion-log-pre.is-expanded {
+  min-height: 440px;
+  max-height: 74vh;
+}
+
+/* Global spin animation for running loaders & refresh icons (fixes b47d1224a7a7) */
+@keyframes tcSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.spin {
+  animation: tcSpin 900ms linear infinite;
+  transform-origin: center;
 }
 
 /* Emil Kowalski (animations.dev) + Vercel Geist + Linear tactile motion & specular craft */
@@ -2403,6 +2491,47 @@ dialog.modal[open]::backdrop {
 }
 .plugin-review-row:hover {
   border-color: var(--accent-warm);
+}
+.plugin-card.is-enabled {
+  border-color: color-mix(in srgb, var(--accent-warm) 45%, var(--border-subtle));
+  background: color-mix(in srgb, var(--accent-warm) 5%, var(--surface-1));
+}
+.plugin-title-line {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.plugin-swatch {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.14);
+}
+.plugin-uninstall-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12.5px;
+  color: var(--ink-2);
+}
+.plugin-uninstall-btn:hover {
+  color: var(--status-danger);
+}
+.plugin-color-input-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 7px;
+}
+.plugin-color-input-row input[type="color"] {
+  width: 40px;
+  height: 36px;
+  padding: 2px;
+  border-radius: 8px;
+  border: 1px solid var(--border-subtle);
+  background: var(--surface-0);
+  cursor: pointer;
 }
 @media (max-width: 900px) {
   .plugins-bottom-grid {
