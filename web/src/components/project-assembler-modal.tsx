@@ -1357,7 +1357,7 @@ export function ProjectAssemblerModal({
               </p>
             )}
             <p className="muted project-export-intro">
-              {t("粘贴 Web AI 返回的完整回复（支持 ```json 代码块）。如果 JSON 中带有 problems，系统会一次性同时导入新题目并创建项目。")}
+              {t("粘贴 Web AI 返回的完整回复（支持 ```json 代码块；新题自动支持「轻松学 · 直觉模式」与公式渲染）。如果 JSON 中带有 problems，系统会一次性同时导入新题目并更新或创建项目。")}
             </p>
             <textarea
               className="field project-json-input"

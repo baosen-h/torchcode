@@ -53,70 +53,146 @@ export interface CoreLineChallenge {
 }
 
 export interface IntuitionPlaybook {
+  source: "ai" | "auto";
   spark: string;
   takeaway: string;
   referenceCode: string;
   challenges: CoreLineChallenge[];
 }
 
+interface RawAiDistractor {
+  code?: string;
+  reason?: string;
+  reason_en?: string;
+}
+
+interface RawAiCheckpoint {
+  title?: string;
+  title_en?: string;
+  before_lines?: string[];
+  after_lines?: string[];
+  indent?: string;
+  prefix?: string;
+  answer?: string;
+  suffix?: string;
+  explanation?: string;
+  explanation_en?: string;
+  distractors?: RawAiDistractor[];
+}
+
+interface RawAiIntuition {
+  analogy?: string;
+  analogy_en?: string;
+  takeaway?: string;
+  takeaway_en?: string;
+  checkpoints?: RawAiCheckpoint[];
+}
+
+const INTUITION_COMMENT_RE = /<!--\s*torchcode:intuition\s*\n([\s\S]*?)\n-->/;
+
 const VALIDATION_LINE_RE =
   /^\s*(?:if\s+.*:\s*$|raise\s+|assert\s+|import\s+|from\s+|#|def\s+|class\s+|"""|'''|\)|\}|\]|pass\b|try:|except\b|finally:)/;
 
 const CORE_SIGNAL_RULES: {
+  id: string;
   pattern: RegExp;
   tag: string;
   explain: string;
   distractors: (expr: string) => { label: string; hint: string }[];
 }[] = [
   {
-    pattern: /softmax\s*\(/i,
-    tag: "归一化概率权重",
-    explain: "沿最后一维（key 维度）做 Softmax，把注意力分数转成和为 1 的权重分布。",
+    id: "checkpoint",
+    pattern: /checkpoint\s*\(|use_reentrant/i,
+    tag: "梯度检查点与激活重算",
+    explain: "前向仅保留检查点输入、丢弃中间激活，反向传播时再按需重算，用少量计算换取显存大幅下降。",
     distractors: (expr) => [
       {
-        label: expr.includes("dim=-1") ? expr.replace("dim=-1", "dim=0") : expr.replace(/softmax\(/i, "sigmoid("),
-        hint: "沿 batch 维做 softmax 或用 sigmoid 会破坏每个 query 对所有 key 的概率和为 1。",
+        label: expr.includes("use_reentrant=False")
+          ? expr.replace("use_reentrant=False", "use_reentrant=True")
+          : expr.replace(/checkpoint\(/i, "no_grad("),
+        hint: "关闭梯度或误设重入模式会破坏反向重算链路，甚至让梯度全部丢失。",
       },
       {
-        label: expr.replace(/softmax/i, "log_softmax"),
-        hint: "log_softmax 输出负数对数概率，直接和 V 相乘会导致输出数值意义完全错误。",
+        label: expr.replace(/torch\.utils\.checkpoint\.checkpoint|checkpoint/i, "lambda fn, *a, **kw: fn(*a)"),
+        hint: "直接执行普通前向会缓存全部中间激活，完全失去省显存的意义。",
       },
     ],
   },
   {
-    pattern: /sqrt\s*\(|math\.sqrt|\*\*\s*0\.5/i,
-    tag: "缩放点积防梯度饱和",
-    explain: "除以 √d_k 控制点积方差稳定在 O(1)，避免 Softmax 进入梯度接近 0 的饱和区。",
-    distractors: (expr) => [
-      {
-        label: expr.includes("/") ? expr.replace("/", "*") : `${expr} * 2`,
-        hint: "乘以缩放因子反而会放大方差，让 Softmax 迅速饱和、梯度消失。",
-      },
-      {
-        label: expr.replace(/\/\s*(?:math\.)?sqrt\([^)]*\)/i, "").trim() || `${expr} + 1.0`,
-        hint: "不除以 √d_k 时，高维点积方差随 d_k 线性增长，容易产生极端锐化权重。",
-      },
-    ],
-  },
-  {
+    id: "autocast",
     pattern: /autocast\s*\(/i,
     tag: "混合精度上下文管理",
-    explain: "torch.autocast 自动为矩阵乘启用低精度加速，同时将 LayerNorm/Softmax 等保持在 FP32 稳住数值精度。",
+    explain: "`torch.autocast` 自动把矩阵乘送入低精度 Tensor Core 加速，同时将 LayerNorm / Softmax 保留在 FP32 稳住数值精度。",
     distractors: (expr) => [
       {
         label: expr.replace(/autocast/i, "no_grad"),
-        hint: "no_grad 会关闭梯度计算，无法用于需要反向传播的训练/微调测量。",
+        hint: "`no_grad` 会彻底关闭梯度计算，无法用于需要反向传播的训练/微调测量。",
       },
       {
         label: expr.replace(/dtype\s*=\s*[^,)]+/i, "dtype=torch.int8"),
-        hint: "autocast 仅支持浮点半精度（bf16/fp16），不能直接对前向使用 int8。",
+        hint: "`autocast` 仅支持浮点半精度（`bf16`/`fp16`），不能直接对前向使用 `int8`。",
       },
     ],
   },
   {
+    id: "softmax",
+    pattern: /softmax\s*\(/i,
+    tag: "归一化概率权重",
+    explain: "沿最后一维（key 维度）做 Softmax，把注意力分数转成和为 1 的概率权重分布。",
+    distractors: (expr) => [
+      {
+        label: expr.includes("dim=-1") ? expr.replace("dim=-1", "dim=0") : expr.replace(/softmax\(/i, "sigmoid("),
+        hint: "沿 batch 维做 softmax 或用 `sigmoid` 会破坏每个 query 对所有 key 权重和为 1 的约束。",
+      },
+      {
+        label: expr.replace(/softmax/i, "log_softmax"),
+        hint: "`log_softmax` 输出负数对数概率，直接和 $V$ 相乘会导致输出数值意义完全错误。",
+      },
+    ],
+  },
+  {
+    id: "scale-rms",
+    pattern: /rsqrt\s*\(|sqrt\s*\(|math\.sqrt|\*\*\s*0\.5/i,
+    tag: "缩放与方差稳定",
+    explain: "用 $\\frac{1}{\\sqrt{d_k}}$ 或 `rsqrt` 把点积/特征尺度稳在 $O(1)$，防止数值溢出或 Softmax 梯度饱和。",
+    distractors: (expr) => [
+      {
+        label: expr.includes("rsqrt")
+          ? expr.replace("rsqrt", "sqrt")
+          : expr.includes("/")
+            ? expr.replace("/", "*")
+            : `${expr} * 2`,
+        hint: "把倒数/除法改成乘法或 `sqrt` 会反方向放大方差，让数值爆炸或梯度消失。",
+      },
+      {
+        label: expr.replace(/\/\s*(?:math\.)?sqrt\([^)]*\)/i, "").trim() || `${expr} + 1.0`,
+        hint: "省略缩放因子时，高维方差随维度 $d$ 线性增长，极易出现极端锐化权重。",
+      },
+    ],
+  },
+  {
+    id: "mask",
+    pattern: /masked_fill|triu\s*\(|tril\s*\(/i,
+    tag: "因果掩码与信息屏蔽",
+    explain: "在 Softmax 之前把未来位置置为 $-\\infty$，保证归一化后严格不泄露未来 token。",
+    distractors: (expr) => [
+      {
+        label: expr.includes("-inf")
+          ? expr.replace(/float\(["']-inf["']\)|-float\(["']inf["']\)/i, "0.0")
+          : expr.replace(/triu/i, "tril"),
+        hint: "填 `0.0` 在 Softmax 后仍会分得 $e^0 = 1$ 的正权重；改用 `tril` 则会遮反方向。",
+      },
+      {
+        label: expr.includes("diagonal=1") ? expr.replace("diagonal=1", "diagonal=0") : "scores",
+        hint: "`diagonal=0` 会把主对角线（当前 token 自身）也一起遮掉，导致整行出现 `NaN`。",
+      },
+    ],
+  },
+  {
+    id: "matmul",
     pattern: /matmul|einsum|@/i,
     tag: "核心张量矩阵乘",
-    explain: "用矩阵乘法并行完成所有 token/特征维度的线性映射或注意力加权聚合。",
+    explain: "用矩阵乘法并行完成所有 token 或特征通道之间的线性投影与加权聚合。",
     distractors: (expr) => [
       {
         label: expr.includes("transpose(-2, -1)")
@@ -128,18 +204,35 @@ const CORE_SIGNAL_RULES: {
       },
       {
         label: expr.includes("@") ? expr.replace("@", "+") : `${expr} * 0.0`,
-        hint: "加法不会产生特征通道之间的交互混合。",
+        hint: "加法不会产生特征维度之间的跨通道交互。",
       },
     ],
   },
   {
-    pattern: /backward\s*\(|grad|zero_grad/i,
-    tag: "反向传播与梯度流",
-    explain: "正确清空旧梯度并触发反向传播，才能准确计算当前步参数梯度与真实反向耗时。",
+    id: "memory-sync",
+    pattern: /cuda\.synchronize|max_memory_allocated|reset_peak_memory_stats|_record_memory_history/i,
+    tag: "GPU 异步同步与显存采样",
+    explain: "CUDA Kernel 默认异步入队；必须显式同步或重置峰值统计，测得的耗时与显存才真实可信。",
+    distractors: (expr) => [
+      {
+        label: expr.includes("synchronize") ? "pass  # skip CUDA sync" : expr.replace(/max_memory_allocated/i, "memory_reserved"),
+        hint: "不等待 GPU 同步只会测到 CPU 发令耗时；混淆 `reserved` 与 `allocated` 会把缓存池误算为峰值激活。",
+      },
+      {
+        label: "torch.cuda.empty_cache()",
+        hint: "`empty_cache` 仅向驱动归还空闲块，既不能替代同步计时，也会引入额外分配抖动。",
+      },
+    ],
+  },
+  {
+    id: "grad-step",
+    pattern: /backward\s*\(|zero_grad|optimizer\.step/i,
+    tag: "反向传播与梯度更新",
+    explain: "清空旧梯度并触发反向传播，才能准确计算当前步参数梯度与真实训练步耗时。",
     distractors: (expr) => [
       {
         label: expr.includes("backward") ? expr.replace("backward", "detach") : `${expr}  # skipped`,
-        hint: "detach 会切断计算图，梯度不会回传到参数。",
+        hint: "`detach` 会切断计算图，梯度完全不会回传到模型参数。",
       },
       {
         label: expr.includes("zero_grad") ? "pass  # keep stale grads" : "loss.item()",
@@ -148,9 +241,30 @@ const CORE_SIGNAL_RULES: {
     ],
   },
   {
-    pattern: /cross_entropy|mse_loss|LayerNorm|rsqrt|clamp|exp\(|sum\(|mean\(|scatter_|masked_fill|register_forward_hook/i,
+    id: "tensor-layout",
+    pattern: /torch\.cat\s*\(|transpose\s*\(|contiguous\s*\(|permute\s*\(/i,
+    tag: "张量维度重排与拼接",
+    explain: "正确对齐 `(B, H, S, d_k)` 等多维布局，是后续批量矩阵乘与缓存拼接成立的前提。",
+    distractors: (expr) => [
+      {
+        label: expr.includes("dim=2")
+          ? expr.replace("dim=2", "dim=1")
+          : expr.includes("transpose(1, 2)")
+            ? expr.replace("transpose(1, 2)", "transpose(0, 1)")
+            : expr.replace(/\.contiguous\(\)/g, ""),
+        hint: "操作错维度会混淆批次、头数与序列轴；漏掉 `.contiguous()` 会在 `.view()` 时报错。",
+      },
+      {
+        label: expr.includes("cat(") ? expr.replace("cat(", "stack(") : `${expr}.flatten()`,
+        hint: "`stack` 会凭空多插一维，`flatten` 则会丢失结构轴。",
+      },
+    ],
+  },
+  {
+    id: "core-op",
+    pattern: /cross_entropy|mse_loss|LayerNorm|silu\(|gelu\(|clamp|exp\(|sum\(|mean\(|scatter_|gather\(|topk\(|register_forward_hook/i,
     tag: "关键算子与数值计算",
-    explain: "这是承载核心数学/系统行为的关键算子调用，决定了输出分布或监控数据的准确性。",
+    explain: "这是承载核心数学或系统行为的关键算子调用，直接决定了输出分布与数值精度。",
     distractors: (expr) => [
       {
         label: expr.includes("keepdim=True")
@@ -160,36 +274,43 @@ const CORE_SIGNAL_RULES: {
             : expr.includes("sum(")
               ? expr.replace("sum(", "min(")
               : `torch.zeros_like(${expr.split("(")[0].trim().split(".").pop() || "x"})`,
-        hint: "改变归约方式或丢弃维度会破坏广播对齐或改变目标函数语义。",
+        hint: "改变归约方式或丢弃 `keepdim=True` 会破坏广播对齐或改变目标语义。",
       },
       {
-        label: expr.includes("rsqrt")
-          ? expr.replace("rsqrt", "sqrt")
-          : expr.includes("masked_fill")
-            ? expr.replace("masked_fill", "fill_")
-            : `None  # omit core op`,
-        hint: "忽略该核心算子或取反倒数会使输出量纲完全偏离预期。",
+        label: expr.includes("masked_fill")
+          ? expr.replace("masked_fill", "fill_")
+          : "None  # omit core op",
+        hint: "忽略该核心算子或就地覆写张量会直接破坏结果。",
       },
     ],
   },
 ];
 
 function extractFirstPythonCode(markdown: string): string {
-  const match = markdown.match(/```(?:python|py)\s*\n([\s\S]*?)```/i);
+  const cleaned = markdown.replace(INTUITION_COMMENT_RE, "");
+  const match = cleaned.match(/```(?:python|py)\s*\n([\s\S]*?)```/i);
   return match ? match[1].trim() : "";
 }
 
-function cleanMarkdownInline(text: string): string {
+function stripFencedCodeKeepMarkdown(text: string): string {
   return text
+    .replace(INTUITION_COMMENT_RE, "")
     .replace(/```[\s\S]*?```/g, "")
+    .replace(/\r\n?/g, "\n")
+    .trim();
+}
+
+function cleanPlainText(text: string): string {
+  return stripFencedCodeKeepMarkdown(text)
     .replace(/\*\*([^*]+)\*\*/g, "$1")
     .replace(/`([^`]+)`/g, "$1")
     .replace(/\s+/g, " ")
     .trim();
 }
 
-function extractSectionParagraph(markdown: string, headingRegex: RegExp): string {
-  const lines = markdown.split(/\r?\n/);
+function extractSectionMarkdown(markdown: string, headingRegex: RegExp): string {
+  const cleaned = markdown.replace(INTUITION_COMMENT_RE, "");
+  const lines = cleaned.split(/\r?\n/);
   let capture = false;
   const collected: string[] = [];
   for (const line of lines) {
@@ -204,10 +325,10 @@ function extractSectionParagraph(markdown: string, headingRegex: RegExp): string
     if (capture) {
       if (line.trim().startsWith("```")) break;
       if (line.trim()) collected.push(line.trim());
-      if (collected.join(" ").length > 260) break;
+      if (collected.join(" ").length > 380) break;
     }
   }
-  return cleanMarkdownInline(collected.join(" "));
+  return collected.join("\n\n").trim();
 }
 
 function deterministicShuffle<T>(items: T[], seed: number): T[] {
@@ -221,37 +342,143 @@ function deterministicShuffle<T>(items: T[], seed: number): T[] {
   return copy;
 }
 
+function parseEmbeddedAiIntuition(solution: string): RawAiIntuition | null {
+  if (!solution) return null;
+  const match = solution.match(INTUITION_COMMENT_RE);
+  if (!match) return null;
+  try {
+    const parsed = JSON.parse(match[1]);
+    return parsed && typeof parsed === "object" ? (parsed as RawAiIntuition) : null;
+  } catch {
+    return null;
+  }
+}
+
+function pickLocalized(zh: string | undefined, en: string | undefined, locale: string): string {
+  if (locale !== "zh-CN" && en && en.trim()) return en.trim();
+  return (zh && zh.trim()) || (en && en.trim()) || "";
+}
+
+function buildAiChallenges(raw: RawAiIntuition, title: string, locale: string): CoreLineChallenge[] {
+  const list = Array.isArray(raw.checkpoints) ? raw.checkpoints : [];
+  const challenges: CoreLineChallenge[] = [];
+  list.forEach((cp, idx) => {
+    const answer = (cp.answer || "").trim();
+    if (!answer) return;
+    const conceptTag = pickLocalized(cp.title, cp.title_en, locale) || `核心直觉 #${idx + 1}`;
+    const explanation =
+      pickLocalized(cp.explanation, cp.explanation_en, locale) ||
+      (locale === "zh-CN" ? "这是承载本题核心思想的关键表达式。" : "This line captures the core algorithmic idea.");
+    const uniqueChoices: ClozeChoice[] = [{ label: answer, isCorrect: true, hint: explanation }];
+    for (const d of Array.isArray(cp.distractors) ? cp.distractors : []) {
+      const code = (d.code || "").trim();
+      if (!code || uniqueChoices.some((c) => c.label === code)) continue;
+      const reason =
+        pickLocalized(d.reason, d.reason_en, locale) ||
+        (locale === "zh-CN" ? "这个写法会破坏核心不变量或数值正确性。" : "This breaks the core invariant or numerical stability.");
+      uniqueChoices.push({ label: code, isCorrect: false, hint: reason });
+    }
+    if (uniqueChoices.length < 2) return;
+    const indent = cp.indent ?? "";
+    const prefix = cp.prefix ?? "";
+    const suffix = cp.suffix ?? "";
+    challenges.push({
+      id: `ai-cloze-${idx}`,
+      lineNumber: idx + 1,
+      beforeLines: Array.isArray(cp.before_lines) ? cp.before_lines.map(String) : [],
+      afterLines: Array.isArray(cp.after_lines) ? cp.after_lines.map(String) : [],
+      indent,
+      prefix,
+      answer,
+      suffix,
+      fullLine: `${indent}${prefix}${answer}${suffix}`,
+      conceptTag,
+      explanation,
+      choices: deterministicShuffle(uniqueChoices.slice(0, 4), (idx + 1) * 37 + title.length),
+    });
+  });
+  return challenges;
+}
+
+function splitBlankParts(line: string): { indent: string; prefix: string; answer: string; suffix: string } {
+  const indentMatch = line.match(/^(\s*)/);
+  const indent = indentMatch ? indentMatch[1] : "";
+  const body = line.slice(indent.length);
+  const eqIdx = body.indexOf(" = ");
+  if (eqIdx > 0 && eqIdx < 36) {
+    return { indent, prefix: body.slice(0, eqIdx + 3), answer: body.slice(eqIdx + 3).trim(), suffix: "" };
+  }
+  if (body.startsWith("return ")) {
+    return { indent, prefix: "return ", answer: body.slice(7).trim(), suffix: "" };
+  }
+  if (body.startsWith("with ") && body.endsWith(":")) {
+    return { indent, prefix: "with ", answer: body.slice(5, -1).trim(), suffix: ":" };
+  }
+  return { indent, prefix: "", answer: body, suffix: "" };
+}
+
 export function extractIntuitionPlaybook(
   title: string,
   description: string,
   solution: string,
+  locale = "zh-CN",
 ): IntuitionPlaybook {
   const refCode = extractFirstPythonCode(solution);
+  const aiRaw = parseEmbeddedAiIntuition(solution);
 
-  // 1. Extract intuition spark
-  const bg =
-    extractSectionParagraph(solution, /^(?:背景与直觉|背景|核心思路|核心思路与手算推演|context\s*&\s*intuition|core\s*idea)/i) ||
-    cleanMarkdownInline(description.split(/\n#{2,4}\s+/)[0] || "") ||
-    `理解「${title}」的核心机理，把注意力集中在最关键的张量与系统直觉上。`;
+  // 1. Extract intuition spark & takeaway (preserving full Markdown + KaTeX math)
+  const fallbackSpark =
+    extractSectionMarkdown(solution, /^(?:背景与直觉|背景|核心思路|核心思路与手算推演|context\s*&\s*intuition|core\s*idea)/i) ||
+    stripFencedCodeKeepMarkdown(description.split(/\n#{2,4}\s+/)[0] || "") ||
+    (locale === "zh-CN"
+      ? `理解「${title}」的核心机理，把注意力集中在最关键的张量与系统直觉上。`
+      : `Focus on the core algorithmic and systems intuition behind ${title}.`);
 
-  const takeawayMatch = solution.match(/\*\*(?:一句话记住|Key Takeaway)\*\*[：:]\s*(.+)/i);
-  const takeaway = takeawayMatch ? cleanMarkdownInline(takeawayMatch[1]) : "";
+  const takeawayMatch = solution.replace(INTUITION_COMMENT_RE, "").match(/\*\*(?:一句话记住|Key Takeaway)\*\*[：:]\s*(.+)/i);
+  const fallbackTakeaway = takeawayMatch ? takeawayMatch[1].trim() : "";
 
-  // 2. Build 2-4 core-line interactive cloze challenges from reference code
+  if (aiRaw) {
+    const aiChallenges = buildAiChallenges(aiRaw, title, locale);
+    const aiSpark = pickLocalized(aiRaw.analogy, aiRaw.analogy_en, locale) || fallbackSpark;
+    const aiTakeaway = pickLocalized(aiRaw.takeaway, aiRaw.takeaway_en, locale) || fallbackTakeaway;
+    if (aiChallenges.length > 0) {
+      return {
+        source: "ai",
+        spark: aiSpark,
+        takeaway: aiTakeaway,
+        referenceCode: refCode,
+        challenges: aiChallenges,
+      };
+    }
+  }
+
+  // 2. Adaptive heuristic extraction for problems without AI-authored intuition JSON
   const challenges: CoreLineChallenge[] = [];
   if (refCode) {
     const rawLines = refCode.split(/\r?\n/);
+    const logicalLines = rawLines.filter((line) => {
+      const t = line.trim();
+      return t && !VALIDATION_LINE_RE.test(line) && !/ValueError|TypeError|RuntimeError/.test(t);
+    });
+    const adaptiveCap =
+      logicalLines.length <= 8
+        ? 1
+        : logicalLines.length <= 18
+          ? 2
+          : logicalLines.length <= 36
+            ? 4
+            : 5;
+
     const scored: { idx: number; score: number; rule: (typeof CORE_SIGNAL_RULES)[number] }[] = [];
     for (let i = 0; i < rawLines.length; i += 1) {
       const line = rawLines[i];
       const trimmed = line.trim();
-      if (!trimmed || trimmed.length < 12 || trimmed.length > 125) continue;
+      if (!trimmed || trimmed.length < 10 || trimmed.length > 130) continue;
       if (VALIDATION_LINE_RE.test(line)) continue;
       if (/ValueError|TypeError|RuntimeError|isinstance|bool\)/.test(trimmed)) continue;
       for (let rIdx = 0; rIdx < CORE_SIGNAL_RULES.length; rIdx += 1) {
         const rule = CORE_SIGNAL_RULES[rIdx];
         if (rule.pattern.test(trimmed)) {
-          // Prefer assignment or return lines for clean fill-in-the-blank
           const bonus = /=|return\s+|with\s+/.test(trimmed) ? 10 : 0;
           scored.push({ idx: i, score: (CORE_SIGNAL_RULES.length - rIdx) * 10 + bonus, rule });
           break;
@@ -259,40 +486,66 @@ export function extractIntuitionPlaybook(
       }
     }
 
-    // Pick up to 3 well-spaced lines sorted by source order
+    // Pass 1: maximize concept diversity (at most 1 line per concept rule!)
+    const sortedCands = [...scored].sort((a, b) => b.score - a.score);
     const picked: typeof scored = [];
-    for (const cand of scored.sort((a, b) => b.score - a.score)) {
-      if (picked.length >= 3) break;
-      if (picked.some((p) => Math.abs(p.idx - cand.idx) < 2)) continue;
+    const seenRules = new Set<string>();
+    for (const cand of sortedCands) {
+      if (picked.length >= adaptiveCap) break;
+      if (seenRules.has(cand.rule.id)) continue;
+      if (picked.some((p) => Math.abs(p.idx - cand.idx) < 3)) continue;
+      seenRules.add(cand.rule.id);
       picked.push(cand);
+    }
+    // Pass 2: if a medium/large problem had < 2 distinct rules, allow 1 extra well-spaced line
+    if (picked.length < Math.min(2, adaptiveCap) && logicalLines.length > 14) {
+      for (const cand of sortedCands) {
+        if (picked.length >= Math.min(2, adaptiveCap)) break;
+        if (picked.some((p) => p.idx === cand.idx || Math.abs(p.idx - cand.idx) < 5)) continue;
+        picked.push(cand);
+      }
     }
     picked.sort((a, b) => a.idx - b.idx);
 
+    // Fallback for tiny focused functions (e.g. `return a + b`) so Easy problems get 1 clean check
+    if (picked.length === 0) {
+      const retIdx = rawLines.findIndex((line) => /^\s*return\s+\S+/.test(line) && line.trim().length <= 100);
+      if (retIdx >= 0) {
+        const line = rawLines[retIdx];
+        const parts = splitBlankParts(line);
+        const choices: ClozeChoice[] = [
+          {
+            label: parts.answer,
+            isCorrect: true,
+            hint: locale === "zh-CN" ? "直接返回核心计算表达式即可满足全部行为契约。" : "Returning this expression satisfies the core contract.",
+          },
+          {
+            label: "None",
+            isCorrect: false,
+            hint: locale === "zh-CN" ? "返回 `None` 或仅 `print` 会导致返回值断言失败。" : "Returning `None` fails return-value assertions.",
+          },
+        ];
+        challenges.push({
+          id: `cloze-${retIdx}`,
+          lineNumber: retIdx + 1,
+          beforeLines: rawLines.slice(Math.max(0, retIdx - 2), retIdx),
+          afterLines: rawLines.slice(retIdx + 1, Math.min(rawLines.length, retIdx + 3)),
+          ...parts,
+          fullLine: line,
+          conceptTag: "核心返回表达式",
+          explanation: choices[0].hint,
+          choices: deterministicShuffle(choices, retIdx * 29 + title.length),
+        });
+      }
+    }
+
     for (const item of picked) {
       const line = rawLines[item.idx];
-      const indentMatch = line.match(/^(\s*)/);
-      const indent = indentMatch ? indentMatch[1] : "";
-      const body = line.slice(indent.length);
-      const eqIdx = body.indexOf(" = ");
-      let prefix = "";
-      let answer = body;
-      let suffix = "";
-      if (eqIdx > 0 && eqIdx < 36) {
-        prefix = body.slice(0, eqIdx + 3);
-        answer = body.slice(eqIdx + 3).trim();
-      } else if (body.startsWith("return ")) {
-        prefix = "return ";
-        answer = body.slice(7).trim();
-      } else if (body.startsWith("with ") && body.endsWith(":")) {
-        prefix = "with ";
-        answer = body.slice(5, -1).trim();
-        suffix = ":";
-      }
-
+      const parts = splitBlankParts(line);
       const rawDistractors = item.rule
-        .distractors(answer)
-        .filter((d) => d.label.trim() && d.label.trim() !== answer.trim());
-      const uniqueChoices: ClozeChoice[] = [{ label: answer, isCorrect: true, hint: item.rule.explain }];
+        .distractors(parts.answer)
+        .filter((d) => d.label.trim() && d.label.trim() !== parts.answer.trim());
+      const uniqueChoices: ClozeChoice[] = [{ label: parts.answer, isCorrect: true, hint: item.rule.explain }];
       for (const d of rawDistractors) {
         if (!uniqueChoices.some((c) => c.label === d.label)) {
           uniqueChoices.push({ label: d.label, isCorrect: false, hint: d.hint });
@@ -311,10 +564,7 @@ export function extractIntuitionPlaybook(
         lineNumber: item.idx + 1,
         beforeLines: rawLines.slice(Math.max(0, item.idx - 2), item.idx),
         afterLines: rawLines.slice(item.idx + 1, Math.min(rawLines.length, item.idx + 3)),
-        indent,
-        prefix,
-        answer,
-        suffix,
+        ...parts,
         fullLine: line,
         conceptTag: item.rule.tag,
         explanation: item.rule.explain,
@@ -323,11 +573,17 @@ export function extractIntuitionPlaybook(
     }
   }
 
-  return { spark: bg, takeaway, referenceCode: refCode, challenges };
+  return {
+    source: "auto",
+    spark: aiRaw ? pickLocalized(aiRaw.analogy, aiRaw.analogy_en, locale) || fallbackSpark : fallbackSpark,
+    takeaway: aiRaw ? pickLocalized(aiRaw.takeaway, aiRaw.takeaway_en, locale) || fallbackTakeaway : fallbackTakeaway,
+    referenceCode: refCode,
+    challenges,
+  };
 }
 
 export function buildFunAnalogyPrompt(title: string, description: string): string {
-  const shortDesc = cleanMarkdownInline(description).slice(0, 1200);
+  const shortDesc = cleanPlainText(description).slice(0, 1200);
   return [
     `# 用轻松有趣的方式 1 分钟讲透：${title}`,
     "",

@@ -22,6 +22,10 @@
 6. **`initial_code`**：仅保留精简 `import`（不写 `from __future__ import annotations`、`typing` 竖排墙），紧接 `# ✏️ YOUR IMPLEMENTATION HERE`，为所有主类/辅助类给出紧凑骨架与 `pass  # <简短提示>`（不用 `raise NotImplementedError`）。
 7. **两级分类（`categories`）**：TorchCode 采用「**一级领域 (`domain`) + 二级子类 (`topic`)**」两级体系（`每日见闻` / `技术回顾` 为独立来源专栏 `track`，出题不要填）。`categories` 推荐写为 **`"一级领域/二级子类"`**（如 `["注意力与模型结构/KV Cache"]`、`["算法与数据结构/DFS"]`、`["推理与量化部署/量化"]`），导入时会自动关联一级领域并在其下挂载/创建二级子类；优先复用下方附带的现有领域与子类名，仅在确有可复用细分技法时新增子类。
 8. **示例、6 段式深透题解、测试、严格 JSON 转义与替换**：`examples` ≥2 组具体可手算微样例（系统自动渲染，正文不写 `<!-- torchcode:examples -->`）；`solution`（中文）与 `solution_en`（英文）**禁止只贴裸代码**，统一采用 6 段式深透结构：① `### 背景与直觉` / `### Context & Intuition`（为什么重要 + 朴素写法为何出错）、② `### 核心思路与手算推演` / `### Core Idea & Hand-Worked Trace`（核心不变量 + 微型具体输入的手算/形状推演）、③ `### 完整代码` / `### Complete Code`（完整可运行的 ` ```python ... ``` ` 代码块）、④ `### 复杂度分析` / `### Complexity Analysis`（定义尺寸符号 + 时间/空间复杂度）、⑤ `### 常见误区` / `### Common Pitfalls`（2–3 条真实易错点与原因）、⑥ `**一句话记住**：...` / `**Key Takeaway**: ...`（1 句高密度口诀）；`test_cases` ≥3 条确定性 `assert`；`images: []`。**严格 RFC 8259 JSON 转义**：字符串内 LaTeX 反斜杠必须双写（如 `\\cdot`、`\\frac`、`\\sum`），换行写 `\n`，Python 字符串内优先单引号 `'...'`，禁止 `//` 注释与尾随逗号。若输入题包带有 `target_id`，务必原样保留以便导入时精准原地替换原题。
+9. **轻松学 · 直觉模式（`intuition` 字段，推荐每道题同步提供）**：TorchCode 编辑器右侧支持「轻松学 · 直觉模式」，让学习者无需先手敲繁琐校验就能抓住核心思想。每道题可附带 `intuition` 对象，包含：
+   - `analogy` / `analogy_en`：1–2 句生动的现实类比或直觉点拨（支持 `$...$` 数学公式，JSON 字符串内反斜杠双写）；
+   - `takeaway` / `takeaway_en`：1 句核心收获口诀；
+   - `checkpoints`：**交互检查点数由你根据题目真实复杂度自主决定（1–6 题，严禁机械固定 3 题！简单题 1–2 题、标准算子 2–4 题、多模块系统题 3–6 题）**；每条聚焦一行真正承载算法/系统直觉的关键逻辑（跳过参数校验样板），含 `title`、`title_en`、`before_lines`、`after_lines`、`indent`、`prefix`、`answer`、`suffix`、`explanation`、`explanation_en` 以及 2 个贴近真实踩坑的 `distractors`（`{code, reason, reason_en}`）。
 
 ---
 
@@ -52,7 +56,47 @@
         {"id": "prefill", "name": "Prefill 形状与缓存", "code": "import torch\nm = KVCacheAttention(8, 2)\nout, (k, v) = m(torch.randn(1, 4, 8))\nassert out.shape == (1, 4, 8) and k.shape == (1, 2, 4, 4)", "enabled": true},
         {"id": "decode", "name": "增量解码与全量一致", "code": "import torch\ntorch.manual_seed(0)\nm = KVCacheAttention(8, 2)\nx = torch.randn(1, 4, 8)\nfull, _ = m(x)\no1, c = m(x[:, :3])\no2, c = m(x[:, 3:], cache=c)\nassert torch.allclose(full[:, 3:], o2, atol=1e-5)", "enabled": true},
         {"id": "cache-grow", "name": "缓存长度递增", "code": "import torch\nm = KVCacheAttention(8, 2)\n_, c = m(torch.randn(1, 2, 8))\n_, (k, v) = m(torch.randn(1, 1, 8), cache=c)\nassert k.shape == (1, 2, 3, 4) and v.shape == (1, 2, 3, 4)", "enabled": true}
-      ]
+      ],
+      "intuition": {
+        "analogy": "把自回归生成想象成写连载笔记：每次新加一句话，不需要把前面写过的章节全部重抄一遍，只需翻开归档好的历史索引卡片 $(K_{past}, V_{past})$，把新句子的卡片拼到末尾即可。",
+        "analogy_en": "Think of autoregressive decoding like writing a notebook: instead of rewriting every past page for each new word, archive past $(K_{past}, V_{past})$ cards and append only the new token.",
+        "takeaway": "Prefill 建表加因果掩码，Decode 沿 `dim=2` 拼缓存直算当前步。",
+        "takeaway_en": "Apply causal mask on prefill, concat along `dim=2` on decode, and never recompute past K/V.",
+        "checkpoints": [
+          {
+            "title": "沿序列维拼接历史 KV 缓存",
+            "title_en": "Concatenate Cached K/V Along Sequence Dim",
+            "before_lines": ["        if cache is not None:"],
+            "after_lines": ["            v = torch.cat([cache[1], v], dim=2)"],
+            "indent": "            ",
+            "prefix": "k = ",
+            "answer": "torch.cat([cache[0], k], dim=2)",
+            "suffix": "",
+            "explanation": "张量形状为 `(B, num_heads, S, d_k)`，序列长度在第 2 维，因此沿 `dim=2` 追加新 token 的 Key。",
+            "explanation_en": "With shape `(B, num_heads, S, d_k)`, sequence length lives on `dim=2`, so concatenate along `dim=2`.",
+            "distractors": [
+              {"code": "torch.cat([cache[0], k], dim=1)", "reason": "`dim=1` 是多头维度 `num_heads`，拼接后头数会翻倍导致矩阵乘报错。", "reason_en": "`dim=1` is the head axis; concatenating there doubles `num_heads` and breaks matmul."},
+              {"code": "cache[0] + k", "reason": "逐元素相加既要求长度相同，又会覆盖而不是追加历史时间步。", "reason_en": "Elementwise addition fails on mismatched lengths and overwrites past tokens instead of appending."}
+            ]
+          },
+          {
+            "title": "仅在 Prefill 阶段施加因果掩码",
+            "title_en": "Apply Causal Mask Only During Prefill",
+            "before_lines": ["        scores = torch.matmul(q, k.transpose(-2, -1)) / math.sqrt(self.d_k)"],
+            "after_lines": ["            mask = torch.triu(torch.ones(S, S, dtype=torch.bool, device=x.device), diagonal=1)", "            scores = scores.masked_fill(mask, float('-inf'))"],
+            "indent": "        ",
+            "prefix": "",
+            "answer": "if cache is None and S > 1:",
+            "suffix": "",
+            "explanation": "单步 Decode 时 `q` 只有当前最新 token，它可以看见所有历史 Key，不应再用 `S x S` 因果方阵遮挡。",
+            "explanation_en": "During single-token decode, the newest query is allowed to attend to all cached keys, so masking applies only to multi-token prefill.",
+            "distractors": [
+              {"code": "if cache is not None:", "reason": "条件写反了：Decode 阶段 `scores` 是 `(B, H, 1, S_total)`，反而在 Prefill 漏掉了未来信息屏蔽。", "reason_en": "Inverted condition: leaks future tokens during prefill and misapplies masking during decode."},
+              {"code": "if S >= 1:", "reason": "对单步 Decode 也套用方阵掩码会在形状或逻辑上产生错误。", "reason_en": "Running a square mask on single-step decode is unnecessary and breaks multi-step invariants."}
+            ]
+          }
+        ]
+      }
     }
   ]
 }

@@ -888,6 +888,75 @@ class ProjectExportTests(unittest.TestCase):
         self.assertEqual(label_ok, "draft")
         self.assertIn("# mine", code_ok)
 
+    def test_intuition_schema_import_roundtrip_and_prompt_sync(self):
+        from api.problem_content import (
+            ProblemIntuition,
+            append_intuition,
+            build_canonical_example_problem,
+            extract_intuition,
+            strip_intuition,
+        )
+        from api.project_export import ProjectExportRequest, build_content_project_prompt_bundle
+
+        # 1. Embedded comment round-trips KaTeX math and `--` safely without corrupting solution body
+        intuition_model = ProblemIntuition.model_validate({
+            "analogy": "方差公式 $\\frac{1}{d}\\sum (x_i - \\mu)^2$ 需在 fp32 归约 -- 避免溢出。",
+            "analogy_en": "Compute variance $\\frac{1}{d}\\sum (x_i - \\mu)^2$ in fp32 -- avoid overflow.",
+            "takeaway": "先升 `fp32` 再降回原精度。",
+            "checkpoints": [
+                {
+                    "title": f"核心检查点 {i}",
+                    "before_lines": ["def f(x):"],
+                    "after_lines": [],
+                    "indent": "    ",
+                    "prefix": "return ",
+                    "answer": f"x + {i}",
+                    "explanation": f"保持第 {i} 步数值稳定。",
+                    "distractors": [{"code": f"x - {i}", "reason": "符号错误。"}],
+                }
+                for i in range(1, 5)
+            ],
+        })
+        embedded = append_intuition("### 完整代码\n```python\ndef f(x):\n    return x + 1\n```", intuition_model)
+        self.assertNotIn("-- 避免", embedded)  # HTML comment-safe escaping
+        recovered = extract_intuition(embedded)
+        self.assertIsNotNone(recovered)
+        self.assertEqual(len(recovered["checkpoints"]), 4)
+        self.assertIn("-- 避免溢出", recovered["analogy"])
+        self.assertNotIn("torchcode:intuition", strip_intuition(embedded))
+
+        # 2. Import via /api/problem-import & export back cleanly preserves AI-authored intuition
+        canonical = build_canonical_example_problem("intuition-demo")
+        self.assertIn("intuition", canonical)
+        self.assertEqual(len(canonical["intuition"]["checkpoints"]), 2)
+        with tempfile.TemporaryDirectory() as directory:
+            app = create_app(Path(directory) / "library.db")
+            with TestClient(app) as client:
+                imp = client.post(
+                    "/api/problem-import?apply=true",
+                    json={"format": "torchcode-problems", "version": 1, "problems": [canonical]},
+                )
+                self.assertEqual(imp.status_code, 200, imp.text)
+                tid = imp.json()["problems"][0]["id"]
+                detail = client.get(f"/api/tasks/{tid}").json()
+                self.assertIn("<!-- torchcode:intuition", detail["solution"])
+                exported = client.post("/api/library/export-pack", json={"task_ids": [tid]})
+                self.assertEqual(exported.status_code, 200, exported.text)
+                exp_prob = exported.json()["problems"][0]
+                self.assertEqual(len(exp_prob["intuition"]["checkpoints"]), 2)
+                self.assertNotIn("torchcode:intuition", exp_prob["solution"])
+
+        # 3. Both format.md and Web AI project prompt bundles document Easy Learning (`intuition`)
+        format_md = (Path(__file__).resolve().parents[2] / "web/public/problem-import/format.md").read_text(encoding="utf-8")
+        self.assertIn("轻松学 · 直觉模式", format_md)
+        self.assertIn('"intuition"', format_md)
+        bundle = build_content_project_prompt_bundle(
+            ProjectExportRequest(mode="from_content", project_name="Easy Learn Sync"),
+            source_text="Explain RMSNorm and autocast.",
+        )
+        self.assertIn("轻松学 · 直觉模式", bundle["bundle_markdown"])
+        self.assertIn('"intuition"', bundle["bundle_markdown"])
+
 
 if __name__ == "__main__":
     unittest.main()

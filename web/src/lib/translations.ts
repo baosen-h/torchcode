@@ -1717,4 +1717,13 @@ export const ENGLISH: Record<string, string> = {
   "设为庆祝反馈": "Set as Default",
   "增强长列表与文档阅读时的进度感知与入场顺滑感": "Adds viewport scroll depth tracking or smooth staggered card reveals.",
   "支持樱花、飘雪、霓虹细雨、星尘、余烬、极光与清晰工程点阵，可叠加于任意动漫壁纸之上": "Sakura, snowfall, cyber rain, starlight, embers, aurora, and crisp blueprint matrix over any wallpaper.",
+  "AI 定制 · {0} 处核心直觉": "AI-tailored · {0} checks",
+  "按题量自适应 · {0} 处核心直觉": "Adaptive · {0} checks",
+  "核心直觉检查点": "Core Intuition Checkpoints",
+  "跳过繁琐参数校验——聚焦真正决定算法或系统行为的 {0} 处关键逻辑。": "Skip parameter boilerplate—focus on the {0} key lines driving the algorithm or system.",
+  "{0} / {1} 已掌握": "{0} / {1} mastered",
+  "选择下方核心表达式": "Pick the core expression below",
+  "已删除": "Deleted",
+  "把格式指南发给 AI（已同步支持「轻松学 · 直觉模式」自适应检查点与公式），或下载示例自行编辑。预览时自动匹配同 key / 相似标题 / 同函数名题目，也可手动指定任意已有题目替换。": "Share the guide with an AI (now including Easy Learning adaptive intuition checkpoints & math), or edit the template. Auto-matches existing problems by key, similar title, or symbol name.",
+  "粘贴 Web AI 返回的完整回复（支持 ```json 代码块；新题自动支持「轻松学 · 直觉模式」与公式渲染）。如果 JSON 中带有 problems，系统会一次性同时导入新题目并更新或创建项目。": "Paste the full Web AI response (supports ```json fences; new problems automatically support Easy Learning intuition checkpoints & KaTeX math). Any problems array is imported and wired into the project in one step.",
 };

@@ -606,12 +606,13 @@ export function ProjectsLibrary({
                       const label = (locale !== "zh-CN" && m.title_en) || m.title || m.role || m.module;
                       if (m.status === "missing") {
                         return (
-                          <li key={m.task_id}>
+                          <li key={m.task_id} className="project-module-item is-missing">
                             <div className="project-module-row is-missing">
                               <span className="project-module-index">{String(idx + 1).padStart(2, "0")}</span>
                               <span className="project-module-dot is-missing" aria-hidden="true" />
                               <span className="project-module-name">{label}</span>
-                              <span className="project-module-status is-missing">{t("题目已删除")}</span>
+                            </div>
+                            <div className="project-module-trailing">
                               {canEdit && (
                                 <button
                                   type="button"
@@ -624,6 +625,7 @@ export function ProjectsLibrary({
                                   {t("移出")}
                                 </button>
                               )}
+                              <span className="project-module-status is-missing">{t("已删除")}</span>
                             </div>
                           </li>
                         );
@@ -645,30 +647,32 @@ export function ProjectsLibrary({
                             : m.has_draft
                               ? "is-draft"
                               : "is-todo";
+                      const problemHref = `/problems/${encodeURIComponent(m.task_id)}?returnTo=${encodeURIComponent("/projects")}`;
                       return (
                         <li key={m.task_id} className="project-module-item">
-                          <Link
-                            href={`/problems/${encodeURIComponent(m.task_id)}?returnTo=${encodeURIComponent("/projects")}`}
-                            className="project-module-row"
-                          >
+                          <Link href={problemHref} className="project-module-row">
                             <span className="project-module-index">{String(idx + 1).padStart(2, "0")}</span>
                             <span className={`project-module-dot ${statusClass}`} aria-hidden="true" />
                             <span className="project-module-name">{label}</span>
-                            <span className={`project-module-status ${statusClass}`}>{statusLabel}</span>
                             <span className="project-module-go" aria-hidden="true">
                               <ArrowRight size={13} />
                             </span>
                           </Link>
-                          {m.status !== "solved" && (
-                            <Link
-                              href={`/problems/${encodeURIComponent(m.task_id)}?mode=learn&returnTo=${encodeURIComponent("/projects")}`}
-                              className="project-module-learn-btn"
-                              title={t("用直觉模式轻松看懂这一节")}
-                            >
-                              <Sparkles size={11} />
-                              {t("轻松学")}
+                          <div className="project-module-trailing">
+                            {m.status !== "solved" && (
+                              <Link
+                                href={`/problems/${encodeURIComponent(m.task_id)}?mode=learn&returnTo=${encodeURIComponent("/projects")}`}
+                                className="project-module-learn-btn"
+                                title={t("用直觉模式轻松看懂这一节")}
+                              >
+                                <Sparkles size={11} />
+                                {t("轻松学")}
+                              </Link>
+                            )}
+                            <Link href={problemHref} className={`project-module-status ${statusClass}`}>
+                              {statusLabel}
                             </Link>
-                          )}
+                          </div>
                         </li>
                       );
                     })}

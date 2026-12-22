@@ -49,7 +49,41 @@
           "code": "assert add(-1000, -1000) == -2000",
           "enabled": true
         }
-      ]
+      ],
+      "intuition": {
+        "analogy": "把有符号整数相加想象成数轴上的两步移动：先走到 $a$，再顺着 $b$ 的符号与步长继续走，直接 `return a + b` 交还最终落点。",
+        "analogy_en": "Picture signed integer addition as two steps on a number line: start at $a$, step by $b$, and `return a + b`.",
+        "takeaway": "Python `int` 原生支持任意精度有符号加法，切记用 `return` 返回值而不是 `print`。",
+        "takeaway_en": "Python `int` handles arbitrary-precision signed addition natively; return the value instead of printing.",
+        "checkpoints": [
+          {
+            "title": "返回两数之和而非仅打印",
+            "title_en": "Return the Sum Instead of Printing",
+            "before_lines": [
+              "def add(a: int, b: int) -> int:"
+            ],
+            "after_lines": [],
+            "indent": "    ",
+            "prefix": "",
+            "answer": "return a + b",
+            "suffix": "",
+            "explanation": "测试断言直接检查函数返回值，因此必须用 `return a + b` 传出结果。",
+            "explanation_en": "Assertions inspect the return value directly, so return `a + b` rather than printing.",
+            "distractors": [
+              {
+                "code": "print(a + b)",
+                "reason": "`print` 只写标准输出，函数实际返回 `None`，会导致所有断言失败。",
+                "reason_en": "`print` returns `None`, failing every return-value assertion."
+              },
+              {
+                "code": "return abs(a) + abs(b)",
+                "reason": "取绝对值会破坏负数相消（如 `add(-2, 2)` 应得 `0` 而非 `4`）。",
+                "reason_en": "Taking absolute values breaks negative cancellation (`add(-2, 2)` should be `0`)."
+              }
+            ]
+          }
+        ]
+      }
     }
   ]
 }

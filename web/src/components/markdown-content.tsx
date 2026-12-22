@@ -316,7 +316,9 @@ export const MarkdownContent = memo(function MarkdownContent({
   preserveLineBreaks?: boolean;
 }) {
   const { locale } = useLanguage();
-  const cleaned = children.replace(/^<!-- \/?torchcode:(?:examples|images) -->\r?$/gm, "");
+  const cleaned = children
+    .replace(/^<!-- \/?torchcode:(?:examples|images) -->\r?$/gm, "")
+    .replace(/\n*<!--\s*torchcode:intuition\s*\n[\s\S]*?\n-->\s*/g, "\n\n");
   const normalized = normalizeCjkBoldDelimiters(normalizeLatexDelimiters(splitMergedHints(cleaned)));
   const content = preserveLineBreaks ? preserveSoftLineBreaks(normalized) : normalized;
   const Renderer = /\$|\\\(|\\\[/.test(content) ? MathMarkdown : ReactMarkdown;

@@ -54,7 +54,7 @@ from api.project_export import (
 from api.study_plans import StudyPlanBackup, StudyPlanInput, StudyPlanPack
 from api.topic_graph import TopicGraph
 from api.images import IMAGE_ID, MAX_IMAGE_BYTES
-from api.problem_content import ProblemExample, ProblemImage, append_examples, append_images
+from api.problem_content import ProblemExample, ProblemImage, ProblemIntuition, append_examples, append_images, append_intuition
 from api.version import API_VERSION, backend_revision
 from torch_judge.tasks import TASKS
 
@@ -193,14 +193,19 @@ class ImportProblem(ProblemFields):
     test_cases: list[ImportTestCase] = Field(default_factory=list, max_length=50)
     examples: list[ProblemExample] = Field(default_factory=list, max_length=8)
     images: list[ProblemImage] = Field(default_factory=list, max_length=8)
+    intuition: ProblemIntuition | None = None
 
     @model_validator(mode="after")
     def render_content(self):
         self.description = append_images(append_examples(self.description, self.examples), self.images)
         if self.description_en:
             self.description_en = append_images(append_examples(self.description_en, self.examples, language="en"), self.images, language="en")
-        if max(len(self.description), len(self.description_en)) > MAX_MARKDOWN_LENGTH:
-            raise ValueError("示例和配图加入后，题面超过长度限制")
+        if self.intuition is not None:
+            self.solution = append_intuition(self.solution, self.intuition)
+            if self.solution_en:
+                self.solution_en = append_intuition(self.solution_en, self.intuition)
+        if max(len(self.description), len(self.description_en), len(self.solution), len(self.solution_en)) > MAX_MARKDOWN_LENGTH:
+            raise ValueError("示例、直觉卡片或配图加入后，题面/题解超过长度限制")
         return self
 
     @field_validator("categories")

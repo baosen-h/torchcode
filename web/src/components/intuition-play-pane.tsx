@@ -11,6 +11,9 @@ import {
   toggleIntuitionMastered,
 } from "@/lib/intuition-mode";
 import { triggerCelebration } from "@/lib/visual-assets";
+import { MarkdownContent } from "./markdown-content";
+
+const CHOICE_LETTERS = ["A", "B", "C", "D"];
 
 export function IntuitionPlayPane({
   taskId,
@@ -27,10 +30,10 @@ export function IntuitionPlayPane({
   onLoadFullCodeAndRun?: (code: string) => void;
   onSwitchToCode: () => void;
 }) {
-  const { t } = useLanguage();
+  const { t, locale } = useLanguage();
   const playbook = useMemo(
-    () => extractIntuitionPlaybook(title, description, solution),
-    [title, description, solution],
+    () => extractIntuitionPlaybook(title, description, solution, locale),
+    [title, description, solution, locale],
   );
   const [picked, setPicked] = useState<Record<string, number>>({});
   const [mastered, setMastered] = useState(() => loadIntuitionMastered().has(taskId));
@@ -89,12 +92,21 @@ export function IntuitionPlayPane({
 
   return (
     <div className="intuition-pane">
-      <div className="intuition-hero">
+      <section className="intuition-hero">
         <div className="intuition-hero-top">
-          <span className="intuition-badge">
-            <Sparkles size={13} />
-            {t("轻松学 · 直觉模式")}
-          </span>
+          <div className="intuition-hero-badges">
+            <span className="intuition-badge">
+              <Sparkles size={13} />
+              {t("轻松学 · 直觉模式")}
+            </span>
+            {totalChallenges > 0 && (
+              <span className="intuition-origin-pill">
+                {playbook.source === "ai"
+                  ? t("AI 定制 · {0} 处核心直觉", totalChallenges)
+                  : t("按题量自适应 · {0} 处核心直觉", totalChallenges)}
+              </span>
+            )}
+          </div>
           <div className="intuition-hero-actions">
             <button
               type="button"
@@ -114,26 +126,47 @@ export function IntuitionPlayPane({
             </button>
           </div>
         </div>
-        <p className="intuition-spark">{playbook.spark}</p>
+
+        <div className="intuition-spark">
+          <MarkdownContent>{playbook.spark}</MarkdownContent>
+        </div>
+
         {playbook.takeaway && (
           <div className="intuition-takeaway">
-            <Lightbulb size={14} aria-hidden="true" />
-            <span>{playbook.takeaway}</span>
+            <Lightbulb size={15} aria-hidden="true" />
+            <div className="intuition-takeaway-body">
+              <MarkdownContent>{playbook.takeaway}</MarkdownContent>
+            </div>
           </div>
         )}
-      </div>
+      </section>
 
       {totalChallenges > 0 ? (
         <div className="intuition-challenges">
           <div className="intuition-section-head">
-            <div>
-              <h3>{t("核心一行直觉挑战（其余繁琐校验已帮你写好）")}</h3>
+            <div className="intuition-section-copy">
+              <h3>{t("核心直觉检查点")}</h3>
               <p className="muted">
-                {t("无需从零手敲几十行参数校验——只需选出真正承载算法/系统思想的 {0} 行关键逻辑。", totalChallenges)}
+                {t("跳过繁琐参数校验——聚焦真正决定算法或系统行为的 {0} 处关键逻辑。", totalChallenges)}
               </p>
             </div>
-            <div className="intuition-progress-pill">
-              <span>{t("{0} / {1} 已点亮", solvedCount, totalChallenges)}</span>
+            <div className="intuition-progress-wrap">
+              <div className="intuition-progress-segments" aria-hidden="true">
+                {playbook.challenges.map((ch) => {
+                  const i = picked[ch.id];
+                  const ok = i !== undefined && ch.choices[i]?.isCorrect;
+                  const wrong = i !== undefined && !ok;
+                  return (
+                    <span
+                      key={ch.id}
+                      className={`intuition-seg ${ok ? "is-ok" : wrong ? "is-wrong" : ""}`}
+                    />
+                  );
+                })}
+              </div>
+              <span className="intuition-progress-label">
+                {t("{0} / {1} 已掌握", solvedCount, totalChallenges)}
+              </span>
               {Object.keys(picked).length > 0 && (
                 <button
                   type="button"
@@ -142,7 +175,7 @@ export function IntuitionPlayPane({
                   aria-label={t("重新挑战")}
                   onClick={() => setPicked({})}
                 >
-                  <RotateCcw size={12} />
+                  <RotateCcw size={13} />
                 </button>
               )}
             </div>
@@ -158,7 +191,7 @@ export function IntuitionPlayPane({
                 className={`intuition-card ${isCorrect ? "is-correct" : chosen ? "is-wrong" : ""}`}
               >
                 <div className="intuition-card-head">
-                  <span className="intuition-step-num">#{idx + 1}</span>
+                  <span className="intuition-step-num">{String(idx + 1).padStart(2, "0")}</span>
                   <span className="intuition-concept-tag">{t(ch.conceptTag)}</span>
                   {isCorrect && (
                     <span className="intuition-clear-pill">
@@ -177,7 +210,7 @@ export function IntuitionPlayPane({
                   <div className={`intuition-code-line is-blank ${isCorrect ? "is-filled" : ""}`}>
                     <span>{ch.indent}{ch.prefix}</span>
                     <span className="intuition-blank-slot">
-                      {isCorrect ? ch.answer : t(" ??? 选出最符合直觉的核心表达式 ")}
+                      {isCorrect ? ch.answer : t("选择下方核心表达式")}
                     </span>
                     <span>{ch.suffix}</span>
                   </div>
@@ -203,6 +236,9 @@ export function IntuitionPlayPane({
                         className={`intuition-choice-btn ${stateCls}`}
                         onClick={() => pickChoice(ch.id, cIdx, choice.isCorrect)}
                       >
+                        <span className="intuition-choice-key" aria-hidden="true">
+                          {CHOICE_LETTERS[cIdx] ?? cIdx + 1}
+                        </span>
                         <code>{choice.label}</code>
                       </button>
                     );
@@ -210,10 +246,14 @@ export function IntuitionPlayPane({
                 </div>
 
                 {chosen && (
-                  <p className={`intuition-feedback ${chosen.isCorrect ? "is-ok" : "is-nudge"}`}>
-                    {chosen.isCorrect ? "✓ " : "💡 "}
-                    {chosen.hint}
-                  </p>
+                  <div className={`intuition-feedback ${chosen.isCorrect ? "is-ok" : "is-nudge"}`}>
+                    <span className="intuition-feedback-icon" aria-hidden="true">
+                      {chosen.isCorrect ? "✓" : "💡"}
+                    </span>
+                    <div className="intuition-feedback-body">
+                      <MarkdownContent>{chosen.hint}</MarkdownContent>
+                    </div>
+                  </div>
                 )}
               </section>
             );

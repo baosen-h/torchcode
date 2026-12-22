@@ -1,6 +1,7 @@
 """Render portable problem examples and attributed images into Markdown."""
 
 import ast
+import json
 import re
 from urllib.parse import urlsplit
 
@@ -11,6 +12,7 @@ EXAMPLE_MARKER = "<!-- torchcode:examples -->"
 IMAGE_MARKER = "<!-- torchcode:images -->"
 EXAMPLE_END = "<!-- /torchcode:examples -->"
 IMAGE_END = "<!-- /torchcode:images -->"
+INTUITION_COMMENT_RE = re.compile(r"\n*<!--\s*torchcode:intuition\s*\n([\s\S]*?)\n-->\s*")
 QUALITY_RULES = r"""Match TorchCode's built-in gold-standard problem style (`#06 MHA`, `#13 GPT-2 Block`, `#14 KV Cache`, `#29 Adam`, `#262 TransformerLM`) — concise, grouped by type, uniform code-first syntax, 100% logically complete.
 Follow these 7 rules in both `description` (Simplified Chinese) and `description_en` (English):
 1. 1-sentence goal + optional 1 formula (`$$...$$` / `$...$` only). Use native-language uniform headings (`### 架构`, `### 函数签名`, `### 行为要求`, `### API 实现步骤` in ZH; `### Architecture`, `### Signature`, `### Requirements`, `### API Implementation Steps` in EN — no Chinese/English mixing and NO duplicate `### 子模块与辅助组件` / `### Components` section); include `### 架构` / `### Architecture` (2-6 lines of pure-text dataflow pseudocode with shape comments) whenever the problem has multi-step/module dataflow.
@@ -32,7 +34,10 @@ Follow these 7 rules in both `description` (Simplified Chinese) and `description
      ④ `### 复杂度分析` / `### Complexity Analysis` (define size symbols + time & extra space complexity)
      ⑤ `### 常见误区` / `### Common Pitfalls` (2-3 concrete mistakes and why they fail)
      ⑥ `**一句话记住**：...` / `**Key Takeaway**: ...` (one crisp memorable sentence)
-   - `test_cases`: >= 3 deterministic `assert` checks (basic shape/value, gradient or invariant, edge/ValueError), `images: []`, and two-level `categories` using `"Domain/Topic"` (reuse existing top-level domains & sub-topics, e.g. `["注意力与模型结构/KV Cache"]`; never assign track tags like `"每日见闻"`)."""
+   - `test_cases`: >= 3 deterministic `assert` checks (basic shape/value, gradient or invariant, edge/ValueError), `images: []`, and two-level `categories` using `"Domain/Topic"` (reuse existing top-level domains & sub-topics, e.g. `["注意力与模型结构/KV Cache"]`; never assign track tags like `"每日见闻"`).
+8. `intuition` (Easy Learning / 轻松学 · 直觉模式 — recommended on every problem):
+   - Provide `analogy` / `analogy_en` (1-2 vivid sentences explaining core intuition; `$...$` KaTeX math supported), `takeaway` / `takeaway_en` (1 crisp takeaway sentence), and `checkpoints` (an array whose length YOU decide based on actual problem depth — e.g. 1-2 for Easy, 2-4 for Medium, 3-6 for Hard/multi-module; NEVER force a fixed count of 3).
+   - Each checkpoint focuses strictly on one core algorithmic/systems line (never parameter validation boilerplate) with `title`, `title_en`, `before_lines`, `after_lines`, `indent`, `prefix`, `answer`, `suffix`, `explanation`, `explanation_en`, and 2 realistic `distractors` (`{code, reason, reason_en}`)."""
 
 
 PROBLEM_AUTHORING_SPEC_ZH = """每道题严格对齐 TorchCode 金标准原生风格（`#14 KV Cache`、`#262 组装 17M TransformerLM`）——简短、精准、同类归组、句式统一、逻辑 100% 闭合，**与题库「复制 AI 格式指南」完全同源**：
@@ -52,7 +57,11 @@ PROBLEM_AUTHORING_SPEC_ZH = """每道题严格对齐 TorchCode 金标准原生�
      3. `### 完整代码` / `### Complete Code`：完整可运行的 ` ```python ... ``` ` 实现（严格匹配 `initial_code` 并通过全部 `test_cases`）。
      4. `### 复杂度分析` / `### Complexity Analysis`：定义尺寸符号，给出时间与额外空间复杂度。
      5. `### 常见误区` / `### Common Pitfalls`：2–3 条具体易错点与失败原因。
-     6. `**一句话记住**：...` / `**Key Takeaway**: ...`：1 句高密度记忆口诀。"""
+     6. `**一句话记住**：...` / `**Key Takeaway**: ...`：1 句高密度记忆口诀。
+   - **`intuition`（轻松学 · 直觉模式，推荐每道题都附上）**：
+     - `analogy` / `analogy_en`：1–2 句生动的现实类比或直觉点拨（支持 `$...$` 数学公式，JSON 内反斜杠双写如 `\\frac`）；
+     - `takeaway` / `takeaway_en`：1 句核心收获口诀；
+     - `checkpoints`：**题数由你按题目真实复杂度自主决定（1–6 题，切勿机械凑满 3 题！简单题 1–2 题、标准算子 2–4 题、复杂系统/多模块题 3–6 题）**；只选真正承载算法/系统思想的关键代码行（跳过参数校验样板），每条包含 `title`、`title_en`、`before_lines`、`after_lines`、`indent`、`prefix`、`answer`、`suffix`、`explanation`、`explanation_en` 与 2 个高迷惑度 `distractors`（`{code, reason, reason_en}`）。"""
 
 
 def build_canonical_example_problem(key_prefix: str = "attention") -> dict:
@@ -257,6 +266,70 @@ def build_canonical_example_problem(key_prefix: str = "attention") -> dict:
                 "enabled": True,
             },
         ],
+        "intuition": {
+            "analogy": "把 RMSNorm 想象成给每条 token 向量先换上 `fp32` 宽量程电子秤量出均方根 $\\sqrt{\\frac{1}{d}\\sum x_i^2 + \\varepsilon}$，统一拉齐音量后再换回原精度，这样既不溢出也不打断残差高速公路。",
+            "analogy_en": "Think of RMSNorm as weighing each token vector on a wide-range `fp32` scale ($\\sqrt{\\frac{1}{d}\\sum x_i^2 + \\varepsilon}$) so half-precision squares never overflow while keeping the residual highway unobstructed.",
+            "takeaway": "RMSNorm 先升 `fp32` 求 `rsqrt` 再降回 `x.dtype`，Pre-Norm 永远让残差主干 `x` 直通。",
+            "takeaway_en": "Upcast RMSNorm to `fp32` for `rsqrt`, cast back to `x.dtype`, and keep the Pre-Norm residual highway clean.",
+            "checkpoints": [
+                {
+                    "title": "FP32 均方根倒数归一化",
+                    "title_en": "FP32 Reciprocal RMS Normalization",
+                    "before_lines": [
+                        "    def forward(self, x: torch.Tensor) -> torch.Tensor:",
+                        "        xf = x.float()",
+                    ],
+                    "after_lines": [
+                        "        return (y * self.weight).to(x.dtype)",
+                    ],
+                    "indent": "        ",
+                    "prefix": "y = ",
+                    "answer": "xf * torch.rsqrt(xf.pow(2).mean(dim=-1, keepdim=True) + self.eps)",
+                    "suffix": "",
+                    "explanation": "在 `float32` 上沿特征维 `dim=-1` 求均方根倒数并保留 `keepdim=True`，避免 `fp16` 平方溢出且保证广播对齐。",
+                    "explanation_en": "Compute reciprocal RMS in `float32` along `dim=-1` with `keepdim=True` to avoid `fp16` overflow and preserve broadcasting.",
+                    "distractors": [
+                        {
+                            "code": "x * torch.rsqrt(x.pow(2).mean(dim=-1, keepdim=True) + self.eps)",
+                            "reason": "直接在半精度 `x` 上平方会在 `fp16` 下溢出成 `inf`/`NaN`。",
+                            "reason_en": "Squaring directly in half-precision `x` overflows `fp16` into `inf`/`NaN`.",
+                        },
+                        {
+                            "code": "xf * torch.sqrt(xf.pow(2).mean(dim=-1, keepdim=True) + self.eps)",
+                            "reason": "应乘以倒数 `rsqrt` 而非 `sqrt`，否则向量会被越放越大。",
+                            "reason_en": "Multiply by reciprocal `rsqrt`, not `sqrt`, otherwise norms explode instead of normalizing.",
+                        },
+                    ],
+                },
+                {
+                    "title": "Pre-Norm SwiGLU 残差连接",
+                    "title_en": "Pre-Norm SwiGLU Residual Path",
+                    "before_lines": [
+                        "    def forward(self, x: torch.Tensor) -> torch.Tensor:",
+                        "        h = self.norm(x)",
+                    ],
+                    "after_lines": [],
+                    "indent": "        ",
+                    "prefix": "return ",
+                    "answer": "x + self.w_down(F.silu(self.w_gate(h)) * self.w_up(h))",
+                    "suffix": "",
+                    "explanation": "用 `silu(w_gate(h))` 作为门控逐元素调制 `w_up(h)`，经 `w_down` 映回 `d_model` 后与原始残差 `x` 相加。",
+                    "explanation_en": "Gate `w_up(h)` with `silu(w_gate(h))`, project back via `w_down`, and add directly to the untouched residual `x`.",
+                    "distractors": [
+                        {
+                            "code": "self.norm(x + self.w_down(F.silu(self.w_gate(x)) * self.w_up(x)))",
+                            "reason": "这是 Post-Norm 而非 Pre-Norm，会打断恒等残差梯度通道。",
+                            "reason_en": "That is Post-Norm rather than Pre-Norm and disrupts the clean identity residual gradient highway.",
+                        },
+                        {
+                            "code": "h + self.w_down(F.silu(self.w_gate(h)) * self.w_up(h))",
+                            "reason": "残差支路应加回未归一化的原输入 `x`，而不是归一化后的 `h`。",
+                            "reason_en": "The residual skip must add the raw input `x`, not the normalized tensor `h`.",
+                        },
+                    ],
+                },
+            ],
+        },
     }
 
 
@@ -363,6 +436,75 @@ def summarize_pack_quality(items: list[dict], *, context: str = "problem_pack") 
         "issue_count": len(needs_fix),
         "repair_prompt": repair_prompt,
     }
+
+
+class IntuitionDistractor(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    code: str = Field(min_length=1, max_length=400)
+    reason: str = Field(min_length=1, max_length=600)
+    reason_en: str = Field(default="", max_length=600)
+
+
+class IntuitionCheckpoint(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    title: str = Field(min_length=1, max_length=140)
+    title_en: str = Field(default="", max_length=140)
+    before_lines: list[str] = Field(default_factory=list, max_length=6)
+    after_lines: list[str] = Field(default_factory=list, max_length=6)
+    indent: str = Field(default="", max_length=40)
+    prefix: str = Field(default="", max_length=140)
+    answer: str = Field(min_length=1, max_length=400)
+    suffix: str = Field(default="", max_length=80)
+    explanation: str = Field(min_length=1, max_length=900)
+    explanation_en: str = Field(default="", max_length=900)
+    distractors: list[IntuitionDistractor] = Field(min_length=1, max_length=3)
+
+
+class ProblemIntuition(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    analogy: str = Field(default="", max_length=1600)
+    analogy_en: str = Field(default="", max_length=1600)
+    takeaway: str = Field(default="", max_length=600)
+    takeaway_en: str = Field(default="", max_length=600)
+    checkpoints: list[IntuitionCheckpoint] = Field(default_factory=list, max_length=8)
+
+
+def strip_intuition(solution: str) -> str:
+    if not solution:
+        return solution
+    return INTUITION_COMMENT_RE.sub("\n\n", solution).strip()
+
+
+def extract_intuition(solution: str) -> dict | None:
+    if not solution:
+        return None
+    match = INTUITION_COMMENT_RE.search(solution)
+    if not match:
+        return None
+    try:
+        parsed = json.loads(match.group(1))
+    except json.JSONDecodeError:
+        return None
+    return parsed if isinstance(parsed, dict) else None
+
+
+def append_intuition(solution: str, intuition: ProblemIntuition | None) -> str:
+    if intuition is None:
+        return solution
+    has_content = bool(
+        intuition.analogy.strip()
+        or intuition.analogy_en.strip()
+        or intuition.takeaway.strip()
+        or intuition.takeaway_en.strip()
+        or intuition.checkpoints
+    )
+    if not has_content:
+        return solution
+    cleaned = strip_intuition(solution or "")
+    payload = intuition.model_dump()
+    encoded = json.dumps(payload, ensure_ascii=False, separators=(",", ":")).replace("--", "\\u002d\\u002d")
+    block = f"<!-- torchcode:intuition\n{encoded}\n-->"
+    return f"{cleaned}\n\n{block}".strip() if cleaned else block
 
 
 class ProblemExample(BaseModel):

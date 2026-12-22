@@ -22,8 +22,10 @@ from api.problem_content import (
     append_images,
     append_published_content,
     extract_examples,
+    extract_intuition,
     inspect_problem_quality,
     remove_content_section,
+    strip_intuition,
     summarize_pack_quality,
 )
 from api.learning_review import write_review
@@ -1800,7 +1802,10 @@ class LibraryStore:
             examples = extract_examples(raw_zh, raw_en)
             clean_zh = remove_content_section(remove_content_section(raw_zh, EXAMPLE_MARKER), IMAGE_MARKER).strip()
             clean_en = remove_content_section(remove_content_section(raw_en, EXAMPLE_MARKER), IMAGE_MARKER).strip()
-            problems.append({
+            raw_sol_zh = task.get("solution") or ""
+            raw_sol_en = task.get("solution_en") or ""
+            intuition = extract_intuition(raw_sol_zh) or extract_intuition(raw_sol_en)
+            problem_entry = {
                 "key": key,
                 "target_id": task["id"],
                 "title": task["title"],
@@ -1812,8 +1817,8 @@ class LibraryStore:
                 "examples": examples,
                 "images": [],
                 "initial_code": task.get("initial_code") or "",
-                "solution": task.get("solution") or "",
-                "solution_en": task.get("solution_en") or "",
+                "solution": strip_intuition(raw_sol_zh),
+                "solution_en": strip_intuition(raw_sol_en),
                 "source_url": task.get("source_url") or "",
                 "test_cases": [
                     {
@@ -1824,7 +1829,10 @@ class LibraryStore:
                     }
                     for tc_idx, tc in enumerate(task.get("test_cases") or [], start=1)
                 ],
-            })
+            }
+            if intuition:
+                problem_entry["intuition"] = intuition
+            problems.append(problem_entry)
         pack = {"format": "torchcode-problems", "version": 1, "problems": problems}
         matched_plans = [
             plan for plan in snapshot["study_plans"]

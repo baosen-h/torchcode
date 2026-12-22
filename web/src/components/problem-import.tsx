@@ -335,7 +335,7 @@ export function ProblemImport({ onClose, onImported, existingTasks = [] }: {
 
   return <Modal title={t("批量导入题目")} onClose={onClose} isBusy={isBusy} wide>
     <div className="backup-dialog-body">
-      <p className="muted">{t("把格式指南发给 AI，或下载示例自行编辑。预览时自动匹配同 key / 相似标题 / 同函数名题目，也可手动指定任意已有题目替换。")}</p>
+      <p className="muted">{t("把格式指南发给 AI（已同步支持「轻松学 · 直觉模式」自适应检查点与公式），或下载示例自行编辑。预览时自动匹配同 key / 相似标题 / 同函数名题目，也可手动指定任意已有题目替换。")}</p>
       <div className="problem-import-links">
         <button type="button" className="button button-small" onClick={() => void copyGuide()}><Copy size={14} />{t(hasCopied ? "格式已复制" : "复制 AI 格式指南")}</button>
         <a className="button button-small" href={GUIDE_PATH} download><Download size={14} />{t("下载格式指南")}</a>

@@ -221,6 +221,20 @@
   ],
   "changes": [
     {
+      "id": "easy-learning-math-adaptive-layout-and-module-alignment",
+      "date": "2026-12-23",
+      "title": {
+        "zh-CN": "升级「轻松学」公式渲染、自适应检查点与宽屏布局，对齐项目模块列并同步 Web AI 出题指南",
+        "en": "Upgrade Easy Learning math rendering, AI-adaptive checkpoints & breathable layout, align project module columns, and sync Web AI prompts"
+      },
+      "summary": {
+        "zh-CN": "围绕「轻松学 · 直觉模式」与项目库卡片完成 4 项联动改进：1) 在直觉卡片说明、核心收获与选项解析中全面接入 KaTeX + Markdown 渲染，彻底消除原始 `$...$` LaTeX 文本裸露；2) 修复项目库模块列表状态胶囊因「轻松学」按钮错位参差的问题，将状态标签固定宽度右对齐，同时让「轻松学」按钮与状态列分别形成笔直纵轴；3) 取消固定 3 题限制，支持按题目复杂度自适应提炼（1–5 项并去重同概念）以及 Web AI 自主决定题数的 `intuition` 结构，并将右侧直觉画布拓宽为舒展低噪布局与 A/B/C 选项卡片；4) 同步升级「批量导入题目」格式指南、示例 JSON 以及「新建/迭代项目」Web AI 提示词，打通直觉卡片生成与回导入库全链路。",
+        "en": "Shipped four coordinated improvements across Easy Learning and Project Library: 1) Rendered Easy Learning explanations, takeaways, and choice feedback through MarkdownContent + KaTeX so LaTeX equations display crisply instead of raw `$...$` strings; 2) Fixed zig-zagging status badges in expanded project module lists by locking status pills and Easy Learning actions to straight, consistent right-hand vertical columns; 3) Replaced the rigid 3-item cap with adaptive per-problem checkpoint counts (deduplicating repeated concepts) plus an optional AI-authored `intuition` schema, paired with a wider, breathable card layout and A/B/C option keys; 4) Synchronized Problem Import format guides, example JSON, and Project Web AI prompts/iteration bundles with the new `intuition` schema."
+      },
+      "problemKey": "torchcode-build.select-adaptive-intuition-checkpoints",
+      "problemId": "custom_bd7a09da70a35284851588b18e85ec07"
+    },
+    {
       "id": "export-backup-by-project-with-module-picker",
       "date": "2026-12-23",
       "title": {

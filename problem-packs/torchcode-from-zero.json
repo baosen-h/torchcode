@@ -148,7 +148,8 @@
           "torchcode-build.paginate-with-clamped-page",
           "torchcode-build.collapse-recipe-scaffold-sections",
           "torchcode-build.partition-core-and-boundary-requirements",
-          "torchcode-build.resolve-group-checkbox-state"
+          "torchcode-build.resolve-group-checkbox-state",
+          "torchcode-build.select-adaptive-intuition-checkpoints"
         ]
       },
       {
@@ -5502,6 +5503,42 @@
           "name": "去重重复项且空分组返回未选",
           "enabled": true,
           "code": "assert group_checkbox_state(['a', 'a', 'b'], {'a'}) == {'picked': 1, 'total': 2, 'state': 'indeterminate'}\nassert group_checkbox_state([], {'a'}) == {'picked': 0, 'total': 0, 'state': 'unchecked'}"
+        }
+      ]
+    },
+    {
+      "key": "torchcode-build.select-adaptive-intuition-checkpoints",
+      "title": "按代码规模与概念去重自适应筛选直觉检查点",
+      "title_en": "Select Adaptive Deduplicated Intuition Checkpoints by Code Complexity",
+      "difficulty": "Easy",
+      "categories": [
+        "Web 开发与数据工程/前端组件与设计系统"
+      ],
+      "description": "实现 `select_intuition_checkpoints(candidates: list[dict], logical_lines: int) -> list[dict]`，根据逻辑代码行数决定检查点上限，并优先按概念标签去重、保证相邻行间隔，最后按原代码行号升序返回。\n\n### 函数签名\n```python\ndef select_intuition_checkpoints(candidates: list[dict], logical_lines: int) -> list[dict]:\n    # candidates: [{\"line\": int, \"concept\": str, \"score\": int}, ...]\n    # Returns: 按 line 升序排列的候选子集\n    pass\n```\n\n### 行为要求\n- 容量规则：`logical_lines <= 8` 上限 `1`；`<= 18` 上限 `2`；`<= 36` 上限 `4`；其余上限 `5`。\n- 排序规则：按 `score` 降序、同分按 `line` 升序遍历候选。\n- 去重与间距：第一轮每个 `concept` 最多选 1 条，且与已选项的 `abs(line - other_line) >= 3`。\n- 返回结果按 `line` 升序排列。",
+      "description_en": "Implement `select_intuition_checkpoints(candidates: list[dict], logical_lines: int) -> list[dict]` to choose an adaptive number of core intuition checkpoints based on logical line count, deduplicating concepts and preserving line spacing.\n\n### Signature\n```python\ndef select_intuition_checkpoints(candidates: list[dict], logical_lines: int) -> list[dict]:\n    # candidates: [{\"line\": int, \"concept\": str, \"score\": int}, ...]\n    # Returns: selected checkpoints ordered by ascending line\n    pass\n```\n\n### Requirements\n- Cap by `logical_lines`: `<= 8` -> `1`, `<= 18` -> `2`, `<= 36` -> `4`, else `5`.\n- Sort candidates by descending `score`, breaking ties by ascending `line`.\n- Pick at most one item per `concept` and enforce `abs(line - picked_line) >= 3`.\n- Return selected items sorted by ascending `line`.",
+      "examples": [
+        {
+          "input": "select_intuition_checkpoints([{'line': 2, 'concept': 'autocast', 'score': 90}, {'line': 8, 'concept': 'autocast', 'score': 85}, {'line': 12, 'concept': 'softmax', 'score': 80}], 20)",
+          "output": "[{'line': 2, 'concept': 'autocast', 'score': 90}, {'line': 12, 'concept': 'softmax', 'score': 80}]",
+          "explanation": "去重重复的 `autocast` 概念，保留两个不同概念并按行号升序返回。",
+          "explanation_en": "Deduplicates the second `autocast` candidate and returns both distinct concepts in line order."
+        }
+      ],
+      "initial_code": "# ✏️ YOUR IMPLEMENTATION HERE\n\ndef select_intuition_checkpoints(candidates: list[dict], logical_lines: int) -> list[dict]:\n    pass\n",
+      "solution": "### 背景与直觉\n固定抽取 3 道直觉题会让简单题显得臃肿、复杂题又不够深入，且容易连续抽到两行相同概念（例如两个 `autocast`）。按代码逻辑行数自适应定容并做概念去重，才能让每道题的「轻松学」节奏贴合其真实深度。\n\n### 核心思路与手算推演\n先将 `logical_lines` 映射到容量上限 `cap`，再按 `(-score, line)` 排序贪心挑选未出现过的 `concept` 且行距 `>= 3` 的条目，最后按 `line` 升序返回。\n\n### 完整代码\n```python\ndef select_intuition_checkpoints(candidates: list[dict], logical_lines: int) -> list[dict]:\n    if logical_lines <= 8:\n        cap = 1\n    elif logical_lines <= 18:\n        cap = 2\n    elif logical_lines <= 36:\n        cap = 4\n    else:\n        cap = 5\n\n    ordered = sorted(candidates, key=lambda c: (-c[\"score\"], c[\"line\"]))\n    picked: list[dict] = []\n    seen_concepts: set[str] = set()\n    for cand in ordered:\n        if len(picked) >= cap:\n            break\n        if cand[\"concept\"] in seen_concepts:\n            continue\n        if any(abs(cand[\"line\"] - p[\"line\"]) < 3 for p in picked):\n            continue\n        seen_concepts.add(cand[\"concept\"])\n        picked.append(cand)\n    return sorted(picked, key=lambda c: c[\"line\"])\n```\n\n### 复杂度分析\n时间 `O(N log N)`，额外空间 `O(N)`。\n\n### 常见误区\n忘记最后按 `line` 升序重排会让检查点阅读顺序和代码执行顺序颠倒；漏掉行距检查会导致相邻两行上下文高度重叠。\n\n**一句话记住**：按规模定上限、按分数贪心去重保间距、最后按源码顺序展示。",
+      "solution_en": "### Context & Intuition\nLocking Easy Learning to 3 checkpoints makes simple problems bloated and complex problems under-covered, while allowing duplicate concepts back-to-back. Scaling capacity by logical line count and deduplicating concepts tailors the pace to each problem.\n\n### Core Idea & Hand-Worked Trace\nMap `logical_lines` to `cap`, greedily pick highest-scoring unique concepts spaced at least 3 lines apart, then restore ascending line order.\n\n### Complete Code\n```python\ndef select_intuition_checkpoints(candidates: list[dict], logical_lines: int) -> list[dict]:\n    if logical_lines <= 8:\n        cap = 1\n    elif logical_lines <= 18:\n        cap = 2\n    elif logical_lines <= 36:\n        cap = 4\n    else:\n        cap = 5\n\n    ordered = sorted(candidates, key=lambda c: (-c[\"score\"], c[\"line\"]))\n    picked: list[dict] = []\n    seen_concepts: set[str] = set()\n    for cand in ordered:\n        if len(picked) >= cap:\n            break\n        if cand[\"concept\"] in seen_concepts:\n            continue\n        if any(abs(cand[\"line\"] - p[\"line\"]) < 3 for p in picked):\n            continue\n        seen_concepts.add(cand[\"concept\"])\n        picked.append(cand)\n    return sorted(picked, key=lambda c: c[\"line\"])\n```\n\n### Complexity Analysis\n`O(N log N)` time, `O(N)` extra space.\n\n### Common Pitfalls\nReturning in score order scrambles code flow; omitting line spacing causes overlapping context windows.\n\n**Key Takeaway**: Adapt the cap to problem depth, deduplicate concepts with spacing, and sort back to source order.",
+      "test_cases": [
+        {
+          "id": "dedupe_and_order",
+          "name": "概念去重并按行号升序",
+          "enabled": true,
+          "code": "cands = [\n    {'line': 12, 'concept': 'softmax', 'score': 80},\n    {'line': 2, 'concept': 'autocast', 'score': 90},\n    {'line': 8, 'concept': 'autocast', 'score': 85},\n]\nres = select_intuition_checkpoints(cands, 25)\nassert [c['line'] for c in res] == [2, 12]"
+        },
+        {
+          "id": "adaptive_cap_and_spacing",
+          "name": "按代码行数自适应上限与行距过滤",
+          "enabled": true,
+          "code": "cands = [\n    {'line': 1, 'concept': 'a', 'score': 90},\n    {'line': 2, 'concept': 'b', 'score': 85},\n    {'line': 5, 'concept': 'c', 'score': 80},\n    {'line': 10, 'concept': 'd', 'score': 75},\n    {'line': 15, 'concept': 'e', 'score': 70},\n    {'line': 20, 'concept': 'f', 'score': 65},\n]\nassert len(select_intuition_checkpoints(cands, 6)) == 1\nassert [c['concept'] for c in select_intuition_checkpoints(cands, 45)] == ['a', 'c', 'd', 'e', 'f']"
         }
       ]
     }

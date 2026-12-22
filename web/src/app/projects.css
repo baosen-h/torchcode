@@ -367,11 +367,7 @@
   color: #e6e4ee;
   text-decoration: none;
   font-size: 13px;
-  transition: background 120ms ease, color 120ms ease;
-}
-.project-module-row:hover {
-  background: rgba(255, 255, 255, 0.04);
-  color: #ffffff;
+  transition: color 120ms ease;
 }
 .project-module-dot {
   width: 6px;
@@ -383,27 +379,51 @@
 .project-module-item {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 10px;
+  padding-right: 10px;
+  border-radius: 7px;
+  transition: background 120ms ease;
+}
+.project-module-item:hover {
+  background: rgba(255, 255, 255, 0.04);
+}
+.project-module-item:hover .project-module-row {
+  color: #ffffff;
+}
+.project-module-item.is-missing:hover {
+  background: rgba(245, 158, 11, 0.05);
+}
+.project-module-item.is-missing:hover .project-module-row {
+  color: #e6e4ee;
 }
 .project-module-item .project-module-row {
   flex: 1;
   min-width: 0;
 }
+.project-module-trailing {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  flex-shrink: 0;
+}
 .project-module-learn-btn {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 4px;
-  padding: 3px 9px;
+  min-width: 72px;
+  padding: 3px 10px;
   border-radius: 999px;
   border: 1px solid rgba(56, 189, 248, 0.25);
   background: rgba(56, 189, 248, 0.08);
   color: #8fd3fc;
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 540;
   text-decoration: none;
   white-space: nowrap;
   flex-shrink: 0;
-  transition: background-color 140ms ease, border-color 140ms ease;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
 }
 .project-module-learn-btn:hover {
   background: rgba(56, 189, 248, 0.16);
@@ -429,11 +449,15 @@
 .project-module-status {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
+  min-width: 66px;
   padding: 2px 9px;
   border-radius: 999px;
   border: 1px solid transparent;
   font-size: 12px;
   font-weight: 540;
+  text-decoration: none;
+  white-space: nowrap;
   flex-shrink: 0;
 }
 .project-module-status.is-solved {
