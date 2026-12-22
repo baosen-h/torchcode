@@ -1719,6 +1719,50 @@ html[data-theme="light"] .wishlist-pipeline {
 .wishlist-list-toolbar-right .wishlist-search {
   max-width: 320px;
 }
+.wishlist-pager {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 6px 0 4px;
+}
+.wishlist-pager-pages {
+  display: inline-flex;
+  gap: 4px;
+}
+.wishlist-pager-pages button {
+  min-width: 30px;
+  height: 30px;
+  padding: 0 8px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ink-2);
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+.wishlist-pager-pages button:hover {
+  background: color-mix(in srgb, var(--ink-0) 7%, transparent);
+  color: var(--ink-0);
+}
+.wishlist-pager-pages button.is-active {
+  border-color: var(--border-strong);
+  background: var(--surface-2);
+  color: var(--ink-0);
+  font-weight: 600;
+}
+.wishlist-pager-count {
+  font-size: 12px;
+  color: var(--ink-2);
+}
+.wishlist-pager .button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
 .wishlist-commit-feed {
   display: grid;
   gap: 18px;

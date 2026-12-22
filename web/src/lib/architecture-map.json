@@ -221,6 +221,20 @@
   ],
   "changes": [
     {
+      "id": "wishlist-pagination",
+      "date": "2026-12-22",
+      "title": {
+        "zh-CN": "许愿池列表加入分页，每页 12 条",
+        "en": "Paginate the Wish Pool list at 12 wishes per page"
+      },
+      "summary": {
+        "zh-CN": "许愿列表此前一次铺开全部条目，底部行被视口截断且无法到达其余许愿。现在按每页 12 条分页，提供页码与上一页/下一页，切换筛选、搜索或排序时自动回到第 1 页；页码超出范围时自动收敛到最后一页。",
+        "en": "The wish list used to render every row at once, clipping the bottom row and hiding the rest. It now paginates at 12 per page with page numbers and Previous/Next, resets to page 1 when the filter, search, or sort changes, and clamps the page when the list shrinks."
+      },
+      "problemKey": "torchcode-build.paginate-with-clamped-page",
+      "problemId": "custom_402f701a255d5d1d928810fc9f6ce0a0"
+    },
+    {
       "id": "streamline-project-env-dropdown-wish-compose-and-companion-modal",
       "date": "2026-12-22",
       "title": {

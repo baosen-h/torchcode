@@ -144,7 +144,8 @@
           "torchcode-build.keyword-based-wish-scope-classifier",
           "torchcode-build.group-wishes-by-date-key",
           "torchcode-build.normalize-local-environments",
-          "torchcode-build.select-passed-draft-or-reference"
+          "torchcode-build.select-passed-draft-or-reference",
+          "torchcode-build.paginate-with-clamped-page"
         ]
       },
       {
@@ -5342,6 +5343,48 @@
           "name": "其余导出模式行为准确",
           "enabled": true,
           "code": "starter = 'def f(x): pass'\nref = 'def f(x): return x + 1'\ndraft = 'def f(x): return 42'\nassert select_export_code(draft, starter, ref, 'in_progress', 'draft_or_solution') == (draft, 'draft')\nassert select_export_code(draft, starter, ref, 'solved', 'solution') == (ref, 'reference')\nassert select_export_code(starter, starter, ref, 'solved', 'draft_only') == (starter, 'starter')"
+        }
+      ]
+    },
+    {
+      "key": "torchcode-build.paginate-with-clamped-page",
+      "title": "分页切片并收敛越界页码",
+      "title_en": "Paginate a List and Clamp an Out-of-Range Page",
+      "difficulty": "Easy",
+      "categories": [
+        "Web 开发与数据工程/前端组件与设计系统"
+      ],
+      "description": "实现 `paginate(items: list, page: int, per_page: int) -> dict`，为列表分页并把越界页码收敛到合法范围。\n\n### 函数签名\n```python\ndef paginate(items: list, page: int, per_page: int) -> dict:\n    pass\n```\n\n### 行为要求\n- `page_count = max(1, ceil(len(items) / per_page))`，空列表也至少有 1 页。\n- `current = min(max(page, 1), page_count)`，小于 1 取 1，超过总页数取最后一页。\n- 返回 `{\"page\": current, \"page_count\": page_count, \"total\": len(items), \"items\": items[(current-1)*per_page : current*per_page]}`。\n- `per_page <= 0` 时抛出 `ValueError`。\n- 不修改输入列表。",
+      "description_en": "Implement `paginate(items, page, per_page) -> dict` that slices a list and clamps an out-of-range page.\n\n### Signature\n```python\ndef paginate(items: list, page: int, per_page: int) -> dict:\n    pass\n```\n\n### Requirements\n- `page_count = max(1, ceil(len(items) / per_page))`, so an empty list still has one page.\n- `current = min(max(page, 1), page_count)`.\n- Return `{'page': current, 'page_count': page_count, 'total': len(items), 'items': <slice for current>}`.\n- Raise `ValueError` when `per_page <= 0`.\n- Do not mutate the input.",
+      "examples": [
+        {
+          "input": "paginate(list(range(5)), 9, 2)",
+          "output": "{'page': 3, 'page_count': 3, 'total': 5, 'items': [4]}",
+          "explanation": "页码 9 越界，收敛到最后一页 3。",
+          "explanation_en": "Page 9 is out of range and clamps to the last page, 3."
+        }
+      ],
+      "initial_code": "# ✏️ YOUR IMPLEMENTATION HERE\nimport math\n\ndef paginate(items: list, page: int, per_page: int) -> dict:\n    pass\n",
+      "solution": "### 背景与直觉\n筛选或搜索会让列表变短，而当前页码可能还停在旧的位置，因此必须在渲染前把页码收敛到合法范围，否则会出现空白页。\n\n### 核心思路与手算推演\n5 项、每页 2 条：页数为 `ceil(5/2)=3`。请求第 9 页，收敛为 3，切片 `[4:6]` 得到 `[4]`。\n\n### 完整代码\n```python\nimport math\n\ndef paginate(items: list, page: int, per_page: int) -> dict:\n    if per_page <= 0:\n        raise ValueError(\"per_page must be positive\")\n    page_count = max(1, math.ceil(len(items) / per_page))\n    current = min(max(page, 1), page_count)\n    start = (current - 1) * per_page\n    return {\n        \"page\": current,\n        \"page_count\": page_count,\n        \"total\": len(items),\n        \"items\": items[start:start + per_page],\n    }\n```\n\n### 复杂度分析\n时间 `O(per_page)`（切片），额外空间 `O(per_page)`。\n\n### 常见误区\n空列表时页数为 0 会让 `current` 变成 0 并产生负下标；必须用 `max(1, ...)` 保底。\n\n**一句话记住**：先算页数并保底为 1，再把页码夹到 `[1, page_count]`，最后切片。",
+      "solution_en": "### Context & Intuition\nFiltering shrinks the list while the current page may still point past the end, so clamp the page before slicing to avoid empty pages.\n\n### Core Idea & Hand-Worked Trace\n5 items, 2 per page gives `ceil(5/2)=3` pages. Page 9 clamps to 3 and `[4:6]` yields `[4]`.\n\n### Complete Code\n```python\nimport math\n\ndef paginate(items: list, page: int, per_page: int) -> dict:\n    if per_page <= 0:\n        raise ValueError(\"per_page must be positive\")\n    page_count = max(1, math.ceil(len(items) / per_page))\n    current = min(max(page, 1), page_count)\n    start = (current - 1) * per_page\n    return {\n        \"page\": current,\n        \"page_count\": page_count,\n        \"total\": len(items),\n        \"items\": items[start:start + per_page],\n    }\n```\n\n### Complexity Analysis\n`O(per_page)` time and extra space for the slice.\n\n### Common Pitfalls\nAn empty list yields zero pages and a zero or negative start index unless the page count is floored at 1.\n\n**Key Takeaway**: Floor the page count at 1, clamp the page into range, then slice.",
+      "test_cases": [
+        {
+          "id": "clamps_out_of_range_page",
+          "name": "越界页码收敛到最后一页",
+          "enabled": true,
+          "code": "r = paginate(list(range(5)), 9, 2)\nassert r == {'page': 3, 'page_count': 3, 'total': 5, 'items': [4]}\nr = paginate(list(range(5)), 0, 2)\nassert r['page'] == 1 and r['items'] == [0, 1]"
+        },
+        {
+          "id": "empty_list_has_one_page",
+          "name": "空列表仍有 1 页",
+          "enabled": true,
+          "code": "assert paginate([], 3, 12) == {'page': 1, 'page_count': 1, 'total': 0, 'items': []}"
+        },
+        {
+          "id": "rejects_bad_per_page_and_keeps_input",
+          "name": "非法每页条数报错且不修改输入",
+          "enabled": true,
+          "code": "src = [1, 2, 3]\nassert paginate(src, 1, 2)['items'] == [1, 2]\nassert src == [1, 2, 3]\ntry:\n    paginate(src, 1, 0)\n    raise AssertionError('expected ValueError')\nexcept ValueError:\n    pass"
         }
       ]
     }

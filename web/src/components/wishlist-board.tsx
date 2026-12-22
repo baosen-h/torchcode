@@ -117,6 +117,7 @@ export type WishlistSnapshot = {
 };
 type Snapshot = WishlistSnapshot;
 const SCOPES: WishScope[] = ["ui", "api", "docs", "course", "ops"];
+const WISHES_PER_PAGE = 12;
 const SCOPE_LABELS: Record<WishScope, string> = {
   ui: "界面与体验",
   api: "后端能力",
@@ -314,6 +315,7 @@ export function WishlistBoard({
     } catch { /* ignore storage errors */ }
   }, [sortMode, filter]);
   const [query, setQuery] = useState("");
+  const [page, setPage] = useState(1);
   const [error, setError] = useState("");
   const [isLoading, setIsLoading] = useState(!initialSnapshot);
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -365,7 +367,10 @@ export function WishlistBoard({
         .toLocaleLowerCase()
         .includes(query.toLocaleLowerCase()),
   );
-  const groupedVisible = visible.reduce<{ dateKey: string; items: Wish[] }[]>((acc, wish) => {
+  const pageCount = Math.max(1, Math.ceil(visible.length / WISHES_PER_PAGE));
+  const currentPage = Math.min(page, pageCount);
+  const pagedVisible = visible.slice((currentPage - 1) * WISHES_PER_PAGE, currentPage * WISHES_PER_PAGE);
+  const groupedVisible = pagedVisible.reduce<{ dateKey: string; items: Wish[] }[]>((acc, wish) => {
     const dateKey = sortMode === "queue"
       ? t("按队列消费顺序")
       : formatWishDateKey(wish.created_at, now > 0);
@@ -760,7 +765,7 @@ export function WishlistBoard({
                   role="tab"
                   aria-selected={filter === status}
                   className={filter === status ? "is-active" : ""}
-                  onClick={() => setFilter(status)}
+                  onClick={() => { setFilter(status); setPage(1); }}
                 >
                   {t(status === "all" ? "全部" : STATUS_LABELS[status])}
                   <span>
@@ -778,7 +783,7 @@ export function WishlistBoard({
                   aria-label={t("搜索许愿标题或模块…")}
                   placeholder={t("搜索许愿标题或模块…")}
                   value={query}
-                  onChange={(event) => setQuery(event.target.value)}
+                  onChange={(event) => { setQuery(event.target.value); setPage(1); }}
                 />
               </label>
               <button
@@ -786,7 +791,7 @@ export function WishlistBoard({
                 className="wishlist-sort-toggle"
                 aria-label={t("排序切换")}
                 onClick={() =>
-                  setSortMode((mode) => (mode === "latest" ? "queue" : "latest"))
+                  { setSortMode((mode) => (mode === "latest" ? "queue" : "latest")); setPage(1); }
                 }
               >
                 {t(sortMode === "latest" ? "最新优先" : "队列顺序")}
@@ -935,6 +940,44 @@ export function WishlistBoard({
                 </div>
               </div>
             ))}
+            {visible.length > WISHES_PER_PAGE && (
+              <nav className="wishlist-pager" aria-label={t("许愿分页")}>
+                <button
+                  type="button"
+                  className="button button-small"
+                  disabled={currentPage <= 1}
+                  onClick={() => setPage(currentPage - 1)}
+                >
+                  <ChevronLeft size={13} />
+                  {t("上一页")}
+                </button>
+                <span className="wishlist-pager-pages">
+                  {Array.from({ length: pageCount }, (_, i) => i + 1).map((n) => (
+                    <button
+                      key={n}
+                      type="button"
+                      className={n === currentPage ? "is-active" : ""}
+                      aria-current={n === currentPage ? "page" : undefined}
+                      onClick={() => setPage(n)}
+                    >
+                      {n}
+                    </button>
+                  ))}
+                </span>
+                <span className="wishlist-pager-count">
+                  {t("共 {0} 条", visible.length)}
+                </span>
+                <button
+                  type="button"
+                  className="button button-small"
+                  disabled={currentPage >= pageCount}
+                  onClick={() => setPage(currentPage + 1)}
+                >
+                  {t("下一页")}
+                  <ChevronRight size={13} />
+                </button>
+              </nav>
+            )}
           </div>
         </section>
       ) : (
