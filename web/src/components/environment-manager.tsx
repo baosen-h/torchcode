@@ -28,9 +28,11 @@ import { api, errorMessage } from "@/lib/api";
 import { useLanguage } from "@/lib/i18n";
 import {
   AUTO_WSL_UV_CMD,
+  compactEnvPath,
   detectLocalEnvKind,
   envKindLabel,
   loadSavedLocalEnvs,
+  normalizeSavedLocalEnvs,
   persistSavedLocalEnvs,
   type SavedLocalEnv,
 } from "@/lib/local-envs";
@@ -129,14 +131,77 @@ export function EnvironmentManager() {
 
   // Local PC / WSL2 project runtime state (loaded post-hydration so SSR/CSR match cleanly)
   const [localEnvs, setLocalEnvs] = useState<SavedLocalEnv[]>([]);
+  const [isAddLocalOpen, setIsAddLocalOpen] = useState(false);
+  const [isSyncingLocal, setIsSyncingLocal] = useState(false);
   const [localName, setLocalName] = useState("");
   const [localCmd, setLocalCmd] = useState("");
   const [localNote, setLocalNote] = useState("");
   const [localAsDefault, setLocalAsDefault] = useState(false);
 
   useEffect(() => {
-    setLocalEnvs(loadSavedLocalEnvs(readLocalPref(LOCAL_PYTHON_KEY)));
+    const normalized = loadSavedLocalEnvs(readLocalPref(LOCAL_PYTHON_KEY));
+    setLocalEnvs(normalized);
+    persistSavedLocalEnvs(normalized);
   }, []);
+
+  const concreteLocalEnvs = useMemo(
+    () => localEnvs.filter((e) => e.command !== AUTO_WSL_UV_CMD),
+    [localEnvs],
+  );
+  const isAutoFallbackDefault = useMemo(
+    () => localEnvs.some((e) => e.command === AUTO_WSL_UV_CMD && e.isDefault),
+    [localEnvs],
+  );
+
+  async function syncFromLocalCompanion() {
+    setIsSyncingLocal(true);
+    try {
+      const res = await fetch("http://127.0.0.1:4190/discover-envs", { cache: "no-store", signal: AbortSignal.timeout(12000) });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const payload = (await res.json()) as { envs?: Omit<SavedLocalEnv, "id">[]; environments?: Omit<SavedLocalEnv, "id">[] };
+      const rawList = payload.envs ?? payload.environments ?? [];
+      const fresh = rawList.map((item, idx) => ({
+        id: `pc_${idx}_${item.command.replace(/[^a-z0-9]/gi, "").slice(0, 14)}`,
+        name: item.name,
+        kind: detectLocalEnvKind(item.command),
+        command: item.command,
+        note: item.note,
+        isDefault: Boolean(item.isDefault),
+      }));
+      const merged = normalizeSavedLocalEnvs(fresh);
+      if (!merged.length) throw new Error("empty");
+      updateLocalEnvs(merged);
+      const def = merged.find((e) => e.isDefault) ?? merged[0];
+      if (def) {
+        try { window.localStorage.setItem(LOCAL_PYTHON_KEY, def.command); } catch { /* optional */ }
+      }
+      toast.success(zh ? `已从本机同步并整理 ${merged.length} 个环境` : `Synced & organized ${merged.length} local env(s)`);
+    } catch {
+      toast.error(zh ? "未检测到运行中的本机伴侣（127.0.0.1:4190），请先在项目库启动本机伴侣" : "Local Companion (127.0.0.1:4190) not reachable");
+    } finally {
+      setIsSyncingLocal(false);
+    }
+  }
+
+  function handleSetAutoFallbackDefault() {
+    const hasAuto = localEnvs.some((e) => e.command === AUTO_WSL_UV_CMD);
+    const next = hasAuto
+      ? localEnvs.map((e) => ({ ...e, isDefault: e.command === AUTO_WSL_UV_CMD }))
+      : [
+          ...localEnvs.map((e) => ({ ...e, isDefault: false })),
+          {
+            id: "builtin-wsl-auto",
+            name: "WSL2 自动独立环境",
+            kind: "wsl-auto" as const,
+            command: AUTO_WSL_UV_CMD,
+            note: "按项目自动在 Linux 盘隔离创建",
+            isDefault: true,
+          },
+        ];
+    updateLocalEnvs(next);
+    try { window.localStorage.setItem(LOCAL_PYTHON_KEY, AUTO_WSL_UV_CMD); } catch { /* optional */ }
+    toast.success(zh ? "已切换为内置兜底：WSL2 自动独立环境" : "Switched default to built-in WSL2 Auto fallback");
+  }
 
   const listHeading = useRef<HTMLHeadingElement>(null);
   const scrollContainer = useRef<HTMLElement>(null);
@@ -372,6 +437,7 @@ export function EnvironmentManager() {
     setLocalCmd("");
     setLocalNote("");
     setLocalAsDefault(false);
+    setIsAddLocalOpen(false);
     toast.success(zh ? `已添加本机环境：${title}` : `Added local env: ${title}`);
   }
 
@@ -448,7 +514,7 @@ export function EnvironmentManager() {
             onChange={(val) => setScopeTab(val as "server" | "local")}
             options={[
               { value: "server", label: zh ? "服务器判题环境" : "Server Judge Runtimes", count: environments.length },
-              { value: "local", label: zh ? "本机项目环境 (Windows / WSL2)" : "Local Project Envs (WSL2 / Win)", count: localEnvs.length },
+              { value: "local", label: zh ? "本机项目环境 (Windows / WSL2)" : "Local Project Envs (WSL2 / Win)", count: concreteLocalEnvs.length },
             ]}
           />
           <span className="env-v2-scope-hint">
@@ -470,7 +536,7 @@ export function EnvironmentManager() {
           </span>
         </div>
 
-        <ErrorNotice message={error || state?.error || ""} onRetry={() => void load(true)} />
+        {scopeTab === "server" && <ErrorNotice message={error || state?.error || ""} onRetry={() => void load(true)} />}
         {message && <div className="success-notice" role="status"><Check size={16} />{t(message)}</div>}
 
         {scopeTab === "server" ? (
@@ -809,167 +875,223 @@ export function EnvironmentManager() {
             </div>
           </div>
         ) : (
-          /* Tab 2: Local PC / WSL2 Project Environments (Unified with /projects) */
+          /* Tab 2: Local PC / WSL2 Project Environments (Clean, deduplicated, aligned) */
           <div className="env-v2-stack">
             <section className="env-v2-card" aria-label={zh ? "本机项目运行环境" : "Local Project Runtimes"}>
               <div className="env-v2-card-head">
                 <div className="env-v2-card-title">
-                  <h2><Cpu size={16} aria-hidden="true" />{zh ? "本机项目运行环境（Windows / WSL2）" : "Local Project Runtimes (Windows / WSL2)"}</h2>
-                  <span className="env-v2-count">{localEnvs.length}</span>
+                  <h2><Cpu size={16} aria-hidden="true" />{zh ? "本机已配置环境" : "Your Local Environments"}</h2>
+                  <span className="env-v2-count">{concreteLocalEnvs.length}</span>
                 </div>
-                <span className="env-v2-subtle-pill">
-                  {zh ? "新建项目时直接下拉选用 · 与外部仓库路径完全分离" : "Available in Project creation · separate from external source repo"}
-                </span>
+                <div className="env-v2-table-controls">
+                  <button
+                    type="button"
+                    className="button button-small"
+                    disabled={isSyncingLocal}
+                    onClick={() => void syncFromLocalCompanion()}
+                  >
+                    <RefreshCw size={13} className={isSyncingLocal ? "spin" : ""} />
+                    {zh ? "从本机同步" : "Sync from PC"}
+                  </button>
+                  <button
+                    type="button"
+                    className="button button-small button-primary"
+                    onClick={() => setIsAddLocalOpen(true)}
+                  >
+                    <Plus size={14} />
+                    {zh ? "添加环境" : "Add env"}
+                  </button>
+                </div>
               </div>
 
-              <div className="table-scroll">
-                <table className="problem-table env-v2-table" role="table">
-                  <thead>
-                    <tr>
-                      <th>{zh ? "环境名称与说明" : "Environment & Notes"}</th>
-                      <th>{zh ? "运行命令 / 路径" : "Command / Path"}</th>
-                      <th>{zh ? "类型" : "Type"}</th>
-                      <th>{zh ? "状态" : "Status"}</th>
-                      <th className="env-v2-actions-col">{zh ? "操作" : "Actions"}</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {localEnvs.map((env) => (
-                      <tr key={env.id} className={env.isDefault ? "is-selected-row" : ""}>
-                        <td className="env-v2-name-cell">
-                          <strong>{env.name}</strong>
-                          {env.note && <small className="muted">{env.note}</small>}
-                        </td>
-                        <td className="env-v2-cmd-cell">
-                          <code>
-                            {env.command === AUTO_WSL_UV_CMD
-                              ? "UV_PROJECT_ENVIRONMENT=~/.local/share/torchcode-venvs/<slug>"
-                              : env.command}
-                          </code>
-                        </td>
-                        <td>
-                          <span className={`env-v2-kind-pill ${env.kind === "wsl-auto" ? "is-mint" : ""}`}>
-                            {envKindLabel(env.kind, locale)}
-                          </span>
-                        </td>
-                        <td>
-                          {env.isDefault ? (
-                            <span className="env-v2-status-pill is-active">
-                              <i aria-hidden="true" />
-                              {zh ? "默认" : "Default"}
-                            </span>
-                          ) : (
-                            <span className="env-v2-status-pill">{zh ? "备用" : "Available"}</span>
-                          )}
-                        </td>
-                        <td className="env-v2-actions-col">
-                          <div className="env-v2-row-actions">
-                            {!env.isDefault && (
-                              <button type="button" className="button button-small" onClick={() => handleSetLocalDefault(env.id)}>
-                                <Star size={13} />
-                                {zh ? "设为默认" : "Set default"}
+              {concreteLocalEnvs.length === 0 ? (
+                <div className="empty-state">
+                  {zh ? "尚未添加具体的本机环境，可点右上角「从本机同步」自动发现或手动添加。" : "No concrete local environments yet."}
+                </div>
+              ) : (
+                <div className="table-scroll">
+                  <table className="problem-table env-v2-table" role="table">
+                    <thead>
+                      <tr>
+                        <th>{zh ? "环境" : "Environment"}</th>
+                        <th>{zh ? "类型" : "Type"}</th>
+                        <th>{zh ? "状态" : "Status"}</th>
+                        <th className="env-v2-actions-col">{zh ? "操作" : "Actions"}</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {concreteLocalEnvs.map((env) => (
+                        <tr key={env.id} className={env.isDefault ? "is-selected-row" : ""}>
+                          <td className="env-v2-name-cell">
+                            <div className="env-v2-name-line">
+                              <strong>{env.name}</strong>
+                              {env.note && <span className="env-v2-inline-note">{env.note}</span>}
+                            </div>
+                            <div className="env-v2-path-line">
+                              <code title={env.command}>{compactEnvPath(env.command)}</code>
+                              <button
+                                type="button"
+                                className="icon-button env-v2-copy-cmd"
+                                aria-label={zh ? `复制 ${env.name} 命令` : `Copy command for ${env.name}`}
+                                title={env.command}
+                                onClick={() => {
+                                  void navigator.clipboard.writeText(env.command);
+                                  toast.success(zh ? "已复制运行命令" : "Copied run command");
+                                }}
+                              >
+                                <Copy size={12} />
                               </button>
+                            </div>
+                          </td>
+                          <td>
+                            <span className="env-v2-kind-pill">
+                              {envKindLabel(env.kind, locale)}
+                            </span>
+                          </td>
+                          <td>
+                            {env.isDefault ? (
+                              <span className="env-v2-status-pill is-active">
+                                <i aria-hidden="true" />
+                                {zh ? "默认" : "Default"}
+                              </span>
+                            ) : (
+                              <span className="env-v2-status-pill">{zh ? "备用" : "Available"}</span>
                             )}
-                            {localEnvs.length > 1 && (
+                          </td>
+                          <td className="env-v2-actions-col">
+                            <div className="env-v2-row-actions">
+                              {env.isDefault ? (
+                                <span className="env-v2-default-slot">
+                                  <Check size={13} aria-hidden="true" />
+                                  {zh ? "当前默认" : "Default"}
+                                </span>
+                              ) : (
+                                <button
+                                  type="button"
+                                  className="button button-small env-v2-default-btn"
+                                  onClick={() => handleSetLocalDefault(env.id)}
+                                >
+                                  <Star size={13} />
+                                  {zh ? "设为默认" : "Set default"}
+                                </button>
+                              )}
                               <button
                                 type="button"
                                 className="icon-button danger"
+                                disabled={concreteLocalEnvs.length <= 1 && !isAutoFallbackDefault}
                                 aria-label={zh ? `删除 ${env.name}` : `Delete ${env.name}`}
                                 onClick={() => handleDeleteLocalEnv(env.id)}
                               >
                                 <Trash2 size={14} />
                               </button>
-                            )}
-                          </div>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+                            </div>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+
+              {/* Clearly separated Built-in Automatic Fallback Strip (not mixed into real envs!) */}
+              <div className={`env-v2-fallback-bar${isAutoFallbackDefault ? " is-active" : ""}`}>
+                <div className="env-v2-fallback-copy">
+                  <span className="env-v2-kind-pill is-mint">{zh ? "内置兜底策略" : "Built-in Fallback"}</span>
+                  <strong>{zh ? "WSL2 自动独立环境" : "WSL2 Auto Isolated Env"}</strong>
+                  <small>
+                    {zh
+                      ? "系统内置（非你手动创建）：若不选用上方已有环境，导出项目运行时会自动在 WSL2 Linux 盘按项目名隔离创建 .venv。"
+                      : "Built-in option (not a pre-existing env): automatically creates a per-project .venv on WSL2 ext4 when no concrete env is selected."}
+                  </small>
+                </div>
+                <div className="env-v2-row-actions">
+                  {isAutoFallbackDefault ? (
+                    <span className="env-v2-default-slot">
+                      <Check size={13} aria-hidden="true" />
+                      {zh ? "当前默认" : "Default"}
+                    </span>
+                  ) : (
+                    <button
+                      type="button"
+                      className="button button-small env-v2-default-btn"
+                      onClick={handleSetAutoFallbackDefault}
+                    >
+                      <Star size={13} />
+                      {zh ? "设为默认" : "Set default"}
+                    </button>
+                  )}
+                </div>
               </div>
             </section>
-
-            <div className="env-v2-detail-grid">
-              <section className="env-v2-card" aria-label={zh ? "添加新的本机环境" : "Add Local Environment"}>
-                <div className="env-v2-card-head">
-                  <div className="env-v2-card-title">
-                    <h2><Plus size={16} aria-hidden="true" />{zh ? "添加本机 WSL2 / Windows 环境" : "Add Local WSL2 / Windows Env"}</h2>
-                  </div>
-                  <div className="env-v2-template-pills">
-                    {LOCAL_TEMPLATES.map((tpl) => (
-                      <button
-                        key={tpl.label}
-                        type="button"
-                        className="env-v2-tpl-btn"
-                        onClick={() => {
-                          setLocalName(tpl.name);
-                          setLocalCmd(tpl.command);
-                          setLocalNote(tpl.note);
-                        }}
-                      >
-                        {tpl.label}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-                <div className="form-stack">
-                  <label className="form-label">
-                    {zh ? "环境名称" : "Environment name"}
-                    <input
-                      className="field"
-                      value={localName}
-                      onChange={(event) => setLocalName(event.target.value)}
-                      placeholder={zh ? "如：WSL2 RTX 3060 · 通用 PyTorch" : "e.g. WSL2 RTX 3060 PyTorch"}
-                      maxLength={80}
-                    />
-                  </label>
-                  <label className="form-label">
-                    {zh ? "运行命令或 Python 路径" : "Run command or Python path"}
-                    <input
-                      className="field project-mono-input"
-                      value={localCmd}
-                      onChange={(event) => setLocalCmd(event.target.value)}
-                      placeholder={zh ? "如：cd ~/torch-gpu && uv run、auto:wsl-uv 或 F:\\...\\python.exe" : "cd ~/torch-gpu && uv run"}
-                      maxLength={400}
-                    />
-                  </label>
-                  <div className="env-v2-local-add-foot">
-                    <label className="env-v2-check">
-                      <input type="checkbox" checked={localAsDefault} onChange={(event) => setLocalAsDefault(event.target.checked)} />
-                      <span>{zh ? "设为新建项目的默认环境" : "Set as default for new projects"}</span>
-                    </label>
-                    <button type="button" className="button button-small button-primary" disabled={!localCmd.trim()} onClick={handleAddLocalEnv}>
-                      <Plus size={14} />
-                      {zh ? "添加到环境列表" : "Add environment"}
-                    </button>
-                  </div>
-                </div>
-              </section>
-
-              <section className="env-v2-card" aria-label={zh ? "两类环境分工说明" : "How Server vs Local Runtimes Work"}>
-                <div className="env-v2-card-head">
-                  <div className="env-v2-card-title">
-                    <h2><Server size={16} aria-hidden="true" />{zh ? "本机环境与服务器环境分工" : "Local vs Server Runtimes"}</h2>
-                  </div>
-                </div>
-                <div className="env-v2-guide-list">
-                  <div className="env-v2-guide-item">
-                    <strong><Server size={14} aria-hidden="true" />{zh ? "服务器判题环境（VPS 后端）" : "Server Judge Runtimes"}</strong>
-                    <p>{zh ? "用于你在网页做题页点击「运行测试」时的实时判题，运行在远程 VPS 服务器上，支持创建独立 venv 与安装 pip 包。" : "Runs unit tests when you click Run Tests inside the web editor on the remote VPS."}</p>
-                  </div>
-                  <div className="env-v2-guide-item">
-                    <strong><Laptop size={14} aria-hidden="true" />{zh ? "本机项目环境（Windows / WSL2 GPU）" : "Local Project Envs (WSL2 / Win)"}</strong>
-                    <p>{zh ? "用于「项目库」导出 .zip 后在你电脑的 RTX GPU / WSL2 上运行端到端训练与 Nsight 剖析。数据存储在当前浏览器，新建项目时自动同步可选，永不污染 Windows F 盘。" : "Injected into run.sh when exporting projects so experiments execute on your local WSL2 GPU without creating .venv on Windows drives."}</p>
-                  </div>
-                </div>
-              </section>
-            </div>
           </div>
         )}
 
-        <p className="muted environment-footer-note">
-          {t("环境选择适用于所有题目。代码运行期间暂停环境和包的修改。后端与 base 的包仅供查看。")}
-        </p>
+        {scopeTab === "server" && (
+          <p className="muted environment-footer-note">
+            {t("环境选择适用于所有题目。代码运行期间暂停环境和包的修改。后端与 base 的包仅供查看。")}
+          </p>
+        )}
+
+        {isAddLocalOpen && (
+          <Modal
+            title={zh ? "添加本机 WSL2 / Windows 环境" : "Add Local WSL2 / Windows Env"}
+            onClose={() => setIsAddLocalOpen(false)}
+          >
+            <div className="form-stack">
+              <div className="env-v2-template-pills">
+                {LOCAL_TEMPLATES.filter((tpl) => tpl.command !== AUTO_WSL_UV_CMD).map((tpl) => (
+                  <button
+                    key={tpl.label}
+                    type="button"
+                    className="env-v2-tpl-btn"
+                    onClick={() => {
+                      setLocalName(tpl.name);
+                      setLocalCmd(tpl.command);
+                      setLocalNote(tpl.note);
+                    }}
+                  >
+                    {tpl.label}
+                  </button>
+                ))}
+              </div>
+              <label className="form-label">
+                {zh ? "环境名称" : "Environment name"}
+                <input
+                  className="field"
+                  value={localName}
+                  onChange={(event) => setLocalName(event.target.value)}
+                  placeholder={zh ? "如：WSL2 · 通用 PyTorch (RTX 3060)" : "e.g. WSL2 PyTorch (RTX 3060)"}
+                  maxLength={80}
+                />
+              </label>
+              <label className="form-label">
+                {zh ? "运行命令或 Python 路径" : "Run command or Python path"}
+                <input
+                  className="field project-mono-input"
+                  value={localCmd}
+                  onChange={(event) => setLocalCmd(event.target.value)}
+                  placeholder={zh ? "如：cd ~/torch-gpu && uv run 或 F:\\...\\python.exe" : "cd ~/torch-gpu && uv run"}
+                  maxLength={400}
+                />
+              </label>
+              <div className="env-v2-local-add-foot">
+                <label className="env-v2-check">
+                  <input type="checkbox" checked={localAsDefault} onChange={(event) => setLocalAsDefault(event.target.checked)} />
+                  <span>{zh ? "设为新建项目的默认环境" : "Set as default for new projects"}</span>
+                </label>
+                <div className="modal-actions" style={{ marginTop: 0 }}>
+                  <button type="button" className="button button-small" onClick={() => setIsAddLocalOpen(false)}>
+                    {t("取消")}
+                  </button>
+                  <button type="button" className="button button-small button-primary" disabled={!localCmd.trim()} onClick={handleAddLocalEnv}>
+                    <Plus size={14} />
+                    {zh ? "添加到列表" : "Add environment"}
+                  </button>
+                </div>
+              </div>
+            </div>
+          </Modal>
+        )}
 
         {/* Create New Server Environment Modal (Unified Radix Select) */}
         {isCreateOpen && (

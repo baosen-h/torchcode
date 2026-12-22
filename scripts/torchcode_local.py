@@ -129,21 +129,34 @@ def detect_runtime_info(force_refresh: bool = False) -> dict[str, Any]:
     return dict(info)
 
 
+def _short_gpu_label(gpu_name: str | None) -> str:
+    raw = (gpu_name or "").strip()
+    if not raw:
+        return "CPU"
+    short = raw.replace("NVIDIA GeForce ", "").replace("NVIDIA ", "").replace(" Laptop GPU", "").strip()
+    return short or raw
+
+
 def discover_local_environments() -> list[dict[str, Any]]:
-    """Auto-scan verified WSL2/uv and local Python environments without human path typing."""
+    """Auto-scan verified WSL2/uv and local Python environments without redundant noise."""
     discovered: list[dict[str, Any]] = []
     seen_commands: set[str] = set()
     info = detect_runtime_info()
-    gpu_label = info.get("gpu_name") or "CPU"
+    gpu_short = _short_gpu_label(info.get("gpu_name"))
 
     if info["wsl_available"]:
         scan_script = (
             'printf "HOME|%s\\n" "$HOME"\n'
-            'for d in "$HOME"/* "$HOME"/.local/share/torchcode-venvs/*; do\n'
+            'for d in "$HOME"/*; do\n'
             '  if [ -d "$d/.venv" ] && [ -f "$d/pyproject.toml" ]; then\n'
             '    printf "UV_DIR|%s\\n" "$d"\n'
-            '  elif [ -x "$d/bin/python" ]; then\n'
-            '    printf "VENV_PY|%s/bin/python\\n" "$d"\n'
+            '  elif [ -x "$d/.venv/bin/python" ]; then\n'
+            '    printf "VENV_PY|%s/.venv/bin/python\\n" "$d"\n'
+            '  fi\n'
+            'done\n'
+            'for d in "$HOME"/.local/share/torchcode-venvs/*; do\n'
+            '  if [ -x "$d/bin/python" ]; then\n'
+            '    printf "ISOLATED_PY|%s/bin/python\\n" "$d"\n'
             '  fi\n'
             'done\n'
         )
@@ -160,7 +173,9 @@ def discover_local_environments() -> list[dict[str, Any]]:
             if proc.returncode == 0:
                 stdout_text = decode_mixed_output(proc.stdout)
                 wsl_home = ""
-                parsed_lines: list[tuple[str, str]] = []
+                uv_dirs: list[str] = []
+                venv_pys: list[str] = []
+                isolated_pys: list[str] = []
                 for line in stdout_text.splitlines():
                     if "|" not in line:
                         continue
@@ -168,57 +183,65 @@ def discover_local_environments() -> list[dict[str, Any]]:
                     kind, raw_path = kind.strip(), raw_path.strip()
                     if kind == "HOME":
                         wsl_home = raw_path
-                    else:
-                        parsed_lines.append((kind, raw_path))
-                for kind, raw_path in parsed_lines:
-                    display_path = (
-                        raw_path.replace(wsl_home, "~", 1)
-                        if wsl_home and raw_path.startswith(wsl_home)
-                        else raw_path
-                    )
-                    if kind == "UV_DIR":
-                        cmd = f"cd {display_path} && uv run"
-                        if cmd not in seen_commands:
-                            seen_commands.add(cmd)
-                            discovered.append({
-                                "name": f"WSL2 · {Path(raw_path).name} (uv · {gpu_label})",
-                                "kind": "wsl-uv",
-                                "command": cmd,
-                                "note": f"自动发现的 WSL2 原生盘 uv 环境（{gpu_label}）",
-                                "isDefault": len(discovered) == 0,
-                            })
+                    elif kind == "UV_DIR":
+                        uv_dirs.append(raw_path)
                     elif kind == "VENV_PY":
+                        venv_pys.append(raw_path)
+                    elif kind == "ISOLATED_PY":
+                        isolated_pys.append(raw_path)
+
+                def _tilde(p: str) -> str:
+                    return p.replace(wsl_home, "~", 1) if wsl_home and p.startswith(wsl_home) else p
+
+                for raw_path in uv_dirs:
+                    display_path = _tilde(raw_path)
+                    cmd = f"cd {display_path} && uv run"
+                    if cmd not in seen_commands:
+                        seen_commands.add(cmd)
+                        discovered.append({
+                            "name": f"WSL2 · {Path(raw_path).name}",
+                            "kind": "wsl-uv",
+                            "command": cmd,
+                            "note": f"WSL2 原生盘 uv 环境 · {gpu_short}",
+                            "isDefault": len(discovered) == 0,
+                        })
+                for raw_path in venv_pys:
+                    display_path = _tilde(raw_path)
+                    if display_path not in seen_commands:
+                        seen_commands.add(display_path)
+                        discovered.append({
+                            "name": f"WSL2 · {Path(raw_path).parent.parent.parent.name}",
+                            "kind": "wsl-venv",
+                            "command": display_path,
+                            "note": f"WSL2 独立虚拟环境 · {gpu_short}",
+                            "isDefault": len(discovered) == 0,
+                        })
+                # Only surface auto-created torchcode-venvs when no primary WSL2 uv/venv exists
+                if not uv_dirs and not venv_pys:
+                    for raw_path in isolated_pys:
+                        display_path = _tilde(raw_path)
                         if display_path not in seen_commands:
                             seen_commands.add(display_path)
                             discovered.append({
-                                "name": f"WSL2 · {Path(raw_path).parent.parent.name} (.venv)",
+                                "name": f"WSL2 · {Path(raw_path).parent.parent.name}",
                                 "kind": "wsl-venv",
                                 "command": display_path,
-                                "note": "自动发现的 WSL2 独立虚拟环境",
-                                "isDefault": False,
+                                "note": f"WSL2 独立虚拟环境 · {gpu_short}",
+                                "isDefault": len(discovered) == 0,
                             })
         except (OSError, subprocess.SubprocessError):
             pass
 
-        auto_cmd = "auto:wsl-uv"
-        if auto_cmd not in seen_commands:
-            seen_commands.add(auto_cmd)
-            discovered.append({
-                "name": f"WSL2 自动独立环境 ({gpu_label})",
-                "kind": "wsl-auto",
-                "command": auto_cmd,
-                "note": "自动在 WSL2 原生 Linux 盘创建隔离环境，无需手动填路径",
-                "isDefault": len(discovered) == 0,
-            })
-
     py_bin = shutil.which("python") or shutil.which("python3")
     if py_bin and py_bin not in seen_commands:
         seen_commands.add(py_bin)
+        parent_name = Path(py_bin).parent.name
+        label = f"Windows · {parent_name}" if platform.system() == "Windows" and parent_name else f"{platform.system()} · 默认 Python"
         discovered.append({
-            "name": f"{platform.system()} · 默认 Python",
+            "name": label,
             "kind": "windows" if platform.system() == "Windows" else "wsl-venv",
             "command": py_bin,
-            "note": "自动发现的系统 Python 解释器",
+            "note": "系统 Python 解释器",
             "isDefault": len(discovered) == 0,
         })
 

@@ -77,6 +77,55 @@
 .env-v2-status-pill.is-warn { border-color: rgba(245, 158, 11, 0.32); background: rgba(245, 158, 11, 0.1); color: #fcd34d; }
 .env-v2-table th.env-v2-actions-col, .env-v2-table td.env-v2-actions-col { text-align: right; white-space: nowrap; }
 .env-v2-row-actions { display: inline-flex; align-items: center; justify-content: flex-end; gap: 8px; }
+.env-v2-name-line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.env-v2-inline-note { font-size: 12px; color: var(--ink-2); }
+.env-v2-path-line { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; }
+.env-v2-copy-cmd { width: 22px; height: 22px; padding: 0; color: var(--ink-2); opacity: 0.65; }
+.env-v2-copy-cmd:hover { opacity: 1; color: var(--ink-0); }
+.env-v2-default-btn,
+.env-v2-default-slot {
+  min-width: 96px;
+  justify-content: center;
+}
+.env-v2-default-slot {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 30px;
+  padding: 0 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(74, 222, 128, 0.24);
+  background: rgba(74, 222, 128, 0.08);
+  color: #6ee7b7;
+  font-size: 12px;
+  font-weight: 540;
+  white-space: nowrap;
+}
+.env-v2-fallback-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 18px;
+  padding: 13px 16px;
+  border-radius: 11px;
+  border: 1px dashed var(--border-subtle);
+  background: color-mix(in srgb, var(--surface-0) 75%, transparent);
+}
+.env-v2-fallback-bar.is-active {
+  border-color: rgba(74, 222, 128, 0.35);
+  background: rgba(74, 222, 128, 0.05);
+}
+.env-v2-fallback-copy {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  min-width: 0;
+  flex: 1 1 320px;
+}
+.env-v2-fallback-copy strong { font-size: 13.5px; font-weight: 600; color: var(--ink-0); }
+.env-v2-fallback-copy small { font-size: 12px; color: var(--ink-2); line-height: 1.5; flex-basis: 100%; }
 .env-v2-detail-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; align-items: stretch; }
 .env-v2-pkg-list { display: grid; border: 1px solid var(--border-subtle); border-radius: 11px; background: var(--surface-0); overflow: hidden; }
 .env-v2-pkg-row { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 13px 16px; border-bottom: 1px solid var(--border-subtle); }

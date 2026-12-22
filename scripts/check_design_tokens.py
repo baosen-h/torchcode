@@ -129,7 +129,7 @@ def run_governance_audit(browser_path: str) -> dict:
                 page.wait_for_selector("[role='option']", timeout=3000)
                 page.keyboard.press("Escape")
                 page.click(".header-theme-btn")
-                page.wait_for_timeout(180)
+                page.wait_for_timeout(360)
                 light_measured = page.evaluate("""() => {
                   const canvas = document.createElement('canvas');
                   canvas.width = 1;

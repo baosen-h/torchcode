@@ -221,6 +221,20 @@
   ],
   "changes": [
     {
+      "id": "clean-pc-local-environments-and-ui",
+      "date": "2026-12-22",
+      "title": {
+        "zh-CN": "清理冗余 WSL2 本机环境并重构运行环境页「本机项目环境」清爽布局",
+        "en": "Clean redundant WSL2 local envs and streamline Local PC Environments UI"
+      },
+      "summary": {
+        "zh-CN": "彻底清理本机 WSL2 中遗留的重复虚拟环境 ~/.local/share/torchcode-venvs/cs336-2（保留完整 CUDA PyTorch 主环境 ~/assignment2-systems-main/.venv），并同步升级前后端整理逻辑与界面：1) 本机伴侣 scripts/torchcode_local.py 优先发现主 WSL2 uv 环境、存在主环境时不再暴露孤儿 torchcode-venvs，也不再在名称里重复拼接完整显卡型号或混入 auto:wsl-uv 伪环境；2) web/src/lib/local-envs.ts 新增去重与硬件后缀净化逻辑，自动整理浏览器历史缓存；3) /environments?scope=local 重构为 4 列清爽表格（环境 / 类型 / 状态 / 操作）+ 固定宽度「✓ 当前默认 / ☆ 设为默认」对齐槽位 + 独立底部「WSL2 自动独立环境」兜底条 + 「从本机同步」与按需「+ 添加本机环境」弹窗，移除底部大段说明冗余块。",
+        "en": "Removed the redundant leftover WSL2 venv (~/.local/share/torchcode-venvs/cs336-2) while keeping the primary CUDA PyTorch environment (~/assignment2-systems-main/.venv), and upgraded both discovery and UI: (1) scripts/torchcode_local.py now prefers primary WSL2 uv/venv envs, skips orphan torchcode-venvs when a primary env exists, shortens GPU labels instead of repeating full hardware strings, and stops injecting auto:wsl-uv as a fake discovered row; (2) web/src/lib/local-envs.ts deduplicates and normalizes saved browser entries automatically; (3) /environments?scope=local is redesigned into a clean 4-column table with fixed-width aligned default action slots, a dedicated built-in WSL2 Auto fallback strip, one-click companion sync, and an on-demand Add Environment modal."
+      },
+      "problemKey": "torchcode-build.normalize-local-environments",
+      "problemId": "custom_1e1e6dacb78f53988a0bbe39b5a3274d"
+    },
+    {
       "id": "focused-wishlist-icon-lang-rich-wallpapers-fonts-and-live-effects",
       "date": "2026-12-22",
       "title": {

@@ -37,23 +37,77 @@ export function isWslCommand(command: string): boolean {
   return kind === "wsl-uv" || kind === "wsl-venv" || kind === "wsl-auto";
 }
 
+export function cleanEnvLabelText(raw: string): string {
+  return (raw || "")
+    .replace(/\s*[（(][^）)]*(?:NVIDIA|GeForce|Laptop GPU)[^）)]*[）)]/gi, "")
+    .replace(/\s*\(uv\s*·\s*\)/gi, "")
+    .replace(/\s*\(\.venv\)/gi, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+export function compactEnvPath(command: string): string {
+  const trimmed = (command || "").trim();
+  if (trimmed === AUTO_WSL_UV_CMD) return "~/.local/share/torchcode-venvs/<slug>";
+  const uvMatch = trimmed.match(/^cd\s+(.+?)\s*&&\s*uv\s+run$/i);
+  if (uvMatch) return uvMatch[1].trim();
+  return trimmed.replace(/[\\/]+python(?:\.exe)?$/i, "").replace(/\/bin$/i, "");
+}
+
+export function normalizeSavedLocalEnvs(rawEnvs: SavedLocalEnv[]): SavedLocalEnv[] {
+  const seen = new Set<string>();
+  const cleaned: SavedLocalEnv[] = [];
+  const hasPrimaryWslUv = rawEnvs.some(
+    (e) => e.command.trim() !== AUTO_WSL_UV_CMD && detectLocalEnvKind(e.command) === "wsl-uv",
+  );
+  for (const item of rawEnvs) {
+    const cmd = (item.command || "").trim();
+    if (!cmd || seen.has(cmd)) continue;
+    // Drop redundant auto-generated torchcode-venvs leftover when a primary WSL2 uv env exists
+    if (hasPrimaryWslUv && /^~?\/?\.local\/share\/torchcode-venvs\//i.test(cmd)) {
+      continue;
+    }
+    seen.add(cmd);
+    const kind = detectLocalEnvKind(cmd);
+    const shortGpu = (item.name + " " + (item.note || "")).match(/RTX\s*\d{3,4}(?:\s*Ti)?/i)?.[0];
+    const cleanName = cleanEnvLabelText(item.name) || envKindLabel(kind, "zh-CN");
+    const baseNote = cleanEnvLabelText(item.note || "");
+    const cleanNote =
+      shortGpu && !baseNote.includes(shortGpu) && kind !== "windows"
+        ? (baseNote ? `${baseNote} · ${shortGpu}` : shortGpu)
+        : baseNote;
+    cleaned.push({
+      ...item,
+      kind,
+      command: cmd,
+      name: cleanName,
+      note: cleanNote || undefined,
+    });
+  }
+  if (cleaned.length > 0 && !cleaned.some((item) => item.isDefault)) {
+    const preferred = cleaned.find((item) => item.command !== AUTO_WSL_UV_CMD) ?? cleaned[0];
+    preferred.isDefault = true;
+  }
+  return cleaned;
+}
+
 export function buildDefaultLocalEnvs(legacyLocalPython: string = ""): SavedLocalEnv[] {
   const legacy = (legacyLocalPython || "").trim();
   const defaults: SavedLocalEnv[] = [
     {
-      id: "builtin-wsl-auto",
-      name: "WSL2 自动独立环境（原生 Linux 盘）",
-      kind: "wsl-auto",
-      command: AUTO_WSL_UV_CMD,
-      note: "自动在 ~/.local/share/torchcode-venvs/<slug> 建环境，永不往 Windows F 盘写 .venv",
+      id: "builtin-wsl-cs336",
+      name: "WSL2 · assignment2-systems-main",
+      kind: "wsl-uv",
+      command: "cd ~/assignment2-systems-main && uv run",
+      note: "WSL2 原生盘 uv GPU 环境",
       isDefault: !legacy,
     },
     {
-      id: "builtin-wsl-cs336",
-      name: "WSL2 · ~/assignment2-systems-main (uv)",
-      kind: "wsl-uv",
-      command: "cd ~/assignment2-systems-main && uv run",
-      note: "直接复用已有 WSL2 原生盘 GPU .venv，0.1 秒秒开",
+      id: "builtin-wsl-auto",
+      name: "WSL2 自动独立环境",
+      kind: "wsl-auto",
+      command: AUTO_WSL_UV_CMD,
+      note: "按项目自动在 Linux 盘隔离创建，无需手动填路径",
       isDefault: false,
     },
   ];
@@ -84,10 +138,12 @@ export function loadSavedLocalEnvs(legacyLocalPython: string = ""): SavedLocalEn
     if (raw) {
       const parsed = JSON.parse(raw);
       if (Array.isArray(parsed) && parsed.length > 0) {
-        return parsed.filter(
+        const valid = parsed.filter(
           (item): item is SavedLocalEnv =>
             Boolean(item && typeof item.id === "string" && typeof item.name === "string" && typeof item.command === "string"),
         );
+        const normalized = normalizeSavedLocalEnvs(valid);
+        if (normalized.length > 0) return normalized;
       }
     }
   } catch {

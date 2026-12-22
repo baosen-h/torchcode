@@ -565,6 +565,34 @@ class WishPoolTests(unittest.TestCase):
         saved2 = next(w for w in explicit.json()["wishes"] if w["id"] == wid2)
         self.assertEqual(saved2["scope"], "ui")
 
+    def test_local_companion_short_gpu_label_and_clean_env_discovery(self):
+        from scripts import torchcode_local
+
+        self.assertEqual(torchcode_local._short_gpu_label("NVIDIA GeForce RTX 3060 Laptop GPU"), "RTX 3060")
+        self.assertEqual(torchcode_local._short_gpu_label("NVIDIA RTX 4090"), "RTX 4090")
+        self.assertEqual(torchcode_local._short_gpu_label(""), "CPU")
+
+        fake_runtime = {"wsl_available": True, "gpu_name": "NVIDIA GeForce RTX 3060 Laptop GPU"}
+        fake_wsl_stdout = (
+            "HOME|/home/tt\n"
+            "UV_DIR|/home/tt/assignment2-systems-main\n"
+            "ISOLATED_PY|/home/tt/.local/share/torchcode-venvs/cs336-2/bin/python\n"
+        )
+        fake_proc = type("Proc", (), {"returncode": 0, "stdout": fake_wsl_stdout.encode("utf-8")})()
+        with patch.object(torchcode_local, "detect_runtime_info", return_value=fake_runtime), \
+             patch.object(torchcode_local.subprocess, "run", return_value=fake_proc), \
+             patch.object(torchcode_local.shutil, "which", return_value=r"E:\Deep_Learing\Anaconda3\python.EXE"), \
+             patch.object(torchcode_local.platform, "system", return_value="Windows"):
+            envs = torchcode_local.discover_local_environments()
+
+        commands = [e["command"] for e in envs]
+        self.assertEqual(commands, ["cd ~/assignment2-systems-main && uv run", r"E:\Deep_Learing\Anaconda3\python.EXE"])
+        self.assertNotIn("auto:wsl-uv", commands)
+        self.assertTrue(all("Laptop GPU" not in e["name"] for e in envs))
+        self.assertTrue(all("cs336-2" not in e["command"] for e in envs))
+        self.assertEqual(envs[0]["name"], "WSL2 · assignment2-systems-main")
+        self.assertIn("RTX 3060", envs[0]["note"])
+
 
 if __name__ == "__main__":
     unittest.main()

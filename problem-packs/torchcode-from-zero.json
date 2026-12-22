@@ -142,7 +142,8 @@
           "torchcode-build.windows-bat-safe-launcher-validator",
           "torchcode-build.env-label-sanitizer-for-compact-modal",
           "torchcode-build.keyword-based-wish-scope-classifier",
-          "torchcode-build.group-wishes-by-date-key"
+          "torchcode-build.group-wishes-by-date-key",
+          "torchcode-build.normalize-local-environments"
         ]
       },
       {
@@ -5256,6 +5257,48 @@
           "name": "空列表与缺失日期兜底处理",
           "enabled": true,
           "code": "assert group_items_by_date([]) == []\ng = group_items_by_date([{'id': 'x', 'created_at': ''}])\nassert g == [{'date_key': 'ungrouped', 'items': [{'id': 'x', 'created_at': ''}]}]"
+        }
+      ]
+    },
+    {
+      "key": "torchcode-build.normalize-local-environments",
+      "title": "本机 Python/WSL2 运行环境去重与冗余清理",
+      "title_en": "Deduplicate and Prune Redundant Local Python/WSL2 Environments",
+      "difficulty": "Easy",
+      "categories": [
+        "Web 开发与数据工程/前端组件与设计系统"
+      ],
+      "description": "实现 `normalize_local_envs(envs: list[dict]) -> list[dict]`，清理用户本机环境中重复的运行命令、冗长的显卡括号后缀以及在已有主 WSL2 `uv` 环境时多余的孤儿 `torchcode-venvs` 虚拟环境。\n\n### 函数签名\n```python\ndef normalize_local_envs(envs: list[dict]) -> list[dict]:\n    pass\n```\n\n### 行为要求\n- 忽略 `command` 去除首尾空白后为空的条目。\n- 按去空白后的 `command` 去重，保留第一次出现的条目顺序。\n- 清理 `name` 与 `note` 中形如 `(NVIDIA ... GPU)` 的冗长括号后缀（去除前后多余空白）。\n- 如果去重后存在任意以 `cd ~/` 开头且包含 `&& uv run` 的主 WSL2 `uv` 环境，则移除所有 `command` 包含 `.local/share/torchcode-venvs/` 的非默认或可被替代的孤儿环境（即全部移除该孤儿路径，若原默认项被移除则将第一个剩余项设为 `isDefault=True`）。\n- 保证非空返回结果中有且仅有一个条目的 `isDefault` 为 `True`（优先保留第一个已标记为 `True` 的项，否则设为首项）。\n- 返回新字典列表，不原地修改输入对象。",
+      "description_en": "Implement `normalize_local_envs(envs: list[dict]) -> list[dict]` to deduplicate commands, strip verbose parenthesized GPU suffixes, and prune orphan `torchcode-venvs` entries when a primary WSL2 `uv` environment already exists.\n\n### Signature\n```python\ndef normalize_local_envs(envs: list[dict]) -> list[dict]:\n    pass\n```\n\n### Requirements\n- Skip entries with empty stripped `command`.\n- Deduplicate by trimmed `command`, preserving first-seen order.\n- Strip parenthesized `(NVIDIA ... GPU)` suffixes from `name` and `note`.\n- If any entry starts with `cd ~/` and contains `&& uv run`, prune entries whose `command` contains `.local/share/torchcode-venvs/`.\n- Ensure a non-empty result has exactly one entry with `isDefault=True` (keeping the first remaining default, or defaulting to index 0).\n- Do not mutate input dicts in place.",
+      "examples": [
+        {
+          "input": "normalize_local_envs([{'name': 'WSL2 · main (NVIDIA GeForce RTX 3060 Laptop GPU)', 'command': 'cd ~/assignment2 && uv run', 'note': 'ok', 'isDefault': False}, {'name': 'WSL2 · cs336-2', 'command': '~/.local/share/torchcode-venvs/cs336-2/bin/python', 'note': '', 'isDefault': True}])",
+          "output": "[{'name': 'WSL2 · main', 'command': 'cd ~/assignment2 && uv run', 'note': 'ok', 'isDefault': True}]",
+          "explanation": "去除了括号内冗长 GPU 名称、裁掉了冗余孤儿环境，并将剩余首个主环境提升为默认项。",
+          "explanation_en": "Strips verbose GPU suffix, prunes redundant orphan venv, and promotes the remaining primary env to default."
+        }
+      ],
+      "initial_code": "# ✏️ YOUR IMPLEMENTATION HERE\nimport re\n\ndef normalize_local_envs(envs: list[dict]) -> list[dict]:\n    pass\n",
+      "solution": "### 背景与直觉\n在多设备切换或反复自动建环境后，浏览器缓存与扫描结果中容易堆积孤儿 `torchcode-venvs` 路径和超长硬件名。通过一次确定性的规整函数，即可让列表始终精简、唯一且默认项合法。\n\n### 核心思路与手算推演\n1. 遍历输入列表，跳过空 `command`，用集合 `seen` 对去空白后的 `command` 去重，同时用正则清理 `(NVIDIA ... GPU)` 后缀并拷贝新字典。\n2. 检查是否存在 `cd ~/... && uv run` 主环境；若存在，过滤掉包含 `.local/share/torchcode-venvs/` 的条目。\n3. 扫描结果确定唯一默认项索引（首个 `isDefault=True` 或 `0`），统一写回布尔标记。\n\n### 完整代码\n```python\nimport re\n\n_GPU_PAREN_RE = re.compile(r\"\\s*\\([^)]*NVIDIA[^)]*GPU\\)\", re.IGNORECASE)\n\ndef _clean(text: str) -> str:\n    return re.sub(r\"\\s{2,}\", \" \", _GPU_PAREN_RE.sub(\"\", text or \"\")).strip()\n\ndef normalize_local_envs(envs: list[dict]) -> list[dict]:\n    deduped: list[dict] = []\n    seen: set[str] = set()\n    for item in envs:\n        cmd = str(item.get(\"command\") or \"\").strip()\n        if not cmd or cmd in seen:\n            continue\n        seen.add(cmd)\n        deduped.append({\n            **item,\n            \"name\": _clean(str(item.get(\"name\") or \"\")),\n            \"command\": cmd,\n            \"note\": _clean(str(item.get(\"note\") or \"\")),\n            \"isDefault\": bool(item.get(\"isDefault\")),\n        })\n\n    has_primary_uv = any(\n        e[\"command\"].startswith(\"cd ~/\") and \"&& uv run\" in e[\"command\"]\n        for e in deduped\n    )\n    if has_primary_uv:\n        deduped = [\n            e for e in deduped\n            if \".local/share/torchcode-venvs/\" not in e[\"command\"]\n        ]\n\n    if deduped:\n        default_idx = next((i for i, e in enumerate(deduped) if e[\"isDefault\"]), 0)\n        for i, e in enumerate(deduped):\n            e[\"isDefault\"] = (i == default_idx)\n    return deduped\n```\n\n### 复杂度分析\n时间与空间复杂度均为 `O(N)`。\n\n### 常见误区\n如果原默认项恰好是被裁掉的孤儿环境，必须重新指定首项为默认项，否则界面会出现「无默认环境」状态。\n\n**一句话记住**：先按命令去重清洗标签，再按主环境裁剪孤儿项，最后收敛唯一默认标志。",
+      "solution_en": "### Context & Intuition\nRepeated environment discovery and saved browser state easily accumulate orphan `torchcode-venvs` paths and verbose GPU suffixes. A deterministic normalization pass keeps the list clean and invariant-safe.\n\n### Core Idea & Hand-Worked Trace\nDeduplicate trimmed commands into fresh dicts while stripping `(NVIDIA ... GPU)`, prune orphan `torchcode-venvs` rows when a primary `cd ~/... && uv run` env exists, then enforce a single `isDefault=True`.\n\n### Complete Code\n```python\nimport re\n\n_GPU_PAREN_RE = re.compile(r\"\\s*\\([^)]*NVIDIA[^)]*GPU\\)\", re.IGNORECASE)\n\ndef _clean(text: str) -> str:\n    return re.sub(r\"\\s{2,}\", \" \", _GPU_PAREN_RE.sub(\"\", text or \"\")).strip()\n\ndef normalize_local_envs(envs: list[dict]) -> list[dict]:\n    deduped: list[dict] = []\n    seen: set[str] = set()\n    for item in envs:\n        cmd = str(item.get(\"command\") or \"\").strip()\n        if not cmd or cmd in seen:\n            continue\n        seen.add(cmd)\n        deduped.append({\n            **item,\n            \"name\": _clean(str(item.get(\"name\") or \"\")),\n            \"command\": cmd,\n            \"note\": _clean(str(item.get(\"note\") or \"\")),\n            \"isDefault\": bool(item.get(\"isDefault\")),\n        })\n\n    has_primary_uv = any(\n        e[\"command\"].startswith(\"cd ~/\") and \"&& uv run\" in e[\"command\"]\n        for e in deduped\n    )\n    if has_primary_uv:\n        deduped = [\n            e for e in deduped\n            if \".local/share/torchcode-venvs/\" not in e[\"command\"]\n        ]\n\n    if deduped:\n        default_idx = next((i for i, e in enumerate(deduped) if e[\"isDefault\"]), 0)\n        for i, e in enumerate(deduped):\n            e[\"isDefault\"] = (i == default_idx)\n    return deduped\n```\n\n### Complexity Analysis\n`O(N)` time and space.\n\n### Common Pitfalls\nPruning the previously default orphan env without promoting a fallback breaks the single-default invariant.\n\n**Key Takeaway**: Deduplicate and clean labels first, prune redundant orphans second, enforce one default last.",
+      "test_cases": [
+        {
+          "id": "prunes_orphan_and_cleans_gpu_suffix",
+          "name": "裁剪孤儿 venv 并清理 GPU 括号后缀",
+          "enabled": true,
+          "code": "src = [\n    {'name': 'WSL2 · main (NVIDIA GeForce RTX 3060 Laptop GPU)', 'command': 'cd ~/assignment2 && uv run', 'note': 'GPU (NVIDIA RTX 3060 GPU)', 'isDefault': False},\n    {'name': 'WSL2 · cs336-2', 'command': '~/.local/share/torchcode-venvs/cs336-2/bin/python', 'note': 'old', 'isDefault': True},\n]\nout = normalize_local_envs(src)\nassert len(out) == 1\nassert out[0]['name'] == 'WSL2 · main'\nassert out[0]['note'] == 'GPU'\nassert out[0]['isDefault'] is True\nassert src[0]['isDefault'] is False"
+        },
+        {
+          "id": "dedupes_commands_and_keeps_single_default",
+          "name": "去重相同命令并收敛唯一默认项",
+          "enabled": true,
+          "code": "src = [\n    {'name': 'A', 'command': '  python.exe  ', 'note': '', 'isDefault': True},\n    {'name': 'A dup', 'command': 'python.exe', 'note': '', 'isDefault': True},\n    {'name': 'B', 'command': 'conda_py', 'note': '', 'isDefault': True},\n    {'name': 'Empty', 'command': '   ', 'note': '', 'isDefault': False},\n]\nout = normalize_local_envs(src)\nassert [x['command'] for x in out] == ['python.exe', 'conda_py']\nassert [x['isDefault'] for x in out] == [True, False]"
+        },
+        {
+          "id": "keeps_orphan_when_no_primary_uv",
+          "name": "无主 uv 环境时保留独立虚拟环境",
+          "enabled": true,
+          "code": "src = [{'name': 'WSL2 · solo', 'command': '~/.local/share/torchcode-venvs/solo/bin/python', 'note': '', 'isDefault': False}]\nout = normalize_local_envs(src)\nassert len(out) == 1 and out[0]['isDefault'] is True"
         }
       ]
     }
