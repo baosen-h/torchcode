@@ -579,9 +579,11 @@ def create_app(database_path=None, environment_manager=None):
                 "New-Item -ItemType Directory -Force -Path $dir | Out-Null\n"
                 "$script = Join-Path $dir 'torchcode_local.py'\n"
                 f"Invoke-WebRequest -UseBasicParsing -Uri '{script_url}' -OutFile $script\n"
+                "if (-not (Test-Path $script) -or (Get-Item $script).Length -lt 200) { throw 'Failed to download torchcode_local.py.' }\n"
                 "$py = (Get-Command python -ErrorAction SilentlyContinue | Select-Object -First 1 -ExpandProperty Source)\n"
+                "if (-not $py) { $py = (Get-Command python3 -ErrorAction SilentlyContinue | Select-Object -First 1 -ExpandProperty Source) }\n"
                 "if (-not $py) { $py = (Get-Command py -ErrorAction SilentlyContinue | Select-Object -First 1 -ExpandProperty Source) }\n"
-                "if (-not $py) { throw 'Python not found in PATH.' }\n"
+                "if (-not $py) { throw 'Python not found in PATH. Install Python 3.10+ first.' }\n"
                 "Start-Process -FilePath $py -ArgumentList @($script) -WindowStyle Hidden\n"
                 "Start-Sleep -Seconds 2\n"
                 "try { $h = Invoke-RestMethod 'http://127.0.0.1:4190/health' -TimeoutSec 3; Write-Host \"TorchCode Local Companion ready (v$($h.version)) on http://127.0.0.1:4190\" -ForegroundColor Green } catch { Write-Host 'Started torchcode_local.py; return to TorchCode browser tab to auto-connect.' -ForegroundColor Yellow }\n"
@@ -606,22 +608,39 @@ def create_app(database_path=None, environment_manager=None):
                 media_type="text/x-shellscript; charset=utf-8",
                 headers={"Content-Disposition": 'attachment; filename="connect-torchcode-local.sh"'},
             )
-        # Default: Windows double-click .bat launcher
+        # Default: Windows double-click .bat launcher (pure ASCII, no unescaped '&', verifies download & python)
         body = (
             "@echo off\r\n"
             "setlocal\r\n"
-            "echo [TorchCode] Installing & starting Local Companion...\r\n"
-            "if not exist \"%USERPROFILE%\\.torchcode\" mkdir \"%USERPROFILE%\\.torchcode\"\r\n"
-            f"curl.exe -fsSL \"{script_url}\" -o \"%USERPROFILE%\\.torchcode\\torchcode_local.py\"\r\n"
+            "chcp 65001 >nul 2>&1\r\n"
+            "echo [TorchCode] Installing and starting Local Companion...\r\n"
+            "set \"TC_DIR=%USERPROFILE%\\.torchcode\"\r\n"
+            "set \"TC_SCRIPT=%TC_DIR%\\torchcode_local.py\"\r\n"
+            "if not exist \"%TC_DIR%\" mkdir \"%TC_DIR%\"\r\n"
+            f"curl.exe -fsSL \"{script_url}\" -o \"%TC_SCRIPT%\"\r\n"
             "if errorlevel 1 (\r\n"
-            f"  powershell -NoProfile -Command \"Invoke-WebRequest -UseBasicParsing -Uri '{script_url}' -OutFile '$env:USERPROFILE\\.torchcode\\torchcode_local.py'\"\r\n"
+            f"  powershell -NoProfile -Command \"Invoke-WebRequest -UseBasicParsing -Uri '{script_url}' -OutFile '%TC_SCRIPT%'\"\r\n"
             ")\r\n"
-            "start \"TorchCode Local Companion\" /min python \"%USERPROFILE%\\.torchcode\\torchcode_local.py\"\r\n"
-            "echo [TorchCode] Started on http://127.0.0.1:4190 — return to browser tab, it will auto-connect!\r\n"
+            "if not exist \"%TC_SCRIPT%\" (\r\n"
+            "  echo [TorchCode] ERROR: Failed to download torchcode_local.py from server.\r\n"
+            "  pause\r\n"
+            "  exit /b 1\r\n"
+            ")\r\n"
+            "set \"PY_CMD=\"\r\n"
+            "where python >nul 2>&1 && set \"PY_CMD=python\"\r\n"
+            "if not defined PY_CMD where py >nul 2>&1 && set \"PY_CMD=py -3\"\r\n"
+            "if not defined PY_CMD where python3 >nul 2>&1 && set \"PY_CMD=python3\"\r\n"
+            "if not defined PY_CMD (\r\n"
+            "  echo [TorchCode] ERROR: Python 3 not found in PATH. Please install Python 3.10+ first.\r\n"
+            "  pause\r\n"
+            "  exit /b 1\r\n"
+            ")\r\n"
+            "start \"TorchCode Local Companion\" /min cmd /c \"%PY_CMD% \\\"%TC_SCRIPT%\\\"\"\r\n"
+            "echo [TorchCode] Started on http://127.0.0.1:4190 - return to browser tab, it will auto-connect!\r\n"
             "timeout /t 3 >nul\r\n"
         )
         return Response(
-            content=body.encode("utf-8"),
+            content=body.encode("ascii"),
             media_type="application/x-bat; charset=utf-8",
             headers={"Content-Disposition": 'attachment; filename="connect-torchcode-local.bat"'},
         )

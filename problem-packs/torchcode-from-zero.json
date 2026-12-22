@@ -138,7 +138,8 @@
           "torchcode-build.wsl-utf16-mixed-stream-decoder",
           "torchcode-build.bezier-topology-and-standards-cleanup",
           "torchcode-build.wsl-shared-gpu-env-selector",
-          "torchcode-build.ui-icon-catalog-filter"
+          "torchcode-build.ui-icon-catalog-filter",
+          "torchcode-build.windows-bat-safe-launcher-validator"
         ]
       },
       {
@@ -5066,6 +5067,54 @@
           "name": "无匹配结果返回空列表",
           "enabled": true,
           "code": "assert search_icon_catalog([{'name': 'Star', 'zh': '星标', 'category': 'commerce', 'keywords': 'rating'}], 'all', 'nonexistent') == []"
+        }
+      ]
+    },
+    {
+      "key": "torchcode-build.windows-bat-safe-launcher-validator",
+      "title": "校验 Windows 批处理启动脚本的转义、编码与失败保护",
+      "title_en": "Validate Windows Batch Launcher Escaping, Encoding, and Error Guards",
+      "difficulty": "Easy",
+      "categories": [
+        "平台架构、测试与运维/沙箱执行与进程调度"
+      ],
+      "description": "实现 `validate_bat_script(content: str) -> list[str]`，静态检查自动生成的 Windows `.bat` 一键安装脚本是否存在常见跨机兼容性缺陷。\n\n### 函数签名\n```python\ndef validate_bat_script(content: str) -> list[str]:\n    pass\n```\n\n### 行为要求\n按固定顺序返回命中的问题代码列表（无问题返回 `[]`）：\n1. `\"non_ascii\"`：脚本包含非 ASCII 字符（在 GBK CMD 窗口中会出现乱码）。\n2. `\"unescaped_echo_amp\"`：任意以 `echo ` 开头（忽略前后空白与大小写）的行中存在未转义的 `&`（即单独的 `&`，前面不是 `^` 且不是 `&&`）。\n3. `\"missing_error_guard\"`：脚本中不包含 `exit /b 1`（下载或环境失败时未中止并返回非零退出码）。",
+      "description_en": "Implement `validate_bat_script(content: str) -> list[str]` to lint generated Windows `.bat` installer scripts for cross-PC compatibility bugs.\n\n### Signature\n```python\ndef validate_bat_script(content: str) -> list[str]:\n    pass\n```\n\n### Requirements\nReturn matched issue codes in order (`[]` if clean):\n1. `\"non_ascii\"`: script contains any non-ASCII character.\n2. `\"unescaped_echo_amp\"`: any line starting with `echo ` (case-insensitive, stripped) contains an unescaped single `&` (not preceded by `^` and not part of `&&`).\n3. `\"missing_error_guard\"`: script lacks `exit /b 1`.",
+      "examples": [
+        {
+          "input": "validate_bat_script('@echo off\\necho Installing & starting\\necho done — ok\\n')",
+          "output": "['non_ascii', 'unescaped_echo_amp', 'missing_error_guard']",
+          "explanation": "同时检出非 ASCII 破折号、echo 未转义 & 与缺少 exit /b 1 失败保护。",
+          "explanation_en": "Flags non-ASCII em-dash, unescaped '&' in echo, and missing exit /b 1."
+        },
+        {
+          "input": "validate_bat_script('@echo off\\necho Installing and starting\\nif errorlevel 1 exit /b 1\\n')",
+          "output": "[]",
+          "explanation": "纯 ASCII、无未转义 & 且包含失败退出保护的干净脚本返回空列表。",
+          "explanation_en": "Clean ASCII script with proper error guard returns []."
+        }
+      ],
+      "initial_code": "# ✏️ YOUR IMPLEMENTATION HERE\n\ndef validate_bat_script(content: str) -> list[str]:\n    pass\n",
+      "solution": "### 背景与直觉\nWindows CMD 在 GBK 代码页下会破坏 UTF-8 符号（如 `—` 变 `鈥?`），且 `echo a & b` 中的 `&` 会直接被当成命令分隔符执行 `b`。\n\n### 核心思路与手算推演\n依次检查三项规则：\n1. `not content.isascii()` 判定 `non_ascii`；\n2. 对每条 `echo ` 开头行扫描 `&` 索引 `i`，若既非 `^&` 又非 `&&` 则触发 `unescaped_echo_amp`；\n3. 检查 `exit /b 1`（大小写不敏感）是否存在。\n\n### 完整代码\n```python\ndef validate_bat_script(content: str) -> list[str]:\n    issues: list[str] = []\n    if not content.isascii():\n        issues.append(\"non_ascii\")\n    has_bad_amp = False\n    for raw_line in content.splitlines():\n        line = raw_line.strip()\n        if line.lower().startswith(\"echo \"):\n            for i, ch in enumerate(line):\n                if ch != \"&\":\n                    continue\n                prev_ch = line[i - 1] if i > 0 else \"\"\n                next_ch = line[i + 1] if i + 1 < len(line) else \"\"\n                if prev_ch != \"^\" and prev_ch != \"&\" and next_ch != \"&\":\n                    has_bad_amp = True\n                    break\n        if has_bad_amp:\n            break\n    if has_bad_amp:\n        issues.append(\"unescaped_echo_amp\")\n    if \"exit /b 1\" not in content.lower():\n        issues.append(\"missing_error_guard\")\n    return issues\n```\n\n### 复杂度分析\n单遍扫描所有字符，时间复杂度 `O(N)`，额外空间复杂度 `O(1)`。\n\n### 常见误区\n把 `^&`（已转义）误判为未转义，或忘了忽略 `ECHO ` 大写写法。\n\n**一句话记住**：`.bat` 脚本坚持纯 ASCII、不写裸 `&`、下载失败必 `exit /b 1`。",
+      "solution_en": "### Context & Intuition\nWindows `cmd.exe` mangles UTF-8 punctuation under GBK codepages and treats unescaped `&` inside `echo` lines as a command separator.\n\n### Core Idea & Hand-Worked Trace\nCheck `isascii()`, scan stripped `echo ` lines for single `&` not preceded by `^` and not part of `&&`, and verify `exit /b 1` is present.\n\n### Complete Code\n```python\ndef validate_bat_script(content: str) -> list[str]:\n    issues: list[str] = []\n    if not content.isascii():\n        issues.append(\"non_ascii\")\n    has_bad_amp = False\n    for raw_line in content.splitlines():\n        line = raw_line.strip()\n        if line.lower().startswith(\"echo \"):\n            for i, ch in enumerate(line):\n                if ch != \"&\":\n                    continue\n                prev_ch = line[i - 1] if i > 0 else \"\"\n                next_ch = line[i + 1] if i + 1 < len(line) else \"\"\n                if prev_ch != \"^\" and prev_ch != \"&\" and next_ch != \"&\":\n                    has_bad_amp = True\n                    break\n        if has_bad_amp:\n            break\n    if has_bad_amp:\n        issues.append(\"unescaped_echo_amp\")\n    if \"exit /b 1\" not in content.lower():\n        issues.append(\"missing_error_guard\")\n    return issues\n```\n\n### Complexity Analysis\nTime `O(N)`, extra space `O(1)`.\n\n### Common Pitfalls\nFlagging escaped `^&` or missing case-insensitive `ECHO `.\n\n**Key Takeaway**: Keep generated `.bat` scripts pure ASCII, avoid bare `&`, and always exit non-zero on failure.",
+      "test_cases": [
+        {
+          "id": "catches_all_three_bugs",
+          "name": "同时捕获非 ASCII、未转义 & 与缺失败保护",
+          "enabled": true,
+          "code": "bad = '@echo off\\necho [TorchCode] Installing & starting...\\necho Started — ok\\n'\nassert validate_bat_script(bad) == ['non_ascii', 'unescaped_echo_amp', 'missing_error_guard']"
+        },
+        {
+          "id": "accepts_clean_and_escaped_bat",
+          "name": "放行纯 ASCII 且带 ^& 转义与退出保护的脚本",
+          "enabled": true,
+          "code": "good = '@echo off\\necho [TorchCode] Installing ^& starting...\\nif not exist a.py exit /b 1\\n'\nassert validate_bat_script(good) == []"
+        },
+        {
+          "id": "only_missing_guard",
+          "name": "仅缺失败退出码时准确报告",
+          "enabled": true,
+          "code": "assert validate_bat_script('@echo off\\necho Ready - ok\\n') == ['missing_error_guard']"
         }
       ]
     }

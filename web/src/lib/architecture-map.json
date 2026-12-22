@@ -221,6 +221,20 @@
   ],
   "changes": [
     {
+      "id": "public-companion-installer-and-windows-bat-fix",
+      "date": "2026-12-22",
+      "title": {
+        "zh-CN": "修复换机一键连接本机伴侣 401 鉴权失败与 Windows .bat 语法/乱码问题",
+        "en": "Allow unauthenticated local-companion script/installer downloads & fix Windows .bat escaping/encoding"
+      },
+      "summary": {
+        "zh-CN": "彻底修复在新电脑上双击 .bat 或运行 PowerShell 一键安装本机伴侣报错的全部 3 个根因：1) 将无敏感数据的公开客户端脚本端点 /api/local-companion/script 与 /api/local-companion/installer 加入 api/auth.py 公开白名单，消除 curl / Invoke-WebRequest 因无浏览器 Cookie 触发的 401 请先登录；2) 修复 Windows .bat 中未转义 & 导致的 `'starting' 不是内部或外部命令` 与破折号乱码（全 ASCII + chcp 65001）；3) 增加下载完整性检查与 python / py -3 / python3 自动回退探测，失败时停驻报错而不假报启动成功。",
+        "en": "Fixed all three root causes breaking 1-click Local Companion setup on a fresh PC: (1) added public helper endpoints /api/local-companion/script and /api/local-companion/installer to api/auth.py public_paths so curl/Invoke-WebRequest without browser cookies no longer hit 401; (2) fixed unescaped '&' in Windows .bat echo and removed non-ASCII em-dash mojibake; (3) added download verification and automatic python / py -3 / python3 discovery before launch."
+      },
+      "problemKey": "torchcode-build.windows-bat-safe-launcher-validator",
+      "problemId": "custom_762178842b4054f38d1622d58996f792"
+    },
+    {
       "id": "visual-assets-icon-catalog-and-global-icon-style",
       "date": "2026-12-22",
       "title": {

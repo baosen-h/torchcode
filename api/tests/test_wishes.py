@@ -499,6 +499,23 @@ class WishPoolTests(unittest.TestCase):
         bat_res = self.client.get("/api/local-companion/installer?os=bat")
         self.assertEqual(bat_res.status_code, 200)
         self.assertIn("torchcode_local.py", bat_res.text)
+        self.assertNotIn("Installing & starting", bat_res.text)
+        self.assertTrue(bat_res.text.isascii())
+        self.assertIn("if not exist \"%TC_SCRIPT%\"", bat_res.text)
+
+        # Verify companion script & installer work WITHOUT auth cookies (needed on fresh PCs)
+        import os as _os
+        from unittest import mock as _mock
+        with tempfile.TemporaryDirectory() as auth_dir:
+            auth_root = Path(auth_dir)
+            with _mock.patch.dict(_os.environ, {"TORCHCODE_AUTH_ORIGIN": "https://torchcode.duckdns.org"}):
+                auth_app = create_app(auth_root / "lib.db")
+                with TestClient(auth_app) as anon_client:
+                    self.assertEqual(anon_client.get("/api/wishes").status_code, 401)
+                    self.assertEqual(anon_client.get("/api/local-companion/script").status_code, 200)
+                    self.assertEqual(anon_client.get("/api/local-companion/installer?os=bat").status_code, 200)
+                    self.assertEqual(anon_client.get("/api/local-companion/installer?os=ps1").status_code, 200)
+                    self.assertEqual(anon_client.get("/api/local-companion/installer?os=sh").status_code, 200)
         ps1_res = self.client.get("/api/local-companion/installer?os=ps1")
         self.assertEqual(ps1_res.status_code, 200)
         self.assertIn("Invoke-WebRequest", ps1_res.text)
