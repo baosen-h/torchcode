@@ -10,7 +10,6 @@ import {
   Code2,
   Play,
   RotateCcw,
-  Sparkles,
   XCircle,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -28,6 +27,7 @@ import { triggerCelebration } from "@/lib/visual-assets";
 import { MarkdownContent } from "./markdown-content";
 
 const CHOICE_LETTERS = ["A", "B", "C", "D"];
+const INLINE_RICH_RE = /\$|\\\(|\\\[|`|\*\*/;
 
 function HighlightedCode({ text }: { text: string }) {
   const tokens = useMemo(() => tokenizeCode(text), [text]);
@@ -44,6 +44,44 @@ function HighlightedCode({ text }: { text: string }) {
       )}
     </>
   );
+}
+
+function InlineMathLabel({ text }: { text: string }) {
+  if (!INLINE_RICH_RE.test(text)) {
+    return <>{text}</>;
+  }
+  return (
+    <span className="intuition-inline-md">
+      <MarkdownContent>{text}</MarkdownContent>
+    </span>
+  );
+}
+
+function dedentChallengeLines(ch: CoreLineChallenge): {
+  beforeLines: string[];
+  indent: string;
+  afterLines: string[];
+} {
+  const nonEmpty: string[] = [
+    ...ch.beforeLines.filter((line) => line.trim().length > 0),
+    `${ch.indent}${ch.prefix}${ch.answer}`,
+    ...ch.afterLines.filter((line) => line.trim().length > 0),
+  ];
+  let minIndent = Infinity;
+  for (const line of nonEmpty) {
+    const match = line.match(/^[ \t]*/);
+    const len = match ? match[0].length : 0;
+    if (len < minIndent) minIndent = len;
+  }
+  if (!Number.isFinite(minIndent) || minIndent <= 0) {
+    return { beforeLines: ch.beforeLines, indent: ch.indent, afterLines: ch.afterLines };
+  }
+  const strip = (line: string) => (line.length >= minIndent ? line.slice(minIndent) : line.trimStart());
+  return {
+    beforeLines: ch.beforeLines.map((line) => (line.trim() ? strip(line) : "")),
+    indent: ch.indent.length >= minIndent ? ch.indent.slice(minIndent) : "",
+    afterLines: ch.afterLines.map((line) => (line.trim() ? strip(line) : "")),
+  };
 }
 
 export function IntuitionPlayPane({
@@ -80,6 +118,8 @@ export function IntuitionPlayPane({
     return idx !== undefined && ch.choices[idx]?.isCorrect;
   }).length;
   const allCleared = totalChallenges > 0 && solvedCount === totalChallenges;
+
+  const stepGridCols = totalChallenges === 3 || totalChallenges === 6 ? 3 : 2;
 
   const pickChoice = useCallback(
     (challengeId: string, choiceIdx: number, isCorrect: boolean) => {
@@ -193,6 +233,8 @@ export function IntuitionPlayPane({
     const targetLine = startLine + ch.beforeLines.length;
     const endLine = targetLine + ch.afterLines.length;
     const nextUnsolved = viewMode === "focus" ? findNextUnsolvedIndex(idx) : -1;
+    const dedented = dedentChallengeLines(ch);
+    const localizedConcept = t(ch.conceptTag);
 
     return (
       <motion.section
@@ -205,7 +247,9 @@ export function IntuitionPlayPane({
         {showHeaderTitle && (
           <div className="intuition-block-label">
             <span className="intuition-step-num">{String(idx + 1).padStart(2, "0")}</span>
-            <span className="intuition-concept-tag">{t(ch.conceptTag)}</span>
+            <span className="intuition-concept-tag">
+              <InlineMathLabel text={localizedConcept} />
+            </span>
             {isCorrect && (
               <span className="intuition-clear-pill">
                 <Check size={12} />
@@ -218,8 +262,9 @@ export function IntuitionPlayPane({
         <div className="intuition-code-frame">
           <div className="intuition-code-bar">
             <span className="intuition-code-meta">
-              <span className={`intuition-code-led ${isCorrect ? "is-ok" : chosen ? "is-wrong" : ""}`} aria-hidden="true" />
-              <span className="intuition-code-title">{t(ch.conceptTag)}</span>
+              <span className="intuition-code-title">
+                <InlineMathLabel text={localizedConcept} />
+              </span>
               <span className="intuition-code-sep">·</span>
               <span className="intuition-code-range">
                 {startLine === endLine
@@ -235,7 +280,7 @@ export function IntuitionPlayPane({
           </div>
 
           <div className="intuition-code-body">
-            {ch.beforeLines.map((line, i) => (
+            {dedented.beforeLines.map((line, i) => (
               <div key={`b-${i}`} className="intuition-code-row is-context">
                 <span className="intuition-lineno" aria-hidden="true">{startLine + i}</span>
                 <code>
@@ -246,11 +291,11 @@ export function IntuitionPlayPane({
             <div className={`intuition-code-row is-target ${isCorrect ? "is-filled" : chosen ? "is-wrong" : ""}`}>
               <span className="intuition-lineno" aria-hidden="true">{targetLine}</span>
               <code>
-                <span>{ch.indent}</span>
+                <span>{dedented.indent}</span>
                 {ch.prefix && <HighlightedCode text={ch.prefix} />}
                 <motion.span
                   key={chosen ? chosen.label : "empty"}
-                  initial={{ opacity: 0.7, scale: 0.985 }}
+                  initial={{ opacity: 0.72, scale: 0.985 }}
                   animate={{ opacity: 1, scale: 1 }}
                   transition={{ duration: 0.18 }}
                   className={`intuition-slot ${!chosen ? "is-awaiting" : ""}`}
@@ -260,7 +305,7 @@ export function IntuitionPlayPane({
                 {ch.suffix && <HighlightedCode text={ch.suffix} />}
               </code>
             </div>
-            {ch.afterLines.map((line, i) => (
+            {dedented.afterLines.map((line, i) => (
               <div key={`a-${i}`} className="intuition-code-row is-context">
                 <span className="intuition-lineno" aria-hidden="true">{targetLine + 1 + i}</span>
                 <code>
@@ -271,7 +316,7 @@ export function IntuitionPlayPane({
           </div>
         </div>
 
-        <div className="intuition-option-deck" role="group" aria-label={t(ch.conceptTag)}>
+        <div className="intuition-option-deck" role="group" aria-label={localizedConcept}>
           {ch.choices.map((choice, cIdx) => {
             const isSelected = chosenIdx === cIdx;
             const stateCls = isSelected
@@ -349,18 +394,9 @@ export function IntuitionPlayPane({
     <div className="intuition-cockpit">
       <div className="intuition-stage-scroll">
         <div className="intuition-stage-inner">
-          {/* Aligned top bar sharing exact 880px column edges */}
+          {/* Calm header strip — no awkward badge pill */}
           <div className="intuition-header-strip">
-            <div className="intuition-header-meta">
-              <span className="intuition-mode-chip">
-                <Sparkles size={12} aria-hidden="true" />
-                {totalChallenges > 0
-                  ? playbook.source === "ai"
-                    ? t("AI 定制 · {0} 处核心直觉", totalChallenges)
-                    : t("按题量自适应 · {0} 处核心直觉", totalChallenges)
-                  : t("直觉概览模式")}
-              </span>
-            </div>
+            <h2 className="intuition-header-title">{t("核心直觉")}</h2>
             <div className="intuition-header-actions">
               <button
                 type="button"
@@ -381,17 +417,14 @@ export function IntuitionPlayPane({
             </div>
           </div>
 
-          {/* Editorial mental-model prose & spotless stacked Key Takeaway */}
+          {/* Editorial mental-model prose & clean borderless-stripe Key Takeaway */}
           <header className="intuition-editorial">
             <div className="intuition-spark">
               <MarkdownContent>{playbook.spark}</MarkdownContent>
             </div>
             {playbook.takeaway && (
               <div className="intuition-takeaway">
-                <span className="intuition-takeaway-label">
-                  <Sparkles size={12} aria-hidden="true" />
-                  {t("一句话记住")}
-                </span>
+                <span className="intuition-takeaway-label">{t("一句话记住")}</span>
                 <div className="intuition-takeaway-body">
                   <MarkdownContent>{playbook.takeaway}</MarkdownContent>
                 </div>
@@ -401,7 +434,6 @@ export function IntuitionPlayPane({
 
           {totalChallenges > 0 ? (
             <div className="intuition-challenges">
-              {/* 2-tier uncrowded progression header */}
               <div className="intuition-progress-head">
                 <div className="intuition-progress-meter">
                   <div className="intuition-progress-segments" aria-hidden="true">
@@ -471,7 +503,11 @@ export function IntuitionPlayPane({
               </div>
 
               {totalChallenges > 1 && (
-                <div className="intuition-stepper-tabs" role="tablist" aria-label={t("核心直觉检查点")}>
+                <div
+                  className={`intuition-stepper-tabs is-cols-${stepGridCols}`}
+                  role="tablist"
+                  aria-label={t("核心直觉检查点")}
+                >
                   {playbook.challenges.map((ch, idx) => {
                     const cIdx = picked[ch.id];
                     const isSolved = cIdx !== undefined && ch.choices[cIdx]?.isCorrect;
@@ -497,7 +533,9 @@ export function IntuitionPlayPane({
                           />
                         )}
                         <span className="intuition-step-tab-num">{String(idx + 1).padStart(2, "0")}</span>
-                        <span className="intuition-step-tab-title">{t(ch.conceptTag)}</span>
+                        <span className="intuition-step-tab-title">
+                          <InlineMathLabel text={t(ch.conceptTag)} />
+                        </span>
                         {isSolved ? (
                           <span className="intuition-step-check" aria-hidden="true">✓</span>
                         ) : (
@@ -523,7 +561,6 @@ export function IntuitionPlayPane({
             </div>
           )}
 
-          {/* Grounded inline action dock aligned to the exact same 880px column — no empty abyss */}
           <footer className={`intuition-action-dock ${allCleared ? "is-cleared" : ""}`}>
             <div className="intuition-dock-copy">
               <span className="intuition-dock-status">

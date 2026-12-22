@@ -1419,10 +1419,8 @@ html[data-theme="light"] .intuition-cockpit {
     radial-gradient(ellipse 48% 28% at 86% 6%, rgba(59, 130, 246, 0.04), transparent 68%),
     #f6f8fb;
 }
-html[data-theme="light"] .intuition-mode-chip {
-  background: rgba(200, 75, 28, 0.09);
-  border-color: rgba(200, 75, 28, 0.24);
-  color: #9a3412;
+html[data-theme="light"] .intuition-header-title {
+  color: #0f172a;
 }
 html[data-theme="light"] .intuition-spark .markdown-body {
   color: #1e293b;
@@ -1434,12 +1432,11 @@ html[data-theme="light"] .intuition-feedback-body .markdown-body code {
   color: #9a3412;
 }
 html[data-theme="light"] .intuition-takeaway {
-  border-color: rgba(200, 75, 28, 0.2);
-  border-left-color: #c84b1c;
-  background: linear-gradient(90deg, rgba(200, 75, 28, 0.065), rgba(255, 255, 255, 0.85) 75%);
+  border-color: rgba(15, 23, 42, 0.1);
+  background: #ffffff;
 }
 html[data-theme="light"] .intuition-takeaway-label {
-  color: #b53d12;
+  color: #64748b;
 }
 html[data-theme="light"] .intuition-takeaway-body .markdown-body {
   color: #0f172a;
@@ -1461,11 +1458,12 @@ html[data-theme="light"] .intuition-step-tab {
   color: #475569;
 }
 html[data-theme="light"] .intuition-step-tab.is-active {
-  color: #7c2d12;
+  color: #0f172a;
 }
 html[data-theme="light"] .intuition-step-pill-bg {
-  background: rgba(200, 75, 28, 0.1);
-  border-color: rgba(200, 75, 28, 0.32);
+  background: #ffffff;
+  border-color: rgba(15, 23, 42, 0.18);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
 }
 html[data-theme="light"] .intuition-step-tab.is-solved {
   color: #15803d;
@@ -1492,22 +1490,19 @@ html[data-theme="light"] .intuition-code-prompt.is-ok {
   color: #15803d;
 }
 html[data-theme="light"] .intuition-code-row.is-target {
-  background: rgba(200, 75, 28, 0.065);
-  border-left-color: #c84b1c;
+  background: rgba(15, 23, 42, 0.04);
 }
 html[data-theme="light"] .intuition-code-row.is-target .intuition-lineno {
-  color: #b53d12;
+  color: #0f172a;
 }
 html[data-theme="light"] .intuition-code-row.is-target.is-filled {
   background: rgba(21, 128, 73, 0.08);
-  border-left-color: #15803d;
 }
 html[data-theme="light"] .intuition-code-row.is-target.is-filled .intuition-lineno {
   color: #15803d;
 }
 html[data-theme="light"] .intuition-code-row.is-target.is-wrong {
   background: rgba(198, 55, 55, 0.07);
-  border-left-color: #c63737;
 }
 html[data-theme="light"] .intuition-slot {
   background: #fff7f3;

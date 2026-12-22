@@ -1776,4 +1776,5 @@ export const ENGLISH: Record<string, string> = {
   "请先粘贴 Web AI 返回的局部补丁 JSON。": "Paste Web AI's JSON patch first.",
   "立即应用局部修改": "Apply patch live",
   "局部修改已立即生效：{0}（其余未提及部分保持不变）": "Partial patch applied: {0} (all untouched parts preserved)",
+  "核心直觉": "Core Intuition",
 };

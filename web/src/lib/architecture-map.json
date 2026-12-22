@@ -221,6 +221,20 @@
   ],
   "changes": [
     {
+      "id": "easy-learning-clean-alignment-inline-math-and-dedent",
+      "date": "2026-12-23",
+      "title": {
+        "zh-CN": "精修「轻松学」细节：移除冗杂徽章与橙色竖条、对称网格步骤卡、代码块自动去缩进并补全标签内 KaTeX 渲染",
+        "en": "Refine Easy Learning polish: remove badge & orange left stripes, balance stepper grid, auto-dedent code snippets, and render KaTeX inside step tabs & subheadings"
+      },
+      "summary": {
+        "zh-CN": "围绕真实体验反馈完成 4 处精细打磨：1) 移除左上角冗杂的「AI 定制 · N 处核心直觉」胶囊，改为克制的纯文字标题；2) 彻底移除「一句话记住」与代码高亮行左侧生硬的橙色竖条，统一为平静细边与等距内边距，并启用 `text-wrap: pretty` 避免末行孤字；3) 将检查点标签升级为对称等宽网格（4 项按 2×2、3/6 项按 3 列），彻底消除「3+1 孤立换行」；4) 为步骤标签与代码块子标题接入内联 KaTeX 渲染（彻底消除 `$\\sqrt{d_k}$` 源码裸露），并对展示代码段自动剥离公共前导缩进，使所有行号与代码首列严丝合缝对齐。",
+        "en": "Delivered four targeted visual refinements to Easy Learning: 1) Removed the clunky top-left AI-badge pill in favor of a calm plain heading; 2) Removed harsh orange vertical left stripes on Key Takeaway and target code rows, enabling `text-wrap: pretty` to prevent stranded trailing words; 3) Switched checkpoint tabs to a symmetric CSS grid (2x2 for 4 items, 3-col for 3/6 items) eliminating lopsided 3+1 wrapping; 4) Added inline KaTeX rendering to step tabs and code-stage subheadings (fixing leaked `$\\sqrt{d_k}$`) and auto-dedented shared leading whitespace so line numbers and code lines align cleanly."
+      },
+      "problemKey": "torchcode-build.dedent-code-window-lines",
+      "problemId": "custom_2774baa1200f518bacdc0cf4ed5a9625"
+    },
+    {
       "id": "surgical-problem-patch-webai-flow",
       "date": "2026-12-23",
       "title": {

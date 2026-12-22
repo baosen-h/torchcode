@@ -1,0 +1,50 @@
+{
+  "change": {
+    "id": "easy-learning-clean-alignment-inline-math-and-dedent",
+    "date": "2026-12-23",
+    "title": {
+      "zh-CN": "精修「轻松学」细节：移除冗杂徽章与橙色竖条、对称网格步骤卡、代码块自动去缩进并补全标签内 KaTeX 渲染",
+      "en": "Refine Easy Learning polish: remove badge & orange left stripes, balance stepper grid, auto-dedent code snippets, and render KaTeX inside step tabs & subheadings"
+    },
+    "summary": {
+      "zh-CN": "围绕真实体验反馈完成 4 处精细打磨：1) 移除左上角冗杂的「AI 定制 · N 处核心直觉」胶囊，改为克制的纯文字标题；2) 彻底移除「一句话记住」与代码高亮行左侧生硬的橙色竖条，统一为平静细边与等距内边距，并启用 `text-wrap: pretty` 避免末行孤字；3) 将检查点标签升级为对称等宽网格（4 项按 2×2、3/6 项按 3 列），彻底消除「3+1 孤立换行」；4) 为步骤标签与代码块子标题接入内联 KaTeX 渲染（彻底消除 `$\\sqrt{d_k}$` 源码裸露），并对展示代码段自动剥离公共前导缩进，使所有行号与代码首列严丝合缝对齐。",
+      "en": "Delivered four targeted visual refinements to Easy Learning: 1) Removed the clunky top-left AI-badge pill in favor of a calm plain heading; 2) Removed harsh orange vertical left stripes on Key Takeaway and target code rows, enabling `text-wrap: pretty` to prevent stranded trailing words; 3) Switched checkpoint tabs to a symmetric CSS grid (2x2 for 4 items, 3-col for 3/6 items) eliminating lopsided 3+1 wrapping; 4) Added inline KaTeX rendering to step tabs and code-stage subheadings (fixing leaked `$\\sqrt{d_k}$`) and auto-dedented shared leading whitespace so line numbers and code lines align cleanly."
+    }
+  },
+  "problem": {
+    "key": "torchcode-build.dedent-code-window-lines",
+    "title": "剥离代码片段窗口的公共前导缩进",
+    "title_en": "Strip Shared Leading Indentation from Code Window Lines",
+    "difficulty": "Easy",
+    "categories": [
+      "Web 开发与数据工程/前端组件与设计系统"
+    ],
+    "description": "实现 `dedent_window(lines: list[str]) -> list[str]`，计算所有非空行的最小公共前导空格数，并从每行剥离该公共缩进，同时保留空行与代码块内部的相对缩进。\n\n### 函数签名\n```python\ndef dedent_window(lines: list[str]) -> list[str]:\n    pass\n```\n\n### 行为要求\n- 仅统计包含非空白字符的行来确定最小公共前导空格数 `min_indent`。\n- 空行或纯空白行统一返回 `\"\"`。\n- 非空行移除前 `min_indent` 个空格，内部相对缩进保持不变。\n- 若全部为空行，返回同等长度的 `\"\"` 列表。",
+    "description_en": "Implement `dedent_window(lines: list[str]) -> list[str]` to strip the minimum shared leading spaces across non-empty lines while preserving relative inner indentation and blank lines.\n\n### Signature\n```python\ndef dedent_window(lines: list[str]) -> list[str]:\n    pass\n```\n\n### Requirements\n- Compute `min_indent` using only lines containing non-whitespace characters.\n- Normalize blank/whitespace-only lines to `\"\"`.\n- Slice off `min_indent` leading spaces from each non-empty line, keeping relative inner indentation intact.",
+    "examples": [
+      {
+        "input": "dedent_window(['        if ok:', '            return 1'])",
+        "output": "['if ok:', '    return 1']",
+        "explanation": "两行公共缩进为 8 个空格，剥离后保留内部 4 空格相对缩进。",
+        "explanation_en": "Both lines share 8 leading spaces; stripping 8 preserves the 4-space inner indent."
+      }
+    ],
+    "initial_code": "# ✏️ YOUR IMPLEMENTATION HERE\n\ndef dedent_window(lines: list[str]) -> list[str]:\n    pass\n",
+    "solution": "### 背景与直觉\n从类方法内部截取 4–5 行代码片段时，往往带有 8 个甚至 12 个前导空格，直接显示会在行号与代码之间留下尴尬的空白沟。剥离公共前导缩进能立刻让行号和第一列代码紧贴对齐，同时不破坏 `if/for` 的层级感。\n\n### 核心思路与手算推演\n先筛选出 `line.strip()` 非空的行求 `min(len(line) - len(line.lstrip(' ')))`；再逐行切片 `line[min_indent:]`，空白行归为 `\"\"`。\n\n### 完整代码\n```python\ndef dedent_window(lines: list[str]) -> list[str]:\n    non_empty = [line for line in lines if line.strip()]\n    if not non_empty:\n        return [\"\" for _ in lines]\n    min_indent = min(len(line) - len(line.lstrip(\" \")) for line in non_empty)\n    return [line[min_indent:] if line.strip() else \"\" for line in lines]\n```\n\n### 复杂度分析\n时间 `O(N)`，空间 `O(N)`（`N` 为总字符数）。\n\n### 常见误区\n把空行也计入 `min_indent` 会导致 `min_indent == 0`，公共缩进完全去不掉。\n\n**一句话记住**：只看非空行算最小缩进，空行归空、其余统一左移。",
+    "solution_en": "### Context & Intuition\nCode snippets sliced from inside methods often carry 8+ leading spaces, leaving an awkward gap next to line numbers. Stripping shared leading whitespace aligns code cleanly while keeping inner nesting intact.\n\n### Core Idea & Hand-Worked Trace\nCompute `min_indent` over lines where `line.strip()` is non-empty, then slice `line[min_indent:]` on non-empty lines and map blank lines to `\"\"`.\n\n### Complete Code\n```python\ndef dedent_window(lines: list[str]) -> list[str]:\n    non_empty = [line for line in lines if line.strip()]\n    if not non_empty:\n        return [\"\" for _ in lines]\n    min_indent = min(len(line) - len(line.lstrip(\" \")) for line in non_empty)\n    return [line[min_indent:] if line.strip() else \"\" for line in lines]\n```\n\n### Complexity Analysis\n`O(N)` time and space.\n\n### Common Pitfalls\nIncluding empty lines in `min_indent` forces `min_indent = 0` and leaves all indentation unstripped.\n\n**Key Takeaway**: Measure `min_indent` across non-empty lines only, then shift all non-empty lines left together.",
+    "test_cases": [
+      {
+        "id": "dedent_with_blank_lines",
+        "name": "剥离公共缩进并保留空行与相对缩进",
+        "enabled": true,
+        "code": "src = ['        d_k = q.shape[-1]', '   ', '        if d_k > 0:', '            return d_k']\nassert dedent_window(src) == ['d_k = q.shape[-1]', '', 'if d_k > 0:', '    return d_k']"
+      },
+      {
+        "id": "all_blank_lines",
+        "name": "全空行安全返回空串列表",
+        "enabled": true,
+        "code": "assert dedent_window(['', '   ']) == ['', '']"
+      }
+    ]
+  }
+}

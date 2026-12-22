@@ -966,32 +966,33 @@ fieldset.form-stack { border: 0; min-width: 0; margin: 0; padding: 0; }
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 10px 14px;
-  padding-bottom: 14px;
+  padding-bottom: 12px;
   border-bottom: 1px solid var(--border-subtle);
 }
-.intuition-header-meta {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-}
-.intuition-mode-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 4px 11px;
-  border-radius: 999px;
-  background: rgba(235, 141, 77, 0.1);
-  border: 1px solid rgba(235, 141, 77, 0.24);
-  color: #f3bd8d;
-  font-size: 12px;
-  font-weight: 560;
-  font-variant-numeric: tabular-nums;
+.intuition-header-title {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink-1);
+  letter-spacing: -0.01em;
 }
 .intuition-header-actions {
   display: inline-flex;
   align-items: center;
   flex-wrap: wrap;
   gap: 8px;
+}
+.intuition-inline-md,
+.intuition-inline-md .markdown-body,
+.intuition-inline-md .markdown-body p {
+  display: inline;
+  margin: 0;
+  font-size: inherit;
+  line-height: inherit;
+  color: inherit;
+}
+.intuition-inline-md .markdown-body .katex {
+  font-size: 1.02em;
 }
 .intuition-editorial {
   display: grid;
@@ -1004,6 +1005,7 @@ fieldset.form-stack { border: 0; min-width: 0; margin: 0; padding: 0; }
 }
 .intuition-spark .markdown-body p {
   margin: 0;
+  text-wrap: pretty;
 }
 .intuition-spark .markdown-body p + p {
   margin-top: 9px;
@@ -1026,31 +1028,28 @@ fieldset.form-stack { border: 0; min-width: 0; margin: 0; padding: 0; }
 .intuition-takeaway {
   display: grid;
   gap: 5px;
-  padding: 12px 16px;
+  padding: 13px 16px;
   border-radius: 10px;
-  border: 1px solid rgba(235, 141, 77, 0.18);
-  border-left: 3px solid #eb8d4d;
-  background: linear-gradient(90deg, rgba(235, 141, 77, 0.075), rgba(235, 141, 77, 0.015) 75%);
+  border: 1px solid var(--border-subtle);
+  background: var(--surface-1);
 }
 .intuition-takeaway-label {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  font-size: 11.5px;
-  font-weight: 650;
-  color: #f2a467;
-  letter-spacing: 0.02em;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink-2);
+  letter-spacing: 0.01em;
 }
 .intuition-takeaway-body {
   min-width: 0;
 }
 .intuition-takeaway-body .markdown-body {
   font-size: 14px;
-  line-height: 1.7;
+  line-height: 1.72;
   color: #eef1f7;
 }
 .intuition-takeaway-body .markdown-body p {
   margin: 0;
+  text-wrap: pretty;
 }
 .intuition-challenges {
   display: grid;
@@ -1126,23 +1125,28 @@ fieldset.form-stack { border: 0; min-width: 0; margin: 0; padding: 0; }
   font-weight: 580;
 }
 .intuition-stepper-tabs {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
+}
+.intuition-stepper-tabs.is-cols-3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 .intuition-step-tab {
   position: relative;
-  display: inline-flex;
+  display: flex;
   align-items: center;
-  gap: 7px;
-  padding: 7px 13px;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+  padding: 8px 13px;
   border-radius: 9px;
   border: 1px solid var(--border-subtle);
   background: rgba(255, 255, 255, 0.02);
   color: var(--ink-2);
   font-size: 13px;
   font-weight: 500;
+  text-align: left;
   cursor: pointer;
   overflow: hidden;
   transition: border-color 150ms ease, color 150ms ease, background-color 150ms ease;
@@ -1156,8 +1160,8 @@ fieldset.form-stack { border: 0; min-width: 0; margin: 0; padding: 0; }
   inset: 0;
   z-index: 0 !important;
   border-radius: 8px;
-  background: linear-gradient(180deg, rgba(235, 141, 77, 0.14), rgba(235, 141, 77, 0.06));
-  border: 1px solid rgba(235, 141, 77, 0.36);
+  background: var(--surface-2);
+  border: 1px solid rgba(255, 255, 255, 0.14);
   pointer-events: none;
 }
 .intuition-step-tab:hover {
@@ -1166,7 +1170,7 @@ fieldset.form-stack { border: 0; min-width: 0; margin: 0; padding: 0; }
 }
 .intuition-step-tab.is-active {
   border-color: transparent;
-  color: #fff3e6;
+  color: var(--ink-0);
   font-weight: 580;
 }
 .intuition-step-tab.is-solved {
@@ -1175,27 +1179,34 @@ fieldset.form-stack { border: 0; min-width: 0; margin: 0; padding: 0; }
   background: rgba(74, 222, 128, 0.05);
 }
 .intuition-step-tab.is-solved .intuition-step-pill-bg {
-  background: linear-gradient(180deg, rgba(74, 222, 128, 0.16), rgba(74, 222, 128, 0.07));
-  border-color: rgba(74, 222, 128, 0.48);
+  background: rgba(74, 222, 128, 0.1);
+  border-color: rgba(74, 222, 128, 0.42);
 }
 .intuition-step-tab-num {
   font-family: var(--font-mono), monospace;
   font-size: 11.5px;
-  opacity: 0.72;
+  opacity: 0.68;
+  flex-shrink: 0;
 }
 .intuition-step-tab-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
 .intuition-step-check {
   color: #4ade80;
   font-weight: 700;
   font-size: 12px;
+  flex-shrink: 0;
 }
 .intuition-step-dot {
   width: 6px;
   height: 6px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.2);
+  background: rgba(255, 255, 255, 0.18);
+  flex-shrink: 0;
 }
 .intuition-step-dot.is-active {
   background: #f09552;
@@ -1333,26 +1344,23 @@ fieldset.form-stack { border: 0; min-width: 0; margin: 0; padding: 0; }
   opacity: 0.78;
 }
 .intuition-code-row.is-target {
-  margin: 6px 0;
-  padding: 7px 20px 7px 17px;
-  background: linear-gradient(90deg, rgba(235, 141, 77, 0.11), rgba(235, 141, 77, 0.025) 70%);
-  border-left: 3px solid #eb8d4d;
+  margin: 5px 0;
+  padding: 6px 20px;
+  background: rgba(255, 255, 255, 0.042);
   color: var(--ink-0);
 }
 .intuition-code-row.is-target .intuition-lineno {
-  color: #f2a467;
-  font-weight: 640;
+  color: var(--ink-0);
+  font-weight: 600;
 }
 .intuition-code-row.is-target.is-filled {
-  background: linear-gradient(90deg, rgba(74, 222, 128, 0.12), rgba(74, 222, 128, 0.02) 70%);
-  border-left-color: #4ade80;
+  background: rgba(74, 222, 128, 0.09);
 }
 .intuition-code-row.is-target.is-filled .intuition-lineno {
   color: #4ade80;
 }
 .intuition-code-row.is-target.is-wrong {
-  background: linear-gradient(90deg, rgba(248, 113, 113, 0.11), rgba(248, 113, 113, 0.02) 70%);
-  border-left-color: #f87171;
+  background: rgba(248, 113, 113, 0.085);
 }
 .intuition-slot {
   display: inline-flex;
