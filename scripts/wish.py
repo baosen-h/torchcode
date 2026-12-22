@@ -95,7 +95,7 @@ def call_json(method: str, path: str, payload: dict | None = None) -> dict:
 def download_attachments(wish: dict) -> list[str]:
     saved: list[str] = []
     for item in wish.get("attachments", []):
-        target = ATTACHMENT_DIR / wish["id"] / Path(item["filename"]).name
+        target = ATTACHMENT_DIR / wish["id"] / f"{item['id']}_{Path(item['filename']).name}"
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_bytes(call("GET", item["url"]))
         saved.append(str(target))
@@ -119,6 +119,13 @@ def cmd_next(args) -> int:
         print(f"scope={wish['scope']} priority={wish['priority']} branch={wish['branch_name']} model={wish['claimed_by_model']}")
         print()
         print(wish.get("spec_md") or "（没有填写 Spec，请先补全需求描述。）")
+        feedbacks = wish.get("feedbacks") or []
+        if feedbacks:
+            print()
+            print("体验反馈历史（不可变时间线）：")
+            for fb in feedbacks:
+                stamp = (fb.get("created_at") or "")[:16].replace("T", " ")
+                print(f"- [{fb.get('status', 'active')}] {stamp}: {fb.get('feel', '')}")
         if paths:
             print()
             print("附件：")

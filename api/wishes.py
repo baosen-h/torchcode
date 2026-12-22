@@ -169,6 +169,14 @@ class WishStore:
                     created_at TEXT NOT NULL
                 );
                 CREATE INDEX IF NOT EXISTS wish_attachments_by_wish ON wish_attachments(wish_id);
+                CREATE TABLE IF NOT EXISTS wish_feedbacks (
+                    id TEXT PRIMARY KEY,
+                    wish_id TEXT NOT NULL REFERENCES wishes(id) ON DELETE CASCADE,
+                    feel TEXT NOT NULL,
+                    status TEXT NOT NULL DEFAULT 'active',
+                    created_at TEXT NOT NULL
+                );
+                CREATE INDEX IF NOT EXISTS wish_feedbacks_by_wish ON wish_feedbacks(wish_id, created_at);
                 CREATE TABLE IF NOT EXISTS wishlist_config (
                     id INTEGER PRIMARY KEY CHECK (id = 1),
                     auto_consume INTEGER NOT NULL DEFAULT 0,
@@ -220,6 +228,20 @@ class WishStore:
             )
         ]
 
+    def feedbacks(self, connection, wish_id: str):
+        return [
+            {
+                "id": row["id"],
+                "feel": row["feel"],
+                "status": row["status"],
+                "created_at": row["created_at"],
+            }
+            for row in connection.execute(
+                "SELECT id, feel, status, created_at FROM wish_feedbacks WHERE wish_id = ? ORDER BY created_at ASC",
+                (wish_id,),
+            )
+        ]
+
     def running_scopes(self, connection) -> set[str]:
         return {row["scope"] for row in connection.execute("SELECT DISTINCT scope FROM wishes WHERE status = 'running'")}
 
@@ -248,6 +270,7 @@ class WishStore:
             for row in connection.execute("SELECT * FROM wishes ORDER BY rank ASC, created_at ASC"):
                 wish = dict(row)
                 wish["attachments"] = self.attachments(connection, wish["id"])
+                wish["feedbacks"] = self.feedbacks(connection, wish["id"])
                 wishes.append(wish)
             counts = {status: 0 for status in STATUSES}
             for wish in wishes:
@@ -424,6 +447,7 @@ class WishStore:
                 )
                 wish = dict(connection.execute("SELECT * FROM wishes WHERE id = ?", (chosen["id"],)).fetchone())
                 wish["attachments"] = self.attachments(connection, wish["id"])
+                wish["feedbacks"] = self.feedbacks(connection, wish["id"])
                 claimed.append(wish)
             if target:
                 connection.execute("UPDATE wishlist_config SET target_wish_id = NULL, auto_consume = 0 WHERE id = 1")
@@ -444,6 +468,11 @@ class WishStore:
                 "UPDATE wishes SET status = ?, pr_url = ?, notes = ?, updated_at = ? WHERE id = ?",
                 (next_status, body.pr_url.strip(), body.note.strip(), timestamp(), wish_id),
             )
+            if next_status == "done":
+                connection.execute(
+                    "UPDATE wish_feedbacks SET status = 'resolved' WHERE wish_id = ? AND status = 'active'",
+                    (wish_id,),
+                )
         return self.snapshot()
 
     def block(self, wish_id: str, body: WishBlock) -> dict:
@@ -475,30 +504,30 @@ class WishStore:
             raise HTTPException(400, "请先写下你的体验反馈。")
         with self.connection() as connection:
             connection.execute("BEGIN IMMEDIATE")
-            row = self.wish_row(connection, wish_id)
+            self.wish_row(connection, wish_id)
             now = timestamp()
-            stamp = now[:16].replace("T", " ")
-            block = f"## 体验反馈（{stamp}）\n\n{feel}"
-            existing = (row["spec_md"] or "").strip()
-            combined = f"{existing}\n\n{block}" if existing else block
-            if len(combined) > MAX_SPEC_CHARS:
-                combined = combined[-MAX_SPEC_CHARS:]
+            feedback_id = uuid4().hex[:12]
+            connection.execute(
+                """INSERT INTO wish_feedbacks (id, wish_id, feel, status, created_at)
+                   VALUES (?, ?, ?, 'active', ?)""",
+                (feedback_id, wish_id, feel, now),
+            )
             if body.reopen:
                 connection.execute("UPDATE wishes SET rank = rank + 1 WHERE id != ?", (wish_id,))
                 connection.execute(
                     """UPDATE wishes
-                       SET spec_md = ?, status = 'ready', rank = 0,
+                       SET status = 'ready', rank = 0,
                            claimed_by_model = '', branch_name = '', error_log = '', started_at = '', updated_at = ?
                        WHERE id = ?""",
-                    (combined, now, wish_id),
+                    (now, wish_id),
                 )
                 config = self.config_row(connection)
                 if config["auto_consume"] and not config["target_wish_id"] and int(config["consume_top_n"]) <= 0:
                     connection.execute("UPDATE wishlist_config SET consume_top_n = 1 WHERE id = 1")
             else:
                 connection.execute(
-                    "UPDATE wishes SET spec_md = ?, updated_at = ? WHERE id = ?",
-                    (combined, now, wish_id),
+                    "UPDATE wishes SET updated_at = ? WHERE id = ?",
+                    (now, wish_id),
                 )
         return self.snapshot()
 
@@ -506,27 +535,41 @@ class WishStore:
         with self.connection() as connection:
             connection.execute("BEGIN IMMEDIATE")
             row = self.wish_row(connection, wish_id)
-            spec = (row["spec_md"] or "").rstrip()
-            marker = "\n\n## 体验反馈（"
-            idx = spec.rfind(marker)
-            if idx >= 0:
-                updated_spec = spec[:idx].rstrip()
-            elif spec.startswith("## 体验反馈（"):
-                updated_spec = ""
-            else:
-                updated_spec = spec
-            restored_status = "done" if (row["notes"] or "").strip() else "draft"
             now = timestamp()
+            latest = connection.execute(
+                "SELECT id FROM wish_feedbacks WHERE wish_id = ? AND status = 'active' ORDER BY created_at DESC LIMIT 1",
+                (wish_id,),
+            ).fetchone()
+            updated_spec = (row["spec_md"] or "").rstrip()
+            if latest is not None:
+                connection.execute(
+                    "UPDATE wish_feedbacks SET status = 'canceled' WHERE id = ?",
+                    (latest["id"],),
+                )
+            else:
+                # Backward-compatible cleanup for legacy inline '## 体验反馈（' entries
+                marker = "\n\n## 体验反馈（"
+                idx = updated_spec.rfind(marker)
+                if idx >= 0:
+                    updated_spec = updated_spec[:idx].rstrip()
+                elif updated_spec.startswith("## 体验反馈（"):
+                    updated_spec = ""
+            remaining_active = connection.execute(
+                "SELECT COUNT(*) FROM wish_feedbacks WHERE wish_id = ? AND status = 'active'",
+                (wish_id,),
+            ).fetchone()[0]
+            restored_status = "ready" if remaining_active > 0 else ("done" if (row["notes"] or "").strip() else "draft")
             connection.execute(
                 """UPDATE wishes
                    SET spec_md = ?, status = ?, claimed_by_model = '', branch_name = '', started_at = '', updated_at = ?
                    WHERE id = ?""",
                 (updated_spec, restored_status, now, wish_id),
             )
-            connection.execute(
-                "UPDATE wishlist_config SET target_wish_id = NULL WHERE target_wish_id = ?",
-                (wish_id,),
-            )
+            if restored_status != "ready":
+                connection.execute(
+                    "UPDATE wishlist_config SET target_wish_id = NULL WHERE target_wish_id = ?",
+                    (wish_id,),
+                )
         return self.snapshot()
 
     def update_config(self, body: WishConfigUpdate) -> dict:

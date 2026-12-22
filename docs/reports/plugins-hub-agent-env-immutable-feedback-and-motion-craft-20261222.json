@@ -1,0 +1,41 @@
+{
+  "protocol": 2,
+  "date": "2026-12-22",
+  "previous_release": "99c87c2",
+  "current_release": "plugins-hub-agent-env-immutable-feedback-and-motion-craft",
+  "comparison_id": "ci-cache-chrome159-20261222",
+  "profile": "windows-local-v2",
+  "runs": 9,
+  "dataset_sha256": "9940cfac68f8d6a88e25541e015c3f5cf57e9b065a60d71c32993d025c10918e",
+  "metrics": {
+    "library-desktop": {
+      "before_ms": 292,
+      "after_ms": 141,
+      "delta_pct": -51.7
+    },
+    "problem-desktop": {
+      "before_ms": 135,
+      "after_ms": 132,
+      "delta_pct": -2.2
+    },
+    "library-mobile": {
+      "before_ms": 1152,
+      "after_ms": 953,
+      "delta_pct": -17.3
+    },
+    "problem-mobile": {
+      "before_ms": 1038,
+      "after_ms": 957,
+      "delta_pct": -7.8
+    }
+  },
+  "measurement_scope": "Single before/after pair on frozen data. All frozen workflows (0 failures), 97/97 course examples & reference checks, 27/27 wish/feedback-timeline/companion/plugins backend tests, Playwright 1920x1080 visual audits (/plugins, /wishlist timeline, Agent Env modal), design tokens, UX audit, and 8-route accessibility audit passed. Timing differences are descriptive.",
+  "validation": {
+    "wish_timeline_plugins_and_companion_tests": 27,
+    "backend_result": "passed",
+    "playwright_visual_audit": "passed",
+    "design_tokens_ux_and_a11y_audits": "passed",
+    "course_reference_checks": "97/97",
+    "workflow_failures": 0
+  }
+}

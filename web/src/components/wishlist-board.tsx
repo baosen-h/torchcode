@@ -56,6 +56,12 @@ type Attachment = {
   created_at?: string;
   url: string;
 };
+type WishFeedbackItem = {
+  id: string;
+  feel: string;
+  status: "active" | "resolved" | "canceled";
+  created_at: string;
+};
 type Wish = {
   id: string;
   title: string;
@@ -73,6 +79,7 @@ type Wish = {
   created_at: string;
   updated_at: string;
   attachments: Attachment[];
+  feedbacks?: WishFeedbackItem[];
 };
 export type WishlistSnapshot = {
   created_wish_id?: string;
@@ -97,6 +104,11 @@ const SCOPE_LABELS: Record<WishScope, string> = {
   docs: "文档说明",
   course: "题库与课程",
   ops: "部署与运维",
+};
+const FEEDBACK_STATUS_LABELS: Record<"active" | "resolved" | "canceled", string> = {
+  active: "待处理",
+  resolved: "已解决",
+  canceled: "已取消",
 };
 const EXECUTION_SUMMARIES: Record<WishStatus, string> = {
   draft: "草稿（暂未提交给 Agent）",
@@ -981,14 +993,16 @@ export function WishlistBoard({
                       className="button button-small"
                       disabled={isBusy}
                       onClick={() =>
-                        selected.spec_md.includes("## 体验反馈（")
+                        (selected.feedbacks?.some((fb) => fb.status === "active") ||
+                          selected.spec_md.includes("## 体验反馈（"))
                           ? void cancelFeedback(selected)
                           : void withdrawToDraft(selected)
                       }
                     >
                       <RotateCcw size={13} />
                       {t(
-                        selected.spec_md.includes("## 体验反馈（")
+                        selected.feedbacks?.some((fb) => fb.status === "active") ||
+                          selected.spec_md.includes("## 体验反馈（")
                           ? "取消体验反馈"
                           : "取消需求",
                       )}
@@ -1111,6 +1125,30 @@ export function WishlistBoard({
                       </button>
                     </div>
                   </div>
+                )}
+                {(selected.feedbacks?.length ?? 0) > 0 && (
+                  <section className="wishlist-feedback-timeline" aria-label={t("体验反馈历史")}>
+                    <div className="wishlist-section-head">
+                      <h3>
+                        {t("体验反馈历史（永久保留，编辑需求不会误删）")} · {selected.feedbacks?.length ?? 0}
+                      </h3>
+                    </div>
+                    <ol className="wishlist-feedback-list">
+                      {[...(selected.feedbacks ?? [])].reverse().map((fb) => (
+                        <li key={fb.id} className={`wishlist-feedback-entry is-${fb.status}`}>
+                          <div className="wishlist-feedback-entry-meta">
+                            <time dateTime={fb.created_at}>
+                              {formatWishTime(fb.created_at, now > 0)}
+                            </time>
+                            <span className={`wishlist-feedback-badge is-${fb.status}`}>
+                              {t(FEEDBACK_STATUS_LABELS[fb.status])}
+                            </span>
+                          </div>
+                          <p className="wishlist-feedback-entry-text">{fb.feel}</p>
+                        </li>
+                      ))}
+                    </ol>
+                  </section>
                 )}
                 <div className="wishlist-section-head">
                   <h3>{t("需求说明")}</h3>

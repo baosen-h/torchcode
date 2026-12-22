@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Check, Copy, Cpu, Play, RefreshCw, Terminal } from "lucide-react";
 import { toast } from "sonner";
+import { apiResponse } from "@/lib/api";
 import { useLanguage } from "@/lib/i18n";
 import type { SavedProject } from "@/lib/project-helpers";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./primitives";
@@ -31,11 +32,22 @@ type CompanionJob = {
   log: string;
 };
 
+function bytesToBase64(bytes: Uint8Array): string {
+  let binary = "";
+  const chunkSize = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunkSize) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + chunkSize));
+  }
+  return btoa(binary);
+}
+
 export function LocalCompanionModal({
   projects,
+  defaultLocalPython = "",
   onClose,
 }: {
   projects: SavedProject[];
+  defaultLocalPython?: string;
   onClose: () => void;
 }) {
   const { t } = useLanguage();
@@ -88,16 +100,32 @@ export function LocalCompanionModal({
     if (!proj) return;
     setRunningMode(mode);
     try {
+      // Export the FULL runnable zip (run.py, run.sh, modules/*.py, pyproject.toml, experiment.py)
+      const zipRes = await apiResponse(`/projects/${proj.id}/export`, {
+        method: "POST",
+        body: JSON.stringify({
+          code_source: proj.code_source,
+          env_mode: proj.env_mode,
+          local_python: proj.local_python || defaultLocalPython,
+          data_path: proj.data_dir || "",
+        }),
+      });
+      const zipBuf = new Uint8Array(await zipRes.arrayBuffer());
+      const zipBase64 = bytesToBase64(zipBuf);
+
       const res = await fetch(`${DEFAULT_COMPANION_URL}/run`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           slug: proj.slug,
           mode,
-          files: proj.files.map((f) => ({ path: f.path, content: f.content })),
+          zip_base64: zipBase64,
         }),
       });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      if (!res.ok) {
+        const err = (await res.json().catch(() => ({}))) as { detail?: string };
+        throw new Error(err.detail || `HTTP ${res.status}`);
+      }
       const job = (await res.json()) as CompanionJob;
       setActiveJob(job);
       if (pollRef.current !== null) window.clearInterval(pollRef.current);
@@ -115,8 +143,12 @@ export function LocalCompanionModal({
           // ignore transient poll errors
         }
       }, 900);
-    } catch {
-      toast.error(t("直连运行失败，请确认本机伴侣已启动。"));
+    } catch (failure) {
+      toast.error(
+        failure instanceof Error && failure.message
+          ? failure.message
+          : t("直连运行失败，请确认本机伴侣已启动并更新至最新版。"),
+      );
     } finally {
       setRunningMode("");
     }
@@ -126,7 +158,7 @@ export function LocalCompanionModal({
     <Modal title={t("本机伴侣直连（torchcode-local）")} onClose={onClose}>
       <div className="companion-modal-body">
         <p className="muted">
-          {t("在你的电脑上启动轻量本机桥接后，网页可直接把项目同步到本地目录并运行 Smoke / Test / Full，实时回传终端日志，无需反复下载解压 .zip。")}
+          {t("在你的电脑上启动轻量本机桥接后，网页会自动打包完整项目（含 run.sh / run.py / modules）同步到本地并通过 WSL2 / GPU 直跑，实时回传日志。")}
         </p>
 
         <div className={`companion-status-card ${health?.ok ? "is-online" : ""}`}>

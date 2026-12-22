@@ -1214,6 +1214,7 @@ export function ProjectsLibrary({
       {isOpeningCompanion && (
         <LocalCompanionModal
           projects={projects}
+          defaultLocalPython={getDefaultLocalEnv(savedLocalEnvs)?.command ?? ""}
           onClose={() => setIsOpeningCompanion(false)}
         />
       )}

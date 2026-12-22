@@ -361,8 +361,11 @@ class WishPoolTests(unittest.TestCase):
         self.assertEqual(wishes[0]["id"], w1["id"])
         self.assertEqual(wishes[0]["status"], "ready")
         self.assertEqual(wishes[0]["rank"], 0)
-        self.assertIn("## 体验反馈（", wishes[0]["spec_md"])
-        self.assertIn("用起来弹窗还是有点宽，想更紧凑一点。", wishes[0]["spec_md"])
+        # Feedback is stored in immutable wish_feedbacks timeline without mutating spec_md
+        self.assertEqual(wishes[0]["spec_md"], "细节")
+        self.assertEqual(len(wishes[0]["feedbacks"]), 1)
+        self.assertEqual(wishes[0]["feedbacks"][0]["status"], "active")
+        self.assertEqual(wishes[0]["feedbacks"][0]["feel"], "用起来弹窗还是有点宽，想更紧凑一点。")
         self.assertEqual(wishes[1]["id"], w2["id"])
         # Empty whitespace feedback is rejected
         bad = self.client.post(f"/api/wishes/{w1['id']}/feedback", json={"feel": "   "})
@@ -377,9 +380,13 @@ class WishPoolTests(unittest.TestCase):
         item = next(x for x in canceled.json()["wishes"] if x["id"] == w["id"])
         self.assertEqual(item["status"], "done")
         self.assertEqual(item["spec_md"], "细节")
-        self.assertNotIn("体验反馈", item["spec_md"])
+        self.assertEqual(len(item["feedbacks"]), 1)
+        self.assertEqual(item["feedbacks"][0]["status"], "canceled")
 
     def test_plugins_registry_events_summary_and_local_companion_safety(self):
+        import base64
+        import io
+        import zipfile
         from scripts import torchcode_local
 
         plugins = self.client.get("/api/plugins")
@@ -398,6 +405,15 @@ class WishPoolTests(unittest.TestCase):
         self.assertEqual(info["service"], "torchcode-local")
         with self.assertRaises(ValueError):
             torchcode_local.safe_relpath("../escape.py")
+        # Verify zip_base64 unpacking strips top-level project dir cleanly
+        buf = io.BytesIO()
+        with zipfile.ZipFile(buf, "w") as zf:
+            zf.writestr("demo-proj/run.py", "print('ok')\n")
+            zf.writestr("demo-proj/modules/m01.py", "x = 1\n")
+        target = Path(self._directory.name) / "unpacked"
+        torchcode_local.unpack_project_workspace(target, {"zip_base64": base64.b64encode(buf.getvalue()).decode("ascii")})
+        self.assertTrue((target / "run.py").is_file())
+        self.assertTrue((target / "modules" / "m01.py").is_file())
 
 
 if __name__ == "__main__":

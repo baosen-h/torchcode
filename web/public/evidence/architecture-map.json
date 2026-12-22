@@ -220,6 +220,20 @@
   ],
   "changes": [
     {
+      "id": "plugins-hub-agent-env-immutable-feedback-and-motion-craft",
+      "date": "2026-12-22",
+      "title": {
+        "zh-CN": "上线插件中心 /plugins、Agent 全权自动配环境、不可变反馈时间线与 Geist/Linear 动效质感",
+        "en": "Launch /plugins hub, Agent-automated local env setup, immutable feedback timeline, and Geist/Linear motion craft"
+      },
+      "summary": {
+        "zh-CN": "直面许愿池 7 条深度体验反馈完成 5 项系统升级：1）新增可见的「插件与扩展中心」(/plugins) 并接入账号菜单，展示 5 个技能插件包、3 套项目脚手架与学习事件错因复盘；2）重构「本机运行环境」弹窗，改为由本机伴侣一键自动扫描 (/discover-envs) 或复制提示词交给本地 Agent 全权配置并一键导入 JSON，同时修复本机伴侣直跑完整导出 zip 并优先经 WSL2 执行 run.sh；3）新增不可变 wish_feedbacks 表与独立「体验反馈历史」时间线，彻底与可编辑需求说明解耦且永不误删，同时修复 scripts/wish.py 同名截图覆盖；4）参考 Emil Kowalski (animations.dev)、Vercel Geist 与 Linear 2025/2026 动效规范，为弹窗、浮层与卡片补齐 ease-out 0.96->1 缩放微动效、微毛玻璃背板与顶部高光边线。",
+        "en": "Address every point of the deep UX feedback: (1) launch the visible /plugins hub in the account menu displaying 5 skill packs, 3 project templates, and live learning-event diagnostics; (2) overhaul Local Environments into an Agent-first workflow with one-click companion auto-discovery (/discover-envs) and copy-prompt/paste-JSON import, while fixing torchcode-local to unpack full exported zips and execute via WSL2 run.sh; (3) store wish feedback in an append-only wish_feedbacks table with a dedicated immutable timeline decoupled from editable spec_md, and prefix downloaded attachments with IDs to prevent filename collisions; (4) apply Emil Kowalski (animations.dev), Vercel Geist, and Linear tactile motion curves (0.96->1 ease-out modals/popovers, blurred backdrops, subtle top specular rims)."
+      },
+      "problemKey": "torchcode-build.reconcile-wish-feedback-history",
+      "problemId": "custom_3016cc36d62057a2b5bfdb0038df89e1"
+    },
+    {
       "id": "blueprint-completion-harness-and-wish-cancel",
       "date": "2026-12-22",
       "title": {

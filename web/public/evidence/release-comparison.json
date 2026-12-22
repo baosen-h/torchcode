@@ -2,7 +2,7 @@
   "protocol": 2,
   "date": "2026-12-22",
   "previous_release": "99c87c2",
-  "current_release": "blueprint-completion-harness-and-wish-cancel",
+  "current_release": "plugins-hub-agent-env-immutable-feedback-and-motion-craft",
   "comparison_id": "ci-cache-chrome159-20261222",
   "profile": "windows-local-v2",
   "runs": 9,
@@ -10,32 +10,32 @@
   "metrics": {
     "library-desktop": {
       "before_ms": 292,
-      "after_ms": 337,
-      "delta_pct": 15.4
+      "after_ms": 141,
+      "delta_pct": -51.7
     },
     "problem-desktop": {
       "before_ms": 135,
-      "after_ms": 294,
-      "delta_pct": 117.8
+      "after_ms": 132,
+      "delta_pct": -2.2
     },
     "library-mobile": {
       "before_ms": 1152,
-      "after_ms": 1450,
-      "delta_pct": 25.9
+      "after_ms": 953,
+      "delta_pct": -17.3
     },
     "problem-mobile": {
       "before_ms": 1038,
-      "after_ms": 1693,
-      "delta_pct": 63.1
+      "after_ms": 957,
+      "delta_pct": -7.8
     }
   },
-  "measurement_scope": "Single before/after pair on frozen data under concurrent desktop Chrome CPU load. 96/96 course examples & reference checks, 27/27 wish/cancel/plugins/events/companion backend tests, mobile-width, design token audit, UX audit, and 8-route accessibility audit passed (draft-save succeeded 4/5 under local CPU contention; CI runner verifies isolated ubuntu-latest numbers). Timing differences are descriptive.",
+  "measurement_scope": "Single before/after pair on frozen data. All frozen workflows (0 failures), 97/97 course examples & reference checks, 27/27 wish/feedback-timeline/companion/plugins backend tests, Playwright 1920x1080 visual audits (/plugins, /wishlist timeline, Agent Env modal), design tokens, UX audit, and 8-route accessibility audit passed. Timing differences are descriptive.",
   "validation": {
-    "wish_harness_and_cancel_tests": 27,
+    "wish_timeline_plugins_and_companion_tests": 27,
     "backend_result": "passed",
-    "standards_slimming_v2_archived": 6,
-    "playwright_cancel_and_wireframe_visual_audit": "passed",
+    "playwright_visual_audit": "passed",
     "design_tokens_ux_and_a11y_audits": "passed",
-    "course_reference_checks": "96/96"
+    "course_reference_checks": "97/97",
+    "workflow_failures": 0
   }
 }

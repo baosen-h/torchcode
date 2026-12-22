@@ -128,7 +128,8 @@
           "torchcode-build.resolve-layered-cli-config",
           "torchcode-build.build-agent-manifest-summary",
           "torchcode-build.append-human-feel-feedback",
-          "torchcode-build.summarize-learning-events"
+          "torchcode-build.summarize-learning-events",
+          "torchcode-build.reconcile-wish-feedback-history"
         ]
       },
       {
@@ -4618,6 +4619,48 @@
           "name": "计数、默认错因与同频字母排序",
           "enabled": true,
           "code": "evs = [\n    {'event_type': 'run_pass', 'task_id': 't1'},\n    {'event_type': 'run_fail', 'task_id': 't2', 'error_kind': ''},\n    {'event_type': 'run_fail', 'task_id': 't1', 'error_kind': 'ShapeMismatch'},\n    {'event_type': 'run_fail', 'task_id': 't1', 'error_kind': 'ShapeMismatch'},\n    {'event_type': 'draft_save', 'task_id': 't3'},\n]\nres = summarize_learning_events(evs, top_k=2)\nassert res['passes'] == 1 and res['fails'] == 3 and res['pass_rate'] == 0.25\nassert res['top_errors'] == [{'kind': 'ShapeMismatch', 'count': 2}, {'kind': 'AssertionError', 'count': 1}]\nassert res['review_queue'] == [{'task_id': 't1', 'failures': 2}, {'task_id': 't2', 'failures': 1}]"
+        }
+      ]
+    },
+    {
+      "key": "torchcode-build.reconcile-wish-feedback-history",
+      "title": "用不可变反馈事件流管理许愿状态与撤回回滚",
+      "title_en": "Manage wish status and undo via an immutable feedback timeline",
+      "difficulty": "Easy",
+      "categories": [
+        "Agent 与检索系统/智能体协作与流程控制"
+      ],
+      "description": "实现 `cancel_latest_feedback(feedbacks, has_delivery_note)`，在不删除任何历史记录的前提下撤回最新一条活跃体验反馈，并计算许愿应恢复的目标状态。\n\n### 函数签名\n```python\ndef cancel_latest_feedback(\n    feedbacks: list[dict],\n    has_delivery_note: bool,\n) -> tuple[list[dict], str]:\n    pass\n```\n\n### 行为要求\n- `feedbacks` 按时间升序排列，每项包含 `id`、`feel` 与 `status`（`\"active\"` / `\"resolved\"` / `\"canceled\"`）。\n- 不修改输入列表或内部字典；复制列表后，将最后一条 `status == \"active\"` 的反馈改为 `\"canceled\"`（若无活跃反馈则所有记录保持不变）。\n- 计算恢复后的许愿状态：若仍有至少 1 条 `\"active\"` 反馈则返回 `\"ready\"`；否则若 `has_delivery_note` 为真返回 `\"done\"`，否则返回 `\"draft\"`。",
+      "description_en": "Implement `cancel_latest_feedback(feedbacks, has_delivery_note)` to cancel the latest active feedback item without deleting history and compute the restored wish status.\n\n### Signature\n```python\ndef cancel_latest_feedback(\n    feedbacks: list[dict],\n    has_delivery_note: bool,\n) -> tuple[list[dict], str]:\n    pass\n```\n\n### Requirements\n- `feedbacks` is ordered oldest-to-newest, each with `id`, `feel`, and `status` (`\"active\"`, `\"resolved\"`, or `\"canceled\"`).\n- Never mutate the input list or dicts; return a new list with the last `\"active\"` item flipped to `\"canceled\"` (unchanged if none active).\n- Return next status `\"ready\"` if any `\"active\"` feedback remains; otherwise `\"done\"` if `has_delivery_note` is truthy, else `\"draft\"`.",
+      "examples": [
+        {
+          "input": "cancel_latest_feedback([{'id': '1', 'feel': 'ok', 'status': 'resolved'}, {'id': '2', 'feel': 'too wide', 'status': 'active'}], True)",
+          "output": "([{'id': '1', 'feel': 'ok', 'status': 'resolved'}, {'id': '2', 'feel': 'too wide', 'status': 'canceled'}], 'done')",
+          "explanation": "撤回最新活跃反馈后无剩余活跃项且有交付记录，恢复 done 且保留全部历史。",
+          "explanation_en": "Cancels the latest active item while preserving history and restores done because a delivery note exists."
+        },
+        {
+          "input": "cancel_latest_feedback([{'id': '1', 'feel': 'a', 'status': 'active'}, {'id': '2', 'feel': 'b', 'status': 'active'}], False)",
+          "output": "([{'id': '1', 'feel': 'a', 'status': 'active'}, {'id': '2', 'feel': 'b', 'status': 'canceled'}], 'ready')",
+          "explanation": "撤回第 2 条后第 1 条仍活跃，愿望维持 ready。",
+          "explanation_en": "Item 1 stays active after canceling item 2, so the wish remains ready."
+        }
+      ],
+      "initial_code": "# ✏️ YOUR IMPLEMENTATION HERE\n\ndef cancel_latest_feedback(\n    feedbacks: list[dict],\n    has_delivery_note: bool,\n) -> tuple[list[dict], str]:\n    pass\n",
+      "solution": "### 背景与直觉\n把体验反馈存成独立不可变事件表后，撤回操作只需把最新一条活跃记录标为 `canceled`，既不会破坏早先的反馈历史，也能精确推导出许愿应回退到 `ready`、`done` 还是 `draft`。\n\n### 核心思路与手算推演\n先浅拷贝每条字典，倒序找到第一条 `status == \"active\"` 改为 `\"canceled\"`，再统计剩余 `active` 数量决定目标状态。\n\n### 完整代码\n```python\ndef cancel_latest_feedback(\n    feedbacks: list[dict],\n    has_delivery_note: bool,\n) -> tuple[list[dict], str]:\n    updated = [dict(item) for item in feedbacks]\n    for idx in range(len(updated) - 1, -1, -1):\n        if updated[idx].get(\"status\") == \"active\":\n            updated[idx][\"status\"] = \"canceled\"\n            break\n    if any(item.get(\"status\") == \"active\" for item in updated):\n        return updated, \"ready\"\n    return updated, (\"done\" if has_delivery_note else \"draft\")\n```\n\n### 复杂度分析\n设反馈条数为 $N$，拷贝与倒序扫描耗时 $O(N)$，额外空间 $O(N)$。\n\n### 常见误区\n直接 `pop()` 删除末尾元素会丢失审计历史；直接原地修改输入字典会造成外部状态污染。\n\n**一句话记住**\n不可变撤回严守“复制不删记录 + 倒序标 canceled + 按剩余活跃数定状态”。",
+      "solution_en": "### Context & Intuition\nStoring feedback as an append-only table means canceling simply marks the newest active row as `canceled`, keeping full history intact while cleanly deriving the restored wish status.\n\n### Core Idea & Hand-Worked Trace\nCopy each dict, scan backward to flip the last `active` item to `canceled`, then return `ready` if any `active` item remains else `done` or `draft`.\n\n### Complete Code\n```python\ndef cancel_latest_feedback(\n    feedbacks: list[dict],\n    has_delivery_note: bool,\n) -> tuple[list[dict], str]:\n    updated = [dict(item) for item in feedbacks]\n    for idx in range(len(updated) - 1, -1, -1):\n        if updated[idx].get(\"status\") == \"active\":\n            updated[idx][\"status\"] = \"canceled\"\n            break\n    if any(item.get(\"status\") == \"active\" for item in updated):\n        return updated, \"ready\"\n    return updated, (\"done\" if has_delivery_note else \"draft\")\n```\n\n### Complexity Analysis\n$O(N)$ time and $O(N)$ space for $N$ feedback entries.\n\n### Common Pitfalls\nPopping the item loses history; mutating input dicts breaks immutability.\n\n**Key Takeaway**\nCopy rows, flip the latest active item to `canceled`, and derive status from remaining active entries.",
+      "test_cases": [
+        {
+          "id": "restore_done_and_preserve_history",
+          "name": "撤回最新反馈并保留历史恢复 done",
+          "enabled": true,
+          "code": "orig = [{'id': '1', 'feel': 'old', 'status': 'resolved'}, {'id': '2', 'feel': 'new', 'status': 'active'}]\nres, status = cancel_latest_feedback(orig, True)\nassert status == 'done' and len(res) == 2 and res[1]['status'] == 'canceled'\nassert orig[1]['status'] == 'active'"
+        },
+        {
+          "id": "multiple_active_and_draft_fallback",
+          "name": "多条活跃反馈保持 ready 且无交付时退回 draft",
+          "enabled": true,
+          "code": "res1, st1 = cancel_latest_feedback([{'id': 'a', 'feel': '1', 'status': 'active'}, {'id': 'b', 'feel': '2', 'status': 'active'}], False)\nassert st1 == 'ready' and res1[0]['status'] == 'active' and res1[1]['status'] == 'canceled'\nres2, st2 = cancel_latest_feedback([{'id': 'a', 'feel': '1', 'status': 'active'}], False)\nassert st2 == 'draft' and res2[0]['status'] == 'canceled'"
         }
       ]
     }

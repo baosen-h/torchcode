@@ -1,9 +1,11 @@
 """TorchCode Local Companion Runner (`torchcode-local`).
 
-Zero-dependency localhost HTTP bridge that connects TorchCode Web (Projects page)
-directly to your local Windows / WSL2 + RTX GPU environment so you can run
-`smoke` / `test` / `full` commands and stream logs in the browser without
-manually exporting and unzipping `.zip` files.
+Zero-dependency localhost HTTP bridge that connects TorchCode Web directly to
+your local Windows / WSL2 + RTX GPU environment:
+  - GET  /health         — detect OS, WSL2, GPU, uv
+  - GET  /discover-envs  — auto-scan verified WSL2/uv/Python environments (zero human path typing)
+  - POST /run            — unpack full exported project zip (or files) and run smoke/test/full via WSL2 or Python
+  - GET  /jobs/<id>      — poll live stdout/stderr stream and exit status
 
 Usage:
     python scripts/torchcode_local.py [--host 127.0.0.1] [--port 4190]
@@ -12,6 +14,8 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import base64
+import io
 import json
 import platform
 import re
@@ -19,6 +23,7 @@ import shutil
 import subprocess
 import threading
 import time
+import zipfile
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
@@ -55,13 +60,99 @@ def detect_runtime_info() -> dict[str, Any]:
     return {
         "ok": True,
         "service": "torchcode-local",
-        "version": "1.0",
+        "version": "1.1",
         "platform": platform.system(),
         "wsl_available": bool(wsl_bin),
         "uv_available": bool(uv_bin),
         "gpu_name": gpu_name or None,
         "workspace_root": str(RUNS_ROOT),
     }
+
+
+def discover_local_environments() -> list[dict[str, Any]]:
+    """Auto-scan verified WSL2/uv and local Python environments without human path typing."""
+    discovered: list[dict[str, Any]] = []
+    seen_commands: set[str] = set()
+    info = detect_runtime_info()
+    gpu_label = info.get("gpu_name") or "CPU"
+
+    if info["wsl_available"]:
+        scan_script = (
+            "for d in ~/* ~/.local/share/torchcode-venvs/*; do "
+            "  if [ -d \"$d/.venv\" ] && [ -f \"$d/pyproject.toml\" ]; then "
+            "    printf 'UV_DIR|%s\\n' \"$d\"; "
+            "  elif [ -x \"$d/bin/python\" ]; then "
+            "    printf 'VENV_PY|%s/bin/python\\n' \"$d\"; "
+            "  fi; "
+            "done"
+        )
+        try:
+            proc = subprocess.run(
+                ["wsl", "bash", "-lc", scan_script],
+                capture_output=True,
+                text=True,
+                timeout=6,
+            )
+            if proc.returncode == 0:
+                home_proc = subprocess.run(
+                    ["wsl", "bash", "-lc", "printf '%s' \"$HOME\""],
+                    capture_output=True,
+                    text=True,
+                    timeout=4,
+                )
+                wsl_home = (home_proc.stdout or "").strip()
+                for line in proc.stdout.splitlines():
+                    if "|" not in line:
+                        continue
+                    kind, raw_path = line.split("|", 1)
+                    display_path = raw_path.replace(wsl_home, "~", 1) if wsl_home and raw_path.startswith(wsl_home) else raw_path
+                    if kind == "UV_DIR":
+                        cmd = f"cd {display_path} && uv run"
+                        if cmd not in seen_commands:
+                            seen_commands.add(cmd)
+                            discovered.append({
+                                "name": f"WSL2 · {Path(raw_path).name} (uv · {gpu_label})",
+                                "kind": "wsl-uv",
+                                "command": cmd,
+                                "note": f"自动发现的 WSL2 原生盘 uv 环境（{gpu_label}）",
+                                "isDefault": len(discovered) == 0,
+                            })
+                    elif kind == "VENV_PY":
+                        if display_path not in seen_commands:
+                            seen_commands.add(display_path)
+                            discovered.append({
+                                "name": f"WSL2 · {Path(raw_path).parent.parent.name} (.venv)",
+                                "kind": "wsl-venv",
+                                "command": display_path,
+                                "note": "自动发现的 WSL2 虚拟环境",
+                                "isDefault": False,
+                            })
+        except (OSError, subprocess.SubprocessError):
+            pass
+
+        auto_cmd = "auto:wsl-uv"
+        if auto_cmd not in seen_commands:
+            seen_commands.add(auto_cmd)
+            discovered.append({
+                "name": f"WSL2 自动独立环境 ({gpu_label})",
+                "kind": "wsl-auto",
+                "command": auto_cmd,
+                "note": "自动在 WSL2 原生 Linux 盘创建隔离环境，无需手动填路径",
+                "isDefault": len(discovered) == 0,
+            })
+
+    py_bin = shutil.which("python") or shutil.which("python3")
+    if py_bin and py_bin not in seen_commands:
+        seen_commands.add(py_bin)
+        discovered.append({
+            "name": f"{platform.system()} · 默认 Python",
+            "kind": "windows-venv" if platform.system() == "Windows" else "custom",
+            "command": py_bin,
+            "note": "自动发现的系统 Python 解释器",
+            "isDefault": len(discovered) == 0,
+        })
+
+    return discovered
 
 
 def safe_relpath(raw: str) -> Path:
@@ -72,17 +163,42 @@ def safe_relpath(raw: str) -> Path:
     return rel
 
 
-def start_project_job(payload: dict[str, Any]) -> dict[str, Any]:
-    slug = SAFE_SLUG_RE.sub("-", str(payload.get("slug") or "project").strip()).strip("-.") or "project"
-    mode = str(payload.get("mode") or "smoke").strip()
-    if mode not in {"smoke", "test", "full", "check"}:
-        raise ValueError(f"unsupported run mode: {mode}")
+def to_wsl_path(path: Path) -> str:
+    resolved = str(path.resolve())
+    if len(resolved) >= 2 and resolved[1] == ":":
+        drive = resolved[0].lower()
+        rest = resolved[2:].replace("\\", "/")
+        return f"/mnt/{drive}{rest}"
+    return resolved.replace("\\", "/")
+
+
+def unpack_project_workspace(project_dir: Path, payload: dict[str, Any]) -> None:
+    project_dir.mkdir(parents=True, exist_ok=True)
+    zip_b64 = payload.get("zip_base64")
+    if isinstance(zip_b64, str) and zip_b64.strip():
+        raw_zip = base64.b64decode(zip_b64)
+        with zipfile.ZipFile(io.BytesIO(raw_zip)) as zf:
+            names = [n for n in zf.namelist() if not n.endswith("/")]
+            # Strip single common top-level folder (e.g. "cs336-2/run.py" -> "run.py")
+            roots = {Path(n).parts[0] for n in names if len(Path(n).parts) > 1}
+            strip_prefix = f"{next(iter(roots))}/" if len(roots) == 1 and all(n.startswith(f"{next(iter(roots))}/") for n in names) else ""
+            for info in zf.infolist():
+                if info.is_dir():
+                    continue
+                member = info.filename[len(strip_prefix):] if strip_prefix and info.filename.startswith(strip_prefix) else info.filename
+                if not member:
+                    continue
+                rel = safe_relpath(member)
+                dest = (project_dir / rel).resolve()
+                if not str(dest).startswith(str(project_dir.resolve())):
+                    raise ValueError(f"zip member escapes project dir: {info.filename}")
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                dest.write_bytes(zf.read(info))
+        return
+
     files = payload.get("files") or []
     if not isinstance(files, list):
         raise ValueError("files must be a list")
-
-    project_dir = RUNS_ROOT / slug
-    project_dir.mkdir(parents=True, exist_ok=True)
     for item in files:
         if not isinstance(item, dict) or not item.get("path"):
             continue
@@ -93,12 +209,31 @@ def start_project_job(payload: dict[str, Any]) -> dict[str, Any]:
         dest.parent.mkdir(parents=True, exist_ok=True)
         dest.write_text(str(item.get("content") or ""), encoding="utf-8", newline="\n")
 
+
+def start_project_job(payload: dict[str, Any]) -> dict[str, Any]:
+    slug = SAFE_SLUG_RE.sub("-", str(payload.get("slug") or "project").strip()).strip("-.") or "project"
+    mode = str(payload.get("mode") or "smoke").strip()
+    if mode not in {"smoke", "test", "full", "check"}:
+        raise ValueError(f"unsupported run mode: {mode}")
+
+    project_dir = RUNS_ROOT / slug
+    unpack_project_workspace(project_dir, payload)
+
     job_id = uuid4().hex[:12]
-    command = (
-        ["bash", "run.sh", mode]
-        if (project_dir / "run.sh").is_file() and shutil.which("bash")
-        else [shutil.which("python") or "python", "run.py", mode]
-    )
+    has_run_sh = (project_dir / "run.sh").is_file()
+    has_run_py = (project_dir / "run.py").is_file()
+    wsl_bin = shutil.which("wsl")
+
+    if platform.system() == "Windows" and wsl_bin and has_run_sh:
+        wsl_dir = to_wsl_path(project_dir)
+        command = [wsl_bin, "bash", "-lc", f"cd '{wsl_dir}' && bash run.sh {mode}"]
+    elif has_run_sh and shutil.which("bash"):
+        command = ["bash", "run.sh", mode]
+    elif has_run_py:
+        command = [shutil.which("python") or "python", "run.py", mode]
+    else:
+        raise ValueError("项目压缩包中未找到 run.sh 或 run.py，请先在网页中重新生成完整项目包。")
+
     job = {
         "id": job_id,
         "slug": slug,
@@ -176,6 +311,9 @@ class CompanionHandler(BaseHTTPRequestHandler):
         if self.path == "/health":
             self._send_json(200, detect_runtime_info())
             return
+        if self.path == "/discover-envs":
+            self._send_json(200, {"ok": True, "envs": discover_local_environments(), "runtime": detect_runtime_info()})
+            return
         if self.path.startswith("/jobs/"):
             job_id = self.path.split("/jobs/", 1)[1].strip("/")
             with _JOBS_LOCK:
@@ -194,11 +332,11 @@ class CompanionHandler(BaseHTTPRequestHandler):
             return
         try:
             length = int(self.headers.get("Content-Length") or "0")
-            raw = self.rfile.read(min(length, 8 * 1024 * 1024))
+            raw = self.rfile.read(min(length, 24 * 1024 * 1024))
             payload = json.loads(raw.decode("utf-8"))
             job = start_project_job(payload)
             self._send_json(202, job)
-        except (ValueError, json.JSONDecodeError) as exc:
+        except (ValueError, json.JSONDecodeError, zipfile.BadZipFile) as exc:
             self._send_json(400, {"detail": str(exc)})
 
 
