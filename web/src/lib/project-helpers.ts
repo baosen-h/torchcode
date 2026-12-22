@@ -45,6 +45,8 @@ export type ExternalFileSpec = {
   reason?: string;
 };
 
+export type CodeSourceMode = "passed_draft_or_solution" | "draft_or_solution" | "solution" | "draft_only";
+
 export type SavedProject = {
   id: string;
   slug: string;
@@ -53,7 +55,7 @@ export type SavedProject = {
   study_plan_id?: string | null;
   category_id?: string | null;
   env_mode: "reuse" | "venv";
-  code_source: "draft_or_solution" | "solution" | "draft_only";
+  code_source: CodeSourceMode;
   data_mode?: DataMode;
   data_dir?: string;
   data_clips?: DataClipDraft[];

@@ -27,15 +27,15 @@ import { api, errorMessage, problemTitle, type Category, type StudyPlan, type Ta
 import { matchingCategoryIds } from "@/lib/categories";
 import { documentTitle, type DocumentLibrary, type DocumentProjectSource, type StoredDocument } from "@/lib/documents";
 import { useLanguage } from "@/lib/i18n";
-import { getDefaultLocalEnv, loadSavedLocalEnvs, toWslPosixPath, type SavedLocalEnv } from "@/lib/local-envs";
+import { AUTO_WSL_UV_CMD, getDefaultLocalEnv, loadSavedLocalEnvs, normalizeSavedLocalEnvs, toWslPosixPath, type SavedLocalEnv } from "@/lib/local-envs";
 import {
   EXTERNAL_SOURCE_DIR_KEY,
   LOCAL_PYTHON_KEY,
-  extractPythonExecutable,
   formatFileSize,
   inferExternalSourceDir,
   readBrowserClip,
   readLocalPref,
+  type CodeSourceMode,
   type CreationMode,
   type DataClipDraft,
   type DataMode,
@@ -163,7 +163,8 @@ export function ProjectAssemblerModal({
   const [fallbackEnvs] = useState<SavedLocalEnv[]>(() =>
     typeof window !== "undefined" ? loadSavedLocalEnvs(readLocalPref(LOCAL_PYTHON_KEY)) : [],
   );
-  const savedEnvs = providedSavedEnvs && providedSavedEnvs.length > 0 ? providedSavedEnvs : fallbackEnvs;
+  const rawSavedEnvs = providedSavedEnvs && providedSavedEnvs.length > 0 ? providedSavedEnvs : fallbackEnvs;
+  const savedEnvs = useMemo(() => normalizeSavedLocalEnvs(rawSavedEnvs), [rawSavedEnvs]);
   const [step, setStep] = useState<1 | 2>(1);
   const [creationMode, setCreationMode] = useState<CreationMode>(() => {
     if (initialDocument) return "from_content";
@@ -193,8 +194,8 @@ export function ProjectAssemblerModal({
         "",
   );
   const [studyPlanId, setStudyPlanId] = useState<string>(initialProject?.study_plan_id || initialPlan?.id || "");
-  const [codeSource, setCodeSource] = useState<"draft_or_solution" | "solution" | "draft_only">(
-    initialProject?.code_source || "draft_or_solution",
+  const [codeSource, setCodeSource] = useState<CodeSourceMode>(
+    initialProject?.code_source || "passed_draft_or_solution",
   );
   const [envMode, setEnvMode] = useState<"reuse" | "venv">(initialProject?.env_mode || "reuse");
   const [localPython, setLocalPython] = useState(() => {
@@ -1261,60 +1262,49 @@ export function ProjectAssemblerModal({
                       </button>
                     )}
                   </div>
-                  <div className="project-env-picker-row" role="group" aria-label={t("选择已保存的本机环境")}>
-                    {savedEnvs.map((env) => {
-                      const active = localPython.trim() === env.command.trim();
-                      return (
-                        <button
-                          key={env.id}
-                          type="button"
-                          className={`project-env-pill-choice ${active ? "is-active" : ""}`}
-                          title={env.note || env.command}
-                          onClick={() => setLocalPython(env.command)}
-                        >
-                          {active && <Check size={12} aria-hidden="true" />}
-                          <span>{env.name}</span>
-                        </button>
-                      );
-                    })}
-                  </div>
                   <div className="project-export-grid">
-                    <label className="form-label">
-                      {t("运行命令或 Python 路径（可选，与外部仓库完全分离）")}
-                      <input
-                        className="field project-mono-input"
-                        value={localPython}
-                        placeholder={t("如：cd ~/assignment2-systems-main && uv run、auto:wsl-uv 或 python.exe")}
-                        onChange={(event) => setLocalPython(event.target.value)}
-                        maxLength={400}
-                      />
-                      {localPython.trim() === "auto:wsl-uv" && (
-                        <span className="project-parsed-hint">
-                          <Check size={12} aria-hidden="true" />
-                          {t("导出 run.sh 将自动在 WSL2 原生盘 ~/.local/share/torchcode-venvs/<slug> 建隔离环境（绝不写 F 盘 .venv）")}
-                        </span>
-                      )}
-                      {localPython.trim() &&
-                        localPython.trim() !== "auto:wsl-uv" &&
-                        extractPythonExecutable(localPython) &&
-                        extractPythonExecutable(localPython) !== localPython.trim() && (
-                          <span className="project-parsed-hint">
-                            <Check size={12} aria-hidden="true" />
-                            {t("已自动解析 Python：{0}", extractPythonExecutable(localPython))}
-                          </span>
-                        )}
-                    </label>
+                    <div className="form-label">
+                      {t("选择本机环境")}
+                      <Select
+                        value={localPython.trim() || AUTO_WSL_UV_CMD}
+                        onValueChange={(val) => setLocalPython(val)}
+                      >
+                        <SelectTrigger aria-label={t("选择已保存的本机环境")}>
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {savedEnvs
+                            .filter((env) => env.command.trim() !== AUTO_WSL_UV_CMD)
+                            .map((env) => (
+                              <SelectItem key={env.id} value={env.command.trim()}>
+                                {env.name}
+                              </SelectItem>
+                            ))}
+                          <SelectItem value={AUTO_WSL_UV_CMD}>
+                            {t("WSL2 自动独立环境（内置兜底）")}
+                          </SelectItem>
+                          {localPython.trim() &&
+                            localPython.trim() !== AUTO_WSL_UV_CMD &&
+                            !savedEnvs.some((env) => env.command.trim() === localPython.trim()) && (
+                              <SelectItem value={localPython.trim()}>
+                                {localPython.trim()}
+                              </SelectItem>
+                            )}
+                        </SelectContent>
+                      </Select>
+                    </div>
                     <div className="form-label">
                       {t("代码来源")}
                       <Select
                         value={codeSource}
-                        onValueChange={(val) => setCodeSource(val as "draft_or_solution" | "solution" | "draft_only")}
+                        onValueChange={(val) => setCodeSource(val as CodeSourceMode)}
                       >
                         <SelectTrigger aria-label={t("代码来源")}>
                           <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
-                          <SelectItem value="draft_or_solution">{t("优先我的草稿（未写用参考解）")}</SelectItem>
+                          <SelectItem value="passed_draft_or_solution">{t("优先已通过草稿（未通过用参考解）")}</SelectItem>
+                          <SelectItem value="draft_or_solution">{t("优先任意草稿（含未测试）")}</SelectItem>
                           <SelectItem value="solution">{t("全部使用参考解")}</SelectItem>
                           <SelectItem value="draft_only">{t("仅导出我的草稿")}</SelectItem>
                         </SelectContent>

@@ -73,7 +73,7 @@ class ProjectExportRequest(BaseModel):
     source_content: str = Field(default="", max_length=120_000)
     problem_count: int | None = Field(default=None, ge=0, le=100)
     goal: str = Field(default="", max_length=1000)
-    code_source: Literal["draft_or_solution", "solution", "draft_only"] = "draft_or_solution"
+    code_source: Literal["passed_draft_or_solution", "draft_or_solution", "solution", "draft_only"] = "passed_draft_or_solution"
     module_context_mode: Literal["structure", "full"] = "full"
     env_mode: Literal["reuse", "venv"] = "reuse"
     data_mode: Literal["none", "synthetic", "real"] = "synthetic"
@@ -106,7 +106,7 @@ class ProjectPlanInput(BaseModel):
     description: str = Field(default="", max_length=2000)
     study_plan_id: str | None = Field(default=None, max_length=80)
     env_mode: Literal["reuse", "venv"] = "reuse"
-    code_source: Literal["draft_or_solution", "solution", "draft_only"] = "draft_or_solution"
+    code_source: Literal["passed_draft_or_solution", "draft_or_solution", "solution", "draft_only"] = "passed_draft_or_solution"
     problems: list[dict[str, Any]] = Field(default_factory=list)
     study_plan: dict[str, Any] | None = None
     modules: list[ProjectPlanModule] = Field(default_factory=list)
@@ -144,7 +144,7 @@ class ProjectSettingsPatchRequest(BaseModel):
 
 
 class SavedProjectExportRequest(BaseModel):
-    code_source: Literal["draft_or_solution", "solution", "draft_only"] | None = None
+    code_source: Literal["passed_draft_or_solution", "draft_or_solution", "solution", "draft_only"] | None = None
     env_mode: Literal["reuse", "venv"] | None = None
     local_python: str = Field(default="", max_length=400)
     data_path: str = Field(default="", max_length=400)
@@ -242,6 +242,7 @@ def select_task_code(task: dict[str, Any], mode: str) -> tuple[str, str]:
     draft = str(progress.get("code") or "")
     starter = str(task.get("initial_code") or "")
     has_meaningful_draft = bool(draft.strip()) and draft.strip() != starter.strip()
+    is_passed_draft = has_meaningful_draft and str(progress.get("status") or "") == "solved"
     ref_code = extract_solution_python(str(task.get("solution") or task.get("solution_en") or ""))
     if not ref_code and task.get("source") == "builtin":
         ref_code = load_builtin_solution_python(str(task.get("id") or ""))
@@ -250,6 +251,12 @@ def select_task_code(task: dict[str, Any], mode: str) -> tuple[str, str]:
         return (draft if draft.strip() else starter), ("draft" if has_meaningful_draft else "starter")
     if mode == "solution":
         return (ref_code or starter), ("reference" if ref_code else "starter")
+    if mode == "passed_draft_or_solution":
+        if is_passed_draft:
+            return draft, "draft"
+        if ref_code:
+            return ref_code, "reference"
+        return starter, "starter"
     if has_meaningful_draft:
         return draft, "draft"
     if ref_code:

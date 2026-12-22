@@ -1341,14 +1341,16 @@ html[data-theme="light"] .wishlist-error {
   border-color: #fecaca;
   color: #b91c1c;
 }
-html[data-theme="light"] .wishlist-upload-zone {
+html[data-theme="light"] .wishlist-upload-zone,
+html[data-theme="light"] .wishlist-compose-dropzone {
   background: #f8fafc;
   border-color: #cbd5e1;
   color: #475569;
 }
-html[data-theme="light"] .wishlist-upload-zone:hover {
+html[data-theme="light"] .wishlist-upload-zone:hover,
+html[data-theme="light"] .wishlist-compose-dropzone:hover {
   background: #fff7f3;
-  border-color: #c24417;
+  border-color: #b53d12;
   color: #0f172a;
 }
 html[data-theme="light"] .wishlist-annotator-bar,

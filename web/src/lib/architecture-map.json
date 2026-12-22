@@ -221,6 +221,20 @@
   ],
   "changes": [
     {
+      "id": "streamline-project-env-dropdown-wish-compose-and-companion-modal",
+      "date": "2026-12-22",
+      "title": {
+        "zh-CN": "优化项目环境选择与已通过草稿策略、重构专注新建许愿页与拓宽本机伴侣弹窗",
+        "en": "Streamline project env & passed-draft selector, distraction-free Wish Compose view, and roomier Local Companion modal"
+      },
+      "summary": {
+        "zh-CN": "一次性交付 3 项高密度界面与逻辑精修：1) 新建/迭代项目的「本机运行环境」从杂乱的多行胶囊按钮升级为简洁紧凑下拉框，移除冗余的「运行命令或 Python 路径」输入框与自动解析换行提示，并与「代码来源」并排展示；后端新增并默认启用 passed_draft_or_solution（优先已通过草稿，未写/未测/未通过一律安全回退参考解）；2) 许愿池「新建许愿」页隐藏顶部的全局标题、消费额度步进器与视觉资产按钮，仅保留安静对齐的「← 返回许愿列表」与更舒展的 940px 居中表单，去除重复贴图提示与被截断的多行模板占位符，将拖拽/粘贴附件区与「高级选项」折叠行在视觉角色上清晰区分；3) 「本机伴侣直连」弹窗拓宽纵向留白（min-height: 500px）、提亮副标题并将「运行链路」移至环境选择上方，彻底消除展开「运行环境」下拉时遮挡文字、紧贴弹窗底边与触发多余滚动条的问题。",
+        "en": "Shipped three focused UI and logic refinements: (1) replaced the ragged multi-row local environment pills and redundant Python path input in ProjectAssemblerModal with a clean side-by-side Environment & Code Source dropdown pair, and added passed_draft_or_solution as the default code_source (using learner drafts strictly when status == 'solved', falling back to reference solutions for missing, untested, or failing drafts); (2) stripped the global Wish Pool header, quota stepper, and duplicate paste hints from the Wish Compose view, widened it to a grounded 940px layout, removed the clipped template placeholder, and visually separated the dashed attachment dropzone from the subtle collapsible Advanced Options disclosure; (3) gave the Local Companion modal generous vertical breathing room (min-height: 500px), improved subtitle legibility, and moved the execution-chain hint above the full-width environment dropdown so expanding options never overlaps stray text or crowds the modal bottom."
+      },
+      "problemKey": "torchcode-build.select-passed-draft-or-reference",
+      "problemId": "custom_e77015cc364d529fbbe24163941063a1"
+    },
+    {
       "id": "clean-pc-local-environments-and-ui",
       "date": "2026-12-22",
       "title": {

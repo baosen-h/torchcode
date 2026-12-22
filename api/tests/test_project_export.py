@@ -196,7 +196,7 @@ class ProjectExportTests(unittest.TestCase):
                 self.assertEqual(patch_resp.status_code, 200, patch_resp.text)
                 self.assertEqual(patch_resp.json()["project"]["local_python"], ps_cmd)
 
-                # User now writes a real draft for relu AFTER saving the project!
+                # User now writes an untested draft for relu AFTER saving the project!
                 client.patch("/api/tasks/relu/progress", json={"code": "def custom_relu_v2(x):\n    return max(0, x)\n"})
                 listed = client.get("/api/projects").json()["projects"]
                 self.assertEqual(len(listed), 1)
@@ -204,10 +204,18 @@ class ProjectExportTests(unittest.TestCase):
                 self.assertEqual(listed[0]["data_mode"], "real")
                 self.assertEqual(listed[0]["local_python"], ps_cmd)
 
-                # Export saved project with empty body -> automatically uses saved per-project local_python & data_dir!
+                # Default export (passed_draft_or_solution) safely falls back to reference for untested draft!
+                safe_zip_resp = client.post(f"/api/projects/{project_id}/export", json={})
+                self.assertEqual(safe_zip_resp.status_code, 200, safe_zip_resp.text)
+                with zipfile.ZipFile(io.BytesIO(safe_zip_resp.content), "r") as zf:
+                    relu_safe = zf.read("mini-activations-lab/modules/m01_relu.py").decode("utf-8")
+                    self.assertIn("code_source: reference", relu_safe)
+                    self.assertNotIn("custom_relu_v2", relu_safe)
+
+                # Explicit draft_or_solution mode syncs the live draft + saved per-project local_python & data_dir!
                 zip_resp = client.post(
                     f"/api/projects/{project_id}/export",
-                    json={},
+                    json={"code_source": "draft_or_solution"},
                 )
                 self.assertEqual(zip_resp.status_code, 200, zip_resp.text)
                 with zipfile.ZipFile(io.BytesIO(zip_resp.content), "r") as zf:
@@ -846,6 +854,39 @@ class ProjectExportTests(unittest.TestCase):
                 self.assertEqual(removed.status_code, 200, removed.text)
                 self.assertEqual(removed.json()["project"]["modules"], [])
                 self.assertIn("experiment.py", removed.json()["dangling_refs"])
+
+    def test_passed_draft_or_solution_uses_draft_only_when_solved(self):
+        from api.project_export import select_task_code
+
+        base_task = {
+            "id": "custom_demo",
+            "source": "custom",
+            "initial_code": "def f(x):\n    pass\n",
+            "solution": "```python\ndef f(x):\n    return x + 1\n```",
+        }
+        # 1. Untested (in_progress) draft -> falls back to reference solution
+        code, label = select_task_code(
+            {**base_task, "progress": {"status": "in_progress", "code": "def f(x):\n    return x - 999\n"}},
+            "passed_draft_or_solution",
+        )
+        self.assertEqual(label, "reference")
+        self.assertIn("return x + 1", code)
+
+        # 2. Failed draft -> falls back to reference solution
+        code_fail, label_fail = select_task_code(
+            {**base_task, "progress": {"status": "failed", "code": "def f(x):\n    return 0\n"}},
+            "passed_draft_or_solution",
+        )
+        self.assertEqual(label_fail, "reference")
+        self.assertIn("return x + 1", code_fail)
+
+        # 3. Passed (solved) meaningful draft -> uses user's draft
+        code_ok, label_ok = select_task_code(
+            {**base_task, "progress": {"status": "solved", "code": "def f(x):\n    return x + 1  # mine\n"}},
+            "passed_draft_or_solution",
+        )
+        self.assertEqual(label_ok, "draft")
+        self.assertIn("# mine", code_ok)
 
 
 if __name__ == "__main__":

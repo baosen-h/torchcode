@@ -1696,15 +1696,26 @@ button.project-arch-slot:hover {
   flex-wrap: wrap;
   flex-shrink: 0;
 }
-.companion-env-row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
+.companion-subtitle {
+  margin: 2px 0 4px;
+  font-size: 13px;
+  line-height: 1.65;
+  color: var(--ink-2);
+}
+.companion-env-section {
+  display: grid;
+  gap: 8px;
   min-width: 0;
   max-width: 100%;
-  margin-top: 10px;
-  padding-top: 10px;
+  margin-top: 8px;
+  padding-top: 12px;
   border-top: 1px solid var(--border-subtle);
+}
+.companion-env-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
 }
 .companion-env-label {
   flex-shrink: 0;
@@ -1713,15 +1724,15 @@ button.project-arch-slot:hover {
   color: var(--ink-1);
 }
 .companion-env-picker {
-  flex: 1;
+  width: 100%;
   min-width: 0;
   max-width: 100%;
-  overflow: hidden;
 }
 .companion-env-trigger {
   width: 100%;
   min-width: 0;
   max-width: 100%;
+  margin-top: 0 !important;
   overflow: hidden;
 }
 .companion-env-trigger > span {
@@ -1730,13 +1741,21 @@ button.project-arch-slot:hover {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.companion-env-dropdown {
+  width: var(--radix-select-trigger-width);
+  z-index: 80;
+  background: var(--surface-1);
+  border: 1px solid var(--border-strong);
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.62), 0 0 0 1px rgba(255, 255, 255, 0.05);
+}
 .companion-env-detail-btn {
   flex-shrink: 0;
+  font-size: 12px;
 }
 .companion-env-raw-code {
   display: block;
-  margin-top: 8px;
-  padding: 7px 10px;
+  margin-top: 4px;
+  padding: 8px 11px;
   border-radius: 8px;
   border: 1px solid var(--border-subtle);
   background: var(--surface-0);
@@ -1748,9 +1767,9 @@ button.project-arch-slot:hover {
   word-break: break-all;
 }
 .companion-chain-hint {
-  margin-top: 8px;
+  margin: 4px 0 0;
   font-size: 12px;
-  line-height: 1.5;
+  line-height: 1.55;
   color: var(--ink-2);
 }
 .project-structure-extra summary:hover {

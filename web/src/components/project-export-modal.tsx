@@ -10,7 +10,7 @@ import { LOCAL_PYTHON_KEY } from "./projects-library";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./primitives";
 import { DifficultyBadge, ErrorNotice, Modal } from "./ui";
 
-type CodeSourceMode = "draft_or_solution" | "solution" | "draft_only";
+type CodeSourceMode = "passed_draft_or_solution" | "draft_or_solution" | "solution" | "draft_only";
 type EnvMode = "reuse" | "venv";
 
 export function ProjectExportModal({
@@ -40,7 +40,7 @@ export function ProjectExportModal({
   const [goal, setGoal] = useState(
     (locale === "en" && plan?.description_en) || plan?.description || "",
   );
-  const [codeSource, setCodeSource] = useState<CodeSourceMode>("draft_or_solution");
+  const [codeSource, setCodeSource] = useState<CodeSourceMode>("passed_draft_or_solution");
   const [envMode, setEnvMode] = useState<EnvMode>("reuse");
   const [selectedIds, setSelectedIds] = useState<string[]>(() =>
     plan ? planTasks.map((task) => task.id).slice(0, 40) : [],
@@ -154,7 +154,8 @@ export function ProjectExportModal({
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="draft_or_solution">{t("优先我的草稿（未写用参考解）")}</SelectItem>
+                <SelectItem value="passed_draft_or_solution">{t("优先已通过草稿（未通过用参考解）")}</SelectItem>
+                <SelectItem value="draft_or_solution">{t("优先任意草稿（含未测试）")}</SelectItem>
                 <SelectItem value="solution">{t("全部使用参考解")}</SelectItem>
                 <SelectItem value="draft_only">{t("仅导出我的草稿")}</SelectItem>
               </SelectContent>

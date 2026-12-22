@@ -5,6 +5,7 @@ import { Check, Copy, Cpu, Download, Maximize2, Minimize2, Play, RefreshCw, Squa
 import { toast } from "sonner";
 import { API_BASE, apiResponse } from "@/lib/api";
 import { useLanguage } from "@/lib/i18n";
+import { cleanEnvLabelText } from "@/lib/local-envs";
 import type { SavedProject } from "@/lib/project-helpers";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./primitives";
 import { Modal } from "./ui";
@@ -61,7 +62,7 @@ function formatEnvLabel(raw: string, discovered: CompanionEnv[]): string {
   const cleaned = (raw || "").trim();
   if (!cleaned) return "";
   const hit = discovered.find((e) => e.command === cleaned);
-  if (hit) return hit.name;
+  if (hit) return cleanEnvLabelText(hit.name);
   const venvMatch = cleaned.match(/([^\\/]+)[\\/]\.venv/i);
   if (venvMatch) {
     return `${venvMatch[1]} (.venv)`;
@@ -334,7 +335,7 @@ export function LocalCompanionModal({
       className={isTerminalExpanded ? "companion-modal is-expanded" : "companion-modal"}
     >
       <div className="companion-modal-body">
-        <p className="muted">
+        <p className="companion-subtitle">
           {t("通用多语言本机运行桥接：自动解包项目并识别 run.sh / Python / Rust (Cargo) / Node.js / Makefile / WSL2 GPU，实时无缓冲回传终端输出。")}
         </p>
 
@@ -441,8 +442,22 @@ export function LocalCompanionModal({
                 ))}
               </div>
             </div>
-            <div className="companion-env-row">
-              <span className="companion-env-label">{t("运行环境")}</span>
+            <p className="companion-chain-hint">
+              {t("运行链路：自动解包项目代码 → 复用选中的 WSL2 GPU 环境 → 执行 run.sh（多个项目共用同一套 WSL2 环境，无需重复建 .venv）")}
+            </p>
+            <div className="companion-env-section">
+              <div className="companion-env-head">
+                <span className="companion-env-label">{t("运行环境")}</span>
+                {(selectedEnvCmd || initialProjectRawEnv) && (
+                  <button
+                    type="button"
+                    className="text-button companion-env-detail-btn"
+                    onClick={() => setShowRawEnvPath((v) => !v)}
+                  >
+                    {showRawEnvPath ? t("收起路径") : t("查看路径")}
+                  </button>
+                )}
+              </div>
               <div className="companion-env-picker">
                 <Select
                   value={selectedEnvCmd || "__auto__"}
@@ -451,7 +466,7 @@ export function LocalCompanionModal({
                   <SelectTrigger className="companion-env-trigger" aria-label={t("选择本项目运行环境")}>
                     <SelectValue />
                   </SelectTrigger>
-                  <SelectContent>
+                  <SelectContent side="bottom" sideOffset={8} collisionPadding={16} className="companion-env-dropdown">
                     <SelectItem value="__auto__">
                       {t("自动复用本机 WSL2 GPU/PyTorch 环境（推荐）")}
                     </SelectItem>
@@ -462,30 +477,18 @@ export function LocalCompanionModal({
                     )}
                     {discoveredEnvs.map((env) => (
                       <SelectItem key={env.command} value={env.command}>
-                        {env.name}
+                        {cleanEnvLabelText(env.name)}
                       </SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
               </div>
-              {(selectedEnvCmd || initialProjectRawEnv) && (
-                <button
-                  type="button"
-                  className="button button-small companion-env-detail-btn"
-                  onClick={() => setShowRawEnvPath((v) => !v)}
-                >
-                  {showRawEnvPath ? t("收起路径") : t("查看路径")}
-                </button>
+              {showRawEnvPath && (selectedEnvCmd || initialProjectRawEnv) && (
+                <code className="companion-env-raw-code">
+                  {selectedEnvCmd || initialProjectRawEnv}
+                </code>
               )}
             </div>
-            {showRawEnvPath && (selectedEnvCmd || initialProjectRawEnv) && (
-              <code className="companion-env-raw-code">
-                {selectedEnvCmd || initialProjectRawEnv}
-              </code>
-            )}
-            <p className="companion-chain-hint">
-              {t("运行链路：自动解包项目代码 → 复用选中的 WSL2 GPU 环境 → 执行 run.sh（多个 PyTorch/GPU 项目直接共用同一套 WSL2 环境，无需在 Windows F 盘重复配置 .venv）")}
-            </p>
           </div>
         )}
 

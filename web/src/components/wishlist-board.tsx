@@ -636,6 +636,7 @@ export function WishlistBoard({
   return (
     <main className="wishlist-page">
       <div className="wishlist-shell">
+      {viewMode !== "compose" && (
       <div className="wishlist-toolbar">
         <div className="wishlist-heading">
           <h1>{t("许愿池")}</h1>
@@ -706,7 +707,7 @@ export function WishlistBoard({
             <ImageIcon size={14} />
             {t("视觉资产")}
           </Link>
-          {canEdit && viewMode !== "compose" && (
+          {canEdit && (
             <button
               type="button"
               className="button button-primary"
@@ -718,6 +719,7 @@ export function WishlistBoard({
           )}
         </div>
       </div>
+      )}
       {error && (
         <div className="wishlist-error" role="alert">
           {error}
@@ -1904,10 +1906,10 @@ function WishComposeView({
 
   return (
     <section className="wishlist-compose-view" aria-label={t("新建许愿")}>
-      <div className="wishlist-detail-nav">
+      <div className="wishlist-compose-topbar">
         <button
           type="button"
-          className="button button-small"
+          className="wishlist-compose-back"
           disabled={isBusy}
           onClick={() =>
             created
@@ -1915,12 +1917,9 @@ function WishComposeView({
               : onCancel()
           }
         >
-          <ArrowLeft size={14} />
+          <ArrowLeft size={15} />
           {t("返回许愿列表")}
         </button>
-        <span className="wishlist-compose-hint">
-          {t("专注写下你的想法、贴截图并提交给 Agent，不受列表与计时器干扰")}
-        </span>
       </div>
       <div
         className="wishlist-compose-card wishlist-new"
@@ -1947,8 +1946,8 @@ function WishComposeView({
         }}
       >
         <div className="wishlist-compose-head">
-          <h2>{t("新建许愿")}</h2>
-          <p>{t("分类会由系统自动识别，只需写清痛点与期望体验，Ctrl+V 可直接粘贴截图。")}</p>
+          <h1>{t("新建许愿")}</h1>
+          <p>{t("写清现状与期望体验，分类将由系统自动识别。")}</p>
         </div>
         <fieldset
           className="wishlist-new-fields"
@@ -1957,7 +1956,7 @@ function WishComposeView({
           <label className="form-label">
             {t("一句话想法或想要的感受")}
             <input
-              className="field"
+              className="field wishlist-compose-title-input"
               value={title}
               onChange={(event) => setTitle(event.target.value)}
               placeholder={t("例如：题库页加一个「按模型筛选」下拉")}
@@ -1965,22 +1964,27 @@ function WishComposeView({
             />
           </label>
           <label className="form-label">
-            {t("补充细节 / 期望感觉（可选，回车直接换行）")}
+            {t("补充细节 / 期望感觉（可选）")}
             <textarea
-              className="field wishlist-spec-input"
+              className="field wishlist-spec-input wishlist-compose-textarea"
               value={spec}
               onChange={(event) => setSpec(event.target.value)}
-              placeholder={SPEC_TEMPLATE}
-              rows={8}
+              placeholder={t("描述现在哪里不好用，或改完后你希望是什么体验…")}
+              rows={7}
             />
           </label>
           <button
             type="button"
-            className="wishlist-upload-zone"
+            className="wishlist-compose-dropzone"
             onClick={() => attachmentInput.current?.click()}
           >
-            <Paperclip size={14} />
-            {t("支持 Ctrl+V 直接粘贴截图，或拖拽日志 / JSON 文件")}
+            <span className="wishlist-compose-dropzone-icon" aria-hidden="true">
+              <Upload size={17} />
+            </span>
+            <span className="wishlist-compose-dropzone-copy">
+              <strong>{t("点击上传，或直接 Ctrl+V 粘贴截图 / 拖拽文件")}</strong>
+              <small>{t("支持图片、日志与 JSON · 单文件最大 8 MB")}</small>
+            </span>
           </button>
           <input
             ref={attachmentInput}
@@ -1992,8 +1996,12 @@ function WishComposeView({
               event.target.value = "";
             }}
           />
-          <details className="wishlist-advanced-options">
-            <summary>{t("高级选项（分类、优先级与置顶，默认自动交给 Agent）")}</summary>
+          <details className="wishlist-compose-advanced">
+            <summary>
+              <ChevronRight size={14} className="wishlist-advanced-caret" aria-hidden="true" />
+              <span>{t("高级选项")}</span>
+              <small>{t("分类 · 优先级 · 置顶（默认自动识别）")}</small>
+            </summary>
             <div className="wishlist-advanced-body">
               <div className="wishlist-new-row">
                 <label className="form-label">
@@ -2091,7 +2099,7 @@ function WishComposeView({
             {error}
           </p>
         )}
-        <div className="modal-actions">
+        <div className="wishlist-compose-actions">
           <button
             type="button"
             className="button"

@@ -1946,7 +1946,8 @@ body {
 }
 .companion-modal-body {
   display: grid;
-  gap: 14px;
+  gap: 16px;
+  padding-bottom: 18px;
 }
 .companion-status-card {
   display: grid;
@@ -2008,10 +2009,12 @@ body {
   gap: 8px;
 }
 .companion-modal {
-  width: min(980px, calc(100vw - 32px)) !important;
+  width: min(860px, calc(100vw - 32px)) !important;
+  min-height: min(500px, calc(100vh - 64px));
 }
 .companion-modal.is-expanded {
   width: min(1320px, calc(100vw - 24px)) !important;
+  min-height: min(640px, calc(100vh - 48px));
 }
 .companion-pill {
   display: inline-flex;

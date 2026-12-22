@@ -143,7 +143,8 @@
           "torchcode-build.env-label-sanitizer-for-compact-modal",
           "torchcode-build.keyword-based-wish-scope-classifier",
           "torchcode-build.group-wishes-by-date-key",
-          "torchcode-build.normalize-local-environments"
+          "torchcode-build.normalize-local-environments",
+          "torchcode-build.select-passed-draft-or-reference"
         ]
       },
       {
@@ -5299,6 +5300,48 @@
           "name": "无主 uv 环境时保留独立虚拟环境",
           "enabled": true,
           "code": "src = [{'name': 'WSL2 · solo', 'command': '~/.local/share/torchcode-venvs/solo/bin/python', 'note': '', 'isDefault': False}]\nout = normalize_local_envs(src)\nassert len(out) == 1 and out[0]['isDefault'] is True"
+        }
+      ]
+    },
+    {
+      "key": "torchcode-build.select-passed-draft-or-reference",
+      "title": "项目导出仅优先采用已通过测试的草稿代码",
+      "title_en": "Select Learner Draft Only When Tests Passed, Else Reference Solution",
+      "difficulty": "Easy",
+      "categories": [
+        "Web 开发与数据工程/后端 API 与数据服务"
+      ],
+      "description": "实现 `select_export_code(draft: str, starter: str, reference: str, status: str, mode: str = \"passed_draft_or_solution\") -> tuple[str, str]`，为 TorchCode 项目导出决定每个模块最终写入的源代码与来源标签。\n\n### 函数签名\n```python\ndef select_export_code(\n    draft: str,\n    starter: str,\n    reference: str,\n    status: str,\n    mode: str = \"passed_draft_or_solution\",\n) -> tuple[str, str]:\n    pass\n```\n\n### 行为要求\n- 定义 `has_draft = bool(draft.strip()) and draft.strip() != starter.strip()`。\n- 当 `mode == \"passed_draft_or_solution\"` 时：\n  - 仅在 `has_draft` 为真且 `status == \"solved\"` 时返回 `(draft, \"draft\")`；\n  - 否则（未写、未测试 `in_progress`、或失败 `failed`），若 `reference.strip()` 非空则返回 `(reference, \"reference\")`，否则返回 `(starter, \"starter\")`。\n- 当 `mode == \"draft_or_solution\"` 时：只要 `has_draft` 为真即返回 `(draft, \"draft\")`，否则依次回退 `reference` / `starter`。\n- 当 `mode == \"solution\"` 时：优先返回 `(reference, \"reference\")`，否则 `(starter, \"starter\")`。\n- 当 `mode == \"draft_only\"` 时：若 `draft.strip()` 非空返回 `draft` 否则 `starter`，标签在 `has_draft` 为真时为 `\"draft\"` 否则 `\"starter\"`。",
+      "description_en": "Implement `select_export_code(draft, starter, reference, status, mode='passed_draft_or_solution') -> tuple[str, str]` to choose module code and source label during project export.\n\n### Signature\n```python\ndef select_export_code(\n    draft: str,\n    starter: str,\n    reference: str,\n    status: str,\n    mode: str = \"passed_draft_or_solution\",\n) -> tuple[str, str]:\n    pass\n```\n\n### Requirements\n- `has_draft = bool(draft.strip()) and draft.strip() != starter.strip()`.\n- In `passed_draft_or_solution` mode, use `(draft, 'draft')` strictly when `has_draft and status == 'solved'`; otherwise fall back to `(reference, 'reference')` if non-empty, else `(starter, 'starter')`.\n- Support `draft_or_solution`, `solution`, and `draft_only` modes as specified.",
+      "examples": [
+        {
+          "input": "select_export_code('def f(x): return 0', 'def f(x): pass', 'def f(x): return x+1', status='in_progress')",
+          "output": "('def f(x): return x+1', 'reference')",
+          "explanation": "草稿未通过测试（status='in_progress'），安全回退至参考解。",
+          "explanation_en": "Untested draft falls back safely to the reference solution."
+        }
+      ],
+      "initial_code": "# ✏️ YOUR IMPLEMENTATION HERE\n\ndef select_export_code(\n    draft: str,\n    starter: str,\n    reference: str,\n    status: str,\n    mode: str = \"passed_draft_or_solution\",\n) -> tuple[str, str]:\n    pass\n",
+      "solution": "### 背景与直觉\n项目导出会将多道练习题拼成可运行的端到端实验。如果某道题只写了半截或尚未跑通测试就直接塞进项目，会导致整条训练管线崩溃。因此默认策略应当仅在 `status == \"solved\"` 时采用个人草稿，其余情况自动回退参考解。\n\n### 核心思路与手算推演\n先判断 `has_draft`（非空且不同于初始模板）与 `has_ref`（参考解非空），按 `mode` 分支清晰返回 `(code, label)` 二元组。\n\n### 完整代码\n```python\ndef select_export_code(\n    draft: str,\n    starter: str,\n    reference: str,\n    status: str,\n    mode: str = \"passed_draft_or_solution\",\n) -> tuple[str, str]:\n    has_draft = bool(draft.strip()) and draft.strip() != starter.strip()\n    has_ref = bool(reference.strip())\n    if mode == \"draft_only\":\n        return (draft if draft.strip() else starter), (\"draft\" if has_draft else \"starter\")\n    if mode == \"solution\":\n        return (reference, \"reference\") if has_ref else (starter, \"starter\")\n    if mode == \"passed_draft_or_solution\":\n        if has_draft and status == \"solved\":\n            return draft, \"draft\"\n        return (reference, \"reference\") if has_ref else (starter, \"starter\")\n    if has_draft:\n        return draft, \"draft\"\n    return (reference, \"reference\") if has_ref else (starter, \"starter\")\n```\n\n### 复杂度分析\n时间与空间复杂度均为 `O(1)`（仅常量次字符串比较）。\n\n### 常见误区\n只判断 `bool(draft.strip())` 而不对比 `starter.strip()` 会把原封不动的模板代码误判为个人草稿；忽略 `status == \"solved\"` 则会把未测或报错的半成品导进项目。\n\n**一句话记住**：区分草稿是否真改过且已通过测试，未通过一律回退参考解。",
+      "solution_en": "### Context & Intuition\nExporting an untested or failing draft into an assembled multi-module experiment breaks the whole pipeline. Defaulting to `passed_draft_or_solution` guarantees only verified drafts enter the build.\n\n### Core Idea & Hand-Worked Trace\nCompute `has_draft` (non-empty and distinct from `starter`) and `has_ref`, then branch cleanly on `mode`.\n\n### Complete Code\n```python\ndef select_export_code(\n    draft: str,\n    starter: str,\n    reference: str,\n    status: str,\n    mode: str = \"passed_draft_or_solution\",\n) -> tuple[str, str]:\n    has_draft = bool(draft.strip()) and draft.strip() != starter.strip()\n    has_ref = bool(reference.strip())\n    if mode == \"draft_only\":\n        return (draft if draft.strip() else starter), (\"draft\" if has_draft else \"starter\")\n    if mode == \"solution\":\n        return (reference, \"reference\") if has_ref else (starter, \"starter\")\n    if mode == \"passed_draft_or_solution\":\n        if has_draft and status == \"solved\":\n            return draft, \"draft\"\n        return (reference, \"reference\") if has_ref else (starter, \"starter\")\n    if has_draft:\n        return draft, \"draft\"\n    return (reference, \"reference\") if has_ref else (starter, \"starter\")\n```\n\n### Complexity Analysis\n`O(1)` time and space.\n\n### Common Pitfalls\nForgetting to compare against `starter` or forgetting to check `status == 'solved'` lets untouched or broken drafts override working reference code.\n\n**Key Takeaway**: Require both a meaningful edit and `status == 'solved'` before preferring a learner draft.",
+      "test_cases": [
+        {
+          "id": "passed_mode_falls_back_for_untested_and_failed",
+          "name": "未测试与失败草稿回退参考解",
+          "enabled": true,
+          "code": "starter = 'def f(x): pass'\nref = 'def f(x): return x + 1'\ndraft = 'def f(x): return x - 1'\nassert select_export_code(draft, starter, ref, 'in_progress') == (ref, 'reference')\nassert select_export_code(draft, starter, ref, 'failed') == (ref, 'reference')\nassert select_export_code('', starter, ref, 'solved') == (ref, 'reference')"
+        },
+        {
+          "id": "passed_mode_uses_solved_draft",
+          "name": "已通过测试的草稿优先采用",
+          "enabled": true,
+          "code": "starter = 'def f(x): pass'\nref = 'def f(x): return x + 1'\ndraft = 'def f(x): return x + 1  # mine'\nassert select_export_code(draft, starter, ref, 'solved') == (draft, 'draft')"
+        },
+        {
+          "id": "other_modes_preserve_behavior",
+          "name": "其余导出模式行为准确",
+          "enabled": true,
+          "code": "starter = 'def f(x): pass'\nref = 'def f(x): return x + 1'\ndraft = 'def f(x): return 42'\nassert select_export_code(draft, starter, ref, 'in_progress', 'draft_or_solution') == (draft, 'draft')\nassert select_export_code(draft, starter, ref, 'solved', 'solution') == (ref, 'reference')\nassert select_export_code(starter, starter, ref, 'solved', 'draft_only') == (starter, 'starter')"
         }
       ]
     }
