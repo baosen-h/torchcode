@@ -10,7 +10,7 @@ import {
   Circle,
   Clock3,
   Cpu,
-  Files,
+  FileText,
   Flame,
   FolderKanban,
   Grid2x2,
@@ -203,7 +203,7 @@ export function HomeCockpit({
                 {t("浏览全量题库")}
               </Link>
               <Link className="button" href="/documents">
-                <Files size={15} />
+                <FileText size={15} />
                 {t("打开文档书架")}
               </Link>
             </div>
@@ -493,7 +493,7 @@ export function HomeCockpit({
                 <small>{zh ? "将已做题目与外部仓库拼装为可本地 WSL2 运行的实验项目" : "Assemble modules into runnable local WSL2 GPU projects"}</small>
               </Link>
               <Link href="/documents" className="home-shortcut-card">
-                <span className="home-shortcut-icon"><Files size={17} /></span>
+                <span className="home-shortcut-icon"><FileText size={17} /></span>
                 <strong>{t("文档")}</strong>
                 <small>{zh ? "PDF 书架、画笔批注、答题区插入与 Web AI 跨页精读" : "PDF bookshelf, drawing, answer areas & Web AI reading"}</small>
               </Link>

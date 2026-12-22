@@ -2611,15 +2611,167 @@ html[data-has-wallpaper="true"] .visual-card {
   backdrop-filter: blur(12px);
 }
 
-/* Global Icon Weight & Style Controls (configured on /visual-assets) */
-html[data-icon-weight] svg.lucide {
-  stroke-width: var(--tc-icon-stroke-width, 1.75);
+/* Self-hosted curated open-source WOFF2 fonts (OFL 1.1) for /visual-assets Font Library */
+@font-face {
+  font-family: "Plus Jakarta Sans";
+  src: url("/fonts/plus-jakarta-sans-latin-400.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
 }
-html[data-icon-tone="ember"] .site-header nav a svg.lucide,
-html[data-icon-tone="ember"] .home-shortcut-card svg.lucide,
-html[data-icon-tone="ember"] .visual-icon-glyph svg.lucide {
-  color: var(--accent-warm);
+@font-face {
+  font-family: "Plus Jakarta Sans";
+  src: url("/fonts/plus-jakarta-sans-latin-600.woff2") format("woff2");
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
 }
-html[data-icon-tone="duotone"] svg.lucide {
-  fill: color-mix(in srgb, currentColor 14%, transparent);
+@font-face {
+  font-family: "Space Grotesk";
+  src: url("/fonts/space-grotesk-latin-400.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Space Grotesk";
+  src: url("/fonts/space-grotesk-latin-600.woff2") format("woff2");
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Outfit";
+  src: url("/fonts/outfit-latin-400.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Outfit";
+  src: url("/fonts/outfit-latin-600.woff2") format("woff2");
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Newsreader";
+  src: url("/fonts/newsreader-latin-400.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Newsreader";
+  src: url("/fonts/newsreader-latin-600.woff2") format("woff2");
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Fira Code";
+  src: url("/fonts/fira-code-latin-400.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Fira Code";
+  src: url("/fonts/fira-code-latin-600.woff2") format("woff2");
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "IBM Plex Mono";
+  src: url("/fonts/ibm-plex-mono-latin-400.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "IBM Plex Mono";
+  src: url("/fonts/ibm-plex-mono-latin-600.woff2") format("woff2");
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+
+html[data-ui-font] body,
+html[data-ui-font] button,
+html[data-ui-font] input,
+html[data-ui-font] textarea,
+html[data-ui-font] select {
+  font-family: var(--font-sans-active) !important;
+}
+
+html[data-code-font] code,
+html[data-code-font] pre,
+html[data-code-font] .cm-content,
+html[data-code-font] .cm-gutters {
+  font-family: var(--font-mono-active) !important;
+}
+
+.header-lang-trigger {
+  gap: 5px;
+}
+.header-lang-icon {
+  flex-shrink: 0;
+  color: var(--ink-2);
+}
+
+/* Global Ambient Effects (configured on /visual-assets -> Motion & Effects) */
+.tc-ambient-canvas,
+.tc-ambient-aurora,
+.tc-ambient-matrix {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+}
+.tc-ambient-aurora {
+  background:
+    radial-gradient(ellipse 60% 40% at 18% 8%, rgba(224, 108, 56, 0.12), transparent 65%),
+    radial-gradient(ellipse 55% 45% at 86% 92%, rgba(84, 204, 149, 0.1), transparent 68%);
+  animation: tc-global-aurora 9s ease-in-out infinite alternate;
+}
+@keyframes tc-global-aurora {
+  from { opacity: 0.72; }
+  to { opacity: 1; }
+}
+.tc-ambient-matrix {
+  background-image: radial-gradient(rgba(224, 108, 56, 0.16) 1px, transparent 1px);
+  background-size: 22px 22px;
+  opacity: 0.5;
+}
+html[data-ambient-effect] .site-header,
+html[data-ambient-effect] main {
+  position: relative;
+  z-index: 1;
+}
+
+/* Site-Wide Interactive Motion Presets */
+html[data-motion-preset="specular"] .button:hover:not(:disabled),
+html[data-motion-preset="specular"] .home-metric-card:hover,
+html[data-motion-preset="specular"] .home-shortcut-card:hover {
+  border-color: color-mix(in srgb, var(--accent-warm) 58%, transparent);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent-warm) 22%, transparent), 0 6px 20px rgba(224, 108, 56, 0.14);
+}
+html[data-motion-preset="levitation"] .button:hover:not(:disabled),
+html[data-motion-preset="levitation"] .home-metric-card:hover,
+html[data-motion-preset="levitation"] .home-shortcut-card:hover,
+html[data-motion-preset="levitation"] .project-card:hover,
+html[data-motion-preset="levitation"] .visual-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+}
+html[data-motion-preset="ripple"] .button:active:not(:disabled) {
+  box-shadow: 0 0 0 6px rgba(224, 108, 56, 0.25);
+}
+@media (prefers-reduced-motion: reduce) {
+  .tc-ambient-canvas,
+  .tc-ambient-aurora,
+  .tc-ambient-matrix {
+    display: none;
+  }
 }

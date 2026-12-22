@@ -5,7 +5,7 @@ import { useLanguage } from "@/lib/i18n";
 import { useEffect, useId, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { AlertCircle, BookOpen, ChevronDown, Files, FolderKanban, FolderTree, LayoutDashboard, Layers, LogOut, Moon, Music, Palette, Settings2, Sun, UserRound, Volume1, Volume2, VolumeX, X, Wand2 } from "lucide-react";
+import { AlertCircle, BookOpen, ChevronDown, FileText, FolderKanban, FolderTree, Languages, LayoutDashboard, Layers, LogOut, Moon, Music, Palette, Settings, Sun, UserRound, Volume1, Volume2, VolumeX, X, Wand2 } from "lucide-react";
 import { api, errorMessage, Difficulty } from "@/lib/api";
 import { categoryKind, categoryTagClass, findCategories, groupCategoriesByLayer, sortCategoriesByLayer } from "@/lib/categories";
 import { ensureGlobalAudioGestures, getAudioPrefs, playSectionSfx, playSfx, sectionKeyForPath, setBgmVolume, setSfxVolume, subscribeAudioPrefs, toggleBgm, toggleSfx, type AudioPrefs } from "@/lib/sound-engine";
@@ -83,7 +83,7 @@ export function SiteHeader() {
         <Link href="/problems" prefetch className={pathname.startsWith("/problems") ? "active" : ""} onClick={() => playSectionSfx("/problems")}><BookOpen size={16} />{t("题库")}</Link>
         <Link href="/study-plans" prefetch className={pathname.startsWith("/study-plans") ? "active" : ""} onClick={() => playSectionSfx("/study-plans")}><Layers size={16} />{t("题集")}</Link>
         <Link href="/projects" prefetch className={pathname.startsWith("/projects") ? "active" : ""} onClick={() => playSectionSfx("/projects")}><FolderKanban size={16} />{t("项目库")}</Link>
-        <Link href="/documents" prefetch className={pathname === "/documents" ? "active" : ""} onClick={() => playSectionSfx("/documents")}><Files size={16} />{t("文档")}</Link>
+        <Link href="/documents" prefetch className={pathname === "/documents" ? "active" : ""} onClick={() => playSectionSfx("/documents")}><FileText size={16} />{t("文档")}</Link>
       </nav>
       <div className="site-account-controls">
         <CommandPalette />
@@ -162,6 +162,7 @@ export function SiteHeader() {
           onValueChange={(value) => { playSfx("tick"); setLocale(value as "en" | "zh-CN"); }}
         >
           <SelectTrigger className="is-compact header-lang-trigger" aria-label={t("切换界面语言")}>
+            <Languages size={14} className="header-lang-icon" aria-hidden="true" />
             <SelectValue />
           </SelectTrigger>
           <SelectContent align="end">
@@ -196,7 +197,7 @@ export function SiteHeader() {
               {account.role !== "member" && (
                 <>
                   <DropdownMenuItem onSelect={() => { playSectionSfx("/environments"); router.push("/environments"); }}>
-                    <Settings2 size={15} /><span>{t("运行环境")}</span>
+                    <Settings size={15} /><span>{t("运行环境")}</span>
                   </DropdownMenuItem>
                   <DropdownMenuItem onSelect={() => { playSectionSfx("/wishlist"); router.push("/wishlist"); }}>
                     <Wand2 size={15} /><span>{t("许愿池")}</span>

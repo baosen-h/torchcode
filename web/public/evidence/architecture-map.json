@@ -221,6 +221,20 @@
   ],
   "changes": [
     {
+      "id": "companion-overflow-icon-alignment-fonts-effects-and-no-random",
+      "date": "2026-12-22",
+      "title": {
+        "zh-CN": "修复本机伴侣弹窗横向溢出、统一全站资产图标、上线字体库与动效特效库并移除题库随机推荐条",
+        "en": "Fix Local Companion overflow, align site-wide icons, launch Font & Motion/Effects libraries, and remove Random Problem bar"
+      },
+      "summary": {
+        "zh-CN": "一次性完成 4 项体验升级：1) 修复本机伴侣弹窗因超长 PowerShell 路径撑爆宽度导致的横向滚动条与「停止运行」按钮截断，自动收束为简洁环境名称并支持按需展开完整路径；2) 顶栏语言选择器补齐 <Languages /> 图标、文档入口统一改用资产库 <FileText />，全站导航与资产库 1:1 对齐；3) 在 /visual-assets 移除了冗余的「全站图标风格」开关，并下载自托管 6 套 Fontsource OFL WOFF2 字体（共 8 套 UI/代码字体）+ 8 套交互动效与氛围特效（Canvas 星尘/余烬粒子、极光、微点阵与交互试玩按钮）支持一键生效整站；4) 彻底移除题库页「随机推荐」横条与对应旧测试项，界面回归清爽聚焦。",
+        "en": "Delivered four focused improvements: (1) eliminated horizontal overflow and clipped Stop buttons in LocalCompanionModal by constraining grid/select widths, sanitizing noisy PowerShell paste strings into concise labels, and adding an expandable raw-path toggle; (2) aligned live top-bar icons 1:1 with the Visual Asset Library (<Languages /> on language switcher, <FileText /> for Docs across nav and Overview); (3) removed icon style toggles and expanded /visual-assets into a 4-tab hub with self-hosted OFL WOFF2 Font Library (8 UI/code typefaces) and Motion & Ambient Effects Library (4 interactive presets + 4 live ambient overlays); (4) removed the Random Problem strip from /problems and measure_quality.py."
+      },
+      "problemKey": "torchcode-build.env-label-sanitizer-for-compact-modal",
+      "problemId": "custom_f5142b3eef2e54c4b8383035ae379ff9"
+    },
+    {
       "id": "public-companion-installer-and-windows-bat-fix",
       "date": "2026-12-22",
       "title": {

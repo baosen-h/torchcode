@@ -25,14 +25,35 @@ export type CustomVisualAsset = {
   createdAt: string;
 };
 
+export type UiFontId = "inter" | "plus-jakarta" | "space-grotesk" | "outfit" | "newsreader";
+export type CodeFontId = "jetbrains" | "fira-code" | "ibm-plex";
+export type MotionPresetId = "tactile" | "specular" | "levitation" | "ripple";
+export type AmbientEffectId = "none" | "starlight" | "embers" | "aurora" | "matrix";
+
+export const UI_FONT_STACKS: Record<UiFontId, string> = {
+  inter: 'var(--font-inter), Inter, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", system-ui, sans-serif',
+  "plus-jakarta": '"Plus Jakarta Sans", var(--font-inter), "PingFang SC", "Microsoft YaHei", system-ui, sans-serif',
+  "space-grotesk": '"Space Grotesk", var(--font-inter), "PingFang SC", "Microsoft YaHei", system-ui, sans-serif',
+  outfit: '"Outfit", var(--font-inter), "PingFang SC", "Microsoft YaHei", system-ui, sans-serif',
+  newsreader: '"Newsreader", Georgia, "Songti SC", "Noto Serif SC", serif',
+};
+
+export const CODE_FONT_STACKS: Record<CodeFontId, string> = {
+  jetbrains: 'var(--font-mono), "JetBrains Mono", Consolas, ui-monospace, monospace',
+  "fira-code": '"Fira Code", var(--font-mono), Consolas, ui-monospace, monospace',
+  "ibm-plex": '"IBM Plex Mono", var(--font-mono), Consolas, ui-monospace, monospace',
+};
+
 export const VISUAL_STORAGE_KEYS = {
   bg: "torchcode_bg_visual",
   bgOpacity: "torchcode_bg_opacity",
   hero: "torchcode_hero_visual",
   pipeline: "torchcode_pipeline_visual",
   custom: "torchcode_custom_visuals",
-  iconWeight: "torchcode_icon_weight",
-  iconTone: "torchcode_icon_tone",
+  uiFont: "torchcode_ui_font",
+  codeFont: "torchcode_code_font",
+  motionPreset: "torchcode_motion_preset",
+  ambientEffect: "torchcode_ambient_effect",
 } as const;
 
 export const VISUAL_EVENT = "torchcode-visual-change";
@@ -40,16 +61,15 @@ export const DEFAULT_HERO_VISUAL = "/visuals/hero-tensor-core.jpg";
 export const DEFAULT_PIPELINE_VISUAL = "/visuals/wishlist-agent-core.jpg";
 export const DEFAULT_BG_OPACITY = 0.36;
 
-export type IconWeight = "thin" | "regular" | "bold";
-export type IconTone = "neutral" | "ember" | "duotone";
-
 export type VisualPreferences = {
   bgVisual: string;
   bgOpacity: number;
   heroVisual: string;
   pipelineVisual: string;
-  iconWeight: IconWeight;
-  iconTone: IconTone;
+  uiFont: UiFontId;
+  codeFont: CodeFontId;
+  motionPreset: MotionPresetId;
+  ambientEffect: AmbientEffectId;
 };
 
 export function readVisualPreferences(): VisualPreferences {
@@ -59,25 +79,37 @@ export function readVisualPreferences(): VisualPreferences {
       bgOpacity: DEFAULT_BG_OPACITY,
       heroVisual: DEFAULT_HERO_VISUAL,
       pipelineVisual: DEFAULT_PIPELINE_VISUAL,
-      iconWeight: "regular",
-      iconTone: "neutral",
+      uiFont: "inter",
+      codeFont: "jetbrains",
+      motionPreset: "tactile",
+      ambientEffect: "none",
     };
   }
   const rawOpacity = Number(window.localStorage.getItem(VISUAL_STORAGE_KEYS.bgOpacity));
   const bgOpacity = Number.isFinite(rawOpacity) && rawOpacity >= 0.08 && rawOpacity <= 0.72
     ? rawOpacity
     : DEFAULT_BG_OPACITY;
-  const rawWeight = window.localStorage.getItem(VISUAL_STORAGE_KEYS.iconWeight);
-  const iconWeight: IconWeight = rawWeight === "thin" || rawWeight === "bold" ? rawWeight : "regular";
-  const rawTone = window.localStorage.getItem(VISUAL_STORAGE_KEYS.iconTone);
-  const iconTone: IconTone = rawTone === "ember" || rawTone === "duotone" ? rawTone : "neutral";
+  const rawUiFont = window.localStorage.getItem(VISUAL_STORAGE_KEYS.uiFont) as UiFontId | null;
+  const uiFont: UiFontId = rawUiFont && rawUiFont in UI_FONT_STACKS ? rawUiFont : "inter";
+  const rawCodeFont = window.localStorage.getItem(VISUAL_STORAGE_KEYS.codeFont) as CodeFontId | null;
+  const codeFont: CodeFontId = rawCodeFont && rawCodeFont in CODE_FONT_STACKS ? rawCodeFont : "jetbrains";
+  const rawMotion = window.localStorage.getItem(VISUAL_STORAGE_KEYS.motionPreset) as MotionPresetId | null;
+  const motionPreset: MotionPresetId =
+    rawMotion === "specular" || rawMotion === "levitation" || rawMotion === "ripple" ? rawMotion : "tactile";
+  const rawAmbient = window.localStorage.getItem(VISUAL_STORAGE_KEYS.ambientEffect) as AmbientEffectId | null;
+  const ambientEffect: AmbientEffectId =
+    rawAmbient === "starlight" || rawAmbient === "embers" || rawAmbient === "aurora" || rawAmbient === "matrix"
+      ? rawAmbient
+      : "none";
   return {
     bgVisual: window.localStorage.getItem(VISUAL_STORAGE_KEYS.bg) || "",
     bgOpacity,
     heroVisual: window.localStorage.getItem(VISUAL_STORAGE_KEYS.hero) || DEFAULT_HERO_VISUAL,
     pipelineVisual: window.localStorage.getItem(VISUAL_STORAGE_KEYS.pipeline) || DEFAULT_PIPELINE_VISUAL,
-    iconWeight,
-    iconTone,
+    uiFont,
+    codeFont,
+    motionPreset,
+    ambientEffect,
   };
 }
 
@@ -95,12 +127,31 @@ export function applyVisualPreferencesToDocument(prefs: VisualPreferences) {
     root.style.removeProperty("--tc-bg-opacity");
     delete root.dataset.hasWallpaper;
   }
-  const strokeMap: Record<IconWeight, string> = { thin: "1.4", regular: "1.75", bold: "2.15" };
-  root.style.setProperty("--tc-icon-stroke-width", strokeMap[prefs.iconWeight]);
-  if (prefs.iconWeight !== "regular") root.dataset.iconWeight = prefs.iconWeight;
-  else delete root.dataset.iconWeight;
-  if (prefs.iconTone !== "neutral") root.dataset.iconTone = prefs.iconTone;
-  else delete root.dataset.iconTone;
+
+  if (prefs.uiFont !== "inter") {
+    root.style.setProperty("--font-sans-active", UI_FONT_STACKS[prefs.uiFont]);
+    root.dataset.uiFont = prefs.uiFont;
+  } else {
+    root.style.removeProperty("--font-sans-active");
+    delete root.dataset.uiFont;
+  }
+
+  if (prefs.codeFont !== "jetbrains") {
+    root.style.setProperty("--font-mono-active", CODE_FONT_STACKS[prefs.codeFont]);
+    root.dataset.codeFont = prefs.codeFont;
+  } else {
+    root.style.removeProperty("--font-mono-active");
+    delete root.dataset.codeFont;
+  }
+
+  if (prefs.motionPreset !== "tactile") root.dataset.motionPreset = prefs.motionPreset;
+  else delete root.dataset.motionPreset;
+
+  if (prefs.ambientEffect !== "none") root.dataset.ambientEffect = prefs.ambientEffect;
+  else delete root.dataset.ambientEffect;
+
+  delete root.dataset.iconWeight;
+  delete root.dataset.iconTone;
 }
 
 export function updateVisualPreference(partial: Partial<VisualPreferences>): VisualPreferences {
@@ -110,8 +161,10 @@ export function updateVisualPreference(partial: Partial<VisualPreferences>): Vis
     bgOpacity: partial.bgOpacity !== undefined ? partial.bgOpacity : current.bgOpacity,
     heroVisual: partial.heroVisual !== undefined ? partial.heroVisual : current.heroVisual,
     pipelineVisual: partial.pipelineVisual !== undefined ? partial.pipelineVisual : current.pipelineVisual,
-    iconWeight: partial.iconWeight !== undefined ? partial.iconWeight : current.iconWeight,
-    iconTone: partial.iconTone !== undefined ? partial.iconTone : current.iconTone,
+    uiFont: partial.uiFont !== undefined ? partial.uiFont : current.uiFont,
+    codeFont: partial.codeFont !== undefined ? partial.codeFont : current.codeFont,
+    motionPreset: partial.motionPreset !== undefined ? partial.motionPreset : current.motionPreset,
+    ambientEffect: partial.ambientEffect !== undefined ? partial.ambientEffect : current.ambientEffect,
   };
   if (typeof window !== "undefined") {
     if (next.bgVisual) window.localStorage.setItem(VISUAL_STORAGE_KEYS.bg, next.bgVisual);
@@ -119,8 +172,10 @@ export function updateVisualPreference(partial: Partial<VisualPreferences>): Vis
     window.localStorage.setItem(VISUAL_STORAGE_KEYS.bgOpacity, String(next.bgOpacity));
     window.localStorage.setItem(VISUAL_STORAGE_KEYS.hero, next.heroVisual);
     window.localStorage.setItem(VISUAL_STORAGE_KEYS.pipeline, next.pipelineVisual);
-    window.localStorage.setItem(VISUAL_STORAGE_KEYS.iconWeight, next.iconWeight);
-    window.localStorage.setItem(VISUAL_STORAGE_KEYS.iconTone, next.iconTone);
+    window.localStorage.setItem(VISUAL_STORAGE_KEYS.uiFont, next.uiFont);
+    window.localStorage.setItem(VISUAL_STORAGE_KEYS.codeFont, next.codeFont);
+    window.localStorage.setItem(VISUAL_STORAGE_KEYS.motionPreset, next.motionPreset);
+    window.localStorage.setItem(VISUAL_STORAGE_KEYS.ambientEffect, next.ambientEffect);
     applyVisualPreferencesToDocument(next);
     window.dispatchEvent(new CustomEvent(VISUAL_EVENT, { detail: next }));
   }
@@ -146,7 +201,6 @@ export function saveCustomVisuals(items: CustomVisualAsset[]) {
   window.localStorage.setItem(VISUAL_STORAGE_KEYS.custom, JSON.stringify(items.slice(0, 12)));
 }
 
-/** Downscale an uploaded image file cleanly via Canvas so it fits localStorage fast & crisp. */
 export async function compressUploadedWallpaper(file: File, maxWidth = 1600): Promise<string> {
   const bitmapUrl = URL.createObjectURL(file);
   try {

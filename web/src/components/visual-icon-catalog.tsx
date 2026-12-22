@@ -18,6 +18,7 @@ import {
   Bell,
   BellOff,
   Bookmark,
+  BookOpen,
   Bot,
   Braces,
   Bug,
@@ -57,7 +58,9 @@ import {
   Flag,
   Folder,
   FolderGit2,
+  FolderKanban,
   FolderOpen,
+  FolderTree,
   Forward,
   GalleryHorizontalEnd,
   Gift,
@@ -78,6 +81,7 @@ import {
   Kanban,
   KeyRound,
   Languages,
+  Layers,
   LayoutDashboard,
   LayoutGrid,
   LineChart,
@@ -176,7 +180,6 @@ import {
 import { toast } from "sonner";
 import { useLanguage } from "@/lib/i18n";
 import { playSfx } from "@/lib/sound-engine";
-import type { IconTone, IconWeight } from "@/lib/visual-assets";
 
 type IconCategoryId =
   | "all"
@@ -224,7 +227,11 @@ const ICON_CATALOG: IconEntry[] = [
   { name: "ChevronRight", zh: "右折角", category: "navigation", keywords: "next chevron-right", Icon: ChevronRight },
   { name: "ChevronUp", zh: "收起", category: "navigation", keywords: "up chevron-up", Icon: ChevronUp },
   { name: "ChevronDown", zh: "展开", category: "navigation", keywords: "down caret-down", Icon: ChevronDown },
-  { name: "LayoutDashboard", zh: "仪表盘", category: "navigation", keywords: "dashboard overview", Icon: LayoutDashboard },
+  { name: "LayoutDashboard", zh: "总览仪表盘", category: "navigation", keywords: "dashboard overview", Icon: LayoutDashboard },
+  { name: "BookOpen", zh: "题库阅读", category: "navigation", keywords: "problems book read library", Icon: BookOpen },
+  { name: "Layers", zh: "题集层级", category: "navigation", keywords: "study-plans layers stack", Icon: Layers },
+  { name: "FolderKanban", zh: "项目库看板", category: "navigation", keywords: "projects kanban workspace", Icon: FolderKanban },
+  { name: "FolderTree", zh: "分类管理", category: "navigation", keywords: "categories tree hierarchy", Icon: FolderTree },
   { name: "Compass", zh: "探索", category: "navigation", keywords: "compass discover", Icon: Compass },
   { name: "Map", zh: "地图", category: "navigation", keywords: "map", Icon: MapIcon },
   { name: "MapPin", zh: "定位", category: "navigation", keywords: "location pin", Icon: MapPin },
@@ -406,24 +413,12 @@ const ICON_CATALOG: IconEntry[] = [
 
 export const TOTAL_ICON_COUNT = ICON_CATALOG.length;
 
-export function VisualIconCatalog({
-  iconWeight,
-  iconTone,
-  onChangeWeight,
-  onChangeTone,
-}: {
-  iconWeight: IconWeight;
-  iconTone: IconTone;
-  onChangeWeight: (weight: IconWeight) => void;
-  onChangeTone: (tone: IconTone) => void;
-}) {
+export function VisualIconCatalog() {
   const { t, locale } = useLanguage();
   const zh = locale === "zh-CN";
   const [category, setCategory] = useState<IconCategoryId>("all");
   const [query, setQuery] = useState("");
   const [copiedName, setCopiedName] = useState("");
-
-  const strokeWidth = iconWeight === "thin" ? 1.4 : iconWeight === "bold" ? 2.15 : 1.75;
 
   const visibleIcons = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -440,7 +435,7 @@ export function VisualIconCatalog({
 
   async function copyIconSnippet(name: string) {
     playSfx("tick");
-    const snippet = `<${name} size={16} strokeWidth={${strokeWidth}} />`;
+    const snippet = `<${name} size={16} />`;
     try {
       await navigator.clipboard.writeText(snippet);
       setCopiedName(name);
@@ -452,54 +447,19 @@ export function VisualIconCatalog({
   }
 
   return (
-    <section className="visual-icons-section" aria-label={t("全站 UI 图标与线条系统")}>
+    <section className="visual-icons-section" aria-label={t("全站 UI 图标库")}>
       <div className="visual-icon-controls">
-        <div className="visual-icon-control-group">
-          <span className="visual-slot-label">{t("全站图标线宽")}</span>
-          <div className="visual-segmented">
-            {([
-              { id: "thin" as const, zh: "纤细 1.4", en: "Thin 1.4" },
-              { id: "regular" as const, zh: "标准 1.75", en: "Regular 1.75" },
-              { id: "bold" as const, zh: "清晰 2.15", en: "Bold 2.15" },
-            ]).map((opt) => (
-              <button
-                key={opt.id}
-                type="button"
-                className={`visual-seg-btn${iconWeight === opt.id ? " is-active" : ""}`}
-                onClick={() => onChangeWeight(opt.id)}
-              >
-                {zh ? opt.zh : opt.en}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        <div className="visual-icon-control-group">
-          <span className="visual-slot-label">{t("全站图标风格")}</span>
-          <div className="visual-segmented">
-            {([
-              { id: "neutral" as const, zh: "冷静线条", en: "Crisp Line" },
-              { id: "ember" as const, zh: "暖橙点睛", en: "Ember Accent" },
-              { id: "duotone" as const, zh: "柔和双色", en: "Soft Duotone" },
-            ]).map((opt) => (
-              <button
-                key={opt.id}
-                type="button"
-                className={`visual-seg-btn${iconTone === opt.id ? " is-active" : ""}`}
-                onClick={() => onChangeTone(opt.id)}
-              >
-                {zh ? opt.zh : opt.en}
-              </button>
-            ))}
-          </div>
-        </div>
-
+        <span className="visual-slot-label">
+          {zh
+            ? `与整站导航和组件 1:1 同步（共 ${ICON_CATALOG.length} 枚 Lucide 图标，点击即可复制 JSX）`
+            : `Synced 1:1 with live navigation & UI (${ICON_CATALOG.length} Lucide icons — click any tile to copy JSX)`}
+        </span>
         <label className="search-field visual-icon-search">
           <Search size={14} />
           <input
             type="search"
             aria-label={t("搜索 UI 图标")}
-            placeholder={zh ? `搜索 ${ICON_CATALOG.length} 枚图标（如 terminal / database / sparkles）` : `Search ${ICON_CATALOG.length} icons...`}
+            placeholder={zh ? `搜索 ${ICON_CATALOG.length} 枚图标（如 文档 / 语言 / terminal）` : `Search ${ICON_CATALOG.length} icons...`}
             value={query}
             onChange={(event) => setQuery(event.target.value)}
           />
@@ -544,7 +504,7 @@ export function VisualIconCatalog({
                 title={zh ? `点击复制 <${name} />` : `Click to copy <${name} />`}
               >
                 <span className="visual-icon-glyph">
-                  <Icon size={21} strokeWidth={strokeWidth} aria-hidden="true" />
+                  <Icon size={21} strokeWidth={1.75} aria-hidden="true" />
                 </span>
                 <strong className="visual-icon-name">{name}</strong>
                 <span className="visual-icon-zh">{isCopied ? t("已复制") : zhName}</span>

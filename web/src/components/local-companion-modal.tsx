@@ -51,6 +51,27 @@ function bytesToBase64(bytes: Uint8Array): string {
   return btoa(binary);
 }
 
+function isNoisyRawShellPaste(raw: string): boolean {
+  const s = (raw || "").trim();
+  if (!s) return false;
+  return /\bPS\s+[A-Za-z]:\\|Set-ExecutionPolicy|Activate\.ps1|\(\s*&/i.test(s) || s.length > 96;
+}
+
+function formatEnvLabel(raw: string, discovered: CompanionEnv[]): string {
+  const cleaned = (raw || "").trim();
+  if (!cleaned) return "";
+  const hit = discovered.find((e) => e.command === cleaned);
+  if (hit) return hit.name;
+  const venvMatch = cleaned.match(/([^\\/]+)[\\/]\.venv/i);
+  if (venvMatch) {
+    return `${venvMatch[1]} (.venv)`;
+  }
+  if (cleaned.length > 44) {
+    return `${cleaned.slice(0, 20)}…${cleaned.slice(-18)}`;
+  }
+  return cleaned;
+}
+
 export function LocalCompanionModal({
   projects,
   initialSlug = "",
@@ -74,10 +95,14 @@ export function LocalCompanionModal({
     : null;
   const [selectedSlug, setSelectedSlug] = useState(() => initialSlug || projects[0]?.slug || "");
   const [discoveredEnvs, setDiscoveredEnvs] = useState<CompanionEnv[]>([]);
-  const [selectedEnvCmd, setSelectedEnvCmd] = useState(() => {
+  const [showRawEnvPath, setShowRawEnvPath] = useState(false);
+  const initialProjectRawEnv = (() => {
     const target = (initialSlug ? projects.find((p) => p.slug === initialSlug) : projects[0]) ?? null;
     return (target?.local_python || defaultLocalPython || "").trim();
-  });
+  })();
+  const [selectedEnvCmd, setSelectedEnvCmd] = useState(() =>
+    isNoisyRawShellPaste(initialProjectRawEnv) ? "" : initialProjectRawEnv,
+  );
   const [activeJob, setActiveJob] = useState<CompanionJob | null>(null);
   const [runningMode, setRunningMode] = useState("");
   const [stopping, setStopping] = useState(false);
@@ -423,7 +448,7 @@ export function LocalCompanionModal({
                   value={selectedEnvCmd || "__auto__"}
                   onValueChange={(value) => void handleSelectEnv(value)}
                 >
-                  <SelectTrigger aria-label={t("选择本项目运行环境")}>
+                  <SelectTrigger className="companion-env-trigger" aria-label={t("选择本项目运行环境")}>
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -431,7 +456,9 @@ export function LocalCompanionModal({
                       {t("自动复用本机 WSL2 GPU/PyTorch 环境（推荐）")}
                     </SelectItem>
                     {selectedEnvCmd && !discoveredEnvs.some((e) => e.command === selectedEnvCmd) && (
-                      <SelectItem value={selectedEnvCmd}>{selectedEnvCmd}</SelectItem>
+                      <SelectItem value={selectedEnvCmd}>
+                        {formatEnvLabel(selectedEnvCmd, discoveredEnvs)}
+                      </SelectItem>
                     )}
                     {discoveredEnvs.map((env) => (
                       <SelectItem key={env.command} value={env.command}>
@@ -441,7 +468,21 @@ export function LocalCompanionModal({
                   </SelectContent>
                 </Select>
               </div>
+              {(selectedEnvCmd || initialProjectRawEnv) && (
+                <button
+                  type="button"
+                  className="button button-small companion-env-detail-btn"
+                  onClick={() => setShowRawEnvPath((v) => !v)}
+                >
+                  {showRawEnvPath ? t("收起路径") : t("查看路径")}
+                </button>
+              )}
             </div>
+            {showRawEnvPath && (selectedEnvCmd || initialProjectRawEnv) && (
+              <code className="companion-env-raw-code">
+                {selectedEnvCmd || initialProjectRawEnv}
+              </code>
+            )}
             <p className="companion-chain-hint">
               {t("运行链路：自动解包项目代码 → 复用选中的 WSL2 GPU 环境 → 执行 run.sh（多个 PyTorch/GPU 项目直接共用同一套 WSL2 环境，无需在 Windows F 盘重复配置 .venv）")}
             </p>

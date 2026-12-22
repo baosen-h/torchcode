@@ -30,7 +30,6 @@ import { CapsuleTabs, StatusMetricPill } from "./ui/haulix-widgets";
 import type { ProblemImportReport } from "./problem-import";
 import type { BackupPayload, BackupRestoreResult } from "./backup-dialogs";
 import { DialogLoading, LoadingState } from "./loading-state";
-import { RandomProblem } from "./random-problem";
 
 const TaskForm = dynamic(() => import("./task-form").then((module) => module.TaskForm), { loading: DialogLoading });
 const ProblemImport = dynamic(() => import("./problem-import").then((module) => module.ProblemImport), { loading: DialogLoading });
@@ -333,13 +332,6 @@ export function ProblemLibrary({ initialLibrary = null }: { initialLibrary?: Lib
     return ({ "": 3, Easy: 0, Medium: 1, Hard: 2 }[first.difficulty] - { "": 3, Easy: 0, Medium: 1, Hard: 2 }[second.difficulty]) || first.title.localeCompare(second.title);
   }), [searchableTasks, workerMatchIds, courseTaskIds, searchTerm, categoryId, activeCategoryIds, source, difficulty, status, sort, locale]);
   const hasFilters = Boolean(query || categoryId || source || difficulty || status);
-  const hideRandom = Boolean(query || categoryId || difficulty || status);
-  const randomPool = useMemo(() => {
-    if (source === "builtin") return mlTasks.filter((task) => task.source === "builtin");
-    if (source === "custom") return mlTasks.filter((task) => task.source === "custom");
-    if (source === "course") return tasks.filter((task) => courseTaskIds.has(task.id));
-    return mlTasks;
-  }, [source, mlTasks, tasks, courseTaskIds]);
   const pageCount = Math.max(1, Math.ceil(filteredTasks.length / PROBLEMS_PER_PAGE));
   const currentPage = Number.isSafeInteger(requestedPage) ? Math.min(pageCount, Math.max(1, requestedPage)) : 1;
   const firstTaskIndex = (currentPage - 1) * PROBLEMS_PER_PAGE;
@@ -422,7 +414,6 @@ export function ProblemLibrary({ initialLibrary = null }: { initialLibrary?: Lib
           {!isGuest && <input ref={fileInput} type="file" accept="application/json,.json" className="visually-hidden" aria-label={t("选择备份文件")} onChange={(event) => void selectBackup(event)} />}
         </div></div>
       <ErrorNotice message={error || libraryError} onRetry={() => void refresh().catch(() => undefined)} />
-      {!isLoading && !libraryError && randomPool.length > 0 && <RandomProblem tasks={randomPool} categories={categories} isHidden={hideRandom} />}
       {message && <div className="success-notice" role="status"><Check size={16} />{t(message)}<button className="icon-button" aria-label={t("关闭提示")} onClick={() => setMessage("")}><X size={15} /></button></div>}
       <div className="library-grid">
         <aside className={`category-sidebar ${showCategories ? "category-sidebar-open" : ""}`} aria-label={t("主题分类")}>

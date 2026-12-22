@@ -13,9 +13,11 @@ import {
   RotateCcw,
   Sparkles,
   Trash2,
+  Type,
   Upload,
   Wand2,
   X,
+  Zap,
 } from "lucide-react";
 import { toast } from "sonner";
 import { api } from "@/lib/api";
@@ -35,6 +37,8 @@ import {
   type VisualPreferences,
 } from "@/lib/visual-assets";
 import { Slider } from "./primitives";
+import { TOTAL_EFFECT_COUNT, VisualEffectsCatalog } from "./visual-effects-catalog";
+import { TOTAL_FONT_COUNT, VisualFontsCatalog } from "./visual-fonts-catalog";
 import { TOTAL_ICON_COUNT, VisualIconCatalog } from "./visual-icon-catalog";
 
 type VisualManifest = {
@@ -54,7 +58,7 @@ export function VisualAssetsStudio() {
   const zh = locale === "zh-CN";
   const [manifest, setManifest] = useState<VisualManifest | null>(null);
   const [loading, setLoading] = useState(true);
-  const [studioTab, setStudioTab] = useState<"wallpapers" | "icons">("wallpapers");
+  const [studioTab, setStudioTab] = useState<"wallpapers" | "icons" | "fonts" | "effects">("wallpapers");
   const [category, setCategory] = useState<CategoryFilter>("all");
   const [prefs, setPrefs] = useState<VisualPreferences>(() => readVisualPreferences());
   const [customs, setCustoms] = useState<CustomVisualAsset[]>([]);
@@ -146,8 +150,10 @@ export function VisualAssetsStudio() {
       bgOpacity: DEFAULT_BG_OPACITY,
       heroVisual: DEFAULT_HERO_VISUAL,
       pipelineVisual: DEFAULT_PIPELINE_VISUAL,
-      iconWeight: "regular",
-      iconTone: "neutral",
+      uiFont: "inter",
+      codeFont: "jetbrains",
+      motionPreset: "tactile",
+      ambientEffect: "none",
     });
     setPrefs(next);
     toast.success(zh ? "已恢复默认暗哑视觉配置" : "Restored default visual assets");
@@ -253,7 +259,7 @@ export function VisualAssetsStudio() {
           </div>
         </header>
 
-        {/* Top-level Studio Mode Tabs: Wallpapers vs UI Icons System */}
+        {/* Top-level Studio Mode Tabs: Wallpapers / UI Icons / Fonts / Effects */}
         <div className="visual-studio-tabs" role="tablist" aria-label={t("视觉资产模块切换")}>
           <button
             type="button"
@@ -263,7 +269,7 @@ export function VisualAssetsStudio() {
             onClick={() => { playSfx("tick"); setStudioTab("wallpapers"); }}
           >
             <ImageIcon size={15} />
-            {zh ? `动漫壁纸与背景资产 (${allItems.length})` : `Wallpapers & Art (${allItems.length})`}
+            {zh ? `壁纸与背景 (${allItems.length})` : `Wallpapers (${allItems.length})`}
           </button>
           <button
             type="button"
@@ -273,23 +279,64 @@ export function VisualAssetsStudio() {
             onClick={() => { playSfx("tick"); setStudioTab("icons"); }}
           >
             <Sparkles size={15} />
-            {zh ? `全站 UI 图标与线条系统 (${TOTAL_ICON_COUNT})` : `UI Icons & Stroke System (${TOTAL_ICON_COUNT})`}
+            {zh ? `UI 图标库 (${TOTAL_ICON_COUNT})` : `UI Icons (${TOTAL_ICON_COUNT})`}
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={studioTab === "fonts"}
+            className={`visual-studio-tab${studioTab === "fonts" ? " is-active" : ""}`}
+            onClick={() => { playSfx("tick"); setStudioTab("fonts"); }}
+          >
+            <Type size={15} />
+            {zh ? `字体资产 (${TOTAL_FONT_COUNT})` : `Font Library (${TOTAL_FONT_COUNT})`}
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={studioTab === "effects"}
+            className={`visual-studio-tab${studioTab === "effects" ? " is-active" : ""}`}
+            onClick={() => { playSfx("tick"); setStudioTab("effects"); }}
+          >
+            <Zap size={15} />
+            {zh ? `动效与特效 (${TOTAL_EFFECT_COUNT})` : `Motion & Effects (${TOTAL_EFFECT_COUNT})`}
           </button>
         </div>
 
         {studioTab === "icons" ? (
-          <VisualIconCatalog
-            iconWeight={prefs.iconWeight}
-            iconTone={prefs.iconTone}
-            onChangeWeight={(iconWeight) => {
+          <VisualIconCatalog />
+        ) : studioTab === "fonts" ? (
+          <VisualFontsCatalog
+            uiFont={prefs.uiFont}
+            codeFont={prefs.codeFont}
+            onSelectUiFont={(uiFont) => {
               playSfx("tick");
-              setPrefs(updateVisualPreference({ iconWeight }));
-              toast.success(zh ? "已应用全站图标线宽" : "Applied site-wide icon weight");
+              setPrefs(updateVisualPreference({ uiFont }));
+              toast.success(zh ? "已切换全站界面字体" : "Updated site-wide UI font");
             }}
-            onChangeTone={(iconTone) => {
+            onSelectCodeFont={(codeFont) => {
               playSfx("tick");
-              setPrefs(updateVisualPreference({ iconTone }));
-              toast.success(zh ? "已应用全站图标风格" : "Applied site-wide icon style");
+              setPrefs(updateVisualPreference({ codeFont }));
+              toast.success(zh ? "已切换全站代码等宽字体" : "Updated site-wide code font");
+            }}
+          />
+        ) : studioTab === "effects" ? (
+          <VisualEffectsCatalog
+            motionPreset={prefs.motionPreset}
+            ambientEffect={prefs.ambientEffect}
+            onSelectMotion={(motionPreset) => {
+              playSfx("tick");
+              setPrefs(updateVisualPreference({ motionPreset }));
+              toast.success(zh ? "已切换全站交互动效" : "Updated site-wide interaction motion");
+            }}
+            onToggleAmbient={(ambientEffect) => {
+              playSfx("tick");
+              setPrefs(updateVisualPreference({ ambientEffect }));
+              toast.success(
+                ambientEffect === "none"
+                  ? (zh ? "已关闭全站氛围特效" : "Disabled ambient effect")
+                  : (zh ? "已全站开启氛围特效" : "Enabled site-wide ambient effect"),
+              );
             }}
           />
         ) : (

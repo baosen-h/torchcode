@@ -247,7 +247,6 @@ def mobile_width(page, base):
 
 def workflow_results(browser, base, problem):
     checks = {
-        "random-draw": lambda page: random_draw(page, base),
         "database-link": lambda page: architecture_link(page, base, 'a[href="/architecture/database"]', "/architecture/database", ".database-domains"),
         "course-link": lambda page: architecture_link(page, base, '.architecture-change-link[href*="custom_fd69389368ad550182b6eb86bcc9a8bd"]', "/problems/", ".task-title-row h1"),
         "library-search": lambda page: search_library(page, base),

@@ -1,0 +1,62 @@
+{
+  "change": {
+    "id": "companion-overflow-icon-alignment-fonts-effects-and-no-random",
+    "date": "2026-12-22",
+    "title": {
+      "zh-CN": "修复本机伴侣弹窗横向溢出、统一全站资产图标、上线字体库与动效特效库并移除题库随机推荐条",
+      "en": "Fix Local Companion overflow, align site-wide icons, launch Font & Motion/Effects libraries, and remove Random Problem bar"
+    },
+    "summary": {
+      "zh-CN": "一次性完成 4 项体验升级：1) 修复本机伴侣弹窗因超长 PowerShell 路径撑爆宽度导致的横向滚动条与「停止运行」按钮截断，自动收束为简洁环境名称并支持按需展开完整路径；2) 顶栏语言选择器补齐 <Languages /> 图标、文档入口统一改用资产库 <FileText />，全站导航与资产库 1:1 对齐；3) 在 /visual-assets 移除了冗余的「全站图标风格」开关，并下载自托管 6 套 Fontsource OFL WOFF2 字体（共 8 套 UI/代码字体）+ 8 套交互动效与氛围特效（Canvas 星尘/余烬粒子、极光、微点阵与交互试玩按钮）支持一键生效整站；4) 彻底移除题库页「随机推荐」横条与对应旧测试项，界面回归清爽聚焦。",
+      "en": "Delivered four focused improvements: (1) eliminated horizontal overflow and clipped Stop buttons in LocalCompanionModal by constraining grid/select widths, sanitizing noisy PowerShell paste strings into concise labels, and adding an expandable raw-path toggle; (2) aligned live top-bar icons 1:1 with the Visual Asset Library (<Languages /> on language switcher, <FileText /> for Docs across nav and Overview); (3) removed icon style toggles and expanded /visual-assets into a 4-tab hub with self-hosted OFL WOFF2 Font Library (8 UI/code typefaces) and Motion & Ambient Effects Library (4 interactive presets + 4 live ambient overlays); (4) removed the Random Problem strip from /problems and measure_quality.py."
+    }
+  },
+  "problem": {
+    "key": "torchcode-build.env-label-sanitizer-for-compact-modal",
+    "title": "清洗冗长终端环境命令为弹窗可读短标签",
+    "title_en": "Sanitize Raw Shell Activation Strings into Concise Runtime Labels",
+    "difficulty": "Easy",
+    "categories": [
+      "Web 开发与数据工程/前端组件与设计系统"
+    ],
+    "description": "实现 `format_env_label(raw: str, discovered: dict[str, str], max_len: int = 44) -> str`，把项目里残留的冗长 PowerShell 激活命令或路径清洗成不会撑爆弹窗宽度的短标签。\n\n### 函数签名\n```python\ndef format_env_label(raw: str, discovered: dict[str, str], max_len: int = 44) -> str:\n    pass\n```\n\n### 行为要求\n- 去除 `raw` 前后空白；若为空返回 `\"\"`。\n- 若 `raw` 命中 `discovered`（命令 → 友好名称映射），直接返回对应友好名称。\n- 若 `raw` 包含 `<dir>/.venv` 或 `<dir>\\.venv`（大小写不敏感），提取紧邻 `.venv` 之前的目录名返回 `\"<dir> (.venv)\"`。\n- 否则若长度超过 `max_len`，返回 `raw[:20] + \"...\" + raw[-18:]`；未超长原样返回。",
+    "description_en": "Implement `format_env_label(raw: str, discovered: dict[str, str], max_len: int = 44) -> str` to turn long raw shell activation strings into concise labels that never overflow modal select controls.\n\n### Signature\n```python\ndef format_env_label(raw: str, discovered: dict[str, str], max_len: int = 44) -> str:\n    pass\n```\n\n### Requirements\n- Strip whitespace; return `\"\"` if empty.\n- Return `discovered[cleaned]` when present.\n- If `cleaned` contains `<dir>/.venv` or `<dir>\\.venv`, return `\"<dir> (.venv)\"`.\n- Otherwise truncate strings longer than `max_len` to `cleaned[:20] + \"...\" + cleaned[-18:]`.",
+    "examples": [
+      {
+        "input": "format_env_label('(& F:\\\\Desktop\\\\assignment1-basics\\\\.venv\\\\Scripts\\\\Activate.ps1)', {})",
+        "output": "'assignment1-basics (.venv)'",
+        "explanation": "从冗长 PowerShell 激活命令中直接提取 .venv 所属目录名，避免撑宽弹窗。",
+        "explanation_en": "Extracts the parent folder name of .venv from noisy PowerShell activation text."
+      },
+      {
+        "input": "format_env_label('cd ~/a2 && uv run', {'cd ~/a2 && uv run': 'WSL2 · a2 (RTX 3060)'})",
+        "output": "'WSL2 · a2 (RTX 3060)'",
+        "explanation": "命中自动发现环境映射时直接展示友好名称。",
+        "explanation_en": "Returns the friendly discovered name when matched."
+      }
+    ],
+    "initial_code": "# ✏️ YOUR IMPLEMENTATION HERE\n\ndef format_env_label(raw: str, discovered: dict[str, str], max_len: int = 44) -> str:\n    pass\n",
+    "solution": "### 背景与直觉\n下拉框若直接塞入 160 字符的原始 PowerShell 粘贴文本，在未限制 `min-width: 0` 时会直接把整张模态框撑出横向滚动条。先做语义清洗再配合 CSS 截断是治本之道。\n\n### 核心思路与手算推演\n先 `.strip()`，优先查 `discovered` 字典；未命中时用正则 `r\"([^\\\\/]+)[\\\\/]\\.venv\"` 提取目录名；最后兜底做头尾省略截断。\n\n### 完整代码\n```python\nimport re\n\n\ndef format_env_label(raw: str, discovered: dict[str, str], max_len: int = 44) -> str:\n    cleaned = (raw or \"\").strip()\n    if not cleaned:\n        return \"\"\n    if cleaned in discovered:\n        return discovered[cleaned]\n    match = re.search(r\"([^\\\\/\\s\"']+)[\\\\/]\\.venv\", cleaned, re.IGNORECASE)\n    if match:\n        return f\"{match.group(1)} (.venv)\"\n    if len(cleaned) > max_len:\n        return f\"{cleaned[:20]}...{cleaned[-18:]}\"\n    return cleaned\n```\n\n### 复杂度分析\n时间与空间复杂度均为 `O(L)`（`L` 为输入字符串长度）。\n\n### 常见误区\n正则字符类里忘记排除引号与空白会把整条 PowerShell 命令前缀一起匹配进去。\n\n**一句话记住**：优先展示已发现友好名，其次抽 `.venv` 目录名，最后头尾截断防撑爆。",
+    "solution_en": "### Context & Intuition\nDumping a 160-character pasted PowerShell prompt directly into a `<Select>` stretches flex/grid modals horizontally. Semantic label formatting keeps runtime selectors crisp.\n\n### Core Idea & Hand-Worked Trace\nStrip input, look up `discovered`, extract the folder before `.venv` via regex, and fall back to head+tail truncation.\n\n### Complete Code\n```python\nimport re\n\n\ndef format_env_label(raw: str, discovered: dict[str, str], max_len: int = 44) -> str:\n    cleaned = (raw or \"\").strip()\n    if not cleaned:\n        return \"\"\n    if cleaned in discovered:\n        return discovered[cleaned]\n    match = re.search(r\"([^\\\\/\\s\"']+)[\\\\/]\\.venv\", cleaned, re.IGNORECASE)\n    if match:\n        return f\"{match.group(1)} (.venv)\"\n    if len(cleaned) > max_len:\n        return f\"{cleaned[:20]}...{cleaned[-18:]}\"\n    return cleaned\n```\n\n### Complexity Analysis\n`O(L)` time and space.\n\n### Common Pitfalls\nNot excluding quotes and whitespace in the `.venv` folder capture group grabs shell prefixes.\n\n**Key Takeaway**: Map discovered names first, extract `.venv` folder names second, and truncate as fallback.",
+    "test_cases": [
+      {
+        "id": "extracts_venv_from_powershell",
+        "name": "从冗长 PowerShell 命令提取 .venv 目录名",
+        "enabled": true,
+        "code": "raw = '(base) PS F:\\\\Desktop> (Set-ExecutionPolicy RemoteSigned) ; (& f:\\\\Desktop\\\\job\\\\assignment1-basics\\\\.venv\\\\Scripts\\\\Activate.ps1)'\nassert format_env_label(raw, {}) == 'assignment1-basics (.venv)'"
+      },
+      {
+        "id": "discovered_and_truncation",
+        "name": "优先命中发现映射并对长串做头尾省略",
+        "enabled": true,
+        "code": "assert format_env_label('cd ~/a2 && uv run', {'cd ~/a2 && uv run': 'WSL2 · a2'}) == 'WSL2 · a2'\nlong_cmd = 'python3 /opt/very/long/custom/path/to/my/special/interpreter/bin/python'\nres = format_env_label(long_cmd, {}, max_len=44)\nassert res == long_cmd[:20] + '...' + long_cmd[-18:]"
+      },
+      {
+        "id": "empty_and_short",
+        "name": "空串与短路径原样处理",
+        "enabled": true,
+        "code": "assert format_env_label('   ', {}) == ''\nassert format_env_label('/usr/bin/python3', {}) == '/usr/bin/python3'"
+      }
+    ]
+  }
+}
