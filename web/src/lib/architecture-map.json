@@ -221,6 +221,20 @@
   ],
   "changes": [
     {
+      "id": "visual-assets-icon-catalog-and-global-icon-style",
+      "date": "2026-12-22",
+      "title": {
+        "zh-CN": "视觉资产页新增 10 大类 140+ 全站 UI 图标库与实时线宽/双色风格调节",
+        "en": "10-category 140+ Web UI Icon Catalog & live global icon stroke/tone controls on /visual-assets"
+      },
+      "summary": {
+        "zh-CN": "在独立视觉资产工坊 /visual-assets 新增「全站 UI 图标与线条系统」标签页：1) 完整覆盖 Navigation、User、Communication、Media、Files/Data、Commerce、Status、View/Layout、Dev/AI、Misc 十大类共 140+ 枚 Lucide 图标，支持中英文关键词实时搜索与点击一键复制 JSX；2) 提供全站实时图标线宽（纤细 1.4 / 标准 1.75 / 清晰 2.15）与风格切换（冷静线条 / 暖橙点睛 / 柔和双色），立即持久化并作用于整站界面；3) 图标库仅按需打包在 /visual-assets 路由，零增加首页与题库首屏体积。",
+        "en": "Added a dedicated UI Icons & Stroke System tab inside /visual-assets: (1) 140+ searchable Lucide Web UI icons organized across Navigation, User, Communication, Media, Files/Data, Commerce, Status, View/Layout, Dev/AI, and Misc with 1-click JSX snippet copy; (2) live global icon stroke-width (Thin 1.4 / Regular 1.75 / Bold 2.15) and style tone (Crisp Line / Ember Accent / Soft Duotone) persisted to localStorage and applied site-wide; (3) scoped strictly to the /visual-assets route bundle with zero main-page JS overhead."
+      },
+      "problemKey": "torchcode-build.ui-icon-catalog-filter",
+      "problemId": "custom_bdef40df999c5258b5bd113f2785f345"
+    },
+    {
       "id": "wsl-gpu-auto-fallback-and-companion-env-selector",
       "date": "2026-12-22",
       "title": {

@@ -137,7 +137,8 @@
           "torchcode-build.visual-asset-cleanup-and-stitch-layout",
           "torchcode-build.wsl-utf16-mixed-stream-decoder",
           "torchcode-build.bezier-topology-and-standards-cleanup",
-          "torchcode-build.wsl-shared-gpu-env-selector"
+          "torchcode-build.wsl-shared-gpu-env-selector",
+          "torchcode-build.ui-icon-catalog-filter"
         ]
       },
       {
@@ -5017,6 +5018,54 @@
           "name": "全部损坏时返回 None",
           "enabled": true,
           "code": "assert pick_best_runtime([{'path': 'bad', 'executable': False, 'has_torch': True, 'has_numpy': True, 'has_cuda': True}]) is None\nassert pick_best_runtime([]) is None"
+        }
+      ]
+    },
+    {
+      "key": "torchcode-build.ui-icon-catalog-filter",
+      "title": "按分类与中英文关键词检索 UI 图标目录",
+      "title_en": "Filter and Rank a Categorized Bilingual UI Icon Catalog",
+      "difficulty": "Easy",
+      "categories": [
+        "Web 开发与数据工程/前端组件与设计系统"
+      ],
+      "description": "实现 `search_icon_catalog(catalog: list[dict], category: str, query: str) -> list[str]`，用于按分类与中英文关键词过滤 UI 图标目录并返回匹配的图标名列表。\n\n### 函数签名\n```python\ndef search_icon_catalog(catalog: list[dict], category: str, query: str) -> list[str]:\n    pass\n```\n\n### 行为要求\n- 每条目录项含 `name: str`、`zh: str`、`category: str`、`keywords: str`。\n- 当 `category != \"all\"` 时仅保留 `item[\"category\"] == category` 的图标。\n- 将 `query.strip().lower()` 作为子串匹配 `name.lower()`、`zh.lower()` 或 `keywords.lower()`；空查询返回该分类下全部图标名。\n- 保持原目录顺序返回 `name` 列表。",
+      "description_en": "Implement `search_icon_catalog(catalog: list[dict], category: str, query: str) -> list[str]` to filter a bilingual UI icon catalog by category and substring query.\n\n### Signature\n```python\ndef search_icon_catalog(catalog: list[dict], category: str, query: str) -> list[str]:\n    pass\n```\n\n### Requirements\n- Each entry has `name: str`, `zh: str`, `category: str`, and `keywords: str`.\n- Filter by `category` unless `category == \"all\"`.\n- Match `query.strip().lower()` against `name`, `zh`, or `keywords` (case-insensitive); return matching `name` values preserving order.",
+      "examples": [
+        {
+          "input": "search_icon_catalog([{\"name\": \"Terminal\", \"zh\": \"终端\", \"category\": \"dev\", \"keywords\": \"bash wsl\"}, {\"name\": \"Bell\", \"zh\": \"通知\", \"category\": \"communication\", \"keywords\": \"alert\"}], \"all\", \"wsl\")",
+          "output": "['Terminal']",
+          "explanation": "按关键词 wsl 跨分类匹配到 Terminal 图标。",
+          "explanation_en": "Matches Terminal via keyword 'wsl' across all categories."
+        },
+        {
+          "input": "search_icon_catalog([{\"name\": \"Terminal\", \"zh\": \"终端\", \"category\": \"dev\", \"keywords\": \"bash\"}, {\"name\": \"Sparkles\", \"zh\": \"灵感\", \"category\": \"dev\", \"keywords\": \"ai\"}], \"dev\", \"\")",
+          "output": "['Terminal', 'Sparkles']",
+          "explanation": "空查询返回 dev 分类下全部图标并保持原序。",
+          "explanation_en": "Empty query returns all icons in the 'dev' category in original order."
+        }
+      ],
+      "initial_code": "# ✏️ YOUR IMPLEMENTATION HERE\n\ndef search_icon_catalog(catalog: list[dict], category: str, query: str) -> list[str]:\n    pass\n",
+      "solution": "### 背景与直觉\n图标资产库包含上百枚图标，支持分类筛选加中英文/别名子串检索能让设计者和开发者在 1 秒内定位目标图标。\n\n### 核心思路与手算推演\n先对 `query` 去空白转小写；遍历目录时跳过不匹配分类的条目，若 `q` 非空则检查 `q` 是否出现在 `name`、`zh` 或 `keywords` 中，命中即追加 `item[\"name\"]`。\n\n### 完整代码\n```python\ndef search_icon_catalog(catalog: list[dict], category: str, query: str) -> list[str]:\n    q = query.strip().lower()\n    out: list[str] = []\n    for item in catalog:\n        if category != \"all\" and item[\"category\"] != category:\n            continue\n        if not q or q in item[\"name\"].lower() or q in item[\"zh\"].lower() or q in item[\"keywords\"].lower():\n            out.append(item[\"name\"])\n    return out\n```\n\n### 复杂度分析\n时间复杂度 `O(N * L)`（`N` 为图标数，`L` 为单条文本长度），空间复杂度 `O(N)`。\n\n### 常见误区\n忘记对 `query` 调用 `.strip().lower()` 会导致带空格或大写输入（如 `\" AI \"`）匹配失败。\n\n**一句话记住**：先归一查询串，再按分类 + 三字段子串保序过滤。",
+      "solution_en": "### Context & Intuition\nWith 140+ icons across 10 categories, combining category filtering with case-insensitive bilingual substring matching makes finding icons instant.\n\n### Core Idea & Hand-Worked Trace\nNormalize `query` via `.strip().lower()`, filter by `category` unless `'all'`, and test substring inclusion across `name`, `zh`, and `keywords`.\n\n### Complete Code\n```python\ndef search_icon_catalog(catalog: list[dict], category: str, query: str) -> list[str]:\n    q = query.strip().lower()\n    out: list[str] = []\n    for item in catalog:\n        if category != \"all\" and item[\"category\"] != category:\n            continue\n        if not q or q in item[\"name\"].lower() or q in item[\"zh\"].lower() or q in item[\"keywords\"].lower():\n            out.append(item[\"name\"])\n    return out\n```\n\n### Complexity Analysis\nTime `O(N * L)`, extra space `O(N)`.\n\n### Common Pitfalls\nNot trimming or lowercasing `query` causes misses on padded or uppercase searches.\n\n**Key Takeaway**: Normalize query once, then filter by category and bilingual fields in order.",
+      "test_cases": [
+        {
+          "id": "keyword_and_zh_search",
+          "name": "中英文与别名关键词检索",
+          "enabled": true,
+          "code": "cat = [\n    {'name': 'Terminal', 'zh': '终端', 'category': 'dev', 'keywords': 'bash wsl'},\n    {'name': 'Database', 'zh': '数据库', 'category': 'files', 'keywords': 'sqlite'},\n    {'name': 'Bell', 'zh': '通知', 'category': 'communication', 'keywords': 'alert'},\n]\nassert search_icon_catalog(cat, 'all', '  WSL ') == ['Terminal']\nassert search_icon_catalog(cat, 'all', '数据') == ['Database']\nassert search_icon_catalog(cat, 'dev', 'sqlite') == []"
+        },
+        {
+          "id": "category_empty_query",
+          "name": "按分类返回全部图标并保序",
+          "enabled": true,
+          "code": "cat = [\n    {'name': 'Home', 'zh': '首页', 'category': 'navigation', 'keywords': 'index'},\n    {'name': 'Route', 'zh': '路径', 'category': 'navigation', 'keywords': 'flow'},\n    {'name': 'Bot', 'zh': '智能体', 'category': 'dev', 'keywords': 'ai'},\n]\nassert search_icon_catalog(cat, 'navigation', '') == ['Home', 'Route']\nassert search_icon_catalog(cat, 'all', '   ') == ['Home', 'Route', 'Bot']"
+        },
+        {
+          "id": "no_match",
+          "name": "无匹配结果返回空列表",
+          "enabled": true,
+          "code": "assert search_icon_catalog([{'name': 'Star', 'zh': '星标', 'category': 'commerce', 'keywords': 'rating'}], 'all', 'nonexistent') == []"
         }
       ]
     }

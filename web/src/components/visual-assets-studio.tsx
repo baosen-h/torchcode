@@ -35,6 +35,7 @@ import {
   type VisualPreferences,
 } from "@/lib/visual-assets";
 import { Slider } from "./primitives";
+import { TOTAL_ICON_COUNT, VisualIconCatalog } from "./visual-icon-catalog";
 
 type VisualManifest = {
   anchor?: {
@@ -53,6 +54,7 @@ export function VisualAssetsStudio() {
   const zh = locale === "zh-CN";
   const [manifest, setManifest] = useState<VisualManifest | null>(null);
   const [loading, setLoading] = useState(true);
+  const [studioTab, setStudioTab] = useState<"wallpapers" | "icons">("wallpapers");
   const [category, setCategory] = useState<CategoryFilter>("all");
   const [prefs, setPrefs] = useState<VisualPreferences>(() => readVisualPreferences());
   const [customs, setCustoms] = useState<CustomVisualAsset[]>([]);
@@ -144,6 +146,8 @@ export function VisualAssetsStudio() {
       bgOpacity: DEFAULT_BG_OPACITY,
       heroVisual: DEFAULT_HERO_VISUAL,
       pipelineVisual: DEFAULT_PIPELINE_VISUAL,
+      iconWeight: "regular",
+      iconTone: "neutral",
     });
     setPrefs(next);
     toast.success(zh ? "已恢复默认暗哑视觉配置" : "Restored default visual assets");
@@ -249,6 +253,47 @@ export function VisualAssetsStudio() {
           </div>
         </header>
 
+        {/* Top-level Studio Mode Tabs: Wallpapers vs UI Icons System */}
+        <div className="visual-studio-tabs" role="tablist" aria-label={t("视觉资产模块切换")}>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={studioTab === "wallpapers"}
+            className={`visual-studio-tab${studioTab === "wallpapers" ? " is-active" : ""}`}
+            onClick={() => { playSfx("tick"); setStudioTab("wallpapers"); }}
+          >
+            <ImageIcon size={15} />
+            {zh ? `动漫壁纸与背景资产 (${allItems.length})` : `Wallpapers & Art (${allItems.length})`}
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={studioTab === "icons"}
+            className={`visual-studio-tab${studioTab === "icons" ? " is-active" : ""}`}
+            onClick={() => { playSfx("tick"); setStudioTab("icons"); }}
+          >
+            <Sparkles size={15} />
+            {zh ? `全站 UI 图标与线条系统 (${TOTAL_ICON_COUNT})` : `UI Icons & Stroke System (${TOTAL_ICON_COUNT})`}
+          </button>
+        </div>
+
+        {studioTab === "icons" ? (
+          <VisualIconCatalog
+            iconWeight={prefs.iconWeight}
+            iconTone={prefs.iconTone}
+            onChangeWeight={(iconWeight) => {
+              playSfx("tick");
+              setPrefs(updateVisualPreference({ iconWeight }));
+              toast.success(zh ? "已应用全站图标线宽" : "Applied site-wide icon weight");
+            }}
+            onChangeTone={(iconTone) => {
+              playSfx("tick");
+              setPrefs(updateVisualPreference({ iconTone }));
+              toast.success(zh ? "已应用全站图标风格" : "Applied site-wide icon style");
+            }}
+          />
+        ) : (
+        <>
         {/* Live Equipped Slots & Opacity Control Bar */}
         <section className="visual-control-bar" aria-label={t("当前生效的视觉配置")}>
           <div className="visual-slot-pill">
@@ -486,6 +531,8 @@ export function VisualAssetsStudio() {
               );
             })}
           </section>
+        )}
+        </>
         )}
 
         {/* Fullscreen Lightbox */}

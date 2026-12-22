@@ -2610,3 +2610,16 @@ html[data-has-wallpaper="true"] .visual-card {
   background: color-mix(in srgb, var(--surface-1) 82%, transparent);
   backdrop-filter: blur(12px);
 }
+
+/* Global Icon Weight & Style Controls (configured on /visual-assets) */
+html[data-icon-weight] svg.lucide {
+  stroke-width: var(--tc-icon-stroke-width, 1.75);
+}
+html[data-icon-tone="ember"] .site-header nav a svg.lucide,
+html[data-icon-tone="ember"] .home-shortcut-card svg.lucide,
+html[data-icon-tone="ember"] .visual-icon-glyph svg.lucide {
+  color: var(--accent-warm);
+}
+html[data-icon-tone="duotone"] svg.lucide {
+  fill: color-mix(in srgb, currentColor 14%, transparent);
+}

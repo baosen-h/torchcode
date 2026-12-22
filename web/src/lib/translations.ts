@@ -1647,4 +1647,11 @@ export const ENGLISH: Record<string, string> = {
   "选择本项目运行环境": "Select project runtime environment",
   "自动复用本机 WSL2 GPU/PyTorch 环境（推荐）": "Auto-reuse local WSL2 GPU/PyTorch env (Recommended)",
   "运行链路：自动解包项目代码 → 复用选中的 WSL2 GPU 环境 → 执行 run.sh（多个 PyTorch/GPU 项目直接共用同一套 WSL2 环境，无需在 Windows F 盘重复配置 .venv）": "Execution chain: unpack project code -> reuse selected WSL2 GPU env -> run.sh (multiple PyTorch/GPU projects share one WSL2 GPU env without creating separate Windows .venv folders).",
+  "视觉资产模块切换": "Visual Studio Mode",
+  "全站 UI 图标与线条系统": "Global UI Icon & Stroke System",
+  "全站图标线宽": "Global Icon Stroke",
+  "全站图标风格": "Global Icon Style",
+  "搜索 UI 图标": "Search UI icons",
+  "图标分类": "Icon Categories",
+  "没有匹配的图标，换个关键词试试。": "No matching icons found — try another keyword.",
 };
