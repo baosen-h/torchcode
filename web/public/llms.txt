@@ -25,6 +25,7 @@
 - Claim approved batch: `python scripts/wish.py next --model <model>`
 - Complete after verification & push to `main`: `python scripts/wish.py done <id> --merged --note "<summary>"`
 - Report blocker: `python scripts/wish.py block <id> "<reason>"`
+- Human feel/feedback reopen API: `POST /api/wishes/{id}/feedback` (appends `## 体验反馈` to spec and reopens/pins the wish for Agent iteration)
 
 ## Engineering Invariants
 - Style North Star: short & clear, 1 primary CTA per screen, >= 12px controls, unified dark/light tokens, aligned 1640px shell.

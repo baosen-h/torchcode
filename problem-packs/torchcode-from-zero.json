@@ -126,7 +126,8 @@
           "torchcode-build.batch-claim-wishes-with-limit",
           "torchcode-build.safe-i18n-template-filter",
           "torchcode-build.resolve-layered-cli-config",
-          "torchcode-build.build-agent-manifest-summary"
+          "torchcode-build.build-agent-manifest-summary",
+          "torchcode-build.append-human-feel-feedback"
         ]
       },
       {
@@ -4526,6 +4527,54 @@
           "name": "不修改输入字典与列表",
           "enabled": true,
           "code": "routes = {'b': '/b', 'secret_url': '/s'}\ncaps = ['x', 'y']\nbuild_agent_manifest('T', routes, caps, 1)\nassert routes == {'b': '/b', 'secret_url': '/s'} and caps == ['x', 'y']"
+        }
+      ]
+    },
+    {
+      "key": "torchcode-build.append-human-feel-feedback",
+      "title": "为许愿池实现体感反馈追加与长度裁剪",
+      "title_en": "Append timestamped human-feel feedback to a wish spec with length cap",
+      "difficulty": "Easy",
+      "categories": [
+        "Agent 与检索系统/智能体协作与流程控制"
+      ],
+      "description": "实现 `append_feel_feedback(spec_md, feel, stamp, max_chars)`，在已有需求说明末尾追加带时间戳的体验反馈段落，并在超长时保留最新内容。\n\n### 函数签名\n```python\ndef append_feel_feedback(\n    spec_md: str,\n    feel: str,\n    stamp: str,\n    max_chars: int = 20000,\n) -> str:\n    pass\n```\n\n### 行为要求\n- 去除 `spec_md` 与 `feel` 首尾空白；若 `feel` 为空则抛出 `ValueError`。\n- 构造新段落 `f\"## 体验反馈（{stamp.strip()}）\\n\\n{cleaned_feel}\"`；若原 `spec_md` 非空则用 `\"\\n\\n\"` 拼接，否则直接返回该段落。\n- 若拼接结果长度超过 `max_chars`（`max_chars > 0`），保留末尾最新的 `max_chars` 个字符。",
+      "description_en": "Implement `append_feel_feedback(spec_md, feel, stamp, max_chars)` to append a timestamped human-feel feedback section to an existing wish spec while keeping the newest content within `max_chars`.\n\n### Signature\n```python\ndef append_feel_feedback(\n    spec_md: str,\n    feel: str,\n    stamp: str,\n    max_chars: int = 20000,\n) -> str:\n    pass\n```\n\n### Requirements\n- Strip `spec_md` and `feel`; raise `ValueError` if `feel` is empty after stripping.\n- Format the new block as `f\"## 体验反馈（{stamp.strip()}）\\n\\n{cleaned_feel}\"`; join with `\"\\n\\n\"` if `spec_md` is non-empty, else return the block alone.\n- If the combined string exceeds `max_chars` (`max_chars > 0`), keep the trailing `max_chars` characters.",
+      "examples": [
+        {
+          "input": "append_feel_feedback('原需求', '弹窗太宽', '2026-12-22 13:40')",
+          "output": "'原需求\\n\\n## 体验反馈（2026-12-22 13:40）\\n\\n弹窗太宽'",
+          "explanation": "原需求非空时以空行拼接带时间戳的体验反馈。",
+          "explanation_en": "Joins the existing spec and timestamped feedback with a blank line."
+        },
+        {
+          "input": "append_feel_feedback('', '字体偏小', '2026-12-22 13:45', max_chars=8)",
+          "output": "'5）\\n\\n字体偏小'",
+          "explanation": "超出 max_chars 时保留最新末尾内容。",
+          "explanation_en": "Keeps the trailing max_chars characters when exceeding the budget."
+        }
+      ],
+      "initial_code": "# ✏️ YOUR IMPLEMENTATION HERE\n\ndef append_feel_feedback(\n    spec_md: str,\n    feel: str,\n    stamp: str,\n    max_chars: int = 20000,\n) -> str:\n    pass\n",
+      "solution": "### 背景与直觉\n许愿池允许用户对已交付功能反复提交直观体感反馈。追加到 `spec_md` 末尾并按最大长度保留尾部，可确保执行 Agent 始终看到最新的用户反馈且不突破数据库字段上限。\n\n### 核心思路与手算推演\n先校验并清洗 `feel` 与 `spec_md`，按统一标题格式构造反馈段并拼接；当 `max_chars > 0` 且 `len(combined) > max_chars` 时取 `combined[-max_chars:]`。\n\n### 完整代码\n```python\ndef append_feel_feedback(\n    spec_md: str,\n    feel: str,\n    stamp: str,\n    max_chars: int = 20000,\n) -> str:\n    cleaned_feel = feel.strip()\n    if not cleaned_feel:\n        raise ValueError(\"feel must not be empty\")\n    block = f\"## 体验反馈（{stamp.strip()}）\\n\\n{cleaned_feel}\"\n    existing = spec_md.strip()\n    combined = f\"{existing}\\n\\n{block}\" if existing else block\n    if max_chars > 0 and len(combined) > max_chars:\n        return combined[-max_chars:]\n    return combined\n```\n\n### 复杂度分析\n设原需求与反馈总长度为 $N$，拼接与尾部切片耗时 $O(N)$，额外空间 $O(N)$。\n\n### 常见误区\n超长时截断前部而不是保留尾部会导致最新反馈丢失；忘记 `strip()` 会让纯空白反馈通过校验。\n\n**一句话记住**\n体验反馈追加严守“去空校验 + 双换行拼接 + 超限保尾部”。",
+      "solution_en": "### Context & Intuition\nAppending timestamped feel feedback to `spec_md` and retaining the tail under `max_chars` ensures agents always read the latest user reaction without exceeding storage limits.\n\n### Core Idea & Hand-Worked Trace\nValidate non-empty stripped `feel`, format the feedback heading, join with `\\n\\n` when `spec_md` is non-empty, and slice `combined[-max_chars:]` if over limit.\n\n### Complete Code\n```python\ndef append_feel_feedback(\n    spec_md: str,\n    feel: str,\n    stamp: str,\n    max_chars: int = 20000,\n) -> str:\n    cleaned_feel = feel.strip()\n    if not cleaned_feel:\n        raise ValueError(\"feel must not be empty\")\n    block = f\"## 体验反馈（{stamp.strip()}）\\n\\n{cleaned_feel}\"\n    existing = spec_md.strip()\n    combined = f\"{existing}\\n\\n{block}\" if existing else block\n    if max_chars > 0 and len(combined) > max_chars:\n        return combined[-max_chars:]\n    return combined\n```\n\n### Complexity Analysis\nTime $O(N)$ and space $O(N)$ where $N$ is the combined text length.\n\n### Common Pitfalls\nTruncating from the end drops the newest feedback; skipping `strip()` allows whitespace-only feedback.\n\n**Key Takeaway**\nValidate stripped feedback, join with a blank line, and keep the trailing slice when capped.",
+      "test_cases": [
+        {
+          "id": "append_and_empty_spec",
+          "name": "空需求与已有需求追加",
+          "enabled": true,
+          "code": "assert append_feel_feedback('', '  更紧凑些  ', '2026-12-22 13:40') == '## 体验反馈（2026-12-22 13:40）\\n\\n更紧凑些'\nassert append_feel_feedback('  原需求  ', '按钮太亮', '2026-12-22 13:41') == '原需求\\n\\n## 体验反馈（2026-12-22 13:41）\\n\\n按钮太亮'"
+        },
+        {
+          "id": "tail_truncation",
+          "name": "超长时保留末尾最新反馈",
+          "enabled": true,
+          "code": "res = append_feel_feedback('A' * 50, '最新反馈', '2026-12-22 13:45', max_chars=25)\nassert len(res) == 25 and res.endswith('最新反馈')"
+        },
+        {
+          "id": "reject_blank_feel",
+          "name": "拒绝空白反馈",
+          "enabled": true,
+          "code": "try:\n    append_feel_feedback('ok', '   \\n ', '2026-12-22 13:45')\n    assert False, 'expected ValueError'\nexcept ValueError:\n    pass"
         }
       ]
     }

@@ -1,0 +1,40 @@
+{
+  "protocol": 2,
+  "date": "2026-12-22",
+  "previous_release": "99c87c2",
+  "current_release": "wishlist-human-feel-loop-and-intent-first-ui",
+  "comparison_id": "ci-cache-chrome159-20261222",
+  "profile": "windows-local-v2",
+  "runs": 9,
+  "dataset_sha256": "9940cfac68f8d6a88e25541e015c3f5cf57e9b065a60d71c32993d025c10918e",
+  "metrics": {
+    "library-desktop": {
+      "before_ms": 292,
+      "after_ms": 134,
+      "delta_pct": -54.1
+    },
+    "problem-desktop": {
+      "before_ms": 135,
+      "after_ms": 130,
+      "delta_pct": -3.7
+    },
+    "library-mobile": {
+      "before_ms": 1152,
+      "after_ms": 922,
+      "delta_pct": -20.0
+    },
+    "problem-mobile": {
+      "before_ms": 1038,
+      "after_ms": 955,
+      "delta_pct": -8.0
+    }
+  },
+  "measurement_scope": "Single before/after pair on frozen data. All frozen workflows, 95/95 course reference checks, 25/25 wish/feedback/manifest backend tests, Playwright /wishlist visual inspection, design token audit, UX audit, and 8-route accessibility audit passed. Timing differences are descriptive.",
+  "validation": {
+    "wish_feedback_and_manifest_tests": 25,
+    "backend_result": "passed",
+    "wishlist_intent_first_visual_audit": "passed",
+    "design_tokens_ux_and_a11y_audits": "passed",
+    "workflow_failures": 0
+  }
+}

@@ -89,6 +89,12 @@ class WishBlock(BaseModel):
     reason: str = Field(min_length=1, max_length=4000)
 
 
+class WishFeedback(BaseModel):
+    model_config = {"extra": "forbid"}
+    feel: str = Field(min_length=1, max_length=4000)
+    reopen: bool = True
+
+
 class WishConfigUpdate(BaseModel):
     model_config = {"extra": "forbid"}
     auto_consume: bool | None = None
@@ -463,6 +469,39 @@ class WishStore:
             )
         return self.snapshot()
 
+    def add_feedback(self, wish_id: str, body: WishFeedback) -> dict:
+        feel = body.feel.strip()
+        if not feel:
+            raise HTTPException(400, "请先写下你的体验反馈。")
+        with self.connection() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            row = self.wish_row(connection, wish_id)
+            now = timestamp()
+            stamp = now[:16].replace("T", " ")
+            block = f"## 体验反馈（{stamp}）\n\n{feel}"
+            existing = (row["spec_md"] or "").strip()
+            combined = f"{existing}\n\n{block}" if existing else block
+            if len(combined) > MAX_SPEC_CHARS:
+                combined = combined[-MAX_SPEC_CHARS:]
+            if body.reopen:
+                connection.execute("UPDATE wishes SET rank = rank + 1 WHERE id != ?", (wish_id,))
+                connection.execute(
+                    """UPDATE wishes
+                       SET spec_md = ?, status = 'ready', rank = 0,
+                           claimed_by_model = '', branch_name = '', error_log = '', started_at = '', updated_at = ?
+                       WHERE id = ?""",
+                    (combined, now, wish_id),
+                )
+                config = self.config_row(connection)
+                if config["auto_consume"] and not config["target_wish_id"] and int(config["consume_top_n"]) <= 0:
+                    connection.execute("UPDATE wishlist_config SET consume_top_n = 1 WHERE id = 1")
+            else:
+                connection.execute(
+                    "UPDATE wishes SET spec_md = ?, updated_at = ? WHERE id = ?",
+                    (combined, now, wish_id),
+                )
+        return self.snapshot()
+
     def update_config(self, body: WishConfigUpdate) -> dict:
         with self.connection() as connection:
             connection.execute("BEGIN IMMEDIATE")
@@ -563,7 +602,7 @@ def build_wish_prompt(wish: dict, attachments: list[dict], question: str = "") -
         f"# 许愿想法完善（{wish['title']}）",
         "",
         "**回答原则：简短清晰、分点直击本质，禁止客套与长篇铺垫；每条 ≤ 2–3 句，关键结论加粗。**",
-        "**分工说明：我只需把想法和期望说清楚，具体测试与验收由后续执行 Agent 负责，请不要输出测试命令或验收脚本。**",
+        "**分工说明：所有代码、环境配置、文档研究、测试与上线全由执行 Agent 自动完成；我只需把想法和直观感受说清楚，具体测试与验收由后续执行 Agent 负责，请不要输出测试命令或验收脚本，也不要给用户布置任何手动配置或改代码步骤。**",
         "",
         f"**许愿信息**：范围 {wish['scope']} ｜ 优先级 {wish['priority']} ｜ 状态 {wish['status']}",
     ]
@@ -658,6 +697,11 @@ def create_wish_router(store: WishStore, agent_token: str = "") -> APIRouter:
     def release_wish(wish_id: str, request: Request):
         guard(request, True)
         return JSONResponse(store.release(wish_id))
+
+    @router.post("/{wish_id}/feedback")
+    def feedback_wish(wish_id: str, body: WishFeedback, request: Request):
+        guard(request, True)
+        return JSONResponse(store.add_feedback(wish_id, body))
 
     @router.post("/{wish_id}/attachments", status_code=201)
     async def upload_attachment(wish_id: str, request: Request, filename: str = Query(min_length=1, max_length=200)):

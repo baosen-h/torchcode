@@ -220,6 +220,20 @@
   ],
   "changes": [
     {
+      "id": "wishlist-human-feel-loop-and-intent-first-ui",
+      "date": "2026-12-22",
+      "title": {
+        "zh-CN": "许愿池升级为「人只提想法与体感反馈，Agent 全权执行」闭环界面",
+        "en": "Upgrade Wish Pool to an intent-first & human-feel feedback loop where agents own all execution"
+      },
+      "summary": {
+        "zh-CN": "落实「Agent 全权执行、人只提需求与体感反馈」的产品分工：1）新增 POST /api/wishes/{id}/feedback 接口与详情页内嵌「体验反馈 · 让 Agent 继续改」卡片，用户对已交付功能写下直观感受即可自动追加时间戳反馈并重新置顶排入队列；2）在「问 Web AI 完善想法」弹窗内补全「第 2 步：贴回 Web AI 回复一键写入需求说明」，无需反复切窗复制；3）精简「新建许愿」表单，把范围/优先级/置顶收进折叠高级项，用自然语言标签替换 Git 分支与英文 scope 代码；4）同步更新 AGENTS.md、/llms.txt 与全套双语翻译。",
+        "en": "Align Wish Pool with the human-intent / agent-owned-execution contract: (1) add POST /api/wishes/{id}/feedback and an inline Feel & Feedback card so users can report lived UX feel and automatically reopen & pin wishes for agent iteration; (2) add a one-click Step 2 paste-back box inside the Web AI prompt modal; (3) streamline New Wish into an intent-first form with plain-language area labels and tucked engineering options, removing noisy Git branch jargon; (4) sync AGENTS.md, /llms.txt, and full bilingual translations."
+      },
+      "problemKey": "torchcode-build.append-human-feel-feedback",
+      "problemId": "custom_1c3e3284a9f0522492d7ffd5d099f504"
+    },
+    {
       "id": "agent-friendly-llms-manifest-and-primer-geist-craft",
       "date": "2026-12-22",
       "title": {

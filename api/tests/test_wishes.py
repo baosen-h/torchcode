@@ -347,6 +347,27 @@ class WishPoolTests(unittest.TestCase):
         self.assertIn("wishlist", body["routes"])
         self.assertIn("wish_pool_batch_claim", body["capabilities"])
 
+    def test_feedback_appends_human_feel_and_reopens_to_top_of_queue(self):
+        w1 = self.create_wish("第一条愿望", scope="ui")
+        w2 = self.create_wish("第二条愿望", scope="api")
+        done = self.client.post(f"/api/wishes/{w1['id']}/done", json={"merged": True, "note": "首版已上线"})
+        self.assertEqual(done.status_code, 200, done.text)
+        fb = self.client.post(
+            f"/api/wishes/{w1['id']}/feedback",
+            json={"feel": "用起来弹窗还是有点宽，想更紧凑一点。", "reopen": True},
+        )
+        self.assertEqual(fb.status_code, 200, fb.text)
+        wishes = fb.json()["wishes"]
+        self.assertEqual(wishes[0]["id"], w1["id"])
+        self.assertEqual(wishes[0]["status"], "ready")
+        self.assertEqual(wishes[0]["rank"], 0)
+        self.assertIn("## 体验反馈（", wishes[0]["spec_md"])
+        self.assertIn("用起来弹窗还是有点宽，想更紧凑一点。", wishes[0]["spec_md"])
+        self.assertEqual(wishes[1]["id"], w2["id"])
+        # Empty whitespace feedback is rejected
+        bad = self.client.post(f"/api/wishes/{w1['id']}/feedback", json={"feel": "   "})
+        self.assertEqual(bad.status_code, 400)
+
 
 if __name__ == "__main__":
     unittest.main()

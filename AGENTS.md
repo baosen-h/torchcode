@@ -13,6 +13,7 @@
 ## 0.5 Agent Ownership & Agent-Friendly Contract（Agent 负责全部执行，用户只提需求）
 
 - **全权执行**：凡是技术配置（VPS/令牌/CI/部署）、文档研究（设计系统/前端规范）、蓝图落地、页面实拍验收，**全部由 Agent 亲自完成**，绝不把动手步骤或外部阅读作业甩给用户。
+- **人只提意图与感受**：许愿池中若出现 `## 体验反馈（...）` 段落，视为用户基于真实体验提出的最高优先级调优目标；Agent 必须先看实拍页面、直击体感问题完成修复并自动上线。
 - **亲眼验图**：涉及 UI 改动或视觉体检时，必须由 Agent 自己启动本地/实测页面并截取 1920×1080 实拍图逐张检查后再交付。
 - **Agent-Friendly Web**：保持 `/llms.txt`、`GET /api/agent/manifest`、`/api/mcp` 与语义 `data-tc-route` 同步更新，确保任意外部 Agent 都能低 Token 成本、零歧义地理解与操作 TorchCode。
 

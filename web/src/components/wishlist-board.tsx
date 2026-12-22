@@ -9,9 +9,9 @@ import {
   Copy,
   Download,
   FileText,
-  GitBranch,
   GripVertical,
   Loader2,
+  MessageSquarePlus,
   Paperclip,
   Pause,
   PenTool,
@@ -19,6 +19,7 @@ import {
   Plus,
   RefreshCw,
   Search,
+  Send,
   Sparkles,
   TriangleAlert,
   Trash2,
@@ -89,6 +90,21 @@ export type WishlistSnapshot = {
 };
 type Snapshot = WishlistSnapshot;
 const SCOPES: WishScope[] = ["ui", "api", "docs", "course", "ops"];
+const SCOPE_LABELS: Record<WishScope, string> = {
+  ui: "界面与体验",
+  api: "后端能力",
+  docs: "文档说明",
+  course: "题库与课程",
+  ops: "部署与运维",
+};
+const EXECUTION_SUMMARIES: Record<WishStatus, string> = {
+  draft: "草稿（暂未提交给 Agent）",
+  ready: "等待 Agent 自动认领",
+  running: "Agent 正在处理中",
+  in_review: "Agent 已自动完成并上线",
+  done: "Agent 已自动完成并上线",
+  blocked: "需要你补充一点信息",
+};
 const PRIORITY_LABELS: Record<string, string> = {
   "1": "P0 最高",
   "2": "P1 高",
@@ -206,6 +222,7 @@ export function WishlistBoard({
   const [specDraft, setSpecDraft] = useState("");
   const [editingTitleId, setEditingTitleId] = useState("");
   const [titleDraft, setTitleDraft] = useState("");
+  const [feedbackDraft, setFeedbackDraft] = useState("");
   const fileInput = useRef<HTMLInputElement>(null);
   const selected =
     snapshot?.wishes.find((wish) => wish.id === selectedId) ?? null;
@@ -219,7 +236,7 @@ export function WishlistBoard({
   const visible = orderedWishes.filter(
     (wish) =>
       (filter === "all" || wish.status === filter) &&
-      `${wish.title} ${wish.scope} ${wish.claimed_by_model}`
+      `${wish.title} ${wish.scope} ${SCOPE_LABELS[wish.scope]} ${wish.claimed_by_model}`
         .toLocaleLowerCase()
         .includes(query.toLocaleLowerCase()),
   );
@@ -368,6 +385,23 @@ export function WishlistBoard({
     }
     return ok;
   }
+  async function submitFeedback(wish: Wish) {
+    const trimmed = feedbackDraft.trim();
+    if (!trimmed) {
+      setError(t("请先写下你的体验感受。"));
+      return;
+    }
+    const saved = await apply(() =>
+      api<Snapshot>(`/wishes/${wish.id}/feedback`, {
+        method: "POST",
+        body: JSON.stringify({ feel: trimmed, reopen: true }),
+      }),
+    );
+    if (saved) {
+      setFeedbackDraft("");
+      toast.success(t("已提交体验反馈，已重新排入队列等待 Agent 优化"));
+    }
+  }
   async function openPrompt(wish: Wish) {
     try {
       const data = await api<{ prompt: string }>(`/wishes/${wish.id}/prompt`);
@@ -384,7 +418,7 @@ export function WishlistBoard({
         <div className="wishlist-heading">
           <h1>{t("许愿池")}</h1>
           <p>
-            {t("记录开发想法与截图，支持批量认领并在验证通过后自动合入部署")}
+            {t("你只需说想法、贴截图并给体验反馈；代码、测试与上线全由 Agent 自动完成")}
           </p>
         </div>
         <div className="wishlist-toolbar-actions">
@@ -755,7 +789,7 @@ export function WishlistBoard({
                     </span>
                   </button>
                   <span className="wishlist-chip wishlist-scope">
-                    {wish.scope}
+                    {t(SCOPE_LABELS[wish.scope])}
                   </span>
                 </div>
                 {sortMode === "queue" && snapshot?.window_rank === wish.rank && (
@@ -864,7 +898,7 @@ export function WishlistBoard({
                     </div>
                   )}
                   <div className="wishlist-row-meta">
-                    <span className="wishlist-chip">{selected.scope}</span>
+                    <span className="wishlist-chip">{t(SCOPE_LABELS[selected.scope])}</span>
                     <span
                       className={`wishlist-state status-${selected.status}`}
                     >
@@ -959,17 +993,11 @@ export function WishlistBoard({
               <div className="wishlist-detail-body">
                 <div className={`wishlist-execution status-${selected.status}`}>
                   <StatusIcon status={selected.status} />
-                  <strong>
-                    {selected.claimed_by_model
-                      ? `${selected.claimed_by_model} · `
-                      : ""}
-                    {t(STATUS_LABELS[selected.status])}
-                  </strong>
-                  {selected.branch_name && (
-                    <code>
-                      <GitBranch size={11} />
-                      {selected.branch_name}
-                    </code>
+                  <strong>{t(EXECUTION_SUMMARIES[selected.status])}</strong>
+                  {selected.claimed_by_model && (
+                    <span className="wishlist-chip model">
+                      {selected.claimed_by_model}
+                    </span>
                   )}
                   {selected.status === "running" && now > 0 && (
                     <time>{elapsed(selected.started_at, now)}</time>
@@ -989,6 +1017,49 @@ export function WishlistBoard({
                     <TriangleAlert size={14} />
                     {selected.error_log}
                   </p>
+                )}
+                {selected.notes && (
+                  <div className="wishlist-delivery-box">
+                    <span className="wishlist-label">{t("Agent 交付说明")}</span>
+                    <p className="wishlist-delivery-note">{selected.notes}</p>
+                  </div>
+                )}
+                {canEdit && selected.status !== "running" && selected.status !== "draft" && (
+                  <div className="wishlist-feedback-card">
+                    <div className="wishlist-feedback-head">
+                      <MessageSquarePlus size={14} />
+                      <span>{t("体验反馈 · 让 Agent 继续改")}</span>
+                    </div>
+                    <textarea
+                      className="field wishlist-feedback-input"
+                      rows={3}
+                      maxLength={4000}
+                      value={feedbackDraft}
+                      disabled={isBusy}
+                      aria-label={t("体验反馈 · 让 Agent 继续改")}
+                      placeholder={t(
+                        "用完感觉哪里怪、慢或不顺手？直接说你的感受（也支持 Ctrl+V 贴截图），提交后 Agent 会自动接单继续改…",
+                      )}
+                      onChange={(event) => setFeedbackDraft(event.target.value)}
+                      onKeyDown={(event) => {
+                        if ((event.ctrlKey || event.metaKey) && event.key === "Enter") {
+                          event.preventDefault();
+                          void submitFeedback(selected);
+                        }
+                      }}
+                    />
+                    <div className="wishlist-feedback-actions">
+                      <button
+                        type="button"
+                        className="button button-small button-primary"
+                        disabled={isBusy || !feedbackDraft.trim()}
+                        onClick={() => void submitFeedback(selected)}
+                      >
+                        <Send size={13} />
+                        {t("提交反馈并交给 Agent")}
+                      </button>
+                    </div>
+                  </div>
                 )}
                 <div className="wishlist-section-head">
                   <h3>{t("需求说明")}</h3>
@@ -1051,9 +1122,6 @@ export function WishlistBoard({
                       <p className="muted">{t("还没有填写需求说明。")}</p>
                     )}
                   </div>
-                )}
-                {selected.notes && (
-                  <p className="wishlist-delivery-note">{selected.notes}</p>
                 )}
                 <section className="wishlist-attachments">
                   <h3>
@@ -1211,7 +1279,21 @@ export function WishlistBoard({
       {promptWish && (
         <WishPromptModal
           wish={promptWish}
+          canEdit={canEdit}
           onClose={() => setPromptWish(null)}
+          onApplySpec={async (refinedSpec) => {
+            const saved = await apply(() =>
+              api<Snapshot>(`/wishes/${promptWish.id}`, {
+                method: "PATCH",
+                body: JSON.stringify({ spec_md: refinedSpec }),
+              }),
+            );
+            if (saved) {
+              toast.success(t("已将 Web AI 整理的内容写入需求说明"));
+              setPromptWish(null);
+            }
+            return saved;
+          }}
         />
       )}
       {preview && selected && (
@@ -1303,7 +1385,7 @@ function NewWishModal({
         }),
       });
       toast.success(
-        finalStatus === "draft" ? t("已存为草稿") : t("已发布为待认领"),
+        finalStatus === "draft" ? t("已存为草稿") : t("已提交，等待 Agent 自动处理"),
       );
       onCreated({ ...data, created_wish_id: createdId.current });
     } catch (failure) {
@@ -1353,7 +1435,7 @@ function NewWishModal({
           disabled={isBusy || Boolean(created)}
         >
           <label className="form-label">
-            {t("标题")}
+            {t("一句话想法或想要的感受")}
             <input
               className="field"
               value={title}
@@ -1362,76 +1444,16 @@ function NewWishModal({
               maxLength={120}
             />
           </label>
-          <div className="wishlist-new-row">
-            <label className="form-label">
-              {t("范围")}
-              <Select
-                value={scope}
-                onValueChange={(value) => setScope(value as WishScope)}
-              >
-                <SelectTrigger className="wishlist-select">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {SCOPES.map((item) => (
-                    <SelectItem key={item} value={item}>
-                      {item}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </label>
-            <label className="form-label">
-              {t("优先级")}
-              <Select value={priority} onValueChange={setPriority}>
-                <SelectTrigger className="wishlist-select">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {["1", "2", "3", "4", "5"].map((item) => (
-                    <SelectItem key={item} value={item}>
-                      {t(PRIORITY_LABELS[item])}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </label>
-          </div>
           <label className="form-label">
-            {t("需求说明（支持 Markdown，回车直接换行）")}
+            {t("补充细节 / 期望感觉（可选，回车直接换行）")}
             <textarea
               className="field wishlist-spec-input"
               value={spec}
               onChange={(event) => setSpec(event.target.value)}
               placeholder={SPEC_TEMPLATE}
-              rows={10}
+              rows={8}
             />
           </label>
-          <div className="wishlist-new-actions">
-            <button
-              type="button"
-              className="button button-small"
-              onClick={() => setSpec(SPEC_TEMPLATE)}
-            >
-              {t("填入模板")}
-            </button>
-            <label className="wishlist-checkbox">
-              <input
-                type="checkbox"
-                checked={pin}
-                onChange={(event) => setPin(event.target.checked)}
-              />
-              <span>{t("创建后置顶")}</span>
-            </label>
-            <label className="wishlist-checkbox">
-              <input
-                type="checkbox"
-                checked={target}
-                onChange={(event) => setTarget(event.target.checked)}
-              />
-              <span>{t("创建后置顶并指定执行")}</span>
-            </label>
-          </div>
           <button
             type="button"
             className="wishlist-upload-zone"
@@ -1450,6 +1472,71 @@ function NewWishModal({
               event.target.value = "";
             }}
           />
+          <details className="wishlist-advanced-options">
+            <summary>{t("高级选项（分类、优先级与置顶，默认自动交给 Agent）")}</summary>
+            <div className="wishlist-advanced-body">
+              <div className="wishlist-new-row">
+                <label className="form-label">
+                  {t("范围")}
+                  <Select
+                    value={scope}
+                    onValueChange={(value) => setScope(value as WishScope)}
+                  >
+                    <SelectTrigger className="wishlist-select">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {SCOPES.map((item) => (
+                        <SelectItem key={item} value={item}>
+                          {t(SCOPE_LABELS[item])}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </label>
+                <label className="form-label">
+                  {t("优先级")}
+                  <Select value={priority} onValueChange={setPriority}>
+                    <SelectTrigger className="wishlist-select">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {["1", "2", "3", "4", "5"].map((item) => (
+                        <SelectItem key={item} value={item}>
+                          {t(PRIORITY_LABELS[item])}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </label>
+              </div>
+              <div className="wishlist-new-actions">
+                <button
+                  type="button"
+                  className="button button-small"
+                  onClick={() => setSpec(SPEC_TEMPLATE)}
+                >
+                  {t("填入模板")}
+                </button>
+                <label className="wishlist-checkbox">
+                  <input
+                    type="checkbox"
+                    checked={pin}
+                    onChange={(event) => setPin(event.target.checked)}
+                  />
+                  <span>{t("创建后置顶")}</span>
+                </label>
+                <label className="wishlist-checkbox">
+                  <input
+                    type="checkbox"
+                    checked={target}
+                    onChange={(event) => setTarget(event.target.checked)}
+                  />
+                  <span>{t("创建后置顶并指定执行")}</span>
+                </label>
+              </div>
+            </div>
+          </details>
         </fieldset>
         {files.length > 0 && (
           <div aria-label={t("待上传附件")} className="wishlist-pending-files">
@@ -1508,7 +1595,7 @@ function NewWishModal({
             onClick={() => void submit("ready")}
             disabled={isBusy}
           >
-            {t(created ? "继续发布" : "发布为待认领")}
+            {t(created ? "继续发布" : "提交给 Agent")}
           </button>
         </div>
       </div>
@@ -1518,15 +1605,21 @@ function NewWishModal({
 
 function WishPromptModal({
   wish,
+  canEdit,
   onClose,
+  onApplySpec,
 }: {
   wish: { id: string; title: string; prompt: string };
+  canEdit: boolean;
   onClose: () => void;
+  onApplySpec?: (specMd: string) => Promise<boolean>;
 }) {
   const { t } = useLanguage();
   const [promptText, setPromptText] = useState(wish.prompt);
   const [question, setQuestion] = useState("");
+  const [replyDraft, setReplyDraft] = useState("");
   const [isUpdating, setIsUpdating] = useState(false);
+  const [isSavingReply, setIsSavingReply] = useState(false);
   const [copied, setCopied] = useState(false);
 
   async function regeneratePrompt() {
@@ -1602,6 +1695,40 @@ function WishPromptModal({
           <summary>{t("预览将发送给 Web AI 的完整提示词")}</summary>
           <pre className="doc-webai-prompt-pre">{promptText}</pre>
         </details>
+        {canEdit && onApplySpec && (
+          <div className="wishlist-prompt-apply">
+            <label className="form-label">
+              {t("第 2 步：贴回 Web AI 整理好的内容，一键保存")}
+              <textarea
+                className="field wishlist-spec-input"
+                rows={5}
+                maxLength={20000}
+                value={replyDraft}
+                disabled={isSavingReply}
+                onChange={(event) => setReplyDraft(event.target.value)}
+                placeholder={t("把 Web AI 回复里整理好的需求说明粘贴到这里…")}
+              />
+            </label>
+            <div className="wishlist-feedback-actions">
+              <button
+                type="button"
+                className="button button-small button-primary"
+                disabled={isSavingReply || !replyDraft.trim()}
+                onClick={async () => {
+                  setIsSavingReply(true);
+                  try {
+                    await onApplySpec(replyDraft.trim());
+                  } finally {
+                    setIsSavingReply(false);
+                  }
+                }}
+              >
+                <Check size={13} />
+                {t("一键写入需求说明")}
+              </button>
+            </div>
+          </div>
+        )}
       </div>
     </Modal>
   );
