@@ -58,12 +58,21 @@ export function ProjectsLibrary({
 
   useEffect(() => {
     const sync = () => setIntuitionMastered(loadIntuitionMastered());
+    const onVisible = () => {
+      if (document.visibilityState === "visible") sync();
+    };
     sync();
     window.addEventListener(INTUITION_EVENT, sync);
     window.addEventListener("storage", sync);
+    window.addEventListener("focus", sync);
+    window.addEventListener("pageshow", sync);
+    document.addEventListener("visibilitychange", onVisible);
     return () => {
       window.removeEventListener(INTUITION_EVENT, sync);
       window.removeEventListener("storage", sync);
+      window.removeEventListener("focus", sync);
+      window.removeEventListener("pageshow", sync);
+      document.removeEventListener("visibilitychange", onVisible);
     };
   }, []);
   const [categoryFilter, setCategoryFilter] = useState("");
@@ -659,16 +668,14 @@ export function ProjectsLibrary({
                             </span>
                           </Link>
                           <div className="project-module-trailing">
-                            {m.status !== "solved" && (
-                              <Link
-                                href={`/problems/${encodeURIComponent(m.task_id)}?mode=learn&returnTo=${encodeURIComponent("/projects")}`}
-                                className="project-module-learn-btn"
-                                title={t("用直觉模式轻松看懂这一节")}
-                              >
-                                <Sparkles size={11} />
-                                {t("轻松学")}
-                              </Link>
-                            )}
+                            <Link
+                              href={`/problems/${encodeURIComponent(m.task_id)}?mode=learn&returnTo=${encodeURIComponent("/projects")}`}
+                              className={`project-module-learn-btn${m.status === "solved" ? " is-solved-review" : ""}`}
+                              title={t("用直觉模式轻松看懂这一节")}
+                            >
+                              <Sparkles size={11} />
+                              {t("轻松学")}
+                            </Link>
                             <Link href={problemHref} className={`project-module-status ${statusClass}`}>
                               {statusLabel}
                             </Link>

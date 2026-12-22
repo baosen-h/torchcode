@@ -1069,6 +1069,7 @@ fieldset.form-stack { border: 0; min-width: 0; margin: 0; padding: 0; }
 }
 .intuition-progress-segments {
   display: inline-flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 5px;
 }

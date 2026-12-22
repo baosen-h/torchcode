@@ -37,8 +37,8 @@ Follow these 7 rules in both `description` (Simplified Chinese) and `description
      ⑥ `**一句话记住**：...` / `**Key Takeaway**: ...` (one crisp memorable sentence)
    - `test_cases`: >= 3 deterministic `assert` checks (basic shape/value, gradient or invariant, edge/ValueError), `images: []`, and two-level `categories` using `"Domain/Topic"` (reuse existing top-level domains & sub-topics, e.g. `["注意力与模型结构/KV Cache"]`; never assign track tags like `"每日见闻"`).
 8. `intuition` (Easy Learning / 轻松学 · 直觉模式 — recommended on every problem):
-   - Provide `analogy` / `analogy_en` (1-2 vivid sentences explaining core intuition; `$...$` KaTeX math supported), `takeaway` / `takeaway_en` (1 crisp takeaway sentence), and `checkpoints` (an array whose length YOU decide based on actual problem depth — e.g. 1-2 for Easy, 2-4 for Medium, 3-6 for Hard/multi-module; NEVER force a fixed count of 3).
-   - Each checkpoint focuses strictly on one core algorithmic/systems line (never parameter validation boilerplate) with `title`, `title_en`, `before_lines`, `after_lines`, `indent`, `prefix`, `answer`, `suffix`, `explanation`, `explanation_en`, and 2 realistic `distractors` (`{code, reason, reason_en}`)."""
+   - Provide `analogy` / `analogy_en` (1-2 vivid sentences explaining core intuition; `$...$` KaTeX math supported), `takeaway` / `takeaway_en` (1 crisp takeaway sentence), and `checkpoints` whose count YOU decide completely freely based on what is genuinely needed to walk through the complete logic chain (NO fixed minimum or maximum cap — never chop reasoning down to 1 isolated edge case or pad with filler).
+   - Order checkpoints as a connected chain from setup -> core deduction -> key resolution (skipping trivial early-return guards and parameter validation boilerplate), each with `title`, `title_en`, `before_lines`, `after_lines`, `indent`, `prefix`, `answer`, `suffix`, `explanation`, `explanation_en`, and 2 realistic `distractors` (`{code, reason, reason_en}`)."""
 
 
 PROBLEM_AUTHORING_SPEC_ZH = """每道题严格对齐 TorchCode 金标准原生风格（`#14 KV Cache`、`#262 组装 17M TransformerLM`）——简短、精准、同类归组、句式统一、逻辑 100% 闭合，**与题库「复制 AI 格式指南」完全同源**：
@@ -62,7 +62,7 @@ PROBLEM_AUTHORING_SPEC_ZH = """每道题严格对齐 TorchCode 金标准原生�
    - **`intuition`（轻松学 · 直觉模式，推荐每道题都附上）**：
      - `analogy` / `analogy_en`：1–2 句生动的现实类比或直觉点拨（支持 `$...$` 数学公式，JSON 内反斜杠双写如 `\\frac`）；
      - `takeaway` / `takeaway_en`：1 句核心收获口诀；
-     - `checkpoints`：**题数由你按题目真实复杂度自主决定（1–6 题，切勿机械凑满 3 题！简单题 1–2 题、标准算子 2–4 题、复杂系统/多模块题 3–6 题）**；只选真正承载算法/系统思想的关键代码行（跳过参数校验样板），每条包含 `title`、`title_en`、`before_lines`、`after_lines`、`indent`、`prefix`、`answer`、`suffix`、`explanation`、`explanation_en` 与 2 个高迷惑度 `distractors`（`{code, reason, reason_en}`）。"""
+     - `checkpoints`：**题数完全由你自主决定，无任何固定上下限（严禁机械凑数或截断成孤立的单个边界特判！）**；按代码主干顺序串联成一条**完整、连贯的思维链**（从前置构造 → 核心推演 → 关键落点，跳过琐碎的空输入早退与参数校验样板），每条包含 `title`、`title_en`、`before_lines`、`after_lines`、`indent`、`prefix`、`answer`、`suffix`、`explanation`、`explanation_en` 与 2 个高迷惑度 `distractors`（`{code, reason, reason_en}`）。"""
 
 
 def build_canonical_example_problem(key_prefix: str = "attention") -> dict:
@@ -467,7 +467,7 @@ class ProblemIntuition(BaseModel):
     analogy_en: str = Field(default="", max_length=1600)
     takeaway: str = Field(default="", max_length=600)
     takeaway_en: str = Field(default="", max_length=600)
-    checkpoints: list[IntuitionCheckpoint] = Field(default_factory=list, max_length=8)
+    checkpoints: list[IntuitionCheckpoint] = Field(default_factory=list, max_length=50)
 
 
 PatchableTextField = Literal[

@@ -284,6 +284,72 @@ const CORE_SIGNAL_RULES: {
       },
     ],
   },
+  {
+    id: "py-filter-comp",
+    pattern: /\[[^\]]+\bfor\b[^\]]+\bif\b[^\]]+\]|\{[^}]+\bfor\b[^}]+\bif\b[^}]+\}/,
+    tag: "筛选有效元素与构造集合",
+    explain: "先过滤掉空行、无效项或边界噪声，确保后续核心计算只在有效元素集合上进行。",
+    distractors: (expr) => [
+      {
+        label: expr.replace(/\s+if\s+[^\]]+(?=\])/, ""),
+        hint: "省略过滤条件会把空行或无效元素混入计算，直接破坏后续统计结果。",
+      },
+      {
+        label: expr.includes("if ") ? expr.replace(/\bif\s+/, "if not ") : "[]",
+        hint: "反转过滤条件会恰好留下不需要的噪声项、丢掉真正需要处理的数据。",
+      },
+    ],
+  },
+  {
+    id: "py-aggregate",
+    pattern: /\b(?:min|max|sorted|dict\.fromkeys|enumerate|zip|any|all)\s*\(/,
+    tag: "核心统计与极值归约",
+    explain: "对有效集合执行极值、排序或去重归约，提炼出决定全局变换的核心基准值。",
+    distractors: (expr) => [
+      {
+        label: expr.includes("min(")
+          ? expr.replace("min(", "max(")
+          : expr.includes("max(")
+            ? expr.replace("max(", "min(")
+            : expr.includes("sorted(")
+              ? expr.replace("sorted(", "list(")
+              : "0",
+        hint: "用错极值方向或跳过去重/排序会破坏全局一致性约束。",
+      },
+      {
+        label: expr.includes("lstrip")
+          ? expr.replace("lstrip", "strip")
+          : expr.includes("for ")
+            ? "0"
+            : `${expr}  # skipped`,
+        hint: "用 `strip()` 会误删行尾空格影响长度统计；硬编码常数则无法适配不同输入。",
+      },
+    ],
+  },
+  {
+    id: "py-transform-slice",
+    pattern: /\[[^\]\n]*:[^\]\n]*\]|\.(?:replace|lstrip|rstrip|strip|split|join)\s*\(/,
+    tag: "切片变换与结果规整",
+    explain: "利用前面算出的基准偏移或规则对每项执行统一变换，同时妥善保留空项与原有相对结构。",
+    distractors: (expr) => [
+      {
+        label: expr.includes("if ") && expr.includes("else")
+          ? expr.replace(/\s+if\s+[^]]+else\s+[^\s\]]+/, "")
+          : expr.includes(":")
+            ? expr.replace(/\[([^\]:]+):\]/, "[:$1]")
+            : "[]",
+        hint: "切片方向反了或漏掉空行/边界分支处理，会截错内容或破坏输出结构。",
+      },
+      {
+        label: expr.includes(".lstrip(")
+          ? expr.replace(".lstrip(", ".rstrip(")
+          : expr.includes("replace(")
+            ? expr.replace("replace(", "split(")
+            : "lines",
+        hint: "原样返回或用错方向的字符串方法无法完成目标变换。",
+      },
+    ],
+  },
 ];
 
 function extractFirstPythonCode(markdown: string): string {
@@ -452,29 +518,35 @@ export function extractIntuitionPlaybook(
     }
   }
 
-  // 2. Adaptive heuristic extraction for problems without AI-authored intuition JSON
+  // 2. Complete, connected logic-chain extraction (no arbitrary item cap, skips early-exit guards)
   const challenges: CoreLineChallenge[] = [];
   if (refCode) {
     const rawLines = refCode.split(/\r?\n/);
-    const logicalLines = rawLines.filter((line) => {
-      const t = line.trim();
-      return t && !VALIDATION_LINE_RE.test(line) && !/ValueError|TypeError|RuntimeError/.test(t);
-    });
-    const adaptiveCap =
-      logicalLines.length <= 8
-        ? 1
-        : logicalLines.length <= 18
-          ? 2
-          : logicalLines.length <= 36
-            ? 4
-            : 5;
+
+    const isEarlyExitGuardReturn = (idx: number): boolean => {
+      const trimmed = rawLines[idx].trim();
+      if (!trimmed.startsWith("return ")) return false;
+      const curIndent = rawLines[idx].match(/^\s*/)?.[0].length ?? 0;
+      for (let prev = idx - 1; prev >= Math.max(0, idx - 2); prev -= 1) {
+        const pLine = rawLines[prev];
+        const pTrim = pLine.trim();
+        if (!pTrim) continue;
+        const pIndent = pLine.match(/^\s*/)?.[0].length ?? 0;
+        if (pIndent < curIndent && /^if\s+(?:not\s+|len\(|.*==\s*0|.*<=\s*[01]\b|.*is\s+None)/.test(pTrim)) {
+          return true;
+        }
+        break;
+      }
+      return false;
+    };
 
     const scored: { idx: number; score: number; rule: (typeof CORE_SIGNAL_RULES)[number] }[] = [];
     for (let i = 0; i < rawLines.length; i += 1) {
       const line = rawLines[i];
       const trimmed = line.trim();
-      if (!trimmed || trimmed.length < 10 || trimmed.length > 130) continue;
+      if (!trimmed || trimmed.length < 10 || trimmed.length > 140) continue;
       if (VALIDATION_LINE_RE.test(line)) continue;
+      if (isEarlyExitGuardReturn(i)) continue;
       if (/ValueError|TypeError|RuntimeError|isinstance|bool\)/.test(trimmed)) continue;
       for (let rIdx = 0; rIdx < CORE_SIGNAL_RULES.length; rIdx += 1) {
         const rule = CORE_SIGNAL_RULES[rIdx];
@@ -486,30 +558,26 @@ export function extractIntuitionPlaybook(
       }
     }
 
-    // Pass 1: maximize concept diversity (at most 1 line per concept rule!)
+    // Walk through ALL distinct core concepts in source order (no arbitrary 1-item or 3-item cap!)
     const sortedCands = [...scored].sort((a, b) => b.score - a.score);
     const picked: typeof scored = [];
     const seenRules = new Set<string>();
     for (const cand of sortedCands) {
-      if (picked.length >= adaptiveCap) break;
       if (seenRules.has(cand.rule.id)) continue;
-      if (picked.some((p) => Math.abs(p.idx - cand.idx) < 3)) continue;
       seenRules.add(cand.rule.id);
       picked.push(cand);
     }
-    // Pass 2: if a medium/large problem had < 2 distinct rules, allow 1 extra well-spaced line
-    if (picked.length < Math.min(2, adaptiveCap) && logicalLines.length > 14) {
-      for (const cand of sortedCands) {
-        if (picked.length >= Math.min(2, adaptiveCap)) break;
-        if (picked.some((p) => p.idx === cand.idx || Math.abs(p.idx - cand.idx) < 5)) continue;
-        picked.push(cand);
-      }
-    }
     picked.sort((a, b) => a.idx - b.idx);
 
-    // Fallback for tiny focused functions (e.g. `return a + b`) so Easy problems get 1 clean check
+    // Fallback for tiny single-return functions (skipping early-exit guards, preferring the final core return)
     if (picked.length === 0) {
-      const retIdx = rawLines.findIndex((line) => /^\s*return\s+\S+/.test(line) && line.trim().length <= 100);
+      let retIdx = -1;
+      for (let i = rawLines.length - 1; i >= 0; i -= 1) {
+        if (/^\s*return\s+\S+/.test(rawLines[i]) && rawLines[i].trim().length <= 120 && !isEarlyExitGuardReturn(i)) {
+          retIdx = i;
+          break;
+        }
+      }
       if (retIdx >= 0) {
         const line = rawLines[retIdx];
         const parts = splitBlankParts(line);

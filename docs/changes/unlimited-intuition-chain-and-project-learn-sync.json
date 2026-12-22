@@ -1,0 +1,50 @@
+{
+  "change": {
+    "id": "unlimited-intuition-chain-and-project-learn-sync",
+    "date": "2026-12-23",
+    "title": {
+      "zh-CN": "解除「轻松学」题数限制并按连贯逻辑链出题，同步统一项目库轻松学视觉与状态回流",
+      "en": "Remove Easy Learning checkpoint count caps for connected logic chains and align Project Library Easy Learning visuals & state sync"
+    },
+    "summary": {
+      "zh-CN": "同步关闭两条体验愿望：1) 彻底解除「轻松学」前端与后端的固定题数上限（`ProblemIntuition` 放宽至 50 步、移除 `adaptiveCap` 人为截断），在 `format.md` 与 Web AI 提示词中明确由 Agent 依逻辑复杂度自主决定步数并构成「准备 → 核心推导 → 收尾」完整因果链；前端自动拆题新增纯 Python 过滤/聚合/切片规则并跳过早退守卫 `return`，确保像 `dedent_window` 这样的纯 Python 题也能完整拆出连贯逻辑链而非单条守卫语句；2) 统一项目库「轻松学」按钮与「已掌握」状态徽章至与工作区一致的暖橙火炬/翡翠青色板（深浅双主题全同步），补充返回页面时即时刷新掌握状态，并在已通过模块行增加悬停显现的「轻松学」复盘入口。",
+      "en": "Delivered two cohesive upgrades: 1) Removed hardcoded Easy Learning checkpoint count caps across backend schema (raised safety bound to 50), frontend auto-extraction (removed `adaptiveCap`), and authoring prompts (`format.md` & `PROBLEM_AUTHORING_SPEC_ZH`), letting agents freely determine checkpoint counts to form a complete connected logic chain; added general Python filtering/aggregation/slicing extractors and early-exit guard `return` skipping so pure-Python exercises yield full connected chains instead of isolated guards; 2) Aligned Project Library's Easy Learning button and 'Understood' badge to the workspace's Torch Ember + emerald-teal tokens in both dark and light themes, added focus/pageshow/visibilitychange mastery sync, and added a hover-revealed Easy Learning review entry on solved module rows."
+    }
+  },
+  "problem": {
+    "key": "torchcode-build.filter-early-exit-guard-returns",
+    "title": "识别并过滤 Python 函数中的早退守卫 Return 语句",
+    "title_en": "Detect and Filter Early-Exit Guard Return Statements",
+    "difficulty": "Easy",
+    "categories": [
+      "Web 开发与数据工程/前端组件与设计系统"
+    ],
+    "description": "在「轻松学」自动拆题器中，函数开头的早退守卫（例如 `if not non_empty: return []`）并不是核心推导步骤。请实现 `is_early_exit_guard_return(lines: list[str], index: int) -> bool`，判断第 `index` 行是否属于早退守卫的 `return` 语句。\n\n### 函数签名\n```python\ndef is_early_exit_guard_return(lines: list[str], index: int) -> bool:\n    pass\n```\n\n### 行为要求\n- 若 `index` 越界或 `lines[index].strip()` 不以 `return` 开头，返回 `False`。\n- 仅当满足以下两个条件时返回 `True`：\n  1. 向上查找最近一条非空行 `prev` 时，存在且 `prev.strip()` 以 `if ` 或 `elif ` 开头，并且 `prev` 的前导空格数严格小于当前行（即当前 `return` 位于该分支体内部）。\n  2. 在 `index` 之后仍存在至少一条非空代码行，且其前导空格数小于当前 `return` 行（说明函数主体仍在继续，并非整段函数的最终返回）。",
+    "description_en": "In Easy Learning's automatic challenge extractor, early-exit guard returns (such as `if not non_empty: return []`) are defensive boilerplate rather than core derivation steps. Implement `is_early_exit_guard_return(lines: list[str], index: int) -> bool` to detect whether `lines[index]` is an early-exit guard return.\n\n### Signature\n```python\ndef is_early_exit_guard_return(lines: list[str], index: int) -> bool:\n    pass\n```\n\n### Requirements\n- Return `False` if `index` is out of bounds or `lines[index].strip()` does not start with `return`.\n- Return `True` only if BOTH hold:\n  1. The nearest preceding non-empty line `prev` starts with `if ` or `elif ` (after stripping) and has strictly fewer leading spaces than `lines[index]`.\n  2. At least one subsequent non-empty line after `index` has strictly fewer leading spaces than `lines[index]` (confirming main body logic continues after the guard).",
+    "examples": [
+      {
+        "input": "lines = ['def f(xs):', '    if not xs:', '        return []', '    return [x + 1 for x in xs]']; (is_early_exit_guard_return(lines, 2), is_early_exit_guard_return(lines, 3))",
+        "output": "(True, False)",
+        "explanation": "第 2 行缩进在 `if not xs:` 内且后面仍有缩进更浅的主体语句，是早退守卫；第 3 行是最终返回。",
+        "explanation_en": "Line 2 is nested under `if not xs:` with shallower body code following it (guard); line 3 is the final return."
+      }
+    ],
+    "initial_code": "# ✏️ YOUR IMPLEMENTATION HERE\n\ndef is_early_exit_guard_return(lines: list[str], index: int) -> bool:\n    pass\n",
+    "solution": "### 背景与直觉\n自动从参考答案抽取互动检查点时，如果不区分「守卫返回」和「核心计算返回」，短函数很容易把 `if not xs: return []` 当成唯一考题，完全漏掉真正的算法推导。利用缩进层级只需 O(N) 扫描即可精准识别早退守卫。\n\n### 核心思路与手算推演\n1. 先校验下标与 `return` 前缀，并计算当前行前导空格数 `curr_indent`。\n2. 向前找最近非空行 `prev`：检查是否以 `if ` / `elif ` 开头且缩进严格小于 `curr_indent`。\n3. 向后扫描后续非空行：只要存在任意一行缩进严格小于 `curr_indent`，说明后面还有外层主流程继续执行，即为早退守卫。\n\n### 完整代码\n```python\ndef is_early_exit_guard_return(lines: list[str], index: int) -> bool:\n    if index < 0 or index >= len(lines):\n        return False\n    curr = lines[index]\n    if not curr.strip().startswith(\"return\"):\n        return False\n    curr_indent = len(curr) - len(curr.lstrip(\" \"))\n\n    prev_line = None\n    for i in range(index - 1, -1, -1):\n        if lines[i].strip():\n            prev_line = lines[i]\n            break\n    if prev_line is None:\n        return False\n    prev_indent = len(prev_line) - len(prev_line.lstrip(\" \"))\n    prev_trimmed = prev_line.strip()\n    if not (prev_indent < curr_indent and (prev_trimmed.startswith(\"if \") or prev_trimmed.startswith(\"elif \"))):\n        return False\n\n    return any(\n        (len(line) - len(line.lstrip(\" \"))) < curr_indent\n        for line in lines[index + 1 :]\n        if line.strip()\n    )\n```\n\n### 复杂度分析\n时间 `O(L)`（`L` 为行数），空间 `O(1)`。\n\n### 常见误区\n只看上一行是不是 `if` 而不检查后续是否还有更浅缩进的代码，会把函数末尾 `if cond: return a` 误判为早退守卫。\n\n**一句话记住**：上一行是更浅的 `if/elif`、后面还有更浅的主体代码，才是早退守卫。",
+    "solution_en": "### Context & Intuition\nWhen extracting interactive checkpoints automatically, failing to distinguish guard returns from core logic causes short functions to test boilerplate like `if not xs: return []` instead of the real algorithm. Inspecting indentation before and after `index` solves this cleanly in linear time.\n\n### Core Idea & Hand-Worked Trace\n1. Validate `index` and ensure `lines[index].strip()` starts with `return`; compute `curr_indent`.\n2. Walk backward to the nearest non-empty line `prev` and verify it is shallower and starts with `if ` or `elif `.\n3. Check if any subsequent non-empty line has indentation strictly smaller than `curr_indent`.\n\n### Complete Code\n```python\ndef is_early_exit_guard_return(lines: list[str], index: int) -> bool:\n    if index < 0 or index >= len(lines):\n        return False\n    curr = lines[index]\n    if not curr.strip().startswith(\"return\"):\n        return False\n    curr_indent = len(curr) - len(curr.lstrip(\" \"))\n\n    prev_line = None\n    for i in range(index - 1, -1, -1):\n        if lines[i].strip():\n            prev_line = lines[i]\n            break\n    if prev_line is None:\n        return False\n    prev_indent = len(prev_line) - len(prev_line.lstrip(\" \"))\n    prev_trimmed = prev_line.strip()\n    if not (prev_indent < curr_indent and (prev_trimmed.startswith(\"if \") or prev_trimmed.startswith(\"elif \"))):\n        return False\n\n    return any(\n        (len(line) - len(line.lstrip(\" \"))) < curr_indent\n        for line in lines[index + 1 :]\n        if line.strip()\n    )\n```\n\n### Complexity Analysis\n`O(L)` time and `O(1)` extra space.\n\n### Common Pitfalls\nChecking only the preceding `if` without verifying shallower continuation lines falsely flags terminal `if cond: return a` branches.\n\n**Key Takeaway**: A guard return sits under a shallower `if/elif` AND is followed by shallower main-body lines.",
+    "test_cases": [
+      {
+        "id": "guard_vs_final_return",
+        "name": "区分早退守卫与最终返回",
+        "enabled": true,
+        "code": "lines = [\n    'def dedent_window(lines):',\n    '    non_empty = [l for l in lines if l.strip()]',\n    '    if not non_empty:',\n    '        return [\"\" for _ in lines]',\n    '    min_indent = min(len(l) - len(l.lstrip(\" \")) for l in non_empty)',\n    '    return [l[min_indent:] if l.strip() else \"\" for l in lines]',\n]\nassert is_early_exit_guard_return(lines, 3) is True\nassert is_early_exit_guard_return(lines, 5) is False\nassert is_early_exit_guard_return(lines, 4) is False"
+      },
+      {
+        "id": "terminal_if_not_guard",
+        "name": "函数末尾的 if 分支返回不误判为早退守卫",
+        "enabled": true,
+        "code": "lines = [\n    'def pick(x):',\n    '    if x > 0:',\n    '        return x',\n    '    ',\n]\nassert is_early_exit_guard_return(lines, 2) is False\nassert is_early_exit_guard_return(lines, 99) is False"
+      }
+    ]
+  }
+}

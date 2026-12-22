@@ -119,7 +119,7 @@ export function IntuitionPlayPane({
   }).length;
   const allCleared = totalChallenges > 0 && solvedCount === totalChallenges;
 
-  const stepGridCols = totalChallenges === 3 || totalChallenges === 6 ? 3 : 2;
+  const stepGridCols = totalChallenges === 2 || totalChallenges === 4 ? 2 : 3;
 
   const pickChoice = useCallback(
     (challengeId: string, choiceIdx: number, isCorrect: boolean) => {

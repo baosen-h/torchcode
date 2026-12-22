@@ -53,7 +53,7 @@
 9. **轻松学 · 直觉模式（`intuition` 字段，推荐每道题同步提供）**：TorchCode 编辑器右侧支持「轻松学 · 直觉模式」，让学习者无需先手敲繁琐校验就能抓住核心思想。每道题可附带 `intuition` 对象，包含：
    - `analogy` / `analogy_en`：1–2 句生动的现实类比或直觉点拨（支持 `$...$` 数学公式，JSON 字符串内反斜杠双写）；
    - `takeaway` / `takeaway_en`：1 句核心收获口诀；
-   - `checkpoints`：**交互检查点数由你根据题目真实复杂度自主决定（1–6 题，严禁机械固定 3 题！简单题 1–2 题、标准算子 2–4 题、多模块系统题 3–6 题）**；每条聚焦一行真正承载算法/系统直觉的关键逻辑（跳过参数校验样板），含 `title`、`title_en`、`before_lines`、`after_lines`、`indent`、`prefix`、`answer`、`suffix`、`explanation`、`explanation_en` 以及 2 个贴近真实踩坑的 `distractors`（`{code, reason, reason_en}`）。
+   - `checkpoints`：**题数完全由你根据题目真实逻辑深度自主决定，不设固定上下限（严禁硬凑固定数量或只抽一条孤立边界特判！）**；请按代码主干顺序把关键步骤串成一条**完整、连贯的思维链**（前置准备 → 核心推演 → 最终落点，跳过琐碎早退与参数校验样板），每条含 `title`、`title_en`、`before_lines`、`after_lines`、`indent`、`prefix`、`answer`、`suffix`、`explanation`、`explanation_en` 以及 2 个贴近真实踩坑的 `distractors`（`{code, reason, reason_en}`）。
 
 ---
 

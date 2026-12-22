@@ -415,23 +415,32 @@
   min-width: 72px;
   padding: 3px 10px;
   border-radius: 999px;
-  border: 1px solid rgba(56, 189, 248, 0.25);
-  background: rgba(56, 189, 248, 0.08);
-  color: #8fd3fc;
+  border: 1px solid rgba(235, 141, 77, 0.28);
+  background: rgba(235, 141, 77, 0.1);
+  color: #f5bf8d;
   font-size: 12px;
   font-weight: 540;
   text-decoration: none;
   white-space: nowrap;
   flex-shrink: 0;
-  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease, opacity 140ms ease;
 }
 .project-module-learn-btn:hover {
-  background: rgba(56, 189, 248, 0.16);
-  border-color: rgba(56, 189, 248, 0.45);
-  color: #cbeeff;
+  background: rgba(235, 141, 77, 0.18);
+  border-color: rgba(235, 141, 77, 0.48);
+  color: #ffe0c2;
+}
+.project-module-learn-btn.is-solved-review {
+  opacity: 0;
+  pointer-events: none;
+}
+.project-module-item:hover .project-module-learn-btn.is-solved-review,
+.project-module-learn-btn.is-solved-review:focus-visible {
+  opacity: 1;
+  pointer-events: auto;
 }
 .project-module-dot.is-solved { background: #4ade80; }
-.project-module-dot.is-understood { background: #38bdf8; }
+.project-module-dot.is-understood { background: #34d399; }
 .project-module-dot.is-draft { background: #f59e56; }
 .project-module-index {
   font-family: var(--font-mono), ui-monospace, monospace;
@@ -466,9 +475,9 @@
   border-color: rgba(74, 222, 128, 0.28);
 }
 .project-module-status.is-understood {
-  color: #8fd3fc;
-  background: rgba(56, 189, 248, 0.12);
-  border-color: rgba(56, 189, 248, 0.28);
+  color: #6ee7b7;
+  background: rgba(52, 211, 153, 0.12);
+  border-color: rgba(52, 211, 153, 0.3);
 }
 .project-module-status.is-draft {
   color: #f6bf8c;

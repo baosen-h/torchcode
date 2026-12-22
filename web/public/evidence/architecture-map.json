@@ -221,6 +221,20 @@
   ],
   "changes": [
     {
+      "id": "unlimited-intuition-chain-and-project-learn-sync",
+      "date": "2026-12-23",
+      "title": {
+        "zh-CN": "解除「轻松学」题数限制并按连贯逻辑链出题，同步统一项目库轻松学视觉与状态回流",
+        "en": "Remove Easy Learning checkpoint count caps for connected logic chains and align Project Library Easy Learning visuals & state sync"
+      },
+      "summary": {
+        "zh-CN": "同步关闭两条体验愿望：1) 彻底解除「轻松学」前端与后端的固定题数上限（`ProblemIntuition` 放宽至 50 步、移除 `adaptiveCap` 人为截断），在 `format.md` 与 Web AI 提示词中明确由 Agent 依逻辑复杂度自主决定步数并构成「准备 → 核心推导 → 收尾」完整因果链；前端自动拆题新增纯 Python 过滤/聚合/切片规则并跳过早退守卫 `return`，确保像 `dedent_window` 这样的纯 Python 题也能完整拆出连贯逻辑链而非单条守卫语句；2) 统一项目库「轻松学」按钮与「已掌握」状态徽章至与工作区一致的暖橙火炬/翡翠青色板（深浅双主题全同步），补充返回页面时即时刷新掌握状态，并在已通过模块行增加悬停显现的「轻松学」复盘入口。",
+        "en": "Delivered two cohesive upgrades: 1) Removed hardcoded Easy Learning checkpoint count caps across backend schema (raised safety bound to 50), frontend auto-extraction (removed `adaptiveCap`), and authoring prompts (`format.md` & `PROBLEM_AUTHORING_SPEC_ZH`), letting agents freely determine checkpoint counts to form a complete connected logic chain; added general Python filtering/aggregation/slicing extractors and early-exit guard `return` skipping so pure-Python exercises yield full connected chains instead of isolated guards; 2) Aligned Project Library's Easy Learning button and 'Understood' badge to the workspace's Torch Ember + emerald-teal tokens in both dark and light themes, added focus/pageshow/visibilitychange mastery sync, and added a hover-revealed Easy Learning review entry on solved module rows."
+      },
+      "problemKey": "torchcode-build.filter-early-exit-guard-returns",
+      "problemId": "custom_7a5739aa4bc55bfeb97b103454b03772"
+    },
+    {
       "id": "easy-learning-clean-alignment-inline-math-and-dedent",
       "date": "2026-12-23",
       "title": {

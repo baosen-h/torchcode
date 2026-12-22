@@ -957,6 +957,35 @@ class ProjectExportTests(unittest.TestCase):
         self.assertIn("轻松学 · 直觉模式", bundle["bundle_markdown"])
         self.assertIn('"intuition"', bundle["bundle_markdown"])
 
+    def test_intuition_allows_agent_decided_checkpoint_count_and_connected_chain_guidance(self):
+        from api.problem_content import PROBLEM_AUTHORING_SPEC_ZH, ProblemIntuition
+
+        # Agent can freely decide checkpoint count beyond the old 8-item cap (e.g. 10 connected steps)
+        many = ProblemIntuition.model_validate({
+            "analogy": "把长流水线拆成连续 10 步因果链。",
+            "takeaway": "按执行顺序串起整条推导链。",
+            "checkpoints": [
+                {
+                    "title": f"步骤 {i}",
+                    "before_lines": [f"x_{i - 1} = step_{i - 1}(x)"],
+                    "after_lines": [],
+                    "indent": "    ",
+                    "prefix": f"x_{i} = ",
+                    "answer": f"transform_{i}(x_{i - 1})",
+                    "explanation": f"衔接第 {i - 1} 步与第 {i + 1} 步。",
+                    "distractors": [{"code": f"wrong_{i}(x_{i - 1})", "reason": "破坏下游形状。"}],
+                }
+                for i in range(1, 11)
+            ],
+        })
+        self.assertEqual(len(many.checkpoints), 10)
+
+        format_md = (Path(__file__).resolve().parents[2] / "web/public/problem-import/format.md").read_text(encoding="utf-8")
+        for text in (PROBLEM_AUTHORING_SPEC_ZH, format_md):
+            self.assertIn("自主决定", text)
+            self.assertIn("固定上下限", text)
+            self.assertIn("完整、连贯的思维链", text)
+
 
 if __name__ == "__main__":
     unittest.main()
