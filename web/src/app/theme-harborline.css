@@ -1410,8 +1410,19 @@ html[data-theme="light"] .problem-note-inline-input {
   color: #0f172a;
 }
 html[data-theme="light"] .workspace-mode-switch button.is-active.is-learn {
-  background: rgba(2, 132, 199, 0.12);
-  color: #0369a1;
+  background: rgba(200, 75, 28, 0.12);
+  color: #9f330d;
+}
+html[data-theme="light"] .intuition-cockpit {
+  background:
+    radial-gradient(ellipse 70% 34% at 18% 0%, rgba(200, 75, 28, 0.055), transparent 72%),
+    radial-gradient(ellipse 48% 28% at 86% 6%, rgba(59, 130, 246, 0.04), transparent 68%),
+    #f6f8fb;
+}
+html[data-theme="light"] .intuition-mode-chip {
+  background: rgba(200, 75, 28, 0.09);
+  border-color: rgba(200, 75, 28, 0.24);
+  color: #9a3412;
 }
 html[data-theme="light"] .intuition-spark .markdown-body {
   color: #1e293b;
@@ -1423,42 +1434,69 @@ html[data-theme="light"] .intuition-feedback-body .markdown-body code {
   color: #9a3412;
 }
 html[data-theme="light"] .intuition-takeaway {
-  border-left-color: #0284c7;
+  border-color: rgba(200, 75, 28, 0.2);
+  border-left-color: #c84b1c;
+  background: linear-gradient(90deg, rgba(200, 75, 28, 0.065), rgba(255, 255, 255, 0.85) 75%);
 }
 html[data-theme="light"] .intuition-takeaway-label {
-  color: #0369a1;
+  color: #b53d12;
+}
+html[data-theme="light"] .intuition-takeaway-body .markdown-body {
+  color: #0f172a;
+}
+html[data-theme="light"] .intuition-seg {
+  background: rgba(15, 23, 42, 0.14);
+}
+html[data-theme="light"] .intuition-seg.is-current {
+  background: #c84b1c;
+}
+html[data-theme="light"] .intuition-seg.is-ok {
+  background: #15803d;
+}
+html[data-theme="light"] .intuition-seg.is-wrong {
+  background: #c63737;
+}
+html[data-theme="light"] .intuition-step-tab {
+  background: #ffffff;
+  color: #475569;
 }
 html[data-theme="light"] .intuition-step-tab.is-active {
-  border-color: rgba(2, 132, 199, 0.42);
+  color: #7c2d12;
+}
+html[data-theme="light"] .intuition-step-pill-bg {
+  background: rgba(200, 75, 28, 0.1);
+  border-color: rgba(200, 75, 28, 0.32);
 }
 html[data-theme="light"] .intuition-step-tab.is-solved {
   color: #15803d;
   border-color: rgba(21, 128, 73, 0.28);
+  background: rgba(21, 128, 73, 0.05);
 }
 html[data-theme="light"] .intuition-step-dot {
   background: rgba(15, 23, 42, 0.2);
 }
 html[data-theme="light"] .intuition-step-dot.is-active {
-  background: #0284c7;
+  background: #c84b1c;
 }
 html[data-theme="light"] .intuition-code-frame {
+  background: #ffffff;
+  box-shadow: 0 2px 10px -4px rgba(15, 23, 42, 0.08);
+}
+html[data-theme="light"] .intuition-code-bar {
   background: #f8fafc;
 }
 html[data-theme="light"] .intuition-code-prompt {
-  color: #0369a1;
+  color: #b53d12;
 }
 html[data-theme="light"] .intuition-code-prompt.is-ok {
   color: #15803d;
 }
-html[data-theme="light"] .intuition-code-row.is-context code {
-  color: #64748b;
-}
 html[data-theme="light"] .intuition-code-row.is-target {
-  background: rgba(2, 132, 199, 0.08);
-  border-left-color: #0284c7;
+  background: rgba(200, 75, 28, 0.065);
+  border-left-color: #c84b1c;
 }
 html[data-theme="light"] .intuition-code-row.is-target .intuition-lineno {
-  color: #0369a1;
+  color: #b53d12;
 }
 html[data-theme="light"] .intuition-code-row.is-target.is-filled {
   background: rgba(21, 128, 73, 0.08);
@@ -1472,14 +1510,22 @@ html[data-theme="light"] .intuition-code-row.is-target.is-wrong {
   border-left-color: #c63737;
 }
 html[data-theme="light"] .intuition-slot {
-  background: #ffffff;
-  border-color: rgba(2, 132, 199, 0.42);
-  color: #0369a1;
+  background: #fff7f3;
+  border-color: rgba(200, 75, 28, 0.45);
+  color: #9a3412;
 }
 html[data-theme="light"] .intuition-code-row.is-filled .intuition-slot {
   border-color: rgba(21, 128, 73, 0.45);
   background: rgba(21, 128, 73, 0.08);
-  color: #15803d;
+  color: #14532d;
+}
+html[data-theme="light"] .intuition-option-btn {
+  background: #ffffff;
+  color: #0f172a;
+}
+html[data-theme="light"] .intuition-option-btn:hover {
+  border-color: rgba(200, 75, 28, 0.42);
+  background: #fffaf7;
 }
 html[data-theme="light"] .intuition-option-btn.is-correct {
   background: rgba(21, 128, 73, 0.07);
@@ -1492,15 +1538,20 @@ html[data-theme="light"] .intuition-option-btn.is-wrong {
   color: #991b1b;
 }
 html[data-theme="light"] .intuition-option-feedback.is-ok .intuition-feedback-tag {
+  background: rgba(21, 128, 73, 0.14);
   color: #15803d;
 }
 html[data-theme="light"] .intuition-option-feedback.is-nudge .intuition-feedback-tag {
-  color: #b45309;
+  background: rgba(200, 75, 28, 0.12);
+  color: #9a3412;
 }
 html[data-theme="light"] .intuition-next-step-btn {
-  background: rgba(2, 132, 199, 0.08);
-  border-color: rgba(2, 132, 199, 0.3);
-  color: #0369a1;
+  background: rgba(200, 75, 28, 0.1);
+  border-color: rgba(200, 75, 28, 0.35);
+  color: #9a3412;
+}
+html[data-theme="light"] .intuition-action-dock.is-cleared .intuition-dock-status {
+  color: #15803d;
 }
 html[data-theme="light"] .project-module-item:hover {
   background: rgba(15, 23, 42, 0.04);

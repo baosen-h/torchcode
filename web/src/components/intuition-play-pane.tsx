@@ -1,6 +1,7 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { AnimatePresence, motion } from "motion/react";
 import {
   ArrowRight,
   Bot,
@@ -9,9 +10,11 @@ import {
   Code2,
   Play,
   RotateCcw,
+  Sparkles,
   XCircle,
 } from "lucide-react";
 import { toast } from "sonner";
+import { tokenizeCode } from "@/lib/code-highlight";
 import { useLanguage } from "@/lib/i18n";
 import {
   buildFunAnalogyPrompt,
@@ -20,10 +23,28 @@ import {
   toggleIntuitionMastered,
   type CoreLineChallenge,
 } from "@/lib/intuition-mode";
+import { playSfx } from "@/lib/sound-engine";
 import { triggerCelebration } from "@/lib/visual-assets";
 import { MarkdownContent } from "./markdown-content";
 
 const CHOICE_LETTERS = ["A", "B", "C", "D"];
+
+function HighlightedCode({ text }: { text: string }) {
+  const tokens = useMemo(() => tokenizeCode(text), [text]);
+  return (
+    <>
+      {tokens.map((tok, i) =>
+        tok.type === "plain" ? (
+          tok.text
+        ) : (
+          <span key={i} className={`tok-${tok.type}`}>
+            {tok.text}
+          </span>
+        ),
+      )}
+    </>
+  );
+}
 
 export function IntuitionPlayPane({
   taskId,
@@ -60,35 +81,83 @@ export function IntuitionPlayPane({
   }).length;
   const allCleared = totalChallenges > 0 && solvedCount === totalChallenges;
 
-  function pickChoice(challengeId: string, choiceIdx: number, isCorrect: boolean) {
-    setPicked((prev) => {
-      const next = { ...prev, [challengeId]: choiceIdx };
-      if (isCorrect) {
-        const nextSolved = playbook.challenges.filter((ch) => {
-          const i = next[ch.id];
-          return i !== undefined && ch.choices[i]?.isCorrect;
-        }).length;
-        if (nextSolved === totalChallenges && totalChallenges > 0) {
-          triggerCelebration();
-          if (!mastered) {
-            toggleIntuitionMastered(taskId, true);
-            setMastered(true);
+  const pickChoice = useCallback(
+    (challengeId: string, choiceIdx: number, isCorrect: boolean) => {
+      playSfx(isCorrect ? "success" : "pop");
+      setPicked((prev) => {
+        const next = { ...prev, [challengeId]: choiceIdx };
+        if (isCorrect) {
+          const nextSolved = playbook.challenges.filter((ch) => {
+            const i = next[ch.id];
+            return i !== undefined && ch.choices[i]?.isCorrect;
+          }).length;
+          if (nextSolved === totalChallenges && totalChallenges > 0) {
+            triggerCelebration();
+            if (!mastered) {
+              toggleIntuitionMastered(taskId, true);
+              setMastered(true);
+            }
+            toast.success(t("核心直觉全通！已标记为「已看懂」"));
           }
-          toast.success(t("核心直觉全通！已标记为「已看懂」"));
         }
+        return next;
+      });
+    },
+    [mastered, playbook.challenges, t, taskId, totalChallenges],
+  );
+
+  // Subtle keyboard flow in Focused Step mode: 1-4 / A-D picks an option, ArrowLeft/Right steps
+  useEffect(() => {
+    if (viewMode !== "focus" || totalChallenges === 0) return;
+    function handleKey(event: KeyboardEvent) {
+      if (event.metaKey || event.ctrlKey || event.altKey) return;
+      const target = event.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.tagName === "SELECT" ||
+          target.isContentEditable)
+      ) {
+        return;
       }
-      return next;
-    });
-  }
+      const current = playbook.challenges[safeActiveIndex];
+      if (!current) return;
+      if (event.key === "ArrowRight" && totalChallenges > 1) {
+        event.preventDefault();
+        playSfx("tab");
+        setActiveIndex((prev) => (prev + 1) % totalChallenges);
+        return;
+      }
+      if (event.key === "ArrowLeft" && totalChallenges > 1) {
+        event.preventDefault();
+        playSfx("tab");
+        setActiveIndex((prev) => (prev - 1 + totalChallenges) % totalChallenges);
+        return;
+      }
+      const keyUpper = event.key.toUpperCase();
+      let idx = -1;
+      if (event.key >= "1" && event.key <= "4") idx = Number(event.key) - 1;
+      else idx = CHOICE_LETTERS.indexOf(keyUpper);
+      if (idx >= 0 && idx < current.choices.length) {
+        event.preventDefault();
+        pickChoice(current.id, idx, current.choices[idx].isCorrect);
+      }
+    }
+    window.addEventListener("keydown", handleKey);
+    return () => window.removeEventListener("keydown", handleKey);
+  }, [pickChoice, playbook.challenges, safeActiveIndex, totalChallenges, viewMode]);
 
   function handleToggleMastered() {
     const next = !mastered;
     toggleIntuitionMastered(taskId, next);
     setMastered(next);
     if (next) {
+      playSfx("success");
       triggerCelebration();
       toast.success(t("已标记「核心直觉已看懂」，项目库进度已同步"));
     } else {
+      playSfx("tick");
       toast.message(t("已取消直觉掌握标记"));
     }
   }
@@ -97,6 +166,7 @@ export function IntuitionPlayPane({
     try {
       await navigator.clipboard.writeText(buildFunAnalogyPrompt(title, description));
       setCopiedAnalogy(true);
+      playSfx("pop");
       toast.success(t("已复制「生活类比讲透」提示词，直接发给 Web AI 即可"));
       window.setTimeout(() => setCopiedAnalogy(false), 2200);
     } catch {
@@ -125,8 +195,11 @@ export function IntuitionPlayPane({
     const nextUnsolved = viewMode === "focus" ? findNextUnsolvedIndex(idx) : -1;
 
     return (
-      <section
+      <motion.section
         key={ch.id}
+        initial={{ opacity: 0, y: 6 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
         className={`intuition-stage-block ${isCorrect ? "is-correct" : chosen ? "is-wrong" : ""}`}
       >
         {showHeaderTitle && (
@@ -145,14 +218,19 @@ export function IntuitionPlayPane({
         <div className="intuition-code-frame">
           <div className="intuition-code-bar">
             <span className="intuition-code-meta">
-              {t(ch.conceptTag)}
+              <span className={`intuition-code-led ${isCorrect ? "is-ok" : chosen ? "is-wrong" : ""}`} aria-hidden="true" />
+              <span className="intuition-code-title">{t(ch.conceptTag)}</span>
               <span className="intuition-code-sep">·</span>
-              {startLine === endLine
-                ? t("第 {0} 行", targetLine)
-                : t("第 {0}–{1} 行", startLine, endLine)}
+              <span className="intuition-code-range">
+                {startLine === endLine
+                  ? t("第 {0} 行", targetLine)
+                  : t("第 {0}–{1} 行", startLine, endLine)}
+              </span>
             </span>
-            <span className={`intuition-code-prompt ${isCorrect ? "is-ok" : ""}`}>
-              {isCorrect ? t("✓ 第 {0} 行已就位", targetLine) : t("点击下方选项填入第 {0} 行", targetLine)}
+            <span className={`intuition-code-prompt ${isCorrect ? "is-ok" : chosen ? "is-wrong" : ""}`}>
+              {isCorrect
+                ? t("✓ 第 {0} 行已就位", targetLine)
+                : t("选出第 {0} 行核心逻辑", targetLine)}
             </span>
           </div>
 
@@ -160,23 +238,34 @@ export function IntuitionPlayPane({
             {ch.beforeLines.map((line, i) => (
               <div key={`b-${i}`} className="intuition-code-row is-context">
                 <span className="intuition-lineno" aria-hidden="true">{startLine + i}</span>
-                <code>{line || " "}</code>
+                <code>
+                  <HighlightedCode text={line || " "} />
+                </code>
               </div>
             ))}
             <div className={`intuition-code-row is-target ${isCorrect ? "is-filled" : chosen ? "is-wrong" : ""}`}>
               <span className="intuition-lineno" aria-hidden="true">{targetLine}</span>
               <code>
-                <span>{ch.indent}{ch.prefix}</span>
-                <span className="intuition-slot">
-                  {chosen ? chosen.label : t("选择下方核心表达式")}
-                </span>
-                <span>{ch.suffix}</span>
+                <span>{ch.indent}</span>
+                {ch.prefix && <HighlightedCode text={ch.prefix} />}
+                <motion.span
+                  key={chosen ? chosen.label : "empty"}
+                  initial={{ opacity: 0.7, scale: 0.985 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  transition={{ duration: 0.18 }}
+                  className={`intuition-slot ${!chosen ? "is-awaiting" : ""}`}
+                >
+                  {chosen ? <HighlightedCode text={chosen.label} /> : t("填入最符合直觉的核心表达")}
+                </motion.span>
+                {ch.suffix && <HighlightedCode text={ch.suffix} />}
               </code>
             </div>
             {ch.afterLines.map((line, i) => (
               <div key={`a-${i}`} className="intuition-code-row is-context">
                 <span className="intuition-lineno" aria-hidden="true">{targetLine + 1 + i}</span>
-                <code>{line || " "}</code>
+                <code>
+                  <HighlightedCode text={line || " "} />
+                </code>
               </div>
             ))}
           </div>
@@ -202,39 +291,52 @@ export function IntuitionPlayPane({
                     <span className="intuition-choice-key" aria-hidden="true">
                       {CHOICE_LETTERS[cIdx] ?? cIdx + 1}
                     </span>
-                    <code>{choice.label}</code>
+                    <code>
+                      <HighlightedCode text={choice.label} />
+                    </code>
                   </span>
                   {isSelected && (
                     <span className="intuition-option-icon" aria-hidden="true">
-                      {choice.isCorrect ? <CheckCircle2 size={16} /> : <XCircle size={16} />}
+                      {choice.isCorrect ? <CheckCircle2 size={17} /> : <XCircle size={17} />}
                     </span>
                   )}
                 </button>
-                {isSelected && (
-                  <div className={`intuition-option-feedback ${choice.isCorrect ? "is-ok" : "is-nudge"}`}>
-                    <span className="intuition-feedback-tag">
-                      {choice.isCorrect ? t("✓ 正确：") : t("💡 提示：")}
-                    </span>
-                    <div className="intuition-feedback-body">
-                      <MarkdownContent>{choice.hint}</MarkdownContent>
-                    </div>
-                    {choice.isCorrect && nextUnsolved >= 0 && (
-                      <button
-                        type="button"
-                        className="intuition-next-step-btn"
-                        onClick={() => setActiveIndex(nextUnsolved)}
-                      >
-                        {t("下一处直觉")}
-                        <ArrowRight size={13} />
-                      </button>
-                    )}
-                  </div>
-                )}
+                <AnimatePresence initial={false}>
+                  {isSelected && (
+                    <motion.div
+                      initial={{ opacity: 0, y: -4 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, y: -4 }}
+                      transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+                      className={`intuition-option-feedback ${choice.isCorrect ? "is-ok" : "is-nudge"}`}
+                    >
+                      <span className="intuition-feedback-tag">
+                        {choice.isCorrect ? t("✓ 命中直觉") : t("再想一步")}
+                      </span>
+                      <div className="intuition-feedback-body">
+                        <MarkdownContent>{choice.hint}</MarkdownContent>
+                      </div>
+                      {choice.isCorrect && nextUnsolved >= 0 && (
+                        <button
+                          type="button"
+                          className="intuition-next-step-btn"
+                          onClick={() => {
+                            playSfx("tab");
+                            setActiveIndex(nextUnsolved);
+                          }}
+                        >
+                          {t("下一处直觉")}
+                          <ArrowRight size={13} />
+                        </button>
+                      )}
+                    </motion.div>
+                  )}
+                </AnimatePresence>
               </div>
             );
           })}
         </div>
-      </section>
+      </motion.section>
     );
   }
 
@@ -245,47 +347,51 @@ export function IntuitionPlayPane({
 
   return (
     <div className="intuition-cockpit">
-      <div className="intuition-topbar">
-        <div className="intuition-topbar-left">
-          {totalChallenges > 0 ? (
-            <span className="intuition-origin-pill">
-              {playbook.source === "ai"
-                ? t("AI 定制 · {0} 处核心直觉", totalChallenges)
-                : t("按题量自适应 · {0} 处核心直觉", totalChallenges)}
-            </span>
-          ) : (
-            <span className="intuition-origin-pill">{t("直觉概览模式")}</span>
-          )}
-        </div>
-        <div className="intuition-topbar-actions">
-          <button
-            type="button"
-            className="button button-small"
-            onClick={() => void copyAnalogyPrompt()}
-          >
-            <Bot size={13} />
-            {copiedAnalogy ? t("已复制类比提示词") : t("生活类比问 Web AI")}
-          </button>
-          <button
-            type="button"
-            className={`button button-small ${mastered ? "button-solved" : ""}`}
-            onClick={handleToggleMastered}
-          >
-            <CheckCircle2 size={13} />
-            {mastered ? t("核心直觉已看懂") : t("标记已看懂")}
-          </button>
-        </div>
-      </div>
-
       <div className="intuition-stage-scroll">
         <div className="intuition-stage-inner">
+          {/* Aligned top bar sharing exact 880px column edges */}
+          <div className="intuition-header-strip">
+            <div className="intuition-header-meta">
+              <span className="intuition-mode-chip">
+                <Sparkles size={12} aria-hidden="true" />
+                {totalChallenges > 0
+                  ? playbook.source === "ai"
+                    ? t("AI 定制 · {0} 处核心直觉", totalChallenges)
+                    : t("按题量自适应 · {0} 处核心直觉", totalChallenges)
+                  : t("直觉概览模式")}
+              </span>
+            </div>
+            <div className="intuition-header-actions">
+              <button
+                type="button"
+                className="button button-small"
+                onClick={() => void copyAnalogyPrompt()}
+              >
+                <Bot size={13} />
+                {copiedAnalogy ? t("已复制类比提示词") : t("生活类比问 Web AI")}
+              </button>
+              <button
+                type="button"
+                className={`button button-small ${mastered ? "button-solved" : ""}`}
+                onClick={handleToggleMastered}
+              >
+                <CheckCircle2 size={13} />
+                {mastered ? t("核心直觉已看懂") : t("标记已看懂")}
+              </button>
+            </div>
+          </div>
+
+          {/* Editorial mental-model prose & spotless stacked Key Takeaway */}
           <header className="intuition-editorial">
             <div className="intuition-spark">
               <MarkdownContent>{playbook.spark}</MarkdownContent>
             </div>
             {playbook.takeaway && (
               <div className="intuition-takeaway">
-                <span className="intuition-takeaway-label">{t("一句话记住")}</span>
+                <span className="intuition-takeaway-label">
+                  <Sparkles size={12} aria-hidden="true" />
+                  {t("一句话记住")}
+                </span>
                 <div className="intuition-takeaway-body">
                   <MarkdownContent>{playbook.takeaway}</MarkdownContent>
                 </div>
@@ -295,7 +401,76 @@ export function IntuitionPlayPane({
 
           {totalChallenges > 0 ? (
             <div className="intuition-challenges">
-              <div className="intuition-stepper-rail">
+              {/* 2-tier uncrowded progression header */}
+              <div className="intuition-progress-head">
+                <div className="intuition-progress-meter">
+                  <div className="intuition-progress-segments" aria-hidden="true">
+                    {playbook.challenges.map((ch, idx) => {
+                      const cIdx = picked[ch.id];
+                      const ok = cIdx !== undefined && ch.choices[cIdx]?.isCorrect;
+                      const wrong = cIdx !== undefined && !ok;
+                      const isCur = viewMode === "focus" && idx === safeActiveIndex;
+                      return (
+                        <button
+                          key={ch.id}
+                          type="button"
+                          tabIndex={-1}
+                          className={`intuition-seg ${ok ? "is-ok" : wrong ? "is-wrong" : ""} ${isCur ? "is-current" : ""}`}
+                          onClick={() => {
+                            playSfx("tab");
+                            setActiveIndex(idx);
+                            setViewMode("focus");
+                          }}
+                        />
+                      );
+                    })}
+                  </div>
+                  <span className="intuition-progress-label">
+                    {t("{0} / {1} 已掌握", solvedCount, totalChallenges)}
+                  </span>
+                  {Object.keys(picked).length > 0 && (
+                    <button
+                      type="button"
+                      className="icon-button"
+                      title={t("重新挑战")}
+                      aria-label={t("重新挑战")}
+                      onClick={() => {
+                        playSfx("tick");
+                        setPicked({});
+                      }}
+                    >
+                      <RotateCcw size={13} />
+                    </button>
+                  )}
+                </div>
+
+                {totalChallenges > 1 && (
+                  <div className="intuition-view-toggle" role="group" aria-label={t("显示方式")}>
+                    <button
+                      type="button"
+                      className={viewMode === "focus" ? "is-active" : ""}
+                      onClick={() => {
+                        playSfx("tab");
+                        setViewMode("focus");
+                      }}
+                    >
+                      {t("专注单步")}
+                    </button>
+                    <button
+                      type="button"
+                      className={viewMode === "all" ? "is-active" : ""}
+                      onClick={() => {
+                        playSfx("tab");
+                        setViewMode("all");
+                      }}
+                    >
+                      {t("展开全部")}
+                    </button>
+                  </div>
+                )}
+              </div>
+
+              {totalChallenges > 1 && (
                 <div className="intuition-stepper-tabs" role="tablist" aria-label={t("核心直觉检查点")}>
                   {playbook.challenges.map((ch, idx) => {
                     const cIdx = picked[ch.id];
@@ -309,10 +484,18 @@ export function IntuitionPlayPane({
                         aria-selected={isActive}
                         className={`intuition-step-tab ${isActive ? "is-active" : ""} ${isSolved ? "is-solved" : ""}`}
                         onClick={() => {
+                          playSfx("tab");
                           setActiveIndex(idx);
                           setViewMode("focus");
                         }}
                       >
+                        {isActive && (
+                          <motion.span
+                            layoutId={`intuition-step-pill-${taskId}`}
+                            className="intuition-step-pill-bg"
+                            transition={{ type: "spring", stiffness: 420, damping: 32 }}
+                          />
+                        )}
                         <span className="intuition-step-tab-num">{String(idx + 1).padStart(2, "0")}</span>
                         <span className="intuition-step-tab-title">{t(ch.conceptTag)}</span>
                         {isSolved ? (
@@ -324,42 +507,7 @@ export function IntuitionPlayPane({
                     );
                   })}
                 </div>
-
-                <div className="intuition-rail-controls">
-                  <span className="intuition-progress-label">
-                    {t("{0} / {1} 已掌握", solvedCount, totalChallenges)}
-                  </span>
-                  {Object.keys(picked).length > 0 && (
-                    <button
-                      type="button"
-                      className="icon-button"
-                      title={t("重新挑战")}
-                      aria-label={t("重新挑战")}
-                      onClick={() => setPicked({})}
-                    >
-                      <RotateCcw size={13} />
-                    </button>
-                  )}
-                  {totalChallenges > 1 && (
-                    <div className="intuition-view-toggle" role="group" aria-label={t("显示方式")}>
-                      <button
-                        type="button"
-                        className={viewMode === "focus" ? "is-active" : ""}
-                        onClick={() => setViewMode("focus")}
-                      >
-                        {t("专注单步")}
-                      </button>
-                      <button
-                        type="button"
-                        className={viewMode === "all" ? "is-active" : ""}
-                        onClick={() => setViewMode("all")}
-                      >
-                        {t("展开全部")}
-                      </button>
-                    </div>
-                  )}
-                </div>
-              </div>
+              )}
 
               <div className="intuition-stages-list">
                 {visibleChallenges.map(({ ch, idx }) =>
@@ -374,33 +522,43 @@ export function IntuitionPlayPane({
               </p>
             </div>
           )}
+
+          {/* Grounded inline action dock aligned to the exact same 880px column — no empty abyss */}
+          <footer className={`intuition-action-dock ${allCleared ? "is-cleared" : ""}`}>
+            <div className="intuition-dock-copy">
+              <span className="intuition-dock-status">
+                {allCleared
+                  ? t("✦ 核心直觉全通！点击载入完整代码运行测试")
+                  : t("直觉打通后一键切回完整工程验证")}
+              </span>
+              {viewMode === "focus" && totalChallenges > 0 && (
+                <span className="intuition-dock-kbd">
+                  {totalChallenges > 1
+                    ? t("快捷键 1–3 选答 · ← → 切步")
+                    : t("快捷键 1–3 选答")}
+                </span>
+              )}
+            </div>
+            <div className="intuition-footer-actions">
+              <button type="button" className="button button-small" onClick={onSwitchToCode}>
+                <Code2 size={14} />
+                {t("切回完整代码")}
+              </button>
+              {playbook.referenceCode && onLoadFullCodeAndRun && (
+                <button
+                  type="button"
+                  className="button button-small button-primary"
+                  onClick={() => onLoadFullCodeAndRun(playbook.referenceCode)}
+                >
+                  <Play size={13} />
+                  {t("载入完整代码并跑通测试")}
+                  <ArrowRight size={13} />
+                </button>
+              )}
+            </div>
+          </footer>
         </div>
       </div>
-
-      <footer className="intuition-footer-bar">
-        <span className="intuition-footer-note">
-          {allCleared
-            ? t("直觉已打通！现在可以载入完整代码运行工程测试")
-            : t("直觉打通后一键切回完整工程验证")}
-        </span>
-        <div className="intuition-footer-actions">
-          <button type="button" className="button button-small" onClick={onSwitchToCode}>
-            <Code2 size={14} />
-            {t("切回完整代码")}
-          </button>
-          {playbook.referenceCode && onLoadFullCodeAndRun && (
-            <button
-              type="button"
-              className="button button-small button-primary"
-              onClick={() => onLoadFullCodeAndRun(playbook.referenceCode)}
-            >
-              <Play size={13} />
-              {t("载入完整代码并跑通测试")}
-              <ArrowRight size={13} />
-            </button>
-          )}
-        </div>
-      </footer>
     </div>
   );
 }

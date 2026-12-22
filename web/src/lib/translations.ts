@@ -1740,4 +1740,11 @@ export const ENGLISH: Record<string, string> = {
   "下一处直觉": "Next checkpoint",
   "直觉打通后一键切回完整工程验证": "Switch back to full code anytime to run full tests",
   "直觉已打通！现在可以载入完整代码运行工程测试": "Intuition mastered! Load full code to run the test suite",
+  "选出第 {0} 行核心逻辑": "Pick the core logic for line {0}",
+  "填入最符合直觉的核心表达": "Choose the expression below",
+  "✓ 命中直觉": "✓ Spot on",
+  "再想一步": "Think again",
+  "✦ 核心直觉全通！点击载入完整代码运行测试": "✦ All intuition checks mastered! Load full code to run tests",
+  "快捷键 1–3 选答 · ← → 切步": "Keys 1–3 to pick · ← → to step",
+  "快捷键 1–3 选答": "Keys 1–3 to pick",
 };

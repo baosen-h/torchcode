@@ -221,6 +221,20 @@
   ],
   "changes": [
     {
+      "id": "easy-learning-studio-craft-syntax-and-tactile-flow",
+      "date": "2026-12-23",
+      "title": {
+        "zh-CN": "重塑「轻松学 · 直觉模式」极简工作室质感：统一中轴、代码语法高亮、暖琥珀配色与键鼠动效交互",
+        "en": "Elevate Easy Learning studio craft: unified column alignment, syntax-highlighted code & options, cohesive warm-ember palette, and tactile keyboard/spring flow"
+      },
+      "summary": {
+        "zh-CN": "针对宽屏与高屏下「轻松学 · 直觉模式」顶底撕裂、大段黑洞、步骤栏拥挤与代码灰淡等问题完成视觉与交互精修：1) 将顶栏、心智模型、步进控制、代码台与底部行动坞统一收纳进同一 `880px` 中轴列，消除顶底贴边错位与选项下方的空黑断层；2) 将「一句话记住」改为独立上置徽标 + 全宽正文，彻底修复换行缩进参差；3) 拆分为两层舒展进度区（分段点亮进度条 + 弹簧指示器步骤胶囊）并统一为 TorchCode 暖琥珀与薄荷绿和谐色系，消除孤立冷蓝与突兀亮橙冲突；4) 接入 `tokenizeCode()` 为上下文代码与 `A/B/C` 选项注入真实语法高亮，叠加 `motion/react` 弹簧转场、微光填空槽、键盘 `1–3` / `← →` 快捷键与轻音效反馈。",
+        "en": "Refined Easy Learning's visual craft and tactile feel on wide and tall displays: 1) Aligned the top controls, mental-model prose, progression rail, code stage, option deck, and grounded action dock onto one unified 880px column—eliminating mismatched outer edges and the dead black void above the footer; 2) Restructured Key Takeaway with a clean top kicker above full-width body text so wrapped lines stay perfectly aligned; 3) Split progression into a spacious segmented mastery bar + spring-animated step pills under a cohesive Torch Ember & Mint palette; 4) Added real Python syntax highlighting via `tokenizeCode()` across code lines and A/B/C choices, paired with `motion/react` spring transitions, keyboard shortcuts (`1–3`, `←`/`→`), and subtle SFX cues."
+      },
+      "problemKey": "torchcode-build.map-intuition-hotkey-action",
+      "problemId": "custom_208c179742b95a789e493e9b8c0d9892"
+    },
+    {
       "id": "stitch-easylearning-cockpit-stepper-ui",
       "date": "2026-12-23",
       "title": {
