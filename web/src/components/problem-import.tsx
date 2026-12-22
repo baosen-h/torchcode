@@ -257,7 +257,15 @@ export function ProblemImport({ onClose, onImported, existingTasks = [] }: {
         ),
       );
     } catch (caught) {
-      setError(errorMessage(caught));
+      const msg = errorMessage(caught);
+      const looksLikeRawCode = /^\s*(#include\b|int\s+main\b|def\s+\w+|class\s+\w+|import\s+\w+|from\s+\w+\s+import|fn\s+main\b)/m.test(rawText);
+      if (looksLikeRawCode && /Invalid JSON|Unexpected|Expecting|JSON/i.test(msg)) {
+        setError(
+          t("你粘贴的是源代码（如 C/C++/Python）而不是题目 JSON 包。请把上方「复制格式指南」发给 Web AI，让它输出完整的 {\"format\":\"torchcode-problems\", ...} JSON 后再粘贴。"),
+        );
+      } else {
+        setError(msg);
+      }
     } finally {
       setIsBusy(false);
     }

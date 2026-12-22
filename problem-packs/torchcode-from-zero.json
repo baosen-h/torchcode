@@ -134,7 +134,8 @@
           "torchcode-build.vps-compiler-toolchain-resolver",
           "torchcode-build.i18next-fallback-and-pipeline-stage",
           "torchcode-build.per-round-feedback-handoff-matcher",
-          "torchcode-build.visual-asset-cleanup-and-stitch-layout"
+          "torchcode-build.visual-asset-cleanup-and-stitch-layout",
+          "torchcode-build.wsl-utf16-mixed-stream-decoder"
         ]
       },
       {
@@ -4876,6 +4877,48 @@
           "name": "多图纵向拼合画布与缩放坐标",
           "enabled": true,
           "code": "res = compute_vertical_stitch_layout([(1000, 500), (2000, 1000)], max_width=1000, padding=20, header_h=30, gap=10)\nassert res['canvas_width'] == 1040\nassert res['canvas_height'] == 1110\nassert res['items'] == [{'x': 20, 'y': 50, 'width': 1000, 'height': 500}, {'x': 20, 'y': 590, 'width': 1000, 'height': 500}]\n"
+        }
+      ]
+    },
+    {
+      "key": "torchcode-build.wsl-utf16-mixed-stream-decoder",
+      "title": "实现 Windows WSL UTF-16LE 与 UTF-8 混合子进程输出解码器",
+      "title_en": "Implement mixed Windows WSL UTF-16LE and UTF-8 subprocess stream decoder",
+      "difficulty": "Easy",
+      "categories": [
+        "平台架构、测试与运维/沙箱执行与进程调度"
+      ],
+      "description": "实现纯函数 `decode_mixed_output(raw: bytes) -> str`，用于将 Windows 下 `wsl.exe` 产生的 UTF-16LE 系统提示行（如 `wsl: 检测到 localhost 代理配置...`，每字节间夹杂 `\\x00`）与 WSL 内 Linux 进程产生的标准 UTF-8 日志行无乱码地解码为干净字符串。\n\n### 函数签名\n```python\ndef decode_mixed_output(raw: bytes) -> str:\n    pass\n```\n\n### 行为要求\n- 空字节串返回 `\"\"`。\n- 当 `raw` 以 UTF-16LE BOM（`b'\\xff\\xfe'`）开头，或包含高密度空字节（`raw.count(b'\\x00') >= max(2, len(raw) // 5)`）时，若字节长度为奇数则先补一个 `b'\\x00'`，再按 `utf-16-le` 解码并去掉开头 BOM（`\\ufeff`）及残留 `\\x00`。\n- 否则先剔除零星 `\\x00`，优先按 `utf-8` 解码；若触发 `UnicodeDecodeError` 则依次回退到 `gbk` 与 `utf-8`（`errors='replace'`）。",
+      "description_en": "Implement pure function `decode_mixed_output(raw: bytes) -> str` to cleanly decode mixed Windows `wsl.exe` UTF-16LE system messages and Linux UTF-8 stdout lines without garbled text.\n\n### Signature\n```python\ndef decode_mixed_output(raw: bytes) -> str:\n    pass\n```\n\n### Requirements\n- Return `\"\"` for empty bytes.\n- When `raw` begins with UTF-16LE BOM (`b'\\xff\\xfe'`) or has high NUL-byte density (`raw.count(b'\\x00') >= max(2, len(raw) // 5)`), pad odd lengths with `b'\\x00'`, decode as `utf-16-le`, and strip leading `\\ufeff` and any NUL characters.\n- Otherwise strip stray NULs and decode with `utf-8`, falling back to `gbk` and finally `utf-8` with `errors='replace'`.",
+      "examples": [
+        {
+          "input": "decode_mixed_output('wsl: 检测到 localhost 代理'.encode('utf-16-le'))",
+          "output": "'wsl: 检测到 localhost 代理'",
+          "explanation": "识别 UTF-16LE 空字节特征并正确还原中文提示，不再出现 w s l : 乱码。",
+          "explanation_en": "Detects UTF-16LE NUL-byte cadence and decodes the WSL notice cleanly."
+        },
+        {
+          "input": "decode_mixed_output('step 1 loss=0.42\\n'.encode('utf-8'))",
+          "output": "'step 1 loss=0.42\\n'",
+          "explanation": "常规 Linux UTF-8 日志保持原样高速解码。",
+          "explanation_en": "Regular Linux UTF-8 output decodes directly."
+        }
+      ],
+      "initial_code": "# ✏️ YOUR IMPLEMENTATION HERE\n\ndef decode_mixed_output(raw: bytes) -> str:\n    pass\n",
+      "solution": "### 背景与直觉\n在 Windows 上通过 Python 子进程调用 `wsl.exe` 时，微软 `wsl.exe` 宿主机报错默认输出 UTF-16LE，而 WSL 容器内的 Python/Bash 输出 UTF-8。如果用 `text=True, encoding='utf-8'` 强解整条管道，ASCII 字符之间会出现大量空字节，中文会彻底乱码。\n\n### 核心思路与手算推演\n改用二进制流逐行读取 `bytes`：判断该行是否带 UTF-16LE BOM 或空字节占比 `>= 1/5`，命中则补齐偶数长度按 `utf-16-le` 解码并剥离 BOM/NUL；其余行按 `utf-8 -> gbk -> utf-8(replace)` 顺序解码。\n\n### 完整代码\n```python\ndef decode_mixed_output(raw: bytes) -> str:\n    if not raw:\n        return \"\"\n    if b\"\\x00\" in raw:\n        if raw.startswith(b\"\\xff\\xfe\") or raw.count(b\"\\x00\") >= max(2, len(raw) // 5):\n            buf = raw + (b\"\\x00\" if len(raw) % 2 == 1 else b\"\")\n            return buf.decode(\"utf-16-le\", errors=\"replace\").lstrip(\"\\ufeff\").replace(\"\\x00\", \"\")\n        raw = raw.replace(b\"\\x00\", b\"\")\n    try:\n        return raw.decode(\"utf-8\")\n    except UnicodeDecodeError:\n        try:\n            return raw.decode(\"gbk\")\n        except UnicodeDecodeError:\n            return raw.decode(\"utf-8\", errors=\"replace\")\n```\n\n### 复杂度分析\n单行线性扫描与一次解码，时间与空间复杂度均为 $O(n)$（$n$ 为单行字节长度）。\n\n### 常见误区\n只设置 `errors='replace'` 而不按字节流逐行判定 UTF-16LE，仍会把 `wsl:` 警告解成 `w s l : ...`。\n\n**一句话记住**\n二进制逐行读流 + 环境变量 `WSL_UTF8=1` + UTF-16LE 空字节嗅探，彻底消除 Windows/WSL 混合乱码。",
+      "solution_en": "### Context & Intuition\nOn Windows, `wsl.exe` host warnings often arrive in UTF-16LE while commands inside Linux emit UTF-8. Reading a combined pipe as `text=True, encoding='utf-8'` turns host notices into spaced-out garbled text.\n\n### Core Idea & Hand-Worked Trace\nRead raw bytes line by line: if a line starts with a UTF-16LE BOM or has dense NUL bytes, pad odd lengths and decode as `utf-16-le`; otherwise decode with `utf-8` -> `gbk` -> `utf-8(replace)`.\n\n### Complete Code\n```python\ndef decode_mixed_output(raw: bytes) -> str:\n    if not raw:\n        return \"\"\n    if b\"\\x00\" in raw:\n        if raw.startswith(b\"\\xff\\xfe\") or raw.count(b\"\\x00\") >= max(2, len(raw) // 5):\n            buf = raw + (b\"\\x00\" if len(raw) % 2 == 1 else b\"\")\n            return buf.decode(\"utf-16-le\", errors=\"replace\").lstrip(\"\\ufeff\").replace(\"\\x00\", \"\")\n        raw = raw.replace(b\"\\x00\", b\"\")\n    try:\n        return raw.decode(\"utf-8\")\n    except UnicodeDecodeError:\n        try:\n            return raw.decode(\"gbk\")\n        except UnicodeDecodeError:\n            return raw.decode(\"utf-8\", errors=\"replace\")\n```\n\n### Complexity Analysis\n$O(n)$ time and space per line.\n\n### Common Pitfalls\nUsing `text=True, errors='replace'` still mangles UTF-16LE warnings into spaced ASCII and replacement diamonds.\n\n**Key Takeaway**\nRead raw bytes per line, set `WSL_UTF8=1`, and sniff UTF-16LE lines before UTF-8 decoding.",
+      "test_cases": [
+        {
+          "id": "decodes_wsl_utf16_notice",
+          "name": "解码 Windows wsl.exe UTF-16LE 警告",
+          "enabled": true,
+          "code": "raw = 'wsl: 检测到 localhost 代理配置\\r\\n'.encode('utf-16-le')\nout = decode_mixed_output(raw)\nassert 'wsl: 检测到 localhost 代理配置' in out and '\\x00' not in out\n"
+        },
+        {
+          "id": "decodes_utf8_and_empty",
+          "name": "解码常规 UTF-8 日志与空输入",
+          "enabled": true,
+          "code": "assert decode_mixed_output(b'') == ''\nassert decode_mixed_output('Epoch 1 · 正常日志\\n'.encode('utf-8')) == 'Epoch 1 · 正常日志\\n'\n"
         }
       ]
     }

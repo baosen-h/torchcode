@@ -2,10 +2,15 @@
 
 > 直接整篇复制发给任意 Web AI，末尾附上你想出题的主题、论文或代码即可。
 
-## 出题指令
+## 出题指令（支持 Python / PyTorch / C / C++ 多语言）
 
-直接返回一个合法的 TorchCode JSON 对象（不要外层代码围栏与前后寒暄）：
-`{"format":"torchcode-problems","version":1,"problems":[...]}`（可选 `study_plan` 组织章节题集）。
+**⚠️ 严格输出格式（最重要）**：无论用户要求出 Python、PyTorch 还是 **C / C++** 题目，都**必须只返回一个合法的 TorchCode JSON 对象**（`{"format":"torchcode-problems","version":1,"problems":[...]}`，可选 `study_plan` 组织章节题集），**严禁只输出裸的 `.c` / `.cpp` / `.py` 源代码或前后寒暄**，否则无法导入题库！
+
+### 多语言（C / C++）题目约定
+- 若题目是 **C / C++**（非 Python）：
+  - `initial_code` 写紧凑的 C/C++ 代码骨架（包含必要 `#include` 与待实现函数 / `main`），用户可在编辑器右上角切换 `C` 或 `C++` 直接编译运行；
+  - `solution` / `solution_en` 的 `### 完整代码` 块使用 ` ```c ` 或 ` ```cpp ` 给出完整可编译运行代码；
+  - `test_cases`：若需一键「运行测试」自动断言，可写简短 Python 校验脚本（如通过 `subprocess` 调用 `gcc`/`g++` 编译运行用户代码或校验核心逻辑），或设为 `[]` 并在 `initial_code` 的 `main()` 中内置 `assert` 样例直接点「运行」验证。
 
 每道题的 `description`（简体中文）与 `description_en`（英文）对齐 TorchCode 内置题（`#06 MHA`、`#13 GPT-2 Block`、`#14 KV Cache`、`#29 Adam`）——短、准、同类归组、句式统一、逻辑闭合：
 

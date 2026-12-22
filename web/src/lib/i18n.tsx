@@ -4,23 +4,21 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useSyncExte
 import type { i18n as I18nInstance } from "i18next";
 import type { CategoryNames } from "./api";
 
-export type Locale = "zh-CN" | "en" | "ja";
+export type Locale = "zh-CN" | "en";
 type Value = string | number | undefined | null;
 type Translator = (message: string, ...values: Value[]) => string;
 type Pattern = { regex: RegExp; indices: number[] };
 type TemplateEntry = { chinese: string; english: string; source: Pattern; target: Pattern };
 
 const STORAGE_KEY = "torchcode_language";
-const SUPPORTED_LOCALES: readonly Locale[] = ["zh-CN", "en", "ja"];
+const SUPPORTED_LOCALES: readonly Locale[] = ["zh-CN", "en"];
 const listeners = new Set<() => void>();
 
 let preference: Locale | undefined;
 let i18nEngine: I18nInstance | null = null;
 let i18nInitPromise: Promise<I18nInstance> | null = null;
 let englishDict: Record<string, string> | null = null;
-let japaneseDict: Record<string, string> | null = null;
 let englishPromise: Promise<Record<string, string>> | null = null;
-let japanesePromise: Promise<Record<string, string>> | null = null;
 let reverseMap: Map<string, string> | null = null;
 let templateEntries: TemplateEntry[] | null = null;
 let dictVersion = 0;
@@ -30,7 +28,7 @@ function notify() {
 }
 
 function isLocale(value: string | null): value is Locale {
-  return value === "zh-CN" || value === "en" || value === "ja";
+  return value === "zh-CN" || value === "en";
 }
 
 function browserLocale(): Locale {
@@ -40,10 +38,7 @@ function browserLocale(): Locale {
     const saved = localStorage.getItem(STORAGE_KEY);
     if (isLocale(saved)) return saved;
   } catch { /* Keep language switching available without browser storage. */ }
-  const nav = navigator.language.toLowerCase();
-  if (nav.startsWith("zh")) return "zh-CN";
-  if (nav.startsWith("ja")) return "ja";
-  return "en";
+  return navigator.language.toLowerCase().startsWith("zh") ? "zh-CN" : "en";
 }
 
 function subscribe(listener: () => void) {
@@ -62,16 +57,11 @@ function ensureI18nEngine(): Promise<I18nInstance> {
       const inst = createInstance();
       await inst.init({
         lng: browserLocale(),
-        fallbackLng: {
-          ja: ["en", "zh-CN"],
-          en: ["zh-CN"],
-          default: ["zh-CN"],
-        },
+        fallbackLng: "zh-CN",
         supportedLngs: [...SUPPORTED_LOCALES],
         resources: {
           "zh-CN": { translation: {} },
           en: { translation: {} },
-          ja: { translation: {} },
         },
         nsSeparator: false,
         keySeparator: false,
@@ -98,29 +88,10 @@ function loadEnglishDictionary() {
   return englishPromise;
 }
 
-function loadJapaneseDictionary() {
-  if (japaneseDict && englishDict && i18nEngine) return Promise.resolve(japaneseDict);
-  if (!japanesePromise) {
-    japanesePromise = Promise.all([ensureI18nEngine(), loadEnglishDictionary(), import("./translations-ja")]).then(([inst, , jaModule]) => {
-      japaneseDict = jaModule.JAPANESE;
-      inst.addResourceBundle("ja", "translation", jaModule.JAPANESE, true, true);
-      dictVersion += 1;
-      notify();
-      return jaModule.JAPANESE;
-    });
-  }
-  return japanesePromise;
-}
-
-function ensureDictionaryFor(locale: Locale) {
-  if (locale === "en" && (!englishDict || !i18nEngine)) void loadEnglishDictionary();
-  else if (locale === "ja" && (!japaneseDict || !englishDict || !i18nEngine)) void loadJapaneseDictionary();
-}
-
 function setLocale(locale: Locale) {
   preference = locale;
   try { localStorage.setItem(STORAGE_KEY, locale); } catch { /* The current session still remembers it. */ }
-  ensureDictionaryFor(locale);
+  if (locale === "en" && (!englishDict || !i18nEngine)) void loadEnglishDictionary();
   if (i18nEngine) void i18nEngine.changeLanguage(locale);
   notify();
 }
@@ -178,14 +149,15 @@ function getTemplates() {
 export function translateFor(locale: Locale, message: string, ...values: Value[]): string {
   if (!message) return message;
   if (message.startsWith("Value error, ")) return translateFor(locale, message.slice(13));
-  ensureDictionaryFor(locale);
-
-  if (locale !== "zh-CN") {
-    if (i18nEngine && i18nEngine.exists(message, { lng: locale })) {
-      const resolved = i18nEngine.t(message, { lng: locale });
+  if (locale === "en") {
+    if (!englishDict || !i18nEngine) {
+      void loadEnglishDictionary();
+      return interpolate(message, values);
+    }
+    if (i18nEngine.exists(message, { lng: "en" })) {
+      const resolved = i18nEngine.t(message, { lng: "en" });
       if (resolved && resolved !== message) return interpolate(resolved, values);
     }
-    if (!englishDict) return interpolate(message, values);
   } else {
     if (!englishDict) return interpolate(message, values);
     const reverse = getReverseMap()?.get(message);
@@ -201,16 +173,12 @@ export function translateFor(locale: Locale, message: string, ...values: Value[]
   const templates = getTemplates();
   if (templates) {
     for (const entry of templates) {
-      const source = locale === "zh-CN" ? entry.target : entry.source;
+      const source = locale === "en" ? entry.source : entry.target;
       const match = message.match(source.regex);
       if (!match) continue;
       const captures: string[] = [];
       source.indices.forEach((index, position) => { captures[index] = match[position + 1]; });
-      const targetKey = locale === "zh-CN" ? entry.chinese : entry.english;
-      const localized = locale === "ja" && i18nEngine?.exists(entry.chinese, { lng: "ja" })
-        ? i18nEngine.t(entry.chinese, { lng: "ja" })
-        : targetKey;
-      return interpolate(localized, captures);
+      return interpolate(locale === "en" ? entry.english : entry.chinese, captures);
     }
   }
   return message;
@@ -240,7 +208,7 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
   const loadedVersion = Number(snapshot.split(":")[1] || "0");
 
   useEffect(() => {
-    ensureDictionaryFor(locale);
+    if (locale === "en" && (!englishDict || !i18nEngine)) void loadEnglishDictionary();
     if (i18nEngine && i18nEngine.language !== locale) {
       void i18nEngine.changeLanguage(locale);
     }
@@ -248,19 +216,14 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
 
   const t = useCallback<Translator>(
     (message, ...values) => translateFor(locale, message, ...values),
-    // Re-create translator when async i18next resource bundles finish loading.
+    // Re-create translator when async i18next resource bundle finishes loading.
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [locale, loadedVersion],
   );
 
   useEffect(() => {
     document.documentElement.lang = locale;
-    document.title =
-      locale === "en"
-        ? "TorchCode · ML Code Practice"
-        : locale === "ja"
-          ? "TorchCode · ML コード演習"
-          : "TorchCode · 机器学习代码练习";
+    document.title = locale === "en" ? "TorchCode · ML Code Practice" : "TorchCode · 机器学习代码练习";
   }, [locale]);
 
   const categoryLabel = useCallback(({ name, name_zh, name_en }: CategoryNames) => {

@@ -2,49 +2,81 @@
   "schema_version": "torchcode-visual-assets/v1",
   "updated_at": "2026-12-22",
   "anchor": {
-    "name": "Obsidian Smoked-Glass Micro-Architecture",
+    "name": "TorchCode Multi-Style Dark Atelier (Anime · Dark Fantasy · Obsidian Craft)",
     "palette": {
       "canvas_dark": "#0B0C0E",
       "accent_ember": "#E06C38",
       "accent_mint": "#54CC95",
       "canvas_light": "#F5F7FA"
     },
-    "material": "Smoked obsidian glass, isometric precision geometry, razor-thin optical fiber micro-circuits, zero text/watermarks",
-    "theme_blending": "Dark mode blends #0B0C0E edges seamlessly into --surface-1 with directional scrim; light mode falls back to crisp architectural grid + soft ember wash without harsh dark boxes."
+    "material": "Diverse original illustrations anchored to the same #0B0C0E + #E06C38 + #54CC95 lighting palette — spanning Dark Fantasy Anime (Dark King), Cel-Shaded Cyber-Anime Sanctuary, and Smoked-Glass Micro-Architecture, zero text/watermarks.",
+    "theme_blending": "Dark mode blends edges seamlessly into --surface-1 with directional scrim; light mode keeps clean neutral canvas fallback. Any asset can be equipped onto Overview Hero or Wish Pool Pipeline in 1 click."
   },
   "assets": [
+    {
+      "id": "anime-dark-king",
+      "filename": "anime-dark-king.jpg",
+      "url": "/visuals/anime-dark-king.jpg",
+      "style": "暗黑史诗动漫 · Dark King",
+      "style_en": "Dark Fantasy Anime · Dark King",
+      "surface": "可一键设为首页 Hero / 流水线背景",
+      "surface_en": "Equippable on Overview Hero / Pipeline",
+      "generator": "Nano Banana",
+      "status": "active",
+      "summary": "暗夜悬崖与炽焰巨剑的暗黑君王动漫插画，呼应 TorchCode 烈焰主题，告别千篇一律的方块。",
+      "summary_en": "Dark-fantasy anime monarch holding an ember flame blade on a midnight cliffside — bold character art matching TorchCode's ember palette."
+    },
+    {
+      "id": "anime-cyber-sanctuary",
+      "filename": "anime-cyber-sanctuary.jpg",
+      "url": "/visuals/anime-cyber-sanctuary.jpg",
+      "style": "雨夜赛博动漫 · Sanctuary",
+      "style_en": "Cel-Shaded Cyber Anime · Sanctuary",
+      "surface": "可一键设为首页 Hero / 流水线背景",
+      "surface_en": "Equippable on Overview Hero / Pipeline",
+      "generator": "Nano Banana",
+      "status": "active",
+      "summary": "雨夜新东京顶层极客书房动漫场景：暖橙台灯、翠绿氛围灯与波形屏幕，营造沉浸式深夜写码氛围。",
+      "summary_en": "Rain-streaked midnight Neo-Tokyo rooftop coder sanctuary with warm ember desk lamp and emerald accents."
+    },
     {
       "id": "hero-tensor-core",
       "filename": "hero-tensor-core.jpg",
       "url": "/visuals/hero-tensor-core.jpg",
-      "surface": "总览页 Hero (/)",
-      "surface_en": "Overview Hero (/)",
+      "style": "暗哑精密 · Tensor Core",
+      "style_en": "Obsidian Precision · Tensor Core",
+      "surface": "总览页默认 Hero (/)",
+      "surface_en": "Default Overview Hero (/)",
       "generator": "Nano Banana",
       "status": "active",
-      "summary": "暗色磨砂玻璃等距 3D 张量核心与微电路光路，作为总览首页核心视觉锚点。",
-      "summary_en": "Dark smoked-glass isometric 3D tensor core with ember micro-circuit traces for the Overview Hero."
+      "summary": "暗色磨砂玻璃等距 3D 张量核心与微电路光路，冷静克制的工程质感。",
+      "summary_en": "Dark smoked-glass isometric 3D tensor core with subtle ember micro-circuit traces."
     },
     {
       "id": "wishlist-agent-core",
       "filename": "wishlist-agent-core.jpg",
       "url": "/visuals/wishlist-agent-core.jpg",
-      "surface": "许愿池 4 阶段流水线 (/wishlist)",
-      "surface_en": "Wish Pool 4-Stage Pipeline (/wishlist)",
+      "style": "光路棱镜 · Agent Prism",
+      "style_en": "Optical Prism · Agent Relay",
+      "surface": "许愿池默认流水线 (/wishlist)",
+      "surface_en": "Default Wish Pool Pipeline (/wishlist)",
       "generator": "Nano Banana",
       "status": "active",
       "summary": "暗色多面体棱镜中继节点，内嵌暖橙与翠绿光路，强化全链路自主执行科技感。",
-      "summary_en": "Faceted smoked-glass relay prism with ember & emerald optical filaments backing the 4-stage pipeline."
+      "summary_en": "Faceted smoked-glass relay prism with ember & emerald optical filaments."
     },
     {
       "id": "projects-gpu-lab",
       "filename": "projects-gpu-lab.jpg",
       "url": "/visuals/projects-gpu-lab.jpg",
-      "surface": "项目库与架构工作台 (/projects · /architecture)",
-      "surface_en": "Projects & Architecture Surfaces (/projects · /architecture)",
+      "style": "算力阵列 · GPU Silicon",
+      "style_en": "Silicon Stack · GPU Cluster",
+      "surface": "网站架构图板 (/architecture)",
+      "surface_en": "Architecture Board (/architecture)",
       "generator": "Nano Banana",
       "status": "active",
-      "summary": "暗色叠层等距 GPU 硅片张量阵列，与项目实验和系统架构页面统一材质语言。",
-      "summary_en": "Stacked isometric obsidian silicon tensor tiles unifying the Projects and Architecture visual language."
+      "summary": "暗色叠层等距 GPU 硅片张量阵列，作为系统架构与项目实验的克制底纹。",
+      "summary_en": "Stacked isometric obsidian silicon tensor tiles backing the Architecture board."
     }
   ]
 }

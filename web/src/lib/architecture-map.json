@@ -218,6 +218,20 @@
   ],
   "changes": [
     {
+      "id": "anime-visuals-zh-en-only-wsl-utf16-fix-multilang-import-and-clean-companion",
+      "date": "2026-12-22",
+      "title": {
+        "zh-CN": "丰富动漫/暗黑君王多风格视觉资产一键换肤、精简仅中英双语、彻底修复 WSL 乱码、C/C++ 导入指南与本机伴侣锁定当前项目",
+        "en": "Diverse Anime & Dark-King Visual Asset Library with 1-Click Equip, ZH/EN-Only i18next, WSL UTF-16LE Garbled-Log Fix, C/C++ Import Guide & Focused Local Companion Modal"
+      },
+      "summary": {
+        "zh-CN": "一次交付 5 项精准体验修复与视觉升级：1) 打破单一几何方块审美，用 Nano Banana 生成「暗黑史诗动漫 · Dark King」与「雨夜赛博动漫 · Sanctuary」两张风格迥异的高质感插画收入视觉资产库，并支持在许愿池「视觉资产」面板一键切换装备到首页 Hero 或许愿池流水线；2) 移除日语选项与 translations-ja.ts，保留按需懒加载的中文/English 双语 i18next 引擎；3) 将 scripts/torchcode_local.py 升级至 v1.4，新增 WSL_UTF8=1 与 decode_mixed_output() 自动解码 Windows wsl.exe UTF-16LE 系统警告与 Linux UTF-8 日志，彻底根除终端乱码；4) 更新 /problem-import/format.md 明确支持 Python / PyTorch / C / C++ 多语言出题并严禁裸代码输出，前端在检测到用户粘贴源代码时给出直白引导；5) 本机伴侣弹窗从项目卡「本机直跑」打开时直接锁定当前项目（不再显示切换其他项目下拉框），并删除 Windows/RTX/工具链等 8 枚冗余状态标签。",
+        "en": "Delivered five targeted fixes and upgrades: (1) expanded the Visual Assets Library beyond geometric cubes with two bold Nano Banana anime illustrations (Dark Fantasy Anime 'Dark King' and Cel-Shaded Cyber-Anime Sanctuary) plus 1-click live equip buttons for Overview Hero and Wish Pool Pipeline; (2) removed Japanese locale and translations-ja.ts, keeping clean lazy-loaded Chinese/English i18next; (3) upgraded scripts/torchcode_local.py to v1.4 with WSL_UTF8=1 and decode_mixed_output() to cleanly decode Windows wsl.exe UTF-16LE notices alongside UTF-8 Linux logs; (4) updated problem-import/format.md for multi-language C/C++/Python problem packs and added friendly raw-code paste detection in ProblemImport; (5) locked LocalCompanionModal to the clicked project (hiding the project switcher) and removed redundant OS/GPU/toolchain status pills."
+      },
+      "problemKey": "torchcode-build.wsl-utf16-mixed-stream-decoder",
+      "problemId": "custom_a27830606aef538a86edab5488b45ad3"
+    },
+    {
       "id": "gemini-pills-oneclick-companion-visual-assets-bento-and-prompt",
       "date": "2026-12-22",
       "title": {

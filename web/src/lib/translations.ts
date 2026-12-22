@@ -1604,4 +1604,10 @@ export const ENGLISH: Record<string, string> = {
   "合成长图并复制（{0} 张）": "Stitch & Copy Image ({0})",
   "已复制合成长图": "Stitched Image Copied",
   "下载合成长图": "Download Stitched Image",
+  "设为首页背景": "Use as Hero",
+  "当前首页背景": "Active Hero",
+  "设为流水线": "Use in Pipeline",
+  "当前流水线": "Active Pipeline",
+  "已将「{0}」设为首页 Hero 背景": "Equipped “{0}” as Overview Hero backdrop",
+  "已将「{0}」设为许愿池流水线背景": "Equipped “{0}” as Wish Pool pipeline backdrop",
 };

@@ -312,6 +312,13 @@ export function WishlistBoard({
     }
   }, []);
   useEffect(() => {
+    try {
+      const savedPipe = localStorage.getItem("torchcode_pipeline_visual");
+      if (savedPipe) document.documentElement.style.setProperty("--tc-pipeline-visual", `url("${savedPipe}")`);
+    } catch { /* ignore */ }
+  }, []);
+
+  useEffect(() => {
     void load();
     const onVisible = () => {
       if (!document.hidden) void load();
@@ -1926,6 +1933,8 @@ type VisualAssetItem = {
   id: string;
   filename: string;
   url: string;
+  style?: string;
+  style_en?: string;
   surface: string;
   surface_en?: string;
   generator: string;
@@ -1962,6 +1971,34 @@ function VisualAssetsModal({
   const [brokenImages, setBrokenImages] = useState<Record<string, boolean>>({});
   const [imageVersion, setImageVersion] = useState(0);
   const [deletingFile, setDeletingFile] = useState("");
+  const [equippedHero, setEquippedHero] = useState(() => {
+    if (typeof window === "undefined") return "/visuals/hero-tensor-core.jpg";
+    try { return localStorage.getItem("torchcode_hero_visual") || "/visuals/hero-tensor-core.jpg"; } catch { return "/visuals/hero-tensor-core.jpg"; }
+  });
+  const [equippedPipeline, setEquippedPipeline] = useState(() => {
+    if (typeof window === "undefined") return "/visuals/wishlist-agent-core.jpg";
+    try { return localStorage.getItem("torchcode_pipeline_visual") || "/visuals/wishlist-agent-core.jpg"; } catch { return "/visuals/wishlist-agent-core.jpg"; }
+  });
+
+  function equipAsset(slot: "hero" | "pipeline", url: string, label: string) {
+    try {
+      const key = slot === "hero" ? "torchcode_hero_visual" : "torchcode_pipeline_visual";
+      localStorage.setItem(key, url);
+      document.documentElement.style.setProperty(
+        slot === "hero" ? "--tc-hero-visual" : "--tc-pipeline-visual",
+        `url("${url}")`,
+      );
+      if (slot === "hero") setEquippedHero(url);
+      else setEquippedPipeline(url);
+      toast.success(
+        slot === "hero"
+          ? t("已将「{0}」设为首页 Hero 背景", label)
+          : t("已将「{0}」设为许愿池流水线背景", label),
+      );
+    } catch {
+      toast.error(t("无法保存视觉偏好。"));
+    }
+  }
 
   const fetchAssets = useCallback(async () => {
     setLoading(true);
@@ -2045,8 +2082,11 @@ function VisualAssetsModal({
               <div className="wishlist-assets-grid">
                 {data.assets.map((asset) => {
                   const failed = !asset.exists || brokenImages[asset.id];
+                  const styleLabel = (locale !== "zh-CN" && asset.style_en) || asset.style || asset.generator;
                   const surfaceLabel = (locale !== "zh-CN" && asset.surface_en) || asset.surface;
                   const summaryLabel = (locale !== "zh-CN" && asset.summary_en) || asset.summary;
+                  const isHeroEquipped = equippedHero === asset.url;
+                  const isPipelineEquipped = equippedPipeline === asset.url;
                   return (
                     <article key={asset.id} className="wishlist-asset-card">
                       <div className="wishlist-asset-thumb">
@@ -2080,16 +2120,32 @@ function VisualAssetsModal({
                       </div>
                       <div className="wishlist-asset-body">
                         <div className="wishlist-asset-meta">
-                          <strong>{asset.filename}</strong>
+                          <strong>{styleLabel}</strong>
                           <span className={`wishlist-feedback-badge ${asset.status === "active" ? "is-resolved" : "is-active"}`}>
                             {asset.status === "active" ? t("正式使用") : t("临时草稿")}
                           </span>
                         </div>
                         <span className="wishlist-asset-surface">{surfaceLabel}</span>
                         <p className="wishlist-asset-desc">{summaryLabel}</p>
+                        <div className="wishlist-asset-equip-row">
+                          <button
+                            type="button"
+                            className={`button button-small${isHeroEquipped ? " button-primary" : ""}`}
+                            onClick={() => equipAsset("hero", asset.url, styleLabel)}
+                          >
+                            {isHeroEquipped ? t("当前首页背景") : t("设为首页背景")}
+                          </button>
+                          <button
+                            type="button"
+                            className={`button button-small${isPipelineEquipped ? " button-primary" : ""}`}
+                            onClick={() => equipAsset("pipeline", asset.url, styleLabel)}
+                          >
+                            {isPipelineEquipped ? t("当前流水线") : t("设为流水线")}
+                          </button>
+                        </div>
                         <div className="wishlist-asset-foot">
                           <span className="wishlist-row-time">
-                            {asset.generator} · {fileSize(asset.size_bytes)}
+                            {asset.filename} · {fileSize(asset.size_bytes)}
                           </span>
                           {canEdit && asset.status === "draft" && (
                             <button

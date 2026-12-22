@@ -23,7 +23,7 @@
   border: 1px solid var(--border-strong);
   background:
     linear-gradient(90deg, color-mix(in oklch, var(--surface-1) 96%, transparent) 0%, color-mix(in oklch, var(--surface-1) 76%, transparent) 48%, rgba(11, 12, 14, 0.25) 100%),
-    url("/visuals/hero-tensor-core.jpg") right center / cover no-repeat,
+    var(--tc-hero-visual, url("/visuals/hero-tensor-core.jpg")) right center / cover no-repeat,
     var(--surface-1);
   box-shadow: var(--rim-top), var(--shadow-card);
   overflow: hidden;

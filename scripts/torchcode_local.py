@@ -39,10 +39,32 @@ MAX_LOG_CHARS = 128_000
 
 _JOBS_LOCK = threading.Lock()
 _JOBS: dict[str, dict[str, Any]] = {}
-_JOB_PROCS: dict[str, subprocess.Popen[str]] = {}
+_JOB_PROCS: dict[str, subprocess.Popen[bytes]] = {}
 _RUNTIME_CACHE_LOCK = threading.Lock()
 _RUNTIME_CACHE: tuple[float, dict[str, Any]] | None = None
 _RUNTIME_CACHE_TTL_SECONDS = 30.0
+
+
+def decode_mixed_output(raw: bytes) -> str:
+    """Decode mixed Windows wsl.exe UTF-16LE warnings and Linux UTF-8 subprocess lines cleanly."""
+    if not raw:
+        return ""
+    # Windows wsl.exe prints system notices (e.g. localhost proxy warning) in UTF-16LE with NUL bytes.
+    if b"\x00" in raw:
+        # Handle UTF-16LE BOM or dominant null-byte interleaving
+        if raw.startswith(b"\xff\xfe") or raw.count(b"\x00") >= max(2, len(raw) // 5):
+            # Pad odd byte length safely before UTF-16LE decoding
+            buf = raw + (b"\x00" if len(raw) % 2 == 1 else b"")
+            text = buf.decode("utf-16-le", errors="replace").lstrip("\ufeff")
+            return text.replace("\x00", "")
+        raw = raw.replace(b"\x00", b"")
+    try:
+        return raw.decode("utf-8")
+    except UnicodeDecodeError:
+        try:
+            return raw.decode("gbk")
+        except UnicodeDecodeError:
+            return raw.decode("utf-8", errors="replace")
 
 
 def detect_runtime_info(force_refresh: bool = False) -> dict[str, Any]:
@@ -94,7 +116,7 @@ def detect_runtime_info(force_refresh: bool = False) -> dict[str, Any]:
     info = {
         "ok": True,
         "service": "torchcode-local",
-        "version": "1.3",
+        "version": "1.4",
         "platform": platform.system(),
         "wsl_available": bool(wsl_bin),
         "uv_available": bool(uv_bin),
@@ -126,14 +148,17 @@ def discover_local_environments() -> list[dict[str, Any]]:
             'done\n'
         )
         try:
+            scan_env = os.environ.copy()
+            scan_env["WSL_UTF8"] = "1"
             proc = subprocess.run(
                 ["wsl", "bash", "-s"],
                 input=scan_script.encode("utf-8"),
+                env=scan_env,
                 capture_output=True,
                 timeout=12,
             )
             if proc.returncode == 0:
-                stdout_text = proc.stdout.decode("utf-8", errors="replace")
+                stdout_text = decode_mixed_output(proc.stdout)
                 wsl_home = ""
                 parsed_lines: list[tuple[str, str]] = []
                 for line in stdout_text.splitlines():
@@ -314,6 +339,8 @@ def start_project_job(payload: dict[str, Any]) -> dict[str, Any]:
         try:
             env = os.environ.copy()
             env["PYTHONUNBUFFERED"] = "1"
+            env["PYTHONIOENCODING"] = "utf-8"
+            env["WSL_UTF8"] = "1"
             popen_kwargs: dict[str, Any] = {}
             if platform.system() != "Windows":
                 popen_kwargs["start_new_session"] = True
@@ -323,16 +350,14 @@ def start_project_job(payload: dict[str, Any]) -> dict[str, Any]:
                 env=env,
                 stdout=subprocess.PIPE,
                 stderr=subprocess.STDOUT,
-                text=True,
-                encoding="utf-8",
-                errors="replace",
-                bufsize=1,
+                bufsize=0,
                 **popen_kwargs,
             )
             with _JOBS_LOCK:
                 _JOB_PROCS[job_id] = proc
             assert proc.stdout is not None
-            for line in proc.stdout:
+            for raw_line in iter(proc.stdout.readline, b""):
+                line = decode_mixed_output(raw_line).replace("\r\n", "\n")
                 with _JOBS_LOCK:
                     cur = _JOBS[job_id]["log"] + line
                     _JOBS[job_id]["log"] = cur[-MAX_LOG_CHARS:]

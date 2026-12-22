@@ -512,7 +512,7 @@
   border-radius: 12px;
   background:
     linear-gradient(90deg, color-mix(in srgb, var(--surface-0) 94%, transparent) 0%, color-mix(in srgb, var(--surface-0) 78%, transparent) 58%, color-mix(in srgb, var(--surface-0) 48%, transparent) 100%),
-    url("/visuals/wishlist-agent-core.jpg") right center / 340px auto no-repeat,
+    var(--tc-pipeline-visual, url("/visuals/wishlist-agent-core.jpg")) right center / 340px auto no-repeat,
     var(--surface-0);
   box-shadow: var(--rim-top);
 }
@@ -1661,6 +1661,17 @@ html[data-theme="light"] .wishlist-pipeline {
   font-size: 12px;
   line-height: 1.55;
   color: var(--ink-2);
+}
+.wishlist-asset-equip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 4px;
+}
+.wishlist-asset-equip-row .button {
+  min-height: 28px;
+  padding: 3px 9px;
+  font-size: 11.5px;
 }
 .wishlist-asset-foot {
   margin-top: auto;

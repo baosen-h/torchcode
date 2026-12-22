@@ -506,6 +506,13 @@ class WishPoolTests(unittest.TestCase):
         self.assertEqual(sh_res.status_code, 200)
         self.assertIn("curl -fsSL", sh_res.text)
 
+        from scripts import torchcode_local
+        wsl_utf16 = "wsl: 检测到 localhost 代理配置，但未镜像到 WSL。\r\n".encode("utf-16-le")
+        decoded = torchcode_local.decode_mixed_output(wsl_utf16)
+        self.assertIn("wsl: 检测到 localhost 代理配置", decoded)
+        self.assertNotIn("\x00", decoded)
+        self.assertEqual(torchcode_local.decode_mixed_output("正常 UTF-8 日志\n".encode("utf-8")), "正常 UTF-8 日志\n")
+
 
 if __name__ == "__main__":
     unittest.main()

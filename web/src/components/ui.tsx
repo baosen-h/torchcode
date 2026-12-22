@@ -159,7 +159,7 @@ export function SiteHeader() {
         </Popover>
         <Select
           value={locale}
-          onValueChange={(value) => { playSfx("tick"); setLocale(value as "en" | "zh-CN" | "ja"); }}
+          onValueChange={(value) => { playSfx("tick"); setLocale(value as "en" | "zh-CN"); }}
         >
           <SelectTrigger className="is-compact header-lang-trigger" aria-label={t("切换界面语言")}>
             <SelectValue />
@@ -167,7 +167,6 @@ export function SiteHeader() {
           <SelectContent align="end">
             <SelectItem value="zh-CN">中文</SelectItem>
             <SelectItem value="en">English</SelectItem>
-            <SelectItem value="ja">日本語</SelectItem>
           </SelectContent>
         </Select>
         {account && account.role !== "guest" && (

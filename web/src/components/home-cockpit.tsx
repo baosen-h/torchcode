@@ -50,6 +50,15 @@ export function HomeCockpit({
     if (initialLibrary) seedLibrary(initialLibrary);
   }, [initialLibrary, seedLibrary]);
 
+  useEffect(() => {
+    try {
+      const savedHero = localStorage.getItem("torchcode_hero_visual");
+      if (savedHero) document.documentElement.style.setProperty("--tc-hero-visual", `url("${savedHero}")`);
+      const savedPipe = localStorage.getItem("torchcode_pipeline_visual");
+      if (savedPipe) document.documentElement.style.setProperty("--tc-pipeline-visual", `url("${savedPipe}")`);
+    } catch { /* ignore */ }
+  }, []);
+
   const tasks = useMemo(
     () => (liveTasks.length || !libraryLoading ? liveTasks : (initialLibrary?.tasks ?? [])),
     [liveTasks, libraryLoading, initialLibrary],

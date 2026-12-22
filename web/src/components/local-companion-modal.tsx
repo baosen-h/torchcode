@@ -60,6 +60,10 @@ export function LocalCompanionModal({
   const [offlineNote, setOfflineNote] = useState("");
   const [copiedCmd, setCopiedCmd] = useState(false);
   const [copiedLog, setCopiedLog] = useState(false);
+  const isProjectLocked = Boolean(initialSlug);
+  const lockedProject = isProjectLocked
+    ? projects.find((p) => p.slug === initialSlug) ?? null
+    : null;
   const [selectedSlug, setSelectedSlug] = useState(() => initialSlug || projects[0]?.slug || "");
   const [activeJob, setActiveJob] = useState<CompanionJob | null>(null);
   const [runningMode, setRunningMode] = useState("");
@@ -279,18 +283,7 @@ export function LocalCompanionModal({
               </button>
             </div>
           </div>
-          {health?.ok ? (
-            <div className="companion-meta-pills">
-              <span className="companion-pill">{health.platform || "Local"}</span>
-              {health.gpu_name && <span className="companion-pill is-accent">{health.gpu_name}</span>}
-              {(health.toolchains ?? [
-                ...(health.wsl_available ? ["WSL2"] : []),
-                ...(health.uv_available ? ["uv"] : []),
-              ]).map((tool) => (
-                <span key={tool} className="companion-pill">{tool}</span>
-              ))}
-            </div>
-          ) : (
+          {health?.ok ? null : (
             <>
               {offlineNote && <p className="muted companion-offline-note">{offlineNote}</p>}
               <div className="companion-oneclick-actions">
@@ -333,20 +326,27 @@ export function LocalCompanionModal({
         {health?.ok && projects.length > 0 && (
           <div className="companion-run-box">
             <div className="companion-run-bar">
-              <div className="companion-project-picker">
-                <Select value={selectedSlug} onValueChange={setSelectedSlug}>
-                  <SelectTrigger aria-label={t("选择要直跑的项目")}>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {projects.map((p) => (
-                      <SelectItem key={p.id} value={p.slug}>
-                        {p.title} ({p.slug})
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
+              {isProjectLocked ? (
+                <div className="companion-locked-project">
+                  <strong>{lockedProject?.title || initialSlug}</strong>
+                  <code>{lockedProject?.slug || initialSlug}/</code>
+                </div>
+              ) : (
+                <div className="companion-project-picker">
+                  <Select value={selectedSlug} onValueChange={setSelectedSlug}>
+                    <SelectTrigger aria-label={t("选择要直跑的项目")}>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {projects.map((p) => (
+                        <SelectItem key={p.id} value={p.slug}>
+                          {p.title} ({p.slug})
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              )}
               <div className="companion-run-actions">
                 {(["smoke", "test", "full"] as const).map((mode) => (
                   <button
