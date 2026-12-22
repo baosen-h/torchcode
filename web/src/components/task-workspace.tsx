@@ -498,6 +498,9 @@ function LoadedWorkspace({ task, onTaskChange }: { task: TaskDetails; onTaskChan
     </div>
     {webAiMode && <ProblemWebAiModal
       initialMode={webAiMode}
+      taskId={task.id}
+      problemNumber={task.problem_number}
+      isCustom={isCustom}
       annotations={problemAnnotations.annotations}
       title={localizedTitle}
       difficulty={task.difficulty}
@@ -508,7 +511,13 @@ function LoadedWorkspace({ task, onTaskChange }: { task: TaskDetails; onTaskChan
       notes={draft.notes || ""}
       code={draft.code || ""}
       initialCode={task.initial_code || ""}
+      testCases={testSuite.cases}
       results={results}
+      onAppliedPatch={async () => {
+        const fresh = await api<TaskDetails>(`/tasks/${encodeURIComponent(task.id)}?record_open=false`);
+        onTaskChange(fresh);
+        await refresh().catch(() => undefined);
+      }}
       onClose={() => setWebAiMode(null)}
     />}
     {isEditing && <TaskForm task={task} onClose={() => setIsEditing(false)} onSaved={(updated) => { onTaskChange(updated); setIsEditing(false); if (activeTab === "solution" && !updated.solution?.trim()) setActiveTab("problem"); }} />}

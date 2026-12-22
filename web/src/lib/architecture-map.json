@@ -221,6 +221,20 @@
   ],
   "changes": [
     {
+      "id": "surgical-problem-patch-webai-flow",
+      "date": "2026-12-23",
+      "title": {
+        "zh-CN": "支持 Web AI「局部微调补丁」协议：改一小段代码无需重写整道大题，未改字段 100% 原样保留",
+        "en": "Add surgical partial-patch protocol (`torchcode-problem-patch/v1`) for fast Web AI edits without full rewrites"
+      },
+      "summary": {
+        "zh-CN": "针对已完成的复杂大题只想局部改几行代码、题解或测试用例却被迫让 Web AI 整题重写的痛点，落地轻量级 `torchcode-problem-patch/v1` 增量补丁闭环：1) 后端 `/api/problem-import` 自动识别 `torchcode-problem-patch`（支持 `edits` 精确查找替换、`set` 单字段更新、`add_test_cases` / `remove_test_case_ids` 增量测例以及按 `target_id` / 题号 / 标题自动匹配），所有未提及字段与练习进度 100% 保持不变；2) 「批量导入题目」新增「复制局部修改指南」，粘贴补丁 JSON 后自动触发差异预览（展示改动字段、红绿替换块与「原样保留」清单）并一键应用；3) 自建题目的「问 Web AI」弹窗新增「局部微调本题」选项卡，可直接在当前题目内复制带 `target_id` 的微调提示词、贴回补丁并原地生效，同时更新 `format.md` 与整题指南对齐。",
+        "en": "Eliminated slow, risky full-problem rewrites when making targeted tweaks with Web AI: 1) `/api/problem-import` now natively recognizes lightweight `torchcode-problem-patch` payloads supporting surgical `edits` (`field`/`find`/`replace`), partial `set` updates (including `intuition` and `examples`), and incremental `add_test_cases`/`remove_test_case_ids`, matching by `target_id`, `problem_number`, `key`, or title while leaving untouched fields and progress 100% intact; 2) Problem Import now offers a 1-click Copy Quick Patch Guide button, auto-previews pasted patches with inline diff hunks and untouched-field reassurance, and applies directly; 3) Custom problems gain a `Patch this problem` tab inside Ask Web AI to copy a scoped prompt and apply the returned JSON patch live in-place without leaving the problem."
+      },
+      "problemKey": "torchcode-build.apply-surgical-text-patch",
+      "problemId": "custom_db61feb5676453019d1c63f1fcf2f63f"
+    },
+    {
       "id": "easy-learning-studio-craft-syntax-and-tactile-flow",
       "date": "2026-12-23",
       "title": {

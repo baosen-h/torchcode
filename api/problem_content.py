@@ -3,9 +3,10 @@
 import ast
 import json
 import re
+from typing import Any, Literal
 from urllib.parse import urlsplit
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 
 EXAMPLE_MARKER = "<!-- torchcode:examples -->"
@@ -467,6 +468,117 @@ class ProblemIntuition(BaseModel):
     takeaway: str = Field(default="", max_length=600)
     takeaway_en: str = Field(default="", max_length=600)
     checkpoints: list[IntuitionCheckpoint] = Field(default_factory=list, max_length=8)
+
+
+PatchableTextField = Literal[
+    "title",
+    "title_en",
+    "description",
+    "description_en",
+    "initial_code",
+    "solution",
+    "solution_en",
+]
+
+
+class TextFieldEdit(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    field: PatchableTextField
+    find: str = Field(min_length=1, max_length=25_000)
+    replace: str = Field(default="", max_length=60_000)
+    replace_all: bool = False
+
+
+class PatchTestCase(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    id: str = Field(min_length=1, max_length=64)
+    name: str = Field(min_length=1, max_length=200)
+    code: str = Field(min_length=1, max_length=100_000)
+    enabled: bool = True
+
+
+class ProblemPatchSet(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    title: str | None = Field(default=None, min_length=1, max_length=200)
+    title_en: str | None = Field(default=None, max_length=200)
+    difficulty: Literal["", "Easy", "Medium", "Hard"] | None = None
+    description: str | None = Field(default=None, max_length=200_000)
+    description_en: str | None = Field(default=None, max_length=200_000)
+    initial_code: str | None = Field(default=None, max_length=200_000)
+    solution: str | None = Field(default=None, max_length=200_000)
+    solution_en: str | None = Field(default=None, max_length=200_000)
+    source_url: str | None = Field(default=None, max_length=2000)
+    categories: list[str] | None = Field(default=None, max_length=100)
+    examples: list["ProblemExample"] | None = Field(default=None, max_length=8)
+    intuition: ProblemIntuition | None = None
+    test_cases: list[PatchTestCase] | None = Field(default=None, max_length=50)
+
+
+class ProblemPatchEntry(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    key: str = Field(default="", max_length=100)
+    target_id: str | None = Field(default=None, max_length=120)
+    problem_number: int | None = Field(default=None, ge=1)
+    title: str = Field(default="", max_length=200)
+    edits: list[TextFieldEdit] = Field(default_factory=list, max_length=40)
+    set: ProblemPatchSet | None = None
+    add_test_cases: list[PatchTestCase] = Field(default_factory=list, max_length=20)
+    remove_test_case_ids: list[str] = Field(default_factory=list, max_length=20)
+
+    @model_validator(mode="after")
+    def validate_non_empty_patch(self):
+        has_set = self.set is not None and bool(self.set.model_fields_set)
+        if not (self.edits or has_set or self.add_test_cases or self.remove_test_case_ids):
+            raise ValueError("每条局部补丁至少需要包含 edits、set、add_test_cases 或 remove_test_case_ids 之一")
+        return self
+
+
+class ProblemPatchPack(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    format: Literal["torchcode-problem-patch"]
+    version: Literal[1] = 1
+    patches: list[ProblemPatchEntry] = Field(min_length=1, max_length=100)
+
+    @model_validator(mode="before")
+    @classmethod
+    def allow_single_patch_shorthand(cls, data: Any):
+        if isinstance(data, dict) and "patches" not in data:
+            if any(k in data for k in ("edits", "set", "add_test_cases", "remove_test_case_ids")):
+                entry = {
+                    k: data[k]
+                    for k in ("key", "target_id", "problem_number", "title", "edits", "set", "add_test_cases", "remove_test_case_ids")
+                    if k in data
+                }
+                return {
+                    "format": data.get("format", "torchcode-problem-patch"),
+                    "version": data.get("version", 1),
+                    "patches": [entry],
+                }
+        return data
+
+
+def apply_text_edit(source: str, find: str, replace: str, *, replace_all: bool = False) -> tuple[str, int]:
+    """Apply a surgical search-and-replace hunk with CRLF-safe normalization."""
+    text = source or ""
+    if find in text:
+        count = text.count(find)
+        if count > 1 and not replace_all:
+            raise ValueError(f"找到 {count} 处相同的匹配片段，请补充 1–2 行上下文或设置 replace_all: true：`{find[:60]}`")
+        updated = text.replace(find, replace) if replace_all else text.replace(find, replace, 1)
+        return updated, (count if replace_all else 1)
+
+    norm_text = text.replace("\r\n", "\n")
+    norm_find = find.replace("\r\n", "\n")
+    norm_replace = replace.replace("\r\n", "\n")
+    if norm_find in norm_text:
+        count = norm_text.count(norm_find)
+        if count > 1 and not replace_all:
+            raise ValueError(f"找到 {count} 处相同的匹配片段，请补充 1–2 行上下文或设置 replace_all: true：`{norm_find[:60]}`")
+        updated = norm_text.replace(norm_find, norm_replace) if replace_all else norm_text.replace(norm_find, norm_replace, 1)
+        return updated, (count if replace_all else 1)
+
+    snippet = find.strip().replace("\n", " \\n ")[:70]
+    raise ValueError(f"未在目标字段中找到待替换原文，请确认 find 片段与当前内容一致：`{snippet}`")
 
 
 def strip_intuition(solution: str) -> str:

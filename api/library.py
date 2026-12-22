@@ -18,9 +18,14 @@ from api.content_migration import upgrade_study_content
 from api.problem_content import (
     EXAMPLE_MARKER,
     IMAGE_MARKER,
+    ProblemExample,
     ProblemImage,
+    ProblemIntuition,
+    append_examples,
     append_images,
+    append_intuition,
     append_published_content,
+    apply_text_edit,
     extract_examples,
     extract_intuition,
     inspect_problem_quality,
@@ -443,6 +448,301 @@ class LibraryStore:
             replace_targets=replace_targets,
             transaction=transaction,
         )
+
+    def apply_problem_patches(self, patch_pack, apply, *, replace_targets=None):
+        """Apply targeted partial updates to existing custom tasks without rewriting untouched fields."""
+        target_map = dict(replace_targets or {})
+        field_labels = {
+            "title": "标题",
+            "title_en": "英文标题",
+            "difficulty": "难度",
+            "description": "题干",
+            "description_en": "英文题干",
+            "initial_code": "初始代码",
+            "solution": "题解",
+            "solution_en": "英文题解",
+            "source_url": "来源链接",
+            "categories": "分类",
+            "examples": "微样例",
+            "intuition": "轻松学直觉卡片",
+            "test_cases": "测试用例",
+        }
+        with self.connection() as connection:
+            connection.execute("BEGIN IMMEDIATE" if apply else "BEGIN")
+            categories = {}
+            stored_cats = connection.execute("SELECT id, name, name_zh, name_en FROM categories ORDER BY position, id").fetchall()
+            for row in stored_cats:
+                categories[row["name"].casefold()] = row["id"]
+            for row in stored_cats:
+                for name in (row["name_zh"], row["name_en"]):
+                    if name.strip():
+                        categories.setdefault(name.casefold(), row["id"])
+
+            existing_by_id = {}
+            existing_by_num = {}
+            existing_by_title = {}
+            existing_rows = []
+            for raw_row in connection.execute("SELECT * FROM custom_tasks"):
+                row = dict(raw_row)
+                row["_norm_title"] = self._normalize_match_title(row["title"])
+                row["_symbols"] = self._extract_code_symbols(row.get("initial_code", ""))
+                existing_rows.append(row)
+                existing_by_id[row["id"]] = row
+                if row.get("problem_number") is not None:
+                    existing_by_num[int(row["problem_number"])] = row
+                for label in (row["title"], row.get("title_en") or ""):
+                    normalized = (label or "").strip().casefold()
+                    if normalized:
+                        existing_by_title.setdefault(normalized, row)
+
+            new_categories = {}
+            results = []
+            for idx, entry in enumerate(patch_pack.get("patches") or [], start=1):
+                patch_key = (entry.get("key") or f"patch-{idx}").strip()
+                raw_target = target_map.get(patch_key)
+                if raw_target == "__skip__":
+                    results.append({
+                        "key": patch_key,
+                        "id": entry.get("target_id") or patch_key,
+                        "title": entry.get("title") or patch_key,
+                        "problem_number": entry.get("problem_number"),
+                        "status": "skipped",
+                        "match_reason": None,
+                        "categories": [],
+                        "test_count": 0,
+                        "has_solution": False,
+                        "changed_fields": [],
+                        "unchanged_fields": [],
+                        "edit_previews": [],
+                    })
+                    continue
+
+                existing = None
+                match_reason = None
+                if raw_target and raw_target in existing_by_id:
+                    existing = existing_by_id[raw_target]
+                    match_reason = "target"
+                elif entry.get("target_id") and entry["target_id"] in existing_by_id:
+                    existing = existing_by_id[entry["target_id"]]
+                    match_reason = "target"
+                elif entry.get("problem_number") is not None and int(entry["problem_number"]) in existing_by_num:
+                    existing = existing_by_num[int(entry["problem_number"])]
+                    match_reason = "number"
+                elif entry.get("key") and imported_task_id(entry["key"]) in existing_by_id:
+                    existing = existing_by_id[imported_task_id(entry["key"])]
+                    match_reason = "key"
+                elif entry.get("title"):
+                    matched_row, reason = self._find_suggested_match({"title": entry["title"], "title_en": entry["title"], "initial_code": ""}, existing_rows, existing_by_title)
+                    if matched_row is not None:
+                        existing = matched_row
+                        match_reason = reason
+
+                if existing is None:
+                    if apply:
+                        raise ValueError(f"未找到局部修改对应的已有自建题目（{entry.get('title') or entry.get('target_id') or patch_key}），请在预览下拉中选择目标题目。")
+                    results.append({
+                        "key": patch_key,
+                        "id": entry.get("target_id") or patch_key,
+                        "title": entry.get("title") or patch_key,
+                        "problem_number": entry.get("problem_number"),
+                        "status": "skipped",
+                        "match_reason": None,
+                        "categories": [],
+                        "test_count": 0,
+                        "has_solution": False,
+                        "changed_fields": [],
+                        "unchanged_fields": [],
+                        "edit_previews": [],
+                    })
+                    continue
+
+                task_id = existing["id"]
+                next_fields = {
+                    "title": existing["title"],
+                    "title_en": existing.get("title_en") or "",
+                    "difficulty": existing.get("difficulty") or "",
+                    "description": existing.get("description") or "",
+                    "description_en": existing.get("description_en") or "",
+                    "initial_code": existing.get("initial_code") or "",
+                    "solution": existing.get("solution") or "",
+                    "solution_en": existing.get("solution_en") or "",
+                    "source_url": existing.get("source_url") or "",
+                }
+                existing_tests = json.loads(existing.get("test_cases_json") or "[]")
+                next_tests = [dict(tc) for tc in existing_tests]
+                changed_labels = []
+                touched_keys = set()
+                edit_previews = []
+
+                set_payload = entry.get("set") or {}
+                for field_name in ("title", "title_en", "difficulty", "description", "description_en", "initial_code", "solution", "solution_en", "source_url"):
+                    if field_name in set_payload and set_payload[field_name] is not None:
+                        val = set_payload[field_name]
+                        if field_name in ("solution", "solution_en"):
+                            existing_intuition = extract_intuition(next_fields[field_name])
+                            if existing_intuition and "<!-- torchcode:intuition" not in val:
+                                val = append_intuition(val, ProblemIntuition.model_validate(existing_intuition))
+                        next_fields[field_name] = val
+                        touched_keys.add(field_name)
+                        changed_labels.append(f"{field_labels[field_name]} (整段更新)")
+
+                if "examples" in set_payload and set_payload["examples"] is not None:
+                    ex_models = [ProblemExample.model_validate(ex) for ex in set_payload["examples"]]
+                    next_fields["description"] = append_examples(next_fields["description"], ex_models, language="zh")
+                    if next_fields["description_en"]:
+                        next_fields["description_en"] = append_examples(next_fields["description_en"], ex_models, language="en")
+                    touched_keys.add("examples")
+                    changed_labels.append(f"微样例 ({len(ex_models)} 组)")
+
+                if "intuition" in set_payload and set_payload["intuition"] is not None:
+                    int_model = ProblemIntuition.model_validate(set_payload["intuition"])
+                    next_fields["solution"] = append_intuition(next_fields["solution"], int_model)
+                    if next_fields["solution_en"]:
+                        next_fields["solution_en"] = append_intuition(next_fields["solution_en"], int_model)
+                    touched_keys.add("intuition")
+                    changed_labels.append(f"轻松学直觉卡片 ({len(int_model.checkpoints)} 项)")
+
+                edit_counts: dict[str, int] = {}
+                for edit in entry.get("edits") or []:
+                    fname = edit["field"]
+                    updated_text, count = apply_text_edit(
+                        next_fields[fname],
+                        edit["find"],
+                        edit.get("replace", ""),
+                        replace_all=bool(edit.get("replace_all", False)),
+                    )
+                    next_fields[fname] = updated_text
+                    touched_keys.add(fname)
+                    edit_counts[fname] = edit_counts.get(fname, 0) + count
+                    edit_previews.append({
+                        "field": fname,
+                        "field_label": field_labels.get(fname, fname),
+                        "find": edit["find"][:280],
+                        "replace": (edit.get("replace") or "")[:280],
+                        "count": count,
+                    })
+                for fname, count in edit_counts.items():
+                    changed_labels.append(f"{field_labels.get(fname, fname)} ({count} 处局部替换)")
+
+                tests_changed = False
+                if "test_cases" in set_payload and set_payload["test_cases"] is not None:
+                    next_tests = [dict(tc) for tc in set_payload["test_cases"]]
+                    tests_changed = True
+                    touched_keys.add("test_cases")
+                    changed_labels.append(f"测试用例 (替换为 {len(next_tests)} 条)")
+
+                remove_ids = set(entry.get("remove_test_case_ids") or [])
+                if remove_ids:
+                    before_len = len(next_tests)
+                    next_tests = [tc for tc in next_tests if tc.get("id") not in remove_ids]
+                    removed_n = before_len - len(next_tests)
+                    if removed_n:
+                        tests_changed = True
+                        touched_keys.add("test_cases")
+                        changed_labels.append(f"测试用例 (-{removed_n})")
+
+                add_cases = entry.get("add_test_cases") or []
+                if add_cases:
+                    by_id = {tc.get("id"): i for i, tc in enumerate(next_tests) if tc.get("id")}
+                    added_n = 0
+                    updated_n = 0
+                    for tc in add_cases:
+                        tc_dict = {
+                            "id": tc["id"],
+                            "name": tc["name"],
+                            "code": tc["code"],
+                            "enabled": bool(tc.get("enabled", True)),
+                        }
+                        if tc_dict["id"] in by_id:
+                            next_tests[by_id[tc_dict["id"]]] = tc_dict
+                            updated_n += 1
+                        else:
+                            by_id[tc_dict["id"]] = len(next_tests)
+                            next_tests.append(tc_dict)
+                            added_n += 1
+                    tests_changed = True
+                    touched_keys.add("test_cases")
+                    parts = []
+                    if added_n:
+                        parts.append(f"+{added_n}")
+                    if updated_n:
+                        parts.append(f"更新 {updated_n}")
+                    changed_labels.append(f"测试用例 ({' / '.join(parts)})")
+
+                next_category_names = None
+                if "categories" in set_payload and set_payload["categories"] is not None:
+                    next_category_names = list(set_payload["categories"])
+                    touched_keys.add("categories")
+                    changed_labels.append("分类")
+
+                core_field_checks = [
+                    ("description", "题干"),
+                    ("initial_code", "初始代码"),
+                    ("solution", "题解"),
+                    ("test_cases", "测试用例"),
+                    ("categories", "分类"),
+                ]
+                unchanged_labels = [label for key_name, label in core_field_checks if key_name not in touched_keys]
+
+                if apply:
+                    now = timestamp()
+                    desc_zh = compact_images(connection, next_fields["description"])
+                    desc_en = compact_images(connection, next_fields["description_en"])
+                    sol_zh = compact_images(connection, next_fields["solution"])
+                    sol_en = compact_images(connection, next_fields["solution_en"])
+                    if next_fields["title"] != existing["title"]:
+                        connection.execute("DELETE FROM task_titles WHERE task_id = ?", (task_id,))
+                    tests_json = json.dumps(next_tests, ensure_ascii=False)
+                    connection.execute(
+                        """UPDATE custom_tasks SET
+                            title = ?, title_en = ?, difficulty = ?,
+                            description = ?, description_en = ?,
+                            initial_code = ?, solution = ?, solution_en = ?,
+                            source_url = ?, test_cases_json = ?,
+                            tests_revision = tests_revision + ?, updated_at = ?
+                           WHERE id = ?""",
+                        (
+                            next_fields["title"], next_fields["title_en"], next_fields["difficulty"],
+                            desc_zh, desc_en, next_fields["initial_code"], sol_zh, sol_en,
+                            next_fields["source_url"], tests_json, 1 if tests_changed else 0, now, task_id,
+                        ),
+                    )
+                    if next_category_names is not None:
+                        category_ids = self._resolve_import_categories(connection, next_category_names, categories, new_categories, True)
+                        self._assign_categories(connection, task_id, category_ids)
+                elif next_category_names is not None:
+                    self._resolve_import_categories(connection, next_category_names, categories, new_categories, False)
+
+                results.append({
+                    "key": patch_key,
+                    "id": task_id,
+                    "title": next_fields["title"],
+                    "problem_number": existing.get("problem_number"),
+                    "status": "replaced" if apply else "replace",
+                    "match_reason": match_reason,
+                    "categories": next_category_names or [],
+                    "test_count": len(next_tests),
+                    "has_solution": bool(next_fields["solution"].strip()),
+                    "changed_fields": changed_labels,
+                    "unchanged_fields": unchanged_labels,
+                    "edit_previews": edit_previews,
+                })
+
+            replaced = sum(item["status"] == "replaced" for item in results)
+            to_replace = sum(item["status"] == "replace" for item in results)
+            skipped = sum(item["status"] == "skipped" for item in results)
+            return {
+                "mode": "patch",
+                "applied": apply,
+                "added": 0,
+                "ready": 0,
+                "replaced": replaced,
+                "to_replace": to_replace,
+                "skipped": skipped,
+                "new_categories": list(new_categories.values()),
+                "problems": results,
+                "quality_summary": None,
+            }
 
     def upgrade_daily_exercises(self, connection, problems):
         for problem in problems:

@@ -151,7 +151,8 @@
           "torchcode-build.resolve-group-checkbox-state",
           "torchcode-build.select-adaptive-intuition-checkpoints",
           "torchcode-build.find-next-unsolved-checkpoint",
-          "torchcode-build.map-intuition-hotkey-action"
+          "torchcode-build.map-intuition-hotkey-action",
+          "torchcode-build.apply-surgical-text-patch"
         ]
       },
       {
@@ -5613,6 +5614,42 @@
           "name": "越界与无效按键返回 None",
           "enabled": true,
           "code": "assert map_intuition_hotkey('4', 3, 4) is None\nassert map_intuition_hotkey('ArrowRight', 3, 1) is None\nassert map_intuition_hotkey('Enter', 3, 4) is None"
+        }
+      ]
+    },
+    {
+      "key": "torchcode-build.apply-surgical-text-patch",
+      "title": "实现带唯一性校验与换行归一化的文本局部补丁",
+      "title_en": "Apply Surgical Text Patch with Uniqueness Guard & CRLF Normalization",
+      "difficulty": "Easy",
+      "categories": [
+        "Web 开发与数据工程/数据管线、备份与发布"
+      ],
+      "description": "实现 `apply_text_patch(source: str, find: str, replace: str, replace_all: bool = False) -> tuple[str, int]`，安全执行局部查找替换，避免找不到目标或歧义多匹配时静默损坏原内容。\n\n### 函数签名\n```python\ndef apply_text_patch(source: str, find: str, replace: str, replace_all: bool = False) -> tuple[str, int]:\n    pass\n```\n\n### 行为要求\n- 先尝试精确匹配 `find in source`；若未命中，将 `source`、`find`、`replace` 中的 `\\r\\n` 归一化为 `\\n` 后重试。\n- 若匹配次数 `count == 0`，抛出 `ValueError`。\n- 若 `count > 1` 且 `replace_all` 为 `False`，抛出 `ValueError`（拒绝歧义替换）。\n- 否则执行替换并返回 `(updated_text, replaced_count)`。",
+      "description_en": "Implement `apply_text_patch(source: str, find: str, replace: str, replace_all: bool = False) -> tuple[str, int]` to safely apply targeted search-and-replace edits without silently corrupting untouched text.\n\n### Signature\n```python\ndef apply_text_patch(source: str, find: str, replace: str, replace_all: bool = False) -> tuple[str, int]:\n    pass\n```\n\n### Requirements\n- Try exact match first; if not found, normalize `\\r\\n` to `\\n` in `source`, `find`, and `replace` and retry.\n- Raise `ValueError` if `find` occurs `0` times, or if it occurs more than once while `replace_all` is `False`.\n- Return `(updated_text, replaced_count)`.",
+      "examples": [
+        {
+          "input": "apply_text_patch('a = 1\\nb = 2\\n', 'b = 2', 'b = 42')",
+          "output": "('a = 1\\nb = 42\\n', 1)",
+          "explanation": "精确替换唯一匹配行，其余内容原样保留。",
+          "explanation_en": "Replaces the unique target line while preserving the rest untouched."
+        }
+      ],
+      "initial_code": "# ✏️ YOUR IMPLEMENTATION HERE\n\ndef apply_text_patch(source: str, find: str, replace: str, replace_all: bool = False) -> tuple[str, int]:\n    pass\n",
+      "solution": "### 背景与直觉\n用 Web AI 对大题做局部补丁时，最怕两件事：一是 Windows/Unix 换行差异导致合法补丁失败，二是短片段在原文中出现多次造成误改。先精确匹配、失败再归一化 `\\r\\n` 并校验唯一性，即可既稳健又安全。\n\n### 核心思路与手算推演\n若 `find in source` 直接统计 `count`；否则统一 `.replace('\\r\\n', '\\n')` 后再查。`count == 0` 或 `(count > 1 and not replace_all)` 抛出 `ValueError`，其余按 `replace_all` 执行替换。\n\n### 完整代码\n```python\ndef apply_text_patch(source: str, find: str, replace: str, replace_all: bool = False) -> tuple[str, int]:\n    text, needle, repl = source, find, replace\n    if needle not in text:\n        text = text.replace(\"\\r\\n\", \"\\n\")\n        needle = needle.replace(\"\\r\\n\", \"\\n\")\n        repl = repl.replace(\"\\r\\n\", \"\\n\")\n    count = text.count(needle)\n    if count == 0:\n        raise ValueError(\"Target snippet not found\")\n    if count > 1 and not replace_all:\n        raise ValueError(f\"Ambiguous match: found {count} occurrences\")\n    updated = text.replace(needle, repl) if replace_all else text.replace(needle, repl, 1)\n    return updated, (count if replace_all else 1)\n```\n\n### 复杂度分析\n时间 `O(N)`，额外空间 `O(N)`。\n\n### 常见误区\n直接调用 `str.replace(find, replace, 1)` 而不校验 `count > 1`，会在重复变量名处误替换第一处而改错目标位置。\n\n**一句话记住**：精确优先、CRLF 兜底，零匹配与歧义多匹配一律拒绝。",
+      "solution_en": "### Context & Intuition\nSurgical patches fail in two common ways: CRLF line-ending mismatches and ambiguous snippets matching multiple lines. Falling back to LF normalization and enforcing uniqueness keeps edits fast and safe.\n\n### Core Idea & Hand-Worked Trace\nCheck exact match first, normalize `\\r\\n` -> `\\n` if needed, reject `count == 0` or ambiguous `count > 1` when `replace_all=False`, and return `(updated, count)`.\n\n### Complete Code\n```python\ndef apply_text_patch(source: str, find: str, replace: str, replace_all: bool = False) -> tuple[str, int]:\n    text, needle, repl = source, find, replace\n    if needle not in text:\n        text = text.replace(\"\\r\\n\", \"\\n\")\n        needle = needle.replace(\"\\r\\n\", \"\\n\")\n        repl = repl.replace(\"\\r\\n\", \"\\n\")\n    count = text.count(needle)\n    if count == 0:\n        raise ValueError(\"Target snippet not found\")\n    if count > 1 and not replace_all:\n        raise ValueError(f\"Ambiguous match: found {count} occurrences\")\n    updated = text.replace(needle, repl) if replace_all else text.replace(needle, repl, 1)\n    return updated, (count if replace_all else 1)\n```\n\n### Complexity Analysis\n`O(N)` time and space.\n\n### Common Pitfalls\nCalling `replace(..., 1)` without checking `count > 1` can silently edit the wrong occurrence.\n\n**Key Takeaway**: Match exact first, fall back to LF normalization, and reject missing or ambiguous matches.",
+      "test_cases": [
+        {
+          "id": "unique_and_crlf",
+          "name": "唯一替换与 CRLF 归一化",
+          "enabled": true,
+          "code": "assert apply_text_patch('a = 1\\nb = 2\\n', 'b = 2', 'b = 9') == ('a = 1\\nb = 9\\n', 1)\nassert apply_text_patch('a = 1\\r\\nb = 2\\r\\n', 'a = 1\\nb = 2', 'a = 1\\nb = 3') == ('a = 1\\nb = 3\\n', 1)"
+        },
+        {
+          "id": "rejects_ambiguous_and_missing",
+          "name": "拒绝歧义多匹配与未命中，支持 replace_all",
+          "enabled": true,
+          "code": "assert apply_text_patch('x + x', 'x', 'y', replace_all=True) == ('y + y', 2)\nfor args in [('x + x', 'x', 'y', False), ('abc', 'zzz', 'y', False)]:\n    try:\n        apply_text_patch(*args)\n        assert False, 'Expected ValueError'\n    except ValueError:\n        pass"
         }
       ]
     }

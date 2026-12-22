@@ -1553,6 +1553,23 @@ html[data-theme="light"] .intuition-next-step-btn {
 html[data-theme="light"] .intuition-action-dock.is-cleared .intuition-dock-status {
   color: #15803d;
 }
+html[data-theme="light"] .problem-patch-chip.is-changed {
+  background: rgba(200, 75, 28, 0.1);
+  border-color: rgba(200, 75, 28, 0.28);
+  color: #9a3412;
+}
+html[data-theme="light"] .problem-patch-kept {
+  color: #15803d;
+}
+html[data-theme="light"] .problem-patch-hunk {
+  background: #f8fafc;
+}
+html[data-theme="light"] .problem-patch-hunk code.is-del {
+  color: #b91c1c;
+}
+html[data-theme="light"] .problem-patch-hunk code.is-add {
+  color: #15803d;
+}
 html[data-theme="light"] .project-module-item:hover {
   background: rgba(15, 23, 42, 0.04);
 }

@@ -54,7 +54,7 @@ from api.project_export import (
 from api.study_plans import StudyPlanBackup, StudyPlanInput, StudyPlanPack
 from api.topic_graph import TopicGraph
 from api.images import IMAGE_ID, MAX_IMAGE_BYTES
-from api.problem_content import ProblemExample, ProblemImage, ProblemIntuition, append_examples, append_images, append_intuition
+from api.problem_content import ProblemExample, ProblemImage, ProblemIntuition, ProblemPatchPack, append_examples, append_images, append_intuition
 from api.version import API_VERSION, backend_revision
 from torch_judge.tasks import TASKS
 
@@ -802,11 +802,7 @@ def create_app(database_path=None, environment_manager=None):
             if len(raw) + len(chunk) > MAX_IMPORT_BYTES:
                 raise HTTPException(status_code=413, detail="题目文件不能超过 5 MB")
             raw.extend(chunk)
-        try:
-            pack = ProblemPack.model_validate_json(raw.removeprefix(b"\xef\xbb\xbf"))
-        except ValidationError as error:
-            issues = error.errors(include_url=False, include_context=False, include_input=False)
-            raise HTTPException(status_code=422, detail=issues) from error
+        payload_bytes = bytes(raw.removeprefix(b"\xef\xbb\xbf"))
         parsed_replace_keys = [key.strip() for key in replace_keys.split(",") if key.strip()]
         parsed_replace_targets = {}
         for pair in replace_targets.split(","):
@@ -814,6 +810,34 @@ def create_app(database_path=None, environment_manager=None):
                 key, target_id = pair.split(":", 1)
                 if key.strip() and target_id.strip():
                     parsed_replace_targets[key.strip()] = target_id.strip()
+        try:
+            decoded_obj = json.loads(payload_bytes.decode("utf-8"))
+        except (UnicodeDecodeError, json.JSONDecodeError) as error:
+            raise HTTPException(status_code=422, detail=f"Invalid JSON: {error}") from error
+        is_patch_pack = isinstance(decoded_obj, dict) and (
+            decoded_obj.get("format") == "torchcode-problem-patch"
+            or ("patches" in decoded_obj and "problems" not in decoded_obj)
+        )
+        if is_patch_pack:
+            try:
+                patch_pack = ProblemPatchPack.model_validate(decoded_obj)
+            except ValidationError as error:
+                issues = error.errors(include_url=False, include_context=False, include_input=False)
+                raise HTTPException(status_code=422, detail=issues) from error
+            try:
+                return await run_in_threadpool(
+                    workspace().apply_problem_patches,
+                    patch_pack.model_dump(),
+                    apply,
+                    replace_targets=parsed_replace_targets,
+                )
+            except ValueError as error:
+                raise HTTPException(status_code=422, detail=str(error)) from error
+        try:
+            pack = ProblemPack.model_validate(decoded_obj)
+        except ValidationError as error:
+            issues = error.errors(include_url=False, include_context=False, include_input=False)
+            raise HTTPException(status_code=422, detail=issues) from error
         import_result = await run_in_threadpool(
             workspace().import_problem_pack,
             pack.model_dump(),

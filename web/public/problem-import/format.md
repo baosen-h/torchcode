@@ -4,7 +4,35 @@
 
 ## 出题指令（支持 Python / PyTorch / C / C++ 多语言）
 
-**⚠️ 严格输出格式（最重要）**：无论用户要求出 Python、PyTorch 还是 **C / C++** 题目，都**必须只返回一个合法的 TorchCode JSON 对象**（`{"format":"torchcode-problems","version":1,"problems":[...]}`，可选 `study_plan` 组织章节题集），**严禁只输出裸的 `.c` / `.cpp` / `.py` 源代码或前后寒暄**，否则无法导入题库！
+**⚠️ 严格输出格式（最重要）**：
+- **新建 / 整题导入**：返回 `{"format":"torchcode-problems","version":1,"problems":[...]}`（可选 `study_plan`）。
+- **局部微调已有题目（极速省时，强烈推荐！）**：当用户只是想修改已有大题的**一小部分代码、公式、题解步骤、测试用例或直觉卡片**时，**严禁整题重写**！请改用超轻量 **`torchcode-problem-patch`** 补丁 JSON——只写要改的片段，其余未提及字段 100% 原样保留：
+
+```json
+{
+  "format": "torchcode-problem-patch",
+  "version": 1,
+  "patches": [
+    {
+      "target_id": "原题 target_id（或填 problem_number 题号 / title 标题）",
+      "edits": [
+        {
+          "field": "solution",
+          "find": "原代码或原文中需要替换的唯一片段",
+          "replace": "修改后的新片段"
+        }
+      ],
+      "set": {
+        "initial_code": "可选：仅需整段替换某个字段时才写，不改的字段全部省略"
+      },
+      "add_test_cases": [
+        { "id": "edge-1", "name": "补充边界测试", "code": "assert ...", "enabled": true }
+      ]
+    }
+  ]
+}
+```
+> `edits[].field` 支持 `title` / `title_en` / `description` / `description_en` / `initial_code` / `solution` / `solution_en`；`set` 还支持 `intuition`、`examples`、`difficulty`、`categories`、`test_cases`；另支持 `remove_test_case_ids: ["old-id"]`。无论新建还是局部微调，都**严禁只输出裸 `.c`/`.cpp`/`.py` 源代码或多余寒暄**。
 
 ### 多语言（C / C++）题目约定
 - 若题目是 **C / C++**（非 Python）：

@@ -487,6 +487,70 @@ class SelectiveBackupAndReplaceTests(unittest.TestCase):
         exported_pack = self.client.post("/api/library/export-pack", json={"task_ids": [task_id]}).json()
         self.assertEqual(exported_pack["problems"][0]["categories"], ["算法与数据结构/DFS"])
 
+    def test_surgical_problem_patch_preserves_untouched_fields_and_progress(self):
+        pack = make_pack("big.flash-attn", "FlashAttention 分块实现", "原始完整题干，不能被局部补丁误删。")
+        pack["problems"][0]["initial_code"] = "def flash_attn(q, k, v):\n    pass  # original stub\n"
+        pack["problems"][0]["solution"] = (
+            "### 背景与直觉\n分块在线 Softmax。\n\n"
+            "### 完整代码\n```python\ndef flash_attn(q, k, v):\n    scale = 1.0\n    return q @ k.T * scale\n```"
+        )
+        imp = self.client.post("/api/problem-import?apply=true", json=pack)
+        self.assertEqual(imp.status_code, 200, imp.text)
+        task_id = imp.json()["problems"][0]["id"]
+        before = self.client.get(f"/api/tasks/{task_id}").json()
+        original_number = before["problem_number"]
+
+        # Record user progress & personal draft to confirm patch preserves them
+        self.client.patch(f"/api/tasks/{task_id}/progress", json={"status": "solved", "code": "# my personal draft"})
+
+        # 1. Preview surgical patch using single-object shorthand + problem_number matching
+        patch_payload = {
+            "format": "torchcode-problem-patch",
+            "version": 1,
+            "problem_number": original_number,
+            "edits": [
+                {
+                    "field": "solution",
+                    "find": "    scale = 1.0\n    return q @ k.T * scale",
+                    "replace": "    scale = q.shape[-1] ** -0.5\n    return (q @ k.T) * scale",
+                }
+            ],
+            "add_test_cases": [
+                {"id": "edge-scale", "name": "缩放因子检查", "code": "assert True", "enabled": True}
+            ],
+        }
+        prev = self.client.post("/api/problem-import?apply=false", json=patch_payload)
+        self.assertEqual(prev.status_code, 200, prev.text)
+        prev_body = prev.json()
+        self.assertEqual(prev_body["mode"], "patch")
+        self.assertEqual(prev_body["to_replace"], 1)
+        self.assertIn("题干", prev_body["problems"][0]["unchanged_fields"])
+        self.assertEqual(len(prev_body["problems"][0]["edit_previews"]), 1)
+
+        # 2. Apply surgical patch and confirm ONLY solution + test_cases changed
+        applied = self.client.post("/api/problem-import?apply=true", json=patch_payload)
+        self.assertEqual(applied.status_code, 200, applied.text)
+        after = self.client.get(f"/api/tasks/{task_id}").json()
+        self.assertEqual(after["problem_number"], original_number)
+        self.assertEqual(after["description"], before["description"])
+        self.assertEqual(after["initial_code"], before["initial_code"])
+        self.assertEqual(after["category_ids"], before["category_ids"])
+        self.assertEqual(after["progress"]["status"], "solved")
+        self.assertEqual(after["progress"]["code"], "# my personal draft")
+        self.assertIn("q.shape[-1] ** -0.5", after["solution"])
+        self.assertIn("分块在线 Softmax", after["solution"])
+        self.assertTrue(any(tc["id"] == "edge-scale" for tc in after["test_cases"]))
+
+        # 3. Missing find snippet fails cleanly with 422 instead of corrupting
+        bad_patch = {
+            "format": "torchcode-problem-patch",
+            "version": 1,
+            "target_id": task_id,
+            "edits": [{"field": "solution", "find": "non_existent_code_xyz", "replace": "oops"}],
+        }
+        bad = self.client.post("/api/problem-import?apply=true", json=bad_patch)
+        self.assertEqual(bad.status_code, 422)
+
 
 if __name__ == "__main__":
     unittest.main()
