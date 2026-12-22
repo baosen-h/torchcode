@@ -1,9 +1,11 @@
 "use client";
 
+import { useEffect } from "react";
 import { Check, Code2, Type } from "lucide-react";
 import { useLanguage } from "@/lib/i18n";
 import {
   CODE_FONT_STACKS,
+  ensureExpressiveCjkFontsLoaded,
   UI_FONT_STACKS,
   type CodeFontId,
   type UiFontId,
@@ -21,9 +23,11 @@ type FontSpecimen = {
   sampleTitle: string;
   sampleBody: string;
   fontFamily: string;
+  previewStyle?: React.CSSProperties;
 };
 
 const FONT_CATALOG: FontSpecimen[] = [
+  /* 9 UI Fonts (3x3 balanced grid: Engineering + Editorial + Cute Rounded + Cartoon Anime + Handwritten + Retro Pixel!) */
   {
     id: "inter",
     role: "ui",
@@ -33,7 +37,7 @@ const FONT_CATALOG: FontSpecimen[] = [
     source: "Google Fonts · OFL 1.1",
     summaryZh: "Linear 与 Vercel 御用工程字族，数字等宽清晰、长文与高密度表格扫描极稳。",
     summaryEn: "Neutral high-legibility neo-grotesque crafted for developer tools and dense tables.",
-    sampleTitle: "Tensor Attention & PyTorch Systems",
+    sampleTitle: "Tensor Attention & PyTorch",
     sampleBody: "从论文公式与算子推导到 WSL2 GPU 端到端实验，0123456789 清晰锐利。",
     fontFamily: UI_FONT_STACKS.inter,
   },
@@ -42,12 +46,12 @@ const FONT_CATALOG: FontSpecimen[] = [
     role: "ui",
     name: "Plus Jakarta Sans",
     zhTag: "几何现代产品感",
-    enTag: "Geometric Modern Sans",
+    enTag: "Geometric Modern",
     source: "Fontsource WOFF2 · 本地离线",
     summaryZh: "柔和优雅的几何比例，兼具设计感与易读性，适合现代工作台与卡片标题。",
     summaryEn: "Crisp geometric proportions with approachable warmth for polished product surfaces.",
-    sampleTitle: "Design Systems & Visual Craft",
-    sampleBody: "几何字形干净利落，中英混排节奏均衡，打造高级现代感界面。",
+    sampleTitle: "Design Systems & Craft",
+    sampleBody: "几何字形干净利落，中英混排节奏均衡，打造轻快现代感工作台。",
     fontFamily: UI_FONT_STACKS["plus-jakarta"],
   },
   {
@@ -55,40 +59,97 @@ const FONT_CATALOG: FontSpecimen[] = [
     role: "ui",
     name: "Space Grotesk",
     zhTag: "先锋赛博科技感",
-    enTag: "Tech Display Sans",
+    enTag: "Cyber Tech Display",
     source: "Fontsource WOFF2 · 本地离线",
-    summaryZh: "极具辨识度的硬核科技几何转折，搭配暗哑主题与动漫赛博壁纸张力拉满。",
-    summaryEn: "Distinctive technical geometry that pairs boldly with dark cyber aesthetics.",
-    sampleTitle: "CUDA Kernels · FlashAttention v3",
+    summaryZh: "极具辨识度的硬核科技几何转折，搭配暗哑主题与机甲赛博壁纸张力拉满。",
+    summaryEn: "Distinctive technical geometry that pairs boldly with dark cyber & mecha aesthetics.",
+    sampleTitle: "CUDA Kernels · FlashAttn",
     sampleBody: "硬核数字与锐利标题结构，为系统工程和 AI 实验平台注入先锋气质。",
     fontFamily: UI_FONT_STACKS["space-grotesk"],
   },
   {
+    id: "fredoka",
+    role: "ui",
+    name: "Fredoka + 站酷快乐体",
+    zhTag: "软萌泡泡圆体",
+    enTag: "Soft & Rounded Cute",
+    source: "OFL WOFF2 + 中英圆润双字库",
+    summaryZh: "英文 Fredoka 搭配中文站酷快乐体，圆嘟嘟软萌有活力，和动漫壁纸绝配！",
+    summaryEn: "Playful rounded Fredoka paired with ZCOOL KuaiLe — super cute and cheerful in both EN & ZH.",
+    sampleTitle: "Cute Bubble · 软萌泡泡圆体",
+    sampleBody: "今天也要开开心心写 PyTorch 算子！圆润可爱的字形让刷题轻松解压。",
+    fontFamily: UI_FONT_STACKS.fredoka,
+  },
+  {
+    id: "comic-neue",
+    role: "ui",
+    name: "Comic Neue + 站酷黄油体",
+    zhTag: "元气动漫漫画体",
+    enTag: "Cartoon & Anime",
+    source: "OFL WOFF2 + 动漫标题字库",
+    summaryZh: "轻快漫画手绘英文字形搭配站酷庆科黄油体，宛如轻小说与二次元番剧字幕。",
+    summaryEn: "Lively comic lettering paired with ZCOOL QingKe HuangYou for vibrant anime & cartoon vibes.",
+    sampleTitle: "Anime Spark! · 元气二次元",
+    sampleBody: "欢迎来到 TorchCode 冒险工坊！每一道算子题都是一场热血升级之旅。",
+    fontFamily: UI_FONT_STACKS["comic-neue"],
+  },
+  {
+    id: "caveat",
+    role: "ui",
+    name: "Caveat + 马善政手写体",
+    zhTag: "手绘涂鸦毛笔体",
+    enTag: "Handwritten & Doodle",
+    source: "OFL WOFF2 + 中文手写字库",
+    summaryZh: "随性自然的英文手写笔迹配中文马善政毛笔行楷，笔记、许愿池与卡片充满人情味。",
+    summaryEn: "Expressive handwritten Caveat paired with Ma Shan Zheng brush script for warm personal charm.",
+    sampleTitle: "Sketch Notes · 随手涂鸦笔记",
+    sampleBody: "随手记下灵光一闪的想法与推导草稿，中英文手写笔锋一眼与众不同。",
+    fontFamily: UI_FONT_STACKS.caveat,
+    previewStyle: { fontSize: "15.5px" },
+  },
+  {
+    id: "silkscreen",
+    role: "ui",
+    name: "Silkscreen + DotGothic16",
+    zhTag: "复古像素游戏体",
+    enTag: "8-Bit Retro Pixel",
+    source: "OFL WOFF2 + 中日英点阵像素",
+    summaryZh: "纯正 8-Bit 复古掌机像素点阵，中英文同时像素化，瞬间把工作台变成像素 RPG！",
+    summaryEn: "Authentic 8-bit arcade pixel typography supporting both Latin and CJK glyphs.",
+    sampleTitle: "LEVEL UP! · 像素冒险开始",
+    sampleBody: "恭喜通过全部测试！获得 +100 经验值，解锁新的 GPU 实战关卡。",
+    fontFamily: UI_FONT_STACKS.silkscreen,
+    previewStyle: { letterSpacing: "0.02em" },
+  },
+  {
     id: "outfit",
     role: "ui",
-    name: "Outfit",
-    zhTag: "温润圆融无衬线",
-    enTag: "Clean Rounded Sans",
-    source: "Fontsource WOFF2 · 本地离线",
-    summaryZh: "通透圆润的现代几何无衬线体，视觉柔和减压，适合长时间沉浸学习。",
-    summaryEn: "Clean, airy geometric letterforms designed for relaxed long-session reading.",
-    sampleTitle: "Calm Workspace & Daily Mastery",
-    sampleBody: "视觉温和通透，减少长时间阅读论文与题面时的锐利疲劳感。",
+    name: "Outfit + 龙藏诗意手写体",
+    zhTag: "轻盈诗意手写",
+    enTag: "Airy Poetic Script",
+    source: "OFL WOFF2 + 龙藏体字库",
+    summaryZh: "干净圆融的英文 Outfit 配飘逸灵动的中文龙藏草书，文艺清雅、独具辨识度。",
+    summaryEn: "Clean Outfit paired with flowing Long Cang Chinese calligraphy for breezy poetic character.",
+    sampleTitle: "Starlit Dream · 星海诗意漫游",
+    sampleBody: "星河映窗，笔意轻扬，让每一次翻阅论文与题解都像打开一本温柔手账。",
     fontFamily: UI_FONT_STACKS.outfit,
+    previewStyle: { fontSize: "15.5px" },
   },
   {
     id: "newsreader",
     role: "ui",
-    name: "Newsreader",
-    zhTag: "学术纸感衬线体",
-    enTag: "Editorial Reading Serif",
-    source: "Fontsource WOFF2 · 本地离线",
-    summaryZh: "面向屏幕深度阅读打磨的光学衬线字体，读论文、题解和架构文档宛如精装刊物。",
-    summaryEn: "Optical editorial serif tailored for long-form paper reading and deep explanations.",
-    sampleTitle: "Scaling Laws for Neural Language Models",
-    sampleBody: "富有书卷气质的经典衬线笔触，让深度题解与论文精读充满沉浸感。",
+    name: "Newsreader + 站酷小薇体",
+    zhTag: "学术书卷衬线体",
+    enTag: "Editorial Book Serif",
+    source: "OFL WOFF2 + 站酷小薇衬线",
+    summaryZh: "光学衬线 Newsreader 配雅致中文站酷小薇体，读论文与深度题解宛如精装刊物。",
+    summaryEn: "Optical editorial serif paired with refined ZCOOL XiaoWei for book-like paper reading.",
+    sampleTitle: "Scaling Laws · 精装书卷气韵",
+    sampleBody: "富有书卷气质的中英衬线笔触，让长文精读与系统推导充满安静的沉浸感。",
     fontFamily: UI_FONT_STACKS.newsreader,
   },
+
+  /* 6 Code & Terminal Fonts (3x2 balanced grid: Engineering + Playful Cursive + Retro Arcade CRT + Sci-Fi!) */
   {
     id: "jetbrains",
     role: "code",
@@ -120,13 +181,54 @@ const FONT_CATALOG: FontSpecimen[] = [
     role: "code",
     name: "IBM Plex Mono",
     zhTag: "工业精密等宽体",
-    enTag: "Precision Industrial Mono",
+    enTag: "Precision Industrial",
     source: "Fontsource WOFF2 · 本地离线",
     summaryZh: "IBM 开源工程字族，线条克制严谨，终端日志、指标数字与内存地址清晰利落。",
     summaryEn: "Engineered monospace with crisp industrial clarity for terminals and telemetry.",
     sampleTitle: "[env] cuda=True | gpu=RTX 3060 | step=100 | loss=1.428",
     sampleBody: "0x7ffd8a2c  6144 MiB  P75=142.3 ms  integrity=ok",
     fontFamily: CODE_FONT_STACKS["ibm-plex"],
+  },
+  {
+    id: "victor-mono",
+    role: "code",
+    name: "Victor Mono",
+    zhTag: "优雅手写斜体",
+    enTag: "Playful Cursive Mono",
+    source: "Fontsource WOFF2 · 本地离线",
+    summaryZh: "修长俏皮的现代编程字族，自带手写连笔斜体注释，给枯燥代码添一点轻盈浪漫。",
+    summaryEn: "Sleek programming monospace with charming cursive italics that bring playful flair to code.",
+    sampleTitle: "# Magical attention kernel ✨  def forward(self, x):",
+    sampleBody: "return F.scaled_dot_product_attention(q, k, v)  # italic charm",
+    fontFamily: CODE_FONT_STACKS["victor-mono"],
+    previewStyle: { fontStyle: "italic" },
+  },
+  {
+    id: "vt323",
+    role: "code",
+    name: "VT323 + DotGothic16",
+    zhTag: "复古像素终端",
+    enTag: "Retro Arcade CRT",
+    source: "Fontsource WOFF2 · 像素终端",
+    summaryZh: "经典 80 年代老式 CRT 像素终端字体，搭配点阵汉字，把终端输出玩成复古街机！",
+    summaryEn: "Classic retro CRT terminal pixel font with CJK pixel support — pure arcade nostalgia.",
+    sampleTitle: "READY> RUN TORCH_BENCH.PY --GPU RTX3060 [OK!]",
+    sampleBody: "PASS 12/12 TESTS · 像素终端运行成功 · SCORE: 9999",
+    fontFamily: CODE_FONT_STACKS.vt323,
+    previewStyle: { fontSize: "16px", letterSpacing: "0.03em" },
+  },
+  {
+    id: "space-mono",
+    role: "code",
+    name: "Space Mono",
+    zhTag: "复古科幻漫画",
+    enTag: "Retro Sci-Fi Mono",
+    source: "Fontsource WOFF2 · 本地离线",
+    summaryZh: "带有 60 年代复古科幻杂志与动漫机甲 HUD 味道的趣致等宽字体，趣味与清晰兼得。",
+    summaryEn: "Quirky retro-futuristic monospace inspired by classic sci-fi comics and mecha HUDs.",
+    sampleTitle: "GUNDAM_OS // TENSOR_CORE_SYNC [100.0%]",
+    sampleBody: "tensor([[0.91, 0.09], [0.12, 0.88]], device='cuda:0')",
+    fontFamily: CODE_FONT_STACKS["space-mono"],
   },
 ];
 
@@ -146,6 +248,10 @@ export function VisualFontsCatalog({
   const { t, locale } = useLanguage();
   const zh = locale === "zh-CN";
 
+  useEffect(() => {
+    ensureExpressiveCjkFontsLoaded();
+  }, []);
+
   const uiFonts = FONT_CATALOG.filter((f) => f.role === "ui");
   const codeFonts = FONT_CATALOG.filter((f) => f.role === "code");
 
@@ -154,9 +260,9 @@ export function VisualFontsCatalog({
       <div className="visual-subsection-head">
         <h2>
           <Type size={16} />
-          {t("全站界面与阅读字体")}
+          {zh ? `全站界面与阅读字体 (${uiFonts.length})` : `UI & Reading Typefaces (${uiFonts.length})`}
         </h2>
-        <span>{t("已本地托管 WOFF2 开源字库（OFL 1.1），切换后即时应用于整站并自动保存")}</span>
+        <span>{t("覆盖工程无衬线、软萌圆体、元气动漫、手写涂鸦与复古像素，中英双语实时变化")}</span>
       </div>
       <div className="visual-font-grid">
         {uiFonts.map((font) => {
@@ -172,7 +278,9 @@ export function VisualFontsCatalog({
               </div>
               <div className="visual-font-specimen" style={{ fontFamily: font.fontFamily }}>
                 <div className="visual-font-specimen-title">{font.sampleTitle}</div>
-                <p className="visual-font-specimen-body">{font.sampleBody}</p>
+                <p className="visual-font-specimen-body" style={font.previewStyle}>
+                  {font.sampleBody}
+                </p>
               </div>
               <p className="visual-font-desc">{zh ? font.summaryZh : font.summaryEn}</p>
               <div className="visual-font-foot">
@@ -193,9 +301,9 @@ export function VisualFontsCatalog({
       <div className="visual-subsection-head">
         <h2>
           <Code2 size={16} />
-          {t("代码编辑器与终端等宽字体")}
+          {zh ? `代码编辑器与终端等宽字体 (${codeFonts.length})` : `Code & Terminal Fonts (${codeFonts.length})`}
         </h2>
-        <span>{t("适用于代码编辑器、终端输出、指标数字与公式代码块")}</span>
+        <span>{t("涵盖工程精密、优雅手写斜体、复古 CRT 像素终端与科幻漫画风")}</span>
       </div>
       <div className="visual-font-grid">
         {codeFonts.map((font) => {
@@ -210,8 +318,12 @@ export function VisualFontsCatalog({
                 <span className="visual-font-tag">{zh ? font.zhTag : font.enTag}</span>
               </div>
               <div className="visual-font-specimen is-code" style={{ fontFamily: font.fontFamily }}>
-                <div className="visual-font-specimen-code">{font.sampleTitle}</div>
-                <div className="visual-font-specimen-code muted">{font.sampleBody}</div>
+                <div className="visual-font-specimen-code" style={font.previewStyle}>
+                  {font.sampleTitle}
+                </div>
+                <div className="visual-font-specimen-code muted" style={font.previewStyle}>
+                  {font.sampleBody}
+                </div>
               </div>
               <p className="visual-font-desc">{zh ? font.summaryZh : font.summaryEn}</p>
               <div className="visual-font-foot">

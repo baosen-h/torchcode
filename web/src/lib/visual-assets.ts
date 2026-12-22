@@ -4,7 +4,7 @@ export type VisualAssetItem = {
   id: string;
   filename: string;
   url: string;
-  category?: "anime" | "3d" | "custom";
+  category?: "ai-persona" | "anime" | "3d" | "custom";
   recommended_slot?: "background" | "hero" | "pipeline";
   style?: string;
   style_en?: string;
@@ -25,24 +25,117 @@ export type CustomVisualAsset = {
   createdAt: string;
 };
 
-export type UiFontId = "inter" | "plus-jakarta" | "space-grotesk" | "outfit" | "newsreader";
-export type CodeFontId = "jetbrains" | "fira-code" | "ibm-plex";
-export type MotionPresetId = "tactile" | "specular" | "levitation" | "ripple";
-export type AmbientEffectId = "none" | "starlight" | "embers" | "aurora" | "matrix";
+export type UiFontId =
+  | "inter"
+  | "plus-jakarta"
+  | "space-grotesk"
+  | "newsreader"
+  | "fredoka"
+  | "comic-neue"
+  | "caveat"
+  | "silkscreen"
+  | "outfit";
+
+export type CodeFontId =
+  | "jetbrains"
+  | "fira-code"
+  | "ibm-plex"
+  | "victor-mono"
+  | "vt323"
+  | "space-mono";
+
+export type MotionPresetId =
+  | "tactile"
+  | "specular"
+  | "levitation"
+  | "ripple"
+  | "jelly"
+  | "neon";
+
+export type TransitionPresetId =
+  | "fade-slide"
+  | "zoom-spring"
+  | "blur-focus"
+  | "cyber-wipe";
+
+export type CursorEffectId =
+  | "none"
+  | "sparkle"
+  | "sakura"
+  | "spotlight"
+  | "reticle";
+
+export type StyleEffectId =
+  | "none"
+  | "gradient-title"
+  | "neon-border"
+  | "pixel-frame"
+  | "soft-glow";
+
+export type ScrollEffectId =
+  | "none"
+  | "progress-bar"
+  | "card-reveal";
+
+export type CelebrationEffectId =
+  | "confetti"
+  | "sakura-burst"
+  | "ember-sparks"
+  | "pixel-xp";
+
+export type AmbientEffectId =
+  | "none"
+  | "sakura"
+  | "snow"
+  | "rain"
+  | "starlight"
+  | "embers"
+  | "aurora"
+  | "matrix";
 
 export const UI_FONT_STACKS: Record<UiFontId, string> = {
   inter: 'var(--font-inter), Inter, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", system-ui, sans-serif',
   "plus-jakarta": '"Plus Jakarta Sans", var(--font-inter), "PingFang SC", "Microsoft YaHei", system-ui, sans-serif',
   "space-grotesk": '"Space Grotesk", var(--font-inter), "PingFang SC", "Microsoft YaHei", system-ui, sans-serif',
-  outfit: '"Outfit", var(--font-inter), "PingFang SC", "Microsoft YaHei", system-ui, sans-serif',
-  newsreader: '"Newsreader", Georgia, "Songti SC", "Noto Serif SC", serif',
+  newsreader: '"Newsreader", "ZCOOL XiaoWei", Georgia, "Songti SC", "Noto Serif SC", serif',
+  fredoka: '"Fredoka", "ZCOOL KuaiLe", "YouYuan", "PingFang SC", "Microsoft YaHei", sans-serif',
+  "comic-neue": '"Comic Neue", "ZCOOL QingKe HuangYou", "YouYuan", "Microsoft YaHei", cursive, sans-serif',
+  caveat: '"Caveat", "Ma Shan Zheng", "KaiTi", "STKaiti", cursive, serif',
+  silkscreen: '"Silkscreen", "DotGothic16", "SimSun", ui-monospace, monospace',
+  outfit: '"Outfit", "Long Cang", "KaiTi", "PingFang SC", sans-serif',
 };
 
 export const CODE_FONT_STACKS: Record<CodeFontId, string> = {
   jetbrains: 'var(--font-mono), "JetBrains Mono", Consolas, ui-monospace, monospace',
   "fira-code": '"Fira Code", var(--font-mono), Consolas, ui-monospace, monospace',
   "ibm-plex": '"IBM Plex Mono", var(--font-mono), Consolas, ui-monospace, monospace',
+  "victor-mono": '"Victor Mono", var(--font-mono), Consolas, ui-monospace, monospace',
+  vt323: '"VT323", "DotGothic16", var(--font-mono), ui-monospace, monospace',
+  "space-mono": '"Space Mono", var(--font-mono), Consolas, ui-monospace, monospace',
 };
+
+const EXPRESSIVE_CJK_FONTS_URL =
+  "https://fonts.googleapis.com/css2?family=DotGothic16&family=Long+Cang&family=Ma+Shan+Zheng&family=ZCOOL+KuaiLe&family=ZCOOL+QingKe+HuangYou&family=ZCOOL+XiaoWei&display=swap";
+
+const CJK_FONT_IDS = new Set<UiFontId | CodeFontId>([
+  "newsreader",
+  "fredoka",
+  "comic-neue",
+  "caveat",
+  "silkscreen",
+  "outfit",
+  "vt323",
+]);
+
+export function ensureExpressiveCjkFontsLoaded() {
+  if (typeof document === "undefined") return;
+  if (document.getElementById("tc-expressive-cjk-fonts")) return;
+  const link = document.createElement("link");
+  link.id = "tc-expressive-cjk-fonts";
+  link.rel = "stylesheet";
+  link.href = EXPRESSIVE_CJK_FONTS_URL;
+  document.head.appendChild(link);
+}
 
 export const VISUAL_STORAGE_KEYS = {
   bg: "torchcode_bg_visual",
@@ -53,10 +146,16 @@ export const VISUAL_STORAGE_KEYS = {
   uiFont: "torchcode_ui_font",
   codeFont: "torchcode_code_font",
   motionPreset: "torchcode_motion_preset",
+  transitionPreset: "torchcode_transition_preset",
+  cursorEffect: "torchcode_cursor_effect",
+  styleEffect: "torchcode_style_effect",
+  scrollEffect: "torchcode_scroll_effect",
+  celebrationEffect: "torchcode_celebration_effect",
   ambientEffect: "torchcode_ambient_effect",
 } as const;
 
 export const VISUAL_EVENT = "torchcode-visual-change";
+export const CELEBRATION_EVENT = "torchcode-celebration-trigger";
 export const DEFAULT_HERO_VISUAL = "/visuals/hero-tensor-core.jpg";
 export const DEFAULT_PIPELINE_VISUAL = "/visuals/wishlist-agent-core.jpg";
 export const DEFAULT_BG_OPACITY = 0.36;
@@ -69,8 +168,27 @@ export type VisualPreferences = {
   uiFont: UiFontId;
   codeFont: CodeFontId;
   motionPreset: MotionPresetId;
+  transitionPreset: TransitionPresetId;
+  cursorEffect: CursorEffectId;
+  styleEffect: StyleEffectId;
+  scrollEffect: ScrollEffectId;
+  celebrationEffect: CelebrationEffectId;
   ambientEffect: AmbientEffectId;
 };
+
+const VALID_MOTIONS: readonly MotionPresetId[] = ["tactile", "specular", "levitation", "ripple", "jelly", "neon"];
+const VALID_TRANSITIONS: readonly TransitionPresetId[] = ["fade-slide", "zoom-spring", "blur-focus", "cyber-wipe"];
+const VALID_CURSORS: readonly CursorEffectId[] = ["none", "sparkle", "sakura", "spotlight", "reticle"];
+const VALID_STYLES: readonly StyleEffectId[] = ["none", "gradient-title", "neon-border", "pixel-frame", "soft-glow"];
+const VALID_SCROLLS: readonly ScrollEffectId[] = ["none", "progress-bar", "card-reveal"];
+const VALID_CELEBRATIONS: readonly CelebrationEffectId[] = ["confetti", "sakura-burst", "ember-sparks", "pixel-xp"];
+const VALID_AMBIENTS: readonly AmbientEffectId[] = ["none", "sakura", "snow", "rain", "starlight", "embers", "aurora", "matrix"];
+
+export function triggerCelebration(override?: CelebrationEffectId) {
+  if (typeof window === "undefined") return;
+  const kind = override || readVisualPreferences().celebrationEffect;
+  window.dispatchEvent(new CustomEvent(CELEBRATION_EVENT, { detail: { kind } }));
+}
 
 export function readVisualPreferences(): VisualPreferences {
   if (typeof window === "undefined") {
@@ -82,6 +200,11 @@ export function readVisualPreferences(): VisualPreferences {
       uiFont: "inter",
       codeFont: "jetbrains",
       motionPreset: "tactile",
+      transitionPreset: "fade-slide",
+      cursorEffect: "none",
+      styleEffect: "none",
+      scrollEffect: "none",
+      celebrationEffect: "confetti",
       ambientEffect: "none",
     };
   }
@@ -93,14 +216,28 @@ export function readVisualPreferences(): VisualPreferences {
   const uiFont: UiFontId = rawUiFont && rawUiFont in UI_FONT_STACKS ? rawUiFont : "inter";
   const rawCodeFont = window.localStorage.getItem(VISUAL_STORAGE_KEYS.codeFont) as CodeFontId | null;
   const codeFont: CodeFontId = rawCodeFont && rawCodeFont in CODE_FONT_STACKS ? rawCodeFont : "jetbrains";
+
   const rawMotion = window.localStorage.getItem(VISUAL_STORAGE_KEYS.motionPreset) as MotionPresetId | null;
-  const motionPreset: MotionPresetId =
-    rawMotion === "specular" || rawMotion === "levitation" || rawMotion === "ripple" ? rawMotion : "tactile";
+  const motionPreset: MotionPresetId = rawMotion && VALID_MOTIONS.includes(rawMotion) ? rawMotion : "tactile";
+
+  const rawTrans = window.localStorage.getItem(VISUAL_STORAGE_KEYS.transitionPreset) as TransitionPresetId | null;
+  const transitionPreset: TransitionPresetId = rawTrans && VALID_TRANSITIONS.includes(rawTrans) ? rawTrans : "fade-slide";
+
+  const rawCursor = window.localStorage.getItem(VISUAL_STORAGE_KEYS.cursorEffect) as CursorEffectId | null;
+  const cursorEffect: CursorEffectId = rawCursor && VALID_CURSORS.includes(rawCursor) ? rawCursor : "none";
+
+  const rawStyle = window.localStorage.getItem(VISUAL_STORAGE_KEYS.styleEffect) as StyleEffectId | null;
+  const styleEffect: StyleEffectId = rawStyle && VALID_STYLES.includes(rawStyle) ? rawStyle : "none";
+
+  const rawScroll = window.localStorage.getItem(VISUAL_STORAGE_KEYS.scrollEffect) as ScrollEffectId | null;
+  const scrollEffect: ScrollEffectId = rawScroll && VALID_SCROLLS.includes(rawScroll) ? rawScroll : "none";
+
+  const rawCeleb = window.localStorage.getItem(VISUAL_STORAGE_KEYS.celebrationEffect) as CelebrationEffectId | null;
+  const celebrationEffect: CelebrationEffectId = rawCeleb && VALID_CELEBRATIONS.includes(rawCeleb) ? rawCeleb : "confetti";
+
   const rawAmbient = window.localStorage.getItem(VISUAL_STORAGE_KEYS.ambientEffect) as AmbientEffectId | null;
-  const ambientEffect: AmbientEffectId =
-    rawAmbient === "starlight" || rawAmbient === "embers" || rawAmbient === "aurora" || rawAmbient === "matrix"
-      ? rawAmbient
-      : "none";
+  const ambientEffect: AmbientEffectId = rawAmbient && VALID_AMBIENTS.includes(rawAmbient) ? rawAmbient : "none";
+
   return {
     bgVisual: window.localStorage.getItem(VISUAL_STORAGE_KEYS.bg) || "",
     bgOpacity,
@@ -109,6 +246,11 @@ export function readVisualPreferences(): VisualPreferences {
     uiFont,
     codeFont,
     motionPreset,
+    transitionPreset,
+    cursorEffect,
+    styleEffect,
+    scrollEffect,
+    celebrationEffect,
     ambientEffect,
   };
 }
@@ -126,6 +268,10 @@ export function applyVisualPreferencesToDocument(prefs: VisualPreferences) {
     root.style.removeProperty("--tc-bg-visual");
     root.style.removeProperty("--tc-bg-opacity");
     delete root.dataset.hasWallpaper;
+  }
+
+  if (CJK_FONT_IDS.has(prefs.uiFont) || CJK_FONT_IDS.has(prefs.codeFont)) {
+    ensureExpressiveCjkFontsLoaded();
   }
 
   if (prefs.uiFont !== "inter") {
@@ -147,6 +293,18 @@ export function applyVisualPreferencesToDocument(prefs: VisualPreferences) {
   if (prefs.motionPreset !== "tactile") root.dataset.motionPreset = prefs.motionPreset;
   else delete root.dataset.motionPreset;
 
+  if (prefs.transitionPreset !== "fade-slide") root.dataset.transitionPreset = prefs.transitionPreset;
+  else delete root.dataset.transitionPreset;
+
+  if (prefs.cursorEffect !== "none") root.dataset.cursorEffect = prefs.cursorEffect;
+  else delete root.dataset.cursorEffect;
+
+  if (prefs.styleEffect !== "none") root.dataset.styleEffect = prefs.styleEffect;
+  else delete root.dataset.styleEffect;
+
+  if (prefs.scrollEffect !== "none") root.dataset.scrollEffect = prefs.scrollEffect;
+  else delete root.dataset.scrollEffect;
+
   if (prefs.ambientEffect !== "none") root.dataset.ambientEffect = prefs.ambientEffect;
   else delete root.dataset.ambientEffect;
 
@@ -164,6 +322,11 @@ export function updateVisualPreference(partial: Partial<VisualPreferences>): Vis
     uiFont: partial.uiFont !== undefined ? partial.uiFont : current.uiFont,
     codeFont: partial.codeFont !== undefined ? partial.codeFont : current.codeFont,
     motionPreset: partial.motionPreset !== undefined ? partial.motionPreset : current.motionPreset,
+    transitionPreset: partial.transitionPreset !== undefined ? partial.transitionPreset : current.transitionPreset,
+    cursorEffect: partial.cursorEffect !== undefined ? partial.cursorEffect : current.cursorEffect,
+    styleEffect: partial.styleEffect !== undefined ? partial.styleEffect : current.styleEffect,
+    scrollEffect: partial.scrollEffect !== undefined ? partial.scrollEffect : current.scrollEffect,
+    celebrationEffect: partial.celebrationEffect !== undefined ? partial.celebrationEffect : current.celebrationEffect,
     ambientEffect: partial.ambientEffect !== undefined ? partial.ambientEffect : current.ambientEffect,
   };
   if (typeof window !== "undefined") {
@@ -175,6 +338,11 @@ export function updateVisualPreference(partial: Partial<VisualPreferences>): Vis
     window.localStorage.setItem(VISUAL_STORAGE_KEYS.uiFont, next.uiFont);
     window.localStorage.setItem(VISUAL_STORAGE_KEYS.codeFont, next.codeFont);
     window.localStorage.setItem(VISUAL_STORAGE_KEYS.motionPreset, next.motionPreset);
+    window.localStorage.setItem(VISUAL_STORAGE_KEYS.transitionPreset, next.transitionPreset);
+    window.localStorage.setItem(VISUAL_STORAGE_KEYS.cursorEffect, next.cursorEffect);
+    window.localStorage.setItem(VISUAL_STORAGE_KEYS.styleEffect, next.styleEffect);
+    window.localStorage.setItem(VISUAL_STORAGE_KEYS.scrollEffect, next.scrollEffect);
+    window.localStorage.setItem(VISUAL_STORAGE_KEYS.celebrationEffect, next.celebrationEffect);
     window.localStorage.setItem(VISUAL_STORAGE_KEYS.ambientEffect, next.ambientEffect);
     applyVisualPreferencesToDocument(next);
     window.dispatchEvent(new CustomEvent(VISUAL_EVENT, { detail: next }));

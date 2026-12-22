@@ -141,7 +141,8 @@
           "torchcode-build.ui-icon-catalog-filter",
           "torchcode-build.windows-bat-safe-launcher-validator",
           "torchcode-build.env-label-sanitizer-for-compact-modal",
-          "torchcode-build.keyword-based-wish-scope-classifier"
+          "torchcode-build.keyword-based-wish-scope-classifier",
+          "torchcode-build.group-wishes-by-date-key"
         ]
       },
       {
@@ -5213,6 +5214,48 @@
           "name": "大小写不敏感并同时参考 spec_md",
           "enabled": true,
           "code": "assert infer_wish_scope('优化体验', '希望支持 CUDA 和 PowerShell 自动部署') == 'ops'\nassert infer_wish_scope('', '') == 'ui'"
+        }
+      ]
+    },
+    {
+      "key": "torchcode-build.group-wishes-by-date-key",
+      "title": "按本地日期键稳定分组许愿时间线",
+      "title_en": "Group Chronological Wish Timeline Rows by Date Key",
+      "difficulty": "Easy",
+      "categories": [
+        "Web 开发与数据工程/前端组件与设计系统"
+      ],
+      "description": "实现 `group_items_by_date(items: list[dict], sort_mode: str = \"latest\") -> list[dict]`，将许愿列表按日期键分组，供 GitHub Commits 风格全宽列表渲染。\n\n### 函数签名\n```python\ndef group_items_by_date(items: list[dict], sort_mode: str = \"latest\") -> list[dict]:\n    pass\n```\n\n### 行为要求\n- 若 `items` 为空，返回 `[]`。\n- 当 `sort_mode == \"queue\"` 时，将所有条目归入单一分组 `[{\"date_key\": \"queue\", \"items\": list(items)}]`，保持原有队列顺序。\n- 当 `sort_mode != \"queue\"` 时，按条目顺序连续合并相邻的相同日期键（取 `item.get(\"created_at\", \"\")[:10]`，若为空或长度不足 10 则用 `\"ungrouped\"`），返回 `[{\"date_key\": ..., \"items\": [...]}]`。\n- 不修改输入 `items` 列表本身。",
+      "description_en": "Implement `group_items_by_date(items: list[dict], sort_mode: str = \"latest\") -> list[dict]` to group wish rows into chronological date sections like GitHub Commits.\n\n### Signature\n```python\ndef group_items_by_date(items: list[dict], sort_mode: str = \"latest\") -> list[dict]:\n    pass\n```\n\n### Requirements\n- Return `[]` for empty `items`.\n- When `sort_mode == \"queue\"`, place all items into one group `[{\"date_key\": \"queue\", \"items\": list(items)}]`.\n- Otherwise merge consecutive items sharing the same `created_at[:10]` prefix (fallback `\"ungrouped\"` if shorter than 10 chars) while preserving order.",
+      "examples": [
+        {
+          "input": "group_items_by_date([{'id': 'a', 'created_at': '2026-12-22T10:00:00Z'}, {'id': 'b', 'created_at': '2026-12-22T08:00:00Z'}, {'id': 'c', 'created_at': '2026-12-21T09:00:00Z'}])",
+          "output": "[{'date_key': '2026-12-22', 'items': [{'id': 'a', 'created_at': '2026-12-22T10:00:00Z'}, {'id': 'b', 'created_at': '2026-12-22T08:00:00Z'}]}, {'date_key': '2026-12-21', 'items': [{'id': 'c', 'created_at': '2026-12-21T09:00:00Z'}]}]",
+          "explanation": "相邻同日期条目合并为一个日期段，保持原有时间顺序。",
+          "explanation_en": "Consecutive items on the same date collapse into one date section."
+        }
+      ],
+      "initial_code": "# ✏️ YOUR IMPLEMENTATION HERE\n\ndef group_items_by_date(items: list[dict], sort_mode: str = \"latest\") -> list[dict]:\n    pass\n",
+      "solution": "### 背景与直觉\n仿 GitHub Commits 的时间线列表在「最新优先」模式下需要按天聚合、清晰呈现当天条目数；而在「队列顺序」模式下拖拽排序会跨日期穿插，因此必须收拢为单一队列组以免打碎顺序。\n\n### 核心思路与手算推演\n一次线性扫描 `items`：判断 `sort_mode == \"queue\"` 直接返回单组；否则提取日期前缀 `created[:10]`，若与 `groups[-1][\"date_key\"]` 相同则追加到当前组，否则新建分组。\n\n### 完整代码\n```python\ndef group_items_by_date(items: list[dict], sort_mode: str = \"latest\") -> list[dict]:\n    if not items:\n        return []\n    if sort_mode == \"queue\":\n        return [{\"date_key\": \"queue\", \"items\": list(items)}]\n    groups: list[dict] = []\n    for item in items:\n        raw = str(item.get(\"created_at\") or \"\")\n        key = raw[:10] if len(raw) >= 10 else \"ungrouped\"\n        if groups and groups[-1][\"date_key\"] == key:\n            groups[-1][\"items\"].append(item)\n        else:\n            groups.append({\"date_key\": key, \"items\": [item]})\n    return groups\n```\n\n### 复杂度分析\n时间与空间复杂度均为 `O(N)`。\n\n### 常见误区\n用字典按 `date_key` 聚合会打乱非连续同日期条目的相对顺序；用连续分组才能严格保持上游排序。\n\n**一句话记住**：队列模式归单组，时间模式看相邻日期键合并，严格 `O(N)` 保序。",
+      "solution_en": "### Context & Intuition\nA GitHub Commits-style timeline groups entries by day in chronological mode, while queue-order mode keeps one unified list so drag-and-drop rank order stays intact.\n\n### Core Idea & Hand-Worked Trace\nScan once: handle empty input and `sort_mode == \"queue\"`, otherwise extract `created_at[:10]` and merge into `groups[-1]` when consecutive keys match.\n\n### Complete Code\n```python\ndef group_items_by_date(items: list[dict], sort_mode: str = \"latest\") -> list[dict]:\n    if not items:\n        return []\n    if sort_mode == \"queue\":\n        return [{\"date_key\": \"queue\", \"items\": list(items)}]\n    groups: list[dict] = []\n    for item in items:\n        raw = str(item.get(\"created_at\") or \"\")\n        key = raw[:10] if len(raw) >= 10 else \"ungrouped\"\n        if groups and groups[-1][\"date_key\"] == key:\n            groups[-1][\"items\"].append(item)\n        else:\n            groups.append({\"date_key\": key, \"items\": [item]})\n    return groups\n```\n\n### Complexity Analysis\n`O(N)` time and space.\n\n### Common Pitfalls\nUsing a dict bucket instead of run-length grouping breaks ordering if dates are non-contiguous.\n\n**Key Takeaway**: Single group for queue mode, run-length date grouping for chronological mode.",
+      "test_cases": [
+        {
+          "id": "groups_by_date_consecutively",
+          "name": "按日期键连续分组",
+          "enabled": true,
+          "code": "rows = [{'id': '1', 'created_at': '2026-12-22T20:00:00Z'}, {'id': '2', 'created_at': '2026-12-22T18:00:00Z'}, {'id': '3', 'created_at': '2026-12-21T10:00:00Z'}]\ng = group_items_by_date(rows)\nassert [x['date_key'] for x in g] == ['2026-12-22', '2026-12-21']\nassert [x['id'] for x in g[0]['items']] == ['1', '2']"
+        },
+        {
+          "id": "queue_mode_single_group",
+          "name": "队列模式保持单组且不修改原列表",
+          "enabled": true,
+          "code": "rows = [{'id': 'a', 'created_at': '2026-12-22T01:00:00Z'}, {'id': 'b', 'created_at': '2026-12-20T01:00:00Z'}]\ng = group_items_by_date(rows, sort_mode='queue')\nassert len(g) == 1 and g[0]['date_key'] == 'queue' and len(g[0]['items']) == 2"
+        },
+        {
+          "id": "empty_and_missing_date",
+          "name": "空列表与缺失日期兜底处理",
+          "enabled": true,
+          "code": "assert group_items_by_date([]) == []\ng = group_items_by_date([{'id': 'x', 'created_at': ''}])\nassert g == [{'date_key': 'ungrouped', 'items': [{'id': 'x', 'created_at': ''}]}]"
         }
       ]
     }

@@ -51,7 +51,7 @@ type VisualManifest = {
   assets: VisualAssetItem[];
 };
 
-type CategoryFilter = "all" | "anime" | "3d" | "custom";
+type CategoryFilter = "all" | "ai-persona" | "anime" | "3d" | "custom";
 
 export function VisualAssetsStudio() {
   const { t, locale } = useLanguage();
@@ -69,7 +69,7 @@ export function VisualAssetsStudio() {
         setStudioTab(savedTab);
       }
       const savedCat = window.localStorage.getItem("torchcode_visual_studio_cat");
-      if (savedCat === "all" || savedCat === "anime" || savedCat === "3d" || savedCat === "custom") {
+      if (savedCat === "all" || savedCat === "ai-persona" || savedCat === "anime" || savedCat === "3d" || savedCat === "custom") {
         setCategory(savedCat);
       }
     } catch {
@@ -134,14 +134,16 @@ export function VisualAssetsStudio() {
   }));
 
   const allItems = [...customAsItems, ...builtInAssets];
+  const aiPersonaCount = builtInAssets.filter((item) => item.category === "ai-persona").length;
   const animeCount = builtInAssets.filter((item) => item.category === "anime").length;
-  const craft3dCount = builtInAssets.filter((item) => item.category !== "anime").length;
+  const craft3dCount = builtInAssets.filter((item) => item.category === "3d").length;
 
   const visibleItems = allItems.filter((item) => {
     if (category === "all") return true;
     if (category === "custom") return item.category === "custom";
+    if (category === "ai-persona") return item.category === "ai-persona";
     if (category === "anime") return item.category === "anime";
-    return item.category !== "anime" && item.category !== "custom";
+    return item.category === "3d";
   });
 
   function equip(slot: "bg" | "hero" | "pipeline", url: string, label: string) {
@@ -181,6 +183,11 @@ export function VisualAssetsStudio() {
       uiFont: "inter",
       codeFont: "jetbrains",
       motionPreset: "tactile",
+      transitionPreset: "fade-slide",
+      cursorEffect: "none",
+      styleEffect: "none",
+      scrollEffect: "none",
+      celebrationEffect: "confetti",
       ambientEffect: "none",
     });
     setPrefs(next);
@@ -263,7 +270,7 @@ export function VisualAssetsStudio() {
             <h1>{t("视觉资产与全站背景")}</h1>
             <p>
               {t(
-                "精选原创动漫角色与氛围壁纸（暗夜智谋、星空蓝猫、暗黑君王、赛博书房、极光星海）与 3D 精密材质，支持一键切换全站背景、首页 Hero 与许愿池流水线，也可上传或贴入你喜欢的任意壁纸。",
+                "精选 AI 拟人角色（DeepSeek 鲸鱼娘、Claude 酱 & Clawd、GPT 龙娘）、经典动漫与游戏（航海王、火影、高达、芙莉莲、原神、龙猫）及 3D 材质，兼具护眼暗调与明媚高饱和色彩，也可一键导入任意自定义壁纸。",
               )}
             </p>
           </div>
@@ -350,21 +357,11 @@ export function VisualAssetsStudio() {
           />
         ) : studioTab === "effects" ? (
           <VisualEffectsCatalog
-            motionPreset={prefs.motionPreset}
-            ambientEffect={prefs.ambientEffect}
-            onSelectMotion={(motionPreset) => {
+            prefs={prefs}
+            onUpdate={(partial, toastMsg) => {
               playSfx("tick");
-              setPrefs(updateVisualPreference({ motionPreset }));
-              toast.success(zh ? "已切换全站交互动效" : "Updated site-wide interaction motion");
-            }}
-            onToggleAmbient={(ambientEffect) => {
-              playSfx("tick");
-              setPrefs(updateVisualPreference({ ambientEffect }));
-              toast.success(
-                ambientEffect === "none"
-                  ? (zh ? "已关闭全站氛围特效" : "Disabled ambient effect")
-                  : (zh ? "已全站开启氛围特效" : "Enabled site-wide ambient effect"),
-              );
+              setPrefs(updateVisualPreference(partial));
+              toast.success(toastMsg);
             }}
           />
         ) : (
@@ -494,7 +491,8 @@ export function VisualAssetsStudio() {
         <div className="visual-filter-bar" role="tablist" aria-label={t("视觉风格筛选")}>
           {[
             { id: "all" as const, label: zh ? `全部资产 (${allItems.length})` : `All (${allItems.length})` },
-            { id: "anime" as const, label: zh ? `动漫角色与壁纸 (${animeCount})` : `Anime Art (${animeCount})` },
+            { id: "ai-persona" as const, label: zh ? `AI 拟人角色 (${aiPersonaCount})` : `AI Personas (${aiPersonaCount})` },
+            { id: "anime" as const, label: zh ? `经典动漫与游戏 (${animeCount})` : `Anime & Games (${animeCount})` },
             { id: "3d" as const, label: zh ? `精密暗哑 3D (${craft3dCount})` : `Obsidian 3D (${craft3dCount})` },
             { id: "custom" as const, label: zh ? `我的自定义 (${customs.length})` : `Custom (${customs.length})` },
           ].map((tab) => (
@@ -552,9 +550,11 @@ export function VisualAssetsStudio() {
                     <span className="visual-card-tag">
                       {asset.category === "custom"
                         ? t("自定义")
-                        : asset.category === "anime"
-                          ? t("动漫壁纸")
-                          : t("3D 材质")}
+                        : asset.category === "ai-persona"
+                          ? t("AI 拟人")
+                          : asset.category === "anime"
+                            ? t("动漫游戏")
+                            : t("3D 材质")}
                     </span>
                   </button>
 

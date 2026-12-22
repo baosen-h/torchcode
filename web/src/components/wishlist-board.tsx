@@ -3,8 +3,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
+  ArrowLeft,
+  Calendar,
   Check,
   CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
   CircleDashed,
   Copy,
   Cpu,
@@ -14,6 +18,7 @@ import {
   Image as ImageIcon,
   Loader2,
   MessageSquarePlus,
+  MoreHorizontal,
   Paperclip,
   PenTool,
   Pencil,
@@ -33,11 +38,17 @@ import {
 import { toast } from "sonner";
 import { api, errorMessage } from "@/lib/api";
 import { useLanguage } from "@/lib/i18n";
+import { triggerCelebration } from "@/lib/visual-assets";
 import { useLibraryIdentity } from "./library-provider";
 import { MarkdownContent as Markdown } from "./markdown-content";
 import { Modal } from "./ui";
 import { WishImageAnnotatorModal } from "./wish-image-annotator";
 import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
   Select,
   SelectContent,
   SelectItem,
@@ -203,6 +214,46 @@ function formatWishTime(iso: string, hydrated: boolean) {
   const mm = String(date.getMinutes()).padStart(2, "0");
   return `${y}-${m}-${d} ${hh}:${mm}`;
 }
+function formatWishDateKey(iso: string, hydrated: boolean) {
+  if (!iso) return "未分组";
+  if (!hydrated) return iso.slice(0, 10);
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return iso.slice(0, 10);
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, "0");
+  const d = String(date.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+function formatWishClock(iso: string, hydrated: boolean) {
+  if (!iso || !hydrated) return "";
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return "";
+  return `${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`;
+}
+function MiniPipelineBar({ status, label }: { status: WishStatus; label: string }) {
+  const stageIdx = pipelineStageIndex(status);
+  const isDone = status === "done";
+  const isBlocked = status === "blocked";
+  const isRunning = status === "running";
+  return (
+    <span className="wishlist-mini-pipeline" title={label} aria-label={label}>
+      {PIPELINE_STAGES.map((stage, idx) => {
+        const done = isDone || idx < stageIdx;
+        const active = !isDone && idx === stageIdx;
+        const cls = done
+          ? "is-done"
+          : active
+            ? isBlocked
+              ? "is-blocked"
+              : isRunning
+                ? "is-running"
+                : "is-active"
+            : "";
+        return <i key={stage.id} className={`wishlist-mini-seg ${cls}`} />;
+      })}
+    </span>
+  );
+}
 function sortWishesLatestFirst(wishes: Wish[]) {
   return [...wishes].sort((a, b) => {
     const timeDiff = (Date.parse(b.created_at) || 0) - (Date.parse(a.created_at) || 0);
@@ -269,7 +320,8 @@ export function WishlistBoard({
   const [isBusy, setIsBusy] = useState(false);
   const mutation = useRef(false);
   const generation = useRef(0);
-  const [isCreating, setIsCreating] = useState(false);
+  const [viewMode, setViewMode] = useState<"list" | "detail" | "compose">("list");
+  const [feedbackOpen, setFeedbackOpen] = useState(false);
   const [promptWish, setPromptWish] = useState<{
     id: string;
     title: string;
@@ -313,6 +365,32 @@ export function WishlistBoard({
         .toLocaleLowerCase()
         .includes(query.toLocaleLowerCase()),
   );
+  const groupedVisible = visible.reduce<{ dateKey: string; items: Wish[] }[]>((acc, wish) => {
+    const dateKey = sortMode === "queue"
+      ? t("按队列消费顺序")
+      : formatWishDateKey(wish.created_at, now > 0);
+    const last = acc[acc.length - 1];
+    if (last && last.dateKey === dateKey) {
+      last.items.push(wish);
+    } else {
+      acc.push({ dateKey, items: [wish] });
+    }
+    return acc;
+  }, []);
+  const selectedVisibleIndex = selected ? visible.findIndex((w) => w.id === selected.id) : -1;
+  const prevWish = selectedVisibleIndex > 0 ? visible[selectedVisibleIndex - 1] : null;
+  const nextWish =
+    selectedVisibleIndex >= 0 && selectedVisibleIndex < visible.length - 1
+      ? visible[selectedVisibleIndex + 1]
+      : null;
+
+  function openWishDetail(id: string) {
+    setSelectedId(id);
+    setEditingId("");
+    setEditingTitleId("");
+    setFeedbackOpen(false);
+    setViewMode("detail");
+  }
 
   const load = useCallback(async (manual = false) => {
     if (mutation.current) return;
@@ -394,8 +472,10 @@ export function WishlistBoard({
     );
     if (!removed) return;
     setPreview(null);
+    const deletedWholeWish = !deleteTarget.attachment;
     setDeleteTarget(null);
-    toast.success(t(deleteTarget.attachment ? "附件已删除" : "许愿已删除"));
+    if (deletedWholeWish) setViewMode("list");
+    toast.success(t(deletedWholeWish ? "许愿已删除" : "附件已删除"));
   }
   function patchConfig(body: Record<string, unknown>) {
     void apply(() =>
@@ -489,6 +569,8 @@ export function WishlistBoard({
     if (saved) {
       setFeedbackDraft("");
       setFeedbackFiles([]);
+      setFeedbackOpen(false);
+      triggerCelebration();
       toast.success(t("已提交体验反馈，已重新排入队列等待 Agent 优化"));
     }
   }
@@ -624,11 +706,11 @@ export function WishlistBoard({
             <ImageIcon size={14} />
             {t("视觉资产")}
           </Link>
-          {canEdit && (
+          {canEdit && viewMode !== "compose" && (
             <button
               type="button"
               className="button button-primary"
-              onClick={() => setIsCreating(true)}
+              onClick={() => setViewMode("compose")}
             >
               <Plus size={14} />
               {t("新建许愿")}
@@ -644,9 +726,26 @@ export function WishlistBoard({
           </button>
         </div>
       )}
-      <div className="wishlist-panes">
-        <section className="wishlist-queue" aria-label={t("许愿队列")}>
-          <div className="wishlist-queue-tools">
+
+      {/* VIEW 3: Distraction-Free Compose Space */}
+      {viewMode === "compose" ? (
+        <WishComposeView
+          onCancel={() => setViewMode("list")}
+          onCreated={(data) => {
+            generation.current += 1;
+            setSnapshot(data);
+            setFilter("all");
+            setQuery("");
+            const newId = data.created_wish_id ?? data.wishes[0]?.id ?? "";
+            setSelectedId(newId);
+            setViewMode(newId ? "detail" : "list");
+            triggerCelebration();
+          }}
+        />
+      ) : viewMode === "list" || !selected ? (
+        /* VIEW 1: GitHub Commits-Style Full-Width List */
+        <section className="wishlist-list-view" aria-label={t("许愿队列")}>
+          <div className="wishlist-list-toolbar">
             <div
               className="wishlist-filters"
               role="tablist"
@@ -669,17 +768,8 @@ export function WishlistBoard({
                   </span>
                 </button>
               ))}
-              <button
-                type="button"
-                className="icon-button wishlist-refresh"
-                aria-label={t("刷新许愿池")}
-                onClick={() => void load(true)}
-                disabled={isBusy || isRefreshing}
-              >
-                <RefreshCw size={13} className={isRefreshing ? "spin" : ""} />
-              </button>
             </div>
-            <div className="wishlist-search-bar">
+            <div className="wishlist-list-toolbar-right">
               <label className="wishlist-search">
                 <Search size={13} />
                 <input
@@ -699,9 +789,19 @@ export function WishlistBoard({
               >
                 {t(sortMode === "latest" ? "最新优先" : "队列顺序")}
               </button>
+              <button
+                type="button"
+                className="icon-button wishlist-refresh"
+                aria-label={t("刷新许愿池")}
+                onClick={() => void load(true)}
+                disabled={isBusy || isRefreshing}
+              >
+                <RefreshCw size={13} className={isRefreshing ? "spin" : ""} />
+              </button>
             </div>
           </div>
-          <div className="wishlist-rows" aria-busy={isLoading || isBusy}>
+
+          <div className="wishlist-commit-feed" aria-busy={isLoading || isBusy}>
             {isLoading && (
               <p className="wishlist-empty">{t("正在加载许愿池…")}</p>
             )}
@@ -714,120 +814,131 @@ export function WishlistBoard({
                 )}
               </p>
             )}
-            {visible.map((wish) => (
-              <div key={wish.id}>
-                <div
-                  className={`wishlist-row${wish.id === selectedId ? " is-selected" : ""}${wish.id === dropId ? " is-drop-target" : ""}`}
-                  onDragOver={(event) => {
-                    if (dragId) {
-                      event.preventDefault();
-                      setDropId(wish.id);
-                    }
-                  }}
-                  onDrop={(event) => {
-                    if (dragId) {
-                      event.preventDefault();
-                      void reorder(dragId, wish.id);
-                      setDragId("");
-                      setDropId("");
-                    }
-                  }}
-                >
-                  <button
-                    type="button"
-                    className="wishlist-grip"
-                    aria-label={t("拖动排序")}
-                    disabled={!canEdit || isBusy}
-                    draggable={canEdit && !isBusy}
-                    onDragStart={(event) => {
-                      event.dataTransfer.setData("text/plain", wish.id);
-                      setDragId(wish.id);
-                    }}
-                    onDragEnd={() => {
-                      setDragId("");
-                      setDropId("");
-                    }}
-                    onKeyDown={(event) => {
-                      if (
-                        !event.altKey ||
-                        !snapshot ||
-                        !["ArrowUp", "ArrowDown"].includes(event.key)
-                      )
-                        return;
-                      event.preventDefault();
-                      const index = snapshot.wishes.findIndex(
-                        (item) => item.id === wish.id,
-                      );
-                      const target =
-                        snapshot.wishes[
-                          index + (event.key === "ArrowUp" ? -1 : 1)
-                        ];
-                      if (target) void reorder(wish.id, target.id);
-                    }}
-                  >
-                    <GripVertical size={13} />
-                  </button>
-                  <span className={`wishlist-status status-${wish.status}`}>
-                    <StatusIcon status={wish.status} />
-                  </span>
-                  <button
-                    type="button"
-                    className="wishlist-row-select"
-                    aria-pressed={wish.id === selectedId}
-                    onClick={() => setSelectedId(wish.id)}
-                  >
-                    <span className="wishlist-row-title">{wish.title}</span>
-                    <span className="wishlist-row-meta">
-                      {wish.created_at && (
-                        <time
-                          className="wishlist-row-time"
-                          dateTime={wish.created_at}
-                        >
-                          {formatWishTime(wish.created_at, now > 0)}
-                        </time>
-                      )}
-                      {wish.claimed_by_model && (
-                        <span className="wishlist-chip model">
-                          {wish.claimed_by_model}
-                        </span>
-                      )}
-                      <span className={`wishlist-state status-${wish.status}`}>
-                        {t(STATUS_LABELS[wish.status])}
-                        {wish.status === "running" && now > 0
-                          ? ` · ${elapsed(wish.started_at, now)}`
-                          : ""}
-                      </span>
-                      {wish.status === "ready" && (
-                        <span>P{wish.priority - 1}</span>
-                      )}
-                      {wish.pr_url && (
-                        <span className="wishlist-pr">
-                          PR #{wish.pr_url.split("/").pop()}
-                        </span>
-                      )}
-                      {wish.attachments.length > 0 && (
-                        <span>
-                          <Paperclip size={11} />
-                          {t("{0} 个附件", wish.attachments.length)}
-                        </span>
-                      )}
-                    </span>
-                  </button>
-                  <span className={`wishlist-chip wishlist-scope scope-${wish.scope}`}>
-                    {t(SCOPE_LABELS[wish.scope])}
-                  </span>
+            {groupedVisible.map((group) => (
+              <div key={group.dateKey} className="wishlist-date-section">
+                <div className="wishlist-date-heading">
+                  <Calendar size={13} aria-hidden="true" />
+                  <span>{group.dateKey}</span>
+                  <small>{t("{0} 条", group.items.length)}</small>
                 </div>
-                {sortMode === "queue" && snapshot?.window_rank === wish.rank && (
-                  <div className="wishlist-cut">
-                    <span>{t("本次消费截止")}</span>
-                  </div>
-                )}
+                <div className="wishlist-commit-group">
+                  {group.items.map((wish) => (
+                    <div key={wish.id}>
+                      <div
+                        className={`wishlist-commit-row${wish.id === dropId ? " is-drop-target" : ""}`}
+                        onDragOver={(event) => {
+                          if (dragId) {
+                            event.preventDefault();
+                            setDropId(wish.id);
+                          }
+                        }}
+                        onDrop={(event) => {
+                          if (dragId) {
+                            event.preventDefault();
+                            void reorder(dragId, wish.id);
+                            setDragId("");
+                            setDropId("");
+                          }
+                        }}
+                      >
+                        <button
+                          type="button"
+                          className="wishlist-grip"
+                          aria-label={t("拖动排序")}
+                          disabled={!canEdit || isBusy}
+                          draggable={canEdit && !isBusy}
+                          onDragStart={(event) => {
+                            event.dataTransfer.setData("text/plain", wish.id);
+                            setDragId(wish.id);
+                          }}
+                          onDragEnd={() => {
+                            setDragId("");
+                            setDropId("");
+                          }}
+                          onKeyDown={(event) => {
+                            if (
+                              !event.altKey ||
+                              !snapshot ||
+                              !["ArrowUp", "ArrowDown"].includes(event.key)
+                            )
+                              return;
+                            event.preventDefault();
+                            const index = snapshot.wishes.findIndex(
+                              (item) => item.id === wish.id,
+                            );
+                            const target =
+                              snapshot.wishes[
+                                index + (event.key === "ArrowUp" ? -1 : 1)
+                              ];
+                            if (target) void reorder(wish.id, target.id);
+                          }}
+                        >
+                          <GripVertical size={13} />
+                        </button>
+                        <span className={`wishlist-status status-${wish.status}`}>
+                          <StatusIcon status={wish.status} />
+                        </span>
+                        <button
+                          type="button"
+                          className="wishlist-commit-main"
+                          onClick={() => openWishDetail(wish.id)}
+                        >
+                          <span className="wishlist-commit-title">{wish.title}</span>
+                          <span className="wishlist-commit-sub">
+                            {wish.claimed_by_model && (
+                              <span className="wishlist-chip model">{wish.claimed_by_model}</span>
+                            )}
+                            {wish.attachments.length > 0 && (
+                              <span className="wishlist-commit-att">
+                                <Paperclip size={11} />
+                                {wish.attachments.length}
+                              </span>
+                            )}
+                            {wish.pr_url && (
+                              <span className="wishlist-pr">
+                                PR #{wish.pr_url.split("/").pop()}
+                              </span>
+                            )}
+                          </span>
+                        </button>
+                        <div className="wishlist-commit-right">
+                          <MiniPipelineBar
+                            status={wish.status}
+                            label={t(EXECUTION_SUMMARIES[wish.status])}
+                          />
+                          <span className={`wishlist-state status-${wish.status}`}>
+                            {t(STATUS_LABELS[wish.status])}
+                            {wish.status === "running" && now > 0
+                              ? ` · ${elapsed(wish.started_at, now)}`
+                              : ""}
+                          </span>
+                          <span className={`wishlist-chip wishlist-scope scope-${wish.scope}`}>
+                            {t(SCOPE_LABELS[wish.scope])}
+                          </span>
+                          {wish.created_at && (
+                            <time className="wishlist-row-time" dateTime={wish.created_at}>
+                              {formatWishClock(wish.created_at, now > 0) || wish.created_at.slice(5, 10)}
+                            </time>
+                          )}
+                          <ChevronRight size={14} className="wishlist-commit-chevron" aria-hidden="true" />
+                        </div>
+                      </div>
+                      {sortMode === "queue" && snapshot?.window_rank === wish.rank && (
+                        <div className="wishlist-cut">
+                          <span>{t("本次消费截止")}</span>
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
               </div>
             ))}
           </div>
         </section>
+      ) : (
+        /* VIEW 2: Calm Read-First Detail View */
         <section
-          className="wishlist-detail"
+          className="wishlist-detail-view"
           aria-label={t("许愿详情")}
           onPaste={(event) => {
             if (!canEdit || isBusy) return;
@@ -854,650 +965,399 @@ export function WishlistBoard({
             void uploadFiles(Array.from(event.dataTransfer.files));
           }}
         >
-          {!selected ? (
-            <p className="wishlist-empty">
-              {t("选择左侧的一条许愿查看详情。")}
-            </p>
-          ) : (
-            <>
-              <header className="wishlist-detail-head">
-                <div className="wishlist-detail-title-col">
-                  {editingTitleId === selected.id ? (
-                    <div className="wishlist-title-editor">
-                      <input
-                        className="field wishlist-title-input"
-                        aria-label={t("编辑许愿标题")}
-                        value={titleDraft}
-                        maxLength={120}
-                        autoFocus
-                        onChange={(event) => setTitleDraft(event.target.value)}
-                        onKeyDown={(event) => {
-                          if (event.key === "Enter") {
-                            event.preventDefault();
-                            void saveTitle(selected);
-                          } else if (event.key === "Escape") {
-                            setEditingTitleId("");
-                          }
-                        }}
-                      />
+          <div className="wishlist-detail-nav">
+            <button
+              type="button"
+              className="button button-small"
+              onClick={() => setViewMode("list")}
+            >
+              <ArrowLeft size={14} />
+              {t("返回许愿列表")}
+            </button>
+            <div className="wishlist-detail-pager">
+              {selectedVisibleIndex >= 0 && (
+                <span className="wishlist-detail-counter">
+                  {selectedVisibleIndex + 1} / {visible.length}
+                </span>
+              )}
+              <button
+                type="button"
+                className="button button-small"
+                disabled={!prevWish}
+                onClick={() => prevWish && openWishDetail(prevWish.id)}
+                aria-label={t("上一条许愿")}
+              >
+                <ChevronLeft size={14} />
+                {t("上一条")}
+              </button>
+              <button
+                type="button"
+                className="button button-small"
+                disabled={!nextWish}
+                onClick={() => nextWish && openWishDetail(nextWish.id)}
+                aria-label={t("下一条许愿")}
+              >
+                {t("下一条")}
+                <ChevronRight size={14} />
+              </button>
+            </div>
+          </div>
+
+          <div className="wishlist-detail-surface">
+            <header className="wishlist-detail-head">
+              <div className="wishlist-detail-title-col">
+                {editingTitleId === selected.id ? (
+                  <div className="wishlist-title-editor">
+                    <input
+                      className="field wishlist-title-input"
+                      aria-label={t("编辑许愿标题")}
+                      value={titleDraft}
+                      maxLength={120}
+                      autoFocus
+                      onChange={(event) => setTitleDraft(event.target.value)}
+                      onKeyDown={(event) => {
+                        if (event.key === "Enter") {
+                          event.preventDefault();
+                          void saveTitle(selected);
+                        } else if (event.key === "Escape") {
+                          setEditingTitleId("");
+                        }
+                      }}
+                    />
+                    <button
+                      type="button"
+                      className="button button-small button-primary"
+                      disabled={isBusy}
+                      aria-label={t("保存标题")}
+                      onClick={() => void saveTitle(selected)}
+                    >
+                      <Check size={14} />
+                    </button>
+                    <button
+                      type="button"
+                      className="button button-small"
+                      disabled={isBusy}
+                      aria-label={t("取消")}
+                      onClick={() => setEditingTitleId("")}
+                    >
+                      <X size={14} />
+                    </button>
+                  </div>
+                ) : (
+                  <div className="wishlist-title-row">
+                    <h2
+                      onDoubleClick={() => {
+                        if (!canEdit) return;
+                        setEditingTitleId(selected.id);
+                        setTitleDraft(selected.title);
+                      }}
+                    >
+                      {selected.title}
+                    </h2>
+                  </div>
+                )}
+                <div className="wishlist-row-meta">
+                  <span className={`wishlist-chip wishlist-scope scope-${selected.scope}`}>
+                    {t(SCOPE_LABELS[selected.scope])}
+                  </span>
+                  <span className={`wishlist-state status-${selected.status}`}>
+                    <StatusIcon status={selected.status} />
+                    {t(STATUS_LABELS[selected.status])}
+                    {selected.claimed_by_model ? ` · ${selected.claimed_by_model}` : ""}
+                  </span>
+                  {selected.created_at && (
+                    <time className="wishlist-row-time" dateTime={selected.created_at}>
+                      {t("创建于 {0}", formatWishTime(selected.created_at, now > 0))}
+                    </time>
+                  )}
+                </div>
+              </div>
+              <div className="wishlist-detail-actions">
+                <button
+                  type="button"
+                  className="button button-small wishlist-ai-btn"
+                  onClick={() => void openPrompt(selected)}
+                >
+                  <Sparkles size={13} />
+                  {t("问 Web AI 完善想法")}
+                </button>
+                {canEdit && selected.status === "draft" && (
+                  <button
+                    type="button"
+                    className="button button-small button-primary"
+                    disabled={isBusy}
+                    onClick={() =>
+                      void apply(() =>
+                        api<Snapshot>(`/wishes/${selected.id}`, {
+                          method: "PATCH",
+                          body: JSON.stringify({ status: "ready" }),
+                        }),
+                      )
+                    }
+                  >
+                    {t("提交给 Agent")}
+                  </button>
+                )}
+                {canEdit && (
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
                       <button
                         type="button"
-                        className="button button-small button-primary"
+                        className="icon-button"
+                        aria-label={t("更多操作")}
                         disabled={isBusy}
-                        aria-label={t("保存标题")}
-                        onClick={() => void saveTitle(selected)}
                       >
-                        <Check size={14} />
+                        <MoreHorizontal size={16} />
                       </button>
-                      <button
-                        type="button"
-                        className="button button-small"
-                        disabled={isBusy}
-                        aria-label={t("取消")}
-                        onClick={() => setEditingTitleId("")}
-                      >
-                        <X size={14} />
-                      </button>
-                    </div>
-                  ) : (
-                    <div className="wishlist-title-row">
-                      <h2
-                        onDoubleClick={() => {
-                          if (!canEdit) return;
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end">
+                      <DropdownMenuItem
+                        onSelect={() => {
                           setEditingTitleId(selected.id);
                           setTitleDraft(selected.title);
                         }}
                       >
-                        {selected.title}
-                      </h2>
-                      {canEdit && (
-                        <button
-                          type="button"
-                          className="icon-button wishlist-title-edit-btn"
-                          aria-label={t("修改标题")}
-                          title={t("修改标题")}
-                          onClick={() => {
-                            setEditingTitleId(selected.id);
-                            setTitleDraft(selected.title);
-                          }}
-                        >
-                          <Pencil size={13} />
-                        </button>
-                      )}
-                    </div>
-                  )}
-                  <div className="wishlist-row-meta">
-                    <span className={`wishlist-chip wishlist-scope scope-${selected.scope}`}>{t(SCOPE_LABELS[selected.scope])}</span>
-                    <span
-                      className={`wishlist-state status-${selected.status}`}
-                    >
-                      <StatusIcon status={selected.status} />
-                      {t(STATUS_LABELS[selected.status])}
-                      {selected.claimed_by_model
-                        ? ` · ${selected.claimed_by_model}`
-                        : ""}
-                    </span>
-                    {selected.created_at && (
-                      <time
-                        className="wishlist-row-time"
-                        dateTime={selected.created_at}
-                      >
-                        {t("创建于 {0}", formatWishTime(selected.created_at, now > 0))}
-                      </time>
-                    )}
-                    {selected.updated_at &&
-                      selected.updated_at !== selected.created_at && (
-                        <time
-                          className="wishlist-row-time"
-                          dateTime={selected.updated_at}
-                        >
-                          {t("更新于 {0}", formatWishTime(selected.updated_at, now > 0))}
-                        </time>
-                      )}
-                  </div>
-                </div>
-                <div className="wishlist-detail-actions">
-                  <button
-                    type="button"
-                    className="button button-small wishlist-ai-btn"
-                    onClick={() => void openPrompt(selected)}
-                  >
-                    <Sparkles size={13} />
-                    {t("问 Web AI 完善想法")}
-                  </button>
-                  {canEdit && selected.status === "draft" && (
-                    <button
-                      type="button"
-                      className="button button-small"
-                      disabled={isBusy}
-                      onClick={() =>
-                        void apply(() =>
-                          api<Snapshot>(`/wishes/${selected.id}`, {
-                            method: "PATCH",
-                            body: JSON.stringify({ status: "ready" }),
-                          }),
-                        )
-                      }
-                    >
-                      {t("提交给 Agent")}
-                    </button>
-                  )}
-                  {canEdit && selected.status === "ready" && (
-                    <button
-                      type="button"
-                      className="button button-small"
-                      disabled={isBusy}
-                      onClick={() =>
-                        (selected.feedbacks?.some((fb) => fb.status === "active") ||
-                          selected.spec_md.includes("## 体验反馈（"))
-                          ? void cancelFeedback(selected)
-                          : void withdrawToDraft(selected)
-                      }
-                    >
-                      <RotateCcw size={13} />
-                      {t(
-                        selected.feedbacks?.some((fb) => fb.status === "active") ||
-                          selected.spec_md.includes("## 体验反馈（")
-                          ? "取消体验反馈"
-                          : "取消需求",
-                      )}
-                    </button>
-                  )}
-                  {canEdit && selected.status === "running" && (
-                    <button
-                      type="button"
-                      className="button button-small"
-                      disabled={isBusy}
-                      onClick={() =>
-                        void apply(() =>
-                          api<Snapshot>(`/wishes/${selected.id}/release`, {
-                            method: "POST",
-                          }),
-                        )
-                      }
-                    >
-                      {t("释放锁")}
-                    </button>
-                  )}
-                  {canEdit && (
-                    <button
-                      type="button"
-                      className="button button-small wishlist-delete-btn"
-                      aria-label={t("删除许愿")}
-                      title={t("删除许愿")}
-                      disabled={isBusy}
-                      onClick={() => {
-                        setError("");
-                        setDeleteTarget({
-                          wishId: selected.id,
-                          title: selected.title,
-                        });
-                      }}
-                    >
-                      <Trash2 size={14} />
-                      <span>{t("删除")}</span>
-                    </button>
-                  )}
-                </div>
-              </header>
-              <div className="wishlist-detail-body">
-                {(() => {
-                  const stageIdx = pipelineStageIndex(selected.status);
-                  const isBlocked = selected.status === "blocked";
-                  const isRunning = selected.status === "running";
-                  const isDone = selected.status === "done";
-                  return (
-                    <section
-                      className={`wishlist-pipeline status-${selected.status}`}
-                      aria-label={t("全链路自动化流水线")}
-                    >
-                      <div className="wishlist-pipeline-top">
-                        <div className="wishlist-pipeline-summary">
-                          <span className={`wishlist-pipeline-dot status-${selected.status}`} aria-hidden="true" />
-                          <strong>{t(EXECUTION_SUMMARIES[selected.status])}</strong>
-                          {selected.claimed_by_model && (
-                            <span className="wishlist-chip model">
-                              {selected.claimed_by_model}
-                            </span>
-                          )}
-                        </div>
-                        <div className="wishlist-pipeline-meta">
-                          {isRunning && now > 0 && (
-                            <time className="wishlist-pipeline-timer">{elapsed(selected.started_at, now)}</time>
-                          )}
-                          {selected.pr_url && (
-                            <a
-                              href={selected.pr_url}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="wishlist-pipeline-pr"
-                            >
-                              {t("查看 PR")} ↗
-                            </a>
-                          )}
-                        </div>
-                      </div>
-                      <ol className="wishlist-pipeline-track">
-                        {PIPELINE_STAGES.map((stage, idx) => {
-                          const stepDone = isDone || idx < stageIdx;
-                          const stepActive = !isDone && idx === stageIdx;
-                          const stateClass = stepDone
-                            ? "is-done"
-                            : stepActive
-                              ? isBlocked
-                                ? "is-blocked"
-                                : isRunning
-                                  ? "is-running"
-                                  : "is-active"
-                              : "is-pending";
-                          return (
-                            <li key={stage.id} className={`wishlist-pipeline-step ${stateClass}`}>
-                              <span className="wishlist-pipeline-node" aria-hidden="true">
-                                <PipelineStageGlyph
-                                  id={stage.id}
-                                  done={stepDone}
-                                  active={stepActive && (isRunning || isBlocked)}
-                                  blocked={isBlocked}
-                                />
-                              </span>
-                              <span className="wishlist-pipeline-label">{t(stage.label)}</span>
-                            </li>
-                          );
-                        })}
-                      </ol>
-                    </section>
-                  );
-                })()}
-                {selected.error_log && (
-                  <p className="wishlist-blocked" role="alert">
-                    <TriangleAlert size={14} />
-                    {selected.error_log}
-                  </p>
-                )}
-                {selected.notes && (
-                  <div className="wishlist-delivery-box">
-                    <span className="wishlist-label">{t("Agent 交付说明")}</span>
-                    <p className="wishlist-delivery-note">{selected.notes}</p>
-                  </div>
-                )}
-                {canEdit && selected.status !== "running" && selected.status !== "draft" && (
-                  <div
-                    className="wishlist-feedback-card"
-                    onPaste={(event) => {
-                      const pasted = Array.from(event.clipboardData.items)
-                        .filter((item) => item.type.startsWith("image/"))
-                        .map((item) => item.getAsFile())
-                        .filter((file): file is File => Boolean(file));
-                      if (pasted.length) {
-                        event.preventDefault();
-                        event.stopPropagation();
-                        setFeedbackFiles((prev) => [...prev, ...pasted]);
-                        toast.success(t("已附带 {0} 张截图到本条反馈", pasted.length));
-                      }
-                    }}
-                  >
-                    <div className="wishlist-feedback-head">
-                      <MessageSquarePlus size={14} />
-                      <span>{t("体验反馈 · 让 Agent 继续改")}</span>
-                    </div>
-                    <textarea
-                      className="field wishlist-feedback-input"
-                      rows={6}
-                      maxLength={4000}
-                      value={feedbackDraft}
-                      disabled={isBusy}
-                      aria-label={t("体验反馈 · 让 Agent 继续改")}
-                      placeholder={t(
-                        "用完感觉哪里怪、慢或不顺手？直接说你的感受（在这里 Ctrl+V 贴图会直接绑定到本条反馈），提交后 Agent 会自动接单继续改…",
-                      )}
-                      onChange={(event) => setFeedbackDraft(event.target.value)}
-                      onKeyDown={(event) => {
-                        if ((event.ctrlKey || event.metaKey) && event.key === "Enter") {
-                          event.preventDefault();
-                          void submitFeedback(selected);
-                        }
-                      }}
-                    />
-                    {feedbackFiles.length > 0 && (
-                      <div className="wishlist-pending-files" aria-label={t("本条反馈待附带截图")}>
-                        {feedbackFiles.map((file, idx) => (
-                          <div key={`${file.name}-${idx}`}>
-                            <Paperclip size={12} />
-                            <span>
-                              {file.name} · {fileSize(file.size)}
-                            </span>
-                            <button
-                              type="button"
-                              className="text-button"
-                              disabled={isBusy}
-                              onClick={() =>
-                                setFeedbackFiles((cur) => cur.filter((_, i) => i !== idx))
-                              }
-                            >
-                              ×
-                            </button>
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                    <div className="wishlist-feedback-actions">
-                      <button
-                        type="button"
-                        className="button button-small"
-                        disabled={isBusy}
-                        onClick={() => feedbackFileInput.current?.click()}
-                      >
-                        <Paperclip size={13} />
-                        {t("附带截图")}
-                      </button>
-                      <input
-                        ref={feedbackFileInput}
-                        type="file"
-                        accept="image/*"
-                        multiple
-                        hidden
-                        onChange={(event) => {
-                          const picked = Array.from(event.target.files ?? []);
-                          if (picked.length) setFeedbackFiles((cur) => [...cur, ...picked]);
-                          event.target.value = "";
+                        <Pencil size={14} />
+                        <span>{t("修改标题")}</span>
+                      </DropdownMenuItem>
+                      <DropdownMenuItem
+                        onSelect={() => {
+                          setEditingId(selected.id);
+                          setSpecDraft(selected.spec_md);
                         }}
-                      />
-                      <div className="wishlist-feedback-actions-right">
-                        {(feedbackDraft.trim() || feedbackFiles.length > 0) && (
-                          <button
-                            type="button"
-                            className="button button-small"
-                            disabled={isBusy}
-                            onClick={() => {
-                              setFeedbackDraft("");
-                              setFeedbackFiles([]);
-                            }}
-                          >
-                            {t("取消")}
-                          </button>
-                        )}
-                        <button
-                          type="button"
-                          className="button button-small button-primary"
-                          disabled={isBusy || !feedbackDraft.trim()}
-                          onClick={() => void submitFeedback(selected)}
+                      >
+                        <FileText size={14} />
+                        <span>{t("编辑需求说明")}</span>
+                      </DropdownMenuItem>
+                      {selected.status === "ready" && (
+                        <DropdownMenuItem
+                          onSelect={() =>
+                            (selected.feedbacks?.some((fb) => fb.status === "active") ||
+                              selected.spec_md.includes("## 体验反馈（"))
+                              ? void cancelFeedback(selected)
+                              : void withdrawToDraft(selected)
+                          }
                         >
-                          <Send size={13} />
-                          {t("提交反馈并交给 Agent")}
-                        </button>
+                          <RotateCcw size={14} />
+                          <span>
+                            {t(
+                              selected.feedbacks?.some((fb) => fb.status === "active") ||
+                                selected.spec_md.includes("## 体验反馈（")
+                                ? "取消体验反馈"
+                                : "取消需求",
+                            )}
+                          </span>
+                        </DropdownMenuItem>
+                      )}
+                      {selected.status === "running" && (
+                        <DropdownMenuItem
+                          onSelect={() =>
+                            void apply(() =>
+                              api<Snapshot>(`/wishes/${selected.id}/release`, {
+                                method: "POST",
+                              }),
+                            )
+                          }
+                        >
+                          <RotateCcw size={14} />
+                          <span>{t("释放锁")}</span>
+                        </DropdownMenuItem>
+                      )}
+                      <DropdownMenuSeparator />
+                      <DropdownMenuItem
+                        className="is-danger"
+                        onSelect={() => {
+                          setError("");
+                          setDeleteTarget({
+                            wishId: selected.id,
+                            title: selected.title,
+                          });
+                        }}
+                      >
+                        <Trash2 size={14} />
+                        <span>{t("删除许愿")}</span>
+                      </DropdownMenuItem>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                )}
+              </div>
+            </header>
+
+            <div className="wishlist-detail-body">
+              {(() => {
+                const stageIdx = pipelineStageIndex(selected.status);
+                const isBlocked = selected.status === "blocked";
+                const isRunning = selected.status === "running";
+                const isDone = selected.status === "done";
+                return (
+                  <section
+                    className={`wishlist-pipeline status-${selected.status}`}
+                    aria-label={t("全链路自动化流水线")}
+                  >
+                    <div className="wishlist-pipeline-top">
+                      <div className="wishlist-pipeline-summary">
+                        <span className={`wishlist-pipeline-dot status-${selected.status}`} aria-hidden="true" />
+                        <strong>{t(EXECUTION_SUMMARIES[selected.status])}</strong>
+                        {selected.claimed_by_model && (
+                          <span className="wishlist-chip model">
+                            {selected.claimed_by_model}
+                          </span>
+                        )}
+                      </div>
+                      <div className="wishlist-pipeline-meta">
+                        {isRunning && now > 0 && (
+                          <time className="wishlist-pipeline-timer">{elapsed(selected.started_at, now)}</time>
+                        )}
+                        {selected.pr_url && (
+                          <a
+                            href={selected.pr_url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="wishlist-pipeline-pr"
+                          >
+                            {t("查看 PR")} ↗
+                          </a>
+                        )}
                       </div>
                     </div>
-                  </div>
-                )}
-                {(selected.feedbacks?.length ?? 0) > 0 && (
-                  <section className="wishlist-feedback-timeline" aria-label={t("体验反馈历史")}>
-                    <div className="wishlist-section-head">
-                      <h3>
-                        {t("体验反馈历史（永久保留，当前待处理反馈可编辑或补图）")} · {selected.feedbacks?.length ?? 0}
-                      </h3>
-                    </div>
-                    <input
-                      ref={timelineFileInput}
-                      type="file"
-                      accept="image/*"
-                      multiple
-                      hidden
-                      onChange={(event) => {
-                        const picked = Array.from(event.target.files ?? []);
-                        if (picked.length && attachTargetFeedbackId) {
-                          void uploadFiles(picked, attachTargetFeedbackId);
-                        }
-                        event.target.value = "";
-                      }}
-                    />
-                    <ol className="wishlist-feedback-list">
-                      {[...(selected.feedbacks ?? [])].reverse().map((fb, revIndex, arr) => {
-                        const roundNo = arr.length - revIndex;
+                    <ol className="wishlist-pipeline-track">
+                      {PIPELINE_STAGES.map((stage, idx) => {
+                        const stepDone = isDone || idx < stageIdx;
+                        const stepActive = !isDone && idx === stageIdx;
+                        const stateClass = stepDone
+                          ? "is-done"
+                          : stepActive
+                            ? isBlocked
+                              ? "is-blocked"
+                              : isRunning
+                                ? "is-running"
+                                : "is-active"
+                            : "is-pending";
                         return (
-                        <li
-                          key={fb.id}
-                          className={`wishlist-feedback-entry is-${fb.status}`}
-                          onPaste={(event) => {
-                            if (!canEdit || isBusy || fb.status !== "active") return;
-                            const pasted = Array.from(event.clipboardData.items)
-                              .filter((item) => item.type.startsWith("image/"))
-                              .map((item) => item.getAsFile())
-                              .filter((file): file is File => Boolean(file));
-                            if (pasted.length) {
-                              event.preventDefault();
-                              event.stopPropagation();
-                              void uploadFiles(pasted, fb.id);
-                              toast.success(t("已粘贴 {0} 张截图到本条反馈", pasted.length));
-                            }
-                          }}
-                        >
-                          <div className="wishlist-feedback-entry-meta">
-                            <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
-                              <span className="wishlist-feedback-round-pill">Round #{roundNo}</span>
-                              <time dateTime={fb.created_at}>
-                                {formatWishTime(fb.created_at, now > 0)}
-                              </time>
-                            </span>
-                            <div className="wishlist-feedback-entry-tools">
-                              {canEdit && fb.status === "active" && editingFeedbackId !== fb.id && (
-                                <>
-                                  <button
-                                    type="button"
-                                    className="text-button"
-                                    disabled={isBusy}
-                                    onClick={() => {
-                                      setAttachTargetFeedbackId(fb.id);
-                                      timelineFileInput.current?.click();
-                                    }}
-                                  >
-                                    <Paperclip size={12} />
-                                    {t("补图")}
-                                  </button>
-                                  <button
-                                    type="button"
-                                    className="text-button"
-                                    disabled={isBusy}
-                                    onClick={() => {
-                                      setEditingFeedbackId(fb.id);
-                                      setEditingFeedbackDraft(fb.feel);
-                                    }}
-                                  >
-                                    <Pencil size={12} />
-                                    {t("编辑")}
-                                  </button>
-                                </>
-                              )}
-                              <span className={`wishlist-feedback-badge is-${fb.status}`}>
-                                {t(FEEDBACK_STATUS_LABELS[fb.status])}
-                              </span>
-                            </div>
-                          </div>
-                          {editingFeedbackId === fb.id ? (
-                            <div className="wishlist-spec-editor">
-                              <textarea
-                                className="field wishlist-feedback-input"
-                                rows={6}
-                                maxLength={4000}
-                                value={editingFeedbackDraft}
-                                disabled={isBusy}
-                                placeholder={t("支持直接 Ctrl+V 粘贴截图到本条反馈…")}
-                                onChange={(event) => setEditingFeedbackDraft(event.target.value)}
+                          <li key={stage.id} className={`wishlist-pipeline-step ${stateClass}`}>
+                            <span className="wishlist-pipeline-node" aria-hidden="true">
+                              <PipelineStageGlyph
+                                id={stage.id}
+                                done={stepDone}
+                                active={stepActive && (isRunning || isBlocked)}
+                                blocked={isBlocked}
                               />
-                              <div className="wishlist-feedback-actions">
-                                <button
-                                  type="button"
-                                  className="button button-small"
-                                  disabled={isBusy}
-                                  onClick={() => {
-                                    setAttachTargetFeedbackId(fb.id);
-                                    timelineFileInput.current?.click();
-                                  }}
-                                >
-                                  <Paperclip size={13} />
-                                  {t("补图")}
-                                </button>
-                                <div className="wishlist-feedback-actions-right">
-                                  <button
-                                    type="button"
-                                    className="button button-small"
-                                    disabled={isBusy}
-                                    onClick={() => setEditingFeedbackId("")}
-                                  >
-                                    {t("取消")}
-                                  </button>
-                                  <button
-                                    type="button"
-                                    className="button button-small button-primary"
-                                    disabled={isBusy || !editingFeedbackDraft.trim()}
-                                    onClick={() => void saveEditedFeedback(selected, fb.id)}
-                                  >
-                                    {t("保存")}
-                                  </button>
-                                </div>
-                              </div>
-                            </div>
-                          ) : (
-                            <p className="wishlist-feedback-entry-text">{fb.feel}</p>
-                          )}
-                          {(fb.attachments?.length ?? 0) > 0 && (
-                            <div className="wishlist-feedback-thumbs">
-                              {(fb.attachments ?? []).map((att) => (
-                                <button
-                                  key={att.id}
-                                  type="button"
-                                  className="wishlist-feedback-thumb"
-                                  aria-label={t("放大并标注截图")}
-                                  onClick={() => setPreview(att)}
-                                >
-                                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                                  <img src={attachmentSrc(att)} alt={att.filename} />
-                                  <span className="wishlist-feedback-thumb-name">{att.filename}</span>
-                                </button>
-                              ))}
-                            </div>
-                          )}
-                          {(() => {
-                            const hasAnyRoundReply = (selected.feedbacks ?? []).some((item) => Boolean(item.agent_reply));
-                            const replyText =
-                              fb.agent_reply ||
-                              (!hasAnyRoundReply && revIndex === 0 && fb.status === "resolved" ? selected.notes : "");
-                            if (!replyText) return null;
-                            return (
-                              <div className="wishlist-feedback-reply" aria-label={t("Agent 本轮交付回复")}>
-                                <div className="wishlist-feedback-reply-head">
-                                  <CheckCircle2 size={13} aria-hidden="true" />
-                                  <span>{t("Agent 本轮交付回复")}</span>
-                                  {fb.resolved_by_model && (
-                                    <span className="wishlist-chip">{fb.resolved_by_model}</span>
-                                  )}
-                                  {fb.resolved_at && (
-                                    <time dateTime={fb.resolved_at}>
-                                      {formatWishTime(fb.resolved_at, now > 0)}
-                                    </time>
-                                  )}
-                                </div>
-                                <p className="wishlist-feedback-reply-text">{replyText}</p>
-                              </div>
-                            );
-                          })()}
-                        </li>
+                            </span>
+                            <span className="wishlist-pipeline-label">{t(stage.label)}</span>
+                          </li>
                         );
                       })}
                     </ol>
                   </section>
+                );
+              })()}
+              {selected.error_log && (
+                <p className="wishlist-blocked" role="alert">
+                  <TriangleAlert size={14} />
+                  {selected.error_log}
+                </p>
+              )}
+              {selected.notes && (
+                <div className="wishlist-delivery-box">
+                  <span className="wishlist-label">{t("Agent 交付说明")}</span>
+                  <p className="wishlist-delivery-note">{selected.notes}</p>
+                </div>
+              )}
+
+              {/* Read-first Description */}
+              <div className="wishlist-section-head">
+                <h3>{t("需求说明")}</h3>
+                {canEdit && editingId !== selected.id && (
+                  <button
+                    type="button"
+                    className="text-button"
+                    onClick={() => {
+                      setEditingId(selected.id);
+                      setSpecDraft(selected.spec_md);
+                    }}
+                  >
+                    <Pencil size={13} />
+                    {t("编辑")}
+                  </button>
                 )}
-                <div className="wishlist-section-head">
-                  <h3>{t("需求说明")}</h3>
-                  {canEdit && editingId !== selected.id && (
+              </div>
+              {editingId === selected.id ? (
+                <div className="wishlist-spec-editor">
+                  <textarea
+                    aria-label={t("需求说明（支持 Markdown，回车直接换行）")}
+                    className="field wishlist-spec-input"
+                    rows={12}
+                    value={specDraft}
+                    maxLength={20000}
+                    onChange={(event) => setSpecDraft(event.target.value)}
+                  />
+                  <div className="wishlist-detail-actions">
                     <button
                       type="button"
-                      className="text-button"
-                      onClick={() => {
-                        setEditingId(selected.id);
-                        setSpecDraft(selected.spec_md);
+                      className="button button-small"
+                      disabled={isBusy}
+                      onClick={() => setEditingId("")}
+                    >
+                      {t("取消")}
+                    </button>
+                    <button
+                      type="button"
+                      className="button button-small button-primary"
+                      disabled={isBusy}
+                      onClick={async () => {
+                        const saved = await apply(() =>
+                          api<Snapshot>(`/wishes/${selected.id}`, {
+                            method: "PATCH",
+                            body: JSON.stringify({ spec_md: specDraft }),
+                          }),
+                        );
+                        if (saved) setEditingId("");
                       }}
                     >
-                      <Pencil size={13} />
-                      {t("编辑")}
+                      {t("保存")}
                     </button>
+                  </div>
+                </div>
+              ) : (
+                <div className="wishlist-spec">
+                  {selected.spec_md ? (
+                    <Markdown preserveLineBreaks>{selected.spec_md}</Markdown>
+                  ) : (
+                    <p className="muted">{t("还没有填写需求说明。")}</p>
                   )}
                 </div>
-                {editingId === selected.id ? (
-                  <div className="wishlist-spec-editor">
-                    <textarea
-                      aria-label={t("需求说明（支持 Markdown，回车直接换行）")}
-                      className="field wishlist-spec-input"
-                      rows={14}
-                      value={specDraft}
-                      maxLength={20000}
-                      onChange={(event) => setSpecDraft(event.target.value)}
-                    />
-                    <div className="wishlist-detail-actions">
-                      <button
-                        type="button"
-                        className="button button-small"
-                        disabled={isBusy}
-                        onClick={() => setEditingId("")}
-                      >
-                        {t("取消")}
-                      </button>
-                      <button
-                        type="button"
-                        className="button button-small button-primary"
-                        disabled={isBusy}
-                        onClick={async () => {
-                          const saved = await apply(() =>
-                            api<Snapshot>(`/wishes/${selected.id}`, {
-                              method: "PATCH",
-                              body: JSON.stringify({ spec_md: specDraft }),
-                            }),
-                          );
-                          if (saved) setEditingId("");
-                        }}
-                      >
-                        {t("保存")}
-                      </button>
-                    </div>
-                  </div>
-                ) : (
-                  <div className="wishlist-spec">
-                    {selected.spec_md ? (
-                      <Markdown preserveLineBreaks>{selected.spec_md}</Markdown>
-                    ) : (
-                      <p className="muted">{t("还没有填写需求说明。")}</p>
-                    )}
-                  </div>
-                )}
-                <section className="wishlist-attachments">
+              )}
+
+              {/* Spacious Screenshots & Attachments */}
+              <section className="wishlist-attachments">
+                <div className="wishlist-section-head">
                   <h3>
                     {t("主需求附件与截图")} · {selected.attachments.filter((item) => !item.feedback_id).length}
                   </h3>
                   {canEdit && (
                     <button
                       type="button"
-                      className="wishlist-upload-zone"
+                      className="text-button"
                       disabled={isBusy}
                       onClick={() => fileInput.current?.click()}
                     >
-                      <Upload size={15} />
-                      {t(
-                        isBusy
-                          ? "正在保存…"
-                          : "支持 Ctrl+V 直接粘贴截图，或拖拽日志 / JSON 文件",
-                      )}
+                      <Upload size={13} />
+                      {t("添加截图 / 附件")}
                     </button>
                   )}
-                  <input
-                    ref={fileInput}
-                    type="file"
-                    multiple
-                    hidden
-                    onChange={(event) => {
-                      void uploadFiles(Array.from(event.target.files ?? []));
-                      event.target.value = "";
-                    }}
-                  />
-                  <div className="wishlist-attachment-grid">
+                </div>
+                <input
+                  ref={fileInput}
+                  type="file"
+                  multiple
+                  hidden
+                  onChange={(event) => {
+                    void uploadFiles(Array.from(event.target.files ?? []));
+                    event.target.value = "";
+                  }}
+                />
+                {selected.attachments.filter((item) => !item.feedback_id).length > 0 ? (
+                  <div className="wishlist-attachment-grid is-spacious">
                     {selected.attachments.filter((item) => !item.feedback_id).map((item) => (
                       <article key={item.id} className="wishlist-attachment">
                         {item.mime_type.startsWith("image/") ? (
@@ -1564,12 +1424,326 @@ export function WishlistBoard({
                       </article>
                     ))}
                   </div>
-                </section>
-              </div>
-            </>
-          )}
+                ) : (
+                  canEdit && (
+                    <button
+                      type="button"
+                      className="wishlist-upload-zone"
+                      disabled={isBusy}
+                      onClick={() => fileInput.current?.click()}
+                    >
+                      <Upload size={15} />
+                      {t(
+                        isBusy
+                          ? "正在保存…"
+                          : "支持 Ctrl+V 直接粘贴截图，或拖拽日志 / JSON 文件",
+                      )}
+                    </button>
+                  )
+                )}
+              </section>
+
+              {/* On-Demand Feedback Bar + Immutable Feedback History */}
+              <section className="wishlist-feedback-section">
+                <div className="wishlist-section-head">
+                  <h3>
+                    {t("体验反馈与多轮迭代")}
+                    {(selected.feedbacks?.length ?? 0) > 0 ? ` · ${selected.feedbacks?.length}` : ""}
+                  </h3>
+                  {canEdit && selected.status !== "running" && selected.status !== "draft" && (
+                    <button
+                      type="button"
+                      className="button button-small"
+                      onClick={() => setFeedbackOpen((open) => !open)}
+                    >
+                      <MessageSquarePlus size={13} />
+                      {t(feedbackOpen ? "收起反馈框" : "写体验反馈")}
+                    </button>
+                  )}
+                </div>
+
+                {feedbackOpen && canEdit && selected.status !== "running" && selected.status !== "draft" && (
+                  <div
+                    className="wishlist-feedback-card"
+                    onPaste={(event) => {
+                      const pasted = Array.from(event.clipboardData.items)
+                        .filter((item) => item.type.startsWith("image/"))
+                        .map((item) => item.getAsFile())
+                        .filter((file): file is File => Boolean(file));
+                      if (pasted.length) {
+                        event.preventDefault();
+                        event.stopPropagation();
+                        setFeedbackFiles((prev) => [...prev, ...pasted]);
+                        toast.success(t("已附带 {0} 张截图到本条反馈", pasted.length));
+                      }
+                    }}
+                  >
+                    <textarea
+                      className="field wishlist-feedback-input"
+                      rows={5}
+                      maxLength={4000}
+                      value={feedbackDraft}
+                      disabled={isBusy}
+                      aria-label={t("体验反馈 · 让 Agent 继续改")}
+                      placeholder={t(
+                        "用完感觉哪里怪、慢或不顺手？直接说你的感受（在这里 Ctrl+V 贴图会直接绑定到本条反馈），提交后 Agent 会自动接单继续改…",
+                      )}
+                      onChange={(event) => setFeedbackDraft(event.target.value)}
+                      onKeyDown={(event) => {
+                        if ((event.ctrlKey || event.metaKey) && event.key === "Enter") {
+                          event.preventDefault();
+                          void submitFeedback(selected);
+                        }
+                      }}
+                    />
+                    {feedbackFiles.length > 0 && (
+                      <div className="wishlist-pending-files" aria-label={t("本条反馈待附带截图")}>
+                        {feedbackFiles.map((file, idx) => (
+                          <div key={`${file.name}-${idx}`}>
+                            <Paperclip size={12} />
+                            <span>
+                              {file.name} · {fileSize(file.size)}
+                            </span>
+                            <button
+                              type="button"
+                              className="text-button"
+                              disabled={isBusy}
+                              onClick={() =>
+                                setFeedbackFiles((cur) => cur.filter((_, i) => i !== idx))
+                              }
+                            >
+                              ×
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                    <div className="wishlist-feedback-actions">
+                      <button
+                        type="button"
+                        className="button button-small"
+                        disabled={isBusy}
+                        onClick={() => feedbackFileInput.current?.click()}
+                      >
+                        <Paperclip size={13} />
+                        {t("附带截图")}
+                      </button>
+                      <input
+                        ref={feedbackFileInput}
+                        type="file"
+                        accept="image/*"
+                        multiple
+                        hidden
+                        onChange={(event) => {
+                          const picked = Array.from(event.target.files ?? []);
+                          if (picked.length) setFeedbackFiles((cur) => [...cur, ...picked]);
+                          event.target.value = "";
+                        }}
+                      />
+                      <div className="wishlist-feedback-actions-right">
+                        <button
+                          type="button"
+                          className="button button-small"
+                          disabled={isBusy}
+                          onClick={() => {
+                            setFeedbackDraft("");
+                            setFeedbackFiles([]);
+                            setFeedbackOpen(false);
+                          }}
+                        >
+                          {t("取消")}
+                        </button>
+                        <button
+                          type="button"
+                          className="button button-small button-primary"
+                          disabled={isBusy || !feedbackDraft.trim()}
+                          onClick={() => void submitFeedback(selected)}
+                        >
+                          <Send size={13} />
+                          {t("提交反馈并交给 Agent")}
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {(selected.feedbacks?.length ?? 0) > 0 && (
+                  <div className="wishlist-feedback-timeline" aria-label={t("体验反馈历史")}>
+                    <input
+                      ref={timelineFileInput}
+                      type="file"
+                      accept="image/*"
+                      multiple
+                      hidden
+                      onChange={(event) => {
+                        const picked = Array.from(event.target.files ?? []);
+                        if (picked.length && attachTargetFeedbackId) {
+                          void uploadFiles(picked, attachTargetFeedbackId);
+                        }
+                        event.target.value = "";
+                      }}
+                    />
+                    <ol className="wishlist-feedback-list">
+                      {[...(selected.feedbacks ?? [])].reverse().map((fb, revIndex, arr) => {
+                        const roundNo = arr.length - revIndex;
+                        return (
+                          <li
+                            key={fb.id}
+                            className={`wishlist-feedback-entry is-${fb.status}`}
+                            onPaste={(event) => {
+                              if (!canEdit || isBusy || fb.status !== "active") return;
+                              const pasted = Array.from(event.clipboardData.items)
+                                .filter((item) => item.type.startsWith("image/"))
+                                .map((item) => item.getAsFile())
+                                .filter((file): file is File => Boolean(file));
+                              if (pasted.length) {
+                                event.preventDefault();
+                                event.stopPropagation();
+                                void uploadFiles(pasted, fb.id);
+                                toast.success(t("已粘贴 {0} 张截图到本条反馈", pasted.length));
+                              }
+                            }}
+                          >
+                            <div className="wishlist-feedback-entry-meta">
+                              <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
+                                <span className="wishlist-feedback-round-pill">Round #{roundNo}</span>
+                                <time dateTime={fb.created_at}>
+                                  {formatWishTime(fb.created_at, now > 0)}
+                                </time>
+                              </span>
+                              <div className="wishlist-feedback-entry-tools">
+                                {canEdit && fb.status === "active" && editingFeedbackId !== fb.id && (
+                                  <>
+                                    <button
+                                      type="button"
+                                      className="text-button"
+                                      disabled={isBusy}
+                                      onClick={() => {
+                                        setAttachTargetFeedbackId(fb.id);
+                                        timelineFileInput.current?.click();
+                                      }}
+                                    >
+                                      <Paperclip size={12} />
+                                      {t("补图")}
+                                    </button>
+                                    <button
+                                      type="button"
+                                      className="text-button"
+                                      disabled={isBusy}
+                                      onClick={() => {
+                                        setEditingFeedbackId(fb.id);
+                                        setEditingFeedbackDraft(fb.feel);
+                                      }}
+                                    >
+                                      <Pencil size={12} />
+                                      {t("编辑")}
+                                    </button>
+                                  </>
+                                )}
+                                <span className={`wishlist-feedback-badge is-${fb.status}`}>
+                                  {t(FEEDBACK_STATUS_LABELS[fb.status])}
+                                </span>
+                              </div>
+                            </div>
+                            {editingFeedbackId === fb.id ? (
+                              <div className="wishlist-spec-editor">
+                                <textarea
+                                  className="field wishlist-feedback-input"
+                                  rows={5}
+                                  maxLength={4000}
+                                  value={editingFeedbackDraft}
+                                  disabled={isBusy}
+                                  placeholder={t("支持直接 Ctrl+V 粘贴截图到本条反馈…")}
+                                  onChange={(event) => setEditingFeedbackDraft(event.target.value)}
+                                />
+                                <div className="wishlist-feedback-actions">
+                                  <button
+                                    type="button"
+                                    className="button button-small"
+                                    disabled={isBusy}
+                                    onClick={() => {
+                                      setAttachTargetFeedbackId(fb.id);
+                                      timelineFileInput.current?.click();
+                                    }}
+                                  >
+                                    <Paperclip size={13} />
+                                    {t("补图")}
+                                  </button>
+                                  <div className="wishlist-feedback-actions-right">
+                                    <button
+                                      type="button"
+                                      className="button button-small"
+                                      disabled={isBusy}
+                                      onClick={() => setEditingFeedbackId("")}
+                                    >
+                                      {t("取消")}
+                                    </button>
+                                    <button
+                                      type="button"
+                                      className="button button-small button-primary"
+                                      disabled={isBusy || !editingFeedbackDraft.trim()}
+                                      onClick={() => void saveEditedFeedback(selected, fb.id)}
+                                    >
+                                      {t("保存")}
+                                    </button>
+                                  </div>
+                                </div>
+                              </div>
+                            ) : (
+                              <p className="wishlist-feedback-entry-text">{fb.feel}</p>
+                            )}
+                            {(fb.attachments?.length ?? 0) > 0 && (
+                              <div className="wishlist-feedback-thumbs">
+                                {(fb.attachments ?? []).map((att) => (
+                                  <button
+                                    key={att.id}
+                                    type="button"
+                                    className="wishlist-feedback-thumb"
+                                    aria-label={t("放大并标注截图")}
+                                    onClick={() => setPreview(att)}
+                                  >
+                                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                                    <img src={attachmentSrc(att)} alt={att.filename} />
+                                    <span className="wishlist-feedback-thumb-name">{att.filename}</span>
+                                  </button>
+                                ))}
+                              </div>
+                            )}
+                            {(() => {
+                              const hasAnyRoundReply = (selected.feedbacks ?? []).some((item) => Boolean(item.agent_reply));
+                              const replyText =
+                                fb.agent_reply ||
+                                (!hasAnyRoundReply && revIndex === 0 && fb.status === "resolved" ? selected.notes : "");
+                              if (!replyText) return null;
+                              return (
+                                <div className="wishlist-feedback-reply" aria-label={t("Agent 本轮交付回复")}>
+                                  <div className="wishlist-feedback-reply-head">
+                                    <CheckCircle2 size={13} aria-hidden="true" />
+                                    <span>{t("Agent 本轮交付回复")}</span>
+                                    {fb.resolved_by_model && (
+                                      <span className="wishlist-chip">{fb.resolved_by_model}</span>
+                                    )}
+                                    {fb.resolved_at && (
+                                      <time dateTime={fb.resolved_at}>
+                                        {formatWishTime(fb.resolved_at, now > 0)}
+                                      </time>
+                                    )}
+                                  </div>
+                                  <p className="wishlist-feedback-reply-text">{replyText}</p>
+                                </div>
+                              );
+                            })()}
+                          </li>
+                        );
+                      })}
+                    </ol>
+                  </div>
+                )}
+              </section>
+            </div>
+          </div>
         </section>
-      </div>
+      )}
       {deleteTarget && (
         <Modal
           title={t(
@@ -1608,19 +1782,6 @@ export function WishlistBoard({
           </div>
         </Modal>
       )}
-      {isCreating && (
-        <NewWishModal
-          onClose={() => setIsCreating(false)}
-          onCreated={(data) => {
-            generation.current += 1;
-            setSnapshot(data);
-            setIsCreating(false);
-            setFilter("all");
-            setQuery("");
-            setSelectedId(data.created_wish_id ?? data.wishes[0]?.id ?? "");
-          }}
-        />
-      )}
       {promptWish && (
         <WishPromptModal
           wish={promptWish}
@@ -1655,11 +1816,11 @@ export function WishlistBoard({
   );
 }
 
-function NewWishModal({
-  onClose,
+function WishComposeView({
+  onCancel,
   onCreated,
 }: {
-  onClose: () => void;
+  onCancel: () => void;
   onCreated: (data: Snapshot) => void;
 }) {
   const { t } = useLanguage();
@@ -1742,17 +1903,27 @@ function NewWishModal({
   }
 
   return (
-    <Modal
-      title={t("新建许愿")}
-      onClose={() =>
-        created
-          ? onCreated({ ...created, created_wish_id: createdId.current })
-          : onClose()
-      }
-      isBusy={isBusy}
-    >
+    <section className="wishlist-compose-view" aria-label={t("新建许愿")}>
+      <div className="wishlist-detail-nav">
+        <button
+          type="button"
+          className="button button-small"
+          disabled={isBusy}
+          onClick={() =>
+            created
+              ? onCreated({ ...created, created_wish_id: createdId.current })
+              : onCancel()
+          }
+        >
+          <ArrowLeft size={14} />
+          {t("返回许愿列表")}
+        </button>
+        <span className="wishlist-compose-hint">
+          {t("专注写下你的想法、贴截图并提交给 Agent，不受列表与计时器干扰")}
+        </span>
+      </div>
       <div
-        className="wishlist-new"
+        className="wishlist-compose-card wishlist-new"
         onPaste={(event) => {
           if (isBusy || created) return;
           const pasted = Array.from(event.clipboardData.items)
@@ -1775,6 +1946,10 @@ function NewWishModal({
             addFiles(Array.from(event.dataTransfer.files));
         }}
       >
+        <div className="wishlist-compose-head">
+          <h2>{t("新建许愿")}</h2>
+          <p>{t("分类会由系统自动识别，只需写清痛点与期望体验，Ctrl+V 可直接粘贴截图。")}</p>
+        </div>
         <fieldset
           className="wishlist-new-fields"
           disabled={isBusy || Boolean(created)}
@@ -1923,11 +2098,11 @@ function NewWishModal({
             onClick={() =>
               created
                 ? onCreated({ ...created, created_wish_id: createdId.current })
-                : onClose()
+                : onCancel()
             }
             disabled={isBusy}
           >
-            {t("关闭")}
+            {t("取消")}
           </button>
           <button
             type="button"
@@ -1947,7 +2122,7 @@ function NewWishModal({
           </button>
         </div>
       </div>
-    </Modal>
+    </section>
   );
 }
 

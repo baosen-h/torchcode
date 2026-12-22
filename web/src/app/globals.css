@@ -2696,6 +2696,90 @@ html[data-has-wallpaper="true"] .visual-card {
   font-style: normal;
   font-display: swap;
 }
+@font-face {
+  font-family: "Fredoka";
+  src: url("/fonts/fredoka-latin-400.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Fredoka";
+  src: url("/fonts/fredoka-latin-600.woff2") format("woff2");
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Comic Neue";
+  src: url("/fonts/comic-neue-latin-400.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Comic Neue";
+  src: url("/fonts/comic-neue-latin-700.woff2") format("woff2");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Caveat";
+  src: url("/fonts/caveat-latin-400.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Caveat";
+  src: url("/fonts/caveat-latin-600.woff2") format("woff2");
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Silkscreen";
+  src: url("/fonts/silkscreen-latin-400.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Victor Mono";
+  src: url("/fonts/victor-mono-latin-400.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Victor Mono";
+  src: url("/fonts/victor-mono-latin-400-italic.woff2") format("woff2");
+  font-weight: 400;
+  font-style: italic;
+  font-display: swap;
+}
+@font-face {
+  font-family: "VT323";
+  src: url("/fonts/vt323-latin-400.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Space Mono";
+  src: url("/fonts/space-mono-latin-400.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Space Mono";
+  src: url("/fonts/space-mono-latin-700.woff2") format("woff2");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
 
 html[data-ui-font] body,
 html[data-ui-font] button,
@@ -2713,27 +2797,24 @@ html[data-code-font] .cm-gutters {
 }
 
 .header-lang-trigger {
-  display: inline-flex !important;
-  flex-direction: row !important;
-  align-items: center !important;
-  gap: 6px !important;
-  width: auto !important;
-  min-width: max-content !important;
-  white-space: nowrap !important;
-}
-.header-lang-trigger .tc-select-value-wrap {
-  display: inline-flex !important;
-  flex-direction: row !important;
-  align-items: center !important;
-  gap: 6px !important;
-  white-space: nowrap !important;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  justify-content: center;
 }
 .header-lang-icon {
   flex-shrink: 0;
-  color: var(--ink-2);
+  color: currentColor;
+}
+.header-lang-menu {
+  min-width: 124px;
+}
+.header-lang-check {
+  margin-left: auto;
+  color: var(--accent-warm);
 }
 
-/* Global Ambient Effects (configured on /visual-assets -> Motion & Effects) */
+/* Global Ambient & Interactive Overlay Layers */
 .tc-ambient-canvas,
 .tc-ambient-aurora,
 .tc-ambient-matrix {
@@ -2742,10 +2823,32 @@ html[data-code-font] .cm-gutters {
   z-index: 0;
   pointer-events: none;
 }
+.tc-interactive-fx-canvas {
+  position: fixed;
+  inset: 0;
+  z-index: 95;
+  pointer-events: none;
+}
+.tc-scroll-ribbon {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  z-index: 110;
+  pointer-events: none;
+  background: transparent;
+}
+.tc-scroll-ribbon-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #e06c38 0%, #f59e0b 55%, #54cc95 100%);
+  box-shadow: 0 0 10px rgba(224, 108, 56, 0.72);
+  transition: width 70ms linear;
+}
 .tc-ambient-aurora {
   background:
-    radial-gradient(ellipse 60% 40% at 18% 8%, rgba(224, 108, 56, 0.12), transparent 65%),
-    radial-gradient(ellipse 55% 45% at 86% 92%, rgba(84, 204, 149, 0.1), transparent 68%);
+    radial-gradient(ellipse 60% 40% at 18% 8%, rgba(224, 108, 56, 0.14), transparent 65%),
+    radial-gradient(ellipse 55% 45% at 86% 92%, rgba(84, 204, 149, 0.12), transparent 68%);
   animation: tc-global-aurora 9s ease-in-out infinite alternate;
 }
 @keyframes tc-global-aurora {
@@ -2753,9 +2856,9 @@ html[data-code-font] .cm-gutters {
   to { opacity: 1; }
 }
 .tc-ambient-matrix {
-  background-image: radial-gradient(rgba(224, 108, 56, 0.16) 1px, transparent 1px);
-  background-size: 22px 22px;
-  opacity: 0.5;
+  background-image: radial-gradient(rgba(224, 108, 56, 0.28) 1.2px, transparent 1.2px);
+  background-size: 20px 20px;
+  opacity: 0.72;
 }
 html[data-ambient-effect] .site-header,
 html[data-ambient-effect] main {
@@ -2763,28 +2866,237 @@ html[data-ambient-effect] main {
   z-index: 1;
 }
 
-/* Site-Wide Interactive Motion Presets */
-html[data-motion-preset="specular"] .button:hover:not(:disabled),
-html[data-motion-preset="specular"] .home-metric-card:hover,
-html[data-motion-preset="specular"] .home-shortcut-card:hover {
-  border-color: color-mix(in srgb, var(--accent-warm) 58%, transparent);
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent-warm) 22%, transparent), 0 6px 20px rgba(224, 108, 56, 0.14);
+/* ===== TRUE SITE-WIDE Interactive Motion Presets (Matches Preview 1:1!) ===== */
+
+/* 1) Specular Sweep: genuine sweeping warm-ember beam across buttons, cards, pills, and nodes */
+html[data-motion-preset="specular"] .button,
+html[data-motion-preset="specular"] .visual-equip-btn,
+html[data-motion-preset="specular"] .visual-studio-tab,
+html[data-motion-preset="specular"] .visual-filter-pill,
+html[data-motion-preset="specular"] .home-metric-card,
+html[data-motion-preset="specular"] .home-shortcut-card,
+html[data-motion-preset="specular"] .project-card,
+html[data-motion-preset="specular"] .visual-card,
+html[data-motion-preset="specular"] .visual-font-card,
+html[data-motion-preset="specular"] .visual-effect-card,
+html[data-motion-preset="specular"] .architecture-node,
+html[data-motion-preset="specular"] .wishlist-commit-row,
+html[data-motion-preset="specular"] .plan-card,
+html[data-motion-preset="specular"] .doc-card {
+  position: relative;
+  overflow: hidden;
 }
+html[data-motion-preset="specular"] .button::after,
+html[data-motion-preset="specular"] .visual-equip-btn::after,
+html[data-motion-preset="specular"] .visual-studio-tab::after,
+html[data-motion-preset="specular"] .visual-filter-pill::after,
+html[data-motion-preset="specular"] .home-metric-card::after,
+html[data-motion-preset="specular"] .home-shortcut-card::after,
+html[data-motion-preset="specular"] .project-card::after,
+html[data-motion-preset="specular"] .visual-card::after,
+html[data-motion-preset="specular"] .visual-font-card::after,
+html[data-motion-preset="specular"] .visual-effect-card::after,
+html[data-motion-preset="specular"] .architecture-node::after,
+html[data-motion-preset="specular"] .wishlist-commit-row::after,
+html[data-motion-preset="specular"] .plan-card::after,
+html[data-motion-preset="specular"] .doc-card::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(112deg, transparent 22%, rgba(255, 206, 166, 0.34) 50%, transparent 78%);
+  transform: translateX(-135%);
+  transition: transform 540ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+html[data-motion-preset="specular"] .button:hover:not(:disabled)::after,
+html[data-motion-preset="specular"] .visual-equip-btn:hover::after,
+html[data-motion-preset="specular"] .visual-studio-tab:hover::after,
+html[data-motion-preset="specular"] .visual-filter-pill:hover::after,
+html[data-motion-preset="specular"] .home-metric-card:hover::after,
+html[data-motion-preset="specular"] .home-shortcut-card:hover::after,
+html[data-motion-preset="specular"] .project-card:hover::after,
+html[data-motion-preset="specular"] .visual-card:hover::after,
+html[data-motion-preset="specular"] .visual-font-card:hover::after,
+html[data-motion-preset="specular"] .visual-effect-card:hover::after,
+html[data-motion-preset="specular"] .architecture-node:hover::after,
+html[data-motion-preset="specular"] .wishlist-commit-row:hover::after,
+html[data-motion-preset="specular"] .plan-card:hover::after,
+html[data-motion-preset="specular"] .doc-card:hover::after {
+  transform: translateX(135%);
+}
+html[data-motion-preset="specular"] .button:hover:not(:disabled),
+html[data-motion-preset="specular"] .visual-equip-btn:hover,
+html[data-motion-preset="specular"] .home-metric-card:hover,
+html[data-motion-preset="specular"] .home-shortcut-card:hover,
+html[data-motion-preset="specular"] .project-card:hover,
+html[data-motion-preset="specular"] .visual-card:hover,
+html[data-motion-preset="specular"] .visual-font-card:hover,
+html[data-motion-preset="specular"] .visual-effect-card:hover,
+html[data-motion-preset="specular"] .architecture-node:hover,
+html[data-motion-preset="specular"] .plan-card:hover,
+html[data-motion-preset="specular"] .doc-card:hover {
+  border-color: color-mix(in srgb, var(--accent-warm) 66%, transparent) !important;
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent-warm) 28%, transparent), 0 8px 24px rgba(224, 108, 56, 0.22) !important;
+}
+
+/* 2) Glass Levitation: tangible 3D lift + top glass edge highlight across the site */
 html[data-motion-preset="levitation"] .button:hover:not(:disabled),
+html[data-motion-preset="levitation"] .visual-equip-btn:hover,
+html[data-motion-preset="levitation"] .visual-studio-tab:hover,
 html[data-motion-preset="levitation"] .home-metric-card:hover,
 html[data-motion-preset="levitation"] .home-shortcut-card:hover,
 html[data-motion-preset="levitation"] .project-card:hover,
-html[data-motion-preset="levitation"] .visual-card:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+html[data-motion-preset="levitation"] .visual-card:hover,
+html[data-motion-preset="levitation"] .visual-font-card:hover,
+html[data-motion-preset="levitation"] .visual-effect-card:hover,
+html[data-motion-preset="levitation"] .architecture-node:hover,
+html[data-motion-preset="levitation"] .plan-card:hover,
+html[data-motion-preset="levitation"] .doc-card:hover {
+  transform: translateY(-3px) !important;
+  box-shadow: 0 14px 30px rgba(0, 0, 0, 0.38), 0 0 0 1px rgba(255, 255, 255, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.22) !important;
 }
-html[data-motion-preset="ripple"] .button:active:not(:disabled) {
-  box-shadow: 0 0 0 6px rgba(224, 108, 56, 0.25);
+
+/* 3) Ember Ripple: visual press glow paired with Canvas pointerdown ring wave */
+html[data-motion-preset="ripple"] .button:active:not(:disabled),
+html[data-motion-preset="ripple"] .visual-equip-btn:active {
+  box-shadow: 0 0 0 8px rgba(224, 108, 56, 0.32) !important;
 }
+
+/* 4) Anime Jelly Bounce: playful squishy rubber-band bounce site-wide */
+@keyframes tc-jelly-bounce {
+  0% { transform: scale(1, 1); }
+  25% { transform: scale(1.07, 0.92); }
+  50% { transform: scale(0.96, 1.05); }
+  75% { transform: scale(1.03, 0.98); }
+  100% { transform: scale(1, 1); }
+}
+html[data-motion-preset="jelly"] .button:hover:not(:disabled),
+html[data-motion-preset="jelly"] .visual-equip-btn:hover,
+html[data-motion-preset="jelly"] .visual-studio-tab:hover,
+html[data-motion-preset="jelly"] .visual-filter-pill:hover,
+html[data-motion-preset="jelly"] .icon-button:hover:not(:disabled) {
+  animation: tc-jelly-bounce 420ms cubic-bezier(0.34, 1.56, 0.64, 1) 1;
+}
+html[data-motion-preset="jelly"] .home-metric-card:hover,
+html[data-motion-preset="jelly"] .home-shortcut-card:hover,
+html[data-motion-preset="jelly"] .visual-card:hover,
+html[data-motion-preset="jelly"] .project-card:hover,
+html[data-motion-preset="jelly"] .architecture-node:hover {
+  transform: scale(1.018);
+  transition: transform 240ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+/* 5) Cyber Neon Glow: electric cyan-ember outer halo site-wide */
+html[data-motion-preset="neon"] .button:hover:not(:disabled),
+html[data-motion-preset="neon"] .visual-equip-btn:hover,
+html[data-motion-preset="neon"] .visual-studio-tab:hover,
+html[data-motion-preset="neon"] .home-metric-card:hover,
+html[data-motion-preset="neon"] .home-shortcut-card:hover,
+html[data-motion-preset="neon"] .project-card:hover,
+html[data-motion-preset="neon"] .visual-card:hover,
+html[data-motion-preset="neon"] .visual-font-card:hover,
+html[data-motion-preset="neon"] .visual-effect-card:hover,
+html[data-motion-preset="neon"] .architecture-node:hover,
+html[data-motion-preset="neon"] .plan-card:hover,
+html[data-motion-preset="neon"] .doc-card:hover {
+  border-color: rgba(56, 189, 248, 0.72) !important;
+  box-shadow: 0 0 18px rgba(56, 189, 248, 0.28), 0 0 32px rgba(224, 108, 56, 0.16), inset 0 0 12px rgba(56, 189, 248, 0.1) !important;
+}
+
+/* ===== Site-Wide Page & Modal Transitions ===== */
+@keyframes tc-page-zoom-spring {
+  0% { opacity: 0; transform: scale(0.95); }
+  70% { opacity: 1; transform: scale(1.008); }
+  100% { opacity: 1; transform: scale(1); }
+}
+@keyframes tc-page-blur-focus {
+  from { opacity: 0; filter: blur(8px); transform: translateY(6px); }
+  to { opacity: 1; filter: blur(0); transform: translateY(0); }
+}
+@keyframes tc-page-cyber-wipe {
+  from { opacity: 0.35; clip-path: inset(0 100% 0 0); }
+  to { opacity: 1; clip-path: inset(0 0 0 0); }
+}
+html[data-transition-preset="zoom-spring"] main,
+html[data-transition-preset="zoom-spring"] dialog[open] {
+  animation: tc-page-zoom-spring 340ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+html[data-transition-preset="blur-focus"] main,
+html[data-transition-preset="blur-focus"] dialog[open] {
+  animation: tc-page-blur-focus 320ms ease-out both;
+}
+html[data-transition-preset="cyber-wipe"] main,
+html[data-transition-preset="cyber-wipe"] dialog[open] {
+  animation: tc-page-cyber-wipe 340ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+/* ===== Site-Wide Text & Border Style Effects ===== */
+@keyframes tc-gradient-flow {
+  0% { background-position: 0% 50%; }
+  100% { background-position: 200% 50%; }
+}
+html[data-style-effect="gradient-title"] main h1,
+html[data-style-effect="gradient-title"] .home-hero-copy h1 {
+  background: linear-gradient(90deg, #ffbe98, #e06c38, #facc15, #54cc95, #ffbe98);
+  background-size: 200% auto;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent !important;
+  animation: tc-gradient-flow 6s linear infinite;
+}
+html[data-style-effect="neon-border"] .home-panel,
+html[data-style-effect="neon-border"] .home-metric-card,
+html[data-style-effect="neon-border"] .project-card,
+html[data-style-effect="neon-border"] .visual-card,
+html[data-style-effect="neon-border"] .visual-font-card,
+html[data-style-effect="neon-border"] .visual-effect-card,
+html[data-style-effect="neon-border"] .architecture-board,
+html[data-style-effect="neon-border"] .wishlist-detail-surface,
+html[data-style-effect="neon-border"] .wishlist-commit-group {
+  border-color: color-mix(in srgb, #38bdf8 34%, var(--border-subtle)) !important;
+  box-shadow: 0 0 18px rgba(56, 189, 248, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.12) !important;
+}
+html[data-style-effect="pixel-frame"] .button,
+html[data-style-effect="pixel-frame"] .home-panel,
+html[data-style-effect="pixel-frame"] .home-metric-card,
+html[data-style-effect="pixel-frame"] .project-card,
+html[data-style-effect="pixel-frame"] .visual-card,
+html[data-style-effect="pixel-frame"] .visual-font-card,
+html[data-style-effect="pixel-frame"] .visual-effect-card,
+html[data-style-effect="pixel-frame"] .architecture-node {
+  border-radius: 4px !important;
+  box-shadow: 3px 3px 0 0 color-mix(in srgb, var(--accent-warm) 55%, #000) !important;
+}
+html[data-style-effect="soft-glow"] main h1,
+html[data-style-effect="soft-glow"] main h2,
+html[data-style-effect="soft-glow"] .home-metric-value {
+  text-shadow: 0 0 18px rgba(224, 108, 56, 0.45), 0 0 36px rgba(255, 190, 152, 0.22);
+}
+
+/* Gentle Stagger Cascade Scroll/Reveal */
+@keyframes tc-cascade-in {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+html[data-scroll-effect="card-reveal"] .visual-card,
+html[data-scroll-effect="card-reveal"] .visual-font-card,
+html[data-scroll-effect="card-reveal"] .visual-effect-card,
+html[data-scroll-effect="card-reveal"] .project-card,
+html[data-scroll-effect="card-reveal"] .wishlist-commit-row,
+html[data-scroll-effect="card-reveal"] .home-panel {
+  animation: tc-cascade-in 360ms var(--ease-out) both;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .tc-ambient-canvas,
+  .tc-interactive-fx-canvas,
   .tc-ambient-aurora,
   .tc-ambient-matrix {
     display: none;
+  }
+  html[data-transition-preset] main,
+  html[data-transition-preset] dialog[open],
+  html[data-motion-preset="jelly"] * {
+    animation: none !important;
   }
 }

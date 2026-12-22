@@ -5,7 +5,7 @@ import { useLanguage } from "@/lib/i18n";
 import { useEffect, useId, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { AlertCircle, BookOpen, ChevronDown, FileText, FolderKanban, FolderTree, Languages, LayoutDashboard, Layers, LogOut, Moon, Music, Palette, Settings, Sun, UserRound, Volume1, Volume2, VolumeX, X, Wand2 } from "lucide-react";
+import { AlertCircle, BookOpen, Check, ChevronDown, FileText, FolderKanban, FolderTree, Languages, LayoutDashboard, Layers, LogOut, Moon, Music, Palette, Settings, Sun, UserRound, Volume1, Volume2, VolumeX, X, Wand2 } from "lucide-react";
 import { api, errorMessage, Difficulty } from "@/lib/api";
 import { categoryKind, categoryTagClass, findCategories, groupCategoriesByLayer, sortCategoriesByLayer } from "@/lib/categories";
 import { ensureGlobalAudioGestures, getAudioPrefs, playSectionSfx, playSfx, sectionKeyForPath, setBgmVolume, setSfxVolume, subscribeAudioPrefs, toggleBgm, toggleSfx, type AudioPrefs } from "@/lib/sound-engine";
@@ -25,11 +25,6 @@ import {
   PopoverContent,
   PopoverTrigger,
   PortalContainerContext,
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
   Slider,
   Tip,
 } from "./primitives";
@@ -157,19 +152,30 @@ export function SiteHeader() {
             />
           </PopoverContent>
         </Popover>
-        <Select
-          value={locale}
-          onValueChange={(value) => { playSfx("tick"); setLocale(value as "en" | "zh-CN"); }}
-        >
-          <SelectTrigger className="is-compact header-lang-trigger" aria-label={t("切换界面语言")}>
-            <Languages size={14} className="header-lang-icon" aria-hidden="true" />
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent align="end">
-            <SelectItem value="zh-CN">中文</SelectItem>
-            <SelectItem value="en">English</SelectItem>
-          </SelectContent>
-        </Select>
+        <DropdownMenu>
+          <Tip content={locale === "zh-CN" ? "语言：中文" : "Language: English"}>
+            <DropdownMenuTrigger asChild>
+              <button
+                type="button"
+                className="icon-button header-audio-btn header-lang-trigger"
+                aria-label={t("切换界面语言")}
+                onClick={() => playSfx("tick")}
+              >
+                <Languages size={15} className="header-lang-icon" aria-hidden="true" />
+              </button>
+            </DropdownMenuTrigger>
+          </Tip>
+          <DropdownMenuContent align="end" className="header-lang-menu">
+            <DropdownMenuItem onSelect={() => { playSfx("tick"); setLocale("zh-CN"); }}>
+              <span>中文</span>
+              {locale === "zh-CN" && <Check size={14} className="header-lang-check" aria-hidden="true" />}
+            </DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => { playSfx("tick"); setLocale("en"); }}>
+              <span>English</span>
+              {locale === "en" && <Check size={14} className="header-lang-check" aria-hidden="true" />}
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
         {account && account.role !== "guest" && (
           <DropdownMenu>
             <DropdownMenuTrigger asChild>

@@ -1,0 +1,56 @@
+{
+  "change": {
+    "id": "focused-wishlist-icon-lang-rich-wallpapers-fonts-and-live-effects",
+    "date": "2026-12-22",
+    "title": {
+      "zh-CN": "重构许愿池为三视图工作流、极简图标语言切换，并全面扩充动漫壁纸/趣味中英字库与全站 6 大类真生效动效",
+      "en": "Redesign Wish Pool into 3 focused views, switch to icon-only language toggle, and expand anime/AI wallpapers, playful EN/ZH fonts & 6-category live site-wide effects"
+    },
+    "summary": {
+      "zh-CN": "一次完成 6 项深度体验与视觉升级：1) 许愿池彻底告别拥挤分屏，拆分为「GitHub Commits 风格按日期分组全宽列表（行内直显四阶段进度条与运行计时器）」「阅读优先详情页（大尺寸截图墙、按需展开反馈框、··· 收纳次要操作、上一条/下一条无缝切换）」与「无干扰专注新建页」三大独立视图；2) 顶栏语言切换器移除「中文」文字与下箭头，精简为与静音键同尺寸居中的纯图标按钮；3) 彻底修复「流光扫边 / 玻璃浮升 / 暖橙波纹」等动效仅在预览卡生效的问题，全站按钮/卡片/标签/列表行真正 1:1 同步触发，并将特效库扩充为 7 大类 31 项（悬停点击 6、页面转场 4、鼠标跟随拖尾 4、文字与边框 4、完成庆祝反馈 4、滚动动态 2、樱花/飘雪/霓虹细雨等季节氛围 7）；4) 字体库扩充至 15 套满格排版（9 套 UI + 6 套代码），新增软萌圆体、动漫漫画、手写涂鸦与复古像素中英双语字库；5) 壁纸库扩充至 17 套，新增 Nano Banana 专属 AI 拟人角色（DeepSeek 鲸鱼娘、Claude 酱 & Clawd、GPT 翡翠龙娘）与经典动漫游戏（航海王五档路飞、火影宇智波鼬、高达格纳库、芙莉莲花海、原神甘雨、吉卜力龙猫），护眼暗调与明媚明亮风格兼备。",
+      "en": "Shipped six major visual and UX upgrades: (1) redesigned /wishlist into three focused views — a GitHub Commits-style date-grouped full-width list with inline 4-stage progress bars and live timers, a calm read-first detail view with spacious screenshots, tucked secondary actions, prev/next paging, and on-demand feedback box, plus a distraction-free compose view; (2) streamlined the top-bar language switcher to a clean icon-only button matching the mute button; (3) fixed site-wide interactive motion so Specular Sweep, Glass Levitation, Ember Ripple, Anime Jelly, and Cyber Neon genuinely apply across all buttons/cards/rows site-wide, and expanded the effects studio to 31 live effects across 7 categories (hover/click, page/modal transitions, cursor trails, text/border effects, interactive celebrations, scroll dynamics, and seasonal weather/tech backdrops); (4) expanded the font studio to a balanced 15-font collection (9 UI + 6 code) with cute rounded, anime comic, handwritten, and 8-bit pixel EN+ZH pairs; (5) expanded wallpapers to 17 curated assets including AI Personas (DeepSeek-chan, Claude-chan & Clawd, GPT-chan) and iconic anime/gaming worlds (One Piece, Naruto, Gundam, Frieren, Genshin, Totoro) spanning dark and bright moods."
+    }
+  },
+  "problem": {
+    "key": "torchcode-build.group-wishes-by-date-key",
+    "title": "按本地日期键稳定分组许愿时间线",
+    "title_en": "Group Chronological Wish Timeline Rows by Date Key",
+    "difficulty": "Easy",
+    "categories": [
+      "Web 开发与数据工程/前端组件与设计系统"
+    ],
+    "description": "实现 `group_items_by_date(items: list[dict], sort_mode: str = \"latest\") -> list[dict]`，将许愿列表按日期键分组，供 GitHub Commits 风格全宽列表渲染。\n\n### 函数签名\n```python\ndef group_items_by_date(items: list[dict], sort_mode: str = \"latest\") -> list[dict]:\n    pass\n```\n\n### 行为要求\n- 若 `items` 为空，返回 `[]`。\n- 当 `sort_mode == \"queue\"` 时，将所有条目归入单一分组 `[{\"date_key\": \"queue\", \"items\": list(items)}]`，保持原有队列顺序。\n- 当 `sort_mode != \"queue\"` 时，按条目顺序连续合并相邻的相同日期键（取 `item.get(\"created_at\", \"\")[:10]`，若为空或长度不足 10 则用 `\"ungrouped\"`），返回 `[{\"date_key\": ..., \"items\": [...]}]`。\n- 不修改输入 `items` 列表本身。",
+    "description_en": "Implement `group_items_by_date(items: list[dict], sort_mode: str = \"latest\") -> list[dict]` to group wish rows into chronological date sections like GitHub Commits.\n\n### Signature\n```python\ndef group_items_by_date(items: list[dict], sort_mode: str = \"latest\") -> list[dict]:\n    pass\n```\n\n### Requirements\n- Return `[]` for empty `items`.\n- When `sort_mode == \"queue\"`, place all items into one group `[{\"date_key\": \"queue\", \"items\": list(items)}]`.\n- Otherwise merge consecutive items sharing the same `created_at[:10]` prefix (fallback `\"ungrouped\"` if shorter than 10 chars) while preserving order.",
+    "examples": [
+      {
+        "input": "group_items_by_date([{'id': 'a', 'created_at': '2026-12-22T10:00:00Z'}, {'id': 'b', 'created_at': '2026-12-22T08:00:00Z'}, {'id': 'c', 'created_at': '2026-12-21T09:00:00Z'}])",
+        "output": "[{'date_key': '2026-12-22', 'items': [{'id': 'a', 'created_at': '2026-12-22T10:00:00Z'}, {'id': 'b', 'created_at': '2026-12-22T08:00:00Z'}]}, {'date_key': '2026-12-21', 'items': [{'id': 'c', 'created_at': '2026-12-21T09:00:00Z'}]}]",
+        "explanation": "相邻同日期条目合并为一个日期段，保持原有时间顺序。",
+        "explanation_en": "Consecutive items on the same date collapse into one date section."
+      }
+    ],
+    "initial_code": "# ✏️ YOUR IMPLEMENTATION HERE\n\ndef group_items_by_date(items: list[dict], sort_mode: str = \"latest\") -> list[dict]:\n    pass\n",
+    "solution": "### 背景与直觉\n仿 GitHub Commits 的时间线列表在「最新优先」模式下需要按天聚合、清晰呈现当天条目数；而在「队列顺序」模式下拖拽排序会跨日期穿插，因此必须收拢为单一队列组以免打碎顺序。\n\n### 核心思路与手算推演\n一次线性扫描 `items`：判断 `sort_mode == \"queue\"` 直接返回单组；否则提取日期前缀 `created[:10]`，若与 `groups[-1][\"date_key\"]` 相同则追加到当前组，否则新建分组。\n\n### 完整代码\n```python\ndef group_items_by_date(items: list[dict], sort_mode: str = \"latest\") -> list[dict]:\n    if not items:\n        return []\n    if sort_mode == \"queue\":\n        return [{\"date_key\": \"queue\", \"items\": list(items)}]\n    groups: list[dict] = []\n    for item in items:\n        raw = str(item.get(\"created_at\") or \"\")\n        key = raw[:10] if len(raw) >= 10 else \"ungrouped\"\n        if groups and groups[-1][\"date_key\"] == key:\n            groups[-1][\"items\"].append(item)\n        else:\n            groups.append({\"date_key\": key, \"items\": [item]})\n    return groups\n```\n\n### 复杂度分析\n时间与空间复杂度均为 `O(N)`。\n\n### 常见误区\n用字典按 `date_key` 聚合会打乱非连续同日期条目的相对顺序；用连续分组才能严格保持上游排序。\n\n**一句话记住**：队列模式归单组，时间模式看相邻日期键合并，严格 `O(N)` 保序。",
+    "solution_en": "### Context & Intuition\nA GitHub Commits-style timeline groups entries by day in chronological mode, while queue-order mode keeps one unified list so drag-and-drop rank order stays intact.\n\n### Core Idea & Hand-Worked Trace\nScan once: handle empty input and `sort_mode == \"queue\"`, otherwise extract `created_at[:10]` and merge into `groups[-1]` when consecutive keys match.\n\n### Complete Code\n```python\ndef group_items_by_date(items: list[dict], sort_mode: str = \"latest\") -> list[dict]:\n    if not items:\n        return []\n    if sort_mode == \"queue\":\n        return [{\"date_key\": \"queue\", \"items\": list(items)}]\n    groups: list[dict] = []\n    for item in items:\n        raw = str(item.get(\"created_at\") or \"\")\n        key = raw[:10] if len(raw) >= 10 else \"ungrouped\"\n        if groups and groups[-1][\"date_key\"] == key:\n            groups[-1][\"items\"].append(item)\n        else:\n            groups.append({\"date_key\": key, \"items\": [item]})\n    return groups\n```\n\n### Complexity Analysis\n`O(N)` time and space.\n\n### Common Pitfalls\nUsing a dict bucket instead of run-length grouping breaks ordering if dates are non-contiguous.\n\n**Key Takeaway**: Single group for queue mode, run-length date grouping for chronological mode.",
+    "test_cases": [
+      {
+        "id": "groups_by_date_consecutively",
+        "name": "按日期键连续分组",
+        "enabled": true,
+        "code": "rows = [{'id': '1', 'created_at': '2026-12-22T20:00:00Z'}, {'id': '2', 'created_at': '2026-12-22T18:00:00Z'}, {'id': '3', 'created_at': '2026-12-21T10:00:00Z'}]\ng = group_items_by_date(rows)\nassert [x['date_key'] for x in g] == ['2026-12-22', '2026-12-21']\nassert [x['id'] for x in g[0]['items']] == ['1', '2']"
+      },
+      {
+        "id": "queue_mode_single_group",
+        "name": "队列模式保持单组且不修改原列表",
+        "enabled": true,
+        "code": "rows = [{'id': 'a', 'created_at': '2026-12-22T01:00:00Z'}, {'id': 'b', 'created_at': '2026-12-20T01:00:00Z'}]\ng = group_items_by_date(rows, sort_mode='queue')\nassert len(g) == 1 and g[0]['date_key'] == 'queue' and len(g[0]['items']) == 2"
+      },
+      {
+        "id": "empty_and_missing_date",
+        "name": "空列表与缺失日期兜底处理",
+        "enabled": true,
+        "code": "assert group_items_by_date([]) == []\ng = group_items_by_date([{'id': 'x', 'created_at': ''}])\nassert g == [{'date_key': 'ungrouped', 'items': [{'id': 'x', 'created_at': ''}]}]"
+      }
+    ]
+  }
+}
