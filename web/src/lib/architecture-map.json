@@ -218,6 +218,20 @@
   ],
   "changes": [
     {
+      "id": "gemini-pills-oneclick-companion-visual-assets-bento-and-prompt",
+      "date": "2026-12-22",
+      "title": {
+        "zh-CN": "全站去左竖条改 Gemini 柔和胶囊、本机伴侣一键安装连接、Nano Banana 视觉资产库、首页 2×2 对齐与许愿长图拼合提示词",
+        "en": "Gemini-Style Active Pills (Zero Left Stripes), 1-Click Local Companion Installer, Nano Banana Visual Assets Studio, 2x2 Home Alignment & Stitched-Image Feeling-Only Wish Prompts"
+      },
+      "summary": {
+        "zh-CN": "一次性交付 6 项深度体验与视觉统一升级：1) 全面移除题库侧栏、架构格言、题目/PDF 笔记卡、许愿池行与反馈卡上的所有生硬左侧竖条，统一升级为 Gemini 风格柔和圆角胶囊与低饱和微光表面；2) 后端新增 /api/local-companion/script 与 /api/local-companion/installer（支持 Windows .bat 双击脚本、PowerShell 与 macOS/Linux 一键命令），弹窗支持离线每 2.5 秒自动感应重连；3) 落地 Nano Banana 视觉资产清单（新增 projects-gpu-lab.jpg）并在许愿池内嵌「视觉资产与品牌锚点」弹窗，展示锁定的品牌色板、材质规则、实时缩略图、异常重试回退与一键清理临时草稿；4) 总览首页底部改用真正的 2×2 网格，让「算子与领域掌握矩阵」与「工作区直达」顶底严格对齐；5) 许愿池「问 Web AI」重写为只梳理「痛点、现象与感受、严禁输出技术方案」，内置 Canvas 多图合成长图一键复制剪贴板，并将双勾图标替换为简洁单圆勾；6) 精修 /architecture 架构图板，消除总线文字与连线重叠并补齐 1080p 一屏契合。",
+        "en": "Delivered six cohesive UX and visual-craft upgrades: (1) removed all harsh left accent stripes across sidebars, mottos, note cards, and wish items, replacing them with Gemini-style soft rounded pills and ambient tinted cards; (2) added /api/local-companion/script and /api/local-companion/installer (.bat / PowerShell / bash) plus 2.5s auto-reconnect polling inside LocalCompanionModal; (3) added Nano Banana asset projects-gpu-lab.jpg, docs/visual-assets-manifest.json, /api/wishes/visual-assets (with draft cleanup), and an embedded Visual Assets & Brand Anchor studio in /wishlist with loading/error/retry states; (4) flattened Overview's bottom bento into a true 2x2 CSS Grid so Mastery Matrix and Workspace Modules share exact top/bottom baselines; (5) rewrote Wish Pool Web AI prompts to focus strictly on problem/feeling (forbidding code solutions), added HTML5 Canvas vertical screenshot stitching + 1-click clipboard image copy, and replaced the overlapping double-tick icon with a crisp CheckCircle2; (6) polished /architecture to fix bus-caption overlap and fit 1080p cleanly."
+      },
+      "problemKey": "torchcode-build.visual-asset-cleanup-and-stitch-layout",
+      "problemId": "custom_2a9bbd160e835621b72e09adf75489cf"
+    },
+    {
       "id": "foldable-projects-minimal-wishlist-filters-and-round-handoffs",
       "date": "2026-12-22",
       "title": {

@@ -3,13 +3,14 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Check,
-  CheckCheck,
+  CheckCircle2,
   CircleDashed,
   Copy,
   Cpu,
   Download,
   FileText,
   GripVertical,
+  Image as ImageIcon,
   Loader2,
   MessageSquarePlus,
   Paperclip,
@@ -173,7 +174,7 @@ function StatusIcon({ status }: { status: WishStatus }) {
   if (status === "running")
     return <Loader2 size={14} className="spin" aria-hidden="true" />;
   if (status === "in_review") return <Check size={14} aria-hidden="true" />;
-  if (status === "done") return <CheckCheck size={14} aria-hidden="true" />;
+  if (status === "done") return <CheckCircle2 size={14} aria-hidden="true" />;
   if (status === "blocked")
     return <TriangleAlert size={14} aria-hidden="true" />;
   return <CircleDashed size={14} aria-hidden="true" />;
@@ -242,10 +243,12 @@ export function WishlistBoard({
   const mutation = useRef(false);
   const generation = useRef(0);
   const [isCreating, setIsCreating] = useState(false);
+  const [isVisualAssetsOpen, setIsVisualAssetsOpen] = useState(false);
   const [promptWish, setPromptWish] = useState<{
     id: string;
     title: string;
     prompt: string;
+    images: Attachment[];
   } | null>(null);
   const [preview, setPreview] = useState<Attachment | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<{
@@ -498,7 +501,18 @@ export function WishlistBoard({
   async function openPrompt(wish: Wish) {
     try {
       const data = await api<{ prompt: string }>(`/wishes/${wish.id}/prompt`);
-      setPromptWish({ id: wish.id, title: wish.title, prompt: data.prompt });
+      const seen = new Set<string>();
+      const allImages: Attachment[] = [];
+      for (const att of [
+        ...(wish.attachments ?? []),
+        ...(wish.feedbacks ?? []).flatMap((fb) => fb.attachments ?? []),
+      ]) {
+        if (att.mime_type?.startsWith("image/") && !seen.has(att.id)) {
+          seen.add(att.id);
+          allImages.push(att);
+        }
+      }
+      setPromptWish({ id: wish.id, title: wish.title, prompt: data.prompt, images: allImages });
     } catch (failure) {
       setError(errorMessage(failure));
     }
@@ -570,6 +584,14 @@ export function WishlistBoard({
               </span>
             </div>
           )}
+          <button
+            type="button"
+            className="button"
+            onClick={() => setIsVisualAssetsOpen(true)}
+          >
+            <ImageIcon size={14} />
+            {t("视觉资产")}
+          </button>
           {canEdit && (
             <button
               type="button"
@@ -1331,7 +1353,7 @@ export function WishlistBoard({
                             return (
                               <div className="wishlist-feedback-reply" aria-label={t("Agent 本轮交付回复")}>
                                 <div className="wishlist-feedback-reply-head">
-                                  <CheckCheck size={13} aria-hidden="true" />
+                                  <CheckCircle2 size={13} aria-hidden="true" />
                                   <span>{t("Agent 本轮交付回复")}</span>
                                   {fb.resolved_by_model && (
                                     <span className="wishlist-chip">{fb.resolved_by_model}</span>
@@ -1585,6 +1607,12 @@ export function WishlistBoard({
             }
             return saved;
           }}
+        />
+      )}
+      {isVisualAssetsOpen && (
+        <VisualAssetsModal
+          canEdit={canEdit}
+          onClose={() => setIsVisualAssetsOpen(false)}
         />
       )}
       {preview && selected && (
@@ -1894,13 +1922,266 @@ function NewWishModal({
   );
 }
 
+type VisualAssetItem = {
+  id: string;
+  filename: string;
+  url: string;
+  surface: string;
+  surface_en?: string;
+  generator: string;
+  status: "active" | "draft";
+  summary: string;
+  summary_en?: string;
+  exists: boolean;
+  size_bytes: number;
+};
+
+type VisualAssetsPayload = {
+  schema_version: string;
+  updated_at: string;
+  anchor: {
+    name: string;
+    palette: Record<string, string>;
+    material: string;
+    theme_blending: string;
+  };
+  assets: VisualAssetItem[];
+};
+
+function VisualAssetsModal({
+  canEdit,
+  onClose,
+}: {
+  canEdit: boolean;
+  onClose: () => void;
+}) {
+  const { t, locale } = useLanguage();
+  const [data, setData] = useState<VisualAssetsPayload | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
+  const [brokenImages, setBrokenImages] = useState<Record<string, boolean>>({});
+  const [imageVersion, setImageVersion] = useState(0);
+  const [deletingFile, setDeletingFile] = useState("");
+
+  const fetchAssets = useCallback(async () => {
+    setLoading(true);
+    setLoadError("");
+    try {
+      const payload = await api<VisualAssetsPayload>("/wishes/visual-assets", { cache: "no-store" });
+      setData(payload);
+      setBrokenImages({});
+    } catch (failure) {
+      setLoadError(errorMessage(failure));
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void fetchAssets();
+  }, [fetchAssets]);
+
+  async function removeDraft(filename: string) {
+    setDeletingFile(filename);
+    try {
+      const next = await api<VisualAssetsPayload>(
+        `/wishes/visual-assets/${encodeURIComponent(filename)}`,
+        { method: "DELETE" },
+      );
+      setData(next);
+      toast.success(t("已清理临时视觉草稿"));
+    } catch (failure) {
+      toast.error(errorMessage(failure));
+    } finally {
+      setDeletingFile("");
+    }
+  }
+
+  return (
+    <Modal title={t("Nano Banana 视觉资产与品牌锚点")} onClose={onClose} wide>
+      <div className="wishlist-assets-modal">
+        {loading && !data ? (
+          <div className="wishlist-assets-loading" role="status">
+            <Loader2 size={18} className="spin" aria-hidden="true" />
+            <span>{t("正在加载品牌视觉资产…")}</span>
+          </div>
+        ) : loadError ? (
+          <div className="wishlist-assets-error" role="alert">
+            <TriangleAlert size={16} aria-hidden="true" />
+            <span>{loadError}</span>
+            <button type="button" className="button button-small" onClick={() => void fetchAssets()}>
+              <RefreshCw size={12} />
+              {t("重试")}
+            </button>
+          </div>
+        ) : data ? (
+          <>
+            <section className="wishlist-assets-anchor" aria-label={t("品牌视觉锚点")}>
+              <div className="wishlist-assets-anchor-head">
+                <strong>{data.anchor.name}</strong>
+                <div className="wishlist-assets-swatches">
+                  {Object.entries(data.anchor.palette).map(([key, hex]) => (
+                    <span key={key} className="wishlist-assets-swatch" title={`${key}: ${hex}`}>
+                      <i style={{ background: hex }} aria-hidden="true" />
+                      <code>{hex}</code>
+                    </span>
+                  ))}
+                </div>
+              </div>
+              <p className="muted">{data.anchor.material}</p>
+              <p className="muted">{data.anchor.theme_blending}</p>
+            </section>
+
+            {data.assets.length === 0 ? (
+              <div className="wishlist-assets-empty">
+                <ImageIcon size={24} aria-hidden="true" />
+                <p>{t("暂无已生成的视觉资产。")}</p>
+                <button type="button" className="button button-small" onClick={() => void fetchAssets()}>
+                  <RefreshCw size={12} />
+                  {t("重新检查")}
+                </button>
+              </div>
+            ) : (
+              <div className="wishlist-assets-grid">
+                {data.assets.map((asset) => {
+                  const failed = !asset.exists || brokenImages[asset.id];
+                  const surfaceLabel = (locale !== "zh-CN" && asset.surface_en) || asset.surface;
+                  const summaryLabel = (locale !== "zh-CN" && asset.summary_en) || asset.summary;
+                  return (
+                    <article key={asset.id} className="wishlist-asset-card">
+                      <div className="wishlist-asset-thumb">
+                        {failed ? (
+                          <div className="wishlist-asset-fallback">
+                            <ImageIcon size={20} aria-hidden="true" />
+                            <span>{t("素材暂未就绪")}</span>
+                            <button
+                              type="button"
+                              className="button button-small"
+                              onClick={() => {
+                                setBrokenImages((prev) => ({ ...prev, [asset.id]: false }));
+                                setImageVersion((v) => v + 1);
+                              }}
+                            >
+                              <RefreshCw size={11} />
+                              {t("重试")}
+                            </button>
+                          </div>
+                        ) : (
+                          /* eslint-disable-next-line @next/next/no-img-element */
+                          <img
+                            src={`${asset.url}?v=${imageVersion}`}
+                            alt={asset.filename}
+                            loading="lazy"
+                            onError={() =>
+                              setBrokenImages((prev) => ({ ...prev, [asset.id]: true }))
+                            }
+                          />
+                        )}
+                      </div>
+                      <div className="wishlist-asset-body">
+                        <div className="wishlist-asset-meta">
+                          <strong>{asset.filename}</strong>
+                          <span className={`wishlist-feedback-badge ${asset.status === "active" ? "is-resolved" : "is-active"}`}>
+                            {asset.status === "active" ? t("正式使用") : t("临时草稿")}
+                          </span>
+                        </div>
+                        <span className="wishlist-asset-surface">{surfaceLabel}</span>
+                        <p className="wishlist-asset-desc">{summaryLabel}</p>
+                        <div className="wishlist-asset-foot">
+                          <span className="wishlist-row-time">
+                            {asset.generator} · {fileSize(asset.size_bytes)}
+                          </span>
+                          {canEdit && asset.status === "draft" && (
+                            <button
+                              type="button"
+                              className="button button-small wishlist-delete-btn"
+                              disabled={deletingFile === asset.filename}
+                              onClick={() => void removeDraft(asset.filename)}
+                            >
+                              <Trash2 size={12} />
+                              {t("清理草稿")}
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+            )}
+          </>
+        ) : null}
+      </div>
+    </Modal>
+  );
+}
+
+async function composeStitchedImagesBlob(images: Attachment[]): Promise<Blob> {
+  const loaded = await Promise.all(
+    images.map(
+      (att) =>
+        new Promise<{ img: HTMLImageElement; filename: string }>((resolve, reject) => {
+          const img = new Image();
+          img.crossOrigin = "anonymous";
+          img.onload = () => resolve({ img, filename: att.filename });
+          img.onerror = () => reject(new Error(`Failed to load ${att.filename}`));
+          img.src = attachmentSrc(att);
+        }),
+    ),
+  );
+  const padding = 20;
+  const headerH = 30;
+  const gap = 18;
+  const maxWidth = Math.min(
+    1800,
+    Math.max(480, ...loaded.map(({ img }) => img.naturalWidth || 800)),
+  );
+  const scaled = loaded.map(({ img, filename }) => {
+    const scale = img.naturalWidth > maxWidth ? maxWidth / img.naturalWidth : 1;
+    return {
+      img,
+      filename,
+      w: Math.round(img.naturalWidth * scale),
+      h: Math.round(img.naturalHeight * scale),
+    };
+  });
+  const totalHeight =
+    padding * 2 +
+    scaled.reduce((acc, item, idx) => acc + headerH + item.h + (idx > 0 ? gap : 0), 0);
+  const canvas = document.createElement("canvas");
+  canvas.width = maxWidth + padding * 2;
+  canvas.height = totalHeight;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) throw new Error("Canvas unavailable");
+  ctx.fillStyle = "#0B0C0E";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  let y = padding;
+  for (let i = 0; i < scaled.length; i++) {
+    const item = scaled[i];
+    ctx.fillStyle = "#E06C38";
+    ctx.font = "600 14px ui-monospace, Consolas, sans-serif";
+    ctx.fillText(`#${i + 1}  ${item.filename}`, padding, y + 18);
+    y += headerH;
+    ctx.drawImage(item.img, padding, y, item.w, item.h);
+    y += item.h + gap;
+  }
+
+  return await new Promise<Blob>((resolve, reject) => {
+    canvas.toBlob((blob) => {
+      if (blob) resolve(blob);
+      else reject(new Error("Canvas toBlob returned null"));
+    }, "image/png");
+  });
+}
+
 function WishPromptModal({
   wish,
   canEdit,
   onClose,
   onApplySpec,
 }: {
-  wish: { id: string; title: string; prompt: string };
+  wish: { id: string; title: string; prompt: string; images: Attachment[] };
   canEdit: boolean;
   onClose: () => void;
   onApplySpec?: (specMd: string) => Promise<boolean>;
@@ -1912,6 +2193,8 @@ function WishPromptModal({
   const [isUpdating, setIsUpdating] = useState(false);
   const [isSavingReply, setIsSavingReply] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [isStitching, setIsStitching] = useState(false);
+  const [copiedImage, setCopiedImage] = useState(false);
 
   async function regeneratePrompt() {
     setIsUpdating(true);
@@ -1940,12 +2223,42 @@ function WishPromptModal({
     }
   }
 
+  async function stitchAndHandle(mode: "copy" | "download") {
+    if (!wish.images.length) return;
+    setIsStitching(true);
+    try {
+      const blob = await composeStitchedImagesBlob(wish.images);
+      if (mode === "copy" && typeof ClipboardItem !== "undefined" && navigator.clipboard?.write) {
+        try {
+          await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);
+          setCopiedImage(true);
+          toast.success(t("已将 {0} 张截图合成为 1 张长图并复制到剪贴板，直接 Ctrl+V 贴给 Web AI！", wish.images.length));
+          window.setTimeout(() => setCopiedImage(false), 2400);
+          return;
+        } catch {
+          // Fall back to direct PNG download if browser blocks clipboard image write
+        }
+      }
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `wish-${wish.id}-screenshots.png`;
+      a.click();
+      URL.revokeObjectURL(url);
+      toast.success(t("已下载合成长图（含 {0} 张截图），可直接拖进 Web AI 对话框", wish.images.length));
+    } catch (failure) {
+      toast.error(errorMessage(failure));
+    } finally {
+      setIsStitching(false);
+    }
+  }
+
   return (
-    <Modal title={t("问 Web AI · 完善想法")} onClose={onClose}>
+    <Modal title={t("问 Web AI · 梳理痛点与感受")} onClose={onClose}>
       <div className="doc-webai-modal">
         <p className="muted">
           {t(
-            "复制下方提示词发给任意 Web AI，它会帮你补全遗漏细节并整理成可直接贴回的清晰 Spec（测试与验收由后续执行 Agent 负责）。",
+            "只让 Web AI 帮你把「现象、痛点与真实感受」说清楚，不写任何技术方案——实现与验收全权交由后续 Agent 自动完成。",
           )}
         </p>
         <div className="wishlist-prompt-question">
@@ -1960,7 +2273,7 @@ function WishPromptModal({
                 void regeneratePrompt();
               }
             }}
-            placeholder={t("想让 Web AI 重点帮你补全或澄清什么？（可选）")}
+            placeholder={t("想重点表达哪种不舒服或期望感受？（可选）")}
             aria-label={t("补充提问（可选）")}
           />
           <button
@@ -1981,6 +2294,29 @@ function WishPromptModal({
             {copied ? <Check size={15} /> : <Copy size={15} />}
             {t(copied ? "已复制提示词" : "复制提示词")}
           </button>
+          {wish.images.length > 0 && (
+            <>
+              <button
+                type="button"
+                className="button"
+                disabled={isStitching}
+                onClick={() => void stitchAndHandle("copy")}
+              >
+                {isStitching ? <Loader2 size={14} className="spin" /> : copiedImage ? <Check size={14} /> : <ImageIcon size={14} />}
+                {t(copiedImage ? "已复制合成长图" : "合成长图并复制（{0} 张）", wish.images.length)}
+              </button>
+              <button
+                type="button"
+                className="button button-small"
+                disabled={isStitching}
+                onClick={() => void stitchAndHandle("download")}
+                title={t("下载合成长图")}
+                aria-label={t("下载合成长图")}
+              >
+                <Download size={14} />
+              </button>
+            </>
+          )}
         </div>
         <details className="doc-webai-prompt-details" open>
           <summary>{t("预览将发送给 Web AI 的完整提示词")}</summary>

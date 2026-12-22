@@ -281,10 +281,9 @@ class WishPoolTests(unittest.TestCase):
         response = self.client.get(f"/api/wishes/{wish['id']}/prompt", params={"question": "入口放哪里更顺手？"})
         self.assertEqual(response.status_code, 200, response.text)
         prompt = response.json()["prompt"]
-        self.assertIn("补全遗漏细节", prompt)
-        self.assertIn("现象与痛点", prompt)
-        self.assertIn("期望效果", prompt)
-        self.assertIn("不要输出测试命令或验收脚本", prompt)
+        self.assertIn("严禁输出技术方案", prompt)
+        self.assertIn("当前现象与不舒服的地方", prompt)
+        self.assertIn("理想中的直观体验", prompt)
         self.assertIn("入口放哪里更顺手？", prompt)
         self.assertNotIn("验收清单", prompt)
         self.assertNotIn("验证命令", prompt)
@@ -469,6 +468,43 @@ class WishPoolTests(unittest.TestCase):
         self.assertEqual(w2["feedbacks"][0]["agent_reply"], "第一轮已完成：已支持折叠项目卡片。")
         self.assertEqual(w2["feedbacks"][1]["id"], fb2_id)
         self.assertEqual(w2["feedbacks"][1]["agent_reply"], "第二轮已完成：仅保留待认领/进行中/已完成。")
+
+    def test_feeling_only_prompt_visual_assets_and_companion_installer(self):
+        created = self.client.post(
+            "/api/wishes",
+            json={"title": "左侧竖条不好看", "spec_md": "感觉左侧竖条很突兀", "scope": "ui", "priority": 3, "status": "ready"},
+        ).json()
+        wid = created["created_wish_id"]
+        self.client.post(
+            f"/api/wishes/{wid}/attachments?filename=shot.png",
+            content=b"\x89PNG\r\n\x1a\n-demo",
+            headers={"Content-Type": "image/png"},
+        )
+        prompt = self.client.get(f"/api/wishes/{wid}/prompt").json()["prompt"]
+        self.assertIn("严禁输出技术方案", prompt)
+        self.assertIn("合成长图并复制", prompt)
+
+        assets_res = self.client.get("/api/wishes/visual-assets")
+        self.assertEqual(assets_res.status_code, 200, assets_res.text)
+        assets_data = assets_res.json()
+        self.assertIn("anchor", assets_data)
+        self.assertTrue(any(a["id"] == "hero-tensor-core" for a in assets_data["assets"]))
+        # Active brand assets cannot be deleted directly
+        blocked_del = self.client.delete("/api/wishes/visual-assets/hero-tensor-core.jpg")
+        self.assertEqual(blocked_del.status_code, 409)
+
+        script_res = self.client.get("/api/local-companion/script")
+        self.assertEqual(script_res.status_code, 200)
+        self.assertIn("torchcode-local", script_res.text)
+        bat_res = self.client.get("/api/local-companion/installer?os=bat")
+        self.assertEqual(bat_res.status_code, 200)
+        self.assertIn("torchcode_local.py", bat_res.text)
+        ps1_res = self.client.get("/api/local-companion/installer?os=ps1")
+        self.assertEqual(ps1_res.status_code, 200)
+        self.assertIn("Invoke-WebRequest", ps1_res.text)
+        sh_res = self.client.get("/api/local-companion/installer?os=sh")
+        self.assertEqual(sh_res.status_code, 200)
+        self.assertIn("curl -fsSL", sh_res.text)
 
 
 if __name__ == "__main__":

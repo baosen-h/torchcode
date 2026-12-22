@@ -788,20 +788,18 @@ body {
   transition: border-color 140ms ease, background 140ms ease;
 }
 .markdown-body .md-toolbox-item {
-  border-left: 3px solid var(--accent-warm);
-  background: linear-gradient(135deg, rgba(245, 158, 86, 0.055), rgba(27, 27, 31, 0.96) 55%);
+  border-color: color-mix(in srgb, var(--accent-warm) 28%, var(--border-subtle));
+  background: linear-gradient(135deg, rgba(245, 158, 86, 0.06), rgba(27, 27, 31, 0.96) 58%);
 }
 .markdown-body .md-toolbox-item:hover {
-  border-color: rgba(245, 158, 86, 0.42);
-  border-left-color: var(--accent-warm);
+  border-color: rgba(245, 158, 86, 0.45);
 }
 .markdown-body .md-contract-item {
-  border-left: 3px solid #38bdf8;
-  background: linear-gradient(135deg, rgba(56, 189, 248, 0.05), rgba(27, 27, 31, 0.96) 55%);
+  border-color: color-mix(in srgb, #38bdf8 26%, var(--border-subtle));
+  background: linear-gradient(135deg, rgba(56, 189, 248, 0.055), rgba(27, 27, 31, 0.96) 58%);
 }
 .markdown-body .md-contract-item:hover {
-  border-color: rgba(56, 189, 248, 0.42);
-  border-left-color: #38bdf8;
+  border-color: rgba(56, 189, 248, 0.45);
 }
 .markdown-body .md-card-header {
   display: flex;

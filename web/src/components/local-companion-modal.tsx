@@ -1,9 +1,9 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Check, Copy, Cpu, Maximize2, Minimize2, Play, RefreshCw, Square, Terminal } from "lucide-react";
+import { Check, Copy, Cpu, Download, Maximize2, Minimize2, Play, RefreshCw, Square, Terminal, Zap } from "lucide-react";
 import { toast } from "sonner";
-import { apiResponse } from "@/lib/api";
+import { API_BASE, apiResponse } from "@/lib/api";
 import { useLanguage } from "@/lib/i18n";
 import type { SavedProject } from "@/lib/project-helpers";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./primitives";
@@ -91,6 +91,47 @@ export function LocalCompanionModal({
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Auto-detect once the user clicks/runs the 1-click connect script
+  useEffect(() => {
+    if (health?.ok) return;
+    const autoCheck = window.setInterval(() => {
+      void fetch(`${DEFAULT_COMPANION_URL}/health`, { cache: "no-store" })
+        .then((res) => (res.ok ? (res.json() as Promise<CompanionHealth>) : null))
+        .then((data) => {
+          if (data?.ok) {
+            setHealth(data);
+            setOfflineNote("");
+            toast.success(t("已自动连接到本机伴侣"));
+          }
+        })
+        .catch(() => undefined);
+    }, 2500);
+    return () => window.clearInterval(autoCheck);
+  }, [health?.ok, t]);
+
+  function buildOneClickCommand(osKind: "ps1" | "sh") {
+    const origin = typeof window !== "undefined" ? window.location.origin : "";
+    const url = `${origin}${API_BASE}/local-companion/installer?os=${osKind}`;
+    return osKind === "ps1"
+      ? `irm "${url}" | iex`
+      : `curl -fsSL "${url}" | bash`;
+  }
+
+  async function copyOneClickInstall(osKind: "ps1" | "sh") {
+    try {
+      await navigator.clipboard.writeText(buildOneClickCommand(osKind));
+      setCopiedCmd(true);
+      toast.success(
+        osKind === "ps1"
+          ? t("已复制 Windows 一键安装连接命令（粘贴到 PowerShell 回车即可自动连接）")
+          : t("已复制 macOS / Linux 一键安装连接命令"),
+      );
+      window.setTimeout(() => setCopiedCmd(false), 2200);
+    } catch {
+      toast.error(t("复制失败，请手动复制。"));
+    }
+  }
 
   useEffect(() => {
     const el = logRef.current;
@@ -222,10 +263,21 @@ export function LocalCompanionModal({
                 ? t("已连接本机伴侣{0}", health.version ? ` v${health.version}` : "")
                 : t("本机伴侣未运行")}
             </span>
-            <button type="button" className="button button-small" onClick={() => void probeHealth()} disabled={checking}>
-              <RefreshCw size={12} className={checking ? "spin" : ""} />
-              {t("重新检测")}
-            </button>
+            <div className="companion-status-head-actions">
+              <a
+                className="button button-small"
+                href={`${API_BASE}/local-companion/installer?os=bat`}
+                download="connect-torchcode-local.bat"
+                title={t("下载 Windows 一键连接脚本")}
+              >
+                <Download size={12} />
+                {t("一键连接脚本")}
+              </a>
+              <button type="button" className="button button-small" onClick={() => void probeHealth()} disabled={checking}>
+                <RefreshCw size={12} className={checking ? "spin" : ""} />
+                {t("重新检测")}
+              </button>
+            </div>
           </div>
           {health?.ok ? (
             <div className="companion-meta-pills">
@@ -241,11 +293,37 @@ export function LocalCompanionModal({
           ) : (
             <>
               {offlineNote && <p className="muted companion-offline-note">{offlineNote}</p>}
+              <div className="companion-oneclick-actions">
+                <a
+                  className="button button-small button-primary"
+                  href={`${API_BASE}/local-companion/installer?os=bat`}
+                  download="connect-torchcode-local.bat"
+                >
+                  <Download size={13} />
+                  {t("一键下载并连接 (.bat)")}
+                </a>
+                <button
+                  type="button"
+                  className="button button-small"
+                  onClick={() => void copyOneClickInstall("ps1")}
+                >
+                  <Zap size={13} />
+                  {t("复制 PowerShell 一键连接")}
+                </button>
+                <button
+                  type="button"
+                  className="button button-small"
+                  onClick={() => void copyOneClickInstall("sh")}
+                >
+                  <Terminal size={13} />
+                  {t("macOS / Linux 一键命令")}
+                </button>
+              </div>
               <div className="companion-cmd-row">
                 <code>{START_COMMAND}</code>
                 <button type="button" className="button button-small" onClick={() => void copyStartCmd()}>
                   {copiedCmd ? <Check size={13} /> : <Copy size={13} />}
-                  {t(copiedCmd ? "已复制" : "复制命令")}
+                  {t(copiedCmd ? "已复制" : "复制本地命令")}
                 </button>
               </div>
             </>

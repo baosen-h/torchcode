@@ -1814,19 +1814,19 @@
 .doc-note-focus-quote {
   margin: 0;
   padding: 9px 12px;
-  border-radius: 8px;
-  border-left: 3px solid #60a5fa;
-  background: rgba(255, 255, 255, 0.04);
-  color: #d6d4e2;
+  border-radius: 10px;
+  border: 1px solid var(--border-subtle);
+  background: color-mix(in srgb, var(--surface-0) 68%, transparent);
+  color: var(--ink-1);
   font-size: 13px;
   line-height: 1.55;
   max-height: 110px;
   overflow-y: auto;
 }
-.doc-note-focus-quote.color-yellow { border-left-color: #facc15; }
-.doc-note-focus-quote.color-green  { border-left-color: #4ade80; }
-.doc-note-focus-quote.color-blue   { border-left-color: #60a5fa; }
-.doc-note-focus-quote.color-rose   { border-left-color: #fb7185; }
+.doc-note-focus-quote.color-yellow { border-color: color-mix(in srgb, #facc15 30%, var(--border-subtle)); }
+.doc-note-focus-quote.color-green  { border-color: color-mix(in srgb, #4ade80 30%, var(--border-subtle)); }
+.doc-note-focus-quote.color-blue   { border-color: color-mix(in srgb, #60a5fa 30%, var(--border-subtle)); }
+.doc-note-focus-quote.color-rose   { border-color: color-mix(in srgb, #fb7185 30%, var(--border-subtle)); }
 .doc-note-focus-bar {
   display: flex;
   flex-wrap: wrap;
@@ -2088,8 +2088,7 @@
   gap: 10px;
   padding: 13px 14px;
   border: 1px solid var(--border-subtle);
-  border-left: 3px solid transparent;
-  border-radius: 11px;
+  border-radius: 13px;
   background: color-mix(in srgb, var(--surface-2) 55%, var(--surface-1));
   box-shadow: var(--rim-top);
   transition: background 120ms ease, border-color 120ms ease;
@@ -2098,10 +2097,22 @@
   background: var(--surface-2);
   border-color: var(--border-strong);
 }
-.doc-note-row.color-yellow { border-left-color: #eab308; }
-.doc-note-row.color-green  { border-left-color: #22c55e; }
-.doc-note-row.color-blue   { border-left-color: #3b82f6; }
-.doc-note-row.color-rose   { border-left-color: #f43f5e; }
+.doc-note-row.color-yellow {
+  border-color: color-mix(in srgb, #eab308 26%, var(--border-subtle));
+  background: color-mix(in srgb, #eab308 5%, var(--surface-1));
+}
+.doc-note-row.color-green {
+  border-color: color-mix(in srgb, #22c55e 26%, var(--border-subtle));
+  background: color-mix(in srgb, #22c55e 5%, var(--surface-1));
+}
+.doc-note-row.color-blue {
+  border-color: color-mix(in srgb, #3b82f6 26%, var(--border-subtle));
+  background: color-mix(in srgb, #3b82f6 5%, var(--surface-1));
+}
+.doc-note-row.color-rose {
+  border-color: color-mix(in srgb, #f43f5e 26%, var(--border-subtle));
+  background: color-mix(in srgb, #f43f5e 5%, var(--surface-1));
+}
 .doc-note-row.is-focused {
   background: var(--surface-2);
   border-color: color-mix(in srgb, var(--accent-warm) 56%, var(--border-strong));
@@ -2118,11 +2129,10 @@
   -webkit-line-clamp: 3;
   -webkit-box-orient: vertical;
   overflow: hidden;
-  border: 0;
-  border-left: 2.5px solid color-mix(in srgb, var(--accent-warm) 55%, var(--border-strong));
-  border-radius: 0 6px 6px 0;
-  padding: 4px 8px 4px 10px;
-  background: color-mix(in srgb, var(--surface-0) 48%, transparent);
+  border: 1px solid var(--border-subtle);
+  border-radius: 9px;
+  padding: 6px 10px;
+  background: color-mix(in srgb, var(--surface-0) 64%, transparent);
   color: var(--ink-2);
   font-size: 12px;
   line-height: 1.52;

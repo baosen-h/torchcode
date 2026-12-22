@@ -554,6 +554,78 @@ def create_app(database_path=None, environment_manager=None):
                 "project_root": str(Path(__file__).resolve().parent.parent),
                 'api_version': API_VERSION, 'backend_revision': loaded_revision, 'pid': os.getpid()}
 
+    @application.get("/api/local-companion/script")
+    def local_companion_script():
+        script_path = Path(__file__).resolve().parent.parent / "scripts" / "torchcode_local.py"
+        if not script_path.is_file():
+            raise HTTPException(status_code=404, detail="本机伴侣脚本不存在。")
+        return Response(
+            content=script_path.read_bytes(),
+            media_type="text/x-python; charset=utf-8",
+            headers={"Content-Disposition": 'attachment; filename="torchcode_local.py"'},
+        )
+
+    @application.get("/api/local-companion/installer")
+    def local_companion_installer(request: Request):
+        scheme = request.headers.get("x-forwarded-proto") or request.url.scheme or "https"
+        host = request.headers.get("x-forwarded-host") or request.headers.get("host") or request.url.netloc
+        base = (origin or f"{scheme}://{host}").rstrip("/")
+        script_url = f"{base}/api/local-companion/script"
+        kind = (request.query_params.get("os") or "bat").lower().strip()
+        if kind == "ps1":
+            body = (
+                "$ErrorActionPreference = 'Stop'\n"
+                "$dir = Join-Path $HOME '.torchcode'\n"
+                "New-Item -ItemType Directory -Force -Path $dir | Out-Null\n"
+                "$script = Join-Path $dir 'torchcode_local.py'\n"
+                f"Invoke-WebRequest -UseBasicParsing -Uri '{script_url}' -OutFile $script\n"
+                "$py = (Get-Command python -ErrorAction SilentlyContinue | Select-Object -First 1 -ExpandProperty Source)\n"
+                "if (-not $py) { $py = (Get-Command py -ErrorAction SilentlyContinue | Select-Object -First 1 -ExpandProperty Source) }\n"
+                "if (-not $py) { throw 'Python not found in PATH.' }\n"
+                "Start-Process -FilePath $py -ArgumentList @($script) -WindowStyle Hidden\n"
+                "Start-Sleep -Seconds 2\n"
+                "try { $h = Invoke-RestMethod 'http://127.0.0.1:4190/health' -TimeoutSec 3; Write-Host \"TorchCode Local Companion ready (v$($h.version)) on http://127.0.0.1:4190\" -ForegroundColor Green } catch { Write-Host 'Started torchcode_local.py; return to TorchCode browser tab to auto-connect.' -ForegroundColor Yellow }\n"
+            )
+            return Response(
+                content=body.encode("utf-8"),
+                media_type="text/plain; charset=utf-8",
+                headers={"Content-Disposition": 'attachment; filename="connect-torchcode-local.ps1"'},
+            )
+        if kind == "sh":
+            body = (
+                "#!/usr/bin/env bash\n"
+                "set -euo pipefail\n"
+                "mkdir -p \"$HOME/.torchcode\"\n"
+                f"curl -fsSL '{script_url}' -o \"$HOME/.torchcode/torchcode_local.py\"\n"
+                "nohup python3 \"$HOME/.torchcode/torchcode_local.py\" >/tmp/torchcode-local.log 2>&1 &\n"
+                "sleep 1\n"
+                "echo 'TorchCode Local Companion started on http://127.0.0.1:4190'\n"
+            )
+            return Response(
+                content=body.encode("utf-8"),
+                media_type="text/x-shellscript; charset=utf-8",
+                headers={"Content-Disposition": 'attachment; filename="connect-torchcode-local.sh"'},
+            )
+        # Default: Windows double-click .bat launcher
+        body = (
+            "@echo off\r\n"
+            "setlocal\r\n"
+            "echo [TorchCode] Installing & starting Local Companion...\r\n"
+            "if not exist \"%USERPROFILE%\\.torchcode\" mkdir \"%USERPROFILE%\\.torchcode\"\r\n"
+            f"curl.exe -fsSL \"{script_url}\" -o \"%USERPROFILE%\\.torchcode\\torchcode_local.py\"\r\n"
+            "if errorlevel 1 (\r\n"
+            f"  powershell -NoProfile -Command \"Invoke-WebRequest -UseBasicParsing -Uri '{script_url}' -OutFile '$env:USERPROFILE\\.torchcode\\torchcode_local.py'\"\r\n"
+            ")\r\n"
+            "start \"TorchCode Local Companion\" /min python \"%USERPROFILE%\\.torchcode\\torchcode_local.py\"\r\n"
+            "echo [TorchCode] Started on http://127.0.0.1:4190 — return to browser tab, it will auto-connect!\r\n"
+            "timeout /t 3 >nul\r\n"
+        )
+        return Response(
+            content=body.encode("utf-8"),
+            media_type="application/x-bat; charset=utf-8",
+            headers={"Content-Disposition": 'attachment; filename="connect-torchcode-local.bat"'},
+        )
+
     @application.get("/api/agent/manifest")
     def agent_manifest():
         return {

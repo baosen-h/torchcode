@@ -746,31 +746,120 @@ class WishStore:
 
 
 def build_wish_prompt(wish: dict, attachments: list[dict], question: str = "") -> str:
-    """Copy-ready prompt that asks any Web AI to help complete and clarify a wish idea."""
+    """Copy-ready prompt that asks Web AI to clarify ONLY problem, feeling & expected UX (never solutions)."""
+    image_attachments = [item for item in attachments if str(item.get("mime_type", "")).startswith("image/")]
     lines = [
-        f"# 许愿想法完善（{wish['title']}）",
+        f"# 许愿体验梳理（{wish['title']}）",
         "",
-        "**回答原则：简短清晰、分点直击本质，禁止客套与长篇铺垫；每条 ≤ 2–3 句，关键结论加粗。**",
-        "**分工说明：所有代码、环境配置、文档研究、测试与上线全由执行 Agent 自动完成；我只需把想法和直观感受说清楚，具体测试与验收由后续执行 Agent 负责，请不要输出测试命令或验收脚本，也不要给用户布置任何手动配置或改代码步骤。**",
+        "**严格边界（必须遵守）**：",
+        "1. **只梳理「问题、现象与真实感受」，严禁输出技术方案**：请不要写任何代码实现、文件名、CSS/API 设计、架构建议或步骤清单——所有设计与开发全权交给后续执行 Agent 自主完成。",
+        "2. **简短清晰、分点直击本质**：禁止客套与长篇铺垫，每条 ≤ 2–3 句，关键痛点加粗。",
         "",
         f"**许愿信息**：范围 {wish['scope']} ｜ 优先级 {wish['priority']} ｜ 状态 {wish['status']}",
     ]
     if question.strip():
-        lines += ["", f"**我想重点厘清**：{question.strip()}"]
+        lines += ["", f"**我特别想表达清楚的感受**：{question.strip()}"]
     lines += [
         "",
-        "请按以下 3 部分帮我把这条想法补全成零歧义的需求说明：",
-        "1. **补全遗漏细节**：指出当前描述里模糊或容易做偏的 2–4 个产品/交互细节（如入口位置、触发时机、空态/报错、深浅色表现），并给出你的推荐方案。",
-        "2. **可直接贴回的完善版 Spec（Markdown）**：输出一段可直接复制回许愿池的精简 Spec（按「现象与痛点」「期望效果」「补充细节」组织），让后续执行 Agent 无需反复猜测即可动手。",
-        "3. **待拍板取舍（如有）**：若有 1–2 个必须由我决定的产品取舍，用简短选项列出；没有则省略。",
+        "请帮我把这条想法整理成一段**只描述痛点、感受与期望体验**的清晰说明（可直接贴回许愿池给 Agent）：",
+        "1. **当前现象与不舒服的地方**：具体哪里难用、割裂、别扭或让人出戏（如有配图，请结合我贴给你的合成长图直接指出画面问题）。",
+        "2. **理想中的直观体验**：用完后希望用户第一眼看到什么、操作起来是什么感觉（只谈感受与效果，不谈实现技术）。",
+        "3. **需补充确认的感受盲区（可选）**：仅当描述明显有歧义时，用 1–2 个极短问题帮我确认偏好；没有则省略。",
     ]
     if wish.get("spec_md"):
-        lines += ["", "## 当前想法 / Spec", "```markdown", wish["spec_md"][:MAX_SPEC_CHARS], "```"]
-    if attachments:
+        lines += ["", "## 我现在的原始想法", "```markdown", wish["spec_md"][:MAX_SPEC_CHARS], "```"]
+    if image_attachments:
+        lines += [
+            "",
+            f"## 配图说明（共 {len(image_attachments)} 张截图，我已用「合成长图并复制」直接粘贴在消息里，请直接看图分析）",
+        ]
+        for item in image_attachments:
+            lines.append(f"- {item['filename']}")
+    elif attachments:
         lines += ["", "## 附件"]
         for item in attachments:
             lines.append(f"- {item['filename']}（{item['mime_type']}，{item['size_bytes']} 字节）")
     return "\n".join(lines)
+
+
+VISUAL_MANIFEST_PATH = Path(__file__).resolve().parent.parent / "docs" / "visual-assets-manifest.json"
+VISUAL_PUBLIC_DIR = Path(__file__).resolve().parent.parent / "web" / "public" / "visuals"
+VISUAL_EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp"}
+
+
+def load_visual_assets_payload() -> dict:
+    """Return the locked brand visual anchor and all Nano Banana visual assets (active + drafts)."""
+    manifest: dict = {}
+    if VISUAL_MANIFEST_PATH.is_file():
+        try:
+            manifest = json.loads(VISUAL_MANIFEST_PATH.read_text(encoding="utf-8"))
+        except Exception:
+            manifest = {}
+    anchor = manifest.get("anchor") or {
+        "name": "Obsidian Smoked-Glass Micro-Architecture",
+        "palette": {"canvas_dark": "#0B0C0E", "accent_ember": "#E06C38", "accent_mint": "#54CC95", "canvas_light": "#F5F7FA"},
+        "material": "Smoked obsidian glass, isometric geometry, subtle optical micro-circuits, zero text",
+        "theme_blending": "Dark #0B0C0E blends seamlessly into --surface-1; light mode uses architectural grid fallback.",
+    }
+    by_filename: dict[str, dict] = {}
+    assets: list[dict] = []
+    for entry in manifest.get("assets") or []:
+        fname = Path(str(entry.get("filename") or "")).name
+        if not fname:
+            continue
+        disk_path = VISUAL_PUBLIC_DIR / fname
+        item = {
+            **entry,
+            "filename": fname,
+            "url": entry.get("url") or f"/visuals/{fname}",
+            "exists": disk_path.is_file(),
+            "size_bytes": disk_path.stat().st_size if disk_path.is_file() else 0,
+            "status": entry.get("status") or "active",
+        }
+        by_filename[fname] = item
+        assets.append(item)
+    if VISUAL_PUBLIC_DIR.is_dir():
+        for child in sorted(VISUAL_PUBLIC_DIR.iterdir()):
+            if not child.is_file() or child.suffix.lower() not in VISUAL_EXTENSIONS:
+                continue
+            if child.name in by_filename:
+                continue
+            assets.append({
+                "id": child.stem,
+                "filename": child.name,
+                "url": f"/visuals/{child.name}",
+                "surface": "未绑定临时草稿",
+                "surface_en": "Unbound temporary draft",
+                "generator": "Nano Banana",
+                "status": "draft",
+                "summary": "尚未绑定正式页面的临时生成素材，确认不需要后可一键清理。",
+                "summary_en": "Temporary generated draft not bound to a live surface; safe to clean up.",
+                "exists": True,
+                "size_bytes": child.stat().st_size,
+            })
+    return {
+        "schema_version": manifest.get("schema_version") or "torchcode-visual-assets/v1",
+        "updated_at": manifest.get("updated_at") or "",
+        "anchor": anchor,
+        "assets": assets,
+    }
+
+
+def delete_draft_visual_asset(filename: str) -> dict:
+    clean = Path(filename or "").name
+    if not clean or clean != filename or Path(clean).suffix.lower() not in VISUAL_EXTENSIONS:
+        raise HTTPException(400, "无效的素材文件名。")
+    payload = load_visual_assets_payload()
+    target = next((item for item in payload["assets"] if item["filename"] == clean), None)
+    if target is None:
+        raise HTTPException(404, "视觉素材不存在。")
+    if target.get("status") == "active":
+        raise HTTPException(409, "当前素材正在正式页面使用中，无法直接删除；仅可清理临时草稿。")
+    disk_path = (VISUAL_PUBLIC_DIR / clean).resolve()
+    if disk_path.parent != VISUAL_PUBLIC_DIR.resolve():
+        raise HTTPException(400, "非法路径。")
+    disk_path.unlink(missing_ok=True)
+    return load_visual_assets_payload()
 
 
 def create_wish_router(store: WishStore, agent_token: str = "") -> APIRouter:
@@ -812,6 +901,16 @@ def create_wish_router(store: WishStore, agent_token: str = "") -> APIRouter:
         guard(request, True)
         wishes, reason = store.claim(body.model, limit=body.limit, batch=body.batch)
         return JSONResponse({"wish": wishes[0] if wishes else None, "wishes": wishes, "reason": reason})
+
+    @router.get("/visual-assets")
+    def list_visual_assets(request: Request):
+        guard(request, False)
+        return JSONResponse(load_visual_assets_payload(), headers={"Cache-Control": "private, no-store"})
+
+    @router.delete("/visual-assets/{filename}")
+    def remove_draft_visual_asset(filename: str, request: Request):
+        guard(request, True)
+        return JSONResponse(delete_draft_visual_asset(filename))
 
     @router.get("/{wish_id}/prompt")
     def wish_prompt(wish_id: str, request: Request, question: str = Query(default="", max_length=2000)):

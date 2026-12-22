@@ -385,122 +385,121 @@ export function HomeCockpit({
         </section>
 
         <div className="home-bento-grid">
-          <div className="home-stack">
-            <section className="home-panel" aria-label={zh ? "近期练习队列" : "Recent Practice Queue"}>
+          <section className="home-panel" aria-label={zh ? "近期练习队列" : "Recent Practice Queue"}>
+            <div className="home-panel-head">
+              <h2><BookOpen size={16} aria-hidden="true" />{t("近期练习与快速续做")}</h2>
+              <Link href="/problems">{t("全部题目")}<ArrowRight size={14} /></Link>
+            </div>
+            <div className="home-task-list">
+              {recentTasks.map((task) => (
+                <Link
+                  key={task.id}
+                  href={`/problems/${encodeURIComponent(task.id)}`}
+                  className="home-task-row"
+                >
+                  <span className={`status-${task.progress.status}`} aria-hidden="true">
+                    {task.progress.status === "solved"
+                      ? <Check size={16} />
+                      : task.progress.status === "attempted"
+                        ? <Clock3 size={15} />
+                        : <Circle size={15} />}
+                  </span>
+                  <span className="home-task-title">{problemTitle(task, locale)}</span>
+                  <DifficultyBadge difficulty={task.difficulty} />
+                  <ArrowRight size={14} className="muted" aria-hidden="true" />
+                </Link>
+              ))}
+            </div>
+          </section>
+
+          {topPlans.length > 0 && (
+            <section className="home-panel" aria-label={zh ? "题集进度" : "Study Plan Progress"}>
               <div className="home-panel-head">
-                <h2><BookOpen size={16} aria-hidden="true" />{t("近期练习与快速续做")}</h2>
-                <Link href="/problems">{t("全部题目")}<ArrowRight size={14} /></Link>
+                <h2><Layers size={16} aria-hidden="true" />{t("精选课程与题集进度")}</h2>
+                <Link href="/study-plans">{t("全部题集")}<ArrowRight size={14} /></Link>
               </div>
-              <div className="home-task-list">
-                {recentTasks.map((task) => (
-                  <Link
-                    key={task.id}
-                    href={`/problems/${encodeURIComponent(task.id)}`}
-                    className="home-task-row"
-                  >
-                    <span className={`status-${task.progress.status}`} aria-hidden="true">
-                      {task.progress.status === "solved"
-                        ? <Check size={16} />
-                        : task.progress.status === "attempted"
-                          ? <Clock3 size={15} />
-                          : <Circle size={15} />}
-                    </span>
-                    <span className="home-task-title">{problemTitle(task, locale)}</span>
-                    <DifficultyBadge difficulty={task.difficulty} />
-                    <ArrowRight size={14} className="muted" aria-hidden="true" />
+              <div className="home-plan-list">
+                {topPlans.map(({ plan, total, solved, pct }) => (
+                  <Link key={plan.id} href={studyPlanPath(plan.id)} className="home-plan-row">
+                    <div className="home-plan-copy">
+                      <strong>{(locale !== "zh-CN" && plan.title_en) || plan.title}</strong>
+                      <small>{zh ? `已完成 ${solved} / ${total} 题` : `${solved} / ${total} solved`}</small>
+                    </div>
+                    <RadialProgressRing percent={pct} size={46} strokeWidth={3.5} />
                   </Link>
                 ))}
               </div>
             </section>
+          )}
 
-            {domainMatrix.length > 0 && (
-              <section className="home-panel" aria-label={t("算子与领域掌握矩阵")}>
-                <div className="home-panel-head">
-                  <h2><Grid2x2 size={16} aria-hidden="true" />{t("算子与领域掌握矩阵")}</h2>
-                  <Link href="/categories">{zh ? "管理领域" : "Categories"}<ArrowRight size={14} /></Link>
-                </div>
-                <div className="home-tensor-matrix">
-                  {domainMatrix.map(({ category, total, solved, pct }) => {
-                    const filledCells = Math.round((pct / 100) * 8);
-                    return (
-                      <Link
-                        key={category.id}
-                        href={`/problems?category=${encodeURIComponent(category.id)}`}
-                        className="home-tensor-cell-card"
-                      >
-                        <div className="home-tensor-cell-head">
-                          <strong>{categoryLabel(category)}</strong>
-                          <span>{solved}/{total}</span>
-                        </div>
-                        <div className="home-tensor-blocks" aria-hidden="true">
-                          {Array.from({ length: 8 }).map((_, idx) => (
-                            <i
-                              key={idx}
-                              className={
-                                idx < filledCells
-                                  ? (pct >= 100 ? "is-mint" : pct >= 75 ? "is-ember" : "is-slate")
-                                  : ""
-                              }
-                            />
-                          ))}
-                        </div>
-                      </Link>
-                    );
-                  })}
-                </div>
-              </section>
-            )}
-          </div>
-
-          <div className="home-stack">
-            {topPlans.length > 0 && (
-              <section className="home-panel" aria-label={zh ? "题集进度" : "Study Plan Progress"}>
-                <div className="home-panel-head">
-                  <h2><Layers size={16} aria-hidden="true" />{t("精选课程与题集进度")}</h2>
-                  <Link href="/study-plans">{t("全部题集")}<ArrowRight size={14} /></Link>
-                </div>
-                <div className="home-plan-list">
-                  {topPlans.map(({ plan, total, solved, pct }) => (
-                    <Link key={plan.id} href={studyPlanPath(plan.id)} className="home-plan-row">
-                      <div className="home-plan-copy">
-                        <strong>{(locale !== "zh-CN" && plan.title_en) || plan.title}</strong>
-                        <small>{zh ? `已完成 ${solved} / ${total} 题` : `${solved} / ${total} solved`}</small>
-                      </div>
-                      <RadialProgressRing percent={pct} size={46} strokeWidth={3.5} />
-                    </Link>
-                  ))}
-                </div>
-              </section>
-            )}
-
-            <section className="home-panel" aria-label={zh ? "工作区直达" : "Workspace Modules"}>
+          {domainMatrix.length > 0 && (
+            <section className="home-panel" aria-label={t("算子与领域掌握矩阵")}>
               <div className="home-panel-head">
-                <h2><Cpu size={16} aria-hidden="true" />{t("工作区直达")}</h2>
+                <h2><Grid2x2 size={16} aria-hidden="true" />{t("算子与领域掌握矩阵")}</h2>
+                <Link href="/categories">{zh ? "管理领域" : "Categories"}<ArrowRight size={14} /></Link>
               </div>
-              <div className="home-shortcuts-grid">
-                <Link href="/projects" className="home-shortcut-card">
-                  <span className="home-shortcut-icon"><FolderKanban size={17} /></span>
-                  <strong>{t("项目库")}</strong>
-                  <small>{zh ? "将已做题目与外部仓库拼装为可本地 WSL2 运行的实验项目" : "Assemble modules into runnable local WSL2 GPU projects"}</small>
-                </Link>
-                <Link href="/documents" className="home-shortcut-card">
-                  <span className="home-shortcut-icon"><Files size={17} /></span>
-                  <strong>{t("文档")}</strong>
-                  <small>{zh ? "PDF 书架、画笔批注、答题区插入与 Web AI 跨页精读" : "PDF bookshelf, drawing, answer areas & Web AI reading"}</small>
-                </Link>
-                <Link href="/architecture" className="home-shortcut-card">
-                  <span className="home-shortcut-icon"><Sparkles size={17} /></span>
-                  <strong>{t("网站架构")}</strong>
-                  <small>{zh ? "查看系统请求链路、数据库设计与每版性能实测数据" : "Inspect system graph, database schema & live benchmarks"}</small>
-                </Link>
-                <Link href="/environments" className="home-shortcut-card">
-                  <span className="home-shortcut-icon"><Cpu size={17} /></span>
-                  <strong>{t("运行环境")}</strong>
-                  <small>{zh ? "检测 PyTorch / CUDA / WSL2 Python 解释器状态" : "Verify PyTorch, CUDA & WSL2 Python runtime status"}</small>
-                </Link>
+              <div className="home-tensor-matrix">
+                {domainMatrix.map(({ category, total, solved, pct }) => {
+                  const filledCells = Math.round((pct / 100) * 8);
+                  return (
+                    <Link
+                      key={category.id}
+                      href={`/problems?category=${encodeURIComponent(category.id)}`}
+                      className="home-tensor-cell-card"
+                    >
+                      <div className="home-tensor-cell-head">
+                        <strong>{categoryLabel(category)}</strong>
+                        <span>{solved}/{total}</span>
+                      </div>
+                      <div className="home-tensor-blocks" aria-hidden="true">
+                        {Array.from({ length: 8 }).map((_, idx) => (
+                          <i
+                            key={idx}
+                            className={
+                              idx < filledCells
+                                ? (pct >= 100 ? "is-mint" : pct >= 75 ? "is-ember" : "is-slate")
+                                : ""
+                            }
+                          />
+                        ))}
+                      </div>
+                    </Link>
+                  );
+                })}
               </div>
             </section>
-          </div>
+          )}
+
+          <section
+            className={`home-panel${topPlans.length === 0 ? " is-full-span" : ""}`}
+            aria-label={zh ? "工作区直达" : "Workspace Modules"}
+          >
+            <div className="home-panel-head">
+              <h2><Cpu size={16} aria-hidden="true" />{t("工作区直达")}</h2>
+            </div>
+            <div className="home-shortcuts-grid">
+              <Link href="/projects" className="home-shortcut-card">
+                <span className="home-shortcut-icon"><FolderKanban size={17} /></span>
+                <strong>{t("项目库")}</strong>
+                <small>{zh ? "将已做题目与外部仓库拼装为可本地 WSL2 运行的实验项目" : "Assemble modules into runnable local WSL2 GPU projects"}</small>
+              </Link>
+              <Link href="/documents" className="home-shortcut-card">
+                <span className="home-shortcut-icon"><Files size={17} /></span>
+                <strong>{t("文档")}</strong>
+                <small>{zh ? "PDF 书架、画笔批注、答题区插入与 Web AI 跨页精读" : "PDF bookshelf, drawing, answer areas & Web AI reading"}</small>
+              </Link>
+              <Link href="/architecture" className="home-shortcut-card">
+                <span className="home-shortcut-icon"><Sparkles size={17} /></span>
+                <strong>{t("网站架构")}</strong>
+                <small>{zh ? "查看系统请求链路、数据库设计与每版性能实测数据" : "Inspect system graph, database schema & live benchmarks"}</small>
+              </Link>
+              <Link href="/environments" className="home-shortcut-card">
+                <span className="home-shortcut-icon"><Cpu size={17} /></span>
+                <strong>{t("运行环境")}</strong>
+                <small>{zh ? "检测 PyTorch / CUDA / WSL2 Python 解释器状态" : "Verify PyTorch, CUDA & WSL2 Python runtime status"}</small>
+              </Link>
+            </div>
+          </section>
         </div>
       </div>
     </main>

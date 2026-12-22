@@ -1,0 +1,50 @@
+{
+  "schema_version": "torchcode-visual-assets/v1",
+  "updated_at": "2026-12-22",
+  "anchor": {
+    "name": "Obsidian Smoked-Glass Micro-Architecture",
+    "palette": {
+      "canvas_dark": "#0B0C0E",
+      "accent_ember": "#E06C38",
+      "accent_mint": "#54CC95",
+      "canvas_light": "#F5F7FA"
+    },
+    "material": "Smoked obsidian glass, isometric precision geometry, razor-thin optical fiber micro-circuits, zero text/watermarks",
+    "theme_blending": "Dark mode blends #0B0C0E edges seamlessly into --surface-1 with directional scrim; light mode falls back to crisp architectural grid + soft ember wash without harsh dark boxes."
+  },
+  "assets": [
+    {
+      "id": "hero-tensor-core",
+      "filename": "hero-tensor-core.jpg",
+      "url": "/visuals/hero-tensor-core.jpg",
+      "surface": "总览页 Hero (/)",
+      "surface_en": "Overview Hero (/)",
+      "generator": "Nano Banana",
+      "status": "active",
+      "summary": "暗色磨砂玻璃等距 3D 张量核心与微电路光路，作为总览首页核心视觉锚点。",
+      "summary_en": "Dark smoked-glass isometric 3D tensor core with ember micro-circuit traces for the Overview Hero."
+    },
+    {
+      "id": "wishlist-agent-core",
+      "filename": "wishlist-agent-core.jpg",
+      "url": "/visuals/wishlist-agent-core.jpg",
+      "surface": "许愿池 4 阶段流水线 (/wishlist)",
+      "surface_en": "Wish Pool 4-Stage Pipeline (/wishlist)",
+      "generator": "Nano Banana",
+      "status": "active",
+      "summary": "暗色多面体棱镜中继节点，内嵌暖橙与翠绿光路，强化全链路自主执行科技感。",
+      "summary_en": "Faceted smoked-glass relay prism with ember & emerald optical filaments backing the 4-stage pipeline."
+    },
+    {
+      "id": "projects-gpu-lab",
+      "filename": "projects-gpu-lab.jpg",
+      "url": "/visuals/projects-gpu-lab.jpg",
+      "surface": "项目库与架构工作台 (/projects · /architecture)",
+      "surface_en": "Projects & Architecture Surfaces (/projects · /architecture)",
+      "generator": "Nano Banana",
+      "status": "active",
+      "summary": "暗色叠层等距 GPU 硅片张量阵列，与项目实验和系统架构页面统一材质语言。",
+      "summary_en": "Stacked isometric obsidian silicon tensor tiles unifying the Projects and Architecture visual language."
+    }
+  ]
+}

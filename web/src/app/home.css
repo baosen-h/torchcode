@@ -497,6 +497,12 @@
   background: var(--surface-1);
   box-shadow: var(--rim-top);
 }
+.home-panel.is-full-span {
+  grid-column: 1 / -1;
+}
+.home-panel.is-full-span .home-shortcuts-grid {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
 
 .home-panel-head {
   display: flex;

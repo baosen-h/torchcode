@@ -1633,6 +1633,19 @@ button.project-arch-slot:hover {
   color: #a9bdb0;
   cursor: pointer;
 }
+.companion-status-head-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.companion-oneclick-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+}
 .project-structure-extra summary:hover {
   color: #e4fbe8;
 }

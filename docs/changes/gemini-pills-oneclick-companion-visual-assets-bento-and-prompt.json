@@ -1,0 +1,56 @@
+{
+  "change": {
+    "id": "gemini-pills-oneclick-companion-visual-assets-bento-and-prompt",
+    "date": "2026-12-22",
+    "title": {
+      "zh-CN": "全站去左竖条改 Gemini 柔和胶囊、本机伴侣一键安装连接、Nano Banana 视觉资产库、首页 2×2 对齐与许愿长图拼合提示词",
+      "en": "Gemini-Style Active Pills (Zero Left Stripes), 1-Click Local Companion Installer, Nano Banana Visual Assets Studio, 2x2 Home Alignment & Stitched-Image Feeling-Only Wish Prompts"
+    },
+    "summary": {
+      "zh-CN": "一次性交付 6 项深度体验与视觉统一升级：1) 全面移除题库侧栏、架构格言、题目/PDF 笔记卡、许愿池行与反馈卡上的所有生硬左侧竖条，统一升级为 Gemini 风格柔和圆角胶囊与低饱和微光表面；2) 后端新增 /api/local-companion/script 与 /api/local-companion/installer（支持 Windows .bat 双击脚本、PowerShell 与 macOS/Linux 一键命令），弹窗支持离线每 2.5 秒自动感应重连；3) 落地 Nano Banana 视觉资产清单（新增 projects-gpu-lab.jpg）并在许愿池内嵌「视觉资产与品牌锚点」弹窗，展示锁定的品牌色板、材质规则、实时缩略图、异常重试回退与一键清理临时草稿；4) 总览首页底部改用真正的 2×2 网格，让「算子与领域掌握矩阵」与「工作区直达」顶底严格对齐；5) 许愿池「问 Web AI」重写为只梳理「痛点、现象与感受、严禁输出技术方案」，内置 Canvas 多图合成长图一键复制剪贴板，并将双勾图标替换为简洁单圆勾；6) 精修 /architecture 架构图板，消除总线文字与连线重叠并补齐 1080p 一屏契合。",
+      "en": "Delivered six cohesive UX and visual-craft upgrades: (1) removed all harsh left accent stripes across sidebars, mottos, note cards, and wish items, replacing them with Gemini-style soft rounded pills and ambient tinted cards; (2) added /api/local-companion/script and /api/local-companion/installer (.bat / PowerShell / bash) plus 2.5s auto-reconnect polling inside LocalCompanionModal; (3) added Nano Banana asset projects-gpu-lab.jpg, docs/visual-assets-manifest.json, /api/wishes/visual-assets (with draft cleanup), and an embedded Visual Assets & Brand Anchor studio in /wishlist with loading/error/retry states; (4) flattened Overview's bottom bento into a true 2x2 CSS Grid so Mastery Matrix and Workspace Modules share exact top/bottom baselines; (5) rewrote Wish Pool Web AI prompts to focus strictly on problem/feeling (forbidding code solutions), added HTML5 Canvas vertical screenshot stitching + 1-click clipboard image copy, and replaced the overlapping double-tick icon with a crisp CheckCircle2; (6) polished /architecture to fix bus-caption overlap and fit 1080p cleanly."
+    }
+  },
+  "problem": {
+    "key": "torchcode-build.visual-asset-cleanup-and-stitch-layout",
+    "title": "实现视觉资产草稿安全清理校验与多图纵向拼合排版计算",
+    "title_en": "Implement safe visual-asset draft cleanup guard and vertical image-stitching layout calculator",
+    "difficulty": "Easy",
+    "categories": [
+      "Web 开发与数据工程/前端架构与状态管理"
+    ],
+    "description": "实现两个纯函数：`can_delete_visual_asset(filename, manifest_assets)`（校验某视觉素材是否属于可安全清理的临时草稿，防止路径穿越或误删正式使用资产）与 `compute_vertical_stitch_layout(sizes, max_width=1800, padding=20, header_h=30, gap=18)`（计算多张截图纵向拼合为长图时的画布尺寸与每张图缩放后的坐标）。\n\n### 函数签名\n```python\ndef can_delete_visual_asset(\n    filename: str,\n    manifest_assets: list[dict],\n) -> tuple[bool, str]:\n    pass\n\ndef compute_vertical_stitch_layout(\n    sizes: list[tuple[int, int]],\n    max_width: int = 1800,\n    padding: int = 20,\n    header_h: int = 30,\n    gap: int = 18,\n) -> dict:\n    pass\n```\n\n### 行为要求\n- `can_delete_visual_asset`：拒绝包含 `/`、`\\`、`..` 或非 `.jpg/.jpeg/.png/.webp` 后缀的文件名，返回 `(False, 'invalid_filename')`；若在 `manifest_assets` 中命中且 `status == 'active'` 返回 `(False, 'active_protected')`；若不存在则返回 `(False, 'not_found')`；仅当命中且 `status == 'draft'` 返回 `(True, 'ok')`。\n- `compute_vertical_stitch_layout`：空列表返回 `{'canvas_width': 0, 'canvas_height': 0, 'items': []}`；否则 `content_w = min(max_width, max(480, max(w for w, _ in sizes)))`，对每张图若 `w > content_w` 按 `content_w / w` 等比缩放（四舍五入），否则保持原尺寸，按顺序从 `y = padding` 开始累加 `header_h + scaled_h`（图间加 `gap`），返回 `{'canvas_width': content_w + 2 * padding, 'canvas_height': total_h, 'items': [{'x': padding, 'y': img_y, 'width': sw, 'height': sh}, ...]}`。",
+    "description_en": "Implement two pure helpers: `can_delete_visual_asset(filename, manifest_assets)` to protect active brand visuals while allowing draft cleanup, and `compute_vertical_stitch_layout(sizes, max_width=1800, padding=20, header_h=30, gap=18)` to compute canvas geometry for vertical screenshot stitching.\n\n### Signature\n```python\ndef can_delete_visual_asset(\n    filename: str,\n    manifest_assets: list[dict],\n) -> tuple[bool, str]:\n    pass\n\ndef compute_vertical_stitch_layout(\n    sizes: list[tuple[int, int]],\n    max_width: int = 1800,\n    padding: int = 20,\n    header_h: int = 30,\n    gap: int = 18,\n) -> dict:\n    pass\n```\n\n### Requirements\n- Reject traversal/unsupported extensions with `(False, 'invalid_filename')`, protect `status == 'active'` with `(False, 'active_protected')`, return `(False, 'not_found')` if absent, and `(True, 'ok')` only for `status == 'draft'`.\n- Compute proportional scaling capped at `content_w = min(max_width, max(480, max_w))` and stacked vertical `y` coordinates with header and gap offsets.",
+    "examples": [
+      {
+        "input": "can_delete_visual_asset('hero.jpg', [{'filename': 'hero.jpg', 'status': 'active'}])",
+        "output": "(False, 'active_protected')",
+        "explanation": "正式页面正在使用的品牌资产受保护不可误删。",
+        "explanation_en": "Active brand assets are protected from deletion."
+      },
+      {
+        "input": "compute_vertical_stitch_layout([(1000, 500), (2000, 1000)], max_width=1000, padding=20, header_h=30, gap=10)",
+        "output": "{'canvas_width': 1040, 'canvas_height': 1110, 'items': [{'x': 20, 'y': 50, 'width': 1000, 'height': 500}, {'x': 20, 'y': 590, 'width': 1000, 'height': 500}]}",
+        "explanation": "第二张 2000×1000 自动等比缩放到 1000×500 并按页眉和间距纵向拼接。",
+        "explanation_en": "Scales the second 2000x1000 image down to 1000x500 and stacks both vertically."
+      }
+    ],
+    "initial_code": "# ✏️ YOUR IMPLEMENTATION HERE\n\ndef can_delete_visual_asset(\n    filename: str,\n    manifest_assets: list[dict],\n) -> tuple[bool, str]:\n    pass\n\n\ndef compute_vertical_stitch_layout(\n    sizes: list[tuple[int, int]],\n    max_width: int = 1800,\n    padding: int = 20,\n    header_h: int = 30,\n    gap: int = 18,\n) -> dict:\n    pass\n",
+    "solution": "### 背景与直觉\n许愿池内嵌视觉资产管理需要兼顾「清理临时草稿」与「防止误删正式资产」，而前端多图合成长图给 Web AI 看图需要确定性的缩放与纵向排版坐标。\n\n### 核心思路与手算推演\n先校验文件名不含路径分隔符且后缀合法，再查清单状态区分 `active_protected` 与 `draft`；长图排版先定 `content_w`，逐张计算缩放比例 `scale = content_w / w if w > content_w else 1.0`，从 `y = padding` 起每张跳过 `header_h` 放置图片并累加 `gap`。\n\n### 完整代码\n```python\nfrom pathlib import Path\n\ndef can_delete_visual_asset(\n    filename: str,\n    manifest_assets: list[dict],\n) -> tuple[bool, str]:\n    allowed = {\".jpg\", \".jpeg\", \".png\", \".webp\"}\n    if not filename or \"/\" in filename or \"\\\\\" in filename or \"..\" in filename:\n        return False, \"invalid_filename\"\n    if Path(filename).suffix.lower() not in allowed:\n        return False, \"invalid_filename\"\n    match = next((a for a in manifest_assets if a.get(\"filename\") == filename), None)\n    if match is None:\n        return False, \"not_found\"\n    if match.get(\"status\") == \"active\":\n        return False, \"active_protected\"\n    return True, \"ok\"\n\n\ndef compute_vertical_stitch_layout(\n    sizes: list[tuple[int, int]],\n    max_width: int = 1800,\n    padding: int = 20,\n    header_h: int = 30,\n    gap: int = 18,\n) -> dict:\n    if not sizes:\n        return {\"canvas_width\": 0, \"canvas_height\": 0, \"items\": []}\n    content_w = min(max_width, max(480, max(w for w, _ in sizes)))\n    y = padding\n    items = []\n    for idx, (w, h) in enumerate(sizes):\n        if idx > 0:\n            y += gap\n        scale = (content_w / w) if w > content_w else 1.0\n        sw = round(w * scale)\n        sh = round(h * scale)\n        y += header_h\n        items.append({\"x\": padding, \"y\": y, \"width\": sw, \"height\": sh})\n        y += sh\n    return {\"canvas_width\": content_w + 2 * padding, \"canvas_height\": y + padding, \"items\": items}\n```\n\n### 复杂度分析\n两个函数均为单次线性遍历，时间与空间复杂度为 $O(n)$。\n\n### 常见误区\n忘记把 `gap` 仅加在非首张图之间，会导致底部多出一段多余留白。\n\n**一句话记住**\n资产删除严守白名单文件名 + `draft` 状态双重守卫，长图拼合按统一内容宽度等比缩放并精确累加页眉与间距。",
+    "solution_en": "### Context & Intuition\nSafe visual asset cleanup requires rejecting path traversal and protecting active surfaces, while stitching multiple screenshots into one Web AI image requires deterministic proportional scaling and vertical stacking.\n\n### Core Idea & Hand-Worked Trace\nValidate basename and extension before inspecting manifest status; compute `content_w` once, scale oversized images down proportionally, and stack each item with `header_h` and inter-item `gap`.\n\n### Complete Code\n```python\nfrom pathlib import Path\n\ndef can_delete_visual_asset(\n    filename: str,\n    manifest_assets: list[dict],\n) -> tuple[bool, str]:\n    allowed = {\".jpg\", \".jpeg\", \".png\", \".webp\"}\n    if not filename or \"/\" in filename or \"\\\\\" in filename or \"..\" in filename:\n        return False, \"invalid_filename\"\n    if Path(filename).suffix.lower() not in allowed:\n        return False, \"invalid_filename\"\n    match = next((a for a in manifest_assets if a.get(\"filename\") == filename), None)\n    if match is None:\n        return False, \"not_found\"\n    if match.get(\"status\") == \"active\":\n        return False, \"active_protected\"\n    return True, \"ok\"\n\n\ndef compute_vertical_stitch_layout(\n    sizes: list[tuple[int, int]],\n    max_width: int = 1800,\n    padding: int = 20,\n    header_h: int = 30,\n    gap: int = 18,\n) -> dict:\n    if not sizes:\n        return {\"canvas_width\": 0, \"canvas_height\": 0, \"items\": []}\n    content_w = min(max_width, max(480, max(w for w, _ in sizes)))\n    y = padding\n    items = []\n    for idx, (w, h) in enumerate(sizes):\n        if idx > 0:\n            y += gap\n        scale = (content_w / w) if w > content_w else 1.0\n        sw = round(w * scale)\n        sh = round(h * scale)\n        y += header_h\n        items.append({\"x\": padding, \"y\": y, \"width\": sw, \"height\": sh})\n        y += sh\n    return {\"canvas_width\": content_w + 2 * padding, \"canvas_height\": y + padding, \"items\": items}\n```\n\n### Complexity Analysis\n$O(n)$ time and space.\n\n### Common Pitfalls\nAdding `gap` after the last image inflates the bottom canvas padding.\n\n**Key Takeaway**\nGuard cleanup with basename + draft-only checks and compute stitched canvas coordinates in a single linear pass.",
+    "test_cases": [
+      {
+        "id": "visual_asset_cleanup_guards",
+        "name": "视觉资产草稿删除守卫校验",
+        "enabled": true,
+        "code": "assets = [{'filename': 'hero.jpg', 'status': 'active'}, {'filename': 'tmp.png', 'status': 'draft'}]\nassert can_delete_visual_asset('../tmp.png', assets) == (False, 'invalid_filename')\nassert can_delete_visual_asset('hero.jpg', assets) == (False, 'active_protected')\nassert can_delete_visual_asset('missing.png', assets) == (False, 'not_found')\nassert can_delete_visual_asset('tmp.png', assets) == (True, 'ok')\n"
+      },
+      {
+        "id": "vertical_stitch_geometry",
+        "name": "多图纵向拼合画布与缩放坐标",
+        "enabled": true,
+        "code": "res = compute_vertical_stitch_layout([(1000, 500), (2000, 1000)], max_width=1000, padding=20, header_h=30, gap=10)\nassert res['canvas_width'] == 1040\nassert res['canvas_height'] == 1110\nassert res['items'] == [{'x': 20, 'y': 50, 'width': 1000, 'height': 500}, {'x': 20, 'y': 590, 'width': 1000, 'height': 500}]\n"
+      }
+    ]
+  }
+}

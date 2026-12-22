@@ -542,9 +542,9 @@ html[data-theme="light"] .category-link:hover {
 }
 html[data-theme="light"] .category-link.active,
 html[data-theme="light"] .category-tree-children .category-link.active {
-  background: rgba(29, 70, 168, 0.11);
-  color: #163a91;
-  box-shadow: inset 2px 0 0 #1d46a8;
+  background: rgba(15, 23, 42, 0.08);
+  border-color: rgba(15, 23, 42, 0.1);
+  color: #0f172a;
 }
 html[data-theme="light"] .problem-table th {
   background: rgba(234, 242, 253, 0.72);
@@ -587,9 +587,9 @@ html[data-theme="light"] .category-link > span:last-child {
 }
 html[data-theme="light"] .category-link.active,
 html[data-theme="light"] .category-tree-children .category-link.active {
-  background: rgba(200, 75, 28, 0.1);
-  color: #a83910;
-  box-shadow: inset 2px 0 0 #c84b1c;
+  background: rgba(15, 23, 42, 0.08);
+  border-color: rgba(15, 23, 42, 0.1);
+  color: #0f172a;
 }
 html[data-theme="light"] .difficulty-easy,
 html[data-theme="light"] .status-solved,

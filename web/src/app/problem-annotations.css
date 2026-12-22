@@ -159,8 +159,7 @@
   gap: 9px;
   padding: 13px 14px;
   border: 1px solid var(--border-subtle);
-  border-left: 3px solid #eab308;
-  border-radius: 11px;
+  border-radius: 13px;
   background: color-mix(in srgb, var(--surface-2) 55%, var(--surface-1));
   box-shadow: var(--rim-top);
   transition: background 120ms ease, border-color 120ms ease;
@@ -169,14 +168,21 @@
   background: var(--surface-2);
   border-color: var(--border-strong);
 }
+.problem-annotation.color-yellow {
+  border-color: color-mix(in srgb, #eab308 26%, var(--border-subtle));
+  background: color-mix(in srgb, #eab308 5%, var(--surface-1));
+}
 .problem-annotation.color-green {
-  border-left-color: #22c55e;
+  border-color: color-mix(in srgb, #22c55e 26%, var(--border-subtle));
+  background: color-mix(in srgb, #22c55e 5%, var(--surface-1));
 }
 .problem-annotation.color-blue {
-  border-left-color: #3b82f6;
+  border-color: color-mix(in srgb, #3b82f6 26%, var(--border-subtle));
+  background: color-mix(in srgb, #3b82f6 5%, var(--surface-1));
 }
 .problem-annotation.color-rose {
-  border-left-color: #f43f5e;
+  border-color: color-mix(in srgb, #f43f5e 26%, var(--border-subtle));
+  background: color-mix(in srgb, #f43f5e 5%, var(--surface-1));
 }
 .problem-annotation.is-focused {
   background: var(--surface-2);
@@ -235,11 +241,10 @@
   overflow: hidden;
   width: 100%;
   margin: 0;
-  border: 0;
-  border-left: 2.5px solid color-mix(in srgb, var(--accent-warm) 55%, var(--border-strong));
-  border-radius: 0 6px 6px 0;
-  padding: 5px 8px 5px 10px;
-  background: color-mix(in srgb, var(--surface-0) 48%, transparent);
+  border: 1px solid var(--border-subtle);
+  border-radius: 9px;
+  padding: 6px 10px;
+  background: color-mix(in srgb, var(--surface-0) 64%, transparent);
   color: var(--ink-2);
   font-size: 12px;
   line-height: 1.55;
@@ -247,7 +252,7 @@
   cursor: pointer;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-  transition: color 120ms ease;
+  transition: color 120ms ease, border-color 120ms ease;
 }
 .problem-annotation-quote:hover {
   color: var(--ink-0);
@@ -304,8 +309,10 @@
 }
 .problem-ai-annotation blockquote {
   margin: 6px 0;
-  padding-left: 9px;
-  border-left: 2px solid var(--accent-warm);
+  padding: 7px 10px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--surface-0) 55%, transparent);
   color: var(--ink-1);
   white-space: pre-wrap;
   overflow-wrap: anywhere;

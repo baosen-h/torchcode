@@ -340,15 +340,15 @@ body.app-shell[data-scroll-locked] { height: 100dvh !important; max-height: 100d
 .sidebar-heading { display: flex; justify-content: space-between; align-items: center; padding: 4px 8px 12px; color: #d6d6de; font-size: 12px; font-weight: 600; letter-spacing: 0.02em; }
 .sidebar-heading a { color: #9595a0; display: inline-flex; align-items: center; padding: 4px; border-radius: 6px; transition: background 0.14s, color 0.14s; }
 .sidebar-heading a:hover { background: #2b2b33; color: #f2f2f7; }
-.category-link { display: flex; justify-content: space-between; align-items: center; gap: 8px; width: 100%; padding: 9px 11px; color: var(--ink-1); background: transparent; border: 1px solid transparent; border-radius: 9px; margin: 2px 0; text-align: left; line-height: 1.4; transition: background 0.14s, color 0.14s, border-color 0.14s; }
+.category-link { display: flex; justify-content: space-between; align-items: center; gap: 8px; width: 100%; padding: 8px 12px; color: var(--ink-1); background: transparent; border: 1px solid transparent; border-radius: 999px; margin: 2px 0; text-align: left; line-height: 1.4; transition: background 0.14s, color 0.14s, border-color 0.14s; }
 .category-link > span:first-child { min-width: 0; flex: 1; overflow-wrap: break-word; }
 .category-link > span:last-child { font-family: var(--font-mono), ui-monospace, monospace; font-size: 12px; color: var(--ink-2); flex-shrink: 0; font-variant-numeric: tabular-nums; }
-.category-link:hover { background: var(--surface-2); color: var(--ink-0); }
-.category-link.active { background: var(--surface-2); border-color: var(--border-subtle); color: var(--ink-0); font-weight: 600; box-shadow: inset 3px 0 0 var(--accent-warm); }
+.category-link:hover { background: color-mix(in srgb, var(--ink-0) 6%, transparent); color: var(--ink-0); }
+.category-link.active { background: color-mix(in srgb, var(--ink-0) 10%, var(--surface-2)); border-color: color-mix(in srgb, var(--ink-0) 9%, transparent); color: var(--ink-0); font-weight: 600; }
 .category-link.active > span:last-child { color: var(--ink-0); }
 .category-link-all-label { display: inline-flex; align-items: center; gap: 8px; }
 .category-link-all.active .category-link-all-label svg { color: var(--accent-warm); }
-.category-link-domain { padding: 8px 10px 7px; }
+.category-link-domain { padding: 8px 11px 7px; border-radius: 12px; }
 .category-domain-main { display: grid; gap: 6px; width: 100%; min-width: 0; }
 .category-domain-top { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; min-width: 0; }
 .category-domain-top .category-link-label { min-width: 0; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -849,8 +849,8 @@ fieldset.form-stack { border: 0; min-width: 0; margin: 0; padding: 0; }
 .tc-telemetry-row:last-child { border-bottom: 0; }
 .tc-telemetry-row:hover { background: color-mix(in srgb, var(--surface-2) 60%, transparent); }
 .tc-telemetry-row.is-active {
-  background: color-mix(in srgb, var(--surface-2) 95%, transparent);
-  box-shadow: inset 3px 0 0 0 var(--accent-warm);
+  background: color-mix(in srgb, var(--ink-0) 9%, var(--surface-2));
+  color: var(--ink-0);
 }
 .tc-telemetry-status {
   padding: 2px 7px;
