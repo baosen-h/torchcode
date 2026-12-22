@@ -1644,4 +1644,7 @@ export const ENGLISH: Record<string, string> = {
   "当前全站背景": "Active Global BG",
   "设为首页": "Use as Hero",
   "当前首页": "Active Hero",
+  "选择本项目运行环境": "Select project runtime environment",
+  "自动复用本机 WSL2 GPU/PyTorch 环境（推荐）": "Auto-reuse local WSL2 GPU/PyTorch env (Recommended)",
+  "运行链路：自动解包项目代码 → 复用选中的 WSL2 GPU 环境 → 执行 run.sh（多个 PyTorch/GPU 项目直接共用同一套 WSL2 环境，无需在 Windows F 盘重复配置 .venv）": "Execution chain: unpack project code -> reuse selected WSL2 GPU env -> run.sh (multiple PyTorch/GPU projects share one WSL2 GPU env without creating separate Windows .venv folders).",
 };

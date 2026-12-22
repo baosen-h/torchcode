@@ -512,6 +512,12 @@ class WishPoolTests(unittest.TestCase):
         self.assertIn("wsl: 检测到 localhost 代理配置", decoded)
         self.assertNotIn("\x00", decoded)
         self.assertEqual(torchcode_local.decode_mixed_output("正常 UTF-8 日志\n".encode("utf-8")), "正常 UTF-8 日志\n")
+        self.assertFalse(torchcode_local._probe_windows_python(r"Z:\nonexistent\python.exe"))
+
+        from api.project_templates import _render_run_sh
+        fallback_sh = _render_run_sh("", slug="7-2-tinystories")
+        self.assertIn('import torch, numpy', fallback_sh)
+        self.assertIn('自动复用本机 WSL2 GPU/PyTorch 环境', fallback_sh)
 
 
 if __name__ == "__main__":

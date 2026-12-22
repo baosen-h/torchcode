@@ -1,4 +1,4 @@
-"""TorchCode Local Companion Runner (`torchcode-local` v1.2).
+"""TorchCode Local Companion Runner (`torchcode-local` v1.5).
 
 Zero-dependency localhost HTTP bridge connecting TorchCode Web to your local
 multi-language runtime (Python / PyTorch / WSL2 + RTX GPU / Rust / C++ / Node.js / CUDA):
@@ -116,7 +116,7 @@ def detect_runtime_info(force_refresh: bool = False) -> dict[str, Any]:
     info = {
         "ok": True,
         "service": "torchcode-local",
-        "version": "1.4",
+        "version": "1.5",
         "platform": platform.system(),
         "wsl_available": bool(wsl_bin),
         "uv_available": bool(uv_bin),
@@ -282,7 +282,21 @@ def unpack_project_workspace(project_dir: Path, payload: dict[str, Any]) -> None
         dest.write_text(str(item.get("content") or ""), encoding="utf-8", newline="\n")
 
 
-def resolve_project_command(project_dir: Path, mode: str) -> tuple[list[str], str]:
+def _probe_windows_python(py_path: str) -> bool:
+    """Verify a Windows python.exe actually exists and executes cleanly (guards against broken uv venvs)."""
+    cleaned = (py_path or "").strip().strip('"').strip("'")
+    if not cleaned or not re.match(r"^[A-Za-z]:[\\/].*\.exe$", cleaned, re.IGNORECASE):
+        return False
+    if not Path(cleaned).is_file():
+        return False
+    try:
+        proc = subprocess.run([cleaned, "--version"], capture_output=True, timeout=4)
+        return proc.returncode == 0
+    except (OSError, subprocess.SubprocessError):
+        return False
+
+
+def resolve_project_command(project_dir: Path, mode: str, local_python: str = "") -> tuple[list[str], str]:
     """Select the right multi-language runner command for the unpacked workspace."""
     has_run_sh = (project_dir / "run.sh").is_file()
     has_run_py = (project_dir / "run.py").is_file()
@@ -291,6 +305,9 @@ def resolve_project_command(project_dir: Path, mode: str) -> tuple[list[str], st
     has_makefile = (project_dir / "Makefile").is_file()
     wsl_bin = shutil.which("wsl")
 
+    if platform.system() == "Windows" and has_run_py and _probe_windows_python(local_python):
+        win_py = local_python.strip().strip('"').strip("'")
+        return [win_py, "-u", "run.py", mode], f"Windows · {Path(win_py).parent.parent.name} · run.py {mode}"
     if platform.system() == "Windows" and wsl_bin and has_run_sh:
         wsl_dir = to_wsl_path(project_dir)
         return [wsl_bin, "bash", "-lc", f"cd '{wsl_dir}' && PYTHONUNBUFFERED=1 bash run.sh {mode}"], f"WSL2 · bash run.sh {mode}"
@@ -317,7 +334,8 @@ def start_project_job(payload: dict[str, Any]) -> dict[str, Any]:
 
     project_dir = RUNS_ROOT / slug
     unpack_project_workspace(project_dir, payload)
-    command, display_cmd = resolve_project_command(project_dir, mode)
+    local_python = str(payload.get("local_python") or "").strip()
+    command, display_cmd = resolve_project_command(project_dir, mode, local_python=local_python)
 
     job_id = uuid4().hex[:12]
     job = {

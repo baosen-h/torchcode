@@ -221,6 +221,20 @@
   ],
   "changes": [
     {
+      "id": "wsl-gpu-auto-fallback-and-companion-env-selector",
+      "date": "2026-12-22",
+      "title": {
+        "zh-CN": "本机直跑自动复用 WSL2 GPU 环境并内置可视化环境选择与运行链路说明",
+        "en": "Auto-discover shared WSL2 GPU venv in run.sh & inline runtime selector in Local Companion modal"
+      },
+      "summary": {
+        "zh-CN": "根治未单独配环境或旧 Windows 损坏 .venv 导致的 ModuleNotFoundError（如 No module named 'numpy'）：1) api/project_templates.py 的 run.sh 兜底分支自动探测本机健康的 WSL2 PyTorch/NumPy 虚拟环境（优先复用 ~/assignment*/.venv 与 ~/.local/share/torchcode-venvs/*）；2) 本机伴侣升级至 v1.5，启动前先校验 Windows python.exe 可用性，损坏时自动无缝切回 WSL2 GPU 底座；3) 在「本机直跑」弹窗内直接集成自动发现的环境选择器与 1 行运行链路说明，修改后自动记住到项目设置。",
+        "en": "Eliminated ModuleNotFoundError (e.g. No module named 'numpy') when projects have no per-project WSL env or point to a broken Windows .venv: (1) _render_run_sh now auto-discovers healthy shared WSL2 PyTorch/NumPy virtualenvs before falling back to system python3; (2) Local Companion v1.5 probes explicit Windows python.exe paths before using them and seamlessly falls back to WSL2 GPU; (3) LocalCompanionModal now shows a live auto-discovered runtime selector (persisted via PATCH /api/projects/{id}/settings) plus a concise execution-chain explanation."
+      },
+      "problemKey": "torchcode-build.wsl-shared-gpu-env-selector",
+      "problemId": "custom_bab142dbed2753efb22f01fa246d059d"
+    },
+    {
       "id": "visual-assets-page-bezier-architecture-and-standards-cleanup",
       "date": "2026-12-22",
       "title": {

@@ -24,6 +24,14 @@ type CompanionHealth = {
   workspace_root?: string;
 };
 
+type CompanionEnv = {
+  name: string;
+  kind?: string;
+  command: string;
+  note?: string;
+  isDefault?: boolean;
+};
+
 type CompanionJob = {
   id: string;
   slug: string;
@@ -65,6 +73,11 @@ export function LocalCompanionModal({
     ? projects.find((p) => p.slug === initialSlug) ?? null
     : null;
   const [selectedSlug, setSelectedSlug] = useState(() => initialSlug || projects[0]?.slug || "");
+  const [discoveredEnvs, setDiscoveredEnvs] = useState<CompanionEnv[]>([]);
+  const [selectedEnvCmd, setSelectedEnvCmd] = useState(() => {
+    const target = (initialSlug ? projects.find((p) => p.slug === initialSlug) : projects[0]) ?? null;
+    return (target?.local_python || defaultLocalPython || "").trim();
+  });
   const [activeJob, setActiveJob] = useState<CompanionJob | null>(null);
   const [runningMode, setRunningMode] = useState("");
   const [stopping, setStopping] = useState(false);
@@ -167,9 +180,49 @@ export function LocalCompanionModal({
     }
   }
 
+  // Discover healthy WSL2 GPU / Python environments as soon as companion connects
+  useEffect(() => {
+    if (!health?.ok) return;
+    let active = true;
+    void fetch(`${DEFAULT_COMPANION_URL}/discover-envs`, { cache: "no-store" })
+      .then((res) => (res.ok ? (res.json() as Promise<{ envs?: CompanionEnv[] }>) : null))
+      .then((data) => {
+        if (!active || !data?.envs?.length) return;
+        setDiscoveredEnvs(data.envs);
+        setSelectedEnvCmd((prev) => {
+          if (prev.trim()) return prev;
+          const preferred =
+            data.envs?.find((e) => e.isDefault) ??
+            data.envs?.find((e) => e.kind === "wsl-uv") ??
+            data.envs?.[0];
+          return preferred?.command || "";
+        });
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, [health?.ok]);
+
+  async function handleSelectEnv(nextCmd: string) {
+    const resolved = nextCmd === "__auto__" ? "" : nextCmd;
+    setSelectedEnvCmd(resolved);
+    const proj = projects.find((p) => p.slug === selectedSlug) ?? projects[0];
+    if (!proj) return;
+    try {
+      await apiResponse(`/projects/${proj.id}/settings`, {
+        method: "PATCH",
+        body: JSON.stringify({ local_python: resolved }),
+      });
+    } catch {
+      // Non-fatal: still uses selectedEnvCmd for this run
+    }
+  }
+
   async function runDirect(mode: "smoke" | "test" | "full") {
     const proj = projects.find((p) => p.slug === selectedSlug) ?? projects[0];
     if (!proj) return;
+    const effectivePython = selectedEnvCmd.trim() || proj.local_python || defaultLocalPython || "";
     setRunningMode(mode);
     try {
       const zipRes = await apiResponse(`/projects/${proj.id}/export`, {
@@ -177,7 +230,7 @@ export function LocalCompanionModal({
         body: JSON.stringify({
           code_source: proj.code_source,
           env_mode: proj.env_mode,
-          local_python: proj.local_python || defaultLocalPython,
+          local_python: effectivePython,
           data_path: proj.data_dir || "",
         }),
       });
@@ -190,6 +243,7 @@ export function LocalCompanionModal({
         body: JSON.stringify({
           slug: proj.slug,
           mode,
+          local_python: effectivePython,
           zip_base64: zipBase64,
         }),
       });
@@ -362,6 +416,35 @@ export function LocalCompanionModal({
                 ))}
               </div>
             </div>
+            <div className="companion-env-row">
+              <span className="companion-env-label">{t("运行环境")}</span>
+              <div className="companion-env-picker">
+                <Select
+                  value={selectedEnvCmd || "__auto__"}
+                  onValueChange={(value) => void handleSelectEnv(value)}
+                >
+                  <SelectTrigger aria-label={t("选择本项目运行环境")}>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="__auto__">
+                      {t("自动复用本机 WSL2 GPU/PyTorch 环境（推荐）")}
+                    </SelectItem>
+                    {selectedEnvCmd && !discoveredEnvs.some((e) => e.command === selectedEnvCmd) && (
+                      <SelectItem value={selectedEnvCmd}>{selectedEnvCmd}</SelectItem>
+                    )}
+                    {discoveredEnvs.map((env) => (
+                      <SelectItem key={env.command} value={env.command}>
+                        {env.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+            <p className="companion-chain-hint">
+              {t("运行链路：自动解包项目代码 → 复用选中的 WSL2 GPU 环境 → 执行 run.sh（多个 PyTorch/GPU 项目直接共用同一套 WSL2 环境，无需在 Windows F 盘重复配置 .venv）")}
+            </p>
           </div>
         )}
 

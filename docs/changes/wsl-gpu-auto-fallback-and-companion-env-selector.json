@@ -1,0 +1,62 @@
+{
+  "change": {
+    "id": "wsl-gpu-auto-fallback-and-companion-env-selector",
+    "date": "2026-12-22",
+    "title": {
+      "zh-CN": "本机直跑自动复用 WSL2 GPU 环境并内置可视化环境选择与运行链路说明",
+      "en": "Auto-discover shared WSL2 GPU venv in run.sh & inline runtime selector in Local Companion modal"
+    },
+    "summary": {
+      "zh-CN": "根治未单独配环境或旧 Windows 损坏 .venv 导致的 ModuleNotFoundError（如 No module named 'numpy'）：1) api/project_templates.py 的 run.sh 兜底分支自动探测本机健康的 WSL2 PyTorch/NumPy 虚拟环境（优先复用 ~/assignment*/.venv 与 ~/.local/share/torchcode-venvs/*）；2) 本机伴侣升级至 v1.5，启动前先校验 Windows python.exe 可用性，损坏时自动无缝切回 WSL2 GPU 底座；3) 在「本机直跑」弹窗内直接集成自动发现的环境选择器与 1 行运行链路说明，修改后自动记住到项目设置。",
+      "en": "Eliminated ModuleNotFoundError (e.g. No module named 'numpy') when projects have no per-project WSL env or point to a broken Windows .venv: (1) _render_run_sh now auto-discovers healthy shared WSL2 PyTorch/NumPy virtualenvs before falling back to system python3; (2) Local Companion v1.5 probes explicit Windows python.exe paths before using them and seamlessly falls back to WSL2 GPU; (3) LocalCompanionModal now shows a live auto-discovered runtime selector (persisted via PATCH /api/projects/{id}/settings) plus a concise execution-chain explanation."
+    }
+  },
+  "problem": {
+    "key": "torchcode-build.wsl-shared-gpu-env-selector",
+    "title": "按优先级自动挑选可用的共享 GPU / Python 虚拟环境",
+    "title_en": "Select the Best Shared GPU or Python Virtualenv by Capability",
+    "difficulty": "Easy",
+    "categories": [
+      "平台架构、测试与运维/沙箱执行与进程调度"
+    ],
+    "description": "实现 `pick_best_runtime(candidates: list[dict]) -> str | None`，模拟 TorchCode 本机伴侣与 `run.sh` 在多环境之间自动选择最佳运行环境的策略。\n\n### 函数签名\n```python\ndef pick_best_runtime(candidates: list[dict]) -> str | None:\n    pass\n```\n\n### 行为要求\n- 每个候选项包含 `path: str`、`executable: bool`、`has_torch: bool`、`has_numpy: bool`、`has_cuda: bool`。\n- 跳过 `executable == False` 的损坏环境。\n- 按优先级选出第一个满足条件的路径：\n  1. 同时具备 `has_torch`、`has_numpy`、`has_cuda`（优先 WSL2 GPU 环境）；\n  2. 同时具备 `has_torch`、`has_numpy`；\n  3. 具备 `has_numpy`；\n  4. 任意可执行的 `path`。\n- 若无任何可执行环境，返回 `None`。",
+    "description_en": "Implement `pick_best_runtime(candidates: list[dict]) -> str | None` modeling TorchCode's shared GPU/Python runtime auto-selection.\n\n### Signature\n```python\ndef pick_best_runtime(candidates: list[dict]) -> str | None:\n    pass\n```\n\n### Requirements\n- Each candidate dict has `path: str`, `executable: bool`, `has_torch: bool`, `has_numpy: bool`, `has_cuda: bool`.\n- Skip broken candidates where `executable` is False.\n- Pick the first matching path in priority order: (1) torch+numpy+cuda, (2) torch+numpy, (3) numpy, (4) any executable path. Return `None` if none are executable.",
+    "examples": [
+      {
+        "input": "pick_best_runtime([{\"path\": \"win.exe\", \"executable\": False, \"has_torch\": True, \"has_numpy\": True, \"has_cuda\": True}, {\"path\": \"/usr/bin/python3\", \"executable\": True, \"has_torch\": False, \"has_numpy\": False, \"has_cuda\": False}, {\"path\": \"~/assignment2/.venv/bin/python\", \"executable\": True, \"has_torch\": True, \"has_numpy\": True, \"has_cuda\": True}])",
+        "output": "'~/assignment2/.venv/bin/python'",
+        "explanation": "跳过不可执行的损坏 Windows venv，优先选中具备 CUDA + PyTorch + NumPy 的 WSL2 共享环境。",
+        "explanation_en": "Skips the broken Windows venv and selects the executable CUDA+PyTorch+NumPy WSL2 venv."
+      },
+      {
+        "input": "pick_best_runtime([{\"path\": \"/usr/bin/python3\", \"executable\": True, \"has_torch\": False, \"has_numpy\": False, \"has_cuda\": False}, {\"path\": \"~/cpu/.venv/bin/python\", \"executable\": True, \"has_torch\": False, \"has_numpy\": True, \"has_cuda\": False}])",
+        "output": "'~/cpu/.venv/bin/python'",
+        "explanation": "无 GPU/PyTorch 环境时优先选择带 NumPy 的虚拟环境而非裸系统 python3。",
+        "explanation_en": "Prefers a NumPy-capable venv over bare system python3 when no GPU PyTorch env exists."
+      }
+    ],
+    "initial_code": "# ✏️ YOUR IMPLEMENTATION HERE\n\ndef pick_best_runtime(candidates: list[dict]) -> str | None:\n    pass\n",
+    "solution": "### 背景与直觉\n在同时存在多个课程目录与系统 Python 的机器上，如果项目未单独绑定环境就直接落回裸 `/usr/bin/python3`，往往会立即报 `ModuleNotFoundError: No module named 'numpy'`。按能力分级自动兜底可以做到“零手动配路径”。\n\n### 核心思路与手算推演\n先过滤掉 `executable == False` 的损坏环境，再按 4 个能力档位依次扫一遍返回首个命中项即可，保证同档位下保持输入先后顺序。\n\n### 完整代码\n```python\ndef pick_best_runtime(candidates: list[dict]) -> str | None:\n    valid = [c for c in candidates if c.get(\"executable\")]\n    if not valid:\n        return None\n    tiers = (\n        lambda c: c.get(\"has_torch\") and c.get(\"has_numpy\") and c.get(\"has_cuda\"),\n        lambda c: c.get(\"has_torch\") and c.get(\"has_numpy\"),\n        lambda c: c.get(\"has_numpy\"),\n        lambda c: True,\n    )\n    for pred in tiers:\n        for item in valid:\n            if pred(item):\n                return item[\"path\"]\n    return None\n```\n\n### 复杂度分析\n时间复杂度 `O(N)`（常数 4 轮线性扫描），空间复杂度 `O(N)`。\n\n### 常见误区\n忘记先校验 `executable` 会把指向已卸载基础 Python 的损坏 Windows `.venv` 当成最优环境。\n\n**一句话记住**：先验可执行性，再按 CUDA+PyTorch → PyTorch → NumPy → 兜底逐级挑选。",
+    "solution_en": "### Context & Intuition\nFalling back directly to bare `/usr/bin/python3` triggers `ModuleNotFoundError: No module named 'numpy'` even when a healthy shared GPU virtualenv already exists in WSL2.\n\n### Core Idea & Hand-Worked Trace\nFilter out non-executable/broken candidates first, then check four capability tiers in priority order while preserving candidate ordering within each tier.\n\n### Complete Code\n```python\ndef pick_best_runtime(candidates: list[dict]) -> str | None:\n    valid = [c for c in candidates if c.get(\"executable\")]\n    if not valid:\n        return None\n    tiers = (\n        lambda c: c.get(\"has_torch\") and c.get(\"has_numpy\") and c.get(\"has_cuda\"),\n        lambda c: c.get(\"has_torch\") and c.get(\"has_numpy\"),\n        lambda c: c.get(\"has_numpy\"),\n        lambda c: True,\n    )\n    for pred in tiers:\n        for item in valid:\n            if pred(item):\n                return item[\"path\"]\n    return None\n```\n\n### Complexity Analysis\nTime `O(N)`, extra space `O(N)`.\n\n### Common Pitfalls\nNot checking `executable` selects broken `.venv` launchers whose base Python was uninstalled.\n\n**Key Takeaway**: Probe executability first, then pick by capability tier.",
+    "test_cases": [
+      {
+        "id": "skips_broken_picks_gpu",
+        "name": "跳过损坏环境并优先选 CUDA PyTorch",
+        "enabled": true,
+        "code": "cands = [\n    {'path': 'F:/broken/.venv/Scripts/python.exe', 'executable': False, 'has_torch': True, 'has_numpy': True, 'has_cuda': True},\n    {'path': '/usr/bin/python3', 'executable': True, 'has_torch': False, 'has_numpy': False, 'has_cuda': False},\n    {'path': '~/assignment2/.venv/bin/python', 'executable': True, 'has_torch': True, 'has_numpy': True, 'has_cuda': True},\n]\nassert pick_best_runtime(cands) == '~/assignment2/.venv/bin/python'"
+      },
+      {
+        "id": "falls_back_to_numpy_then_bare",
+        "name": "无 GPU 时逐级回退至 NumPy 与基础 Python",
+        "enabled": true,
+        "code": "assert pick_best_runtime([\n    {'path': '/usr/bin/python3', 'executable': True, 'has_torch': False, 'has_numpy': False, 'has_cuda': False},\n    {'path': '~/np/.venv/bin/python', 'executable': True, 'has_torch': False, 'has_numpy': True, 'has_cuda': False},\n]) == '~/np/.venv/bin/python'\nassert pick_best_runtime([\n    {'path': '/usr/bin/python3', 'executable': True, 'has_torch': False, 'has_numpy': False, 'has_cuda': False},\n]) == '/usr/bin/python3'"
+      },
+      {
+        "id": "all_broken_returns_none",
+        "name": "全部损坏时返回 None",
+        "enabled": true,
+        "code": "assert pick_best_runtime([{'path': 'bad', 'executable': False, 'has_torch': True, 'has_numpy': True, 'has_cuda': True}]) is None\nassert pick_best_runtime([]) is None"
+      }
+    ]
+  }
+}
