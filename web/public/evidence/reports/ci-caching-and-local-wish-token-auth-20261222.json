@@ -1,0 +1,40 @@
+{
+  "protocol": 2,
+  "date": "2026-12-22",
+  "previous_release": "wishlist-i18n-reverse-template-fix-and-latest-first-timestamps",
+  "current_release": "ci-caching-and-local-wish-token-auth",
+  "comparison_id": "wishlist-delete-20261220",
+  "profile": "windows-local-v2",
+  "runs": 9,
+  "dataset_sha256": "9940cfac68f8d6a88e25541e015c3f5cf57e9b065a60d71c32993d025c10918e",
+  "metrics": {
+    "library-desktop": {
+      "before_ms": 141,
+      "after_ms": 141,
+      "delta_pct": 0.0
+    },
+    "problem-desktop": {
+      "before_ms": 129,
+      "after_ms": 133,
+      "delta_pct": 3.1
+    },
+    "library-mobile": {
+      "before_ms": 898,
+      "after_ms": 942,
+      "delta_pct": 4.9
+    },
+    "problem-mobile": {
+      "before_ms": 927,
+      "after_ms": 953,
+      "delta_pct": 2.8
+    }
+  },
+  "measurement_scope": "Single before/after pair on frozen data. Candidate workflows, 93/93 course reference checks, and 23/23 wish pool API/CLI tests passed. Timing differences are descriptive.",
+  "validation": {
+    "wish_api_and_cli_tests": 23,
+    "backend_result": "passed",
+    "ci_caching_workflow_updated": "passed",
+    "pc_bound_wish_auth_cli": "passed",
+    "workflow_failures": 0
+  }
+}

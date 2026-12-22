@@ -220,6 +220,20 @@
   ],
   "changes": [
     {
+      "id": "ci-caching-and-local-wish-token-auth",
+      "date": "2026-12-22",
+      "title": {
+        "zh-CN": "CI/构建多层缓存提速与本机专用许愿池令牌配置（~/.torchcode/wish.json）",
+        "en": "Multi-layer CI build caching and PC-bound wish pool token auth (~/.torchcode/wish.json)"
+      },
+      "summary": {
+        "zh-CN": "围绕构建耗时与凭证安全完成两项基础提效：1）在 .github/workflows/ci.yml 中为 web/node_modules、web/.next/cache、pip 与 Playwright Chromium 增加缓存（缓存命中时跳过 61 秒 npm ci 与 170 MB 浏览器重复下载），在 deploy.yml 中为历史每日见闻备份清理增加一次性标记避免每次部署扫描备份；2）在 scripts/wish.py 新增 auth / whoami 命令，支持将专用 TORCHCODE_WISH_TOKEN 仅保存在当前电脑 ~/.torchcode/wish.json（不进仓库、自动脱敏、换电脑需重新授权），彻底免去每次开工在对话中重复粘贴账号或 VPS 密码。",
+        "en": "Ship two foundational workflow upgrades: (1) cache web/node_modules, web/.next/cache, pip, and Playwright Chromium in .github/workflows/ci.yml (skipping 61s npm ci and repeated 170 MB browser downloads on cache hit) and guard legacy daily-news backup purging with a one-time state marker in deploy.yml; (2) add auth and whoami subcommands to scripts/wish.py storing the scoped TORCHCODE_WISH_TOKEN locally in ~/.torchcode/wish.json (never committed, masked in output, PC-bound) so agents never need account or VPS passwords pasted in chat."
+      },
+      "problemKey": "torchcode-build.resolve-layered-cli-config",
+      "problemId": "custom_23be8d48f7995a3cb8aa007eec3891cf"
+    },
+    {
       "id": "wishlist-i18n-reverse-template-fix-and-latest-first-timestamps",
       "date": "2026-12-20",
       "title": {

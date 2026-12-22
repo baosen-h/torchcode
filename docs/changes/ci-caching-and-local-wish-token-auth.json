@@ -1,0 +1,62 @@
+{
+  "change": {
+    "id": "ci-caching-and-local-wish-token-auth",
+    "date": "2026-12-22",
+    "title": {
+      "zh-CN": "CI/构建多层缓存提速与本机专用许愿池令牌配置（~/.torchcode/wish.json）",
+      "en": "Multi-layer CI build caching and PC-bound wish pool token auth (~/.torchcode/wish.json)"
+    },
+    "summary": {
+      "zh-CN": "围绕构建耗时与凭证安全完成两项基础提效：1）在 .github/workflows/ci.yml 中为 web/node_modules、web/.next/cache、pip 与 Playwright Chromium 增加缓存（缓存命中时跳过 61 秒 npm ci 与 170 MB 浏览器重复下载），在 deploy.yml 中为历史每日见闻备份清理增加一次性标记避免每次部署扫描备份；2）在 scripts/wish.py 新增 auth / whoami 命令，支持将专用 TORCHCODE_WISH_TOKEN 仅保存在当前电脑 ~/.torchcode/wish.json（不进仓库、自动脱敏、换电脑需重新授权），彻底免去每次开工在对话中重复粘贴账号或 VPS 密码。",
+      "en": "Ship two foundational workflow upgrades: (1) cache web/node_modules, web/.next/cache, pip, and Playwright Chromium in .github/workflows/ci.yml (skipping 61s npm ci and repeated 170 MB browser downloads on cache hit) and guard legacy daily-news backup purging with a one-time state marker in deploy.yml; (2) add auth and whoami subcommands to scripts/wish.py storing the scoped TORCHCODE_WISH_TOKEN locally in ~/.torchcode/wish.json (never committed, masked in output, PC-bound) so agents never need account or VPS passwords pasted in chat."
+    }
+  },
+  "problem": {
+    "key": "torchcode-build.resolve-layered-cli-config",
+    "title": "按优先级合并环境变量与本机配置文件并脱敏展示令牌",
+    "title_en": "Resolve layered env/file CLI config and mask bearer tokens",
+    "difficulty": "Easy",
+    "categories": [
+      "Web 开发与数据工程/数据管线、备份与发布"
+    ],
+    "description": "实现 `resolve_cli_auth(env, file_config, default_url)` 与 `mask_secret(secret)`，用于按“环境变量 > 本机配置 > 默认值”解析 CLI 连接参数，并在终端安全脱敏打印令牌。\n\n### 函数签名\n```python\ndef resolve_cli_auth(\n    env: dict[str, str],\n    file_config: dict[str, str],\n    default_url: str = \"http://127.0.0.1:8000\",\n) -> tuple[str, str]:\n    pass\n\ndef mask_secret(secret: str) -> str:\n    pass\n```\n\n### 行为要求\n- `resolve_cli_auth` 解析 `(api_url, token)`：`api_url` 依次取 `env.get(\"TORCHCODE_API_URL\")`、`file_config.get(\"api_url\")`、`default_url` 中首个去空白后非空的值，并移除末尾所有 `/`。\n- `token` 依次取 `env.get(\"TORCHCODE_WISH_TOKEN\")`、`file_config.get(\"token\")` 中首个去空白后非空的值，均不存在时返回 `\"\"`。\n- `mask_secret(secret)` 先去除首尾空白：为空返回 `\"\"`；长度 `<= 8` 返回 `\"****\"`；长度 `> 8` 返回 `前 4 位 + \"...\" + 后 4 位`。\n- 不修改输入字典。",
+    "description_en": "Implement `resolve_cli_auth(env, file_config, default_url)` and `mask_secret(secret)` to resolve CLI credentials with `env > local file > default` precedence and safely mask tokens for terminal output.\n\n### Signature\n```python\ndef resolve_cli_auth(\n    env: dict[str, str],\n    file_config: dict[str, str],\n    default_url: str = \"http://127.0.0.1:8000\",\n) -> tuple[str, str]:\n    pass\n\ndef mask_secret(secret: str) -> str:\n    pass\n```\n\n### Requirements\n- `resolve_cli_auth` returns `(api_url, token)`. Pick the first non-blank stripped value for `api_url` from `env.get(\"TORCHCODE_API_URL\")`, `file_config.get(\"api_url\")`, then `default_url`, stripping trailing `/` characters.\n- Pick the first non-blank stripped value for `token` from `env.get(\"TORCHCODE_WISH_TOKEN\")`, then `file_config.get(\"token\")`, defaulting to `\"\"`.\n- `mask_secret(secret)` strips whitespace first: empty returns `\"\"`, length `<= 8` returns `\"****\"`, and length `> 8` returns `first 4 chars + \"...\" + last 4 chars`.\n- Never mutate input dicts.",
+    "examples": [
+      {
+        "input": "resolve_cli_auth({}, {'api_url': 'https://site.org/', 'token': 'abcdef123456'})",
+        "output": "('https://site.org', 'abcdef123456')",
+        "explanation": "环境变量为空时回退到本机配置，并去掉 URL 末尾斜杠。",
+        "explanation_en": "Falls back to local file config when env is empty and trims trailing slash."
+      },
+      {
+        "input": "mask_secret('tc_token_9988')",
+        "output": "'tc_t...9988'",
+        "explanation": "长度大于 8 时仅保留前 4 位与后 4 位。",
+        "explanation_en": "Preserves only the first 4 and last 4 characters when length exceeds 8."
+      }
+    ],
+    "initial_code": "# ✏️ YOUR IMPLEMENTATION HERE\n\ndef resolve_cli_auth(\n    env: dict[str, str],\n    file_config: dict[str, str],\n    default_url: str = \"http://127.0.0.1:8000\",\n) -> tuple[str, str]:\n    pass\n\ndef mask_secret(secret: str) -> str:\n    pass\n",
+    "solution": "### 背景与直觉\n把专用令牌落盘在本机 `~/.torchcode/wish.json`、同时允许临时用环境变量覆盖，既能做到当前电脑免密复用，又能保证换机器自动隔离；日志打印时必须对令牌脱敏。\n\n### 核心思路与手算推演\n编写辅助逻辑按顺序选取首个 `.strip()` 后非空的字符串，对 `api_url` 再做 `.rstrip('/')`。`mask_secret` 根据去空白后的长度分 3 段处理：`0` 返回空、`<= 8` 返回 `\"****\"`、`> 8` 拼接前后各 4 位。\n\n### 完整代码\n```python\ndef resolve_cli_auth(\n    env: dict[str, str],\n    file_config: dict[str, str],\n    default_url: str = \"http://127.0.0.1:8000\",\n) -> tuple[str, str]:\n    def first_non_empty(*values: str | None) -> str:\n        for v in values:\n            if v is not None and v.strip():\n                return v.strip()\n        return \"\"\n\n    api_url = first_non_empty(\n        env.get(\"TORCHCODE_API_URL\"),\n        file_config.get(\"api_url\"),\n        default_url,\n    ).rstrip(\"/\")\n    token = first_non_empty(\n        env.get(\"TORCHCODE_WISH_TOKEN\"),\n        file_config.get(\"token\"),\n    )\n    return api_url, token\n\ndef mask_secret(secret: str) -> str:\n    cleaned = (secret or \"\").strip()\n    if not cleaned:\n        return \"\"\n    if len(cleaned) <= 8:\n        return \"****\"\n    return f\"{cleaned[:4]}...{cleaned[-4:]}\"\n```\n\n### 复杂度分析\n两个函数均为常数次字段读取与线性切片，时间与额外空间复杂度均为 $O(L)$（$L$ 为输入字符串长度）。\n\n### 常见误区\n用 `env.get(...) or file_config.get(...)` 而不先 `.strip()` 时，纯空白环境变量会错误地覆盖本机配置；对短令牌也取前后 4 位会泄露整条密钥。\n\n**一句话记住**\n先 `strip()` 再按 `env > file > default` 回退，短令牌全掩码、长令牌只露头尾 4 位。",
+    "solution_en": "### Context & Intuition\nStoring a scoped bearer token in `~/.torchcode/wish.json` while allowing env-var overrides gives zero-friction reuse on one PC without committing secrets or trusting other machines, and masking prevents accidental leakage in logs.\n\n### Core Idea & Hand-Worked Trace\nPick the first non-blank stripped value in precedence order (`env > file > default`), trim trailing `/` from `api_url`, and mask secrets into `\"\"`, `\"****\"`, or `head4...tail4`.\n\n### Complete Code\n```python\ndef resolve_cli_auth(\n    env: dict[str, str],\n    file_config: dict[str, str],\n    default_url: str = \"http://127.0.0.1:8000\",\n) -> tuple[str, str]:\n    def first_non_empty(*values: str | None) -> str:\n        for v in values:\n            if v is not None and v.strip():\n                return v.strip()\n        return \"\"\n\n    api_url = first_non_empty(\n        env.get(\"TORCHCODE_API_URL\"),\n        file_config.get(\"api_url\"),\n        default_url,\n    ).rstrip(\"/\")\n    token = first_non_empty(\n        env.get(\"TORCHCODE_WISH_TOKEN\"),\n        file_config.get(\"token\"),\n    )\n    return api_url, token\n\ndef mask_secret(secret: str) -> str:\n    cleaned = (secret or \"\").strip()\n    if not cleaned:\n        return \"\"\n    if len(cleaned) <= 8:\n        return \"****\"\n    return f\"{cleaned[:4]}...{cleaned[-4:]}\"\n```\n\n### Complexity Analysis\nConstant-number lookups and linear slicing over input length $L$: $O(L)$ time and space.\n\n### Common Pitfalls\nUsing raw `or` without `.strip()` lets a whitespace-only env var shadow a valid file config; slicing short tokens reveals the whole secret.\n\n**Key Takeaway**\nStrip before falling back (`env > file > default`), and never expose short secrets when masking.",
+    "test_cases": [
+      {
+        "id": "precedence",
+        "name": "环境变量优先且忽略空白",
+        "enabled": true,
+        "code": "fc = {'api_url': 'https://a.org///', 'token': 'file_tok_12345'}\nassert resolve_cli_auth({}, fc) == ('https://a.org', 'file_tok_12345')\nassert resolve_cli_auth({'TORCHCODE_API_URL': '  ', 'TORCHCODE_WISH_TOKEN': 'env_tok_99999'}, fc) == ('https://a.org', 'env_tok_99999')\nassert resolve_cli_auth({'TORCHCODE_API_URL': 'http://x:8000/'}, fc) == ('http://x:8000', 'file_tok_12345')"
+      },
+      {
+        "id": "defaults",
+        "name": "默认地址与空令牌",
+        "enabled": true,
+        "code": "assert resolve_cli_auth({}, {}) == ('http://127.0.0.1:8000', '')\nassert resolve_cli_auth({}, {}, 'https://d.io/') == ('https://d.io', '')"
+      },
+      {
+        "id": "masking",
+        "name": "长短令牌脱敏边界",
+        "enabled": true,
+        "code": "assert mask_secret('') == ''\nassert mask_secret('   ') == ''\nassert mask_secret('12345678') == '****'\nassert mask_secret('123456789') == '1234...6789'\nassert mask_secret('  tc_secret_9988  ') == 'tc_s...9988'"
+      }
+    ]
+  }
+}

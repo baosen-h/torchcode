@@ -322,6 +322,21 @@ class WishPoolTests(unittest.TestCase):
         self.assertEqual(updated.status_code, 200, updated.text)
         self.assertEqual(self.client.get(item["url"]).content, b"\x89PNG\r\n\x1a\n-annotated-bytes")
 
+    def test_wish_cli_local_config_precedence_and_masking(self):
+        import os
+        from scripts import wish as wish_cli
+
+        cfg = Path(self._directory.name) / "wish.json"
+        wish_cli.save_local_config("https://torchcode.duckdns.org/", "tc_secret_token_9988", cfg)
+        with patch.dict(os.environ, {}, clear=False):
+            os.environ.pop("TORCHCODE_API_URL", None)
+            os.environ.pop("TORCHCODE_WISH_TOKEN", None)
+            self.assertEqual(wish_cli.resolve_connection(cfg), ("https://torchcode.duckdns.org", "tc_secret_token_9988"))
+        with patch.dict(os.environ, {"TORCHCODE_API_URL": "http://127.0.0.1:8000/", "TORCHCODE_WISH_TOKEN": "env_tok_1234"}):
+            self.assertEqual(wish_cli.resolve_connection(cfg), ("http://127.0.0.1:8000", "env_tok_1234"))
+        self.assertEqual(wish_cli.mask_token("tc_secret_token_9988"), "tc_s…9988")
+        self.assertEqual(wish_cli.mask_token("short"), "****")
+
 
 if __name__ == "__main__":
     unittest.main()

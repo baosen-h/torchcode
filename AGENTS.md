@@ -39,4 +39,4 @@
 3. 交付与自动合并：同一批许愿实现完毕后，跑通单测、`npm run build`、性能基准及全部门禁（`check_architecture.py` / `check_release_evidence.py` / `publish_transparency.py`），直接合入并推送 `main`（自动触发 VPS 部署，无需额外留置待审分支/PR），随后对本批每条许愿执行 `python scripts/wish.py done <id> --merged --note "<交付摘要>"`。
 4. 遇错或明确阻塞时不死循环、不强推：执行 `python scripts/wish.py block <id> "<原因>"` 并向用户说明。
 
-环境变量：`TORCHCODE_API_URL`（默认 `http://127.0.0.1:8000`）与 `TORCHCODE_WISH_TOKEN`（本地 Agent 访问 `/api/wishes` 的 Bearer 令牌；未配置时可由用户授权会话登录）。
+环境变量与本机凭证：`TORCHCODE_API_URL`（默认 `http://127.0.0.1:8000`）与 `TORCHCODE_WISH_TOKEN`（仅限 `/api/wishes` 的专用 Bearer 令牌）；也可通过 `python scripts/wish.py auth --url https://torchcode.duckdns.org --token <token>` 一次性保存在本机 `~/.torchcode/wish.json`（不进仓库、换电脑需重新配置，避免在对话中重复粘贴账号密码）。
