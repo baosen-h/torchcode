@@ -48,6 +48,8 @@ import {
 type WishStatus =
   "draft" | "ready" | "running" | "in_review" | "done" | "blocked";
 type WishScope = "ui" | "api" | "docs" | "course" | "ops";
+type NewWishScope = WishScope | "auto";
+const WISHLIST_PREFS_KEY = "torchcode_wishlist_prefs_v1";
 type Attachment = {
   id: string;
   filename: string;
@@ -236,6 +238,30 @@ export function WishlistBoard({
     return sortWishesLatestFirst(initialSnapshot.wishes)[0]?.id ?? "";
   });
   const [filter, setFilter] = useState<(typeof FILTERS)[number]>("all");
+  const prefsHydrated = useRef(false);
+
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem(WISHLIST_PREFS_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw) as { sortMode?: string; filter?: string };
+        if (parsed.sortMode === "latest" || parsed.sortMode === "queue") {
+          setSortMode(parsed.sortMode);
+        }
+        if (parsed.filter && (FILTERS as readonly string[]).includes(parsed.filter)) {
+          setFilter(parsed.filter as (typeof FILTERS)[number]);
+        }
+      }
+    } catch { /* ignore storage errors */ }
+    prefsHydrated.current = true;
+  }, []);
+
+  useEffect(() => {
+    if (!prefsHydrated.current) return;
+    try {
+      localStorage.setItem(WISHLIST_PREFS_KEY, JSON.stringify({ sortMode, filter }));
+    } catch { /* ignore storage errors */ }
+  }, [sortMode, filter]);
   const [query, setQuery] = useState("");
   const [error, setError] = useState("");
   const [isLoading, setIsLoading] = useState(!initialSnapshot);
@@ -787,7 +813,7 @@ export function WishlistBoard({
                       )}
                     </span>
                   </button>
-                  <span className="wishlist-chip wishlist-scope">
+                  <span className={`wishlist-chip wishlist-scope scope-${wish.scope}`}>
                     {t(SCOPE_LABELS[wish.scope])}
                   </span>
                 </div>
@@ -901,7 +927,7 @@ export function WishlistBoard({
                     </div>
                   )}
                   <div className="wishlist-row-meta">
-                    <span className="wishlist-chip">{t(SCOPE_LABELS[selected.scope])}</span>
+                    <span className={`wishlist-chip wishlist-scope scope-${selected.scope}`}>{t(SCOPE_LABELS[selected.scope])}</span>
                     <span
                       className={`wishlist-state status-${selected.status}`}
                     >
@@ -1638,7 +1664,7 @@ function NewWishModal({
 }) {
   const { t } = useLanguage();
   const [title, setTitle] = useState("");
-  const [scope, setScope] = useState<WishScope>("ui");
+  const [scope, setScope] = useState<NewWishScope>("auto");
   const [priority, setPriority] = useState("3");
   const [spec, setSpec] = useState("");
   const [pin, setPin] = useState(false);
@@ -1799,12 +1825,15 @@ function NewWishModal({
                   {t("范围")}
                   <Select
                     value={scope}
-                    onValueChange={(value) => setScope(value as WishScope)}
+                    onValueChange={(value) => setScope(value as NewWishScope)}
                   >
                     <SelectTrigger className="wishlist-select">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
+                      <SelectItem value="auto">
+                        {t("自动识别分类（推荐）")}
+                      </SelectItem>
                       {SCOPES.map((item) => (
                         <SelectItem key={item} value={item}>
                           {t(SCOPE_LABELS[item])}

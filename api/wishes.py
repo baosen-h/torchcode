@@ -31,9 +31,74 @@ from api.library import timestamp
 
 WishStatus = Literal["draft", "ready", "running", "in_review", "done", "blocked"]
 WishScope = Literal["ui", "api", "docs", "course", "ops"]
+WishScopeInput = Literal["auto", "ui", "api", "docs", "course", "ops"]
 
 STATUSES = ("draft", "ready", "running", "in_review", "done", "blocked")
 SCOPES = ("ui", "api", "docs", "course", "ops")
+
+
+def infer_wish_scope(title: str, spec_md: str = "") -> WishScope:
+    """Infer the most accurate domain scope from a wish's title and spec."""
+    text = f"{title or ''}\n{spec_md or ''}".lower()
+    # 1. Runtime / WSL / GPU / Companion / Cross-PC / Agent Ops
+    ops_hits = sum(
+        1 for kw in (
+            "wsl", "gpu", "cuda", ".venv", "venv", "本机伴侣", "本机直跑", "another pc",
+            ".bat", "powershell", "garbled", "乱码", "vps", "deploy", "部署",
+            "agent", "concurrent", "并发", "batch", "serval job", "take the job",
+            "自动消费", "torchcode_local", "运行环境", "local companion",
+        ) if kw in text
+    )
+    # 2. Standards / Docs / Bookshelf / Notes / PDF
+    docs_hits = sum(
+        1 for kw in (
+            "standard", "标准", ".md", "dailynew", "dailynews", "书架", "bookshelf",
+            "document", "文档", "notes", "笔记", "批注", "pdf", "阅读",
+        ) if kw in text
+    )
+    # 3. Problem Bank / Course / Import / Multi-language Coding
+    course_hits = sum(
+        1 for kw in (
+            "random problem", "随机推荐", "题库", "题目", "批量导入", "problem-import",
+            "other type code", "c++", "题解", "题集", "study plan", "webai code",
+        ) if kw in text
+    )
+    # 4. API / Persistence / Prompt / Data State
+    api_hits = sum(
+        1 for kw in (
+            "prompt", "提示词", "remeber", "remember", "记住", "记忆",
+            "handoff", "feedback", "回复", "401", "sqlite", "api", "database",
+            "japan", "japanese", "日语", "中英文", "分类", "界面与体", "界面与体检",
+        ) if kw in text
+    )
+    # Explicit UI / Visual Asset / Layout signals
+    ui_hits = sum(
+        1 for kw in (
+            "ui", "icon", "图标", "font", "字体", "effect", "特效", "asset", "assert",
+            "视觉资产", "wallpaper", "壁纸", "nano banana", "layout", "fold", "折叠",
+            "border", "gemini", "one screen", "一屏", "overflow", "ugly", "messy",
+            "line", "height", "hight", "anime", "visual", "label",
+        ) if kw in text
+    )
+    # Strong title-level overrides for crystal-clear categories
+    title_low = (title or "").lower()
+    if any(kw in title_low for kw in ("wsl", "gpu", "another pc", "garbled", "本机伴侣", "本机直跑", "take the job", "serval job", "agent-friendly")):
+        return "ops"
+    if any(kw in title_low for kw in ("standard", "notes", "书架", "document")):
+        return "docs"
+    if any(kw in title_low for kw in ("random problem", "other type code", "webai code")):
+        return "course"
+    if any(kw in title_low for kw in ("prompt", "handoff", "remeber", "remember", "japan", "界面与体")):
+        return "api"
+    scores = [
+        ("ops", ops_hits),
+        ("docs", docs_hits),
+        ("course", course_hits),
+        ("api", api_hits),
+        ("ui", ui_hits),
+    ]
+    best_scope, best_score = max(scores, key=lambda pair: pair[1])
+    return best_scope if best_score > 0 else "ui"
 OPEN_STATUSES = ("ready", "running", "in_review")
 MAX_SPEC_CHARS = 20_000
 MAX_TITLE_CHARS = 120
@@ -51,7 +116,7 @@ class WishCreate(BaseModel):
     model_config = {"extra": "forbid"}
     title: str = Field(min_length=1, max_length=MAX_TITLE_CHARS)
     spec_md: str = Field(default="", max_length=MAX_SPEC_CHARS)
-    scope: WishScope = "ui"
+    scope: WishScopeInput = "auto"
     priority: int = Field(default=3, ge=1, le=5)
     status: Literal["draft", "ready"] = "ready"
     pin: bool = False
@@ -344,10 +409,11 @@ class WishStore:
             rank = 0 if body.pin or body.target_execution else self.next_rank(connection)
             if body.pin or body.target_execution:
                 connection.execute("UPDATE wishes SET rank = rank + 1")
+            resolved_scope = infer_wish_scope(body.title, body.spec_md) if body.scope == "auto" else body.scope
             connection.execute(
                 """INSERT INTO wishes (id, title, spec_md, scope, priority, rank, status, created_at, updated_at)
                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
-                (wish_id, body.title.strip(), body.spec_md.strip(), body.scope, body.priority, rank, body.status, now, now),
+                (wish_id, body.title.strip(), body.spec_md.strip(), resolved_scope, body.priority, rank, body.status, now, now),
             )
             if body.target_execution and body.status == "ready":
                 connection.execute(

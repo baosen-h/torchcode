@@ -688,66 +688,71 @@ export function ProjectAssemblerModal({
                       </SelectContent>
                     </Select>
                   </div>
-                  <label className="form-label">
+                  <div className="form-label">
                     {t(isIterating ? "同步新增配套题数" : "同步生成配套题数")}
-                    <div className="project-count-pills" role="radiogroup" aria-label={t(isIterating ? "同步新增配套题数" : "同步生成配套题数")}>
-                      <button
-                        type="button"
-                        className={`project-pill ${problemCount === null ? "is-active" : ""}`}
-                        onClick={() => {
-                          setProblemCount(null);
-                          setCustomCountInput("");
+                    <div className="project-count-row">
+                      <Select
+                        value={
+                          problemCount === null
+                            ? "auto"
+                            : [0, 1, 2, 4, 8].includes(problemCount) && (problemCount !== 0 || isIterating)
+                              ? String(problemCount)
+                              : "custom"
+                        }
+                        onValueChange={(val) => {
+                          if (val === "auto") {
+                            setProblemCount(null);
+                            setCustomCountInput("");
+                          } else if (val === "custom") {
+                            const fallback = problemCount && problemCount > 0 ? problemCount : 3;
+                            setProblemCount(fallback);
+                            setCustomCountInput(String(fallback));
+                          } else {
+                            const parsed = Number(val);
+                            setProblemCount(parsed);
+                            setCustomCountInput(parsed > 0 ? String(parsed) : "");
+                          }
                         }}
                       >
-                        {t("AI 自定")}
-                      </button>
-                      {isIterating && (
-                        <button
-                          type="button"
-                          className={`project-pill ${problemCount === 0 ? "is-active" : ""}`}
-                          title={t("仅改脚本 / 调整现有模块，不新增练习题")}
-                          onClick={() => {
-                            setProblemCount(0);
-                            setCustomCountInput("");
+                        <SelectTrigger aria-label={t(isIterating ? "同步新增配套题数" : "同步生成配套题数")}>
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="auto">{t("AI 自定（推荐）")}</SelectItem>
+                          {isIterating && (
+                            <SelectItem value="0">{t("0 题（仅改脚本 / 调整现有模块）")}</SelectItem>
+                          )}
+                          {[1, 2, 4, 8].map((count) => (
+                            <SelectItem key={count} value={String(count)}>
+                              {t("{0} 题", count)}
+                            </SelectItem>
+                          ))}
+                          <SelectItem value="custom">{t("自定义数量 (1–100)…")}</SelectItem>
+                        </SelectContent>
+                      </Select>
+                      {problemCount !== null && !([0, 1, 2, 4, 8].includes(problemCount) && (problemCount !== 0 || isIterating)) && (
+                        <input
+                          type="number"
+                          className="field project-count-input"
+                          min={1}
+                          max={100}
+                          placeholder={t("1–100")}
+                          aria-label={t("自定义题数 (1–100)")}
+                          value={customCountInput}
+                          onChange={(event) => {
+                            const raw = event.target.value;
+                            setCustomCountInput(raw);
+                            if (!raw.trim()) {
+                              setProblemCount(null);
+                              return;
+                            }
+                            const parsed = Math.max(1, Math.min(100, Math.round(Number(raw))));
+                            if (Number.isFinite(parsed)) setProblemCount(parsed);
                           }}
-                        >
-                          {t("0 题")}
-                        </button>
+                        />
                       )}
-                      {[1, 2, 4, 8].map((count) => (
-                        <button
-                          key={count}
-                          type="button"
-                          className={`project-pill ${problemCount === count ? "is-active" : ""}`}
-                          onClick={() => {
-                            setProblemCount(count);
-                            setCustomCountInput(String(count));
-                          }}
-                        >
-                          {t("{0} 题", count)}
-                        </button>
-                      ))}
-                      <input
-                        type="number"
-                        className="field project-count-input"
-                        min={1}
-                        max={100}
-                        placeholder={t("1–100")}
-                        aria-label={t("自定义题数 (1–100)")}
-                        value={customCountInput}
-                        onChange={(event) => {
-                          const raw = event.target.value;
-                          setCustomCountInput(raw);
-                          if (!raw.trim()) {
-                            setProblemCount(null);
-                            return;
-                          }
-                          const parsed = Math.max(1, Math.min(100, Math.round(Number(raw))));
-                          if (Number.isFinite(parsed)) setProblemCount(parsed);
-                        }}
-                      />
                     </div>
-                  </label>
+                  </div>
                 </div>
 
                 <label className="form-label">
@@ -771,12 +776,141 @@ export function ProjectAssemblerModal({
               </div>
             )}
 
-            {(isIterating || creationMode === "existing_tasks") && (
-              <div className={`project-picker-stack ${isIterating ? "project-iterate-context-card" : ""}`}>
-                <div className="project-env-row">
-                  <span className="project-env-label">
-                    {t(isIterating ? "已有项目与模块源码粒度" : "发送给 Web AI 的模块粒度")}
+            {isIterating && initialProject && (
+              <details className="project-advanced-details">
+                <summary className="project-advanced-summary">
+                  <span><Layers size={14} aria-hidden="true" />{t("已有项目与模块源码粒度")}</span>
+                  <span className="project-advanced-badges">
+                    <span>
+                      {moduleContextMode === "structure"
+                        ? t("仅目录 + {0} 个签名（省 Token）", initialProject.modules.length)
+                        : t("附带 {0} 个完整源码", selectedIds.length)}
+                    </span>
+                    {moduleContextMode === "structure" && selectedIds.length > 0 && (
+                      <>
+                        <span>·</span>
+                        <span>{t("另附 {0} 题源码", selectedIds.length)}</span>
+                      </>
+                    )}
                   </span>
+                </summary>
+                <div className="project-advanced-body">
+                  <div className="project-env-row">
+                    <span className="project-env-label">{t("发送粒度")}</span>
+                    <button
+                      type="button"
+                      className={`project-pill ${moduleContextMode === "structure" ? "is-active" : ""}`}
+                      onClick={() => setModuleContextMode("structure")}
+                    >
+                      {t("仅目录 + 公开签名（推荐 · 省 Token）")}
+                    </button>
+                    <button
+                      type="button"
+                      className={`project-pill ${moduleContextMode === "full" ? "is-active" : ""}`}
+                      onClick={() => {
+                        setModuleContextMode("full");
+                        if (initialProject.modules.length && selectedIds.length === 0) {
+                          setSelectedIds(initialProject.modules.map((m) => m.task_id).slice(0, 40));
+                        }
+                      }}
+                    >
+                      {t("附带所选模块完整源码")}
+                    </button>
+                  </div>
+
+                  {moduleContextMode === "structure" ? (
+                    <div className="project-structure-card">
+                      <div className="project-structure-head">
+                        <strong>
+                          <FolderTree size={14} aria-hidden="true" />
+                          {t("将自动附带 `{0}/` 目录树 + {1} 个已有模块公开签名 + 最新脚本", initialProject.slug, initialProject.modules.length)}
+                        </strong>
+                        <small>{t("可同时结合上方新文档/新要求一起发送；如需让 Web AI 细看某几题实现，可切「附带所选模块完整源码」或在下方单选。")}</small>
+                      </div>
+                      <div className="project-ext-file-strip">
+                        {initialProject.modules.map((m) => (
+                          <span key={m.task_id} className="project-ext-file-pill" title={m.title || m.role}>
+                            <code>{`modules/${m.module}.py`}</code>
+                          </span>
+                        ))}
+                        {initialProject.files.map((f) => (
+                          <span key={f.path} className="project-ext-file-pill">
+                            <code>{f.path}</code>
+                          </span>
+                        ))}
+                      </div>
+                      <details className="project-structure-extra">
+                        <summary>
+                          {t("可选：额外勾选特定题目附带完整源码（当前已选 {0} 题，0 题也可直接生成）", selectedIds.length)}
+                        </summary>
+                        <div className="project-picker-stack" style={{ marginTop: 8 }}>
+                          <ProjectTaskPicker
+                            tasks={visibleTasks}
+                            selectedSet={selectedSet}
+                            selectedCount={selectedIds.length}
+                            query={query}
+                            onQueryChange={setQuery}
+                            onToggle={toggleTask}
+                            onClear={() => setSelectedIds([])}
+                          />
+                        </div>
+                      </details>
+                    </div>
+                  ) : (
+                    <>
+                      <div className="project-iterate-picker-bar">
+                        <div className="form-label" style={{ flex: "1 1 220px" }}>
+                          {t("从题集快速带入")}
+                          <Select
+                            value={studyPlanId || "__none__"}
+                            onValueChange={(val) => applyStudyPlan(val === "__none__" ? "" : val)}
+                          >
+                            <SelectTrigger aria-label={t("从题集快速带入")}>
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="__none__">{t("自由挑选题目…")}</SelectItem>
+                              {plans.map((p) => (
+                                <SelectItem key={p.id} value={p.id}>
+                                  {(locale === "en" && p.title_en) || p.title} ({p.items.length})
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        </div>
+                        {initialProject.modules.length > 0 && (
+                          <button
+                            type="button"
+                            className="button button-small"
+                            onClick={() => setSelectedIds(initialProject.modules.map((m) => m.task_id).slice(0, 40))}
+                          >
+                            <Layers size={13} />
+                            {t("全选本项目 {0} 个模块", initialProject.modules.length)}
+                          </button>
+                        )}
+                      </div>
+                      <ProjectTaskPicker
+                        tasks={visibleTasks}
+                        selectedSet={selectedSet}
+                        selectedCount={selectedIds.length}
+                        query={query}
+                        onQueryChange={setQuery}
+                        onToggle={toggleTask}
+                        onClear={() => setSelectedIds([])}
+                        categories={categories}
+                        categoryFilter={categoryFilter}
+                        onCategoryChange={setCategoryFilter}
+                      />
+                    </>
+                  )}
+                </div>
+              </details>
+            )}
+
+            {!isIterating && creationMode === "existing_tasks" && (
+              <div className="project-picker-stack">
+                <div className="project-env-row">
+                  <span className="project-env-label">{t("发送给 Web AI 的模块粒度")}</span>
                   <button
                     type="button"
                     className={`project-pill ${moduleContextMode === "structure" ? "is-active" : ""}`}
@@ -787,279 +921,240 @@ export function ProjectAssemblerModal({
                   <button
                     type="button"
                     className={`project-pill ${moduleContextMode === "full" ? "is-active" : ""}`}
-                    onClick={() => {
-                      setModuleContextMode("full");
-                      if (initialProject?.modules?.length && selectedIds.length === 0) {
-                        setSelectedIds(initialProject.modules.map((m) => m.task_id).slice(0, 40));
-                      }
-                    }}
+                    onClick={() => setModuleContextMode("full")}
                   >
                     {t("附带所选模块完整源码")}
                   </button>
                 </div>
-
-                {initialProject && moduleContextMode === "structure" ? (
-                  <div className="project-structure-card">
-                    <div className="project-structure-head">
-                      <strong>
-                        <FolderTree size={14} aria-hidden="true" />
-                        {t("将自动附带 `{0}/` 目录树 + {1} 个已有模块公开签名 + 最新脚本", initialProject.slug, initialProject.modules.length)}
-                      </strong>
-                      <small>{t("可同时结合上方新文档/新要求一起发送；如需让 Web AI 细看某几题实现，可切「附带所选模块完整源码」或在下方单选。")}</small>
-                    </div>
-                    <div className="project-ext-file-strip">
-                      {initialProject.modules.map((m) => (
-                        <span key={m.task_id} className="project-ext-file-pill" title={m.title || m.role}>
-                          <code>{`modules/${m.module}.py`}</code>
-                        </span>
-                      ))}
-                      {initialProject.files.map((f) => (
-                        <span key={f.path} className="project-ext-file-pill">
-                          <code>{f.path}</code>
-                        </span>
-                      ))}
-                    </div>
-                    <details className="project-structure-extra">
-                      <summary>
-                        {t("可选：额外勾选特定题目附带完整源码（当前已选 {0} 题，0 题也可直接生成）", selectedIds.length)}
-                      </summary>
-                      <div className="project-picker-stack" style={{ marginTop: 8 }}>
-                        <ProjectTaskPicker
-                          tasks={visibleTasks}
-                          selectedSet={selectedSet}
-                          selectedCount={selectedIds.length}
-                          query={query}
-                          onQueryChange={setQuery}
-                          onToggle={toggleTask}
-                          onClear={() => setSelectedIds([])}
-                        />
-                      </div>
-                    </details>
+                <div className="project-iterate-picker-bar">
+                  <div className="form-label" style={{ flex: "1 1 220px" }}>
+                    {t("从题集快速带入")}
+                    <Select
+                      value={studyPlanId || "__none__"}
+                      onValueChange={(val) => applyStudyPlan(val === "__none__" ? "" : val)}
+                    >
+                      <SelectTrigger aria-label={t("从题集快速带入")}>
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="__none__">{t("自由挑选题目…")}</SelectItem>
+                        {plans.map((p) => (
+                          <SelectItem key={p.id} value={p.id}>
+                            {(locale === "en" && p.title_en) || p.title} ({p.items.length})
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
                   </div>
-                ) : (
-                  <>
-                    <div className="project-iterate-picker-bar">
-                      <div className="form-label" style={{ flex: "1 1 220px" }}>
-                        {t("从题集快速带入")}
-                        <Select
-                          value={studyPlanId || "__none__"}
-                          onValueChange={(val) => applyStudyPlan(val === "__none__" ? "" : val)}
-                        >
-                          <SelectTrigger aria-label={t("从题集快速带入")}>
-                            <SelectValue />
-                          </SelectTrigger>
-                          <SelectContent>
-                            <SelectItem value="__none__">{t("自由挑选题目…")}</SelectItem>
-                            {plans.map((p) => (
-                              <SelectItem key={p.id} value={p.id}>
-                                {(locale === "en" && p.title_en) || p.title} ({p.items.length})
-                              </SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
-                      </div>
-                      {initialProject && initialProject.modules.length > 0 && (
-                        <button
-                          type="button"
-                          className="button button-small"
-                          onClick={() => setSelectedIds(initialProject.modules.map((m) => m.task_id).slice(0, 40))}
-                        >
-                          <Layers size={13} />
-                          {t("全选本项目 {0} 个模块", initialProject.modules.length)}
-                        </button>
-                      )}
-                    </div>
-                    <ProjectTaskPicker
-                      tasks={visibleTasks}
-                      selectedSet={selectedSet}
-                      selectedCount={selectedIds.length}
-                      query={query}
-                      onQueryChange={setQuery}
-                      onToggle={toggleTask}
-                      onClear={() => setSelectedIds([])}
-                      categories={categories}
-                      categoryFilter={categoryFilter}
-                      onCategoryChange={setCategoryFilter}
-                    />
-                  </>
-                )}
+                </div>
+                <ProjectTaskPicker
+                  tasks={visibleTasks}
+                  selectedSet={selectedSet}
+                  selectedCount={selectedIds.length}
+                  query={query}
+                  onQueryChange={setQuery}
+                  onToggle={toggleTask}
+                  onClear={() => setSelectedIds([])}
+                  categories={categories}
+                  categoryFilter={categoryFilter}
+                  onCategoryChange={setCategoryFilter}
+                />
               </div>
             )}
 
-            <div className="project-sep-card is-source">
-              <div className="project-sep-head">
-                <span className="project-sep-title">
+            <details className="project-advanced-details">
+              <summary className="project-advanced-summary">
+                <span>
                   <FolderTree size={14} aria-hidden="true" />
                   {t("外部参考仓库（只读拷贝源，可选）")}
                 </span>
-                <span className="project-sep-badge is-source">{t("只拷贝所需文件 · 绝不在此建 .venv")}</span>
-              </div>
-              <div className="project-context-head">
-                <div className="project-context-title">
-                  <small>{t("只需传目录树或 pyproject.toml，Web AI 会把需保留的外部文件写进自动拷贝命令，无需上传源码")}</small>
-                </div>
-                <div className="project-context-actions">
-                  <input
-                    ref={folderInputRef}
-                    type="file"
-                    multiple
-                    {...({ webkitdirectory: "", directory: "" } as Record<string, string>)}
-                    className="visually-hidden"
-                    onChange={(event) => void handleSelectContextFolder(event)}
-                  />
-                  <input
-                    ref={singleContextInputRef}
-                    type="file"
-                    multiple
-                    className="visually-hidden"
-                    onChange={(event) => void handleSelectContextFiles(event)}
-                  />
-                  <button
-                    type="button"
-                    className="button button-small"
-                    onClick={() => folderInputRef.current?.click()}
-                  >
-                    <FolderTree size={13} />
-                    {contextTree ? t("重选目录树") : t("上传文件夹目录树")}
-                  </button>
-                  <button
-                    type="button"
-                    className="button button-small"
-                    onClick={() => singleContextInputRef.current?.click()}
-                  >
-                    <FileUp size={13} />
-                    {t("添加参考文件")}
-                  </button>
-                </div>
-              </div>
-
-              <label className="form-label project-ext-dir-row">
-                <span>{t("外部仓库本机路径（填 Windows F:\\... 或 WSL2 ~/... 均可，WSL2 运行时自动映射 /mnt/...）")}</span>
-                <input
-                  className="field project-mono-input"
-                  value={externalSourceDir}
-                  placeholder={t("如：F:\\Desktop\\job\\agent\\assignment2-systems-main 或 ~/assignment2-systems-main")}
-                  onChange={(event) => setExternalSourceDir(event.target.value)}
-                  maxLength={400}
-                />
-                {externalSourceDir.trim() && toWslPosixPath(externalSourceDir) !== externalSourceDir.trim() && (
-                  <span className="project-parsed-hint">
-                    <Check size={12} aria-hidden="true" />
-                    {t("WSL2 自动映射只读路径：{0}", toWslPosixPath(externalSourceDir))}
+                <span className="project-advanced-badges">
+                  <span>
+                    {externalSourceDir.trim()
+                      ? externalSourceDir.trim().replace(/[\\/]+$/, "").split(/[\\/]/).pop() || externalSourceDir.trim()
+                      : t("未设置")}
                   </span>
-                )}
-              </label>
+                  {(contextTree || contextFiles.length > 0) && (
+                    <>
+                      <span>·</span>
+                      <span>
+                        {[
+                          contextTree ? t("已传目录树") : "",
+                          contextFiles.length > 0 ? t("{0} 个参考文件", contextFiles.length) : "",
+                        ].filter(Boolean).join(" / ")}
+                      </span>
+                    </>
+                  )}
+                </span>
+              </summary>
+              <div className="project-advanced-body">
+                <div className="project-context-head">
+                  <div className="project-context-title">
+                    <small>{t("只需传目录树或 pyproject.toml，Web AI 会把需保留的外部文件写进自动拷贝命令，绝不在此建 .venv")}</small>
+                  </div>
+                  <div className="project-context-actions">
+                    <input
+                      ref={folderInputRef}
+                      type="file"
+                      multiple
+                      {...({ webkitdirectory: "", directory: "" } as Record<string, string>)}
+                      className="visually-hidden"
+                      onChange={(event) => void handleSelectContextFolder(event)}
+                    />
+                    <input
+                      ref={singleContextInputRef}
+                      type="file"
+                      multiple
+                      className="visually-hidden"
+                      onChange={(event) => void handleSelectContextFiles(event)}
+                    />
+                    <button
+                      type="button"
+                      className="button button-small"
+                      onClick={() => folderInputRef.current?.click()}
+                    >
+                      <FolderTree size={13} />
+                      {contextTree ? t("重选目录树") : t("上传文件夹目录树")}
+                    </button>
+                    <button
+                      type="button"
+                      className="button button-small"
+                      onClick={() => singleContextInputRef.current?.click()}
+                    >
+                      <FileUp size={13} />
+                      {t("添加参考文件")}
+                    </button>
+                  </div>
+                </div>
 
-              {(contextTree || contextFiles.length > 0) && (
-                <div className="project-context-body">
-                  {contextTree && (
-                    <div className="project-context-tree-bar">
-                      <button
-                        type="button"
-                        className="project-data-clip-toggle"
-                        aria-expanded={showTreePreview}
-                        onClick={() => setShowTreePreview((open) => !open)}
-                      >
-                        <Eye size={13} aria-hidden="true" />
-                        <span>
-                          <strong>{contextTreeRoot}/</strong> · {t("已提取目录树（{0} 项，已自动忽略 .venv/.git）", contextTreeCount)}
-                        </span>
-                        {showTreePreview ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
-                      </button>
-                      <div className="project-context-tree-btns">
-                        {folderCandidates.length > 0 && (
-                          <button
-                            type="button"
-                            className="text-button"
-                            onClick={() => setShowFolderPicker((open) => !open)}
-                          >
-                            {t(showFolderPicker ? "收起文件勾选" : "勾选文件夹内代码 ({0})", folderCandidates.length)}
-                          </button>
-                        )}
+                <label className="form-label project-ext-dir-row">
+                  <span>{t("外部仓库本机路径（填 Windows F:\\... 或 WSL2 ~/... 均可，WSL2 运行时自动映射 /mnt/...）")}</span>
+                  <input
+                    className="field project-mono-input"
+                    value={externalSourceDir}
+                    placeholder={t("如：F:\\Desktop\\job\\agent\\assignment2-systems-main 或 ~/assignment2-systems-main")}
+                    onChange={(event) => setExternalSourceDir(event.target.value)}
+                    maxLength={400}
+                  />
+                  {externalSourceDir.trim() && toWslPosixPath(externalSourceDir) !== externalSourceDir.trim() && (
+                    <span className="project-parsed-hint">
+                      <Check size={12} aria-hidden="true" />
+                      {t("WSL2 自动映射只读路径：{0}", toWslPosixPath(externalSourceDir))}
+                    </span>
+                  )}
+                </label>
+
+                {(contextTree || contextFiles.length > 0) && (
+                  <div className="project-context-body">
+                    {contextTree && (
+                      <div className="project-context-tree-bar">
                         <button
                           type="button"
-                          className="icon-button"
-                          aria-label={t("移除目录树")}
-                          onClick={() => {
-                            setContextTree("");
-                            setContextTreeRoot("");
-                            setContextTreeCount(0);
-                            setFolderCandidates([]);
-                            setShowTreePreview(false);
-                            setShowFolderPicker(false);
-                          }}
+                          className="project-data-clip-toggle"
+                          aria-expanded={showTreePreview}
+                          onClick={() => setShowTreePreview((open) => !open)}
                         >
-                          <X size={13} />
+                          <Eye size={13} aria-hidden="true" />
+                          <span>
+                            <strong>{contextTreeRoot}/</strong> · {t("已提取目录树（{0} 项，已自动忽略 .venv/.git）", contextTreeCount)}
+                          </span>
+                          {showTreePreview ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
                         </button>
-                      </div>
-                    </div>
-                  )}
-
-                  {showTreePreview && contextTree && (
-                    <pre className="project-context-tree-pre">
-                      <code>{contextTree}</code>
-                    </pre>
-                  )}
-
-                  {showFolderPicker && folderCandidates.length > 0 && (
-                    <div className="project-context-picker">
-                      <input
-                        type="search"
-                        className="field"
-                        value={folderPickerQuery}
-                        placeholder={t("筛选文件夹内的 .toml / .py / .md 文件…")}
-                        onChange={(event) => setFolderPickerQuery(event.target.value)}
-                      />
-                      <div className="project-context-picker-list">
-                        {folderCandidates
-                          .filter(
-                            (c) =>
-                              !folderPickerQuery.trim() ||
-                              c.path.toLowerCase().includes(folderPickerQuery.trim().toLowerCase()),
-                          )
-                          .slice(0, 60)
-                          .map((cand) => {
-                            const checked = contextFiles.some((f) => f.path === cand.path);
-                            return (
-                              <label key={cand.path} className={`project-context-picker-row ${checked ? "is-checked" : ""}`}>
-                                <input
-                                  type="checkbox"
-                                  checked={checked}
-                                  onChange={() => void toggleFolderCandidate(cand)}
-                                />
-                                <code>{cand.path}</code>
-                                <span className="muted">{formatFileSize(cand.size)}</span>
-                              </label>
-                            );
-                          })}
-                      </div>
-                    </div>
-                  )}
-
-                  {contextFiles.length > 0 && (
-                    <div className="project-context-chips">
-                      {contextFiles.map((cf) => (
-                        <span key={cf.path} className="project-context-chip">
-                          <FileCode2 size={12} aria-hidden="true" />
-                          <code title={cf.path}>{cf.path}</code>
-                          <small>{formatFileSize(cf.total_bytes)}</small>
+                        <div className="project-context-tree-btns">
+                          {folderCandidates.length > 0 && (
+                            <button
+                              type="button"
+                              className="text-button"
+                              onClick={() => setShowFolderPicker((open) => !open)}
+                            >
+                              {t(showFolderPicker ? "收起文件勾选" : "勾选文件夹内代码 ({0})", folderCandidates.length)}
+                            </button>
+                          )}
                           <button
                             type="button"
                             className="icon-button"
-                            aria-label={t("移除文件")}
-                            onClick={() => setContextFiles((prev) => prev.filter((item) => item.path !== cf.path))}
+                            aria-label={t("移除目录树")}
+                            onClick={() => {
+                              setContextTree("");
+                              setContextTreeRoot("");
+                              setContextTreeCount(0);
+                              setFolderCandidates([]);
+                              setShowTreePreview(false);
+                              setShowFolderPicker(false);
+                            }}
                           >
-                            <X size={12} />
+                            <X size={13} />
                           </button>
-                        </span>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              )}
-            </div>
+                        </div>
+                      </div>
+                    )}
 
-            <details className="project-advanced-details" open={dataMode === "real"}>
+                    {showTreePreview && contextTree && (
+                      <pre className="project-context-tree-pre">
+                        <code>{contextTree}</code>
+                      </pre>
+                    )}
+
+                    {showFolderPicker && folderCandidates.length > 0 && (
+                      <div className="project-context-picker">
+                        <input
+                          type="search"
+                          className="field"
+                          value={folderPickerQuery}
+                          placeholder={t("筛选文件夹内的 .toml / .py / .md 文件…")}
+                          onChange={(event) => setFolderPickerQuery(event.target.value)}
+                        />
+                        <div className="project-context-picker-list">
+                          {folderCandidates
+                            .filter(
+                              (c) =>
+                                !folderPickerQuery.trim() ||
+                                c.path.toLowerCase().includes(folderPickerQuery.trim().toLowerCase()),
+                            )
+                            .slice(0, 60)
+                            .map((cand) => {
+                              const checked = contextFiles.some((f) => f.path === cand.path);
+                              return (
+                                <label key={cand.path} className={`project-context-picker-row ${checked ? "is-checked" : ""}`}>
+                                  <input
+                                    type="checkbox"
+                                    checked={checked}
+                                    onChange={() => void toggleFolderCandidate(cand)}
+                                  />
+                                  <code>{cand.path}</code>
+                                  <span className="muted">{formatFileSize(cand.size)}</span>
+                                </label>
+                              );
+                            })}
+                        </div>
+                      </div>
+                    )}
+
+                    {contextFiles.length > 0 && (
+                      <div className="project-context-chips">
+                        {contextFiles.map((cf) => (
+                          <span key={cf.path} className="project-context-chip">
+                            <FileCode2 size={12} aria-hidden="true" />
+                            <code title={cf.path}>{cf.path}</code>
+                            <small>{formatFileSize(cf.total_bytes)}</small>
+                            <button
+                              type="button"
+                              className="icon-button"
+                              aria-label={t("移除文件")}
+                              onClick={() => setContextFiles((prev) => prev.filter((item) => item.path !== cf.path))}
+                            >
+                              <X size={12} />
+                            </button>
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            </details>
+
+            <details className="project-advanced-details">
               <summary className="project-advanced-summary">
                 <span><Settings2 size={14} aria-hidden="true" />{t("数据与本地环境选项")}</span>
                 <span className="project-advanced-badges">

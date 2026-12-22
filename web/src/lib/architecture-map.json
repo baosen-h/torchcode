@@ -221,6 +221,20 @@
   ],
   "changes": [
     {
+      "id": "auto-wish-scopes-saved-prefs-clean-architecture-and-project-modal",
+      "date": "2026-12-22",
+      "title": {
+        "zh-CN": "上线许愿池智能自动分类、全站视图偏好记忆、极简两层架构图并精简项目迭代弹窗",
+        "en": "Add smart wish auto-classification, persistent view preferences, clean two-tier architecture diagram, and streamlined project modal"
+      },
+      "summary": {
+        "zh-CN": "一次落地 4 项细节与体验优化：1) 许愿池新增后端 `infer_wish_scope()` 自动识别分类（新建默认「自动识别分类」），为五大域标签配置辨识度柔和配色，并同步校正历史许愿分类；2) 文档书架（视图/排序/格式/分类）、许愿池（状态筛选/排序）与视觉资产库（模块 Tab/风格分类）全部持久化到 `localStorage`，切页或刷新不再丢失选择；3) 重做 /architecture 架构图，移除杂乱的跨列贝塞尔曲线与重叠光点，改为「01 请求入口与网关（› 步进指示）→ 居中毛玻璃调度桥 → 02 核心执行层」两层清爽构图；4) 精简「用 Web AI 迭代项目 / 新建实战项目」弹窗，将换行的 7 枚题数胶囊收拢为单行下拉选择，并将已有项目源码粒度、外部参考仓库与数据环境选项统一折成带实时状态摘要的折叠条，同时修复顶栏语言切换器单行对齐。",
+        "en": "Shipped four focused refinements: (1) added backend infer_wish_scope() auto-classification for wishes with default auto scope, distinct calm semantic chip tints, and live reclassification of historical wishes; (2) persisted Document Shelf layout/sort/filters, Wish Pool filter/sort, and Visual Studio tab/category to localStorage; (3) replaced tangled Bézier curves on /architecture with a crisp two-tier layout separated by a centered frosted dispatch bridge; (4) streamlined ProjectAssemblerModal with a single-row problem-count Select and collapsible summary-badged accordions for iterating context, external reference repo, and runtime/data options, plus fixed 1-row alignment on the top-bar language trigger."
+      },
+      "problemKey": "torchcode-build.keyword-based-wish-scope-classifier",
+      "problemId": "custom_3c0b56a3128659e6acae89904eb5dc61"
+    },
+    {
       "id": "companion-overflow-icon-alignment-fonts-effects-and-no-random",
       "date": "2026-12-22",
       "title": {

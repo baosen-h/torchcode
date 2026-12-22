@@ -536,6 +536,35 @@ class WishPoolTests(unittest.TestCase):
         self.assertIn('import torch, numpy', fallback_sh)
         self.assertIn('自动复用本机 WSL2 GPU/PyTorch 环境', fallback_sh)
 
+    def test_auto_scope_inference_classifies_wishes_across_domains(self):
+        from api.wishes import infer_wish_scope
+
+        self.assertEqual(infer_wish_scope("换另一台电脑也能一键安装运行 WSL GPU 环境"), "ops")
+        self.assertEqual(infer_wish_scope("文档标准清单有很多旧的日报文档"), "docs")
+        self.assertEqual(infer_wish_scope("支持 C++ 刷题与测试用例沙箱"), "course")
+        self.assertEqual(infer_wish_scope("后端 SQLite 数据库 API 401 鉴权报错"), "api")
+        self.assertEqual(infer_wish_scope("导航栏图标和按钮对齐更好看一点"), "ui")
+
+        # Default scope ("auto") resolves automatically on POST /api/wishes
+        created = self.client.post(
+            "/api/wishes",
+            json={"title": "修复另一台电脑 WSL2 一键安装脚本", "spec_md": "bat 启动报错", "status": "ready"},
+        )
+        self.assertEqual(created.status_code, 201, created.text)
+        wid = created.json()["created_wish_id"]
+        saved = next(w for w in created.json()["wishes"] if w["id"] == wid)
+        self.assertEqual(saved["scope"], "ops")
+
+        # Explicit scope override still works verbatim
+        explicit = self.client.post(
+            "/api/wishes",
+            json={"title": "WSL2 页面配色", "spec_md": "", "scope": "ui", "status": "ready"},
+        )
+        self.assertEqual(explicit.status_code, 201, explicit.text)
+        wid2 = explicit.json()["created_wish_id"]
+        saved2 = next(w for w in explicit.json()["wishes"] if w["id"] == wid2)
+        self.assertEqual(saved2["scope"], "ui")
+
 
 if __name__ == "__main__":
     unittest.main()

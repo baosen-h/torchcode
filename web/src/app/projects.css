@@ -793,24 +793,23 @@
   background: color-mix(in oklch, var(--surface-0) 76%, black);
   box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.28);
 }
-.project-count-pills {
+.project-count-row {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 5px;
+  gap: 8px;
+  min-width: 0;
 }
-.project-count-pills .project-pill {
-  padding: 4px 8px;
-  white-space: nowrap;
-  flex-shrink: 0;
+.project-count-row > .tc-select-trigger {
+  flex: 1;
+  min-width: 0;
 }
 .project-count-input {
-  width: 66px !important;
-  min-width: 66px;
-  min-height: 28px;
-  height: 28px;
-  padding: 2px 6px !important;
-  font-size: 12px !important;
+  width: 72px !important;
+  min-width: 72px;
+  min-height: 36px;
+  height: 36px;
+  padding: 2px 8px !important;
+  font-size: 13px !important;
   text-align: center;
   flex-shrink: 0;
 }

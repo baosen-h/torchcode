@@ -385,6 +385,36 @@
   margin-top: 1px;
   color: var(--ink-2);
 }
+.wishlist-scope.scope-ui {
+  border-color: color-mix(in srgb, #e07b4f 34%, var(--border-subtle));
+  background: color-mix(in srgb, #e07b4f 11%, var(--surface-2));
+  color: #f0ad89;
+}
+.wishlist-scope.scope-api {
+  border-color: color-mix(in srgb, #60a5fa 34%, var(--border-subtle));
+  background: color-mix(in srgb, #60a5fa 11%, var(--surface-2));
+  color: #93c5fd;
+}
+.wishlist-scope.scope-docs {
+  border-color: color-mix(in srgb, #a78bfa 34%, var(--border-subtle));
+  background: color-mix(in srgb, #a78bfa 11%, var(--surface-2));
+  color: #c4b5fd;
+}
+.wishlist-scope.scope-course {
+  border-color: color-mix(in srgb, #54cc95 34%, var(--border-subtle));
+  background: color-mix(in srgb, #54cc95 11%, var(--surface-2));
+  color: #86efac;
+}
+.wishlist-scope.scope-ops {
+  border-color: color-mix(in srgb, #f0b849 34%, var(--border-subtle));
+  background: color-mix(in srgb, #f0b849 11%, var(--surface-2));
+  color: #fcd34d;
+}
+html[data-theme="light"] .wishlist-scope.scope-ui { color: #b44d1f; }
+html[data-theme="light"] .wishlist-scope.scope-api { color: #1d4ed8; }
+html[data-theme="light"] .wishlist-scope.scope-docs { color: #6d28d9; }
+html[data-theme="light"] .wishlist-scope.scope-course { color: #15803d; }
+html[data-theme="light"] .wishlist-scope.scope-ops { color: #a16207; }
 .wishlist-pr {
   color: #54cc95;
   font-family: var(--font-mono), Consolas, monospace;

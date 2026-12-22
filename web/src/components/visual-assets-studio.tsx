@@ -60,6 +60,34 @@ export function VisualAssetsStudio() {
   const [loading, setLoading] = useState(true);
   const [studioTab, setStudioTab] = useState<"wallpapers" | "icons" | "fonts" | "effects">("wallpapers");
   const [category, setCategory] = useState<CategoryFilter>("all");
+  const studioPrefsReady = useRef(false);
+
+  useEffect(() => {
+    try {
+      const savedTab = window.localStorage.getItem("torchcode_visual_studio_tab");
+      if (savedTab === "wallpapers" || savedTab === "icons" || savedTab === "fonts" || savedTab === "effects") {
+        setStudioTab(savedTab);
+      }
+      const savedCat = window.localStorage.getItem("torchcode_visual_studio_cat");
+      if (savedCat === "all" || savedCat === "anime" || savedCat === "3d" || savedCat === "custom") {
+        setCategory(savedCat);
+      }
+    } catch {
+      // ignore
+    } finally {
+      studioPrefsReady.current = true;
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!studioPrefsReady.current) return;
+    try {
+      window.localStorage.setItem("torchcode_visual_studio_tab", studioTab);
+      window.localStorage.setItem("torchcode_visual_studio_cat", category);
+    } catch {
+      // ignore
+    }
+  }, [studioTab, category]);
   const [prefs, setPrefs] = useState<VisualPreferences>(() => readVisualPreferences());
   const [customs, setCustoms] = useState<CustomVisualAsset[]>([]);
   const [urlDraft, setUrlDraft] = useState("");

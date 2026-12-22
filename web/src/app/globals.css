@@ -2713,7 +2713,20 @@ html[data-code-font] .cm-gutters {
 }
 
 .header-lang-trigger {
-  gap: 5px;
+  display: inline-flex !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  gap: 6px !important;
+  width: auto !important;
+  min-width: max-content !important;
+  white-space: nowrap !important;
+}
+.header-lang-trigger .tc-select-value-wrap {
+  display: inline-flex !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  gap: 6px !important;
+  white-space: nowrap !important;
 }
 .header-lang-icon {
   flex-shrink: 0;

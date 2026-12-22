@@ -55,6 +55,8 @@ const ProjectAssemblerModal = dynamic(
 type ShelfSort = "recent" | "newest" | "name";
 type ShelfLayout = "shelf" | "list";
 
+const DOCS_PREFS_KEY = "torchcode_docs_prefs_v1";
+
 export function DocumentLibrary({ initialLibrary = null }: { initialLibrary?: Library | null }) {
   const { t, locale } = useLanguage();
   const router = useRouter();
@@ -69,6 +71,41 @@ export function DocumentLibrary({ initialLibrary = null }: { initialLibrary?: Li
   const [query, setQuery] = useState("");
   const [format, setFormat] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("");
+  const prefsHydrated = useRef(false);
+
+  useEffect(() => {
+    try {
+      const raw = window.localStorage.getItem(DOCS_PREFS_KEY);
+      if (raw) {
+        const saved = JSON.parse(raw) as Partial<{
+          shelfLayout: ShelfLayout;
+          sortBy: ShelfSort;
+          format: string;
+          categoryFilter: string;
+        }>;
+        if (saved.shelfLayout === "shelf" || saved.shelfLayout === "list") setShelfLayout(saved.shelfLayout);
+        if (saved.sortBy === "recent" || saved.sortBy === "newest" || saved.sortBy === "name") setSortBy(saved.sortBy);
+        if (typeof saved.format === "string") setFormat(saved.format);
+        if (typeof saved.categoryFilter === "string") setCategoryFilter(saved.categoryFilter);
+      }
+    } catch {
+      // ignore storage errors
+    } finally {
+      prefsHydrated.current = true;
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!prefsHydrated.current) return;
+    try {
+      window.localStorage.setItem(
+        DOCS_PREFS_KEY,
+        JSON.stringify({ shelfLayout, sortBy, format, categoryFilter }),
+      );
+    } catch {
+      // ignore storage errors
+    }
+  }, [shelfLayout, sortBy, format, categoryFilter]);
   const [organizationScope, setOrganizationScope] = useState<StoredDocument[] | null>(null);
   const [error, setError] = useState("");
   const [isUploading, setIsUploading] = useState(false);

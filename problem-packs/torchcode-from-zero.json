@@ -140,7 +140,8 @@
           "torchcode-build.wsl-shared-gpu-env-selector",
           "torchcode-build.ui-icon-catalog-filter",
           "torchcode-build.windows-bat-safe-launcher-validator",
-          "torchcode-build.env-label-sanitizer-for-compact-modal"
+          "torchcode-build.env-label-sanitizer-for-compact-modal",
+          "torchcode-build.keyword-based-wish-scope-classifier"
         ]
       },
       {
@@ -5164,6 +5165,54 @@
           "name": "空串与短路径原样处理",
           "enabled": true,
           "code": "assert format_env_label('   ', {}) == ''\nassert format_env_label('/usr/bin/python3', {}) == '/usr/bin/python3'"
+        }
+      ]
+    },
+    {
+      "key": "torchcode-build.keyword-based-wish-scope-classifier",
+      "title": "基于多域关键词计分的许愿自动分类器",
+      "title_en": "Keyword-Scored Domain Classifier for Wish Pool Scopes",
+      "difficulty": "Easy",
+      "categories": [
+        "Web 开发与数据工程/后端接口与数据流"
+      ],
+      "description": "实现 `infer_wish_scope(title: str, spec_md: str = \"\") -> str`，根据许愿标题与说明自动归类到 `\"ops\"`、`\"docs\"`、`\"course\"`、`\"api\"` 或 `\"ui\"` 五个域，解决新建许愿全部默认落入「界面与体验」的问题。\n\n### 函数签名\n```python\ndef infer_wish_scope(title: str, spec_md: str = \"\") -> str:\n    pass\n```\n\n### 行为要求\n- 将 `title` 和 `spec_md` 合并并转为小写文本进行关键词命中统计（不区分大小写）。\n- 按顺序对以下 4 个非 UI 域统计命中关键词个数：\n  - `\"ops\"`: `(\"wsl\", \"gpu\", \"cuda\", \"venv\", \"uv\", \"deploy\", \"vps\", \"docker\", \"bat\", \"powershell\", \"安装\", \"部署\", \"运行环境\", \"本机\", \"另一台电脑\")`\n  - `\"docs\"`: `(\"doc\", \"pdf\", \"markdown\", \"标准\", \"文档\", \"书架\", \"笔记\", \"changelog\")`\n  - `\"course\"`: `(\"c++\", \"cpp\", \"刷题\", \"题库\", \"题集\", \"判题\", \"测试用\", \"沙箱\", \"课程\")`\n  - `\"api\"`: `(\"api\", \"sqlite\", \"database\", \"401\", \"500\", \"后端\", \"数据库\", \"鉴权\", \"接口\")`\n- 若上述 4 个域最高得分 > 0，返回得分最高的域（同分按 `ops` > `docs` > `course` > `api` 顺序取首个）；若全为 0，则兜底返回 `\"ui\"`。",
+      "description_en": "Implement `infer_wish_scope(title: str, spec_md: str = \"\") -> str` to automatically classify wishes into `\"ops\"`, `\"docs\"`, `\"course\"`, `\"api\"`, or `\"ui\"` based on keyword matches.\n\n### Signature\n```python\ndef infer_wish_scope(title: str, spec_md: str = \"\") -> str:\n    pass\n```\n\n### Requirements\n- Combine `title` and `spec_md` into a lowercased string and count matching keywords per domain:\n  - `\"ops\"`: `(\"wsl\", \"gpu\", \"cuda\", \"venv\", \"uv\", \"deploy\", \"vps\", \"docker\", \"bat\", \"powershell\", \"安装\", \"部署\", \"运行环境\", \"本机\", \"另一台电脑\")`\n  - `\"docs\"`: `(\"doc\", \"pdf\", \"markdown\", \"标准\", \"文档\", \"书架\", \"笔记\", \"changelog\")`\n  - `\"course\"`: `(\"c++\", \"cpp\", \"刷题\", \"题库\", \"题集\", \"判题\", \"测试用\", \"沙箱\", \"课程\")`\n  - `\"api\"`: `(\"api\", \"sqlite\", \"database\", \"401\", \"500\", \"后端\", \"数据库\", \"鉴权\", \"接口\")`\n- Return the domain with the highest hit count when > 0 (tie-break order: `ops`, `docs`, `course`, `api`); otherwise fall back to `\"ui\"`.",
+      "examples": [
+        {
+          "input": "infer_wish_scope('换另一台电脑也能一键安装运行 WSL GPU 环境')",
+          "output": "'ops'",
+          "explanation": "命中 wsl、gpu、安装、运行环境、另一台电脑，自动归入部署与运维。",
+          "explanation_en": "Matches ops keywords (wsl, gpu, install) and classifies into ops."
+        },
+        {
+          "input": "infer_wish_scope('导航栏图标与按钮排版更好看一点')",
+          "output": "'ui'",
+          "explanation": "未命中非 UI 域关键词，默认归入界面与体验。",
+          "explanation_en": "No non-UI domain matches, so defaults to ui."
+        }
+      ],
+      "initial_code": "# ✏️ YOUR IMPLEMENTATION HERE\n\ndef infer_wish_scope(title: str, spec_md: str = \"\") -> str:\n    pass\n",
+      "solution": "### 背景与直觉\n表单把分类折叠在高级选项并硬编码默认 `\"ui\"` 时，99% 的用户不会手动切换，导致列表里全是「界面与体验」。用零依赖关键词计分做默认 `\"auto\"` 归类，既不增加填写负担又能把运维、文档、题库与后端需求清晰分开。\n\n### 核心思路与手算推演\n把 `title` 与 `spec_md` 拼成小写文本，按固定优先级顺序遍历 `(domain, keywords)` 规则表，统计 `sum(1 for kw in keywords if kw in text)`，只在大干 0 且严格高于当前最优分时更新最佳域，从而自动满足同分优先级。\n\n### 完整代码\n```python\nDOMAIN_RULES = (\n    (\"ops\", (\"wsl\", \"gpu\", \"cuda\", \"venv\", \"uv\", \"deploy\", \"vps\", \"docker\", \"bat\", \"powershell\", \"安装\", \"部署\", \"运行环境\", \"本机\", \"另一台电脑\")),\n    (\"docs\", (\"doc\", \"pdf\", \"markdown\", \"标准\", \"文档\", \"书架\", \"笔记\", \"changelog\")),\n    (\"course\", (\"c++\", \"cpp\", \"刷题\", \"题库\", \"题集\", \"判题\", \"测试用\", \"沙箱\", \"课程\")),\n    (\"api\", (\"api\", \"sqlite\", \"database\", \"401\", \"500\", \"后端\", \"数据库\", \"鉴权\", \"接口\")),\n)\n\n\ndef infer_wish_scope(title: str, spec_md: str = \"\") -> str:\n    text = f\"{title or ''} {spec_md or ''}\".lower()\n    best_scope = \"ui\"\n    best_score = 0\n    for scope, keywords in DOMAIN_RULES:\n        score = sum(1 for kw in keywords if kw in text)\n        if score > best_score:\n            best_score = score\n            best_scope = scope\n    return best_scope\n```\n\n### 复杂度分析\n时间复杂度 `O(K · L)`（`K` 为关键词总数，`L` 为文本长度），空间复杂度 `O(L)`。\n\n### 常见误区\n用 `>=` 而不是 `>` 更新 `best_score` 会导致同分时被后出现的域覆盖，破坏预期的 tie-break 顺序。\n\n**一句话记住**：固定顺序计分 + 严格大于更新 + 零分兜底 `\"ui\"`，零外部依赖即可搞定智能归类。",
+      "solution_en": "### Context & Intuition\nWhen a collapsed scope field hardcodes `\"ui\"`, nearly every entry lands in UI. A zero-dependency keyword scorer makes `\"auto\"` accurate without adding form friction.\n\n### Core Idea & Hand-Worked Trace\nLowercase the combined text, count keyword hits across domains in deterministic tie-break order, and update `best_scope` only when `score > best_score`.\n\n### Complete Code\n```python\nDOMAIN_RULES = (\n    (\"ops\", (\"wsl\", \"gpu\", \"cuda\", \"venv\", \"uv\", \"deploy\", \"vps\", \"docker\", \"bat\", \"powershell\", \"安装\", \"部署\", \"运行环境\", \"本机\", \"另一台电脑\")),\n    (\"docs\", (\"doc\", \"pdf\", \"markdown\", \"标准\", \"文档\", \"书架\", \"笔记\", \"changelog\")),\n    (\"course\", (\"c++\", \"cpp\", \"刷题\", \"题库\", \"题集\", \"判题\", \"测试用\", \"沙箱\", \"课程\")),\n    (\"api\", (\"api\", \"sqlite\", \"database\", \"401\", \"500\", \"后端\", \"数据库\", \"鉴权\", \"接口\")),\n)\n\n\ndef infer_wish_scope(title: str, spec_md: str = \"\") -> str:\n    text = f\"{title or ''} {spec_md or ''}\".lower()\n    best_scope = \"ui\"\n    best_score = 0\n    for scope, keywords in DOMAIN_RULES:\n        score = sum(1 for kw in keywords if kw in text)\n        if score > best_score:\n            best_score = score\n            best_scope = scope\n    return best_scope\n```\n\n### Complexity Analysis\n`O(K * L)` time and `O(L)` space.\n\n### Common Pitfalls\nUsing `>=` instead of `>` breaks tie-break priority when two domains match equally.\n\n**Key Takeaway**: Ordered keyword scoring with strict `>` updates and `\"ui\"` fallback gives predictable zero-dependency classification.",
+      "test_cases": [
+        {
+          "id": "classifies_ops_docs_course_api",
+          "name": "正确归类 ops / docs / course / api 四个域",
+          "enabled": true,
+          "code": "assert infer_wish_scope('WSL2 GPU 一键安装脚本') == 'ops'\nassert infer_wish_scope('PDF 文档书架笔记导出') == 'docs'\nassert infer_wish_scope('支持 C++ 刷题与判题沙箱') == 'course'\nassert infer_wish_scope('修复 SQLite 数据库 API 401 报错') == 'api'"
+        },
+        {
+          "id": "defaults_to_ui_and_respects_tie_break",
+          "name": "未命中兜底 ui 且同分遵守优先级顺序",
+          "enabled": true,
+          "code": "assert infer_wish_scope('按钮圆角和卡片留白更舒服一点') == 'ui'\nassert infer_wish_scope('wsl api') == 'ops'\nassert infer_wish_scope('pdf api') == 'docs'"
+        },
+        {
+          "id": "case_insensitive_and_uses_spec_md",
+          "name": "大小写不敏感并同时参考 spec_md",
+          "enabled": true,
+          "code": "assert infer_wish_scope('优化体验', '希望支持 CUDA 和 PowerShell 自动部署') == 'ops'\nassert infer_wish_scope('', '') == 'ui'"
         }
       ]
     }
