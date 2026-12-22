@@ -60,6 +60,9 @@ type WishFeedbackItem = {
   feel: string;
   status: "active" | "resolved" | "canceled";
   created_at: string;
+  agent_reply?: string;
+  resolved_at?: string;
+  resolved_by_model?: string;
   attachments?: Attachment[];
 };
 type Wish = {
@@ -138,10 +141,7 @@ const FILTERS = [
   "all",
   "ready",
   "running",
-  "in_review",
-  "blocked",
   "done",
-  "draft",
 ] as const;
 const SPEC_TEMPLATE = `## 现象与痛点\n\n- 现在哪里不好用，或遇到了什么问题\n\n## 期望效果\n\n- 改完后希望怎样交互或展示\n\n## 补充细节（可选）\n\n- \n`;
 
@@ -1322,6 +1322,30 @@ export function WishlistBoard({
                               ))}
                             </div>
                           )}
+                          {(() => {
+                            const hasAnyRoundReply = (selected.feedbacks ?? []).some((item) => Boolean(item.agent_reply));
+                            const replyText =
+                              fb.agent_reply ||
+                              (!hasAnyRoundReply && revIndex === 0 && fb.status === "resolved" ? selected.notes : "");
+                            if (!replyText) return null;
+                            return (
+                              <div className="wishlist-feedback-reply" aria-label={t("Agent 本轮交付回复")}>
+                                <div className="wishlist-feedback-reply-head">
+                                  <CheckCheck size={13} aria-hidden="true" />
+                                  <span>{t("Agent 本轮交付回复")}</span>
+                                  {fb.resolved_by_model && (
+                                    <span className="wishlist-chip">{fb.resolved_by_model}</span>
+                                  )}
+                                  {fb.resolved_at && (
+                                    <time dateTime={fb.resolved_at}>
+                                      {formatWishTime(fb.resolved_at, now > 0)}
+                                    </time>
+                                  )}
+                                </div>
+                                <p className="wishlist-feedback-reply-text">{replyText}</p>
+                              </div>
+                            );
+                          })()}
                         </li>
                         );
                       })}

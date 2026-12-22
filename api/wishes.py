@@ -82,6 +82,7 @@ class WishDone(BaseModel):
     pr_url: str = Field(default="", max_length=500)
     note: str = Field(default="", max_length=2000)
     merged: bool = False
+    feedback_replies: dict[str, str] = Field(default_factory=dict)
 
 
 class WishBlock(BaseModel):
@@ -203,6 +204,19 @@ class WishStore:
                 connection.execute(
                     "ALTER TABLE wish_attachments ADD COLUMN feedback_id TEXT NOT NULL DEFAULT ''"
                 )
+            fb_columns = {row["name"] for row in connection.execute("PRAGMA table_info(wish_feedbacks)")}
+            if "agent_reply" not in fb_columns:
+                connection.execute(
+                    "ALTER TABLE wish_feedbacks ADD COLUMN agent_reply TEXT NOT NULL DEFAULT ''"
+                )
+            if "resolved_at" not in fb_columns:
+                connection.execute(
+                    "ALTER TABLE wish_feedbacks ADD COLUMN resolved_at TEXT NOT NULL DEFAULT ''"
+                )
+            if "resolved_by_model" not in fb_columns:
+                connection.execute(
+                    "ALTER TABLE wish_feedbacks ADD COLUMN resolved_by_model TEXT NOT NULL DEFAULT ''"
+                )
 
     # ---------- helpers ----------
 
@@ -253,10 +267,13 @@ class WishStore:
                 "feel": row["feel"],
                 "status": row["status"],
                 "created_at": row["created_at"],
+                "agent_reply": row["agent_reply"] if "agent_reply" in row.keys() else "",
+                "resolved_at": row["resolved_at"] if "resolved_at" in row.keys() else "",
+                "resolved_by_model": row["resolved_by_model"] if "resolved_by_model" in row.keys() else "",
                 "attachments": self.attachments(connection, wish_id, feedback_id=row["id"]),
             }
             for row in connection.execute(
-                "SELECT id, feel, status, created_at FROM wish_feedbacks WHERE wish_id = ? ORDER BY created_at ASC",
+                "SELECT id, feel, status, created_at, agent_reply, resolved_at, resolved_by_model FROM wish_feedbacks WHERE wish_id = ? ORDER BY created_at ASC",
                 (wish_id,),
             )
         ]
@@ -481,17 +498,29 @@ class WishStore:
     def finish(self, wish_id: str, body: WishDone) -> dict:
         with self.connection() as connection:
             connection.execute("BEGIN IMMEDIATE")
-            self.wish_row(connection, wish_id)
+            row = self.wish_row(connection, wish_id)
+            now = timestamp()
+            note_text = body.note.strip()
+            model_name = (row["claimed_by_model"] or "").strip()
             next_status = "done" if (body.merged or not body.pr_url.strip()) else "in_review"
             connection.execute(
                 "UPDATE wishes SET status = ?, pr_url = ?, notes = ?, updated_at = ? WHERE id = ?",
-                (next_status, body.pr_url.strip(), body.note.strip(), timestamp(), wish_id),
+                (next_status, body.pr_url.strip(), note_text, now, wish_id),
             )
             if next_status == "done":
-                connection.execute(
-                    "UPDATE wish_feedbacks SET status = 'resolved' WHERE wish_id = ? AND status = 'active'",
+                active_rows = connection.execute(
+                    "SELECT id FROM wish_feedbacks WHERE wish_id = ? AND status = 'active' ORDER BY created_at ASC",
                     (wish_id,),
-                )
+                ).fetchall()
+                for fb_row in active_rows:
+                    fb_id = fb_row["id"]
+                    specific_reply = (body.feedback_replies.get(fb_id) or note_text).strip()[:4000]
+                    connection.execute(
+                        """UPDATE wish_feedbacks
+                           SET status = 'resolved', agent_reply = ?, resolved_at = ?, resolved_by_model = ?
+                           WHERE id = ?""",
+                        (specific_reply, now, model_name, fb_id),
+                    )
         return self.snapshot()
 
     def block(self, wish_id: str, body: WishBlock) -> dict:

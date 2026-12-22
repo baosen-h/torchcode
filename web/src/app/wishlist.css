@@ -1495,3 +1495,35 @@ html[data-theme="light"] .wishlist-pipeline {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+.wishlist-feedback-reply {
+  display: grid;
+  gap: 6px;
+  margin-top: 4px;
+  padding: 11px 14px;
+  border-radius: 10px;
+  border: 1px solid color-mix(in srgb, #54cc95 24%, var(--border-subtle));
+  background: color-mix(in srgb, #54cc95 6%, var(--surface-1));
+}
+.wishlist-feedback-reply-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #54cc95;
+}
+.wishlist-feedback-reply-head time {
+  margin-left: auto;
+  font-family: var(--font-mono), Consolas, monospace;
+  font-weight: 400;
+  color: var(--ink-2);
+}
+.wishlist-feedback-reply-text {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.65;
+  color: var(--ink-1);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

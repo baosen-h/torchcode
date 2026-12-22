@@ -1586,4 +1586,7 @@ export const ENGLISH: Record<string, string> = {
   "近期练习与快速续做": "Jump Back Into Practice",
   "精选课程与题集进度": "Study Plan Progress",
   "工作区直达": "Workspace Modules",
+  "展开模块列表 ({0})": "Expand modules ({0})",
+  "收起模块列表 ({0})": "Collapse modules ({0})",
+  "Agent 本轮交付回复": "Agent Round Handoff",
 };

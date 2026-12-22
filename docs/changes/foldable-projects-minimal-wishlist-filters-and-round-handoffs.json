@@ -1,0 +1,56 @@
+{
+  "change": {
+    "id": "foldable-projects-minimal-wishlist-filters-and-round-handoffs",
+    "date": "2026-12-22",
+    "title": {
+      "zh-CN": "支持折叠项目卡片模块、精简许愿池状态筛选胶囊，并为每轮体验反馈绑定独立 Agent 交付回复",
+      "en": "Foldable Project Cards, Minimal Wish Pool Status Filters, and Per-Round Agent Handoff Replies"
+    },
+    "summary": {
+      "zh-CN": "一次交付 3 项直击高频痛点的体验升级：1) 项目库卡片新增可一键折叠/展开的模块列表切换条并改用顶对齐网格，多模块项目可随时收起，彻底告别卡片过长与邻居留白；2) 许愿池队列筛选栏移除冗余的「待审查 / 已阻塞 / 草稿」，仅保留「全部 / 待认领 / 进行中 / 已完成」4 枚核心胶囊，单行完整无裁切；3) wish_feedbacks 表新增 agent_reply、resolved_at 与 resolved_by_model 字段，Agent 每次完结自动把本轮交付说明写入当前激活的反馈轮次，前端在每条 Round #N 卡片内清晰展示专属的「Agent 本轮交付回复」，历史每轮互不覆盖。",
+      "en": "Delivered three focused UX improvements: (1) added a per-card expand/collapse module toggle bar on /projects with top-aligned grid cards so large projects fold cleanly; (2) trimmed redundant Wish Pool filter pills down to All / Ready / Running / Done so the row fits cleanly without clipping; (3) added per-round agent_reply, resolved_at, and resolved_by_model fields to wish_feedbacks so each resolved Round #N card displays its own dedicated Agent handoff reply without overwriting earlier rounds."
+    }
+  },
+  "problem": {
+    "key": "torchcode-build.per-round-feedback-handoff-matcher",
+    "title": "实现按轮次绑定 Agent 交付回复的纯函数更新器",
+    "title_en": "Implement per-round Agent feedback handoff binder",
+    "difficulty": "Easy",
+    "categories": [
+      "Agent 与检索系统/智能体协作与流程控制"
+    ],
+    "description": "实现纯函数 `bind_round_handoffs(feedbacks, default_note, specific_replies, resolved_at, model_name)`，将本轮 Agent 交付说明精准写入所有 `status == \"active\"` 的反馈条目，同时保持历史已完成或已取消轮次的回复完全不变。\n\n### 函数签名\n```python\ndef bind_round_handoffs(\n    feedbacks: list[dict],\n    default_note: str,\n    specific_replies: dict[str, str],\n    resolved_at: str,\n    model_name: str,\n) -> list[dict]:\n    pass\n```\n\n### 行为要求\n- 不原地修改输入列表或字典，返回新的列表副本。\n- 仅当条目 `status == \"active\"` 时，将其更新为 `status = \"resolved\"`，`agent_reply = (specific_replies.get(id) or default_note).strip()`，`resolved_at = resolved_at`，`resolved_by_model = model_name`。\n- 已为 `\"resolved\"` 或 `\"canceled\"` 的历史条目原样保留其原有 `agent_reply` 与时间戳。",
+    "description_en": "Implement pure function `bind_round_handoffs(feedbacks, default_note, specific_replies, resolved_at, model_name)` to attach Agent handoff notes only to active feedback rounds while keeping historical rounds immutable.\n\n### Signature\n```python\ndef bind_round_handoffs(\n    feedbacks: list[dict],\n    default_note: str,\n    specific_replies: dict[str, str],\n    resolved_at: str,\n    model_name: str,\n) -> list[dict]:\n    pass\n```\n\n### Requirements\n- Return a new list of copied dicts without mutating inputs.\n- Update only rows with `status == \"active\"` to `status = \"resolved\"`, `agent_reply = (specific_replies.get(id) or default_note).strip()`, `resolved_at`, and `resolved_by_model`.\n- Leave historical `resolved` or `canceled` rows completely unchanged.",
+    "examples": [
+      {
+        "input": "bind_round_handoffs([{'id': 'r1', 'status': 'resolved', 'agent_reply': '旧回复'}, {'id': 'r2', 'status': 'active', 'agent_reply': ''}], '新交付', {}, '2026-12-22T10:00:00Z', 'gemini-3-pro')",
+        "output": "[{'id': 'r1', 'status': 'resolved', 'agent_reply': '旧回复'}, {'id': 'r2', 'status': 'resolved', 'agent_reply': '新交付', 'resolved_at': '2026-12-22T10:00:00Z', 'resolved_by_model': 'gemini-3-pro'}]",
+        "explanation": "只更新 active 的第 2 轮，第 1 轮历史回复不被覆盖。",
+        "explanation_en": "Updates only active round r2 while keeping r1 intact."
+      },
+      {
+        "input": "bind_round_handoffs([{'id': 'r3', 'status': 'active', 'agent_reply': ''}], '兜底', {'r3': '专属回复'}, '2026-12-22T11:00:00Z', 'gemini-3-pro')",
+        "output": "[{'id': 'r3', 'status': 'resolved', 'agent_reply': '专属回复', 'resolved_at': '2026-12-22T11:00:00Z', 'resolved_by_model': 'gemini-3-pro'}]",
+        "explanation": "优先使用 specific_replies 中按反馈 ID 指定的专属回复。",
+        "explanation_en": "Prefers specific_replies[id] over default_note when present."
+      }
+    ],
+    "initial_code": "# ✏️ YOUR IMPLEMENTATION HERE\n\ndef bind_round_handoffs(\n    feedbacks: list[dict],\n    default_note: str,\n    specific_replies: dict[str, str],\n    resolved_at: str,\n    model_name: str,\n) -> list[dict]:\n    pass\n",
+    "solution": "### 背景与直觉\n多轮迭代的许愿池如果只维护一个全局 `notes` 字段，每轮新交付都会覆盖上一轮说明。把交付说明精确写入当前 `active` 轮次并冻结历史轮次，才能让每轮交互可回溯。\n\n### 核心思路与手算推演\n遍历 `feedbacks`，对每项浅拷贝 `dict(item)`：若 `status != \"active\"` 直接保留；否则置为 `\"resolved\"` 并写入优先取自 `specific_replies.get(fid)` 的 `agent_reply` 以及 `resolved_at`、`resolved_by_model`。\n\n### 完整代码\n```python\ndef bind_round_handoffs(\n    feedbacks: list[dict],\n    default_note: str,\n    specific_replies: dict[str, str],\n    resolved_at: str,\n    model_name: str,\n) -> list[dict]:\n    updated = []\n    for item in feedbacks:\n        copy = dict(item)\n        if copy.get(\"status\") == \"active\":\n            fid = str(copy.get(\"id\", \"\"))\n            reply = (specific_replies.get(fid) or default_note).strip()\n            copy[\"status\"] = \"resolved\"\n            copy[\"agent_reply\"] = reply\n            copy[\"resolved_at\"] = resolved_at\n            copy[\"resolved_by_model\"] = model_name\n        updated.append(copy)\n    return updated\n```\n\n### 复杂度分析\n单次线性扫描，时间与空间复杂度均为 $O(n)$。\n\n### 常见误区\n直接用 `UPDATE wish_feedbacks SET agent_reply = ? WHERE wish_id = ?` 而漏掉 `AND status = 'active'`，会把之前已解决的 Round #1/#2 全部覆盖成最新回复。\n\n**一句话记住**\n只回写 `status == 'active'` 的反馈轮次，历史轮次的交付回复永久只读。",
+    "solution_en": "### Context & Intuition\nA single wish-level delivery note overwrites earlier rounds on every follow-up. Binding handoff notes strictly to active rounds keeps every iteration auditable.\n\n### Core Idea & Hand-Worked Trace\nCopy each entry; leave non-active rows untouched and resolve active rows with `specific_replies.get(id) or default_note`, timestamp, and model name.\n\n### Complete Code\n```python\ndef bind_round_handoffs(\n    feedbacks: list[dict],\n    default_note: str,\n    specific_replies: dict[str, str],\n    resolved_at: str,\n    model_name: str,\n) -> list[dict]:\n    updated = []\n    for item in feedbacks:\n        copy = dict(item)\n        if copy.get(\"status\") == \"active\":\n            fid = str(copy.get(\"id\", \"\"))\n            reply = (specific_replies.get(fid) or default_note).strip()\n            copy[\"status\"] = \"resolved\"\n            copy[\"agent_reply\"] = reply\n            copy[\"resolved_at\"] = resolved_at\n            copy[\"resolved_by_model\"] = model_name\n        updated.append(copy)\n    return updated\n```\n\n### Complexity Analysis\n$O(n)$ time and $O(n)$ space.\n\n### Common Pitfalls\nOmitting `AND status = 'active'` overwrites previous rounds' handoffs.\n\n**Key Takeaway**\nAttach handoffs only to active rounds and keep resolved rounds immutable.",
+    "test_cases": [
+      {
+        "id": "preserves_history_and_resolves_active",
+        "name": "保留历史轮次并回写当前活跃轮次",
+        "enabled": true,
+        "code": "orig = [{'id': 'r1', 'status': 'resolved', 'agent_reply': '首轮回复'}, {'id': 'r2', 'status': 'active', 'agent_reply': ''}]\nout = bind_round_handoffs(orig, '二轮回复', {}, '2026-12-22T10:00:00Z', 'gemini-3-pro')\nassert out[0]['agent_reply'] == '首轮回复'\nassert out[1]['status'] == 'resolved' and out[1]['agent_reply'] == '二轮回复'\nassert orig[1]['status'] == 'active'\n"
+      },
+      {
+        "id": "prefers_specific_reply_per_round",
+        "name": "优先匹配按反馈 ID 指定的专属回复",
+        "enabled": true,
+        "code": "out = bind_round_handoffs([{'id': 'a', 'status': 'active'}, {'id': 'b', 'status': 'active'}], '默认', {'a': 'A 专属'}, 't', 'm')\nassert out[0]['agent_reply'] == 'A 专属'\nassert out[1]['agent_reply'] == '默认'\n"
+      }
+    ]
+  }
+}

@@ -5,6 +5,8 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   ArrowRight,
   BookOpen,
+  ChevronDown,
+  ChevronUp,
   Download,
   Plus,
   RefreshCw,
@@ -67,6 +69,11 @@ export function ProjectsLibrary({
   const [savedLocalEnvs, setSavedLocalEnvs] = useState<SavedLocalEnv[]>([]);
   const [isManagingEnvs, setIsManagingEnvs] = useState(false);
   const [companionSlug, setCompanionSlug] = useState<string | null>(null);
+  const [collapsedProjects, setCollapsedProjects] = useState<Record<string, boolean>>({});
+
+  function toggleProjectCollapsed(projectId: string) {
+    setCollapsedProjects((prev) => ({ ...prev, [projectId]: !prev[projectId] }));
+  }
 
   useEffect(() => {
     const frame = window.requestAnimationFrame(() => {
@@ -533,6 +540,23 @@ export function ProjectsLibrary({
                   </div>
                 </div>
 
+                <div className="project-card-fold-bar">
+                  <button
+                    type="button"
+                    className="project-card-fold-toggle"
+                    aria-expanded={!collapsedProjects[project.id]}
+                    onClick={() => toggleProjectCollapsed(project.id)}
+                  >
+                    <span>
+                      {collapsedProjects[project.id]
+                        ? t("展开模块列表 ({0})", project.module_count)
+                        : t("收起模块列表 ({0})", project.module_count)}
+                    </span>
+                    {collapsedProjects[project.id] ? <ChevronDown size={15} /> : <ChevronUp size={15} />}
+                  </button>
+                </div>
+
+                {!collapsedProjects[project.id] && (
                 <div className="project-card-body">
                   {missingModules.length > 0 && (
                     <div className="project-module-missing-bar" role="status">
@@ -554,7 +578,7 @@ export function ProjectsLibrary({
                   )}
                   <ul className="project-module-list">
                     {project.modules.map((m, idx) => {
-                      const label = (locale === "en" && m.title_en) || m.title || m.role || m.module;
+                      const label = (locale !== "zh-CN" && m.title_en) || m.title || m.role || m.module;
                       if (m.status === "missing") {
                         return (
                           <li key={m.task_id}>
@@ -602,6 +626,7 @@ export function ProjectsLibrary({
                     })}
                   </ul>
                 </div>
+                )}
               </article>
             );
           })}

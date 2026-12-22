@@ -218,6 +218,20 @@
   ],
   "changes": [
     {
+      "id": "foldable-projects-minimal-wishlist-filters-and-round-handoffs",
+      "date": "2026-12-22",
+      "title": {
+        "zh-CN": "支持折叠项目卡片模块、精简许愿池状态筛选胶囊，并为每轮体验反馈绑定独立 Agent 交付回复",
+        "en": "Foldable Project Cards, Minimal Wish Pool Status Filters, and Per-Round Agent Handoff Replies"
+      },
+      "summary": {
+        "zh-CN": "一次交付 3 项直击高频痛点的体验升级：1) 项目库卡片新增可一键折叠/展开的模块列表切换条并改用顶对齐网格，多模块项目可随时收起，彻底告别卡片过长与邻居留白；2) 许愿池队列筛选栏移除冗余的「待审查 / 已阻塞 / 草稿」，仅保留「全部 / 待认领 / 进行中 / 已完成」4 枚核心胶囊，单行完整无裁切；3) wish_feedbacks 表新增 agent_reply、resolved_at 与 resolved_by_model 字段，Agent 每次完结自动把本轮交付说明写入当前激活的反馈轮次，前端在每条 Round #N 卡片内清晰展示专属的「Agent 本轮交付回复」，历史每轮互不覆盖。",
+        "en": "Delivered three focused UX improvements: (1) added a per-card expand/collapse module toggle bar on /projects with top-aligned grid cards so large projects fold cleanly; (2) trimmed redundant Wish Pool filter pills down to All / Ready / Running / Done so the row fits cleanly without clipping; (3) added per-round agent_reply, resolved_at, and resolved_by_model fields to wish_feedbacks so each resolved Round #N card displays its own dedicated Agent handoff reply without overwriting earlier rounds."
+      },
+      "problemKey": "torchcode-build.per-round-feedback-handoff-matcher",
+      "problemId": "custom_9b5d28a084d056859b91aa2ade4714a5"
+    },
+    {
       "id": "single-screen-viewport-i18next-nano-banana-and-tactile-pipeline",
       "date": "2026-12-22",
       "title": {
