@@ -1,0 +1,62 @@
+{
+  "change": {
+    "id": "visual-assets-page-bezier-architecture-and-standards-cleanup",
+    "date": "2026-12-22",
+    "title": {
+      "zh-CN": "上线独立视觉资产工坊与全站动漫壁纸引擎、重绘架构页贝塞尔流向图并清理过期标准原文",
+      "en": "Dedicated /visual-assets studio with global anime wallpapers, Bézier architecture diagram, and outdated standards cleanup"
+    },
+    "summary": {
+      "zh-CN": "1) 新增独立全宽页面 /visual-assets 与全站氛围壁纸引擎（支持浓度调节、本地上传与 URL 导入），并用 Nano Banana 新增 3 套风格迥异的 16:9 动漫壁纸（暗夜智谋皇子、星空蓝猫工坊、极光星海露台）；2) 彻底重绘网站架构页连线，以平滑三次贝塞尔光流曲线、交互高亮路由与浮动调度胶囊取代生硬直角总线；3) 清理并归档每日见闻、题目宇宙与旧日更成本等 14 项过时标准及旧 .md 文档，标准页仅展示现行有效标准。",
+      "en": "1) Launched dedicated /visual-assets studio with a live global workspace wallpaper layer (opacity slider, local upload, and URL import) plus 3 new widescreen Nano Banana anime wallpapers; 2) Redesigned /architecture with smooth cubic Bézier dispatch curves, animated signal packets, and interactive route highlighting replacing the rigid orthogonal bus; 3) Retired 14 obsolete Daily News / Topic Universe / batch-cost standards and archived legacy markdown docs so /architecture/standards displays only active current standards."
+    }
+  },
+  "problem": {
+    "key": "torchcode-build.bezier-topology-and-standards-cleanup",
+    "title": "按现行状态筛选标准登记册并归档退场文档路径",
+    "title_en": "Filter Active Standards Registry and Partition Retired Doc Paths",
+    "difficulty": "Easy",
+    "categories": [
+      "平台架构、测试与运维/标准治理与发布门禁"
+    ],
+    "description": "实现 `partition_standards_docs(items: list[dict], retired_docs: set[str]) -> dict`，按状态将标准登记册拆分为现行文档集合与待归档文档路径映射。\n\n### 函数签名\n```python\ndef partition_standards_docs(items: list[dict], retired_docs: set[str]) -> dict:\n    pass\n```\n\n### 行为要求\n- 每条记录含 `id: str`、`status: 'active' | 'archived'`、`source: str`。\n- 返回 `{\"active_docs\": list[str], \"archived_sources\": dict[str, str]}`：\n  - `active_docs`：所有 `status == \"active\"` 条目去重并按字典序升序排列的 `source` 列表。\n  - `archived_sources`：仅包含 `status == \"archived\"` 且 `source` 位于 `retired_docs` 中的条目，映射为 `id -> \"docs/archive/\" + filename`（其中 `filename` 为原 `source` 最后一个 `/` 后的文件名）。\n- 禁止修改传入的 `items` 列表或字典。",
+    "description_en": "Implement `partition_standards_docs(items: list[dict], retired_docs: set[str]) -> dict` to separate active standard markdown files from archived legacy document paths.\n\n### Signature\n```python\ndef partition_standards_docs(items: list[dict], retired_docs: set[str]) -> dict:\n    pass\n```\n\n### Requirements\n- Each item contains `id: str`, `status: 'active' | 'archived'`, and `source: str`.\n- Return `{\"active_docs\": list[str], \"archived_sources\": dict[str, str]}`:\n  - `active_docs`: deduplicated, sorted list of `source` paths for items where `status == \"active\"`.\n  - `archived_sources`: mapping `id -> \"docs/archive/\" + filename` only for items where `status == \"archived\"` and `source in retired_docs`.\n- Do not mutate input `items`.",
+    "examples": [
+      {
+        "input": "partition_standards_docs([{\"id\": \"ui\", \"status\": \"active\", \"source\": \"docs/ui.md\"}, {\"id\": \"daily\", \"status\": \"archived\", \"source\": \"docs/daily.md\"}], {\"docs/daily.md\"})",
+        "output": "{\"active_docs\": [\"docs/ui.md\"], \"archived_sources\": {\"daily\": \"docs/archive/daily.md\"}}",
+        "explanation": "现行标准只保留 docs/ui.md，已归档的 daily 迁移到 docs/archive/daily.md。",
+        "explanation_en": "Only docs/ui.md stays active while retired daily.md maps to docs/archive/daily.md."
+      },
+      {
+        "input": "partition_standards_docs([{\"id\": \"a\", \"status\": \"active\", \"source\": \"docs/b.md\"}, {\"id\": \"b\", \"status\": \"active\", \"source\": \"docs/a.md\"}, {\"id\": \"c\", \"status\": \"archived\", \"source\": \"docs/a.md\"}], {\"docs/legacy.md\"})",
+        "output": "{\"active_docs\": [\"docs/a.md\", \"docs/b.md\"], \"archived_sources\": {}}",
+        "explanation": "现行文档按字典序排序去重；未列入 retired_docs 的已归档项不迁移。",
+        "explanation_en": "Active docs are sorted and deduplicated; archived entries outside retired_docs are skipped."
+      }
+    ],
+    "initial_code": "# ✏️ YOUR IMPLEMENTATION HERE\n\ndef partition_standards_docs(items: list[dict], retired_docs: set[str]) -> dict:\n    pass\n",
+    "solution": "### 背景与直觉\n在长期迭代的工程系统中，下线旧功能后若不清理标准原文与登记册，文档页就会堆满已退场的规范噪音。\n\n### 核心思路与手算推演\n一次线性遍历即可完成分流：\n1. 对 `status == \"active\"` 条目收集 `source` 到集合 `active_docs`，最后排序；\n2. 对 `status == \"archived\"` 且 `source in retired_docs` 的条目提取文件名并拼出 `docs/archive/<filename>`。\n\n### 完整代码\n```python\ndef partition_standards_docs(items: list[dict], retired_docs: set[str]) -> dict:\n    active_docs = set()\n    archived_sources = {}\n    for item in items:\n        source = item[\"source\"]\n        if item[\"status\"] == \"active\":\n            active_docs.add(source)\n        elif item[\"status\"] == \"archived\" and source in retired_docs:\n            filename = source.rsplit(\"/\", 1)[-1]\n            archived_sources[item[\"id\"]] = f\"docs/archive/{filename}\"\n    return {\n        \"active_docs\": sorted(active_docs),\n        \"archived_sources\": archived_sources,\n    }\n```\n\n### 复杂度分析\n时间复杂度 `O(N + K log K)`（`N` 为标准总数，`K` 为去重后的现行文档数），空间复杂度 `O(N)`。\n\n### 常见误区\n忘记过滤 `status == \"archived\"` 会导致旧文档重新泄露回现行标准列表。\n\n**一句话记住**：现行列表只收 `active`，退场原文统一迁入 `docs/archive/`。",
+    "solution_en": "### Context & Intuition\nAs features retire, keeping legacy standard docs mixed into the active registry creates clutter and outdated guidance.\n\n### Core Idea & Hand-Worked Trace\nScan `items` once: collect `source` paths from active items into a set and sort them; for archived items whose `source` is in `retired_docs`, map `id` to `docs/archive/<filename>`.\n\n### Complete Code\n```python\ndef partition_standards_docs(items: list[dict], retired_docs: set[str]) -> dict:\n    active_docs = set()\n    archived_sources = {}\n    for item in items:\n        source = item[\"source\"]\n        if item[\"status\"] == \"active\":\n            active_docs.add(source)\n        elif item[\"status\"] == \"archived\" and source in retired_docs:\n            filename = source.rsplit(\"/\", 1)[-1]\n            archived_sources[item[\"id\"]] = f\"docs/archive/{filename}\"\n    return {\n        \"active_docs\": sorted(active_docs),\n        \"archived_sources\": archived_sources,\n    }\n```\n\n### Complexity Analysis\nTime `O(N + K log K)`, extra space `O(N)`.\n\n### Common Pitfalls\nIncluding archived sources in `active_docs` re-exposes retired markdown specs on the live standards page.\n\n**Key Takeaway**: Publish only `active` standard sources and relocate retired docs cleanly under `docs/archive/`.",
+    "test_cases": [
+      {
+        "id": "basic_partition_and_sort",
+        "name": "基础分流、去重与排序",
+        "enabled": true,
+        "code": "res = partition_standards_docs([\n    {'id': 's1', 'status': 'active', 'source': 'docs/ui-and-speed-standard.md'},\n    {'id': 's2', 'status': 'active', 'source': 'docs/database-design.md'},\n    {'id': 's3', 'status': 'archived', 'source': 'docs/classic-focus-standard.md'},\n    {'id': 's4', 'status': 'archived', 'source': 'docs/quality-evaluation.md'},\n], {'docs/classic-focus-standard.md'})\nassert res == {\n    'active_docs': ['docs/database-design.md', 'docs/ui-and-speed-standard.md'],\n    'archived_sources': {'s3': 'docs/archive/classic-focus-standard.md'},\n}"
+      },
+      {
+        "id": "dedup_and_no_mutation",
+        "name": "重复文档去重且不修改原输入",
+        "enabled": true,
+        "code": "items = [\n    {'id': 'a', 'status': 'active', 'source': 'docs/x.md'},\n    {'id': 'b', 'status': 'active', 'source': 'docs/x.md'},\n    {'id': 'old', 'status': 'archived', 'source': 'docs/topic-graph-design.md'},\n]\nsnap = [dict(i) for i in items]\nres = partition_standards_docs(items, {'docs/topic-graph-design.md'})\nassert res == {\n    'active_docs': ['docs/x.md'],\n    'archived_sources': {'old': 'docs/archive/topic-graph-design.md'},\n}\nassert items == snap"
+      },
+      {
+        "id": "empty_inputs",
+        "name": "空列表与无匹配退场项边界",
+        "enabled": true,
+        "code": "assert partition_standards_docs([], set()) == {'active_docs': [], 'archived_sources': {}}"
+      }
+    ]
+  }
+}

@@ -2564,3 +2564,49 @@ dialog.modal[open]::backdrop {
     transform: none;
   }
 }
+
+/* Global Ambient Workspace Wallpaper (equipped from /visual-assets) */
+.tc-ambient-wallpaper {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  transition: opacity 220ms ease;
+}
+.tc-ambient-wallpaper::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse at 55% 28%, rgba(11, 12, 14, 0.14) 0%, rgba(11, 12, 14, 0.62) 100%),
+    linear-gradient(180deg, rgba(11, 12, 14, 0.48) 0%, rgba(11, 12, 14, 0.22) 38%, rgba(11, 12, 14, 0.62) 100%);
+}
+html[data-theme="light"] .tc-ambient-wallpaper {
+  opacity: 0.16 !important;
+}
+html[data-theme="light"] .tc-ambient-wallpaper::after {
+  background: linear-gradient(180deg, rgba(245, 247, 250, 0.72) 0%, rgba(245, 247, 250, 0.5) 50%, rgba(245, 247, 250, 0.8) 100%);
+}
+html[data-has-wallpaper="true"] .site-header,
+html[data-has-wallpaper="true"] main {
+  position: relative;
+  z-index: 1;
+}
+html[data-has-wallpaper="true"] .site-header {
+  background: color-mix(in srgb, var(--surface-0) 78%, transparent);
+  backdrop-filter: blur(14px);
+}
+html[data-has-wallpaper="true"] .home-metric-card,
+html[data-has-wallpaper="true"] .home-panel,
+html[data-has-wallpaper="true"] .home-heatmap-card,
+html[data-has-wallpaper="true"] .architecture-board,
+html[data-has-wallpaper="true"] .wishlist-queue,
+html[data-has-wallpaper="true"] .wishlist-detail,
+html[data-has-wallpaper="true"] .project-card,
+html[data-has-wallpaper="true"] .visual-card {
+  background: color-mix(in srgb, var(--surface-1) 82%, transparent);
+  backdrop-filter: blur(12px);
+}

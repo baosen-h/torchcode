@@ -4,21 +4,20 @@
 
 ## 现有数据库
 
-TorchCode 使用 SQLite 和嵌入式 LadybugDB。账户数据库保存账户、登录会话、验证码、邀请和头像。应用按账户选择学习工作区。站点所有者、成员和访客各有相应的工作区文件，题目与阅读数据按工作区访问。每日见闻使用共享出版内容，个人做题和阅读位置由工作区保存。
+TorchCode 使用轻量可靠的 SQLite 数据库。账户数据库保存账户、登录会话、验证码、邀请和头像；应用按账户选择学习工作区，站点所有者、成员和访客各有独立工作区文件，题目、项目、文档、批注与许愿池数据均按工作区隔离访问。
 
 | 业务 | 数据位置 | 关系 |
 | --- | --- | --- |
 | 账户与会话 | `accounts`、`sessions`、`invitations`、`account_invitations`、`account_avatars`、`auth_attempts`、`email_codes` | 数据保存在独立的账户 SQLite 文件 |
 | 题目与作答 | 内置题目录、`custom_tasks`、`progress`、`task_titles`、`learning_reviews` | 用题目 ID 关联。内置题定义来自代码，因此这些关系由应用校验 |
 | 题目分类 | `categories`、`task_categories` | 一题可进多个分类。题集按有序 JSON 存放题目和章节，作答状态按题目 ID 共享 |
-| 每日出版 | `daily_issues`、`daily_lesson_drafts` | 按日期保存发布档案和可重试草稿 |
-| 文件与阅读 | `documents`、`document_categories`、`images` | 文档可引用一个主题，主题可以被多个文档引用。原始文件、预览与阅读位置存于文档记录，题图由独立表管理 |
+| 实战项目与许愿池 | `projects`、`wishes`、`wish_feedbacks`、`wish_attachments`、`wish_config` | 保存端到端项目编排、多轮反馈时间线、附件与自动消费配置 |
+| 文件与阅读 | `documents`、`document_categories`、`images` | 文档可引用两级分类主题；原始 PDF、预览、阅读位置、画笔与答题区笔记存于工作区，题图由独立表管理 |
 | 模型与 MCP | `model_connections`、`mcp_access_tokens` | 部署的主学习库保存加密的模型连接和 MCP 令牌摘要 |
-| 主题图谱 | LadybugDB 的 `Topic`、`Adjacent` | 存储主题边、候选关系和站点所有者的推荐排序 |
 
 ## 在线表关系图
 
-在架构页选择 SQLite + LadybugDB，可进入数据库视图。模块按账户、练习、文档、出版、工具和知识图谱导航。关系标明 SQLite 外键、应用校验、JSON 引用或图关系。
+在架构页选择 SQLite 数据存储节点，可进入数据库视图。模块按账户、练习、文档、项目与工具导航，关系标明 SQLite 外键、应用校验与 JSON 引用。
 
 ## 文档改造
 

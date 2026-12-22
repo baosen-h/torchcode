@@ -19,9 +19,8 @@ $$\text{Priority} = 40 \times \text{Severity} + 25 \times \text{Impact} + 20 \ti
 
 | 标准 ID | 公式 / 检查内容 | 目标阈值 |
 | --- | --- | --- |
-| `daily-source-runway` | `unused_eligible_classic_slots / 5`（明确区分 `pool_exhausted` 与 `budget_reached`） | `>= 30` 天（`< 7` 天 P0） |
-| `daily-review-efficiency` | 近 7 天 `review_reject_rate` / `first_pass_rate` / `calls_per_accepted` | `<= 25%` / `>= 70%` / `<= 3.0` |
-| `ai-interactive-reliability` | 近 7 天非每日调用 `success_rate` / `truncation_rate` | `>= 95%` / `== 0%` |
+| `ai-interactive-reliability` | 近 7 天交互式 AI 调用 `success_rate` / `truncation_rate`（免 Key Web AI 流程时记为 0 调用通过） | `>= 95%` / `== 0%` |
+| `wishpool-autonomous-loop` | 许愿池全链路（认领 → 改动 → CI 门禁 → VPS 部署 → 逐轮闭环反馈）与并发控制 | `100%` 可追溯闭环 |
 | `library-category-coverage` | `categorized_problems / total_problems` | `>= 95%` |
 | `ops-disk-headroom` | `disk_free_bytes / disk_total_bytes` | `>= 25%`（`< 15%` P0 清理旧目录） |
 | `ui-viewport-and-clarity` | `390px` 7 核心路由横向溢出；`/problems` 顶栏一级按钮数 | `== 0px`；`<= 3` |
@@ -29,5 +28,5 @@ $$\text{Priority} = 40 \times \text{Severity} + 25 \times \text{Impact} + 20 \ti
 
 ## 3. 冲突与归档治理
 
-- 过时或冲突标准禁止静默删除：必须标记 `status: "archived"`，填写 `retired_at`、证据报告路径与 `replacement` 继任 ID（如 `cost-quality` 归档由 `cost-reasoning-pair` + `daily-review-efficiency` 承接；`learning-retention-loop` 由 `learning-discovery-flow` 承接）。
+- 过时或已退场功能的标准（如已下线的每日见闻、题目宇宙与旧日更成本账本）统一标记 `status: "archived"`，填写 `retired_at`、证据报告路径与 `replacement` 继任 ID，并将旧原文归档至 `docs/archive/`，不留在现行标准页面干扰阅读。
 - 所有交互延迟 `*-time` 必须声明明确 P75 毫秒上限。

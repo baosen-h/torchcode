@@ -43,25 +43,49 @@ html[data-theme="light"] .architecture-flow {
 .style-north-star-grid li strong { font-size: 12.5px; color: #f2f1f6; font-weight: 600; }
 .style-north-star-grid li span { font-size: 11.5px; color: #9c9aa8; line-height: 1.5; }
 .architecture-flow-label { display: flex; align-items: center; gap: 8px; color: #dba082; font-size: 13px; font-weight: 600; }
+.architecture-tier-badge {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-width: 22px; height: 19px; padding: 0 6px; border-radius: 999px;
+  font-family: var(--font-mono), ui-monospace, monospace; font-size: 11px; font-weight: 650;
+  color: var(--accent-warm);
+  background: color-mix(in srgb, var(--accent-warm) 14%, var(--surface-2));
+  border: 1px solid color-mix(in srgb, var(--accent-warm) 28%, transparent);
+}
 .architecture-services-label { margin-top: 26px; }
 .architecture-route, .architecture-services { display: grid; padding: 0; margin: 12px 0 0; list-style: none; }
-.architecture-route { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; }
-.architecture-services { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin-top: 0; }
-.architecture-bus-wrap { position: relative; display: grid; justify-items: center; margin: 2px 0 4px; }
-.architecture-bus-svg { width: 100%; height: 48px; display: block; overflow: visible; }
-.architecture-bus-line { fill: none; stroke: color-mix(in srgb, var(--accent-warm) 56%, var(--border-strong)); stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
-.architecture-bus-head { fill: var(--accent-warm); }
-.architecture-bus-dot { fill: var(--accent-warm); }
-.architecture-bus-caption {
-  display: inline-flex;
-  align-items: center;
-  margin: 2px 0 6px;
-  padding: 3px 11px;
-  border-radius: 999px;
-  border: 1px solid var(--border-subtle);
-  background: color-mix(in srgb, var(--surface-0) 85%, transparent);
-  font-size: 12px;
-  color: var(--ink-2);
+.architecture-route { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 28px; }
+.architecture-services { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; margin-top: 0; }
+.architecture-wire {
+  position: absolute; top: 50%; left: 100%; width: 28px; height: 14px;
+  display: flex; align-items: center; transform: translateY(-50%); pointer-events: none;
+}
+.architecture-wire-track {
+  width: 100%; height: 1.5px; border-radius: 999px;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--accent-warm) 35%, transparent), color-mix(in srgb, var(--accent-warm) 78%, transparent));
+}
+.architecture-wire-pulse {
+  position: absolute; top: calc(50% - 2.5px); left: 0; width: 5px; height: 5px;
+  border-radius: 50%; background: #ffd4af; box-shadow: 0 0 10px 3px #ff8c50;
+  animation: architecture-request 750ms ease-in-out 1 both;
+}
+.architecture-wire[data-step="1"] .architecture-wire-pulse { animation-delay: 480ms; }
+.architecture-dispatch { position: relative; margin: 0; }
+.architecture-bezier-svg { width: 100%; height: 74px; display: block; overflow: visible; }
+.architecture-curve { transition: opacity 220ms ease; }
+.architecture-curve.is-dim { opacity: 0.45; }
+.architecture-port-origin { fill: var(--accent-warm); filter: drop-shadow(0 0 5px rgba(224, 108, 56, 0.7)); }
+.architecture-port-dot { fill: #54cc95; opacity: 0.85; }
+.architecture-dispatch-bar {
+  position: absolute; left: 0; top: 50%; transform: translateY(-50%);
+  display: inline-flex; align-items: center; gap: 8px;
+  padding: 4px 12px 4px 6px; border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--accent-warm) 22%, var(--border-subtle));
+  background: color-mix(in srgb, var(--surface-0) 86%, transparent);
+  backdrop-filter: blur(10px);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25);
+}
+.architecture-dispatch-pill {
+  font-size: 12px; color: var(--ink-1); font-weight: 520; white-space: nowrap;
 }
 .architecture-route li { position: relative; }
 .architecture-node {
@@ -106,7 +130,9 @@ html[data-theme="light"] .architecture-flow {
 }
 @media (max-width: 480px) {
   .architecture-route { grid-template-columns: 1fr; gap: 21px; }
-  .architecture-arrow { top: 100%; left: 18px; height: 21px; transform: rotate(90deg); }
+  .architecture-wire { top: 100%; left: 22px; width: 21px; transform: rotate(90deg); }
+  .architecture-dispatch-bar { position: static; transform: none; margin: 8px 0; }
+  .architecture-bezier-svg { height: 34px; }
   .architecture-node { min-height: 56px; }
   .architecture-change { grid-template-columns: 1fr; gap: 4px; }
 }

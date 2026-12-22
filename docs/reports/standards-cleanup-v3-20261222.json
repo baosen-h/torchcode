@@ -1,0 +1,21 @@
+{
+  "report": "standards-cleanup-v3-20261222",
+  "date": "2026-12-22",
+  "summary": "Retire obsolete Daily News, Topic Universe graph, and legacy DeepSeek batch-cost standards whose underlying features have been removed, and archive their legacy markdown docs under docs/archive/.",
+  "superseded_metrics": [
+    "q-real-workflow",
+    "db-graph",
+    "auto-unattended",
+    "auto-resume",
+    "cost-usage",
+    "cost-retries",
+    "cost-tokens",
+    "cost-success",
+    "cost-reasoning-pair",
+    "ability-claims",
+    "ability-coverage",
+    "ability-direction",
+    "ability-graph",
+    "ability-repair"
+  ]
+}

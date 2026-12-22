@@ -25,10 +25,10 @@ type LiveAudit = {
   priority_queue: { standard_id: string; status: string; priority_band: string; priority_score: number }[];
 };
 
-const domains = ["quality", "database", "automation", "cost", "ability", "process"];
+const allDomains = ["quality", "database", "automation", "ability", "process", "cost"];
 const domainNames: Record<string, [string, string]> = {
-  quality: ["质量与性能", "Quality and performance"], database: ["数据库", "Database"], automation: ["自动化与发布", "Automation and publishing"],
-  cost: ["模型成本", "Model cost"], ability: ["能力边界", "Learning frontier"], process: ["治理流程", "Governance process"],
+  quality: ["质量与视觉体验", "Quality & Visual UX"], database: ["数据库与备份", "Database & Backup"], automation: ["自动化与交付", "Automation & Delivery"],
+  cost: ["模型成本", "Model cost"], ability: ["学习发现与分类", "Discovery & Taxonomy"], process: ["治理流程", "Governance process"],
 };
 
 function statusLabel(item: Standard, live: LiveCheck | undefined, zh: boolean) {
@@ -216,22 +216,27 @@ export function StandardsOverview() {
         <p className="standards-note">{zh ? "只有同一测量协议、数据集、浏览器、环境与比较标识才允许显示前后差异；缺一项就标为未比较。" : "A before/after delta is shown only when protocol, dataset, browser, environment, and comparison ID match."}</p>
       </section>
 
-      <div className="standards-domain-tabs" role="list" aria-label={zh ? "标准领域" : "Standard domains"}>
-        {domains.map((domain) => <a key={domain} href={`#standards-${domain}`}>{domainNames[domain][zh ? 0 : 1]}</a>)}
-      </div>
-      {domains.map((domain) => <section className="standards-domain" id={`standards-${domain}`} key={domain}>
-        <header><h2>{domainNames[domain][zh ? 0 : 1]}</h2><span>{registry.items.filter((item) => item.domain === domain && item.status === "active").length} {zh ? "项当前优化" : "active optimization items"}</span></header>
-        <div className="standards-table-scroll"><table><thead><tr><th>{zh ? "状态" : "Status"}</th><th>{zh ? "标准" : "Standard"}</th><th>{zh ? "目标" : "Target"}</th><th>{zh ? "验收方法" : "Evidence method"}</th><th>{zh ? "来源" : "Source"}</th></tr></thead>
-          <tbody>{registry.items.filter((item) => item.domain === domain && item.status === "active").map((item) => {
-            const live = liveById.get(item.id);
-            const pillClass = live ? `standards-status-${live.status.toLowerCase()}` : `standards-status-${item.status}`;
-            return <tr key={item.id} id={item.id}>
-              <td><span className={`standards-status ${pillClass}`}>{item.status === "archived" ? <Archive size={13} /> : <CheckCircle2 size={13} />}{statusLabel(item, live, zh)}</span></td>
-              <th scope="row"><strong>{item.title[zh ? "zh-CN" : "en"]}</strong><small>{item.id}</small><em>{observationText(item, live, zh)}</em></th>
-              <td>{item.target}</td><td>{item.method}</td><td><a href={"#doc-" + item.source} onClick={() => openStandardDocument(item.source)}>{zh ? "标准原文" : "Original standard"}</a>{standardLink(item.source, zh)}</td>
-            </tr>;
-          })}</tbody></table></div>
-      </section>)}
+      {(() => {
+        const activeDomains = allDomains.filter((d) => registry.items.some((item) => item.domain === d && item.status === "active"));
+        return <>
+          <div className="standards-domain-tabs" role="list" aria-label={zh ? "标准领域" : "Standard domains"}>
+            {activeDomains.map((domain) => <a key={domain} href={`#standards-${domain}`}>{domainNames[domain][zh ? 0 : 1]}</a>)}
+          </div>
+          {activeDomains.map((domain) => <section className="standards-domain" id={`standards-${domain}`} key={domain}>
+            <header><h2>{domainNames[domain][zh ? 0 : 1]}</h2><span>{registry.items.filter((item) => item.domain === domain && item.status === "active").length} {zh ? "项当前标准" : "active standards"}</span></header>
+            <div className="standards-table-scroll"><table><thead><tr><th>{zh ? "状态" : "Status"}</th><th>{zh ? "标准" : "Standard"}</th><th>{zh ? "目标" : "Target"}</th><th>{zh ? "验收方法" : "Evidence method"}</th><th>{zh ? "来源" : "Source"}</th></tr></thead>
+              <tbody>{registry.items.filter((item) => item.domain === domain && item.status === "active").map((item) => {
+                const live = liveById.get(item.id);
+                const pillClass = live ? `standards-status-${live.status.toLowerCase()}` : `standards-status-${item.status}`;
+                return <tr key={item.id} id={item.id}>
+                  <td><span className={`standards-status ${pillClass}`}>{item.status === "archived" ? <Archive size={13} /> : <CheckCircle2 size={13} />}{statusLabel(item, live, zh)}</span></td>
+                  <th scope="row"><strong>{item.title[zh ? "zh-CN" : "en"]}</strong><small>{item.id}</small><em>{observationText(item, live, zh)}</em></th>
+                  <td>{item.target}</td><td>{item.method}</td><td><a href={"#doc-" + item.source} onClick={() => openStandardDocument(item.source)}>{zh ? "标准原文" : "Original standard"}</a>{standardLink(item.source, zh)}</td>
+                </tr>;
+              })}</tbody></table></div>
+          </section>)}
+        </>;
+      })()}
       <details className="standards-domain standards-archive"><summary><Archive size={16} /> {zh ? "已封存的满分项与替代项" : "Archived saturated & superseded checks"} · {registry.items.filter((item) => item.status === "archived").length}</summary>
         <p className="standards-note">{zh ? "以下项目退出当前优化列表与评分，历史记录保留。满分只适用于该固定样本；后续使用替代标准，不再把这些通过率作为新进步。" :
           "These checks leave active optimization and scoring. Historical evidence remains. Full marks apply only to the frozen sample; future work uses successor criteria."}</p>

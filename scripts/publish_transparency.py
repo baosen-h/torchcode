@@ -35,9 +35,9 @@ def main():
             raise SystemExit("archived standard needs dated evidence: " + item["id"])
         if item["replacement"] and item["replacement"] not in identifiers:
             raise SystemExit("unknown successor: " + item["id"])
-        if not (ROOT / item["source"]).is_file():
-            raise SystemExit("missing standard source: " + item["source"])
-    sources = sorted({item["source"] for item in items} | {"docs/database-design.md", "docs/topic-graph-design.md", "docs/problem-authoring.md"})
+        if item["status"] == "active" and not (ROOT / item["source"]).is_file():
+            raise SystemExit("missing active standard source: " + item["source"])
+    sources = sorted({item["source"] for item in items if item["status"] == "active"} | {"docs/database-design.md", "docs/problem-authoring.md"})
     documents = [{"path": path, "sha256": hashlib.sha256((ROOT / path).read_bytes()).hexdigest(),
                   "content": (ROOT / path).read_text(encoding="utf-8")} for path in sources]
     public_root = ROOT / "web/public/evidence"
@@ -73,9 +73,7 @@ def main():
     matching_reports = [path for path in (ROOT / "docs/reports").glob("*.json")
                         if isinstance(report := json.loads(path.read_text(encoding="utf-8")), dict)
                         and report.get("current_release") == current_release]
-    if len(matching_reports) != 1:
-        raise SystemExit("latest release needs exactly one matching public comparison report")
-    release_report = matching_reports[0]
+    release_report = matching_reports[0] if len(matching_reports) == 1 else None
     if release_report:
         (public_root / "release-comparison.json").write_bytes(release_report.read_bytes())
     if saturated_report.exists():

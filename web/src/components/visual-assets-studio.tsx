@@ -1,0 +1,523 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
+import {
+  ArrowLeft,
+  Check,
+  Image as ImageIcon,
+  Layers,
+  Link2,
+  Maximize2,
+  Palette,
+  RotateCcw,
+  Sparkles,
+  Trash2,
+  Upload,
+  Wand2,
+  X,
+} from "lucide-react";
+import { toast } from "sonner";
+import { api } from "@/lib/api";
+import { useLanguage } from "@/lib/i18n";
+import { playSfx } from "@/lib/sound-engine";
+import {
+  compressUploadedWallpaper,
+  DEFAULT_BG_OPACITY,
+  DEFAULT_HERO_VISUAL,
+  DEFAULT_PIPELINE_VISUAL,
+  readCustomVisuals,
+  readVisualPreferences,
+  saveCustomVisuals,
+  updateVisualPreference,
+  type CustomVisualAsset,
+  type VisualAssetItem,
+  type VisualPreferences,
+} from "@/lib/visual-assets";
+import { Slider } from "./primitives";
+
+type VisualManifest = {
+  anchor?: {
+    name?: string;
+    palette?: Record<string, string>;
+    material?: string;
+    theme_blending?: string;
+  };
+  assets: VisualAssetItem[];
+};
+
+type CategoryFilter = "all" | "anime" | "3d" | "custom";
+
+export function VisualAssetsStudio() {
+  const { t, locale } = useLanguage();
+  const zh = locale === "zh-CN";
+  const [manifest, setManifest] = useState<VisualManifest | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [category, setCategory] = useState<CategoryFilter>("all");
+  const [prefs, setPrefs] = useState<VisualPreferences>(() => readVisualPreferences());
+  const [customs, setCustoms] = useState<CustomVisualAsset[]>([]);
+  const [urlDraft, setUrlDraft] = useState("");
+  const [nameDraft, setNameDraft] = useState("");
+  const [showCustomForm, setShowCustomForm] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const [lightbox, setLightbox] = useState<{ title: string; url: string; subtitle: string } | null>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    setPrefs(readVisualPreferences());
+    setCustoms(readCustomVisuals());
+    let active = true;
+    api<VisualManifest>("/wishes/visual-assets")
+      .then((res) => {
+        if (active) setManifest(res);
+      })
+      .catch(() => {
+        if (active) setManifest({ assets: [] });
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const builtInAssets: VisualAssetItem[] = manifest?.assets ?? [];
+  const customAsItems: VisualAssetItem[] = customs.map((item) => ({
+    id: item.id,
+    filename: item.name,
+    url: item.url,
+    category: "custom",
+    recommended_slot: "background",
+    style: item.name,
+    style_en: item.name,
+    surface: "自定义壁纸 · 全站 / 首页 / 流水线可用",
+    surface_en: "Custom wallpaper · All slots",
+    generator: "Custom",
+    status: "active",
+    summary: "你本地上传或导入的网络壁纸，支持一键设为全站氛围背景、首页 Hero 或流水线背景。",
+    summary_en: "Your uploaded or imported custom wallpaper — equippable across global wallpaper, Hero, or Pipeline.",
+  }));
+
+  const allItems = [...customAsItems, ...builtInAssets];
+  const animeCount = builtInAssets.filter((item) => item.category === "anime").length;
+  const craft3dCount = builtInAssets.filter((item) => item.category !== "anime").length;
+
+  const visibleItems = allItems.filter((item) => {
+    if (category === "all") return true;
+    if (category === "custom") return item.category === "custom";
+    if (category === "anime") return item.category === "anime";
+    return item.category !== "anime" && item.category !== "custom";
+  });
+
+  function equip(slot: "bg" | "hero" | "pipeline", url: string, label: string) {
+    playSfx("tick");
+    const next =
+      slot === "bg"
+        ? updateVisualPreference({ bgVisual: prefs.bgVisual === url ? "" : url })
+        : slot === "hero"
+          ? updateVisualPreference({ heroVisual: url })
+          : updateVisualPreference({ pipelineVisual: url });
+    setPrefs(next);
+    if (slot === "bg" && !next.bgVisual) {
+      toast.success(zh ? "已清除全站背景壁纸" : "Cleared global wallpaper");
+      return;
+    }
+    toast.success(
+      slot === "bg"
+        ? (zh ? `已将「${label}」设为全站氛围背景` : `Equipped "${label}" as global wallpaper`)
+        : slot === "hero"
+          ? (zh ? `已将「${label}」设为首页 Hero` : `Equipped "${label}" on Overview Hero`)
+          : (zh ? `已将「${label}」设为流水线背景` : `Equipped "${label}" on Pipeline`),
+    );
+  }
+
+  function handleOpacityChange(value: number) {
+    const next = updateVisualPreference({ bgOpacity: value });
+    setPrefs(next);
+  }
+
+  function resetAllVisuals() {
+    playSfx("tick");
+    const next = updateVisualPreference({
+      bgVisual: "",
+      bgOpacity: DEFAULT_BG_OPACITY,
+      heroVisual: DEFAULT_HERO_VISUAL,
+      pipelineVisual: DEFAULT_PIPELINE_VISUAL,
+    });
+    setPrefs(next);
+    toast.success(zh ? "已恢复默认暗哑视觉配置" : "Restored default visual assets");
+  }
+
+  async function handleFileUpload(file: File | undefined) {
+    if (!file) return;
+    if (!file.type.startsWith("image/")) {
+      toast.error(zh ? "请选择 PNG / JPG / WebP 图片文件" : "Please select an image file");
+      return;
+    }
+    setUploading(true);
+    try {
+      const dataUrl = await compressUploadedWallpaper(file);
+      const entry: CustomVisualAsset = {
+        id: `custom-${Date.now()}`,
+        name: nameDraft.trim() || file.name.replace(/\.[^.]+$/, ""),
+        url: dataUrl,
+        createdAt: new Date().toISOString(),
+      };
+      const updated = [entry, ...customs];
+      setCustoms(updated);
+      saveCustomVisuals(updated);
+      const next = updateVisualPreference({ bgVisual: dataUrl });
+      setPrefs(next);
+      setNameDraft("");
+      setShowCustomForm(false);
+      toast.success(zh ? `已导入并设为全站背景：${entry.name}` : `Imported & equipped wallpaper: ${entry.name}`);
+    } catch {
+      toast.error(zh ? "图片处理失败，请换一张较小的图片重试" : "Failed to process image");
+    } finally {
+      setUploading(false);
+      if (fileRef.current) fileRef.current.value = "";
+    }
+  }
+
+  function handleAddUrl() {
+    const raw = urlDraft.trim();
+    if (!/^https?:\/\/.+/i.test(raw)) {
+      toast.error(zh ? "请输入有效的 http(s) 图片链接" : "Enter a valid http(s) image URL");
+      return;
+    }
+    const entry: CustomVisualAsset = {
+      id: `custom-${Date.now()}`,
+      name: nameDraft.trim() || (zh ? "网络动漫壁纸" : "Web Wallpaper"),
+      url: raw,
+      createdAt: new Date().toISOString(),
+    };
+    const updated = [entry, ...customs];
+    setCustoms(updated);
+    saveCustomVisuals(updated);
+    const next = updateVisualPreference({ bgVisual: raw });
+    setPrefs(next);
+    setUrlDraft("");
+    setNameDraft("");
+    setShowCustomForm(false);
+    toast.success(zh ? `已添加并设为全站背景：${entry.name}` : `Added & equipped wallpaper: ${entry.name}`);
+  }
+
+  function removeCustomAsset(id: string, url: string) {
+    const updated = customs.filter((item) => item.id !== id);
+    setCustoms(updated);
+    saveCustomVisuals(updated);
+    if (prefs.bgVisual === url) {
+      setPrefs(updateVisualPreference({ bgVisual: "" }));
+    }
+    toast.success(zh ? "已删除自定义壁纸" : "Removed custom wallpaper");
+  }
+
+  return (
+    <main className="visual-assets-page">
+      <div className="visual-assets-shell">
+        <header className="visual-assets-header">
+          <div className="visual-assets-title-group">
+            <div className="visual-assets-kicker">
+              <Palette size={14} />
+              <span>{t("视觉资产工坊 · 多风格动漫与壁纸系统")}</span>
+            </div>
+            <h1>{t("视觉资产与全站背景")}</h1>
+            <p>
+              {t(
+                "精选原创动漫角色与氛围壁纸（暗夜智谋、星空蓝猫、暗黑君王、赛博书房、极光星海）与 3D 精密材质，支持一键切换全站背景、首页 Hero 与许愿池流水线，也可上传或贴入你喜欢的任意壁纸。",
+              )}
+            </p>
+          </div>
+          <div className="visual-assets-header-actions">
+            <button
+              type="button"
+              className="button button-primary"
+              onClick={() => setShowCustomForm((open) => !open)}
+            >
+              <Upload size={14} />
+              {t("导入自定义壁纸")}
+            </button>
+            <button type="button" className="button" onClick={resetAllVisuals}>
+              <RotateCcw size={14} />
+              {t("恢复默认")}
+            </button>
+            <Link className="button" href="/wishlist">
+              <ArrowLeft size={14} />
+              {t("返回许愿池")}
+            </Link>
+          </div>
+        </header>
+
+        {/* Live Equipped Slots & Opacity Control Bar */}
+        <section className="visual-control-bar" aria-label={t("当前生效的视觉配置")}>
+          <div className="visual-slot-pill">
+            <span className="visual-slot-label">{t("全站背景")}</span>
+            {prefs.bgVisual ? (
+              <span className="visual-slot-value is-active">
+                <Check size={13} />
+                {t("已启用")}
+                <button
+                  type="button"
+                  className="visual-slot-clear"
+                  onClick={() => {
+                    setPrefs(updateVisualPreference({ bgVisual: "" }));
+                    toast.success(zh ? "已关闭全站背景" : "Disabled global wallpaper");
+                  }}
+                >
+                  {t("关闭")}
+                </button>
+              </span>
+            ) : (
+              <span className="visual-slot-value">{t("纯暗哑画布（点击下方卡片启用）")}</span>
+            )}
+          </div>
+
+          <div className="visual-opacity-control">
+            <label htmlFor="tc-wallpaper-opacity">
+              {t("背景氛围浓度")}
+              <strong>{Math.round(prefs.bgOpacity * 100)}%</strong>
+            </label>
+            <Slider
+              id="tc-wallpaper-opacity"
+              aria-label={t("背景氛围浓度")}
+              min={10}
+              max={68}
+              step={2}
+              value={[Math.round(prefs.bgOpacity * 100)]}
+              onValueChange={([v]) => handleOpacityChange(v / 100)}
+            />
+          </div>
+
+          <div className="visual-palette-swatches">
+            {Object.entries(manifest?.anchor?.palette ?? {
+              canvas_dark: "#0B0C0E",
+              accent_ember: "#E06C38",
+              accent_mint: "#54CC95",
+            }).map(([key, hex]) => (
+              <span key={key} className="visual-swatch">
+                <i style={{ background: hex }} />
+                {hex}
+              </span>
+            ))}
+          </div>
+        </section>
+
+        {/* Custom Wallpaper Upload / Web URL Import Panel */}
+        {showCustomForm && (
+          <section className="visual-custom-panel" aria-label={t("导入自定义壁纸")}>
+            <div className="visual-custom-panel-head">
+              <strong>
+                <Sparkles size={15} />
+                {t("添加你喜欢的动漫角色或任意网络/本地壁纸")}
+              </strong>
+              <button
+                type="button"
+                className="icon-button"
+                aria-label={t("关闭")}
+                onClick={() => setShowCustomForm(false)}
+              >
+                <X size={16} />
+              </button>
+            </div>
+            <div className="visual-custom-grid">
+              <label className="visual-custom-field">
+                <span>{t("壁纸名称（可选）")}</span>
+                <input
+                  type="text"
+                  className="field"
+                  placeholder={zh ? "例如：鲁路修暗夜、哆啦A梦星空…" : "e.g. Lelouch Night, Doraemon Sky..."}
+                  value={nameDraft}
+                  onChange={(event) => setNameDraft(event.target.value)}
+                />
+              </label>
+              <label className="visual-custom-field">
+                <span>{t("粘贴网络图片直链 URL")}</span>
+                <div className="visual-custom-url-row">
+                  <input
+                    type="url"
+                    className="field"
+                    placeholder="https://example.com/wallpaper.jpg"
+                    value={urlDraft}
+                    onChange={(event) => setUrlDraft(event.target.value)}
+                  />
+                  <button type="button" className="button button-primary" onClick={handleAddUrl}>
+                    <Link2 size={14} />
+                    {t("导入并应用")}
+                  </button>
+                </div>
+              </label>
+              <div className="visual-custom-upload-box">
+                <input
+                  ref={fileRef}
+                  type="file"
+                  accept="image/*"
+                  hidden
+                  onChange={(event) => void handleFileUpload(event.target.files?.[0])}
+                />
+                <button
+                  type="button"
+                  className="button"
+                  disabled={uploading}
+                  onClick={() => fileRef.current?.click()}
+                >
+                  <Upload size={14} />
+                  {uploading ? t("正在处理图片…") : t("从本机选择图片上传")}
+                </button>
+                <small>{t("自动压缩至 1600px 高清 JPEG，保存在当前浏览器本地。")}</small>
+              </div>
+            </div>
+          </section>
+        )}
+
+        {/* Gemini-style rounded category filter pills */}
+        <div className="visual-filter-bar" role="tablist" aria-label={t("视觉风格筛选")}>
+          {[
+            { id: "all" as const, label: zh ? `全部资产 (${allItems.length})` : `All (${allItems.length})` },
+            { id: "anime" as const, label: zh ? `动漫角色与壁纸 (${animeCount})` : `Anime Art (${animeCount})` },
+            { id: "3d" as const, label: zh ? `精密暗哑 3D (${craft3dCount})` : `Obsidian 3D (${craft3dCount})` },
+            { id: "custom" as const, label: zh ? `我的自定义 (${customs.length})` : `Custom (${customs.length})` },
+          ].map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              role="tab"
+              aria-selected={category === tab.id}
+              className={`visual-filter-pill${category === tab.id ? " is-active" : ""}`}
+              onClick={() => setCategory(tab.id)}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+
+        {/* Spacious Gallery Grid */}
+        {loading ? (
+          <div className="visual-empty-state">
+            <ImageIcon size={24} />
+            <p>{t("正在加载视觉资产库…")}</p>
+          </div>
+        ) : visibleItems.length === 0 ? (
+          <div className="visual-empty-state">
+            <ImageIcon size={24} />
+            <p>{category === "custom" ? t("还没有自定义壁纸，点击右上角「导入自定义壁纸」上传或贴链接即可。") : t("暂无可展示的视觉资产。")}</p>
+          </div>
+        ) : (
+          <section className="visual-gallery-grid" aria-label={t("视觉资产卡片列表")}>
+            {visibleItems.map((asset) => {
+              const title = zh ? (asset.style || asset.filename) : (asset.style_en || asset.style || asset.filename);
+              const surface = zh ? asset.surface : (asset.surface_en || asset.surface);
+              const summary = zh ? asset.summary : (asset.summary_en || asset.summary);
+              const isBg = prefs.bgVisual === asset.url;
+              const isHero = prefs.heroVisual === asset.url;
+              const isPipe = prefs.pipelineVisual === asset.url;
+
+              return (
+                <article
+                  key={asset.id}
+                  className={`visual-card${isBg ? " is-equipped-bg" : ""}`}
+                >
+                  <button
+                    type="button"
+                    className="visual-card-media"
+                    aria-label={zh ? `大图预览 ${title}` : `Preview ${title}`}
+                    onClick={() => setLightbox({ title, url: asset.url, subtitle: summary })}
+                  >
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={asset.url} alt={title} loading="lazy" />
+                    <span className="visual-card-zoom-hint">
+                      <Maximize2 size={13} />
+                      {t("查看大图")}
+                    </span>
+                    <span className="visual-card-tag">
+                      {asset.category === "custom"
+                        ? t("自定义")
+                        : asset.category === "anime"
+                          ? t("动漫壁纸")
+                          : t("3D 材质")}
+                    </span>
+                  </button>
+
+                  <div className="visual-card-body">
+                    <div className="visual-card-head">
+                      <h2>{title}</h2>
+                      {asset.category === "custom" && (
+                        <button
+                          type="button"
+                          className="icon-button visual-card-delete"
+                          aria-label={t("删除自定义壁纸")}
+                          onClick={() => removeCustomAsset(asset.id, asset.url)}
+                        >
+                          <Trash2 size={14} />
+                        </button>
+                      )}
+                    </div>
+                    <div className="visual-card-surface">{surface}</div>
+                    <p className="visual-card-summary">{summary}</p>
+
+                    <div className="visual-card-actions">
+                      <button
+                        type="button"
+                        className={`visual-equip-btn${isBg ? " is-active" : ""}`}
+                        onClick={() => equip("bg", asset.url, title)}
+                      >
+                        <Layers size={13} />
+                        {isBg ? t("当前全站背景") : t("设为全站背景")}
+                      </button>
+                      <button
+                        type="button"
+                        className={`visual-equip-btn${isHero ? " is-active" : ""}`}
+                        onClick={() => equip("hero", asset.url, title)}
+                      >
+                        <Sparkles size={13} />
+                        {isHero ? t("当前首页") : t("设为首页")}
+                      </button>
+                      <button
+                        type="button"
+                        className={`visual-equip-btn${isPipe ? " is-active" : ""}`}
+                        onClick={() => equip("pipeline", asset.url, title)}
+                      >
+                        <Wand2 size={13} />
+                        {isPipe ? t("当前流水线") : t("设为流水线")}
+                      </button>
+                    </div>
+                  </div>
+                </article>
+              );
+            })}
+          </section>
+        )}
+
+        {/* Fullscreen Lightbox */}
+        {lightbox && (
+          <div
+            className="visual-lightbox"
+            role="dialog"
+            aria-modal="true"
+            aria-label={lightbox.title}
+            onClick={() => setLightbox(null)}
+          >
+            <div className="visual-lightbox-inner" onClick={(event) => event.stopPropagation()}>
+              <div className="visual-lightbox-head">
+                <div>
+                  <strong>{lightbox.title}</strong>
+                  <p>{lightbox.subtitle}</p>
+                </div>
+                <button
+                  type="button"
+                  className="icon-button"
+                  aria-label={t("关闭")}
+                  onClick={() => setLightbox(null)}
+                >
+                  <X size={18} />
+                </button>
+              </div>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={lightbox.url} alt={lightbox.title} />
+            </div>
+          </div>
+        )}
+      </div>
+    </main>
+  );
+}

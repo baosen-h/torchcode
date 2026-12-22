@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import {
   Check,
   CheckCircle2,
@@ -243,7 +244,6 @@ export function WishlistBoard({
   const mutation = useRef(false);
   const generation = useRef(0);
   const [isCreating, setIsCreating] = useState(false);
-  const [isVisualAssetsOpen, setIsVisualAssetsOpen] = useState(false);
   const [promptWish, setPromptWish] = useState<{
     id: string;
     title: string;
@@ -591,14 +591,13 @@ export function WishlistBoard({
               </span>
             </div>
           )}
-          <button
-            type="button"
+          <Link
             className="button"
-            onClick={() => setIsVisualAssetsOpen(true)}
+            href="/visual-assets"
           >
             <ImageIcon size={14} />
             {t("视觉资产")}
-          </button>
+          </Link>
           {canEdit && (
             <button
               type="button"
@@ -1616,12 +1615,6 @@ export function WishlistBoard({
           }}
         />
       )}
-      {isVisualAssetsOpen && (
-        <VisualAssetsModal
-          canEdit={canEdit}
-          onClose={() => setIsVisualAssetsOpen(false)}
-        />
-      )}
       {preview && selected && (
         <WishImageAnnotatorModal
           filename={preview.filename}
@@ -1924,249 +1917,6 @@ function NewWishModal({
             {t(created ? "继续发布" : "提交给 Agent")}
           </button>
         </div>
-      </div>
-    </Modal>
-  );
-}
-
-type VisualAssetItem = {
-  id: string;
-  filename: string;
-  url: string;
-  style?: string;
-  style_en?: string;
-  surface: string;
-  surface_en?: string;
-  generator: string;
-  status: "active" | "draft";
-  summary: string;
-  summary_en?: string;
-  exists: boolean;
-  size_bytes: number;
-};
-
-type VisualAssetsPayload = {
-  schema_version: string;
-  updated_at: string;
-  anchor: {
-    name: string;
-    palette: Record<string, string>;
-    material: string;
-    theme_blending: string;
-  };
-  assets: VisualAssetItem[];
-};
-
-function VisualAssetsModal({
-  canEdit,
-  onClose,
-}: {
-  canEdit: boolean;
-  onClose: () => void;
-}) {
-  const { t, locale } = useLanguage();
-  const [data, setData] = useState<VisualAssetsPayload | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState("");
-  const [brokenImages, setBrokenImages] = useState<Record<string, boolean>>({});
-  const [imageVersion, setImageVersion] = useState(0);
-  const [deletingFile, setDeletingFile] = useState("");
-  const [equippedHero, setEquippedHero] = useState(() => {
-    if (typeof window === "undefined") return "/visuals/hero-tensor-core.jpg";
-    try { return localStorage.getItem("torchcode_hero_visual") || "/visuals/hero-tensor-core.jpg"; } catch { return "/visuals/hero-tensor-core.jpg"; }
-  });
-  const [equippedPipeline, setEquippedPipeline] = useState(() => {
-    if (typeof window === "undefined") return "/visuals/wishlist-agent-core.jpg";
-    try { return localStorage.getItem("torchcode_pipeline_visual") || "/visuals/wishlist-agent-core.jpg"; } catch { return "/visuals/wishlist-agent-core.jpg"; }
-  });
-
-  function equipAsset(slot: "hero" | "pipeline", url: string, label: string) {
-    try {
-      const key = slot === "hero" ? "torchcode_hero_visual" : "torchcode_pipeline_visual";
-      localStorage.setItem(key, url);
-      document.documentElement.style.setProperty(
-        slot === "hero" ? "--tc-hero-visual" : "--tc-pipeline-visual",
-        `url("${url}")`,
-      );
-      if (slot === "hero") setEquippedHero(url);
-      else setEquippedPipeline(url);
-      toast.success(
-        slot === "hero"
-          ? t("已将「{0}」设为首页 Hero 背景", label)
-          : t("已将「{0}」设为许愿池流水线背景", label),
-      );
-    } catch {
-      toast.error(t("无法保存视觉偏好。"));
-    }
-  }
-
-  const fetchAssets = useCallback(async () => {
-    setLoading(true);
-    setLoadError("");
-    try {
-      const payload = await api<VisualAssetsPayload>("/wishes/visual-assets", { cache: "no-store" });
-      setData(payload);
-      setBrokenImages({});
-    } catch (failure) {
-      setLoadError(errorMessage(failure));
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    void fetchAssets();
-  }, [fetchAssets]);
-
-  async function removeDraft(filename: string) {
-    setDeletingFile(filename);
-    try {
-      const next = await api<VisualAssetsPayload>(
-        `/wishes/visual-assets/${encodeURIComponent(filename)}`,
-        { method: "DELETE" },
-      );
-      setData(next);
-      toast.success(t("已清理临时视觉草稿"));
-    } catch (failure) {
-      toast.error(errorMessage(failure));
-    } finally {
-      setDeletingFile("");
-    }
-  }
-
-  return (
-    <Modal title={t("Nano Banana 视觉资产与品牌锚点")} onClose={onClose} wide>
-      <div className="wishlist-assets-modal">
-        {loading && !data ? (
-          <div className="wishlist-assets-loading" role="status">
-            <Loader2 size={18} className="spin" aria-hidden="true" />
-            <span>{t("正在加载品牌视觉资产…")}</span>
-          </div>
-        ) : loadError ? (
-          <div className="wishlist-assets-error" role="alert">
-            <TriangleAlert size={16} aria-hidden="true" />
-            <span>{loadError}</span>
-            <button type="button" className="button button-small" onClick={() => void fetchAssets()}>
-              <RefreshCw size={12} />
-              {t("重试")}
-            </button>
-          </div>
-        ) : data ? (
-          <>
-            <section className="wishlist-assets-anchor" aria-label={t("品牌视觉锚点")}>
-              <div className="wishlist-assets-anchor-head">
-                <strong>{data.anchor.name}</strong>
-                <div className="wishlist-assets-swatches">
-                  {Object.entries(data.anchor.palette).map(([key, hex]) => (
-                    <span key={key} className="wishlist-assets-swatch" title={`${key}: ${hex}`}>
-                      <i style={{ background: hex }} aria-hidden="true" />
-                      <code>{hex}</code>
-                    </span>
-                  ))}
-                </div>
-              </div>
-              <p className="muted">{data.anchor.material}</p>
-              <p className="muted">{data.anchor.theme_blending}</p>
-            </section>
-
-            {data.assets.length === 0 ? (
-              <div className="wishlist-assets-empty">
-                <ImageIcon size={24} aria-hidden="true" />
-                <p>{t("暂无已生成的视觉资产。")}</p>
-                <button type="button" className="button button-small" onClick={() => void fetchAssets()}>
-                  <RefreshCw size={12} />
-                  {t("重新检查")}
-                </button>
-              </div>
-            ) : (
-              <div className="wishlist-assets-grid">
-                {data.assets.map((asset) => {
-                  const failed = !asset.exists || brokenImages[asset.id];
-                  const styleLabel = (locale !== "zh-CN" && asset.style_en) || asset.style || asset.generator;
-                  const surfaceLabel = (locale !== "zh-CN" && asset.surface_en) || asset.surface;
-                  const summaryLabel = (locale !== "zh-CN" && asset.summary_en) || asset.summary;
-                  const isHeroEquipped = equippedHero === asset.url;
-                  const isPipelineEquipped = equippedPipeline === asset.url;
-                  return (
-                    <article key={asset.id} className="wishlist-asset-card">
-                      <div className="wishlist-asset-thumb">
-                        {failed ? (
-                          <div className="wishlist-asset-fallback">
-                            <ImageIcon size={20} aria-hidden="true" />
-                            <span>{t("素材暂未就绪")}</span>
-                            <button
-                              type="button"
-                              className="button button-small"
-                              onClick={() => {
-                                setBrokenImages((prev) => ({ ...prev, [asset.id]: false }));
-                                setImageVersion((v) => v + 1);
-                              }}
-                            >
-                              <RefreshCw size={11} />
-                              {t("重试")}
-                            </button>
-                          </div>
-                        ) : (
-                          /* eslint-disable-next-line @next/next/no-img-element */
-                          <img
-                            src={`${asset.url}?v=${imageVersion}`}
-                            alt={asset.filename}
-                            loading="lazy"
-                            onError={() =>
-                              setBrokenImages((prev) => ({ ...prev, [asset.id]: true }))
-                            }
-                          />
-                        )}
-                      </div>
-                      <div className="wishlist-asset-body">
-                        <div className="wishlist-asset-meta">
-                          <strong>{styleLabel}</strong>
-                          <span className={`wishlist-feedback-badge ${asset.status === "active" ? "is-resolved" : "is-active"}`}>
-                            {asset.status === "active" ? t("正式使用") : t("临时草稿")}
-                          </span>
-                        </div>
-                        <span className="wishlist-asset-surface">{surfaceLabel}</span>
-                        <p className="wishlist-asset-desc">{summaryLabel}</p>
-                        <div className="wishlist-asset-equip-row">
-                          <button
-                            type="button"
-                            className={`button button-small${isHeroEquipped ? " button-primary" : ""}`}
-                            onClick={() => equipAsset("hero", asset.url, styleLabel)}
-                          >
-                            {isHeroEquipped ? t("当前首页背景") : t("设为首页背景")}
-                          </button>
-                          <button
-                            type="button"
-                            className={`button button-small${isPipelineEquipped ? " button-primary" : ""}`}
-                            onClick={() => equipAsset("pipeline", asset.url, styleLabel)}
-                          >
-                            {isPipelineEquipped ? t("当前流水线") : t("设为流水线")}
-                          </button>
-                        </div>
-                        <div className="wishlist-asset-foot">
-                          <span className="wishlist-row-time">
-                            {asset.filename} · {fileSize(asset.size_bytes)}
-                          </span>
-                          {canEdit && asset.status === "draft" && (
-                            <button
-                              type="button"
-                              className="button button-small wishlist-delete-btn"
-                              disabled={deletingFile === asset.filename}
-                              onClick={() => void removeDraft(asset.filename)}
-                            >
-                              <Trash2 size={12} />
-                              {t("清理草稿")}
-                            </button>
-                          )}
-                        </div>
-                      </div>
-                    </article>
-                  );
-                })}
-              </div>
-            )}
-          </>
-        ) : null}
       </div>
     </Modal>
   );

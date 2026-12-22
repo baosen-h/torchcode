@@ -5,7 +5,7 @@ import { useLanguage } from "@/lib/i18n";
 import { useEffect, useId, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { AlertCircle, BookOpen, ChevronDown, Files, FolderKanban, FolderTree, LayoutDashboard, Layers, LogOut, Moon, Music, Settings2, Sun, UserRound, Volume1, Volume2, VolumeX, X, Wand2 } from "lucide-react";
+import { AlertCircle, BookOpen, ChevronDown, Files, FolderKanban, FolderTree, LayoutDashboard, Layers, LogOut, Moon, Music, Palette, Settings2, Sun, UserRound, Volume1, Volume2, VolumeX, X, Wand2 } from "lucide-react";
 import { api, errorMessage, Difficulty } from "@/lib/api";
 import { categoryKind, categoryTagClass, findCategories, groupCategoriesByLayer, sortCategoriesByLayer } from "@/lib/categories";
 import { ensureGlobalAudioGestures, getAudioPrefs, playSectionSfx, playSfx, sectionKeyForPath, setBgmVolume, setSfxVolume, subscribeAudioPrefs, toggleBgm, toggleSfx, type AudioPrefs } from "@/lib/sound-engine";
@@ -200,6 +200,9 @@ export function SiteHeader() {
                   </DropdownMenuItem>
                   <DropdownMenuItem onSelect={() => { playSectionSfx("/wishlist"); router.push("/wishlist"); }}>
                     <Wand2 size={15} /><span>{t("许愿池")}</span>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onSelect={() => { playSectionSfx("/visual-assets"); router.push("/visual-assets"); }}>
+                    <Palette size={15} /><span>{t("视觉资产")}</span>
                   </DropdownMenuItem>
                 </>
               )}

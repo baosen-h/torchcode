@@ -226,7 +226,11 @@ export function ArchitectureOverview() {
         <section className="architecture-board" aria-label={t("TorchCode 架构图")}>
           <div className="architecture-flow">
             <div className="architecture-route-heading">
-              <div className="architecture-flow-label"><Globe size={14} aria-hidden="true" />{t("浏览器请求")}</div>
+              <div className="architecture-flow-label">
+                <span className="architecture-tier-badge">01</span>
+                <Globe size={14} aria-hidden="true" />
+                {t("请求入口与网关")}
+              </div>
               <button type="button" className="text-button" onClick={() => setAnimationRun((run) => run + 1)}>
                 <Play size={13} />{t("重播请求路径")}
               </button>
@@ -236,38 +240,75 @@ export function ArchitectureOverview() {
                 <li key={node.id}>
                   {renderNode(node)}
                   {index < architecture.requestPath.length - 1 && (
-                    <span className="architecture-arrow" data-step={index} aria-hidden="true">
-                      <i key={animationRun} /><ArrowRight size={17} />
+                    <span className="architecture-wire" data-step={index} aria-hidden="true">
+                      <span className="architecture-wire-track" />
+                      <i key={animationRun} className="architecture-wire-pulse" />
                     </span>
                   )}
                 </li>
               ))}
             </ol>
 
-            {/* True SVG orthogonal branching connectors from FastAPI down into all 3 backend services */}
-            <div className="architecture-bus-wrap" aria-hidden="true">
-              <svg className="architecture-bus-svg" viewBox="0 0 600 54" preserveAspectRatio="none">
+            {/* Smooth cubic Bézier dispatch fan-out from FastAPI to the 3 core engines */}
+            <div className="architecture-dispatch" aria-hidden="true">
+              <svg className="architecture-bezier-svg" viewBox="0 0 600 76" preserveAspectRatio="none">
                 <defs>
-                  <marker id="tc-flow-arrow" viewBox="0 0 8 8" refX="4" refY="4" markerWidth="6" markerHeight="6" orient="auto">
-                    <path d="M 0 1 L 7 4 L 0 7 z" className="architecture-bus-head" />
-                  </marker>
+                  <linearGradient id="tc-bezier-grad" x1="0%" y1="0%" x2="0%" y2="100%">
+                    <stop offset="0%" stopColor="#e06c38" stopOpacity="0.88" />
+                    <stop offset="100%" stopColor="#54cc95" stopOpacity="0.82" />
+                  </linearGradient>
+                  <linearGradient id="tc-bezier-idle" x1="0%" y1="0%" x2="0%" y2="100%">
+                    <stop offset="0%" stopColor="#e06c38" stopOpacity="0.34" />
+                    <stop offset="100%" stopColor="#94a3b8" stopOpacity="0.22" />
+                  </linearGradient>
                 </defs>
-                {/* Trunk descending from FastAPI (center of 3rd column = x:500) */}
-                <path d="M 500 0 L 500 24" className="architecture-bus-line" />
-                {/* Horizontal distribution rail across all 3 service columns (100, 300, 500) */}
-                <path d="M 100 24 L 500 24" className="architecture-bus-line" />
-                {/* 3 downward branches with arrowheads */}
-                <path d="M 100 24 L 100 47" className="architecture-bus-line" markerEnd="url(#tc-flow-arrow)" />
-                <path d="M 300 24 L 300 47" className="architecture-bus-line" markerEnd="url(#tc-flow-arrow)" />
-                <path d="M 500 24 L 500 47" className="architecture-bus-line" markerEnd="url(#tc-flow-arrow)" />
-                {/* Glowing junction node at FastAPI bus split */}
-                <circle cx="500" cy="24" r="3.5" className="architecture-bus-dot" />
-                <circle cx="300" cy="24" r="2.5" className="architecture-bus-dot" />
-                <circle cx="100" cy="24" r="2.5" className="architecture-bus-dot" />
+                {[
+                  { id: "database", d: "M 500 0 C 500 42, 100 30, 100 76", endX: 100 },
+                  { id: "runner", d: "M 500 0 C 500 40, 300 32, 300 76", endX: 300 },
+                  { id: "agents", d: "M 500 0 C 500 36, 500 40, 500 76", endX: 500 },
+                ].map((curve, idx) => {
+                  const isHighlighted = active.id === "api" || active.id === curve.id || active.id === "gateway" || active.id === "web";
+                  return (
+                    <g key={curve.id} className={isHighlighted ? "architecture-curve is-active" : "architecture-curve is-dim"}>
+                      <path
+                        id={`tc-dispatch-path-${curve.id}`}
+                        d={curve.d}
+                        fill="none"
+                        stroke={isHighlighted ? "url(#tc-bezier-grad)" : "url(#tc-bezier-idle)"}
+                        strokeWidth={isHighlighted ? 2 : 1.35}
+                        vectorEffect="non-scaling-stroke"
+                        strokeLinecap="round"
+                      />
+                      <circle r="3" fill="#ffbe98" key={`${animationRun}-${curve.id}`}>
+                        <animateMotion
+                          dur="1.15s"
+                          begin={`${0.45 + idx * 0.14}s`}
+                          repeatCount="1"
+                          fill="remove"
+                          path={curve.d}
+                        />
+                        <animate
+                          attributeName="opacity"
+                          values="0;1;1;0"
+                          keyTimes="0;0.15;0.82;1"
+                          dur="1.15s"
+                          begin={`${0.45 + idx * 0.14}s`}
+                          repeatCount="1"
+                          fill="remove"
+                        />
+                      </circle>
+                      <circle cx={curve.endX} cy="73" r="3" className="architecture-port-dot" />
+                    </g>
+                  );
+                })}
+                <circle cx="500" cy="3" r="3.5" className="architecture-port-origin" />
               </svg>
-              <span className="architecture-bus-caption">
-                {t("FastAPI 调度数据存储、判题沙箱与 AI 服务")}
-              </span>
+              <div className="architecture-dispatch-bar">
+                <span className="architecture-tier-badge">02</span>
+                <span className="architecture-dispatch-pill">
+                  {t("FastAPI 统一调度 · 数据存储 / 判题沙箱 / AI 服务")}
+                </span>
+              </div>
             </div>
 
             <ul className="architecture-services">

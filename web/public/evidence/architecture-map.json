@@ -33,7 +33,6 @@
         "web/next.config.ts",
         "scripts/measure_quality.py",
         "api/capability_evidence.py",
-        "docs/ability-frontier-standard.md",
         "web/src/lib/standards-registry.json",
         "web/src/components/standards-overview.tsx",
         "docs/ai-engineering-priority-standard.md",
@@ -127,7 +126,11 @@
         "web/src/components/problem-annotations.tsx",
         "web/src/lib/problem-annotations.ts",
         "web/src/lib/use-problem-annotations.ts",
-        "web/src/app/problem-annotations.css"
+        "web/src/app/problem-annotations.css",
+        "web/src/components/visual-assets-studio.tsx",
+        "web/src/components/visual-theme-provider.tsx",
+        "web/src/lib/visual-assets.ts",
+        "web/src/app/visual-assets.css"
       ]
     },
     {
@@ -217,6 +220,62 @@
     }
   ],
   "changes": [
+    {
+      "id": "visual-assets-page-bezier-architecture-and-standards-cleanup",
+      "date": "2026-12-22",
+      "title": {
+        "zh-CN": "上线独立视觉资产工坊与全站动漫壁纸引擎、重绘架构页贝塞尔流向图并清理过期标准原文",
+        "en": "Dedicated /visual-assets studio with global anime wallpapers, Bézier architecture diagram, and outdated standards cleanup"
+      },
+      "summary": {
+        "zh-CN": "1) 新增独立全宽页面 /visual-assets 与全站氛围壁纸引擎（支持浓度调节、本地上传与 URL 导入），并用 Nano Banana 新增 3 套风格迥异的 16:9 动漫壁纸（暗夜智谋皇子、星空蓝猫工坊、极光星海露台）；2) 彻底重绘网站架构页连线，以平滑三次贝塞尔光流曲线、交互高亮路由与浮动调度胶囊取代生硬直角总线；3) 清理并归档每日见闻、题目宇宙与旧日更成本等 14 项过时标准及旧 .md 文档，标准页仅展示现行有效标准。",
+        "en": "1) Launched dedicated /visual-assets studio with a live global workspace wallpaper layer (opacity slider, local upload, and URL import) plus 3 new widescreen Nano Banana anime wallpapers; 2) Redesigned /architecture with smooth cubic Bézier dispatch curves, animated signal packets, and interactive route highlighting replacing the rigid orthogonal bus; 3) Retired 14 obsolete Daily News / Topic Universe / batch-cost standards and archived legacy markdown docs so /architecture/standards displays only active current standards."
+      },
+      "problemKey": "torchcode-build.bezier-topology-and-standards-cleanup",
+      "problemId": "custom_5cc58b973df250cabadc0bd0f54f9a96"
+    },
+    {
+      "id": "anime-visuals-zh-en-only-wsl-utf16-fix-multilang-import-and-clean-companion",
+      "date": "2026-12-22",
+      "title": {
+        "zh-CN": "丰富动漫/暗黑君王多风格视觉资产一键换肤、精简仅中英双语、彻底修复 WSL 乱码、C/C++ 导入指南与本机伴侣锁定当前项目",
+        "en": "Diverse Anime & Dark-King Visual Asset Library with 1-Click Equip, ZH/EN-Only i18next, WSL UTF-16LE Garbled-Log Fix, C/C++ Import Guide & Focused Local Companion Modal"
+      },
+      "summary": {
+        "zh-CN": "一次交付 5 项精准体验修复与视觉升级：1) 打破单一几何方块审美，用 Nano Banana 生成「暗黑史诗动漫 · Dark King」与「雨夜赛博动漫 · Sanctuary」两张风格迥异的高质感插画收入视觉资产库，并支持在许愿池「视觉资产」面板一键切换装备到首页 Hero 或许愿池流水线；2) 移除日语选项与 translations-ja.ts，保留按需懒加载的中文/English 双语 i18next 引擎；3) 将 scripts/torchcode_local.py 升级至 v1.4，新增 WSL_UTF8=1 与 decode_mixed_output() 自动解码 Windows wsl.exe UTF-16LE 系统警告与 Linux UTF-8 日志，彻底根除终端乱码；4) 更新 /problem-import/format.md 明确支持 Python / PyTorch / C / C++ 多语言出题并严禁裸代码输出，前端在检测到用户粘贴源代码时给出直白引导；5) 本机伴侣弹窗从项目卡「本机直跑」打开时直接锁定当前项目（不再显示切换其他项目下拉框），并删除 Windows/RTX/工具链等 8 枚冗余状态标签。",
+        "en": "Delivered five targeted fixes and upgrades: (1) expanded the Visual Assets Library beyond geometric cubes with two bold Nano Banana anime illustrations (Dark Fantasy Anime 'Dark King' and Cel-Shaded Cyber-Anime Sanctuary) plus 1-click live equip buttons for Overview Hero and Wish Pool Pipeline; (2) removed Japanese locale and translations-ja.ts, keeping clean lazy-loaded Chinese/English i18next; (3) upgraded scripts/torchcode_local.py to v1.4 with WSL_UTF8=1 and decode_mixed_output() to cleanly decode Windows wsl.exe UTF-16LE notices alongside UTF-8 Linux logs; (4) updated problem-import/format.md for multi-language C/C++/Python problem packs and added friendly raw-code paste detection in ProblemImport; (5) locked LocalCompanionModal to the clicked project (hiding the project switcher) and removed redundant OS/GPU/toolchain status pills."
+      },
+      "problemKey": "torchcode-build.wsl-utf16-mixed-stream-decoder",
+      "problemId": "custom_a27830606aef538a86edab5488b45ad3"
+    },
+    {
+      "id": "gemini-pills-oneclick-companion-visual-assets-bento-and-prompt",
+      "date": "2026-12-22",
+      "title": {
+        "zh-CN": "全站去左竖条改 Gemini 柔和胶囊、本机伴侣一键安装连接、Nano Banana 视觉资产库、首页 2×2 对齐与许愿长图拼合提示词",
+        "en": "Gemini-Style Active Pills (Zero Left Stripes), 1-Click Local Companion Installer, Nano Banana Visual Assets Studio, 2x2 Home Alignment & Stitched-Image Feeling-Only Wish Prompts"
+      },
+      "summary": {
+        "zh-CN": "一次性交付 6 项深度体验与视觉统一升级：1) 全面移除题库侧栏、架构格言、题目/PDF 笔记卡、许愿池行与反馈卡上的所有生硬左侧竖条，统一升级为 Gemini 风格柔和圆角胶囊与低饱和微光表面；2) 后端新增 /api/local-companion/script 与 /api/local-companion/installer（支持 Windows .bat 双击脚本、PowerShell 与 macOS/Linux 一键命令），弹窗支持离线每 2.5 秒自动感应重连；3) 落地 Nano Banana 视觉资产清单（新增 projects-gpu-lab.jpg）并在许愿池内嵌「视觉资产与品牌锚点」弹窗，展示锁定的品牌色板、材质规则、实时缩略图、异常重试回退与一键清理临时草稿；4) 总览首页底部改用真正的 2×2 网格，让「算子与领域掌握矩阵」与「工作区直达」顶底严格对齐；5) 许愿池「问 Web AI」重写为只梳理「痛点、现象与感受、严禁输出技术方案」，内置 Canvas 多图合成长图一键复制剪贴板，并将双勾图标替换为简洁单圆勾；6) 精修 /architecture 架构图板，消除总线文字与连线重叠并补齐 1080p 一屏契合。",
+        "en": "Delivered six cohesive UX and visual-craft upgrades: (1) removed all harsh left accent stripes across sidebars, mottos, note cards, and wish items, replacing them with Gemini-style soft rounded pills and ambient tinted cards; (2) added /api/local-companion/script and /api/local-companion/installer (.bat / PowerShell / bash) plus 2.5s auto-reconnect polling inside LocalCompanionModal; (3) added Nano Banana asset projects-gpu-lab.jpg, docs/visual-assets-manifest.json, /api/wishes/visual-assets (with draft cleanup), and an embedded Visual Assets & Brand Anchor studio in /wishlist with loading/error/retry states; (4) flattened Overview's bottom bento into a true 2x2 CSS Grid so Mastery Matrix and Workspace Modules share exact top/bottom baselines; (5) rewrote Wish Pool Web AI prompts to focus strictly on problem/feeling (forbidding code solutions), added HTML5 Canvas vertical screenshot stitching + 1-click clipboard image copy, and replaced the overlapping double-tick icon with a crisp CheckCircle2; (6) polished /architecture to fix bus-caption overlap and fit 1080p cleanly."
+      },
+      "problemKey": "torchcode-build.visual-asset-cleanup-and-stitch-layout",
+      "problemId": "custom_2a9bbd160e835621b72e09adf75489cf"
+    },
+    {
+      "id": "foldable-projects-minimal-wishlist-filters-and-round-handoffs",
+      "date": "2026-12-22",
+      "title": {
+        "zh-CN": "支持折叠项目卡片模块、精简许愿池状态筛选胶囊，并为每轮体验反馈绑定独立 Agent 交付回复",
+        "en": "Foldable Project Cards, Minimal Wish Pool Status Filters, and Per-Round Agent Handoff Replies"
+      },
+      "summary": {
+        "zh-CN": "一次交付 3 项直击高频痛点的体验升级：1) 项目库卡片新增可一键折叠/展开的模块列表切换条并改用顶对齐网格，多模块项目可随时收起，彻底告别卡片过长与邻居留白；2) 许愿池队列筛选栏移除冗余的「待审查 / 已阻塞 / 草稿」，仅保留「全部 / 待认领 / 进行中 / 已完成」4 枚核心胶囊，单行完整无裁切；3) wish_feedbacks 表新增 agent_reply、resolved_at 与 resolved_by_model 字段，Agent 每次完结自动把本轮交付说明写入当前激活的反馈轮次，前端在每条 Round #N 卡片内清晰展示专属的「Agent 本轮交付回复」，历史每轮互不覆盖。",
+        "en": "Delivered three focused UX improvements: (1) added a per-card expand/collapse module toggle bar on /projects with top-aligned grid cards so large projects fold cleanly; (2) trimmed redundant Wish Pool filter pills down to All / Ready / Running / Done so the row fits cleanly without clipping; (3) added per-round agent_reply, resolved_at, and resolved_by_model fields to wish_feedbacks so each resolved Round #N card displays its own dedicated Agent handoff reply without overwriting earlier rounds."
+      },
+      "problemKey": "torchcode-build.per-round-feedback-handoff-matcher",
+      "problemId": "custom_9b5d28a084d056859b91aa2ade4714a5"
+    },
     {
       "id": "single-screen-viewport-i18next-nano-banana-and-tactile-pipeline",
       "date": "2026-12-22",

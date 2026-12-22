@@ -33,7 +33,6 @@
         "web/next.config.ts",
         "scripts/measure_quality.py",
         "api/capability_evidence.py",
-        "docs/ability-frontier-standard.md",
         "web/src/lib/standards-registry.json",
         "web/src/components/standards-overview.tsx",
         "docs/ai-engineering-priority-standard.md",
@@ -127,7 +126,11 @@
         "web/src/components/problem-annotations.tsx",
         "web/src/lib/problem-annotations.ts",
         "web/src/lib/use-problem-annotations.ts",
-        "web/src/app/problem-annotations.css"
+        "web/src/app/problem-annotations.css",
+        "web/src/components/visual-assets-studio.tsx",
+        "web/src/components/visual-theme-provider.tsx",
+        "web/src/lib/visual-assets.ts",
+        "web/src/app/visual-assets.css"
       ]
     },
     {
@@ -217,6 +220,20 @@
     }
   ],
   "changes": [
+    {
+      "id": "visual-assets-page-bezier-architecture-and-standards-cleanup",
+      "date": "2026-12-22",
+      "title": {
+        "zh-CN": "上线独立视觉资产工坊与全站动漫壁纸引擎、重绘架构页贝塞尔流向图并清理过期标准原文",
+        "en": "Dedicated /visual-assets studio with global anime wallpapers, Bézier architecture diagram, and outdated standards cleanup"
+      },
+      "summary": {
+        "zh-CN": "1) 新增独立全宽页面 /visual-assets 与全站氛围壁纸引擎（支持浓度调节、本地上传与 URL 导入），并用 Nano Banana 新增 3 套风格迥异的 16:9 动漫壁纸（暗夜智谋皇子、星空蓝猫工坊、极光星海露台）；2) 彻底重绘网站架构页连线，以平滑三次贝塞尔光流曲线、交互高亮路由与浮动调度胶囊取代生硬直角总线；3) 清理并归档每日见闻、题目宇宙与旧日更成本等 14 项过时标准及旧 .md 文档，标准页仅展示现行有效标准。",
+        "en": "1) Launched dedicated /visual-assets studio with a live global workspace wallpaper layer (opacity slider, local upload, and URL import) plus 3 new widescreen Nano Banana anime wallpapers; 2) Redesigned /architecture with smooth cubic Bézier dispatch curves, animated signal packets, and interactive route highlighting replacing the rigid orthogonal bus; 3) Retired 14 obsolete Daily News / Topic Universe / batch-cost standards and archived legacy markdown docs so /architecture/standards displays only active current standards."
+      },
+      "problemKey": "torchcode-build.bezier-topology-and-standards-cleanup",
+      "problemId": "custom_5cc58b973df250cabadc0bd0f54f9a96"
+    },
     {
       "id": "anime-visuals-zh-en-only-wsl-utf16-fix-multilang-import-and-clean-companion",
       "date": "2026-12-22",

@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "updated": "2026-12-22",
   "release": "canvas-animation-standard-card-blocks-and-daily-cost-cap",
   "items": [
@@ -83,7 +83,7 @@
       "source": "docs/quality-evaluation.md",
       "status": "archived",
       "evidence": "/evidence/reports/saturated-checks-20261128.json",
-      "replacement": "q-real-workflow",
+      "replacement": "wishpool-autonomous-loop",
       "introduced": "transparent-standards-and-thinking",
       "retired_at": "2026-11-28",
       "reason": "同一冻结工作区、同一回放方法，前后均通过（每项5次，手机宽度1次）；不代表真实模型生成可靠性。"
@@ -100,7 +100,7 @@
       "source": "docs/quality-evaluation.md",
       "status": "archived",
       "evidence": "/evidence/reports/saturated-checks-20261128.json",
-      "replacement": "q-real-workflow",
+      "replacement": "wishpool-autonomous-loop",
       "introduced": "transparent-standards-and-thinking",
       "retired_at": "2026-11-28",
       "reason": "同一冻结工作区、同一回放方法，前后均通过（每项5次，手机宽度1次）；不代表真实模型生成可靠性。"
@@ -117,7 +117,7 @@
       "source": "docs/quality-evaluation.md",
       "status": "archived",
       "evidence": "/evidence/reports/saturated-checks-20261128.json",
-      "replacement": "q-real-workflow",
+      "replacement": "wishpool-autonomous-loop",
       "introduced": "transparent-standards-and-thinking",
       "retired_at": "2026-11-28",
       "reason": "同一冻结工作区、同一回放方法，前后均通过（每项5次，手机宽度1次）；不代表真实模型生成可靠性。"
@@ -134,7 +134,7 @@
       "source": "docs/quality-evaluation.md",
       "status": "archived",
       "evidence": "/evidence/reports/saturated-checks-20261128.json",
-      "replacement": "q-real-workflow",
+      "replacement": "wishpool-autonomous-loop",
       "introduced": "transparent-standards-and-thinking",
       "retired_at": "2026-11-28",
       "reason": "同一冻结工作区、同一回放方法，前后均通过（每项5次，手机宽度1次）；不代表真实模型生成可靠性。"
@@ -151,7 +151,7 @@
       "source": "docs/quality-evaluation.md",
       "status": "archived",
       "evidence": "/evidence/reports/saturated-checks-20261128.json",
-      "replacement": "q-real-workflow",
+      "replacement": "wishpool-autonomous-loop",
       "introduced": "transparent-standards-and-thinking",
       "retired_at": "2026-11-28",
       "reason": "同一冻结工作区、同一回放方法，前后均通过（每项5次，手机宽度1次）；不代表真实模型生成可靠性。"
@@ -338,7 +338,7 @@
       "source": "docs/quality-evaluation.md",
       "status": "archived",
       "evidence": "/evidence/reports/saturated-checks-20261128.json",
-      "replacement": "q-real-workflow",
+      "replacement": "wishpool-autonomous-loop",
       "introduced": "transparent-standards-and-thinking",
       "retired_at": "2026-11-28",
       "reason": "同一冻结工作区、同一回放方法，前后均通过（每项5次，手机宽度1次）；不代表真实模型生成可靠性。"
@@ -355,7 +355,7 @@
       "source": "docs/quality-evaluation.md",
       "status": "archived",
       "evidence": "/evidence/reports/saturated-checks-20261128.json",
-      "replacement": "q-real-workflow",
+      "replacement": "wishpool-autonomous-loop",
       "introduced": "transparent-standards-and-thinking",
       "retired_at": "2026-11-28",
       "reason": "同一冻结工作区、同一回放方法，前后均通过（每项5次，手机宽度1次）；不代表真实模型生成可靠性。"
@@ -372,7 +372,7 @@
       "source": "docs/quality-evaluation.md",
       "status": "archived",
       "evidence": "/evidence/reports/saturated-checks-20261128.json",
-      "replacement": "q-real-workflow",
+      "replacement": "wishpool-autonomous-loop",
       "introduced": "transparent-standards-and-thinking",
       "retired_at": "2026-11-28",
       "reason": "同一冻结工作区、同一回放方法，前后均通过（每项5次，手机宽度1次）；不代表真实模型生成可靠性。"
@@ -389,7 +389,7 @@
       "source": "docs/quality-evaluation.md",
       "status": "archived",
       "evidence": "/evidence/reports/saturated-checks-20261128.json",
-      "replacement": "q-real-workflow",
+      "replacement": "wishpool-autonomous-loop",
       "introduced": "transparent-standards-and-thinking",
       "retired_at": "2026-11-28",
       "reason": "同一冻结工作区、同一回放方法，前后均通过（每项5次，手机宽度1次）；不代表真实模型生成可靠性。"
@@ -406,7 +406,7 @@
       "source": "docs/quality-evaluation.md",
       "status": "archived",
       "evidence": "/evidence/reports/saturated-checks-20261128.json",
-      "replacement": "q-real-workflow",
+      "replacement": "wishpool-autonomous-loop",
       "introduced": "transparent-standards-and-thinking",
       "retired_at": "2026-11-28",
       "reason": "同一冻结工作区、同一回放方法，前后均通过（每项5次，手机宽度1次）；不代表真实模型生成可靠性。"
@@ -423,7 +423,7 @@
       "source": "docs/quality-evaluation.md",
       "status": "archived",
       "evidence": "/evidence/reports/saturated-checks-20261128.json",
-      "replacement": "q-real-workflow",
+      "replacement": "wishpool-autonomous-loop",
       "introduced": "transparent-standards-and-thinking",
       "retired_at": "2026-11-28",
       "reason": "同一冻结工作区、同一回放方法，前后均通过（每项5次，手机宽度1次）；不代表真实模型生成可靠性。"
@@ -440,7 +440,7 @@
       "source": "docs/quality-evaluation.md",
       "status": "archived",
       "evidence": "/evidence/reports/saturated-checks-20261128.json",
-      "replacement": "q-real-workflow",
+      "replacement": "wishpool-autonomous-loop",
       "introduced": "transparent-standards-and-thinking",
       "retired_at": "2026-11-28",
       "reason": "同一冻结工作区、同一回放方法，前后均通过（每项5次，手机宽度1次）；不代表真实模型生成可靠性。"
@@ -491,7 +491,7 @@
       "source": "docs/quality-evaluation.md",
       "status": "archived",
       "evidence": "/evidence/reports/saturated-checks-20261128.json",
-      "replacement": "q-real-workflow",
+      "replacement": "wishpool-autonomous-loop",
       "introduced": "transparent-standards-and-thinking",
       "retired_at": "2026-11-28",
       "reason": "同一冻结工作区、同一回放方法，前后均通过（每项5次，手机宽度1次）；不代表真实模型生成可靠性。"
@@ -525,7 +525,7 @@
       "source": "docs/quality-evaluation.md",
       "status": "archived",
       "evidence": "/evidence/reports/saturated-checks-20261128.json",
-      "replacement": "q-real-workflow",
+      "replacement": "wishpool-autonomous-loop",
       "introduced": "transparent-standards-and-thinking",
       "retired_at": "2026-11-28",
       "reason": "同一冻结工作区、同一回放方法，前后均通过（每项5次，手机宽度1次）；不代表真实模型生成可靠性。"
@@ -559,7 +559,7 @@
       "source": "docs/quality-evaluation.md",
       "status": "archived",
       "evidence": "/evidence/reports/saturated-checks-20261128.json",
-      "replacement": "q-real-workflow",
+      "replacement": "wishpool-autonomous-loop",
       "introduced": "transparent-standards-and-thinking",
       "retired_at": "2026-11-28",
       "reason": "同一冻结工作区、同一回放方法，前后均通过（每项5次，手机宽度1次）；不代表真实模型生成可靠性。"
@@ -573,13 +573,13 @@
       },
       "target": "连续30次，成功率与人工介入率分别报告",
       "method": "真实服务与新输入；不可用固定回放替代。",
-      "source": "docs/automation-evaluation.md",
-      "status": "active",
-      "evidence": "",
-      "replacement": "",
+      "source": "docs/archive/automation-evaluation.md",
+      "status": "archived",
+      "evidence": "/evidence/reports/standards-cleanup-v3-20261222.json",
+      "replacement": "wishpool-autonomous-loop",
       "introduced": "transparent-standards-and-thinking",
-      "retired_at": "",
-      "reason": ""
+      "retired_at": "2026-12-22",
+      "reason": "旧每日发布回放指标已随每日见闻功能下线，由许愿池全链路自主闭环与实时自动化测试承接。"
     },
     {
       "id": "q-accessibility",
@@ -795,12 +795,12 @@
       "target": "P95 ≤100 ms（完整矩阵未测）",
       "method": "一跳/两跳/推荐正确答案与规模矩阵。",
       "source": "docs/database-evaluation.md",
-      "status": "active",
-      "evidence": "",
-      "replacement": "",
+      "status": "archived",
+      "evidence": "/evidence/reports/standards-cleanup-v3-20261222.json",
+      "replacement": "db-list",
       "introduced": "transparent-standards-and-thinking",
-      "retired_at": "",
-      "reason": ""
+      "retired_at": "2026-12-22",
+      "reason": "题目宇宙（LadybugDB 主题图谱）已下线，数据层聚焦 SQLite 关系查询与分类索引。"
     },
     {
       "id": "auto-unattended",
@@ -811,13 +811,13 @@
       },
       "target": "结果合格且无人修改，报告30次成功率",
       "method": "每次运行计人工介入/失败/重试，不以触发成功代替交付。",
-      "source": "docs/automation-evaluation.md",
-      "status": "active",
-      "evidence": "",
-      "replacement": "",
+      "source": "docs/archive/automation-evaluation.md",
+      "status": "archived",
+      "evidence": "/evidence/reports/standards-cleanup-v3-20261222.json",
+      "replacement": "wishpool-autonomous-loop",
       "introduced": "transparent-standards-and-thinking",
-      "retired_at": "",
-      "reason": ""
+      "retired_at": "2026-12-22",
+      "reason": "旧每日出版无人值守定时任务已下线，由许愿池自主认领-验证-发布流水线承接。"
     },
     {
       "id": "auto-publication",
@@ -828,10 +828,10 @@
       },
       "target": "各5篇；10分钟检查；单轮≤15分钟",
       "method": "分开记录首篇可读、满栏时间和按时率。",
-      "source": "docs/automation-evaluation.md",
+      "source": "docs/archive/automation-evaluation.md",
       "status": "archived",
       "evidence": "/evidence/reports/standards-slimming-v2-20261222.json",
-      "replacement": "auto-unattended",
+      "replacement": "wishpool-autonomous-loop",
       "introduced": "transparent-standards-and-thinking",
       "retired_at": "",
       "reason": ""
@@ -845,13 +845,13 @@
       },
       "target": "合格步骤重复生成数=0",
       "method": "检查点跨重启，发布保持题目和进度ID。",
-      "source": "docs/automation-evaluation.md",
-      "status": "active",
-      "evidence": "",
-      "replacement": "",
+      "source": "docs/archive/automation-evaluation.md",
+      "status": "archived",
+      "evidence": "/evidence/reports/standards-cleanup-v3-20261222.json",
+      "replacement": "wishpool-autonomous-loop",
       "introduced": "transparent-standards-and-thinking",
-      "retired_at": "",
-      "reason": ""
+      "retired_at": "2026-12-22",
+      "reason": "旧每日出版草稿续补任务已下线，由许愿池可恢复流水线承接。"
     },
     {
       "id": "cost-usage",
@@ -862,13 +862,13 @@
       },
       "target": "usage 已知覆盖率100%，未知单列",
       "method": "输入/输出/缓存/推理逐次记录，推理不重复相加。",
-      "source": "docs/generation-cost-standard.md",
-      "status": "active",
-      "evidence": "docs/generation-cost-standard.md",
-      "replacement": "",
+      "source": "docs/archive/generation-cost-standard.md",
+      "status": "archived",
+      "evidence": "/evidence/reports/standards-cleanup-v3-20261222.json",
+      "replacement": "ai-interactive-reliability",
       "introduced": "transparent-standards-and-thinking",
-      "retired_at": "",
-      "reason": ""
+      "retired_at": "2026-12-22",
+      "reason": "已全面转向免 API Key 的 Web AI 协作流，旧 DeepSeek 每日批量成本账本已退场。"
     },
     {
       "id": "cost-retries",
@@ -879,13 +879,13 @@
       },
       "target": "十篇正常22次；80次仅作异常熔断；已通过步骤不重复调用",
       "method": "合并教程练习；独立审稿；新旧稿复用与内容指纹；每步最多一次定向修复。",
-      "source": "docs/generation-cost-standard.md",
-      "status": "active",
-      "evidence": "docs/generation-cost-standard.md",
-      "replacement": "",
+      "source": "docs/archive/generation-cost-standard.md",
+      "status": "archived",
+      "evidence": "/evidence/reports/standards-cleanup-v3-20261222.json",
+      "replacement": "ai-interactive-reliability",
       "introduced": "transparent-standards-and-thinking",
-      "retired_at": "",
-      "reason": ""
+      "retired_at": "2026-12-22",
+      "reason": "已全面转向免 Key Web AI 协作流，旧批量出题重试预算指标不再适用。"
     },
     {
       "id": "cost-tokens",
@@ -896,13 +896,13 @@
       },
       "target": "整期1M、单篇160k异常熔断；不作为目标消耗",
       "method": "选稿16k、合并49k、审稿32k；仅截断提额，真实usage替换预留。",
-      "source": "docs/generation-cost-standard.md",
-      "status": "active",
-      "evidence": "docs/generation-cost-standard.md",
-      "replacement": "",
+      "source": "docs/archive/generation-cost-standard.md",
+      "status": "archived",
+      "evidence": "/evidence/reports/standards-cleanup-v3-20261222.json",
+      "replacement": "ai-interactive-reliability",
       "introduced": "transparent-standards-and-thinking",
-      "retired_at": "",
-      "reason": ""
+      "retired_at": "2026-12-22",
+      "reason": "已全面转向免 Key Web AI 协作流，旧每日 30 篇 token 硬顶指标已退场。"
     },
     {
       "id": "cost-success",
@@ -913,13 +913,13 @@
       },
       "target": "优先首过率≥80%、无截断；合格文章调用数和token/篇同时报告",
       "method": "相同来源、原质量门槛配对；失败成本全计；30篇前只报告样本不宣称长期节省。",
-      "source": "docs/generation-cost-standard.md",
-      "status": "active",
-      "evidence": "/evidence/reports/call-efficiency-20261129.json",
-      "replacement": "",
+      "source": "docs/archive/generation-cost-standard.md",
+      "status": "archived",
+      "evidence": "/evidence/reports/standards-cleanup-v3-20261222.json",
+      "replacement": "content-learnability-and-prompt",
       "introduced": "transparent-standards-and-thinking",
-      "retired_at": "",
-      "reason": ""
+      "retired_at": "2026-12-22",
+      "reason": "已全面转向免 Key Web AI 与导入体检条，旧批量生成单位消耗指标已退场。"
     },
     {
       "id": "cost-quality",
@@ -930,10 +930,10 @@
       },
       "target": "思考开启low；质量与总输出并列",
       "method": "思考保持low，题面/双语/例子/参考解/反例与独立审稿不删；截断单列。",
-      "source": "docs/generation-cost-standard.md",
+      "source": "docs/archive/generation-cost-standard.md",
       "status": "archived",
       "evidence": "/evidence/reports/standards-cleanup-20261204.json",
-      "replacement": "cost-reasoning-pair",
+      "replacement": "content-learnability-and-prompt",
       "introduced": "transparent-standards-and-thinking",
       "retired_at": "2026-12-04",
       "reason": "与后续引入的 cost-reasoning-pair（Flash默认high）存在口径冲突；正文生成归口 cost-reasoning-pair，审稿效率归口 daily-review-efficiency。"
@@ -947,13 +947,13 @@
       },
       "target": "优势≥2题支持且≥1独立回想；无证据=未知",
       "method": "服务端权威证据；引用真实题号，拒绝伪造与越界。",
-      "source": "docs/ability-frontier-standard.md",
-      "status": "active",
-      "evidence": "",
-      "replacement": "",
+      "source": "docs/archive/ability-frontier-standard.md",
+      "status": "archived",
+      "evidence": "/evidence/reports/standards-cleanup-v3-20261222.json",
+      "replacement": "learning-discovery-flow",
       "introduced": "transparent-standards-and-thinking",
-      "retired_at": "",
-      "reason": ""
+      "retired_at": "2026-12-22",
+      "reason": "题目宇宙图谱已下线，改为总览页算子掌握矩阵与无压探索流。"
     },
     {
       "id": "ability-coverage",
@@ -964,13 +964,13 @@
       },
       "target": "全量统计＋最多64条，未分类显式展示",
       "method": "不以题量代替能力；分类为启发式，30天为产品提醒。",
-      "source": "docs/ability-frontier-standard.md",
-      "status": "active",
-      "evidence": "",
-      "replacement": "",
+      "source": "docs/archive/ability-frontier-standard.md",
+      "status": "archived",
+      "evidence": "/evidence/reports/standards-cleanup-v3-20261222.json",
+      "replacement": "library-category-coverage",
       "introduced": "transparent-standards-and-thinking",
-      "retired_at": "",
-      "reason": ""
+      "retired_at": "2026-12-22",
+      "reason": "题目宇宙图谱已下线，由两级分类覆盖率标准承接。"
     },
     {
       "id": "ability-direction",
@@ -981,13 +981,13 @@
       },
       "target": "2-3方向，前置/检验/通过条件齐全",
       "method": "用户目标、深挖/拓展偏好；实际有用性仍需反馈验证。",
-      "source": "docs/ability-frontier-standard.md",
-      "status": "active",
-      "evidence": "",
-      "replacement": "",
+      "source": "docs/archive/ability-frontier-standard.md",
+      "status": "archived",
+      "evidence": "/evidence/reports/standards-cleanup-v3-20261222.json",
+      "replacement": "learning-discovery-flow",
       "introduced": "transparent-standards-and-thinking",
-      "retired_at": "",
-      "reason": ""
+      "retired_at": "2026-12-22",
+      "reason": "题目宇宙推荐排序已下线，由无压主题探索标准承接。"
     },
     {
       "id": "ability-graph",
@@ -998,13 +998,13 @@
       },
       "target": "虚线待探索，无虚构题星/完成记录",
       "method": "刷新/重启保存，失败不得覆盖旧报告；会员无私有建议。",
-      "source": "docs/ability-frontier-standard.md",
-      "status": "active",
-      "evidence": "",
-      "replacement": "",
+      "source": "docs/archive/ability-frontier-standard.md",
+      "status": "archived",
+      "evidence": "/evidence/reports/standards-cleanup-v3-20261222.json",
+      "replacement": "taxonomy-health",
       "introduced": "transparent-standards-and-thinking",
-      "retired_at": "",
-      "reason": ""
+      "retired_at": "2026-12-22",
+      "reason": "题目宇宙 LadybugDB 图持久化已下线，由分类体系健康度标准承接。"
     },
     {
       "id": "ability-repair",
@@ -1015,13 +1015,13 @@
       },
       "target": "最多一次定向修复，原因可查",
       "method": "保存schema字段/证据违规类别、状态、时间、模型与模式。",
-      "source": "docs/ability-frontier-standard.md",
-      "status": "active",
-      "evidence": "",
-      "replacement": "",
+      "source": "docs/archive/ability-frontier-standard.md",
+      "status": "archived",
+      "evidence": "/evidence/reports/standards-cleanup-v3-20261222.json",
+      "replacement": "ai-interactive-reliability",
       "introduced": "transparent-standards-and-thinking",
-      "retired_at": "",
-      "reason": ""
+      "retired_at": "2026-12-22",
+      "reason": "题目宇宙 Agent 诊断已下线，由交互式 AI 可靠性标准承接。"
     },
     {
       "id": "release-compare",
@@ -1100,7 +1100,7 @@
       },
       "target": "同技术同切入点重复为0；重访列明不同学习目标；长期质量需至少30篇新稿盲审。",
       "method": "按原论文标识和专题检查全部历史；相似正文拦截只是启发式。独立审稿检查差异，保留人工复核与误判记录。",
-      "source": "docs/classic-focus-standard.md",
+      "source": "docs/archive/classic-focus-standard.md",
       "status": "archived",
       "evidence": "/evidence/reports/standards-slimming-v2-20261222.json",
       "replacement": "content-learnability-and-prompt",
@@ -1117,13 +1117,13 @@
       },
       "target": "Flash默认high；同材料同门槛报告实际调用、输入、输出、思考token、失败和耗时。",
       "method": "冻结来源、提示词、模型、上限和校验；low/high配对记录，不用单篇推断长期质量或消耗。",
-      "source": "docs/classic-focus-standard.md",
-      "status": "active",
-      "evidence": "/evidence/reports/classic-high-return-20261129.json",
-      "replacement": "",
+      "source": "docs/archive/classic-focus-standard.md",
+      "status": "archived",
+      "evidence": "/evidence/reports/standards-cleanup-v3-20261222.json",
+      "replacement": "content-learnability-and-prompt",
       "introduced": "classic-high-article-return",
-      "retired_at": "",
-      "reason": ""
+      "retired_at": "2026-12-22",
+      "reason": "旧每日技术回顾思考档位对照指标随每日见闻下线而归档。"
     },
     {
       "id": "process-priority-score",
@@ -1394,6 +1394,57 @@
       "evidence": "/evidence/reports/ui-speed-baseline-20261204.json",
       "replacement": "",
       "introduced": "whole-site-standards-ux-flash-speed",
+      "retired_at": "",
+      "reason": ""
+    },
+    {
+      "id": "wishpool-autonomous-loop",
+      "domain": "automation",
+      "title": {
+        "zh-CN": "许愿池全链路自主闭环",
+        "en": "Wish Pool autonomous delivery loop"
+      },
+      "target": "认领 → 改动 → CI 门禁 → VPS 部署 → 逐轮反馈闭环 100% 可追溯",
+      "method": "api/tests/test_wishes.py 回归 + GitHub Actions CI + 实测发布日志。",
+      "source": "docs/ai-engineering-priority-standard.md",
+      "status": "active",
+      "evidence": "",
+      "replacement": "",
+      "introduced": "standards-cleanup-v3-20261222",
+      "retired_at": "",
+      "reason": ""
+    },
+    {
+      "id": "visual-assets-cohesion",
+      "domain": "quality",
+      "title": {
+        "zh-CN": "多风格视觉资产与沉浸背景护眼",
+        "en": "Multi-style visual assets & readable wallpaper"
+      },
+      "target": "提供独立 /visual-assets 资产工坊、动漫/3D 资产与自定义壁纸，背景叠加后正文对比度仍 >= 7:1",
+      "method": "scripts/check_design_tokens.py 暗/浅对比度门禁 + /visual-assets 实图验收。",
+      "source": "docs/ui-and-speed-standard.md",
+      "status": "active",
+      "evidence": "",
+      "replacement": "",
+      "introduced": "standards-cleanup-v3-20261222",
+      "retired_at": "",
+      "reason": ""
+    },
+    {
+      "id": "local-companion-utf8",
+      "domain": "automation",
+      "title": {
+        "zh-CN": "本机伴侣 WSL2 零乱码直连",
+        "en": "Local Companion UTF-8 / WSL2 execution"
+      },
+      "target": "Windows wsl.exe UTF-16LE 与 Linux UTF-8 混合流 0 乱码，项目弹窗一键锁定当前项目",
+      "method": "scripts/torchcode_local.py v1.4 decode_mixed_output 单元测试与 /health 实测。",
+      "source": "docs/ui-and-speed-standard.md",
+      "status": "active",
+      "evidence": "",
+      "replacement": "",
+      "introduced": "standards-cleanup-v3-20261222",
       "retired_at": "",
       "reason": ""
     }
