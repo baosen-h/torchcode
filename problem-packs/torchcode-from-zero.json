@@ -147,7 +147,8 @@
           "torchcode-build.select-passed-draft-or-reference",
           "torchcode-build.paginate-with-clamped-page",
           "torchcode-build.collapse-recipe-scaffold-sections",
-          "torchcode-build.partition-core-and-boundary-requirements"
+          "torchcode-build.partition-core-and-boundary-requirements",
+          "torchcode-build.resolve-group-checkbox-state"
         ]
       },
       {
@@ -5465,6 +5466,42 @@
           "name": "无核心条时不清空主列表",
           "enabled": true,
           "code": "items = ['a -> ValueError', 'b -> TypeError']\nassert partition_requirements(items) == {'core': items, 'boundary': []}"
+        }
+      ]
+    },
+    {
+      "key": "torchcode-build.resolve-group-checkbox-state",
+      "title": "计算层级多选组的勾选与半选状态",
+      "title_en": "Compute Tri-State Group Checkbox Status for Nested Selection",
+      "difficulty": "Easy",
+      "categories": [
+        "Web 开发与数据工程/前端组件与设计系统"
+      ],
+      "description": "实现 `group_checkbox_state(group_ids: list[str], selected: set[str]) -> dict`，计算项目/分组复选框的已选数量及三态状态（`checked` / `indeterminate` / `unchecked`）。\n\n### 函数签名\n```python\ndef group_checkbox_state(group_ids: list[str], selected: set[str]) -> dict:\n    pass\n```\n\n### 行为要求\n- 先按首次出现顺序对 `group_ids` 去重，得到有效项总数 `total`。\n- 计算 `picked = sum(1 for item in unique_ids if item in selected)`。\n- 若 `total == 0` 或 `picked == 0`，`state = \"unchecked\"`；若 `picked == total`，`state = \"checked\"`；否则 `state = \"indeterminate\"`。\n- 返回 `{\"picked\": picked, \"total\": total, \"state\": state}`。",
+      "description_en": "Implement `group_checkbox_state(group_ids: list[str], selected: set[str]) -> dict` to calculate selected count and tri-state checkbox status (`checked`, `indeterminate`, or `unchecked`).\n\n### Signature\n```python\ndef group_checkbox_state(group_ids: list[str], selected: set[str]) -> dict:\n    pass\n```\n\n### Requirements\n- Deduplicate `group_ids` preserving order to determine `total`.\n- Count `picked` members present in `selected`.\n- Return `{'picked': picked, 'total': total, 'state': 'unchecked' | 'indeterminate' | 'checked'}`.",
+      "examples": [
+        {
+          "input": "group_checkbox_state(['m1', 'm2', 'm3'], {'m1', 'm3'})",
+          "output": "{'picked': 2, 'total': 3, 'state': 'indeterminate'}",
+          "explanation": "项目内 3 道题已选 2 道，父复选框进入半选状态。",
+          "explanation_en": "Two of three project modules are selected, yielding indeterminate."
+        }
+      ],
+      "initial_code": "# ✏️ YOUR IMPLEMENTATION HERE\n\ndef group_checkbox_state(group_ids: list[str], selected: set[str]) -> dict:\n    pass\n",
+      "solution": "### 背景与直觉\n导出备份支持既可勾选整个项目、也可展开挑选部分模块。通过纯函数计算三态状态，父级复选框与右下角计数永远一致。\n\n### 核心思路与手算推演\n先用字典键去重 `group_ids`，统计交集数量 `picked`，按 `0` / `total` / 其余映射到三态。\n\n### 完整代码\n```python\ndef group_checkbox_state(group_ids: list[str], selected: set[str]) -> dict:\n    unique = list(dict.fromkeys(group_ids))\n    total = len(unique)\n    picked = sum(1 for item in unique if item in selected)\n    if total == 0 or picked == 0:\n        state = \"unchecked\"\n    elif picked == total:\n        state = \"checked\"\n    else:\n        state = \"indeterminate\"\n    return {\"picked\": picked, \"total\": total, \"state\": state}\n```\n\n### 复杂度分析\n时间 `O(N)`，额外空间 `O(N)`。\n\n### 常见误区\n不去重 `group_ids` 会让重复模块被重复计数；`total == 0` 时若先判断 `picked == total` 会误判为 `checked`。\n\n**一句话记住**：先去重再判空与全零，最后区分全选与半选。",
+      "solution_en": "### Context & Intuition\nNested project/module selection requires consistent parent tri-state checkboxes. A small pure helper guarantees count and visual state never drift.\n\n### Core Idea & Hand-Worked Trace\nDeduplicate `group_ids` with `dict.fromkeys`, count items in `selected`, and handle `total == 0` before checking `picked == total`.\n\n### Complete Code\n```python\ndef group_checkbox_state(group_ids: list[str], selected: set[str]) -> dict:\n    unique = list(dict.fromkeys(group_ids))\n    total = len(unique)\n    picked = sum(1 for item in unique if item in selected)\n    if total == 0 or picked == 0:\n        state = \"unchecked\"\n    elif picked == total:\n        state = \"checked\"\n    else:\n        state = \"indeterminate\"\n    return {\"picked\": picked, \"total\": total, \"state\": state}\n```\n\n### Complexity Analysis\n`O(N)` time and space.\n\n### Common Pitfalls\nChecking `picked == total` before `total == 0` wrongly marks empty groups as checked.\n\n**Key Takeaway**: Deduplicate first, guard empty groups, then map to unchecked/checked/indeterminate.",
+      "test_cases": [
+        {
+          "id": "tri_state_transitions",
+          "name": "未选、半选与全选三态准确",
+          "enabled": true,
+          "code": "assert group_checkbox_state(['a', 'b', 'c'], set()) == {'picked': 0, 'total': 3, 'state': 'unchecked'}\nassert group_checkbox_state(['a', 'b', 'c'], {'a'}) == {'picked': 1, 'total': 3, 'state': 'indeterminate'}\nassert group_checkbox_state(['a', 'b', 'c'], {'a', 'b', 'c', 'extra'}) == {'picked': 3, 'total': 3, 'state': 'checked'}"
+        },
+        {
+          "id": "dedupes_and_handles_empty",
+          "name": "去重重复项且空分组返回未选",
+          "enabled": true,
+          "code": "assert group_checkbox_state(['a', 'a', 'b'], {'a'}) == {'picked': 1, 'total': 2, 'state': 'indeterminate'}\nassert group_checkbox_state([], {'a'}) == {'picked': 0, 'total': 0, 'state': 'unchecked'}"
         }
       ]
     }

@@ -221,6 +221,20 @@
   ],
   "changes": [
     {
+      "id": "export-backup-by-project-with-module-picker",
+      "date": "2026-12-23",
+      "title": {
+        "zh-CN": "导出备份新增「按项目」选项卡并支持展开细选单个项目模块",
+        "en": "Add expandable By-Project selection tab to Export Backup modal"
+      },
+      "summary": {
+        "zh-CN": "在「导出备份」→「选择题目导出」中新增「按项目」选项卡，与「按题集 / 按分类 / 按单题」并列，支持按项目名或模块名实时搜索与一键全选整个项目；同时支持点击展开任意项目查看内部模块列表，灵活勾选部分题目并实时联动半选/全选状态，直接打包导出「备份格式」或「可编辑题包（给 Web AI）」。",
+        "en": "Added a dedicated By-Project tab alongside Study Plans, Categories, and Problems in the Export Backup modal. Users can search projects or modules, check an entire project in one click, or expand any project inline to pick individual modules with live checked/indeterminate state synced to both Backup JSON and Web-AI Editable Pack exports."
+      },
+      "problemKey": "torchcode-build.resolve-group-checkbox-state",
+      "problemId": "custom_708a9dc557925d439d0a02e2f3ac66a3"
+    },
+    {
       "id": "intuition-learn-mode-aligned-projects-and-feedback-webai",
       "date": "2026-12-23",
       "title": {

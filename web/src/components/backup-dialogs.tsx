@@ -1,10 +1,11 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import { FolderOpen, Layers, ListChecks, Newspaper, Search } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { ChevronDown, ChevronRight, FolderKanban, FolderOpen, Layers, ListChecks, Newspaper, Search } from "lucide-react";
 import { api, errorMessage, problemTitle, type Category, type StudyPlan, type Task } from "@/lib/api";
 import { categoryKind, groupCategoriesByLayer } from "@/lib/categories";
 import { useLanguage } from "@/lib/i18n";
+import type { SavedProject } from "@/lib/project-helpers";
 import { ErrorNotice, Modal } from "./ui";
 
 export type BackupTaskSummary = {
@@ -39,7 +40,7 @@ export type BackupRestoreResult = {
   progress: number;
 };
 
-type ExportTab = "plans" | "categories" | "problems";
+type ExportTab = "projects" | "plans" | "categories" | "problems";
 
 const PLAN_CATEGORY_LABELS: Record<string, string> = {
   personal: "个人题集",
@@ -118,8 +119,28 @@ export function BackupExportModal({
   const [searchText, setSearchText] = useState("");
   const [showSelectedOnly, setShowSelectedOnly] = useState(false);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
+  const [projects, setProjects] = useState<SavedProject[]>([]);
+  const [isLoadingProjects, setIsLoadingProjects] = useState(true);
+  const [expandedProjectIds, setExpandedProjectIds] = useState<Set<string>>(() => new Set());
   const [isExporting, setIsExporting] = useState(false);
   const [error, setError] = useState("");
+
+  useEffect(() => {
+    const controller = new AbortController();
+    api<{ projects: SavedProject[] }>("/projects", { signal: controller.signal })
+      .then((res) => {
+        if (!controller.signal.aborted) {
+          setProjects(res.projects ?? []);
+        }
+      })
+      .catch(() => undefined)
+      .finally(() => {
+        if (!controller.signal.aborted) setIsLoadingProjects(false);
+      });
+    return () => controller.abort();
+  }, []);
+
+  const taskById = useMemo(() => new Map(tasks.map((task) => [task.id, task])), [tasks]);
 
   const customTaskCount = useMemo(() => tasks.filter((task) => task.source === "custom").length, [tasks]);
   const categoryNameById = useMemo(
@@ -160,6 +181,46 @@ export function BackupExportModal({
   }, [sourceTasks, categories]);
 
   const normalizedQuery = searchText.trim().toLocaleLowerCase();
+
+  const matchingProjectsAll = useMemo(() => {
+    return projects
+      .map((project) => {
+        const modules = project.modules
+          .filter((mod) => sourceTaskIdSet.has(mod.task_id))
+          .map((mod) => {
+            const task = taskById.get(mod.task_id);
+            const label = task
+              ? problemTitle(task, locale)
+              : ((locale !== "zh-CN" && mod.title_en) || mod.title || mod.role || mod.module);
+            return {
+              taskId: mod.task_id,
+              problemNumber: task?.problem_number ?? null,
+              label,
+              isCustom: task?.source === "custom",
+            };
+          });
+        const uniqueIds = Array.from(new Set(modules.map((m) => m.taskId)));
+        return { project, modules, taskIds: uniqueIds };
+      })
+      .filter(({ taskIds }) => taskIds.length > 0);
+  }, [projects, sourceTaskIdSet, taskById, locale]);
+
+  const visibleProjects = useMemo(() => {
+    if (!normalizedQuery) return matchingProjectsAll;
+    return matchingProjectsAll.filter(({ project, modules }) => {
+      const hay = `${project.title} ${project.slug} ${modules.map((m) => `${m.problemNumber ?? ""} ${m.label}`).join(" ")}`.toLocaleLowerCase();
+      return hay.includes(normalizedQuery);
+    });
+  }, [matchingProjectsAll, normalizedQuery]);
+
+  function toggleProjectExpanded(projectId: string) {
+    setExpandedProjectIds((previous) => {
+      const next = new Set(previous);
+      if (next.has(projectId)) next.delete(projectId);
+      else next.add(projectId);
+      return next;
+    });
+  }
 
   const visiblePlans = useMemo(() => {
     return studyPlans
@@ -232,6 +293,12 @@ export function BackupExportModal({
   function selectAllCurrentTab() {
     setSelectedIds((previous) => {
       const next = new Set(previous);
+      if (activeTab === "projects") {
+        for (const entry of visibleProjects) {
+          for (const id of entry.taskIds) next.add(id);
+        }
+        return next;
+      }
       if (activeTab === "plans") {
         for (const entry of visiblePlans) {
           for (const id of entry.taskIds) next.add(id);
@@ -288,9 +355,11 @@ export function BackupExportModal({
     }
   }
 
-  const searchPlaceholder = activeTab === "plans"
-    ? t("搜索题集名称…")
-    : (activeTab === "categories" ? t("搜索分类名称…") : t("搜索题号或标题…"));
+  const searchPlaceholder = activeTab === "projects"
+    ? t("搜索项目名称或模块…")
+    : activeTab === "plans"
+      ? t("搜索题集名称…")
+      : (activeTab === "categories" ? t("搜索分类名称…") : t("搜索题号或标题…"));
   const isConfirmDisabled = isExporting || (mode === "selected" && selectedIds.size === 0);
 
   return <Modal title={t("导出备份")} onClose={onClose} isBusy={isExporting} wide>
@@ -342,6 +411,17 @@ export function BackupExportModal({
             <button
               type="button"
               role="tab"
+              aria-selected={activeTab === "projects"}
+              className={`backup-tab-btn${activeTab === "projects" ? " is-active" : ""}`}
+              onClick={() => switchTab("projects")}
+            >
+              <FolderKanban size={14} aria-hidden="true" />
+              <span>{t("按项目")}</span>
+              <span className="backup-tab-count">{matchingProjectsAll.length}</span>
+            </button>
+            <button
+              type="button"
+              role="tab"
               aria-selected={activeTab === "plans"}
               className={`backup-tab-btn${activeTab === "plans" ? " is-active" : ""}`}
               onClick={() => switchTab("plans")}
@@ -383,6 +463,73 @@ export function BackupExportModal({
             />
           </div>
         </div>
+
+        {activeTab === "projects" && <div className="backup-scroll-panel">
+          {visibleProjects.map(({ project, modules, taskIds }) => {
+            const picked = countSelectedInGroup(taskIds, selectedIds);
+            const isFull = picked === taskIds.length;
+            const isPartial = picked > 0 && !isFull;
+            const isExpanded = expandedProjectIds.has(project.id) || Boolean(normalizedQuery);
+            return (
+              <div key={project.id} className="backup-project-group">
+                <div className={`backup-list-row backup-project-head${isFull ? " is-selected" : ""}`}>
+                  <input
+                    type="checkbox"
+                    aria-label={t("选择整个项目：{0}", project.title)}
+                    checked={isFull}
+                    ref={(input) => { if (input) input.indeterminate = isPartial; }}
+                    onChange={() => toggleTaskGroup(taskIds)}
+                  />
+                  <button
+                    type="button"
+                    className="backup-project-expand"
+                    aria-expanded={isExpanded}
+                    onClick={() => toggleProjectExpanded(project.id)}
+                  >
+                    {isExpanded
+                      ? <ChevronDown size={14} className="backup-row-icon" aria-hidden="true" />
+                      : <ChevronRight size={14} className="backup-row-icon" aria-hidden="true" />}
+                    <FolderKanban size={14} className="backup-row-icon" aria-hidden="true" />
+                    <span className="backup-task-title">{project.title}</span>
+                    <code className="backup-pill backup-project-slug">{project.slug}/</code>
+                    <span className={`backup-count-badge${picked > 0 ? " is-highlight" : ""}`}>
+                      {picked > 0 ? `${picked} / ${taskIds.length}` : t("{0} 题", taskIds.length)}
+                    </span>
+                  </button>
+                </div>
+                {isExpanded && (
+                  <div className="backup-project-modules">
+                    {modules.map((mod, idx) => {
+                      const isChecked = selectedIds.has(mod.taskId);
+                      return (
+                        <label
+                          key={`${project.id}-${mod.taskId}`}
+                          className={`backup-list-row backup-project-subrow${isChecked ? " is-selected" : ""}`}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={isChecked}
+                            onChange={() => toggleTask(mod.taskId)}
+                          />
+                          <span className="backup-task-number">
+                            {mod.problemNumber ? `#${mod.problemNumber}` : String(idx + 1).padStart(2, "0")}
+                          </span>
+                          <span className="backup-task-title">{mod.label}</span>
+                          <span className="muted backup-task-tag">{mod.isCustom ? t("自建") : t("内置")}</span>
+                        </label>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+          {!visibleProjects.length && (
+            <p className="muted backup-empty">
+              {isLoadingProjects ? t("正在读取项目列表…") : t("没有匹配的项目。")}
+            </p>
+          )}
+        </div>}
 
         {activeTab === "plans" && <div className="backup-scroll-panel">
           {visiblePlans.map(({ plan, title, taskIds }) => {
