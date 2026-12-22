@@ -167,10 +167,15 @@ export function ArchitectureOverview() {
   const { t, locale } = useLanguage();
   const search = useSearchParams();
   const [animationRun, setAnimationRun] = useState(0);
+  const [expandedFileNodes, setExpandedFileNodes] = useState<Record<string, boolean>>({});
   const selectedId = search.get("node") ?? "api";
   const active =
     [...architecture.requestPath, ...architecture.services].find((node) => node.id === selectedId) ??
     architecture.requestPath[2];
+  const isFilesExpanded = Boolean(expandedFileNodes[active.id]);
+  const FILE_PREVIEW_LIMIT = 6;
+  const visiblePaths = isFilesExpanded ? active.paths : active.paths.slice(0, FILE_PREVIEW_LIMIT);
+  const hiddenFileCount = Math.max(0, active.paths.length - FILE_PREVIEW_LIMIT);
 
   const destination = destinations[active.id];
 
@@ -273,8 +278,24 @@ export function ArchitectureOverview() {
               <h2>{active.name}</h2>
               <p>{active.description[locale]}</p>
               {active.paths.length > 0 && (
-                <div className="architecture-files" aria-label={t("代码位置")}>
-                  {active.paths.map((path) => <code key={path}>{path}</code>)}
+                <div className="architecture-files-wrap">
+                  <div className="architecture-files" aria-label={t("代码位置")}>
+                    {visiblePaths.map((path) => <code key={path}>{path}</code>)}
+                  </div>
+                  {hiddenFileCount > 0 && (
+                    <button
+                      type="button"
+                      className="text-button architecture-expand-btn"
+                      onClick={() =>
+                        setExpandedFileNodes((prev) => ({ ...prev, [active.id]: !isFilesExpanded }))
+                      }
+                    >
+                      {isFilesExpanded ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
+                      {isFilesExpanded
+                        ? (locale === "zh-CN" ? "收起文件列表" : "Show fewer files")
+                        : (locale === "zh-CN" ? `展开全部 ${active.paths.length} 个文件（+${hiddenFileCount}）` : `Show all ${active.paths.length} files (+${hiddenFileCount})`)}
+                    </button>
+                  )}
                 </div>
               )}
               {destination && (

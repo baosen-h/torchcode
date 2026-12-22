@@ -400,22 +400,16 @@ class WishPoolTests(unittest.TestCase):
         immutable = self.client.patch(f"/api/wishes/{w['id']}/feedback/{fb_id}", json={"feel": "想改历史"})
         self.assertEqual(immutable.status_code, 409)
 
-    def test_plugins_registry_events_summary_and_local_companion_safety(self):
+    def test_vps_languages_and_local_companion_safety_and_stop(self):
         import base64
         import io
         import zipfile
         from scripts import torchcode_local
 
-        plugins = self.client.get("/api/plugins")
-        self.assertEqual(plugins.status_code, 200, plugins.text)
-        payload = plugins.json()
-        self.assertEqual(payload["schema_version"], "torchcode-plugins/v1")
-        self.assertGreaterEqual(len(payload["skills"]), 4)
-        self.assertGreaterEqual(len(payload["project_templates"]), 3)
-
-        events = self.client.get("/api/events/summary")
-        self.assertEqual(events.status_code, 200, events.text)
-        self.assertEqual(events.json()["total_events"], 0)
+        envs = self.client.get("/api/environments")
+        self.assertEqual(envs.status_code, 200, envs.text)
+        vps_langs = envs.json().get("vps_languages", [])
+        self.assertTrue(any(item["id"] == "python" and item["installed"] for item in vps_langs))
 
         info = torchcode_local.detect_runtime_info()
         self.assertTrue(info["ok"])
@@ -431,6 +425,12 @@ class WishPoolTests(unittest.TestCase):
         torchcode_local.unpack_project_workspace(target, {"zip_base64": base64.b64encode(buf.getvalue()).decode("ascii")})
         self.assertTrue((target / "run.py").is_file())
         self.assertTrue((target / "modules" / "m01.py").is_file())
+        cmd, display = torchcode_local.resolve_project_command(target, "smoke")
+        self.assertIn("run.py", display)
+        self.assertTrue(cmd)
+        # Verify stop_project_job handles unknown id cleanly
+        with self.assertRaises(KeyError):
+            torchcode_local.stop_project_job("nonexistent")
 
 
 if __name__ == "__main__":

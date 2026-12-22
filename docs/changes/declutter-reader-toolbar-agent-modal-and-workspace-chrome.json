@@ -16,7 +16,6 @@
     "api": [],
     "web": [
       "web/src/components/document-reader.tsx",
-      "web/src/components/problem-agent.tsx",
       "web/src/app/documents.css",
       "web/src/app/library.css",
       "web/src/app/globals.css",
@@ -28,7 +27,9 @@
     "title": "按使用频率将工具栏动作拆分为主栏与溢出菜单",
     "title_en": "Partition Toolbar Actions into Primary Controls and Overflow Menu",
     "difficulty": "Easy",
-    "categories": ["Web 开发与数据工程/数据管线、备份与发布"],
+    "categories": [
+      "Web 开发与数据工程/数据管线、备份与发布"
+    ],
     "description": "实现 TorchCode 阅读器顶栏减法用到的动作分组函数 `partition_toolbar_actions(actions, max_visible)`：给定按定义顺序排列的工具栏动作列表（每项含 `id`、`pinned` 布尔标记与 `priority` 整数，数值越大越优先），选出最多 `max_visible` 个直接展示在顶栏的主动作，其余全部收入 `···` 溢出菜单，且两组各自保持原始相对顺序。\n\n### Signature\n```python\ndef partition_toolbar_actions(actions: list[dict], max_visible: int) -> tuple[list[str], list[str]]:\n    # Return (visible_ids, overflow_ids), preserving original relative order within each list\n```\n\n### Requirements\n- `pinned=True` 的动作优先入选主栏；若 `pinned` 数量不超过 `max_visible`，再按 `priority` 降序（同优先级按出现顺序靠前者优先）补足剩余名额\n- 若 `max_visible <= 0`，返回 `([], [a['id'] for a in actions])`\n- 返回的 `visible_ids` 与 `overflow_ids` 均须严格保持输入列表中的原始相对顺序\n\n### Steps\n1. 若 `max_visible <= 0`，全部动作归入溢出菜单\n2. 按 `(-int(bool(a.get('pinned'))), -int(a.get('priority', 0)), idx)` 排序选出前 `max_visible` 个入选索引集合\n3. 按原始顺序遍历 `actions`，分别收集入选与未入选动作的 `id`\n\n> **提示**\n> 选出入选索引集合后再按原序二次扫描，既能保证优先级淘汰准确，又不会打乱工具栏按钮的视觉位置稳定性。",
     "description_en": "Implement `partition_toolbar_actions(actions, max_visible)` used to declutter TorchCode's reader toolbar: given toolbar actions with `id`, `pinned`, and `priority` (higher = more important), pick up to `max_visible` actions for the primary bar and place the rest in the `···` overflow menu while preserving original order in both lists.\n\n### Signature\n```python\ndef partition_toolbar_actions(actions: list[dict], max_visible: int) -> tuple[list[str], list[str]]:\n    # Return (visible_ids, overflow_ids), preserving original relative order within each list\n```\n\n### Requirements\n- `pinned=True` actions take precedence; remaining slots are filled by highest `priority` (ties broken by earlier index)\n- If `max_visible <= 0`, return `([], [a['id'] for a in actions])`\n- Both `visible_ids` and `overflow_ids` must preserve original relative order\n\n### Steps\n1. Handle `max_visible <= 0` immediately\n2. Rank indices by `(-int(bool(a.get('pinned'))), -int(a.get('priority', 0)), idx)` and take the top `max_visible` indices\n3. Scan `actions` in original order to build `visible_ids` and `overflow_ids`\n\n> **Hint**\n> Ranking indices first and scanning once in original order keeps toolbar spatial muscle memory intact.",
     "examples": [

@@ -7,6 +7,7 @@ import { useSearchParams } from "next/navigation";
 import {
   ArrowLeft,
   Check,
+  Copy,
   Cpu,
   Download,
   FolderKanban,
@@ -17,7 +18,6 @@ import {
   RefreshCw,
   Search,
   Server,
-  Sparkles,
   Star,
   Terminal,
   Trash2,
@@ -52,7 +52,6 @@ import { CapsuleTabs } from "./ui/haulix-widgets";
 
 const PYTHON_VERSIONS = ["3.11", "3.10", "3.12", "3.13"];
 const EnvironmentPackages = dynamic(() => import("./environment-packages").then((module) => module.EnvironmentPackages), { loading: DialogLoading });
-const EnvironmentAgent = dynamic(() => import("./environment-agent").then((module) => module.EnvironmentAgent), { loading: DialogLoading });
 const ENVIRONMENTS_PER_PAGE = 6;
 const KIND_LABELS: Record<RuntimeKind, string> = { backend: "系统默认", conda: "Conda", uv: "uv", venv: "venv" };
 const JOB_LABELS = {
@@ -114,7 +113,6 @@ export function EnvironmentManager() {
   const [prefix, setPrefix] = useState("");
   const [version, setVersion] = useState("3.12");
   const [creationKind, setCreationKind] = useState<"venv" | "conda">("venv");
-  const [isAgentOpen, setIsAgentOpen] = useState(false);
   const [target, setTarget] = useState("");
   const [packages, setPackages] = useState("");
   const [packageEnvironment, setPackageEnvironment] = useState<PythonEnvironment | null>(null);
@@ -377,6 +375,30 @@ export function EnvironmentManager() {
     toast.success(zh ? `已添加本机环境：${title}` : `Added local env: ${title}`);
   }
 
+  async function copyAgentVpsPrompt(extraNeed = "") {
+    const installed = (state?.vps_languages ?? [])
+      .map((r) => `- ${r.name}: ${r.installed ? r.version || r.binary : "未安装"}`)
+      .join("\n");
+    const prompt = [
+      "# TorchCode VPS 环境全权配置（请由 Agent 直接执行，不要让用户手动装包）",
+      "",
+      "请你直接登录/检查当前 TorchCode VPS 服务器环境，按需安装并验证所需的 CPU 语言工具链或 Python 依赖（GPU/CUDA 仅在本机 PC 通过本机伴侣运行，VPS 只需 CPU 语言与包）：",
+      "",
+      "当前 VPS 语言运行时检测状态：",
+      installed || "- Python（默认）",
+      "",
+      extraNeed
+        ? `本次需求：${extraNeed}`
+        : "本次需求：请帮我检查并补齐 VPS 上做题所需的 C/C++（gcc/g++）或常用 Python 科学计算包，安装完成后验证可正常编译/导入。",
+    ].join("\n");
+    try {
+      await navigator.clipboard.writeText(prompt);
+      toast.success(zh ? "已复制 Agent 配环境提示词，直接发给 Agent 执行即可" : "Copied Agent env setup prompt");
+    } catch {
+      toast.error(zh ? "复制失败，请检查剪贴板权限" : "Copy failed");
+    }
+  }
+
   return (
     <main className="library-scroll" ref={scrollContainer}>
       <div className="library-content environment-content env-v2-shell">
@@ -400,9 +422,9 @@ export function EnvironmentManager() {
                   <Plus size={15} />
                   {t("添加已有环境")}
                 </button>
-                <button type="button" className="button" disabled={isMaintenanceDisabled} onClick={() => setIsAgentOpen(true)}>
-                  <Sparkles size={15} />
-                  {t("AI 配置环境")}
+                <button type="button" className="button" disabled={isMaintenanceDisabled} onClick={() => void copyAgentVpsPrompt()}>
+                  <Copy size={15} />
+                  {zh ? "复制 Agent 配环境提示词" : "Copy Agent Env Prompt"}
                 </button>
                 <button type="button" className="button button-primary" disabled={isMaintenanceDisabled} onClick={() => setIsCreateOpen(true)}>
                   <FolderPlus size={15} />
@@ -453,6 +475,43 @@ export function EnvironmentManager() {
 
         {scopeTab === "server" ? (
           <div className="env-v2-stack">
+            {(state?.vps_languages?.length ?? 0) > 0 && (
+              <section className="env-v2-card" aria-label={zh ? "VPS 已安装语言运行时" : "Installed VPS Language Runtimes"}>
+                <div className="env-v2-card-head">
+                  <div className="env-v2-card-title">
+                    <h2><Terminal size={16} aria-hidden="true" />{zh ? "VPS 已安装语言运行时（CPU 做题沙箱）" : "Installed VPS Language Runtimes (CPU Sandbox)"}</h2>
+                  </div>
+                  <span className="muted" style={{ fontSize: 12 }}>
+                    {zh ? "GPU 训练环境仅在本机 PC 运行；VPS 负责 Python / C / C++ 等做题执行" : "GPU stays on your PC; VPS runs Python / C / C++ problem execution"}
+                  </span>
+                </div>
+                <div className="companion-meta-pills" style={{ padding: "12px 18px 16px" }}>
+                  {(state?.vps_languages ?? []).map((lang) => (
+                    <span
+                      key={lang.id}
+                      className={`companion-pill ${lang.installed ? "is-accent" : ""}`}
+                      title={lang.installed ? lang.version : (zh ? "尚未在 VPS 安装" : "Not installed on VPS")}
+                      style={{ display: "inline-flex", alignItems: "center", gap: 6 }}
+                    >
+                      <span>{lang.name}</span>
+                      <span style={{ opacity: 0.78 }}>
+                        {lang.installed ? `✓ ${lang.binary}` : (zh ? "未安装" : "Missing")}
+                      </span>
+                      {!lang.installed && (
+                        <button
+                          type="button"
+                          className="text-button"
+                          style={{ fontSize: 11, padding: "0 4px" }}
+                          onClick={() => void copyAgentVpsPrompt(`请在 VPS 安装 ${lang.name} 编译器/运行时并验证版本。`)}
+                        >
+                          {zh ? "让 Agent 装" : "Ask Agent"}
+                        </button>
+                      )}
+                    </span>
+                  ))}
+                </div>
+              </section>
+            )}
             {/* Master Full-Width Server Environment Table */}
             <section className="env-v2-card" aria-label={t("已有环境")}>
               <div className="env-v2-card-head">
@@ -518,7 +577,7 @@ export function EnvironmentManager() {
                       {visibleEnvironments.map((environment) => {
                         const isSelected = state?.selected.id === environment.id;
                         const kind = runtimeKind(environment);
-                        return (
+  return (
                           <tr key={environment.id} className={isSelected ? "is-selected-row" : ""}>
                             <td className="env-v2-name-cell">
                               <strong>{t(environment.name)}</strong>
@@ -1045,15 +1104,6 @@ export function EnvironmentManager() {
             job={state?.job ?? null}
             onJobStart={() => load(false, true)}
             onClose={() => setPackageEnvironment(null)}
-          />
-        )}
-
-        {isAgentOpen && state && (
-          <EnvironmentAgent
-            state={state}
-            initialTaskId={parameters.get("task") ?? ""}
-            onClose={() => setIsAgentOpen(false)}
-            onStarted={() => load(false, true)}
           />
         )}
       </div>

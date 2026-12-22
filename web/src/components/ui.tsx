@@ -5,7 +5,7 @@ import { useLanguage } from "@/lib/i18n";
 import { useEffect, useId, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { AlertCircle, BookOpen, ChevronDown, Files, FolderKanban, FolderTree, LayoutDashboard, Layers, LogOut, Moon, Music, Puzzle, Settings2, Sun, UserRound, Volume1, Volume2, VolumeX, X, Wand2 } from "lucide-react";
+import { AlertCircle, BookOpen, ChevronDown, Files, FolderKanban, FolderTree, LayoutDashboard, Layers, LogOut, Moon, Music, Settings2, Sun, UserRound, Volume1, Volume2, VolumeX, X, Wand2 } from "lucide-react";
 import { api, errorMessage, Difficulty } from "@/lib/api";
 import { categoryKind, categoryTagClass, findCategories, groupCategoriesByLayer, sortCategoriesByLayer } from "@/lib/categories";
 import { ensureGlobalAudioGestures, getAudioPrefs, playSectionSfx, playSfx, sectionKeyForPath, setBgmVolume, setSfxVolume, subscribeAudioPrefs, toggleBgm, toggleSfx, type AudioPrefs } from "@/lib/sound-engine";
@@ -197,9 +197,6 @@ export function SiteHeader() {
                 <>
                   <DropdownMenuItem onSelect={() => { playSectionSfx("/environments"); router.push("/environments"); }}>
                     <Settings2 size={15} /><span>{t("运行环境")}</span>
-                  </DropdownMenuItem>
-                  <DropdownMenuItem onSelect={() => { playSectionSfx("/plugins"); router.push("/plugins"); }}>
-                    <Puzzle size={15} /><span>{t("插件与扩展")}</span>
                   </DropdownMenuItem>
                   <DropdownMenuItem onSelect={() => { playSectionSfx("/wishlist"); router.push("/wishlist"); }}>
                     <Wand2 size={15} /><span>{t("许愿池")}</span>

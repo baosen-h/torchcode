@@ -4,7 +4,6 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Check,
   CheckCheck,
-  ChevronDown,
   CircleDashed,
   Copy,
   Download,
@@ -13,7 +12,6 @@ import {
   Loader2,
   MessageSquarePlus,
   Paperclip,
-  Pause,
   PenTool,
   Pencil,
   Plus,
@@ -35,9 +33,6 @@ import { MarkdownContent as Markdown } from "./markdown-content";
 import { Modal } from "./ui";
 import { WishImageAnnotatorModal } from "./wish-image-annotator";
 import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
   Select,
   SelectContent,
   SelectItem,
@@ -493,183 +488,61 @@ export function WishlistBoard({
           </p>
         </div>
         <div className="wishlist-toolbar-actions">
-          {telemetry && config && (
-            <span className="wishlist-telemetry">
-              <i className="wishlist-dot amber" />
-              {t("运行中 {0}/{1}", telemetry.running, config.max_concurrency)}
-              <span>·</span>
-              {t("待审 {0}/{1}", telemetry.in_review, config.max_in_review)}
-            </span>
-          )}
-          <Popover>
-            <PopoverTrigger asChild>
+          {config && (
+            <div
+              className={`wishlist-quota-stepper ${config.auto_consume && config.consume_top_n > 0 ? "is-active" : ""}`}
+              aria-label={t("Agent 消费额度")}
+            >
+              <i
+                className={`wishlist-dot ${config.auto_consume && config.consume_top_n > 0 ? "mint" : ""}`}
+                aria-hidden="true"
+              />
+              <span>{t("允许消费前")}</span>
               <button
                 type="button"
-                className="button wishlist-valve-trigger"
-                disabled={!canEdit || !config || isBusy}
-              >
-                <i
-                  className={`wishlist-dot ${config?.auto_consume ? "mint" : ""}`}
-                />
-                {config?.auto_consume
-                  ? config.target_wish_id
-                    ? t("指定执行")
-                    : t("允许消费前 {0} 位", config.consume_top_n)
-                  : t("暂停消费")}
-                <ChevronDown size={12} />
-              </button>
-            </PopoverTrigger>
-            <PopoverContent align="end" className="wishlist-valve">
-              <span className="wishlist-label">{t("消费方式")}</span>
-              <button
-                type="button"
-                className="button button-small"
-                disabled={isBusy}
-                onClick={() =>
-                  patchConfig({ auto_consume: false, clear_target: true })
-                }
-              >
-                <Pause size={13} />
-                {t("暂停消费")}
-              </button>
-              <button
-                type="button"
-                className="button button-small"
-                disabled={isBusy}
-                onClick={() =>
-                  patchConfig({
-                    auto_consume: true,
+                className="wishlist-quota-step-btn"
+                aria-label={t("减少允许消费位数")}
+                disabled={!canEdit || isBusy || (!config.auto_consume && config.consume_top_n === 0)}
+                onClick={() => {
+                  const current = config.auto_consume ? config.consume_top_n : 0;
+                  const next = Math.max(0, current - 1);
+                  void patchConfig({
+                    auto_consume: next > 0,
+                    consume_top_n: next,
                     clear_target: true,
-                    consume_top_n: Math.max(1, config?.consume_top_n || 1),
-                  })
-                }
+                  });
+                }}
               >
-                {t("允许消费前 N 位")}
+                −
               </button>
-              <label className="wishlist-valve-row">
-                {t("剩余额度")}
-                <input
-                  aria-label={t("剩余额度")}
-                  className="field"
-                  type="number"
-                  min={0}
-                  max={50}
-                  value={config?.consume_top_n ?? 0}
-                  disabled={isBusy}
-                  onChange={(event) =>
-                    patchConfig({
-                      consume_top_n: Math.max(
-                        0,
-                        Math.min(50, Number(event.target.value) || 0),
-                      ),
-                    })
-                  }
-                />
-              </label>
-              <div className="wishlist-valve-row">
-                <span>{t("搜索指定某条")}</span>
-                <Select
-                  value={config?.target_wish_id || "__none__"}
-                  disabled={isBusy}
-                  onValueChange={(value) => {
-                    if (value === "__none__") {
-                      patchConfig({ clear_target: true });
-                    } else {
-                      patchConfig({ target_wish_id: value });
-                    }
-                  }}
-                >
-                  <SelectTrigger
-                    aria-label={t("搜索指定某条")}
-                    className="wishlist-valve-select"
-                  >
-                    <SelectValue placeholder={t("选择待认领许愿")} />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="__none__">
-                      {t("不指定（按顺序消费）")}
-                    </SelectItem>
-                    {snapshot?.wishes
-                      .filter((wish) => wish.status === "ready")
-                      .map((wish) => (
-                        <SelectItem key={wish.id} value={wish.id}>
-                          {wish.title}
-                        </SelectItem>
-                      ))}
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="wishlist-valve-row">
-                <span>{t("单次批量上限")}</span>
-                <Select
-                  value={String(config?.max_batch_size ?? 3)}
-                  disabled={isBusy}
-                  onValueChange={(value) =>
-                    patchConfig({ max_batch_size: Number(value) })
-                  }
-                >
-                  <SelectTrigger
-                    aria-label={t("单次批量上限")}
-                    className="wishlist-valve-select"
-                  >
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {[1, 2, 3, 5, 10].map((limit) => (
-                      <SelectItem key={limit} value={String(limit)}>
-                        {t("{0} 条/批", limit)}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="wishlist-valve-row">
-                <span>{t("并发上限")}</span>
-                <Select
-                  value={String(config?.max_concurrency ?? 1)}
-                  disabled={isBusy}
-                  onValueChange={(value) =>
-                    patchConfig({ max_concurrency: Number(value) })
-                  }
-                >
-                  <SelectTrigger
-                    aria-label={t("并发上限")}
-                    className="wishlist-valve-select"
-                  >
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="1">1</SelectItem>
-                    <SelectItem value="2">2</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="wishlist-valve-row">
-                <span>{t("待审上限")}</span>
-                <Select
-                  value={String(config?.max_in_review ?? 3)}
-                  disabled={isBusy}
-                  onValueChange={(value) =>
-                    patchConfig({ max_in_review: Number(value) })
-                  }
-                >
-                  <SelectTrigger
-                    aria-label={t("待审上限")}
-                    className="wishlist-valve-select"
-                  >
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {[1, 2, 3].map((limit) => (
-                      <SelectItem key={limit} value={String(limit)}>
-                        {limit}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-            </PopoverContent>
-          </Popover>
+              <span className="wishlist-quota-value">
+                {config.auto_consume ? config.consume_top_n : 0}
+              </span>
+              <button
+                type="button"
+                className="wishlist-quota-step-btn"
+                aria-label={t("增加允许消费位数")}
+                disabled={!canEdit || isBusy || (config.auto_consume && config.consume_top_n >= 50)}
+                onClick={() => {
+                  const current = config.auto_consume ? config.consume_top_n : 0;
+                  const next = Math.min(50, current + 1);
+                  void patchConfig({
+                    auto_consume: true,
+                    consume_top_n: next,
+                    clear_target: true,
+                  });
+                }}
+              >
+                +
+              </button>
+              <span>{t("位")}</span>
+              <span className="wishlist-quota-hint">
+                {config.auto_consume && config.consume_top_n > 0
+                  ? t("0 = 暂停")
+                  : t("已暂停")}
+              </span>
+            </div>
+          )}
           {canEdit && (
             <button
               type="button"
@@ -877,6 +750,10 @@ export function WishlistBoard({
           aria-label={t("许愿详情")}
           onPaste={(event) => {
             if (!canEdit || isBusy) return;
+            const targetEl = event.target as HTMLElement | null;
+            if (targetEl?.closest(".wishlist-feedback-card, .wishlist-feedback-entry")) {
+              return;
+            }
             const files = Array.from(event.clipboardData.items)
               .filter((item) => item.type.startsWith("image/"))
               .map((item) => item.getAsFile())
@@ -1138,7 +1015,7 @@ export function WishlistBoard({
                     </div>
                     <textarea
                       className="field wishlist-feedback-input"
-                      rows={3}
+                      rows={6}
                       maxLength={4000}
                       value={feedbackDraft}
                       disabled={isBusy}
@@ -1198,28 +1075,30 @@ export function WishlistBoard({
                           event.target.value = "";
                         }}
                       />
-                      {(feedbackDraft.trim() || feedbackFiles.length > 0) && (
+                      <div className="wishlist-feedback-actions-right">
+                        {(feedbackDraft.trim() || feedbackFiles.length > 0) && (
+                          <button
+                            type="button"
+                            className="button button-small"
+                            disabled={isBusy}
+                            onClick={() => {
+                              setFeedbackDraft("");
+                              setFeedbackFiles([]);
+                            }}
+                          >
+                            {t("取消")}
+                          </button>
+                        )}
                         <button
                           type="button"
-                          className="button button-small"
-                          disabled={isBusy}
-                          onClick={() => {
-                            setFeedbackDraft("");
-                            setFeedbackFiles([]);
-                          }}
+                          className="button button-small button-primary"
+                          disabled={isBusy || !feedbackDraft.trim()}
+                          onClick={() => void submitFeedback(selected)}
                         >
-                          {t("取消")}
+                          <Send size={13} />
+                          {t("提交反馈并交给 Agent")}
                         </button>
-                      )}
-                      <button
-                        type="button"
-                        className="button button-small button-primary"
-                        disabled={isBusy || !feedbackDraft.trim()}
-                        onClick={() => void submitFeedback(selected)}
-                      >
-                        <Send size={13} />
-                        {t("提交反馈并交给 Agent")}
-                      </button>
+                      </div>
                     </div>
                   </div>
                 )}
@@ -1245,12 +1124,33 @@ export function WishlistBoard({
                       }}
                     />
                     <ol className="wishlist-feedback-list">
-                      {[...(selected.feedbacks ?? [])].reverse().map((fb) => (
-                        <li key={fb.id} className={`wishlist-feedback-entry is-${fb.status}`}>
+                      {[...(selected.feedbacks ?? [])].reverse().map((fb, revIndex, arr) => {
+                        const roundNo = arr.length - revIndex;
+                        return (
+                        <li
+                          key={fb.id}
+                          className={`wishlist-feedback-entry is-${fb.status}`}
+                          onPaste={(event) => {
+                            if (!canEdit || isBusy || fb.status !== "active") return;
+                            const pasted = Array.from(event.clipboardData.items)
+                              .filter((item) => item.type.startsWith("image/"))
+                              .map((item) => item.getAsFile())
+                              .filter((file): file is File => Boolean(file));
+                            if (pasted.length) {
+                              event.preventDefault();
+                              event.stopPropagation();
+                              void uploadFiles(pasted, fb.id);
+                              toast.success(t("已粘贴 {0} 张截图到本条反馈", pasted.length));
+                            }
+                          }}
+                        >
                           <div className="wishlist-feedback-entry-meta">
-                            <time dateTime={fb.created_at}>
-                              {formatWishTime(fb.created_at, now > 0)}
-                            </time>
+                            <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
+                              <span className="wishlist-feedback-round-pill">Round #{roundNo}</span>
+                              <time dateTime={fb.created_at}>
+                                {formatWishTime(fb.created_at, now > 0)}
+                              </time>
+                            </span>
                             <div className="wishlist-feedback-entry-tools">
                               {canEdit && fb.status === "active" && editingFeedbackId !== fb.id && (
                                 <>
@@ -1289,10 +1189,11 @@ export function WishlistBoard({
                             <div className="wishlist-spec-editor">
                               <textarea
                                 className="field wishlist-feedback-input"
-                                rows={3}
+                                rows={6}
                                 maxLength={4000}
                                 value={editingFeedbackDraft}
                                 disabled={isBusy}
+                                placeholder={t("支持直接 Ctrl+V 粘贴截图到本条反馈…")}
                                 onChange={(event) => setEditingFeedbackDraft(event.target.value)}
                               />
                               <div className="wishlist-feedback-actions">
@@ -1300,18 +1201,32 @@ export function WishlistBoard({
                                   type="button"
                                   className="button button-small"
                                   disabled={isBusy}
-                                  onClick={() => setEditingFeedbackId("")}
+                                  onClick={() => {
+                                    setAttachTargetFeedbackId(fb.id);
+                                    timelineFileInput.current?.click();
+                                  }}
                                 >
-                                  {t("取消")}
+                                  <Paperclip size={13} />
+                                  {t("补图")}
                                 </button>
-                                <button
-                                  type="button"
-                                  className="button button-small button-primary"
-                                  disabled={isBusy || !editingFeedbackDraft.trim()}
-                                  onClick={() => void saveEditedFeedback(selected, fb.id)}
-                                >
-                                  {t("保存")}
-                                </button>
+                                <div className="wishlist-feedback-actions-right">
+                                  <button
+                                    type="button"
+                                    className="button button-small"
+                                    disabled={isBusy}
+                                    onClick={() => setEditingFeedbackId("")}
+                                  >
+                                    {t("取消")}
+                                  </button>
+                                  <button
+                                    type="button"
+                                    className="button button-small button-primary"
+                                    disabled={isBusy || !editingFeedbackDraft.trim()}
+                                    onClick={() => void saveEditedFeedback(selected, fb.id)}
+                                  >
+                                    {t("保存")}
+                                  </button>
+                                </div>
                               </div>
                             </div>
                           ) : (
@@ -1329,12 +1244,14 @@ export function WishlistBoard({
                                 >
                                   {/* eslint-disable-next-line @next/next/no-img-element */}
                                   <img src={attachmentSrc(att)} alt={att.filename} />
+                                  <span className="wishlist-feedback-thumb-name">{att.filename}</span>
                                 </button>
                               ))}
                             </div>
                           )}
                         </li>
-                      ))}
+                        );
+                      })}
                     </ol>
                   </section>
                 )}

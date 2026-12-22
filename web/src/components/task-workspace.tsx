@@ -180,6 +180,7 @@ function LoadedWorkspace({ task, onTaskChange }: { task: TaskDetails; onTaskChan
   const [webAiMode, setWebAiMode] = useState<ProblemWebAiMode | null>(null);
   const [isAnnotationPanelOpen, setIsAnnotationPanelOpen] = useState(false);
   const [focusedAnnotationId, setFocusedAnnotationId] = useState("");
+  const [codeLanguage, setCodeLanguage] = useState<"python" | "c" | "cpp">("python");
   const isCompact = useSyncExternalStore(subscribeToCompactWorkspace, isCompactWorkspace, isServerCompact);
   const [compactPanel, setCompactPanel] = useState<"details" | "editor">("details");
   const [hasOpenedEditor, setHasOpenedEditor] = useState(false);
@@ -269,7 +270,12 @@ function LoadedWorkspace({ task, onTaskChange }: { task: TaskDetails; onTaskChan
         catch { sendRun({ type: "RESET" }); setActiveTab("tests"); return; }
       }
       const result = await api<SubmissionResponse>(`/submit/${task.id}`, {
-        method: "POST", body: JSON.stringify({ code: draft.code, ...(isCustom ? { tests_revision: submissionTask.tests_revision } : {}) }),
+        method: "POST",
+        body: JSON.stringify({
+          code: draft.code,
+          language: codeLanguage,
+          ...(isCustom ? { tests_revision: submissionTask.tests_revision } : {}),
+        }),
       });
       if (result.success) {
         sendRun({ type: "RESOLVE", results: result });
@@ -370,7 +376,7 @@ function LoadedWorkspace({ task, onTaskChange }: { task: TaskDetails; onTaskChan
         {activeTab === "solution" && solution && <AnnotatedProblemContent section="solution" locale={locale} annotations={problemAnnotations.annotations} focusedId={focusedAnnotationId} disabled={isGuest || !problemAnnotations.isReady} onSave={problemAnnotations.saveAnnotation} onFocus={focusAnnotation}><Markdown preserveHeading>{solution}</Markdown></AnnotatedProblemContent>}
         {!isGuest && activeTab === "notes" && <div className="notes-workspace-card"><div className="notes-heading"><div><h2>{t("我的解法")}</h2><p className="muted">{t("记录思路、关键代码与踩过的坑，支持 Markdown。")}</p></div><div className="notes-heading-actions"><Tip content={t("把我的笔记与代码复制成提示词，发给任意 Web AI 解答")}><button type="button" className="button button-small" disabled={isBusy} onClick={() => setWebAiMode("problem")}><Bot size={14} />{t("问 Web AI")}</button></Tip><div className="tc-seg-switch" role="tablist" aria-label={t("编辑或预览")}><button type="button" role="tab" aria-selected={!notesPreview} className={!notesPreview ? "is-active" : ""} onClick={() => setNotesPreview(false)}>{t("编辑")}</button><button type="button" role="tab" aria-selected={notesPreview} className={notesPreview ? "is-active" : ""} onClick={() => setNotesPreview(true)}>{t("预览")}</button></div></div></div>{notesPreview ? draft.notes ? <div className="notes-preview-body"><Markdown>{draft.notes}</Markdown></div> : <div className="empty-state">{t("还没有解法记录。")}</div> : <MarkdownEditor className="notes-editor" rows={14} ariaLabel={t("我的解法")} value={draft.notes} onChange={(notes) => updateDraft({ notes })} placeholder={t("## 解决思路\n\n这次问题的原因是什么？\n\n## 关键实现\n\n## 下次遇到时要注意")} disabled={isBusy} />}
           </div>}
-        {activeTab === "results" && <><TestResults results={results} isSubmitting={isSubmitting} onRunTests={canRunCode ? () => void runTests() : undefined} />
+        {activeTab === "results" && <><TestResults results={results} isSubmitting={isSubmitting} code={draft.code} language={codeLanguage} onRunTests={canRunCode ? () => void runTests() : undefined} />
           {results?.success && results.mode !== "run" && results.total > 0 && <aside className="learning-reflection">
             <strong>{t("这一步完成了")}</strong><p>{t("试着用自己的话写下：关键思路是什么，哪个边界最容易出错？")}</p>
             <div className="toolbar-actions"><button type="button" className="button button-small" onClick={() => setActiveTab("notes")}>{t("记录两句思路")}</button>
@@ -399,8 +405,20 @@ function LoadedWorkspace({ task, onTaskChange }: { task: TaskDetails; onTaskChan
   );
 
   const rightPane = (
-    <div className="workspace-right"><div className="editor-heading"><span><span className="editor-language-dot" />Python · {isCustom ? t("个人代码草稿") : "PyTorch"}</span>{canRunCode && <EnvironmentPicker />}{account?.role !== "guest" && <button className={`save-indicator ${saveState === "error" ? "text-error" : ""}`} onClick={() => void flush().catch(() => undefined)} disabled={saveState === "saving"}>{saveLabels[saveState]}</button>}</div>
-      <div className="editor-container">{(!isCompact || hasOpenedEditor) && <Editor height="100%" language="python" value={draft.code} onChange={(value) => { if ((value ?? "") !== draft.code) updateDraft({ code: value ?? "" }); }} loading={<LoadingState />} options={{ readOnly: isSubmitting || isGuest, automaticLayout: true, minimap: { enabled: false }, fontSize: 14, fontFamily: "'JetBrains Mono', 'Consolas', monospace", lineHeight: 24, padding: { top: 16 }, scrollBeyondLastLine: false, wordWrap: "on", formatOnPaste: true }} />}</div>
+    <div className="workspace-right"><div className="editor-heading"><span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}><span className="editor-language-dot" />{isCustom ? (
+      <select
+        aria-label={t("选择编程语言")}
+        className="status-select"
+        value={codeLanguage}
+        disabled={isSubmitting}
+        onChange={(event) => setCodeLanguage(event.target.value as "python" | "c" | "cpp")}
+      >
+        <option value="python">Python</option>
+        <option value="c">C (GCC)</option>
+        <option value="cpp">C++ (G++)</option>
+      </select>
+    ) : "Python · PyTorch"}</span>{canRunCode && codeLanguage === "python" && <EnvironmentPicker />}{account?.role !== "guest" && <button className={`save-indicator ${saveState === "error" ? "text-error" : ""}`} onClick={() => void flush().catch(() => undefined)} disabled={saveState === "saving"}>{saveLabels[saveState]}</button>}</div>
+      <div className="editor-container">{(!isCompact || hasOpenedEditor) && <Editor height="100%" language={codeLanguage === "c" ? "c" : codeLanguage === "cpp" ? "cpp" : "python"} value={draft.code} onChange={(value) => { if ((value ?? "") !== draft.code) updateDraft({ code: value ?? "" }); }} loading={<LoadingState />} options={{ readOnly: isSubmitting || isGuest, automaticLayout: true, minimap: { enabled: false }, fontSize: 14, fontFamily: "'JetBrains Mono', 'Consolas', monospace", lineHeight: 24, padding: { top: 16 }, scrollBeyondLastLine: false, wordWrap: "on", formatOnPaste: true }} />}</div>
       <div className="editor-footer"><span>{t(STATUS_LABELS[task.progress.status])}</span><span>{isCustom ? t("代码与解法自动保存 · 用例需保存") : t("代码与解法自动保存")}</span></div>
     </div>
   );

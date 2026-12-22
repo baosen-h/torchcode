@@ -5,15 +5,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   ArrowRight,
   BookOpen,
-  Check,
-  Copy,
-  Cpu,
-  Database,
   Download,
-  FileCode2,
-  FolderTree,
-  Layers,
-  Package,
   Plus,
   RefreshCw,
   Search,
@@ -27,23 +19,14 @@ import { toast } from "sonner";
 import { api, apiResponse, errorMessage } from "@/lib/api";
 import { useLanguage } from "@/lib/i18n";
 import {
-  envKindLabel,
   getDefaultLocalEnv,
-  isWslCommand,
   loadSavedLocalEnvs,
   persistSavedLocalEnvs,
-  summarizeRuntimeEnv,
-  toWslPosixPath,
   type SavedLocalEnv,
 } from "@/lib/local-envs";
 import {
-  EXTERNAL_SOURCE_DIR_KEY,
   LOCAL_PYTHON_KEY,
-  extractPythonExecutable,
-  formatFileSize,
-  inferExternalSourceDir,
   readLocalPref,
-  type ProjectCardTab,
   type ProjectCategory,
   type SavedProject,
 } from "@/lib/project-helpers";
@@ -80,19 +63,10 @@ export function ProjectsLibrary({
   const [assemblerTarget, setAssemblerTarget] = useState<SavedProject | null | undefined>(undefined);
   const [deletingProject, setDeletingProject] = useState<SavedProject | null>(null);
   const [busyId, setBusyId] = useState("");
-  const [activeTabByProject, setActiveTabByProject] = useState<Record<string, ProjectCardTab>>({});
-  const [activeFileByProject, setActiveFileByProject] = useState<Record<string, string>>({});
-  const [activeClipByProject, setActiveClipByProject] = useState<Record<string, string>>({});
-  const [expandedExtByProject, setExpandedExtByProject] = useState<Record<string, boolean>>({});
-  const [envDrafts, setEnvDrafts] = useState<
-    Record<string, { local_python: string; external_source_dir: string; data_dir: string; category_id: string }>
-  >({});
-  const [savedEnvId, setSavedEnvId] = useState("");
-  const [copiedCmdId, setCopiedCmdId] = useState("");
   const [statusBanner, setStatusBanner] = useState("");
   const [savedLocalEnvs, setSavedLocalEnvs] = useState<SavedLocalEnv[]>([]);
   const [isManagingEnvs, setIsManagingEnvs] = useState(false);
-  const [isOpeningCompanion, setIsOpeningCompanion] = useState(false);
+  const [companionSlug, setCompanionSlug] = useState<string | null>(null);
 
   useEffect(() => {
     const frame = window.requestAnimationFrame(() => {
@@ -215,24 +189,6 @@ export function ProjectsLibrary({
     void loadProjects(Boolean(initialData));
   }, [loadProjects, initialData]);
 
-  function selectCardTab(project: SavedProject, tab: ProjectCardTab) {
-    setActiveTabByProject((prev) => ({ ...prev, [project.id]: tab }));
-    if (tab === "settings" && !envDrafts[project.id]) {
-      setEnvDrafts((prev) => ({
-        ...prev,
-        [project.id]: {
-          local_python: project.local_python || readLocalPref(LOCAL_PYTHON_KEY),
-          external_source_dir: inferExternalSourceDir(
-            project.local_python || readLocalPref(LOCAL_PYTHON_KEY),
-            project.external_source_dir || readLocalPref(EXTERNAL_SOURCE_DIR_KEY),
-          ),
-          data_dir: project.data_dir || "",
-          category_id: project.category_id || "",
-        },
-      }));
-    }
-  }
-
   async function createProjectCategoryInline() {
     if (!newCatZh.trim() || isSavingCategory) return;
     setIsSavingCategory(true);
@@ -256,42 +212,6 @@ export function ProjectsLibrary({
       setError(errorMessage(failure));
     } finally {
       setIsSavingCategory(false);
-    }
-  }
-
-  async function saveProjectEnv(project: SavedProject) {
-    const draft = envDrafts[project.id];
-    if (!draft) return;
-    setBusyId(project.id);
-    setError("");
-    try {
-      const result = await api<{ project: SavedProject }>(`/projects/${encodeURIComponent(project.id)}`, {
-        method: "PATCH",
-        body: JSON.stringify({
-          local_python: draft.local_python.trim(),
-          external_source_dir: draft.external_source_dir.trim(),
-          data_dir: draft.data_dir.trim(),
-          category_id: draft.category_id || null,
-        }),
-      });
-      setProjects((prev) => prev.map((item) => (item.id === project.id ? { ...item, ...result.project } : item)));
-      setSavedEnvId(project.id);
-      window.setTimeout(() => setSavedEnvId((prev) => (prev === project.id ? "" : prev)), 2000);
-    } catch (failure) {
-      setError(errorMessage(failure));
-    } finally {
-      setBusyId("");
-    }
-  }
-
-  async function copyCommand(projectId: string, command: string) {
-    try {
-      await navigator.clipboard.writeText(command);
-      setCopiedCmdId(projectId);
-      toast.success(t("已复制命令"));
-      window.setTimeout(() => setCopiedCmdId((prev) => (prev === projectId ? "" : prev)), 2000);
-    } catch {
-      /* clipboard optional */
     }
   }
 
@@ -370,22 +290,6 @@ export function ProjectsLibrary({
     }
   }
 
-  function toggleFilePreview(projectId: string, filePath: string) {
-    setActiveClipByProject((prev) => ({ ...prev, [projectId]: "" }));
-    setActiveFileByProject((prev) => ({
-      ...prev,
-      [projectId]: prev[projectId] === filePath ? "" : filePath,
-    }));
-  }
-
-  function toggleClipPreview(projectId: string, filename: string) {
-    setActiveFileByProject((prev) => ({ ...prev, [projectId]: "" }));
-    setActiveClipByProject((prev) => ({
-      ...prev,
-      [projectId]: prev[projectId] === filename ? "" : filename,
-    }));
-  }
-
   return (
     <main className="projects-workspace workspace-scroll" tabIndex={0}>
       <header className="projects-header">
@@ -395,12 +299,12 @@ export function ProjectsLibrary({
         </div>
         {canEdit && (
           <div className="projects-header-actions">
-            <button type="button" className="button" onClick={() => setIsOpeningCompanion(true)}>
+            <button type="button" className="button" onClick={() => setCompanionSlug(projects[0]?.slug ?? "")}>
               <Terminal size={15} />
               {t("本机伴侣")}
             </button>
             <button type="button" className="button" onClick={() => setIsManagingEnvs(true)}>
-              <Cpu size={15} />
+              <Settings2 size={15} />
               {t("本机环境 ({0})", savedLocalEnvs.length)}
             </button>
             <button type="button" className="button" onClick={() => setIsCreatingCategory(true)}>
@@ -549,43 +453,9 @@ export function ProjectsLibrary({
         <div className="projects-list">
           {visibleProjects.map((project) => {
             const pct = project.module_count ? Math.round((project.solved_count / project.module_count) * 100) : 0;
-            const rawLocalPy = (project.local_python || "").trim();
-            const hasLocalPython = Boolean(extractPythonExecutable(rawLocalPy));
-            const useShellRunner = isWslCommand(rawLocalPy);
-            const extSourceDir = inferExternalSourceDir(rawLocalPy, project.external_source_dir || "");
-            const displayExtSource = useShellRunner && extSourceDir ? toWslPosixPath(extSourceDir) : extSourceDir;
-            const runtimeInfo = summarizeRuntimeEnv(rawLocalPy, savedLocalEnvs, locale);
-            const extFiles = project.external_files || [];
-            const smokeCmd = useShellRunner
-              ? "bash run.sh smoke"
-              : hasLocalPython
-                ? ".\\run smoke"
-                : project.commands?.smoke || "python run.py smoke";
-            const fullCmd = useShellRunner
-              ? "bash run.sh full"
-              : hasLocalPython
-                ? ".\\run full"
-                : project.commands?.full || "python run.py full";
-            const syncCmd = useShellRunner
-              ? displayExtSource
-                ? `bash run.sh sync-external --from "${displayExtSource}"`
-                : 'bash run.sh sync-external --from "/mnt/f/path/to/starter-repo"'
-              : extSourceDir
-                ? `python run.py sync-external --from "${extSourceDir}"`
-                : 'python run.py sync-external --from "C:\\path\\to\\starter-repo"';
-            const activeTab: ProjectCardTab = activeTabByProject[project.id] || "modules";
-            const activePath = activeFileByProject[project.id] || "";
-            const activeFile = project.files.find((f) => f.path === activePath) || null;
             const clips = project.data_clips || [];
-            const activeClipName = activeClipByProject[project.id] || "";
-            const activeClip = clips.find((c) => c.filename === activeClipName) || null;
-            const envDraft = envDrafts[project.id] || {
-              local_python: project.local_python || "",
-              external_source_dir: project.external_source_dir || "",
-              data_dir: project.data_dir || "",
-              category_id: project.category_id || "",
-            };
             const catLabel = projectCatPath(project.category_id);
+            const missingModules = project.modules.filter((m) => m.status === "missing");
 
             return (
               <article className="project-card" key={project.id}>
@@ -623,6 +493,16 @@ export function ProjectsLibrary({
                     {canEdit && (
                       <button
                         type="button"
+                        className="button button-small button-primary"
+                        onClick={() => setCompanionSlug(project.slug)}
+                      >
+                        <Terminal size={13} />
+                        {t("本机直跑")}
+                      </button>
+                    )}
+                    {canEdit && (
+                      <button
+                        type="button"
                         className="button button-small"
                         onClick={() => setAssemblerTarget(project)}
                       >
@@ -639,503 +519,88 @@ export function ProjectsLibrary({
                       <Download size={14} />
                       {busyId === project.id ? t("正在打包…") : t("导出 .zip")}
                     </button>
+                    {canEdit && (
+                      <button
+                        type="button"
+                        className="icon-button danger"
+                        aria-label={t("删除项目")}
+                        title={t("删除项目")}
+                        onClick={() => setDeletingProject(project)}
+                      >
+                        <Trash2 size={14} />
+                      </button>
+                    )}
                   </div>
                 </div>
 
-                {/* Clean 3-tab body: Modules | Run & Scripts | Settings & Iterate */}
-                <div className="project-card-tabs" role="tablist" aria-label={t("项目视图切换")}>
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={activeTab === "modules"}
-                    className={`project-card-tab ${activeTab === "modules" ? "is-active" : ""}`}
-                    onClick={() => selectCardTab(project, "modules")}
-                  >
-                    <Layers size={13} />
-                    {t("练习模块 ({0})", project.modules.length)}
-                  </button>
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={activeTab === "scripts"}
-                    className={`project-card-tab ${activeTab === "scripts" ? "is-active" : ""}`}
-                    onClick={() => selectCardTab(project, "scripts")}
-                  >
-                    <Terminal size={13} />
-                    {t("运行与脚本 ({0})", project.files.length)}
-                  </button>
-                  {canEdit && (
-                    <button
-                      type="button"
-                      role="tab"
-                      aria-selected={activeTab === "settings"}
-                      className={`project-card-tab ${activeTab === "settings" ? "is-active" : ""}`}
-                      onClick={() => selectCardTab(project, "settings")}
-                    >
-                      <Settings2 size={13} />
-                      {t("迭代与环境")}
-                    </button>
-                  )}
-                </div>
-
                 <div className="project-card-body">
-                  {activeTab === "modules" && (() => {
-                    const missingModules = project.modules.filter((m) => m.status === "missing");
-                    return (
-                    <>
-                    {missingModules.length > 0 && (
-                      <div className="project-module-missing-bar" role="status">
-                        <span>
-                          {t("{0} 个模块对应的题目已从题库删除，导出 .zip 时会被跳过。", missingModules.length)}
-                        </span>
-                        {canEdit && (
-                          <button
-                            type="button"
-                            className="button button-small"
-                            disabled={busyId === project.id}
-                            onClick={() => void removeProjectModules(project, missingModules.map((m) => m.task_id))}
-                          >
-                            <Trash2 size={13} />
-                            {t("一键移出已删除模块")}
-                          </button>
-                        )}
-                      </div>
-                    )}
-                    <ul className="project-module-list">
-                      {project.modules.map((m, idx) => {
-                        const label = (locale === "en" && m.title_en) || m.title || m.role || m.module;
-                        if (m.status === "missing") {
-                          return (
-                            <li key={m.task_id}>
-                              <div className="project-module-row is-missing">
-                                <span className="project-module-index">{String(idx + 1).padStart(2, "0")}</span>
-                                <span className="project-module-dot is-missing" aria-hidden="true" />
-                                <span className="project-module-name">{label}</span>
-                                <span className="project-module-status is-missing">{t("题目已删除")}</span>
-                                {canEdit && (
-                                  <button
-                                    type="button"
-                                    className="project-module-remove"
-                                    disabled={busyId === project.id}
-                                    aria-label={t("从项目移出 {0}", label)}
-                                    onClick={() => void removeProjectModules(project, [m.task_id])}
-                                  >
-                                    <X size={13} />
-                                    {t("移出")}
-                                  </button>
-                                )}
-                              </div>
-                            </li>
-                          );
-                        }
-                        const statusLabel =
-                          m.status === "solved" ? t("已通过") : m.has_draft ? t("草稿") : t("待完成");
-                        const statusClass =
-                          m.status === "solved" ? "is-solved" : m.has_draft ? "is-draft" : "is-todo";
-                        return (
-                          <li key={m.task_id}>
-                            <Link
-                              href={`/problems/${encodeURIComponent(m.task_id)}?returnTo=${encodeURIComponent("/projects")}`}
-                              className="project-module-row"
-                            >
-                              <span className="project-module-index">{String(idx + 1).padStart(2, "0")}</span>
-                              <span className={`project-module-dot ${statusClass}`} aria-hidden="true" />
-                              <span className="project-module-name">{label}</span>
-                              <span className={`project-module-status ${statusClass}`}>{statusLabel}</span>
-                              <span className="project-module-go" aria-hidden="true">
-                                <ArrowRight size={13} />
-                              </span>
-                            </Link>
-                          </li>
-                        );
-                      })}
-                    </ul>
-                    </>
-                    );
-                  })()}
-
-                  {activeTab === "scripts" && (() => {
-                    const extExpanded = Boolean(expandedExtByProject[project.id]);
-                    const visibleExtFiles = extExpanded ? extFiles : extFiles.slice(0, 5);
-                    const hiddenExtCount = Math.max(0, extFiles.length - visibleExtFiles.length);
-                    return (
-                    <div className="project-scripts-pane">
-                      {/* Visual 3-Part Architecture Strip: Runtime Env | Read-Only Copy Source | Outputs */}
-                      <div className="project-three-pill-bar">
+                  {missingModules.length > 0 && (
+                    <div className="project-module-missing-bar" role="status">
+                      <span>
+                        {t("{0} 个模块对应的题目已从题库删除，导出 .zip 时会被跳过。", missingModules.length)}
+                      </span>
+                      {canEdit && (
                         <button
                           type="button"
-                          className="project-arch-slot is-runtime"
-                          onClick={() => canEdit && selectCardTab(project, "settings")}
-                          title={runtimeInfo.detail}
-                        >
-                          <span className="project-arch-slot-label">
-                            <Cpu size={12} aria-hidden="true" />
-                            {t("① 运行环境")}
-                          </span>
-                          <span className="project-arch-slot-val">{runtimeInfo.title}</span>
-                          <span className="project-arch-slot-sub">{runtimeInfo.detail}</span>
-                        </button>
-                        <button
-                          type="button"
-                          className="project-arch-slot is-source"
-                          onClick={() => canEdit && selectCardTab(project, "settings")}
-                          title={displayExtSource || t("点击配置只读外部仓库路径")}
-                        >
-                          <span className="project-arch-slot-label">
-                            <FolderTree size={12} aria-hidden="true" />
-                            {t("② 外部拷贝源（只读）")}
-                          </span>
-                          <span className="project-arch-slot-val">
-                            {displayExtSource || (extFiles.length > 0 ? t("未填路径（点此配置）") : t("无外部文件依赖"))}
-                          </span>
-                          <span className="project-arch-slot-sub">
-                            {extFiles.length > 0
-                              ? t("纯 python3 拷贝 {0} 项 · 绝不在此建 .venv", extFiles.length)
-                              : t("所有模块已自包含在项目内")}
-                          </span>
-                        </button>
-                        <div className="project-arch-slot is-output" title={`${project.slug}/outputs/`}>
-                          <span className="project-arch-slot-label">
-                            <Package size={12} aria-hidden="true" />
-                            {t("③ 实验输出目录")}
-                          </span>
-                          <span className="project-arch-slot-val">{`${project.slug}/outputs/`}</span>
-                          <span className="project-arch-slot-sub">{t("严格锁定在项目目录内部")}</span>
-                        </div>
-                      </div>
-
-                      <div className="project-run-grid">
-                        <div className="project-cmd-bar">
-                          <span className="project-cmd-tag">{t("快检")}</span>
-                          <code title={smokeCmd}>{smokeCmd}</code>
-                          <button
-                            type="button"
-                            className="text-button project-cmd-copy"
-                            onClick={() => void copyCommand(`${project.id}:smoke`, smokeCmd)}
-                          >
-                            {copiedCmdId === `${project.id}:smoke` ? <Check size={12} /> : <Copy size={12} />}
-                            {copiedCmdId === `${project.id}:smoke` ? t("已复制") : t("复制")}
-                          </button>
-                        </div>
-                        <div className="project-cmd-bar">
-                          <span className="project-cmd-tag">{t("全量")}</span>
-                          <code title={fullCmd}>{fullCmd}</code>
-                          <button
-                            type="button"
-                            className="text-button project-cmd-copy"
-                            onClick={() => void copyCommand(`${project.id}:full`, fullCmd)}
-                          >
-                            {copiedCmdId === `${project.id}:full` ? <Check size={12} /> : <Copy size={12} />}
-                            {copiedCmdId === `${project.id}:full` ? t("已复制") : t("复制")}
-                          </button>
-                        </div>
-                      </div>
-
-                      {extFiles.length > 0 && (
-                        <div className="project-ext-sync-card">
-                          <div className="project-cmd-bar">
-                            <span className="project-cmd-tag is-sync">{t("同步外部文件")}</span>
-                            <code title={syncCmd}>{syncCmd}</code>
-                            <button
-                              type="button"
-                              className="text-button project-cmd-copy"
-                              onClick={() => void copyCommand(`${project.id}:sync`, syncCmd)}
-                            >
-                              {copiedCmdId === `${project.id}:sync` ? <Check size={12} /> : <Copy size={12} />}
-                              {copiedCmdId === `${project.id}:sync` ? t("已复制") : t("复制")}
-                            </button>
-                            {!extSourceDir && canEdit && (
-                              <button
-                                type="button"
-                                className="text-button project-cmd-copy"
-                                onClick={() => selectCardTab(project, "settings")}
-                              >
-                                {t("去填路径 →")}
-                              </button>
-                            )}
-                          </div>
-                          <div className="project-ext-file-strip">
-                            {visibleExtFiles.map((ef) => (
-                              <span key={ef.dst} className="project-ext-file-pill" title={ef.reason ? `${ef.src} — ${ef.reason}` : ef.src}>
-                                <FolderTree size={11} aria-hidden="true" />
-                                <code>{ef.src === ef.dst ? ef.dst : `${ef.src} → ${ef.dst}`}</code>
-                              </span>
-                            ))}
-                            {hiddenExtCount > 0 && (
-                              <button
-                                type="button"
-                                className="project-ext-more-btn"
-                                onClick={() =>
-                                  setExpandedExtByProject((prev) => ({ ...prev, [project.id]: true }))
-                                }
-                              >
-                                {t("+{0} 个文件", hiddenExtCount)}
-                              </button>
-                            )}
-                            {extExpanded && extFiles.length > 5 && (
-                              <button
-                                type="button"
-                                className="project-ext-more-btn"
-                                onClick={() =>
-                                  setExpandedExtByProject((prev) => ({ ...prev, [project.id]: false }))
-                                }
-                              >
-                                {t("收起")}
-                              </button>
-                            )}
-                          </div>
-                        </div>
-                      )}
-
-                      <p className="project-output-hint">
-                        {t("所有实验输出自动写入项目内")}{" "}
-                        <code>{`${project.slug}/outputs/`}</code>
-                        {extFiles.length > 0
-                          ? t("；缺失的外部依赖文件会在首次运行前自动拷贝。")
-                          : t("。")}
-                      </p>
-
-                      {(project.files.length > 0 || clips.length > 0) && (
-                        <div className="project-file-tabs" role="tablist" aria-label={t("预览生成脚本")}>
-                          {project.files.map((f) => {
-                            const isOpen = activePath === f.path;
-                            return (
-                              <button
-                                key={f.path}
-                                type="button"
-                                role="tab"
-                                aria-selected={isOpen}
-                                className={`project-file-tab ${isOpen ? "is-active" : ""}`}
-                                onClick={() => toggleFilePreview(project.id, f.path)}
-                              >
-                                <FileCode2 size={12} aria-hidden="true" />
-                                <span>{f.path}</span>
-                              </button>
-                            );
-                          })}
-                          {clips.map((c) => {
-                            const isOpen = activeClipName === c.filename;
-                            return (
-                              <button
-                                key={`clip:${c.filename}`}
-                                type="button"
-                                role="tab"
-                                aria-selected={isOpen}
-                                className={`project-file-tab is-clip ${isOpen ? "is-active" : ""}`}
-                                onClick={() => toggleClipPreview(project.id, c.filename)}
-                              >
-                                <Database size={12} aria-hidden="true" />
-                                <span>{c.filename}</span>
-                              </button>
-                            );
-                          })}
-                        </div>
-                      )}
-
-                      {activeFile && (
-                        <div className="project-code-viewer">
-                          <div className="project-code-viewer-head">
-                            <code>{activeFile.path}</code>
-                            <button
-                              type="button"
-                              className="icon-button"
-                              aria-label={t("关闭预览")}
-                              onClick={() => toggleFilePreview(project.id, activeFile.path)}
-                            >
-                              <X size={13} />
-                            </button>
-                          </div>
-                          <pre>
-                            <code>{activeFile.content || t("(空文件)")}</code>
-                          </pre>
-                        </div>
-                      )}
-
-                      {activeClip && (
-                        <div className="project-code-viewer">
-                          <div className="project-code-viewer-head">
-                            <code>
-                              {activeClip.filename} ({formatFileSize(activeClip.total_bytes)})
-                            </code>
-                            <button
-                              type="button"
-                              className="icon-button"
-                              aria-label={t("关闭预览")}
-                              onClick={() => toggleClipPreview(project.id, activeClip.filename)}
-                            >
-                              <X size={13} />
-                            </button>
-                          </div>
-                          <pre>
-                            <code>{activeClip.preview_text || t("(空切片)")}</code>
-                          </pre>
-                        </div>
-                      )}
-                    </div>
-                    );
-                  })()}
-
-                  {activeTab === "settings" && canEdit && (
-                    <div className="project-settings-pane">
-                      <div className="project-sep-grid">
-                        <section className="project-sep-card is-runtime">
-                          <div className="project-sep-head">
-                            <span className="project-sep-title">
-                              <Cpu size={14} aria-hidden="true" />
-                              {t("① 本机运行环境（Python / GPU）")}
-                            </span>
-                            <button type="button" className="text-button" onClick={() => setIsManagingEnvs(true)}>
-                              {t("管理环境列表 →")}
-                            </button>
-                          </div>
-                          <label className="form-label">
-                            {t("从已保存的环境列表中选择")}
-                            <select
-                              className="field"
-                              value={
-                                savedLocalEnvs.some((e) => e.command.trim() === envDraft.local_python.trim())
-                                  ? envDraft.local_python.trim()
-                                  : "__custom__"
-                              }
-                              onChange={(event) => {
-                                const val = event.target.value;
-                                if (val !== "__custom__") {
-                                  setEnvDrafts((prev) => ({
-                                    ...prev,
-                                    [project.id]: { ...envDraft, local_python: val },
-                                  }));
-                                }
-                              }}
-                            >
-                              {savedLocalEnvs.map((env) => (
-                                <option key={env.id} value={env.command}>
-                                  {`${env.name} (${envKindLabel(env.kind, locale)})`}
-                                </option>
-                              ))}
-                              <option value="__custom__">{t("自定义命令…")}</option>
-                            </select>
-                          </label>
-                          <label className="form-label">
-                            {t("运行命令 / Python 路径")}
-                            <input
-                              className="field project-mono-input"
-                              value={envDraft.local_python}
-                              placeholder={t("如：cd ~/assignment2-systems-main && uv run、auto:wsl-uv 或 python.exe")}
-                              onChange={(event) =>
-                                setEnvDrafts((prev) => ({
-                                  ...prev,
-                                  [project.id]: { ...envDraft, local_python: event.target.value },
-                                }))
-                              }
-                              maxLength={400}
-                            />
-                          </label>
-                        </section>
-
-                        <section className="project-sep-card is-source">
-                          <div className="project-sep-head">
-                            <span className="project-sep-title">
-                              <FolderTree size={14} aria-hidden="true" />
-                              {t("② 外部仓库（只读拷贝源）与分类")}
-                            </span>
-                            <span className="project-sep-badge is-source">{t("只读拷贝 · 不建 .venv")}</span>
-                          </div>
-                          <label className="form-label">
-                            {t("外部仓库本机路径（填 F:\\... 时 WSL2 自动转 /mnt/f/...）")}
-                            <input
-                              className="field project-mono-input"
-                              value={envDraft.external_source_dir}
-                              placeholder={t("如：F:\\Desktop\\job\\agent\\assignment2-systems-main 或 ~/assignment2-systems-main")}
-                              onChange={(event) =>
-                                setEnvDrafts((prev) => ({
-                                  ...prev,
-                                  [project.id]: { ...envDraft, external_source_dir: event.target.value },
-                                }))
-                              }
-                              maxLength={400}
-                            />
-                            {envDraft.external_source_dir.trim() &&
-                              toWslPosixPath(envDraft.external_source_dir) !== envDraft.external_source_dir.trim() && (
-                                <span className="project-parsed-hint">
-                                  <Check size={12} aria-hidden="true" />
-                                  {t("WSL2 映射：{0}", toWslPosixPath(envDraft.external_source_dir))}
-                                </span>
-                              )}
-                          </label>
-                          <div className="project-field-grid">
-                            <label className="form-label">
-                              {t("项目两级分类（一级领域 / 二级子类）")}
-                              <select
-                                className="field"
-                                value={envDraft.category_id}
-                                onChange={(event) =>
-                                  setEnvDrafts((prev) => ({
-                                    ...prev,
-                                    [project.id]: { ...envDraft, category_id: event.target.value },
-                                  }))
-                                }
-                              >
-                                <option value="">{t("未分类")}</option>
-                                {projectCatTree.parents.map((parent) => {
-                                  const children = projectCatTree.childrenByParent.get(parent.id) ?? [];
-                                  return (
-                                    <optgroup key={parent.id} label={projectCatName(parent)}>
-                                      <option value={parent.id}>{projectCatName(parent)}</option>
-                                      {children.map((child) => (
-                                        <option key={child.id} value={child.id}>
-                                          {`${projectCatName(parent)} / ${projectCatName(child)}`}
-                                        </option>
-                                      ))}
-                                    </optgroup>
-                                  );
-                                })}
-                              </select>
-                            </label>
-                            <label className="form-label">
-                              {t("本项目本地数据目录（可选）")}
-                              <input
-                                className="field project-mono-input"
-                                value={envDraft.data_dir}
-                                placeholder={t("例如：/path/to/data")}
-                                onChange={(event) =>
-                                  setEnvDrafts((prev) => ({
-                                    ...prev,
-                                    [project.id]: { ...envDraft, data_dir: event.target.value },
-                                  }))
-                                }
-                                maxLength={400}
-                              />
-                            </label>
-                          </div>
-                        </section>
-                      </div>
-                      <div className="project-settings-actions">
-                        <button type="button" className="button button-small" onClick={() => setAssemblerTarget(project)}>
-                          <RefreshCw size={13} />
-                          {t("用 Web AI 迭代代码")}
-                        </button>
-                        <button
-                          type="button"
-                          className="button button-small button-danger"
-                          onClick={() => setDeletingProject(project)}
+                          className="button button-small"
+                          disabled={busyId === project.id}
+                          onClick={() => void removeProjectModules(project, missingModules.map((m) => m.task_id))}
                         >
                           <Trash2 size={13} />
-                          {t("删除项目")}
+                          {t("一键移出已删除模块")}
                         </button>
-                        <div className="project-settings-save">
-                          {savedEnvId === project.id && <span className="projects-env-badge is-ready">{t("已保存到项目")}</span>}
-                          <button
-                            type="button"
-                            className="button button-small button-primary"
-                            disabled={busyId === project.id}
-                            onClick={() => void saveProjectEnv(project)}
-                          >
-                            {t("保存环境")}
-                          </button>
-                        </div>
-                      </div>
+                      )}
                     </div>
                   )}
+                  <ul className="project-module-list">
+                    {project.modules.map((m, idx) => {
+                      const label = (locale === "en" && m.title_en) || m.title || m.role || m.module;
+                      if (m.status === "missing") {
+                        return (
+                          <li key={m.task_id}>
+                            <div className="project-module-row is-missing">
+                              <span className="project-module-index">{String(idx + 1).padStart(2, "0")}</span>
+                              <span className="project-module-dot is-missing" aria-hidden="true" />
+                              <span className="project-module-name">{label}</span>
+                              <span className="project-module-status is-missing">{t("题目已删除")}</span>
+                              {canEdit && (
+                                <button
+                                  type="button"
+                                  className="project-module-remove"
+                                  disabled={busyId === project.id}
+                                  aria-label={t("从项目移出 {0}", label)}
+                                  onClick={() => void removeProjectModules(project, [m.task_id])}
+                                >
+                                  <X size={13} />
+                                  {t("移出")}
+                                </button>
+                              )}
+                            </div>
+                          </li>
+                        );
+                      }
+                      const statusLabel =
+                        m.status === "solved" ? t("已通过") : m.has_draft ? t("草稿") : t("待完成");
+                      const statusClass =
+                        m.status === "solved" ? "is-solved" : m.has_draft ? "is-draft" : "is-todo";
+                      return (
+                        <li key={m.task_id}>
+                          <Link
+                            href={`/problems/${encodeURIComponent(m.task_id)}?returnTo=${encodeURIComponent("/projects")}`}
+                            className="project-module-row"
+                          >
+                            <span className="project-module-index">{String(idx + 1).padStart(2, "0")}</span>
+                            <span className={`project-module-dot ${statusClass}`} aria-hidden="true" />
+                            <span className="project-module-name">{label}</span>
+                            <span className={`project-module-status ${statusClass}`}>{statusLabel}</span>
+                            <span className="project-module-go" aria-hidden="true">
+                              <ArrowRight size={13} />
+                            </span>
+                          </Link>
+                        </li>
+                      );
+                    })}
+                  </ul>
                 </div>
               </article>
             );
@@ -1211,11 +676,12 @@ export function ProjectsLibrary({
         />
       )}
 
-      {isOpeningCompanion && (
+      {companionSlug !== null && (
         <LocalCompanionModal
           projects={projects}
+          initialSlug={companionSlug}
           defaultLocalPython={getDefaultLocalEnv(savedLocalEnvs)?.command ?? ""}
-          onClose={() => setIsOpeningCompanion(false)}
+          onClose={() => setCompanionSlug(null)}
         />
       )}
 

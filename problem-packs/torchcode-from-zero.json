@@ -130,7 +130,8 @@
           "torchcode-build.append-human-feel-feedback",
           "torchcode-build.summarize-learning-events",
           "torchcode-build.reconcile-wish-feedback-history",
-          "torchcode-build.resolve-local-runner-command"
+          "torchcode-build.resolve-local-runner-command",
+          "torchcode-build.vps-compiler-toolchain-resolver"
         ]
       },
       {
@@ -4704,6 +4705,48 @@
           "name": "拒绝非法模式与缺失入口",
           "enabled": true,
           "code": "for args in (({'run.sh'}, 'rm -rf'), ({'README.md'}, 'smoke')):\n    try:\n        resolve_runner_command(*args)\n        assert False, 'expected ValueError'\n    except ValueError:\n        pass"
+        }
+      ]
+    },
+    {
+      "key": "torchcode-build.vps-compiler-toolchain-resolver",
+      "title": "实现 VPS 多语言编译命令解析器与许愿单旋钮额度映射",
+      "title_en": "Implement VPS multi-language compiler command resolver and single-knob quota mapper",
+      "difficulty": "Easy",
+      "categories": [
+        "Agent 与检索系统/智能体协作与流程控制"
+      ],
+      "description": "实现两个纯函数：`resolve_compiler_command(language, available_bins, src_path, out_path)`（为 VPS C/C++ CPU 沙箱选择编译器与标准旗标）与 `normalize_quota_update(current_quota, delta, max_quota=50)`（将许愿池单旋钮额度映射为开关与消费位数）。\n\n### 函数签名\n```python\ndef resolve_compiler_command(\n    language: str,\n    available_bins: list[str],\n    src_path: str,\n    out_path: str,\n) -> list[str]:\n    pass\n\ndef normalize_quota_update(\n    current_quota: int,\n    delta: int,\n    max_quota: int = 50,\n) -> dict:\n    pass\n```\n\n### 行为要求\n- `language == \"c\"` 时优先选 `\"gcc\"`，其次 `\"clang\"`，返回 `[compiler, \"-O2\", \"-std=c11\", src_path, \"-o\", out_path]`。\n- `language == \"cpp\"` 时优先选 `\"g++\"`，其次 `\"clang++\"`，返回 `[compiler, \"-O2\", \"-std=c++17\", src_path, \"-o\", out_path]`。\n- 语言不受支持或对应编译器均不在 `available_bins` 中时抛出 `ValueError`。\n- `normalize_quota_update` 将 `current_quota + delta` 截断到 `[0, max_quota]`，返回 `{\"auto_consume\": next_n > 0, \"consume_top_n\": next_n}`。",
+      "description_en": "Implement two pure helpers: `resolve_compiler_command(language, available_bins, src_path, out_path)` for the VPS C/C++ sandbox and `normalize_quota_update(current_quota, delta, max_quota=50)` for the single-knob Wish Pool quota stepper.\n\n### Signature\n```python\ndef resolve_compiler_command(\n    language: str,\n    available_bins: list[str],\n    src_path: str,\n    out_path: str,\n) -> list[str]:\n    pass\n\ndef normalize_quota_update(\n    current_quota: int,\n    delta: int,\n    max_quota: int = 50,\n) -> dict:\n    pass\n```\n\n### Requirements\n- For `\"c\"`, prefer `\"gcc\"` then `\"clang\"` and return `[compiler, \"-O2\", \"-std=c11\", src_path, \"-o\", out_path]`.\n- For `\"cpp\"`, prefer `\"g++\"` then `\"clang++\"` and return `[compiler, \"-O2\", \"-std=c++17\", src_path, \"-o\", out_path]`.\n- Raise `ValueError` for unsupported languages or missing compilers.\n- Clamp `current_quota + delta` to `[0, max_quota]` and return `{\"auto_consume\": next_n > 0, \"consume_top_n\": next_n}`.",
+      "examples": [
+        {
+          "input": "resolve_compiler_command('cpp', ['clang++', 'python3'], 'main.cpp', 'main')",
+          "output": "['clang++', '-O2', '-std=c++17', 'main.cpp', '-o', 'main']",
+          "explanation": "未安装 g++ 时自动回退至 clang++ 并附加 -O2 与 -std=c++17。",
+          "explanation_en": "Falls back to clang++ with -O2 and -std=c++17 when g++ is unavailable."
+        },
+        {
+          "input": "normalize_quota_update(1, -1)",
+          "output": "{'auto_consume': False, 'consume_top_n': 0}",
+          "explanation": "额度降为 0 时自动关闭消费开关。",
+          "explanation_en": "Reaching quota 0 automatically pauses consumption."
+        }
+      ],
+      "initial_code": "# ✏️ YOUR IMPLEMENTATION HERE\n\ndef resolve_compiler_command(\n    language: str,\n    available_bins: list[str],\n    src_path: str,\n    out_path: str,\n) -> list[str]:\n    pass\n\n\ndef normalize_quota_update(\n    current_quota: int,\n    delta: int,\n    max_quota: int = 50,\n) -> dict:\n    pass\n",
+      "solution": "### 背景与直觉\n在支持多语言 CPU 判题与简化交互控制时，将编译器回退策略和单旋钮额度截断抽成无副作用纯函数，可以让前后端行为高度确定且易于单元测试。\n\n### 核心思路与手算推演\n先建立 `{\"c\": ((\"gcc\", \"clang\"), \"-std=c11\"), \"cpp\": ((\"g++\", \"clang++\"), \"-std=c++17\")}` 查找表，按顺序匹配 `set(available_bins)`；额度更新则直接用 `max(0, min(max_quota, current_quota + delta))` 并由 `next_n > 0` 推导 `auto_consume`。\n\n### 完整代码\n```python\ndef resolve_compiler_command(\n    language: str,\n    available_bins: list[str],\n    src_path: str,\n    out_path: str,\n) -> list[str]:\n    specs = {\n        \"c\": ((\"gcc\", \"clang\"), \"-std=c11\"),\n        \"cpp\": ((\"g++\", \"clang++\"), \"-std=c++17\"),\n    }\n    if language not in specs:\n        raise ValueError(f\"unsupported language: {language}\")\n    candidates, std_flag = specs[language]\n    avail = set(available_bins)\n    compiler = next((c for c in candidates if c in avail), None)\n    if compiler is None:\n        raise ValueError(f\"compiler not installed for {language}\")\n    return [compiler, \"-O2\", std_flag, src_path, \"-o\", out_path]\n\n\ndef normalize_quota_update(\n    current_quota: int,\n    delta: int,\n    max_quota: int = 50,\n) -> dict:\n    next_n = max(0, min(max_quota, int(current_quota) + int(delta)))\n    return {\"auto_consume\": next_n > 0, \"consume_top_n\": next_n}\n```\n\n### 复杂度分析\n构建可用二进制集合需 $O(k)$（$k$ 为检测到的工具数量），查表与额度截断均为 $O(1)$。\n\n### 常见误区\n将 `available_bins` 线性扫描多次或忘记给 `0` 映射 `auto_consume: False` 会导致前端显示已暂停但后端仍继续认领任务。\n\n**一句话记住**\n编译器按优先级表回退、单旋钮额度严守 `0 即暂停` 的单一真相源。",
+      "solution_en": "### Context & Intuition\nExtracting compiler fallback resolution and single-knob quota clamping into pure functions keeps sandbox dispatch and wish-pool consumption deterministic and easy to test.\n\n### Core Idea & Hand-Worked Trace\nLook up the language in a fixed spec table, pick the first available compiler from `set(available_bins)`, and clamp `current_quota + delta` into `[0, max_quota]` with `auto_consume = next_n > 0`.\n\n### Complete Code\n```python\ndef resolve_compiler_command(\n    language: str,\n    available_bins: list[str],\n    src_path: str,\n    out_path: str,\n) -> list[str]:\n    specs = {\n        \"c\": ((\"gcc\", \"clang\"), \"-std=c11\"),\n        \"cpp\": ((\"g++\", \"clang++\"), \"-std=c++17\"),\n    }\n    if language not in specs:\n        raise ValueError(f\"unsupported language: {language}\")\n    candidates, std_flag = specs[language]\n    avail = set(available_bins)\n    compiler = next((c for c in candidates if c in avail), None)\n    if compiler is None:\n        raise ValueError(f\"compiler not installed for {language}\")\n    return [compiler, \"-O2\", std_flag, src_path, \"-o\", out_path]\n\n\ndef normalize_quota_update(\n    current_quota: int,\n    delta: int,\n    max_quota: int = 50,\n) -> dict:\n    next_n = max(0, min(max_quota, int(current_quota) + int(delta)))\n    return {\"auto_consume\": next_n > 0, \"consume_top_n\": next_n}\n```\n\n### Complexity Analysis\n$O(k)$ to index `available_bins` into a set and $O(1)$ for lookup and clamping.\n\n### Common Pitfalls\nForgetting to pair `consume_top_n == 0` with `auto_consume: False` creates split-brain UI vs backend consumption state.\n\n**Key Takeaway**\nResolve compilers via an explicit priority table and keep `quota == 0` as the single source of truth for pausing.",
+      "test_cases": [
+        {
+          "id": "compiler_resolution_and_missing_error",
+          "name": "C/C++ 编译器解析与缺失报错",
+          "enabled": true,
+          "code": "assert resolve_compiler_command('c', ['gcc', 'clang'], 'a.c', 'a') == ['gcc', '-O2', '-std=c11', 'a.c', '-o', 'a']\nassert resolve_compiler_command('cpp', ['clang++'], 'b.cpp', 'b') == ['clang++', '-O2', '-std=c++17', 'b.cpp', '-o', 'b']\ntry:\n    resolve_compiler_command('cpp', ['python3'], 'b.cpp', 'b')\n    assert False, 'expected ValueError'\nexcept ValueError:\n    pass\n"
+        },
+        {
+          "id": "single_knob_quota_clamping",
+          "name": "单旋钮额度边界与暂停联动",
+          "enabled": true,
+          "code": "assert normalize_quota_update(1, -1) == {'auto_consume': False, 'consume_top_n': 0}\nassert normalize_quota_update(0, -5) == {'auto_consume': False, 'consume_top_n': 0}\nassert normalize_quota_update(0, 2) == {'auto_consume': True, 'consume_top_n': 2}\nassert normalize_quota_update(49, 10, max_quota=50) == {'auto_consume': True, 'consume_top_n': 50}\n"
         }
       ]
     }

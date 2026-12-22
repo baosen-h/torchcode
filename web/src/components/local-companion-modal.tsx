@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Check, Copy, Cpu, Maximize2, Minimize2, Play, RefreshCw, Terminal } from "lucide-react";
+import { Check, Copy, Cpu, Maximize2, Minimize2, Play, RefreshCw, Square, Terminal } from "lucide-react";
 import { toast } from "sonner";
 import { apiResponse } from "@/lib/api";
 import { useLanguage } from "@/lib/i18n";
@@ -28,7 +28,7 @@ type CompanionJob = {
   id: string;
   slug: string;
   mode: string;
-  status: "running" | "done" | "failed";
+  status: "running" | "done" | "failed" | "stopped";
   command: string;
   returncode: number | null;
   log: string;
@@ -45,10 +45,12 @@ function bytesToBase64(bytes: Uint8Array): string {
 
 export function LocalCompanionModal({
   projects,
+  initialSlug = "",
   defaultLocalPython = "",
   onClose,
 }: {
   projects: SavedProject[];
+  initialSlug?: string;
   defaultLocalPython?: string;
   onClose: () => void;
 }) {
@@ -58,9 +60,10 @@ export function LocalCompanionModal({
   const [offlineNote, setOfflineNote] = useState("");
   const [copiedCmd, setCopiedCmd] = useState(false);
   const [copiedLog, setCopiedLog] = useState(false);
-  const [selectedSlug, setSelectedSlug] = useState(() => projects[0]?.slug ?? "");
+  const [selectedSlug, setSelectedSlug] = useState(() => initialSlug || projects[0]?.slug || "");
   const [activeJob, setActiveJob] = useState<CompanionJob | null>(null);
   const [runningMode, setRunningMode] = useState("");
+  const [stopping, setStopping] = useState(false);
   const [isTerminalExpanded, setIsTerminalExpanded] = useState(false);
   const pollRef = useRef<number | null>(null);
   const logRef = useRef<HTMLPreElement | null>(null);
@@ -177,6 +180,28 @@ export function LocalCompanionModal({
     }
   }
 
+  async function stopActiveJob() {
+    if (!activeJob || activeJob.status !== "running" || stopping) return;
+    setStopping(true);
+    try {
+      const res = await fetch(`${DEFAULT_COMPANION_URL}/jobs/${encodeURIComponent(activeJob.id)}/stop`, {
+        method: "POST",
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const updated = (await res.json()) as CompanionJob;
+      setActiveJob(updated);
+      if (pollRef.current !== null) {
+        window.clearInterval(pollRef.current);
+        pollRef.current = null;
+      }
+      toast.success(t("已停止当前运行进程"));
+    } catch {
+      toast.error(t("停止进程失败，请确认本机伴侣已更新至最新版"));
+    } finally {
+      setStopping(false);
+    }
+  }
+
   return (
     <Modal
       title={t("本机伴侣直连（torchcode-local）")}
@@ -275,6 +300,17 @@ export function LocalCompanionModal({
                   {activeJob.status}
                   {activeJob.returncode !== null ? ` (${activeJob.returncode})` : ""}
                 </span>
+                {activeJob.status === "running" && (
+                  <button
+                    type="button"
+                    className="button button-small button-danger"
+                    disabled={stopping}
+                    onClick={() => void stopActiveJob()}
+                  >
+                    <Square size={11} />
+                    {t(stopping ? "正在停止…" : "停止运行")}
+                  </button>
+                )}
                 <button
                   type="button"
                   className="button button-small"

@@ -28,24 +28,26 @@ def upgrade_study_content(connection, task_identifier):
         return
     course_path = Path(__file__).resolve().parents[1] / "problem-packs/torchcode-from-zero.json"
     course = json.loads(course_path.read_text(encoding="utf-8")) if course_path.exists() else {"problems": []}
-    notes = json.loads(EXAMPLE_NOTES.read_text(encoding="utf-8"))
+    notes = json.loads(EXAMPLE_NOTES.read_text(encoding="utf-8")) if EXAMPLE_NOTES.exists() else {}
     examples_by_id = {task_identifier(problem["key"]): [ProblemExample.model_validate(example) for example in problem.get("examples", [])]
                       for problem in course["problems"]}
     images_by_id = {}
     notes_keys = {task_identifier(key): key for key in notes}
-    for row in connection.execute("SELECT issue_date, articles_json, pack_json FROM daily_issues").fetchall():
-        pack = json.loads(row["pack_json"])
-        articles = {article["task_id"]: article for article in json.loads(row["articles_json"]) if article.get("task_id")}
-        for problem in pack["problems"]:
-            identifier = task_identifier(problem["key"])
-            examples = reviewed_examples(problem["key"], problem.get("test_cases", []), notes)
-            images = article_images(articles[identifier]) if identifier in articles else []
-            examples_by_id[identifier] = examples
-            images_by_id[identifier] = images
-            problem.update(enriched_descriptions(problem, examples=examples, images=images))
-            problem["images"] = [image.model_dump() for image in images]
-        connection.execute("UPDATE daily_issues SET pack_json = ? WHERE issue_date = ?",
-                           (json.dumps(pack, ensure_ascii=False), row["issue_date"]))
+    has_daily = connection.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='daily_issues'").fetchone() is not None
+    if has_daily:
+        for row in connection.execute("SELECT issue_date, articles_json, pack_json FROM daily_issues").fetchall():
+            pack = json.loads(row["pack_json"])
+            articles = {article["task_id"]: article for article in json.loads(row["articles_json"]) if article.get("task_id")}
+            for problem in pack["problems"]:
+                identifier = task_identifier(problem["key"])
+                examples = reviewed_examples(problem["key"], problem.get("test_cases", []), notes)
+                images = article_images(articles[identifier]) if identifier in articles else []
+                examples_by_id[identifier] = examples
+                images_by_id[identifier] = images
+                problem.update(enriched_descriptions(problem, examples=examples, images=images))
+                problem["images"] = [image.model_dump() for image in images]
+            connection.execute("UPDATE daily_issues SET pack_json = ? WHERE issue_date = ?",
+                               (json.dumps(pack, ensure_ascii=False), row["issue_date"]))
     identifiers = {item["task_id"] for row in connection.execute("SELECT items_json FROM study_plans") for item in json.loads(row[0])}
     for row in connection.execute("SELECT id, description, description_en, test_cases_json FROM custom_tasks").fetchall():
         identifier = row["id"]

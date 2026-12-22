@@ -57,6 +57,29 @@ def find_conda():
     return None
 
 
+def detect_vps_languages():
+    """Detect CPU language toolchains installed on this VPS backend without spawning subprocesses."""
+    py_ver = f"Python {sys.version_info.major}.{sys.version_info.minor}.{sys.version_info.micro}"
+    specs = [
+        ("python", "Python", [sys.executable], py_ver),
+        ("c", "C (GCC/Clang)", [shutil.which("gcc"), shutil.which("clang")], ""),
+        ("cpp", "C++ (G++/Clang++)", [shutil.which("g++"), shutil.which("clang++")], ""),
+        ("node", "Node.js", [shutil.which("node")], ""),
+        ("rust", "Rust", [shutil.which("rustc")], ""),
+    ]
+    runtimes = []
+    for lang_id, label, candidates, known_version in specs:
+        binary = next((c for c in candidates if c), "")
+        runtimes.append({
+            "id": lang_id,
+            "name": label,
+            "binary": Path(binary).name if binary else "",
+            "version": known_version or (Path(binary).name if binary else ""),
+            "installed": bool(binary),
+        })
+    return runtimes
+
+
 def environment_capabilities(environment):
     if environment.get("is_backend"):
         return {
@@ -332,7 +355,8 @@ class EnvironmentManager:
                     job["log"] = log.read().decode("utf-8", errors="replace")
             except OSError:
                 job["log"] = "正在准备…"
-        return {"environments": environments, **self.current(), "conda_available": bool(self.conda),
+        return {"environments": environments, **self.current(), "vps_languages": detect_vps_languages(),
+                "conda_available": bool(self.conda),
                 "creation_kinds": ["venv", *(["conda"] if self.conda else [])],
                 "venv_python_version": f"{sys.version_info.major}.{sys.version_info.minor}",
                 "host_os": "windows" if os.name == "nt" else "linux",

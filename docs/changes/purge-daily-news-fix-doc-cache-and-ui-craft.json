@@ -28,7 +28,6 @@
   "paths": {
     "api": [
       "api/documents.py",
-      "api/feature_retirement.py",
       "api/main.py"
     ],
     "web": [
@@ -46,7 +45,9 @@
     "title": "实现功能下线时的数据清理与学习进度保留策略",
     "title_en": "Implement Feature Retirement Cleanup While Preserving User Progress",
     "difficulty": "Easy",
-    "categories": ["Web 开发与数据工程/数据管线、备份与发布"],
+    "categories": [
+      "Web 开发与数据工程/数据管线、备份与发布"
+    ],
     "description": "实现 TorchCode 功能下线迁移的核心过滤函数 `plan_retirement_cleanup(study_plans, categories, task_categories)`：当下线「每日见闻」等旧功能时，识别需要删除的 `category == 'daily'` 题集和 `kind == 'track'`（或名称属于下线来源专栏）的分类，并从 `task_categories` 中移除指向被删分类的关联记录，同时**严格保留**所有技术领域分类及其上的题目关联。\n\n### Signature\n```python\ndef plan_retirement_cleanup(\n    study_plans: list[dict[str, str]],\n    categories: list[dict[str, str]],\n    task_categories: list[tuple[str, str]],\n) -> dict[str, list]:\n    # Returns {'keep_plan_ids': [...], 'keep_category_ids': [...], 'keep_links': [...]}\n```\n\n### Requirements\n- 过滤掉 `study_plans` 中 `plan.get('category') == 'daily'` 的项，按原顺序返回保留的 `plan['id']` 列表 `keep_plan_ids`\n- 过滤掉 `categories` 中 `cat.get('kind') == 'track'` 或 `cat.get('name', '').strip().lower() in {'每日见闻', 'daily brief', '技术回顾', 'technology revisited'}` 的项，按原顺序返回保留的 `cat['id']` 列表 `keep_category_ids`\n- 仅保留 `task_categories` 中 `category_id` 属于 `keep_category_ids` 的 `(task_id, category_id)` 关联元组，按原顺序返回 `keep_links`\n- 函数必须为纯函数，不修改输入列表\n\n### Steps\n- 筛选保留题集 ID → 筛选保留分类 ID 并转为集合 → 按保留分类集合过滤题目-分类关联 → 返回结果字典\n\n> **提示**\n> 把下线清理写成幂等、无副作用的纯策略，能确保反复迁移和部署都不误删用户已完成的个人练习。",
     "description_en": "Implement `plan_retirement_cleanup(study_plans, categories, task_categories)` from TorchCode's feature retirement migration: drop `category == 'daily'` study plans and retired track categories (`kind == 'track'` or retired Daily Brief/Technology Revisited labels), cascade-filter `task_categories` links pointing to removed categories, and preserve all technical domain categories and user task links.\n\n### Signature\n```python\ndef plan_retirement_cleanup(\n    study_plans: list[dict[str, str]],\n    categories: list[dict[str, str]],\n    task_categories: list[tuple[str, str]],\n) -> dict[str, list]:\n    # Returns {'keep_plan_ids': [...], 'keep_category_ids': [...], 'keep_links': [...]}\n```\n\n### Requirements\n- Drop any plan with `plan.get('category') == 'daily'` and return remaining IDs in original order as `keep_plan_ids`\n- Drop any category with `cat.get('kind') == 'track'` or `cat.get('name', '').strip().lower() in {'每日见闻', 'daily brief', '技术回顾', 'technology revisited'}` and return remaining IDs in original order as `keep_category_ids`\n- Retain only `(task_id, category_id)` tuples whose `category_id` is in `keep_category_ids`, preserving order as `keep_links`\n- Must not mutate the input lists\n\n### Steps\n- Filter surviving plan IDs -> filter surviving category IDs into list + set -> filter task-category links against surviving set -> return dict\n\n> **Hint**\n> Keeping retirement cleanup idempotent and strictly scoped to retired metadata guarantees user progress is never harmed across repeated deploys.",
     "examples": [

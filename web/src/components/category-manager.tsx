@@ -2,10 +2,10 @@
 
 import { useLanguage } from "@/lib/i18n";
 
-import { FormEvent, useEffect, useRef, useState } from "react";
+import { FormEvent, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
-import { Check, ChevronDown, FolderTree, GripVertical, Merge, Pencil, Plus, Sparkles, Trash2 } from "lucide-react";
+import { Check, FolderTree, GripVertical, Merge, Pencil, Plus, Sparkles, Trash2 } from "lucide-react";
 import { api, Category, type CategoryKind, errorMessage } from "@/lib/api";
 import { categoryKind, countCategoryProblems, findCategories, groupCategoriesByLayer, hasSameCategoryOrder } from "@/lib/categories";
 import { CategoryOrderEditor } from "./category-order-editor";
@@ -15,9 +15,6 @@ import { ListPagination } from "./list-pagination";
 import { ErrorNotice, Modal } from "./ui";
 import { DialogLoading } from "./loading-state";
 
-const CategoryCleanup = dynamic(() => import("./category-cleanup").then((module) => module.CategoryCleanup), { loading: DialogLoading });
-const CategoryOrderAgent = dynamic(() => import("./category-order-agent").then((module) => module.CategoryOrderAgent), { loading: DialogLoading });
-const ProblemCategoryAgent = dynamic(() => import("./problem-category-agent").then((module) => module.ProblemCategoryAgent), { loading: DialogLoading });
 const CategoryWebAiModal = dynamic(() => import("./category-web-ai").then((module) => module.CategoryWebAiModal), { loading: DialogLoading });
 
 type CategoryAction = { type: "rename" | "merge" | "delete"; category: Category };
@@ -49,31 +46,10 @@ export function CategoryManager() {
   const [sort, setSort] = useState<CategorySort>("manual");
   const [page, setPage] = useState(1);
   const [isReordering, setIsReordering] = useState(false);
-  const [isCleaning, setIsCleaning] = useState(false);
-  const [isAiSorting, setIsAiSorting] = useState(false);
-  const [isAssigningProblems, setIsAssigningProblems] = useState(false);
   const [isWebAiOpen, setIsWebAiOpen] = useState(false);
-  const [isAiMenuOpen, setIsAiMenuOpen] = useState(false);
-  const aiMenuRef = useRef<HTMLDivElement>(null);
   const scrollContainer = useRef<HTMLElement>(null);
   const listHeading = useRef<HTMLDivElement>(null);
   const collator = new Intl.Collator(locale === "zh-CN" ? "zh-CN-u-co-pinyin" : locale, { numeric: true, sensitivity: "base" });
-
-  useEffect(() => {
-    if (!isAiMenuOpen) return;
-    const onPointerDown = (event: MouseEvent) => {
-      if (aiMenuRef.current && !aiMenuRef.current.contains(event.target as Node)) setIsAiMenuOpen(false);
-    };
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setIsAiMenuOpen(false);
-    };
-    document.addEventListener("mousedown", onPointerDown);
-    document.addEventListener("keydown", onKeyDown);
-    return () => {
-      document.removeEventListener("mousedown", onPointerDown);
-      document.removeEventListener("keydown", onKeyDown);
-    };
-  }, [isAiMenuOpen]);
   const categoryById = new Map(categories.map((category) => [category.id, category]));
   const topDomainOptions = categories.filter((category) => !category.parent_id && categoryKind(category) === "domain");
   const categoryCounts = countCategoryProblems(tasks, categories);
@@ -192,32 +168,14 @@ export function CategoryManager() {
   return <main className="library-scroll" ref={scrollContainer}><div className="category-content">
     <div className="page-heading"><h1>{t("分类管理")}</h1>
       {canManage && account?.role !== "member" && <div className="library-heading-actions">
-        <div className="library-tools-menu" ref={aiMenuRef}>
-          <button
-            className="button"
-            type="button"
-            aria-haspopup="menu"
-            aria-expanded={isAiMenuOpen}
-            disabled={isLoading || isBusy}
-            onClick={() => setIsAiMenuOpen((open) => !open)}
-          >
-            <Sparkles size={15} />{t("AI 整理")}<ChevronDown size={14} />
-          </button>
-          {isAiMenuOpen && <div className="library-tools-dropdown" role="menu">
-            <button type="button" role="menuitem" onClick={() => { setIsAiMenuOpen(false); setIsWebAiOpen(true); }}>
-              <Sparkles size={14} /><span>{t("Web AI 整理")}</span>
-            </button>
-            <button type="button" role="menuitem" onClick={() => { setIsAiMenuOpen(false); setIsAssigningProblems(true); }}>
-              <Sparkles size={14} /><span>{locale === "zh-CN" ? "AI 归类未分类题目" : "AI assign categories"}</span>
-            </button>
-            <button type="button" role="menuitem" disabled={categories.length < 2} onClick={() => { setIsAiMenuOpen(false); setIsAiSorting(true); }}>
-              <Sparkles size={14} /><span>{t("AI 排序分类")}</span>
-            </button>
-            <button type="button" role="menuitem" disabled={!categories.length} onClick={() => { setIsAiMenuOpen(false); setIsCleaning(true); }}>
-              <FolderTree size={14} /><span>{t("AI 整理分类")}</span>
-            </button>
-          </div>}
-        </div>
+        <button
+          className="button"
+          type="button"
+          disabled={isLoading || isBusy}
+          onClick={() => setIsWebAiOpen(true)}
+        >
+          <Sparkles size={15} />{t("Web AI 整理")}
+        </button>
       </div>}
     </div>
     <ErrorNotice message={error || libraryError} onRetry={() => void refresh().catch(() => undefined)} />
@@ -293,26 +251,6 @@ export function CategoryManager() {
       ));
     }} />}
     {canManage && isReordering && <CategoryOrderEditor categories={categories} onClose={() => setIsReordering(false)} onSave={saveOrder} />}
-    {canManage && isCleaning && <CategoryCleanup onClose={() => setIsCleaning(false)} onApplied={(result) => {
-      setIsCleaning(false);
-      setPage(1);
-      if (result.ordered) setSort("manual");
-      const details = result.renamed ? t("已合并 {0} 个重复分类，更新了 {1} 组双语名称。", result.merged, result.renamed) : "";
-      setMessage([details, result.ordered && t("分类顺序已同步到题库和分类选择框。")].filter(Boolean).join(" "));
-      void refresh().catch(() => undefined);
-    }} />}
-    {canManage && isAiSorting && <CategoryOrderAgent onClose={() => setIsAiSorting(false)} onApplied={async () => {
-      await refresh();
-      setPage(1);
-      setSort("manual");
-      setMessage(t("分类顺序已同步到题库和分类选择框。"));
-    }} />}
-    {canManage && isAssigningProblems && <ProblemCategoryAgent onClose={() => setIsAssigningProblems(false)} onApplied={async (result) => {
-      await refresh();
-      setMessage(locale === "zh-CN"
-        ? `已为 ${result.updated} 道未分类题目分配分类${result.created_categories ? `（新增 ${result.created_categories} 个分类）` : ""}。`
-        : `Assigned categories to ${result.updated} problem(s)${result.created_categories ? ` (${result.created_categories} new)` : ""}.`);
-    }} />}
     {action && <Modal title={actionTitle} onClose={() => setAction(null)} isBusy={isBusy}><form className="form-stack" onSubmit={(event) => void applyAction(event)}>
       {action.type === "rename" && <>
         <label className="form-label">{t("中文名称")}<input className="field" maxLength={60} value={chineseName} disabled={isBusy} onChange={(event) => setChineseName(event.target.value)} /></label>

@@ -40,9 +40,18 @@ export type InstalledPackage = {
 
 export type PackageInventory = { prefix: string; packages: InstalledPackage[] };
 
+export type VpsLanguageRuntime = {
+  id: string;
+  name: string;
+  binary: string;
+  version: string;
+  installed: boolean;
+};
+
 export type RuntimeSelection = { selected: PythonEnvironment; error: string };
 export type RuntimeState = RuntimeSelection & {
   environments: PythonEnvironment[];
+  vps_languages?: VpsLanguageRuntime[];
   conda_available: boolean;
   creation_kinds: ("venv" | "conda")[];
   venv_python_version: string;

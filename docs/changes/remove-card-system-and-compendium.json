@@ -15,8 +15,7 @@
     "api": [
       "api/main.py",
       "api/library.py",
-      "api/daily.py",
-      "api/feature_retirement.py"
+      "api/daily.py"
     ],
     "web": [
       "web/src/components/ui.tsx",

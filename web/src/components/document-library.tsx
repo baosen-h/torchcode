@@ -26,14 +26,12 @@ import {
   type DocumentCategory,
   type DocumentLibrary as Library,
   type DocumentPreview,
-  type DocumentProblemSource,
   type DocumentProjectSource,
   type StoredDocument,
 } from "@/lib/documents";
 import { useLanguage } from "@/lib/i18n";
 import { useLibrary } from "./library-provider";
 import { DocumentBookCover } from "./document-cover";
-import type { ProblemImportReport } from "./problem-import";
 import type { SavedProject } from "./projects-library";
 import { BookshelfEmptyIllustration } from "./empty-illustrations";
 import { DialogLoading, LoadingState } from "./loading-state";
@@ -47,10 +45,6 @@ const DocumentReader = dynamic(
 
 const DocumentOrganizationAgent = dynamic(
   () => import("./document-organization-agent").then((module) => module.DocumentOrganizationAgent),
-  { loading: DialogLoading },
-);
-const ProblemAgent = dynamic(
-  () => import("./problem-agent").then((module) => module.ProblemAgent),
   { loading: DialogLoading },
 );
 const ProjectAssemblerModal = dynamic(
@@ -92,9 +86,7 @@ export function DocumentLibrary({ initialLibrary = null }: { initialLibrary?: Li
   const [isCreatingCat, setIsCreatingCat] = useState(false);
   const [isChanging, setIsChanging] = useState(false);
   const [modalError, setModalError] = useState("");
-  const [problemSource, setProblemSource] = useState<DocumentProblemSource | null>(null);
   const [projectSource, setProjectSource] = useState<DocumentProjectSource | null>(null);
-  const [importReport, setImportReport] = useState<ProblemImportReport | null>(null);
   const [createdProjectNotice, setCreatedProjectNotice] = useState<{ project: SavedProject; addedProblems: number } | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const previewCache = useRef(new Map<string, DocumentPreview>());
@@ -237,7 +229,6 @@ export function DocumentLibrary({ initialLibrary = null }: { initialLibrary?: Li
   function openDocument(item: StoredDocument) {
     runViewTransition(() => {
       setSelectedId(item.id);
-      setImportReport(null);
     });
     window.history.replaceState(null, "", `/documents?id=${encodeURIComponent(item.id)}`);
   }
@@ -416,7 +407,6 @@ export function DocumentLibrary({ initialLibrary = null }: { initialLibrary?: Li
           isReadOnly={isReadOnly}
           onBackToShelf={backToShelf}
           onProgress={rememberProgress}
-          onCreateProblems={canCreateProblems ? setProblemSource : undefined}
           onCreateProject={canCreateProblems ? setProjectSource : undefined}
         />
       ) : (
@@ -923,18 +913,6 @@ export function DocumentLibrary({ initialLibrary = null }: { initialLibrary?: Li
         />
       )}
 
-      {problemSource && (
-        <ProblemAgent
-          source={problemSource}
-          onClose={() => setProblemSource(null)}
-          onImported={(report) => {
-            setProblemSource(null);
-            setImportReport(report);
-            void refreshProblems().catch((failure) => setError(errorMessage(failure)));
-          }}
-        />
-      )}
-
       {projectSource && (
         <ProjectAssemblerModal
           initialDocument={projectSource}
@@ -951,20 +929,6 @@ export function DocumentLibrary({ initialLibrary = null }: { initialLibrary?: Li
             }
           }}
         />
-      )}
-
-      {importReport && (
-        <Modal title={t("题目已导入")} onClose={() => setImportReport(null)}>
-          <p>{t("已导入 {0} 道题，跳过 {1} 道重复题。", importReport.added, importReport.skipped)}</p>
-          <div className="modal-actions">
-            <button className="button" type="button" onClick={() => setImportReport(null)}>
-              {t("继续阅读")}
-            </button>
-            <Link className="button button-primary" href={importReport.study_plan ? `/study-plans/${importReport.study_plan.id}` : "/problems"}>
-              {t(importReport.study_plan ? "打开题集" : "打开题库")}
-            </Link>
-          </div>
-        </Modal>
       )}
 
       {createdProjectNotice && (

@@ -133,38 +133,3 @@ class StudyContentTests(unittest.TestCase):
             with patch.dict("os.environ", {"TORCHCODE_AUTH_ORIGIN": "", "TORCHCODE_GUEST_ORIGIN": ""}):
                 with TestClient(create_app(path)) as client:
                     self.assertEqual(client.get("/api/daily/search?q=Python").status_code, 404)
-
-    def test_member_backfill_uses_only_published_daily_content(self):
-        with TemporaryDirectory() as directory:
-            shared = LibraryStore(Path(directory) / "shared.db")
-            member = LibraryStore(Path(directory) / "member.db")
-            for store in (shared, member):
-                store.initialize(set())
-            public = example_pack()
-            public["problems"][0]["images"] = [{"url": "https://example.com/public.png", "alt": "公开图"}]
-            shared.import_problem_pack(ProblemPack.model_validate(public).model_dump(), True)
-            identifier = imported_task_id(public["problems"][0]["key"])
-            with shared.connection() as database:
-                database.execute("INSERT INTO daily_issues VALUES ('2026-11-25', ?, ?)",
-                    (json.dumps([{"task_id": identifier}]), json.dumps(public)))
-            private = example_pack()
-            private["problems"][0]["key"] = "private.problem"
-            shared.import_problem_pack(ProblemPack.model_validate(private).model_dump(), True)
-            for pack in (public, private):
-                pack["problems"][0].pop("examples")
-                pack["problems"][0]["images"] = []
-                member.import_problem_pack(ProblemPack.model_validate(pack).model_dump(), True)
-            with member.connection() as database:
-                database.execute("UPDATE custom_tasks SET description = 'My custom statement', description_en = '' WHERE id = ?", (identifier,))
-                before = dict(database.execute("SELECT * FROM custom_tasks WHERE id = ?", (identifier,)).fetchone())
-            member.sync_daily_content(shared)
-            with member.connection() as database:
-                after = dict(database.execute("SELECT * FROM custom_tasks WHERE id = ?", (identifier,)).fetchone())
-                self.assertIn("My custom statement", after["description"])
-                self.assertLess(after["description"].index("public.png"), after["description"].index("My custom statement"))
-                self.assertIn("public.png", after["description"])
-                self.assertIn("Implement", after["description_en"])
-                for field in before.keys() - {"description", "description_en"}:
-                    self.assertEqual(before[field], after[field], field)
-                private_description = database.execute("SELECT description FROM custom_tasks WHERE id = ?", (imported_task_id("private.problem"),)).fetchone()[0]
-                self.assertNotIn(EXAMPLE_MARKER, private_description)

@@ -180,28 +180,12 @@ jobs:
             "\$PYTHON" - <<'PY'
           import json
           from pathlib import Path
-          from api.feature_retirement import purge_daily_news_problems_from_backups
-          from api.library import LibraryStore, imported_task_id
+          from api.library import LibraryStore
           from api.main import ProblemPack
 
           store = LibraryStore("/var/lib/torchcode/library.db")
           store.initialize(set())
           pack = json.loads(Path("problem-packs/torchcode-from-zero.json").read_text(encoding="utf-8"))
-          course_ids = {imported_task_id(p["key"]) for p in pack.get("problems", [])}
-          purge_marker = Path("/var/lib/torchcode/.deploy-state/daily-purged.v1")
-          if not purge_marker.exists():
-              purge_report = purge_daily_news_problems_from_backups(
-                  "/var/lib/torchcode/library.db",
-                  ["/var/backups/torchcode", "/var/backups/torchcode-rolling"],
-                  imported_task_id,
-                  protected_task_ids=course_ids,
-              )
-              print("DAILY_PURGE:", purge_report)
-              purge_marker.write_text("ok\n", encoding="utf-8")
-          with store.connection() as conn:
-              for tbl in ("daily_issues", "daily_lesson_drafts", "daily_publication_jobs", "daily_publication_attempts"):
-                  if conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", (tbl,)).fetchone():
-                      conn.execute(f"DELETE FROM {tbl}")
           report = store.import_problem_pack(ProblemPack.model_validate(pack).model_dump(), True)
           print("COURSE_SYNC:", {"added": report["added"], "skipped": report["skipped"], "study_plan": report.get("study_plan")})
           PY
@@ -213,7 +197,6 @@ jobs:
               echo "\$LOCK_HASH" > "\$STATE_DIR/package-lock.sha256"
             fi
 
-            systemctl disable --now torchcode-daily.timer torchcode-daily-supplement.timer torchcode-daily.service torchcode-daily-supplement.service torchcode-daily-recovery.service 2>/dev/null || true
             if [ -d "\$APP_DIR/web/.next.staging" ]; then
               rm -rf "\$APP_DIR/web/.next.old"
               if [ -d "\$APP_DIR/web/.next" ]; then mv "\$APP_DIR/web/.next" "\$APP_DIR/web/.next.old"; fi

@@ -39,6 +39,7 @@ MAX_LOG_CHARS = 128_000
 
 _JOBS_LOCK = threading.Lock()
 _JOBS: dict[str, dict[str, Any]] = {}
+_JOB_PROCS: dict[str, subprocess.Popen[str]] = {}
 _RUNTIME_CACHE_LOCK = threading.Lock()
 _RUNTIME_CACHE: tuple[float, dict[str, Any]] | None = None
 _RUNTIME_CACHE_TTL_SECONDS = 30.0
@@ -93,7 +94,7 @@ def detect_runtime_info(force_refresh: bool = False) -> dict[str, Any]:
     info = {
         "ok": True,
         "service": "torchcode-local",
-        "version": "1.2",
+        "version": "1.3",
         "platform": platform.system(),
         "wsl_available": bool(wsl_bin),
         "uv_available": bool(uv_bin),
@@ -313,6 +314,9 @@ def start_project_job(payload: dict[str, Any]) -> dict[str, Any]:
         try:
             env = os.environ.copy()
             env["PYTHONUNBUFFERED"] = "1"
+            popen_kwargs: dict[str, Any] = {}
+            if platform.system() != "Windows":
+                popen_kwargs["start_new_session"] = True
             proc = subprocess.Popen(
                 command,
                 cwd=str(project_dir),
@@ -323,7 +327,10 @@ def start_project_job(payload: dict[str, Any]) -> dict[str, Any]:
                 encoding="utf-8",
                 errors="replace",
                 bufsize=1,
+                **popen_kwargs,
             )
+            with _JOBS_LOCK:
+                _JOB_PROCS[job_id] = proc
             assert proc.stdout is not None
             for line in proc.stdout:
                 with _JOBS_LOCK:
@@ -331,18 +338,52 @@ def start_project_job(payload: dict[str, Any]) -> dict[str, Any]:
                     _JOBS[job_id]["log"] = cur[-MAX_LOG_CHARS:]
             rc = proc.wait()
             with _JOBS_LOCK:
+                _JOB_PROCS.pop(job_id, None)
                 _JOBS[job_id]["returncode"] = rc
-                _JOBS[job_id]["status"] = "done" if rc == 0 else "failed"
+                if _JOBS[job_id]["status"] != "stopped":
+                    _JOBS[job_id]["status"] = "done" if rc == 0 else "failed"
                 _JOBS[job_id]["finished_at"] = time.time()
         except Exception as exc:
             with _JOBS_LOCK:
+                _JOB_PROCS.pop(job_id, None)
                 _JOBS[job_id]["log"] = (_JOBS[job_id]["log"] + f"\n[torchcode-local error] {exc}\n")[-MAX_LOG_CHARS:]
                 _JOBS[job_id]["returncode"] = -1
-                _JOBS[job_id]["status"] = "failed"
+                if _JOBS[job_id]["status"] != "stopped":
+                    _JOBS[job_id]["status"] = "failed"
                 _JOBS[job_id]["finished_at"] = time.time()
 
     threading.Thread(target=_runner, daemon=True).start()
     return job
+
+
+def stop_project_job(job_id: str) -> dict[str, Any]:
+    with _JOBS_LOCK:
+        job = _JOBS.get(job_id)
+        if job is None:
+            raise KeyError("job not found")
+        proc = _JOB_PROCS.get(job_id)
+        if job["status"] == "running":
+            job["status"] = "stopped"
+            job["finished_at"] = time.time()
+            job["log"] = (job["log"] + "\n[torchcode-local] 已由用户手动停止进程。\n")[-MAX_LOG_CHARS:]
+        snapshot = dict(job)
+    if proc is not None and proc.poll() is None:
+        try:
+            if platform.system() == "Windows":
+                subprocess.run(
+                    ["taskkill", "/F", "/T", "/PID", str(proc.pid)],
+                    capture_output=True,
+                    timeout=5,
+                )
+            else:
+                import signal
+                os.killpg(proc.pid, signal.SIGTERM)
+        except Exception:
+            try:
+                proc.terminate()
+            except Exception:
+                pass
+    return snapshot
 
 
 class CompanionHandler(BaseHTTPRequestHandler):
@@ -391,6 +432,14 @@ class CompanionHandler(BaseHTTPRequestHandler):
         self._send_json(404, {"detail": "not found"})
 
     def do_POST(self) -> None:
+        if self.path.startswith("/jobs/") and self.path.endswith("/stop"):
+            job_id = self.path.split("/jobs/", 1)[1].removesuffix("/stop").strip("/")
+            try:
+                snapshot = stop_project_job(job_id)
+                self._send_json(200, snapshot)
+            except KeyError:
+                self._send_json(404, {"detail": "job not found"})
+            return
         if self.path != "/run":
             self._send_json(404, {"detail": "not found"})
             return

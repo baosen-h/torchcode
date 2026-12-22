@@ -6,7 +6,7 @@ import { ChangeEvent, useDeferredValue, useEffect, useMemo, useRef, useState } f
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ArrowDownToLine, ArrowUpFromLine, Check, ChevronDown, ChevronRight, Circle, Clock3, ExternalLink, FolderTree, Plus, Search, Sparkles, Type, X } from "lucide-react";
+import { ArrowDownToLine, ArrowUpFromLine, Check, ChevronDown, ChevronRight, Circle, Clock3, ExternalLink, FolderTree, Layers, Plus, Search, X } from "lucide-react";
 import { api, type Category, clearTaskCache, COMPLETION_LABELS, errorMessage, type Library, problemTitle, STATUS_LABELS, Task, TaskDetails } from "@/lib/api";
 import { categoryKind, categoryTagClass, countCategoryProblems, findCategories, groupCategoriesByLayer, matchingCategoryIds, sortCategoriesByLayer } from "@/lib/categories";
 import { runOptimisticMutation } from "@/lib/optimistic-sync";
@@ -18,7 +18,6 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuSeparator,
   DropdownMenuTrigger,
   Select,
   SelectContent,
@@ -35,9 +34,6 @@ import { RandomProblem } from "./random-problem";
 
 const TaskForm = dynamic(() => import("./task-form").then((module) => module.TaskForm), { loading: DialogLoading });
 const ProblemImport = dynamic(() => import("./problem-import").then((module) => module.ProblemImport), { loading: DialogLoading });
-const ProblemAgent = dynamic(() => import("./problem-agent").then((module) => module.ProblemAgent), { loading: DialogLoading });
-const ProblemTitleAgent = dynamic(() => import("./problem-title-agent").then((module) => module.ProblemTitleAgent), { loading: DialogLoading });
-const ProblemCategoryAgent = dynamic(() => import("./problem-category-agent").then((module) => module.ProblemCategoryAgent), { loading: DialogLoading });
 const BackupExportModal = dynamic(() => import("./backup-dialogs").then((module) => module.BackupExportModal), { loading: DialogLoading });
 const BackupRestoreModal = dynamic(() => import("./backup-dialogs").then((module) => module.BackupRestoreModal), { loading: DialogLoading });
 
@@ -96,9 +92,6 @@ export function ProblemLibrary({ initialLibrary = null }: { initialLibrary?: Lib
   const router = useRouter();
   const [isCreating, setIsCreating] = useState(false);
   const [isImporting, setIsImporting] = useState(false);
-  const [isAgentOpen, setIsAgentOpen] = useState(false);
-  const [isTitleAgentOpen, setIsTitleAgentOpen] = useState(false);
-  const [isCategoryAgentOpen, setIsCategoryAgentOpen] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [busyId, setBusyId] = useState("");
@@ -408,26 +401,11 @@ export function ProblemLibrary({ initialLibrary = null }: { initialLibrary?: Lib
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <button type="button" className="button">
-                  <Sparkles size={15} />{locale === "zh-CN" ? "AI 与导入" : "AI & Import"}
-                  {account?.role !== "member" && uncategorizedCount > 0 && <span className="library-tools-badge">{uncategorizedCount}</span>}
+                  <ArrowUpFromLine size={15} />{locale === "zh-CN" ? "导入与备份" : "Import & Backup"}
                   <ChevronDown size={14} />
                 </button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
-                {account?.role !== "member" && (
-                  <>
-                    <DropdownMenuItem onSelect={() => setIsCategoryAgentOpen(true)}>
-                      <FolderTree size={14} /><span>{locale === "zh-CN" ? "AI 自动归类" : "AI categorize"}{uncategorizedCount > 0 ? ` (${uncategorizedCount})` : ""}</span>
-                    </DropdownMenuItem>
-                    <DropdownMenuItem onSelect={() => setIsTitleAgentOpen(true)}>
-                      <Type size={14} /><span>{t("AI 整理题目标题")}</span>
-                    </DropdownMenuItem>
-                    <DropdownMenuItem onSelect={() => setIsAgentOpen(true)}>
-                      <Sparkles size={14} /><span>{t("出题助手与 MCP")}</span>
-                    </DropdownMenuItem>
-                    <DropdownMenuSeparator />
-                  </>
-                )}
                 <DropdownMenuItem onSelect={() => setIsImporting(true)}>
                   <ArrowUpFromLine size={14} /><span>{t("批量导入题目")}</span>
                 </DropdownMenuItem>
@@ -455,7 +433,7 @@ export function ProblemLibrary({ initialLibrary = null }: { initialLibrary?: Lib
           <div className="sidebar-heading"><span>{t("主题分类")}</span>{!isGuest && <Link href="/categories" aria-label={t("管理分类")}><FolderTree size={16} /></Link>}</div>
           <CategorySearch query={categoryQuery} onChange={setCategoryQuery} />
           <div className="category-shortcuts">
-            <button className={`category-link ${!categoryId ? "active" : ""}`} aria-pressed={!categoryId} onClick={() => filter("category", "")}><span>{t("全部问题")}</span><span>{tasks.length}</span></button>
+            <button className={`category-link category-link-all ${!categoryId ? "active" : ""}`} aria-pressed={!categoryId} onClick={() => filter("category", "")}><span className="category-link-all-label"><Layers size={14} aria-hidden="true" /><span>{t("全部问题")}</span></span><span>{tasks.length}</span></button>
             {(uncategorizedCount > 0 || categoryId === "uncategorized") && (
               <button className={`category-link ${categoryId === "uncategorized" ? "active" : ""}`} aria-pressed={categoryId === "uncategorized"} onClick={() => filter("category", "uncategorized")}><span>{t("未分类")}</span><span>{uncategorizedCount}</span></button>
             )}
@@ -599,10 +577,8 @@ export function ProblemLibrary({ initialLibrary = null }: { initialLibrary?: Lib
                 <SelectItem value="unset">{t("未设置")}</SelectItem>
               </SelectContent>
             </Select>
-          </div>
-          <div className="list-caption"><span>{selectedCategory && selectedCategory.parent_id && categoryById.get(selectedCategory.parent_id) ? `${categoryLabel(categoryById.get(selectedCategory.parent_id)!)} / ${categoryLabel(selectedCategory)}` : ((selectedCategory ? categoryLabel(selectedCategory) : "") || (categoryId === "uncategorized" ? t("未分类") : t("全部分类")))}<span className="muted">{t("· {0} 个问题", filteredTasks.length)}</span></span>
             <Select value={sort} onValueChange={(v) => filter("sort", v)}>
-              <SelectTrigger className="is-ghost" aria-label={t("题目排序")}><SelectValue /></SelectTrigger>
+              <SelectTrigger className="filter-select" aria-label={t("题目排序")}><SelectValue /></SelectTrigger>
               <SelectContent align="end">
                 <SelectItem value="default">{t("默认排序")}</SelectItem>
                 <SelectItem value="recent">{t("最近更新")}</SelectItem>
@@ -611,6 +587,11 @@ export function ProblemLibrary({ initialLibrary = null }: { initialLibrary?: Lib
               </SelectContent>
             </Select>
           </div>
+          {(selectedCategory || categoryId === "uncategorized" || searchTerm) && (
+            <div className="list-caption">
+              <span>{selectedCategory && selectedCategory.parent_id && categoryById.get(selectedCategory.parent_id) ? `${categoryLabel(categoryById.get(selectedCategory.parent_id)!)} / ${categoryLabel(selectedCategory)}` : ((selectedCategory ? categoryLabel(selectedCategory) : "") || (categoryId === "uncategorized" ? t("未分类") : t("全部分类")))}<span className="muted">{t("· {0} 个问题", filteredTasks.length)}</span></span>
+            </div>
+          )}
           {activeDomainGroup && activeDomainGroup.children.length > 0 && <div className="subtopic-filter-strip" aria-label={t("二级子类筛选")}>
             <button
               type="button"
@@ -705,17 +686,6 @@ export function ProblemLibrary({ initialLibrary = null }: { initialLibrary?: Lib
       onClose={() => setIsImporting(false)}
       onImported={finishProblemImport}
     />}
-    {isTitleAgentOpen && <ProblemTitleAgent onClose={() => setIsTitleAgentOpen(false)} onApplied={refresh} />}
-    {isCategoryAgentOpen && <ProblemCategoryAgent onClose={() => setIsCategoryAgentOpen(false)} onApplied={async (result) => {
-      await refresh();
-      setMessage(locale === "zh-CN"
-        ? `已为 ${result.updated} 道题目分配分类${result.created_categories ? `（新增 ${result.created_categories} 个分类）` : ""}。`
-        : `Assigned categories to ${result.updated} problem(s)${result.created_categories ? ` (${result.created_categories} new)` : ""}.`);
-    }} />}
-    {isAgentOpen && <ProblemAgent onClose={() => setIsAgentOpen(false)} onImported={(report) => {
-      setIsAgentOpen(false);
-      finishProblemImport(report);
-    }} />}
     {isExportOpen && <BackupExportModal
       tasks={tasks}
       categories={categories}

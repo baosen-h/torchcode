@@ -15,7 +15,6 @@ from uuid import NAMESPACE_URL, uuid4, uuid5
 from api.images import compact_images, export_images, import_images, save_image
 from api.document_organization import migrate_document_organization
 from api.content_migration import upgrade_study_content
-from api.feature_retirement import remove_retired_feature_data
 from api.problem_content import (
     EXAMPLE_MARKER,
     IMAGE_MARKER,
@@ -207,26 +206,6 @@ class LibraryStore:
                     created_at TEXT NOT NULL,
                     updated_at TEXT NOT NULL
                 );
-                CREATE TABLE IF NOT EXISTS daily_issues (
-                    issue_date TEXT PRIMARY KEY, articles_json TEXT NOT NULL, pack_json TEXT NOT NULL
-                );
-                CREATE TABLE IF NOT EXISTS daily_lesson_drafts (
-                    issue_date TEXT NOT NULL, source_id TEXT NOT NULL, article_json TEXT NOT NULL,
-                    PRIMARY KEY (issue_date, source_id)
-                );
-                CREATE TABLE IF NOT EXISTS daily_editorial_jobs (
-                    issue_date TEXT NOT NULL, job_id INTEGER NOT NULL, section TEXT NOT NULL,
-                    candidates_json TEXT NOT NULL, completed INTEGER NOT NULL DEFAULT 0,
-                    last_error TEXT NOT NULL DEFAULT '', PRIMARY KEY (issue_date, job_id)
-                );
-                CREATE TABLE IF NOT EXISTS daily_generation_queue (
-                    issue_date TEXT NOT NULL, source_id TEXT NOT NULL, article_json TEXT NOT NULL,
-                    PRIMARY KEY (issue_date, source_id)
-                );
-                CREATE TABLE IF NOT EXISTS daily_stage_drafts (
-                    issue_date TEXT NOT NULL, source_id TEXT NOT NULL, stage TEXT NOT NULL, content_json TEXT NOT NULL,
-                    PRIMARY KEY(issue_date, source_id, stage)
-                );
                 CREATE TABLE IF NOT EXISTS model_usage (
                     id TEXT PRIMARY KEY, created_at TEXT NOT NULL, workflow TEXT NOT NULL, issue_date TEXT NOT NULL,
                     source_id TEXT NOT NULL, stage TEXT NOT NULL, model TEXT NOT NULL,
@@ -278,9 +257,6 @@ class LibraryStore:
             if "category" not in plan_columns:
                 connection.execute("ALTER TABLE study_plans ADD COLUMN category TEXT NOT NULL DEFAULT 'personal'")
                 connection.execute("UPDATE study_plans SET category = 'course' WHERE id = ?", (imported_plan_id("torchcode-from-zero"),))
-                for plan in connection.execute("SELECT id, title FROM study_plans WHERE title GLOB '每日见闻 · ????-??-??'"):
-                    if plan["id"] == imported_plan_id("daily-" + plan["title"][-10:]):
-                        connection.execute("UPDATE study_plans SET category = 'daily' WHERE id = ?", (plan["id"],))
             if "test_cases_json" not in columns:
                 connection.execute("ALTER TABLE custom_tasks ADD COLUMN test_cases_json TEXT NOT NULL DEFAULT '[]'")
             if "tests_revision" not in columns:
@@ -345,7 +321,17 @@ class LibraryStore:
                     compacted = compact_images(connection, row[column])
                     connection.execute(f'UPDATE {table} SET {column} = ? WHERE rowid = ?', (compacted, row['rowid']))
             upgrade_study_content(connection, imported_task_id)
-            remove_retired_feature_data(connection, imported_task_id)
+            for retired_tbl in (
+                "daily_issues",
+                "daily_lesson_drafts",
+                "daily_editorial_jobs",
+                "daily_generation_queue",
+                "daily_stage_drafts",
+                "daily_publication_jobs",
+                "daily_publication_attempts",
+            ):
+                connection.execute(f"DROP TABLE IF EXISTS {retired_tbl}")
+            connection.execute("DELETE FROM study_plans WHERE category = 'daily'")
             if connection.execute("SELECT 1 FROM metadata WHERE key = 'database_id'").fetchone():
                 return
             connection.execute("INSERT INTO metadata VALUES ('database_id', ?)", (uuid4().hex,))

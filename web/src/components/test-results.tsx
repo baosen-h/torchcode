@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Check, ChevronDown, Clock3, Play, Terminal, X } from "lucide-react";
+import { Check, ChevronDown, Clock3, Copy, Play, Terminal, X } from "lucide-react";
+import { toast } from "sonner";
 import { Progress } from "@/lib/api";
 import { useLanguage } from "@/lib/i18n";
 import { playSfx } from "@/lib/sound-engine";
@@ -46,10 +47,14 @@ export function TestResults({
   results,
   isSubmitting,
   onRunTests,
+  code = "",
+  language = "python",
 }: {
   results: SubmissionResponse | null;
   isSubmitting: boolean;
   onRunTests?: () => void;
+  code?: string;
+  language?: "python" | "c" | "cpp";
 }) {
   const { t, locale } = useLanguage();
   const zh = locale === "zh-CN";
@@ -117,6 +122,34 @@ export function TestResults({
   const hasGlobalOutput = Boolean(results.stdout || results.stderr);
   const effectiveView = tests.length > 0 ? subView : "output";
 
+  async function copyAgentFixEnvPrompt() {
+    if (!results) return;
+    const failedTestErr = tests.find((item) => !item.passed)?.error_msg || "";
+    const errText = [results.error, failedTestErr, results.stderr].filter(Boolean).join("\n").slice(0, 2000);
+    const langName = language === "cpp" ? "C++" : language === "c" ? "C" : "Python";
+    const prompt = [
+      `# TorchCode VPS 装包/补环境提示词（请由 Agent 直接在 VPS 安装并验证）`,
+      ``,
+      `我在 TorchCode 做题页使用 **${langName}** 运行代码时遇到环境/依赖报错，请你直接检查 VPS 运行环境并帮我安装缺失的包或编译器（无需让我手动操作）：`,
+      ``,
+      `## 报错输出`,
+      "```text",
+      errText || "(无详细 stderr)",
+      "```",
+      ``,
+      `## 当前代码`,
+      "```" + (language === "cpp" ? "cpp" : language),
+      code.slice(0, 4000),
+      "```",
+    ].join("\n");
+    try {
+      await navigator.clipboard.writeText(prompt);
+      toast.success(zh ? "已复制 Agent 装包/修环境提示词，直接发给 Agent 执行" : "Copied Agent env/package fix prompt");
+    } catch {
+      toast.error(zh ? "复制失败" : "Copy failed");
+    }
+  }
+
   return (
     <div className="test-results lc-test-results">
       <div className="lc-verdict-bar">
@@ -135,6 +168,17 @@ export function TestResults({
           )}
         </div>
         <div className="lc-verdict-right">
+          {!results.success && (
+            <button
+              type="button"
+              className="button button-small"
+              title={zh ? "缺包或缺少 C/C++ 编译器时，一键复制提示词让 Agent 直接在 VPS 安装" : "Copy prompt for Agent to install missing packages or compiler on VPS"}
+              onClick={() => void copyAgentFixEnvPrompt()}
+            >
+              <Copy size={12} />
+              {zh ? "复制 Agent 装包提示词" : "Copy Agent Env Fix"}
+            </button>
+          )}
           {results.environment && (
             <span className="lc-verdict-env">{t(results.environment.name)}</span>
           )}
