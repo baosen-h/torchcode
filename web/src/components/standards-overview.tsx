@@ -198,7 +198,7 @@ export function StandardsOverview() {
       <section className="standards-process" aria-labelledby="standards-process-heading">
         <header><h2 id="standards-process-heading"><ShieldCheck size={18} />{zh ? "透明流程" : "Transparent process"}</h2>
           <p>{zh ? "每次更新都必须有固定前版、同口径实测、差异解释和未测范围。" : "Every update requires a frozen previous release, like-for-like measurements, a difference explanation, and explicit unmeasured scope."}</p></header>
-        <ol>{registry.process.map((step, index) => <li key={step.en}><b>{index + 1}</b><span>{step[locale]}</span></li>)}</ol>
+        <ol>{registry.process.map((step, index) => <li key={step.en}><b>{index + 1}</b><span>{step[zh ? "zh-CN" : "en"]}</span></li>)}</ol>
       </section>
 
       <section className="standards-comparison" aria-labelledby="standards-comparison-heading">
@@ -227,7 +227,7 @@ export function StandardsOverview() {
             const pillClass = live ? `standards-status-${live.status.toLowerCase()}` : `standards-status-${item.status}`;
             return <tr key={item.id} id={item.id}>
               <td><span className={`standards-status ${pillClass}`}>{item.status === "archived" ? <Archive size={13} /> : <CheckCircle2 size={13} />}{statusLabel(item, live, zh)}</span></td>
-              <th scope="row"><strong>{item.title[locale]}</strong><small>{item.id}</small><em>{observationText(item, live, zh)}</em></th>
+              <th scope="row"><strong>{item.title[zh ? "zh-CN" : "en"]}</strong><small>{item.id}</small><em>{observationText(item, live, zh)}</em></th>
               <td>{item.target}</td><td>{item.method}</td><td><a href={"#doc-" + item.source} onClick={() => openStandardDocument(item.source)}>{zh ? "标准原文" : "Original standard"}</a>{standardLink(item.source, zh)}</td>
             </tr>;
           })}</tbody></table></div>
@@ -236,8 +236,8 @@ export function StandardsOverview() {
         <p className="standards-note">{zh ? "以下项目退出当前优化列表与评分，历史记录保留。满分只适用于该固定样本；后续使用替代标准，不再把这些通过率作为新进步。" :
           "These checks leave active optimization and scoring. Historical evidence remains. Full marks apply only to the frozen sample; future work uses successor criteria."}</p>
         {registry.items.filter((item) => item.status === "archived").map((item) => <article className="standards-retired-item" key={item.id}>
-          <h3>{item.title[locale]}</h3><p>{item.reason} · {item.retired_at} · {item.target}</p>
-          <p><a href={item.evidence}>{zh ? "封存证据" : "Retirement evidence"}</a> · <a href={"#" + item.replacement}>{zh ? "下一项验证：" : "Successor: "}{registry.items.find((entry) => entry.id === item.replacement)?.title[locale]}</a></p>
+          <h3>{item.title[zh ? "zh-CN" : "en"]}</h3><p>{item.reason} · {item.retired_at} · {item.target}</p>
+          <p><a href={item.evidence}>{zh ? "封存证据" : "Retirement evidence"}</a> · <a href={"#" + item.replacement}>{zh ? "下一项验证：" : "Successor: "}{registry.items.find((entry) => entry.id === item.replacement)?.title[zh ? "zh-CN" : "en"]}</a></p>
         </article>)}
       </details>
       <section className="standards-domain" id="documents"><h2>{zh ? "所有标准与设计原文" : "Original standards and designs"}</h2>

@@ -2538,3 +2538,31 @@ dialog.modal[open]::backdrop {
     grid-template-columns: 1fr;
   }
 }
+
+/* Linear / Raycast tactile press physics & specular micro-craft */
+.button,
+.home-metric-card,
+.home-shortcut-card,
+.wishlist-quota-step-btn,
+.tc-select-trigger {
+  transition:
+    transform 80ms var(--ease-out),
+    background-color 140ms ease,
+    border-color 140ms ease,
+    color 140ms ease,
+    box-shadow 140ms ease;
+}
+.button:active:not(:disabled),
+.home-metric-card:active,
+.home-shortcut-card:active,
+.wishlist-quota-step-btn:active:not(:disabled) {
+  transform: scale(0.985);
+}
+@media (prefers-reduced-motion: reduce) {
+  .button:active:not(:disabled),
+  .home-metric-card:active,
+  .home-shortcut-card:active,
+  .wishlist-quota-step-btn:active:not(:disabled) {
+    transform: none;
+  }
+}

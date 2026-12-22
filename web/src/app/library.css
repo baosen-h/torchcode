@@ -218,9 +218,9 @@ body.app-shell[data-scroll-locked] { height: 100dvh !important; max-height: 100d
 .site-header nav a:hover { color: #ece8e0; }
 .site-header nav a.active { border-bottom-color: #d97757; color: #f0ece4; font-weight: 560; }
 .library-scroll { flex: 1; min-height: 0; overflow: auto; scrollbar-gutter: stable; }
-.library-content { max-width: 1680px; margin: 0 auto; padding: 28px clamp(20px, 3vw, 44px) 48px; }
-.page-heading { display: flex; flex-wrap: wrap; gap: 14px 24px; align-items: center; justify-content: space-between; margin-bottom: 22px; }
-.page-heading h1 { color: #f4f4f5; font-size: 28px; font-weight: 650; line-height: 1.2; margin: 0; }
+.library-content { max-width: 1680px; margin: 0 auto; padding: 16px clamp(20px, 3vw, 44px) 22px; }
+.page-heading { display: flex; flex-wrap: wrap; gap: 10px 20px; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+.page-heading h1 { color: #f4f4f5; font-size: 24px; font-weight: 650; line-height: 1.2; margin: 0; }
 .library-heading-actions, .problem-import-links { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .library-heading-actions { justify-content: flex-end; }
 .library-tools-menu { position: relative; }
@@ -374,11 +374,11 @@ body.app-shell[data-scroll-locked] { height: 100dvh !important; max-height: 100d
 .category-shortcuts { border-bottom: 1px solid #2b2b33; padding-bottom: 6px; margin-bottom: 6px; }
 .category-no-results { padding: 9px 10px; font-size: 12px; }
 .problem-panel, .category-management-panel { border: 1px solid var(--border-subtle, #2e2e35); border-radius: 14px; background: var(--surface-1, #1b1b1f); box-shadow: var(--rim-top); }
-.problem-panel-cockpit { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; padding: 14px 20px 12px; border-bottom: 1px solid var(--border-subtle); }
+.problem-panel-cockpit { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 14px; padding: 10px 18px; border-bottom: 1px solid var(--border-subtle); }
 .problem-panel-cockpit .haulix-metrics-bar { margin-bottom: 0; }
 .source-tabs.haulix-capsule-tabs { max-width: 100%; overflow-x: auto; scrollbar-width: none; }
 .source-tabs.haulix-capsule-tabs::-webkit-scrollbar { display: none; }
-.filter-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 14px 20px 14px; }
+.filter-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 18px; }
 .search-field { display: flex; align-items: center; gap: 9px; background: var(--surface-0); border: 1px solid var(--border-subtle); border-radius: 9px; flex: 1; min-width: 160px; padding: 0 12px; color: var(--ink-2); transition: border-color 140ms ease; }
 .search-field:focus-within { border-color: var(--accent-warm); }
 .search-field input { background: transparent; border: none; outline: none; color: var(--ink-0); padding: 9px 0; font-size: 13px; min-width: 0; width: 100%; }
@@ -407,8 +407,8 @@ textarea.field { resize: vertical; }
 .pagination-controls .button, .pagination-controls .field { min-height: 34px; padding: 5px 8px; font-size: 12px; }
 .pagination-controls .field { width: auto; }
 .problem-table { width: 100%; min-width: 820px; border-collapse: collapse; text-align: left; font-size: 13.5px; }
-.problem-table th { background: color-mix(in srgb, var(--surface-2) 44%, var(--surface-1)); color: var(--ink-2); font-weight: 560; font-size: 12px; padding: 12px 18px; border-block: 1px solid var(--border-subtle); letter-spacing: 0.02em; }
-.problem-table td { padding: 14px 18px; border-bottom: 1px solid var(--border-subtle); vertical-align: middle; }
+.problem-table th { background: color-mix(in srgb, var(--surface-2) 44%, var(--surface-1)); color: var(--ink-2); font-weight: 560; font-size: 12px; padding: 9px 16px; border-block: 1px solid var(--border-subtle); letter-spacing: 0.02em; }
+.problem-table td { padding: 10px 16px; border-bottom: 1px solid var(--border-subtle); vertical-align: middle; }
 .problem-table tr:last-child td { border-bottom: none; }
 .problem-table tbody tr { transition: background 0.12s ease; }
 .problem-table tbody tr:hover { background: color-mix(in srgb, var(--surface-2) 60%, transparent); }

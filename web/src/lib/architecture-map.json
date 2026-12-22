@@ -218,6 +218,20 @@
   ],
   "changes": [
     {
+      "id": "single-screen-viewport-i18next-nano-banana-and-tactile-pipeline",
+      "date": "2026-12-22",
+      "title": {
+        "zh-CN": "全站一屏视口预算重构、接入 i18next 多语种（中/英/日）、Nano Banana 视觉资产与许愿池 4 阶段全链路流水线",
+        "en": "Single-Screen 1080p Viewport Budgets, Real i18next Multi-Locale (ZH/EN/JA), Nano Banana Visuals & 4-Stage Visual Agent Pipeline"
+      },
+      "summary": {
+        "zh-CN": "聚焦「高专业感、所见即科技感、零学习成本」与「1920×1080 一屏看全」两项核心体验升级：1) 接入行业标准 i18next + react-i18next 替换自研字典切换，支持中文 / English / 日本語三语种按需异步加载与完整回退链（ja -> en -> zh-CN）；2) 使用 Nano Banana 生成暗色磨砂玻璃等距 3D 张量核心与全链路视觉背景资产，自然融于深色工作台表面；3) 将许愿池原有的扁平状态条升级为可见、有光效的 4 阶段全链路自动化流水线（想法入池 → Agent 执行 → 门禁实测 → 自动上线），并将桌面端许愿池锁定为 calc(100dvh - 54px) 双栏内部滚动壳层；4) 统一收紧总览页（/）、网站架构页（/architecture，变更列表内部滚动）与题库页（/problems）的垂直视口预算，使核心工作面在 1080p 下无需滚动即可完整展示，同时加入 Linear/Raycast 级按压微动效。",
+        "en": "Delivered two flagship UX upgrades focused on Linear/Raycast-caliber craft and strict 1920x1080 single-screen fit: (1) migrated i18n to industry-standard i18next + react-i18next supporting 中文 / English / 日本語 with lazy-loaded bundles and clean fallback chains (ja -> en -> zh-CN); (2) integrated custom Nano Banana dark smoked-glass isometric 3D artwork into the Overview Hero and Wish Pool pipeline backdrop; (3) replaced the flat Wish Pool status bar with a live animated 4-stage full-chain pipeline (Wish Intake -> Agent Build -> Quality Gates -> Auto Ship) inside a fixed calc(100dvh - 54px) split-pane shell; (4) tightened vertical viewport budgets across Overview (/), Architecture (/architecture with internal changelog scroll), and Problem Bank (/problems) so every primary surface fits cleanly within a single 1080p screen, paired with tactile press micro-physics."
+      },
+      "problemKey": "torchcode-build.i18next-fallback-and-pipeline-stage",
+      "problemId": "custom_c03b0f5d5d7158ed930986a4e28e0403"
+    },
+    {
       "id": "stitch-wishlist-problems-multilang-vps-and-slimming",
       "date": "2026-12-22",
       "title": {

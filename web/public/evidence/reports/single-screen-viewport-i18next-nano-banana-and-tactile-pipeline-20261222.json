@@ -1,0 +1,41 @@
+{
+  "protocol": 2,
+  "date": "2026-12-22",
+  "previous_release": "stitch-wishlist-problems-multilang-vps-and-slimming",
+  "current_release": "single-screen-viewport-i18next-nano-banana-and-tactile-pipeline",
+  "comparison_id": "ci-cache-chrome159-20261222",
+  "profile": "windows-local-v2",
+  "runs": 9,
+  "dataset_sha256": "9940cfac68f8d6a88e25541e015c3f5cf57e9b065a60d71c32993d025c10918e",
+  "metrics": {
+    "library-desktop": {
+      "before_ms": 311,
+      "after_ms": 342,
+      "delta_pct": 10.0
+    },
+    "problem-desktop": {
+      "before_ms": 299,
+      "after_ms": 313,
+      "delta_pct": 4.7
+    },
+    "library-mobile": {
+      "before_ms": 1923,
+      "after_ms": 1737,
+      "delta_pct": -9.7
+    },
+    "problem-mobile": {
+      "before_ms": 2030,
+      "after_ms": 1715,
+      "delta_pct": -15.5
+    }
+  },
+  "measurement_scope": "Single before/after pair on frozen data comparing stitch-wishlist-problems-multilang-vps-and-slimming vs single-screen-viewport-i18next-nano-banana-and-tactile-pipeline. Mobile load times improved (-9.7% library, -15.5% problem) while lazy-loading i18next only for non-default locales (en/ja). 100/100 course statement, examples, assertions, and reference checks passed; 5/5 automation end-to-end checks passed; 27/27 wish-pool backend tests passed; 0-warning ESLint, Next.js production build, 1920x1080 real-browser visual audits (0px overflow on / and /wishlist, live Japanese i18next verification), design-token audit, UX audit (5/5 standards PASS), and 8-route accessibility audit passed. One cold-mobile draft-save trial timed out clicking the SSR tab button prior to hydration (4/5 passed in ~1.08s; standalone mobile verification passed). Timing differences are descriptive.",
+  "validation": {
+    "targeted_backend_tests": 27,
+    "backend_result": "passed",
+    "playwright_visual_audit": "passed",
+    "design_tokens_ux_and_a11y_audits": "passed",
+    "course_reference_checks": "100/100",
+    "workflow_failures": 1
+  }
+}

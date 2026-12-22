@@ -69,7 +69,7 @@ export type StudyPlan = StudyPlanInput & { id: string };
 export type Library = { database_id: string; api_version?: number; categories: Category[]; tasks: Task[]; study_plans?: StudyPlan[]; learning_reviews?: LearningReview[] };
 
 export function problemTitle(task: Pick<Task, "title" | "title_zh" | "title_en">, locale: string) {
-  return (locale === "en" ? task.title_en : task.title_zh) || task.title;
+  return (locale !== "zh-CN" ? task.title_en : task.title_zh) || task.title;
 }
 
 export const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL || "/api";

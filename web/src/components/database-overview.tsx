@@ -78,13 +78,13 @@ export function DatabaseOverview() {
       </section>
       <nav className="database-domains" aria-label={t("数据模块")}>
         {schema.domains.map((domain) => <Link key={domain.id} href={schemaPath(domain.id)} scroll={false}
-          aria-current={active.id === domain.id ? "page" : undefined}>{domain.label[locale]}</Link>)}
+          aria-current={active.id === domain.id ? "page" : undefined}>{domain.label[locale === "zh-CN" ? "zh-CN" : "en"]}</Link>)}
       </nav>
       <section className="architecture-board database-board" aria-label={t("数据表关系")}>
         <div className="architecture-flow database-flow" key={active.id}>
           <div className="architecture-flow-label"><Layers size={16} />{t(databaseNames[active.database])}</div>
-          <h2>{active.label[locale]}</h2>
-          <p>{active.summary[locale]}</p>
+          <h2>{active.label[locale === "zh-CN" ? "zh-CN" : "en"]}</h2>
+          <p>{active.summary[locale === "zh-CN" ? "zh-CN" : "en"]}</p>
           <ul className="database-tables">{active.tables.map(([name, fields]) => <li key={name}>
             <Link href={schemaPath(active.id, name)} scroll={false} aria-current={name === table[0] ? "page" : undefined}>
               <Table2 size={16} aria-hidden="true" /><strong>{name}</strong><small>{fields}</small>
@@ -101,7 +101,7 @@ export function DatabaseOverview() {
         <div className="architecture-detail">
           <div key={table[0]} className="architecture-detail-content" aria-live="polite">
             <span>{t("选中的数据表")}</span><h2>{table[0]}</h2><p><code>{table[1]}</code></p>
-            {relations.map((relation) => <p className="database-relation-detail" key={relation.from + relation.to}>{relation.label[locale]}</p>)}
+            {relations.map((relation) => <p className="database-relation-detail" key={relation.from + relation.to}>{relation.label[locale === "zh-CN" ? "zh-CN" : "en"]}</p>)}
           </div>
         </div>
       </section>
@@ -109,7 +109,7 @@ export function DatabaseOverview() {
         <div className="architecture-section-heading"><h2><ArrowDown size={19} />{t("数据库演进计划")}</h2></div>
         {schema.roadmap.map((item) => <article className="architecture-change" key={item.title.en}>
           <span className="database-stage" data-stage={item.stage}>{t(item.stage === "live" ? "已上线" : item.stage === "next" ? "下一阶段" : "按需推进")}</span>
-          <div><h3>{item.title[locale]}</h3><p>{item.description[locale]}</p></div>
+          <div><h3>{item.title[locale === "zh-CN" ? "zh-CN" : "en"]}</h3><p>{item.description[locale === "zh-CN" ? "zh-CN" : "en"]}</p></div>
         </article>)}
       </section>
     </div>

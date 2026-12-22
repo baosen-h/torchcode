@@ -6,6 +6,7 @@ import {
   CheckCheck,
   CircleDashed,
   Copy,
+  Cpu,
   Download,
   FileText,
   GripVertical,
@@ -16,9 +17,11 @@ import {
   Pencil,
   Plus,
   RefreshCw,
+  Rocket,
   RotateCcw,
   Search,
   Send,
+  ShieldCheck,
   Sparkles,
   TriangleAlert,
   Trash2,
@@ -141,6 +144,30 @@ const FILTERS = [
   "draft",
 ] as const;
 const SPEC_TEMPLATE = `## 现象与痛点\n\n- 现在哪里不好用，或遇到了什么问题\n\n## 期望效果\n\n- 改完后希望怎样交互或展示\n\n## 补充细节（可选）\n\n- \n`;
+
+const PIPELINE_STAGES = [
+  { id: "intake", label: "想法入池" },
+  { id: "agent", label: "Agent 执行" },
+  { id: "verify", label: "门禁实测" },
+  { id: "ship", label: "自动上线" },
+] as const;
+
+function pipelineStageIndex(status: WishStatus): number {
+  if (status === "draft") return 0;
+  if (status === "ready") return 1;
+  if (status === "running" || status === "blocked") return 1;
+  if (status === "in_review") return 2;
+  return 4; // done: all 4 stages completed
+}
+
+function PipelineStageGlyph({ id, done, active, blocked }: { id: (typeof PIPELINE_STAGES)[number]["id"]; done: boolean; active: boolean; blocked: boolean }) {
+  if (done) return <Check size={13} aria-hidden="true" />;
+  if (blocked && active) return <TriangleAlert size={13} aria-hidden="true" />;
+  if (id === "intake") return <Sparkles size={13} aria-hidden="true" />;
+  if (id === "agent") return active ? <Loader2 size={13} className="spin" aria-hidden="true" /> : <Cpu size={13} aria-hidden="true" />;
+  if (id === "verify") return <ShieldCheck size={13} aria-hidden="true" />;
+  return <Rocket size={13} aria-hidden="true" />;
+}
 
 function StatusIcon({ status }: { status: WishStatus }) {
   if (status === "running")
@@ -960,27 +987,73 @@ export function WishlistBoard({
                 </div>
               </header>
               <div className="wishlist-detail-body">
-                <div className={`wishlist-execution status-${selected.status}`}>
-                  <StatusIcon status={selected.status} />
-                  <strong>{t(EXECUTION_SUMMARIES[selected.status])}</strong>
-                  {selected.claimed_by_model && (
-                    <span className="wishlist-chip model">
-                      {selected.claimed_by_model}
-                    </span>
-                  )}
-                  {selected.status === "running" && now > 0 && (
-                    <time>{elapsed(selected.started_at, now)}</time>
-                  )}
-                  {selected.pr_url && (
-                    <a
-                      href={selected.pr_url}
-                      target="_blank"
-                      rel="noopener noreferrer"
+                {(() => {
+                  const stageIdx = pipelineStageIndex(selected.status);
+                  const isBlocked = selected.status === "blocked";
+                  const isRunning = selected.status === "running";
+                  const isDone = selected.status === "done";
+                  return (
+                    <section
+                      className={`wishlist-pipeline status-${selected.status}`}
+                      aria-label={t("全链路自动化流水线")}
                     >
-                      {t("查看 PR")} ↗
-                    </a>
-                  )}
-                </div>
+                      <div className="wishlist-pipeline-top">
+                        <div className="wishlist-pipeline-summary">
+                          <span className={`wishlist-pipeline-dot status-${selected.status}`} aria-hidden="true" />
+                          <strong>{t(EXECUTION_SUMMARIES[selected.status])}</strong>
+                          {selected.claimed_by_model && (
+                            <span className="wishlist-chip model">
+                              {selected.claimed_by_model}
+                            </span>
+                          )}
+                        </div>
+                        <div className="wishlist-pipeline-meta">
+                          {isRunning && now > 0 && (
+                            <time className="wishlist-pipeline-timer">{elapsed(selected.started_at, now)}</time>
+                          )}
+                          {selected.pr_url && (
+                            <a
+                              href={selected.pr_url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="wishlist-pipeline-pr"
+                            >
+                              {t("查看 PR")} ↗
+                            </a>
+                          )}
+                        </div>
+                      </div>
+                      <ol className="wishlist-pipeline-track">
+                        {PIPELINE_STAGES.map((stage, idx) => {
+                          const stepDone = isDone || idx < stageIdx;
+                          const stepActive = !isDone && idx === stageIdx;
+                          const stateClass = stepDone
+                            ? "is-done"
+                            : stepActive
+                              ? isBlocked
+                                ? "is-blocked"
+                                : isRunning
+                                  ? "is-running"
+                                  : "is-active"
+                              : "is-pending";
+                          return (
+                            <li key={stage.id} className={`wishlist-pipeline-step ${stateClass}`}>
+                              <span className="wishlist-pipeline-node" aria-hidden="true">
+                                <PipelineStageGlyph
+                                  id={stage.id}
+                                  done={stepDone}
+                                  active={stepActive && (isRunning || isBlocked)}
+                                  blocked={isBlocked}
+                                />
+                              </span>
+                              <span className="wishlist-pipeline-label">{t(stage.label)}</span>
+                            </li>
+                          );
+                        })}
+                      </ol>
+                    </section>
+                  );
+                })()}
                 {selected.error_log && (
                   <p className="wishlist-blocked" role="alert">
                     <TriangleAlert size={14} />

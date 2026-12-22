@@ -144,8 +144,17 @@ export function TaskWorkspace({ taskId, initialTask = null }: { taskId: string; 
     return () => controller.abort();
   }, [account?.role, accountId, taskId, initialTask, retry, markTaskOpened, isWaitingForLegacyMigration]);
 
+  const [initialAccountId, setInitialAccountId] = useState<string | undefined>(accountId);
+  if (initialAccountId === undefined && accountId !== undefined) {
+    setInitialAccountId(accountId);
+  }
+
   if (!task || task.id !== taskId) return <div className="workspace-loading"><Link className="text-button" href="/problems"><ArrowLeft size={15} />{t("返回题库")}</Link><ErrorNotice message={error} onRetry={() => setRetry((value) => value + 1)} />{!error && <LoadingState />}</div>;
-  return <LoadedWorkspace key={`${accountId ?? "local"}:${task.id}`} task={task} onTaskChange={setTask} />;
+  const workspaceKey =
+    accountId && initialAccountId && accountId !== initialAccountId
+      ? `${accountId}:${task.id}`
+      : task.id;
+  return <LoadedWorkspace key={workspaceKey} task={task} onTaskChange={setTask} />;
 }
 
 function LoadedWorkspace({ task, onTaskChange }: { task: TaskDetails; onTaskChange: (task: TaskDetails) => void }) {
@@ -365,7 +374,7 @@ function LoadedWorkspace({ task, onTaskChange }: { task: TaskDetails; onTaskChan
               {!isGuest && <button className="text-button" onClick={() => { setSelectedCategories(task.category_ids); setError(""); setIsEditingCategories(true); }}><FolderTree size={14} />{t("调整分类")}</button>}
             </div>
           </div>
-          <AnnotatedProblemContent section="problem" locale={locale} annotations={problemAnnotations.annotations} focusedId={focusedAnnotationId} disabled={isGuest || !problemAnnotations.isReady} onSave={problemAnnotations.saveAnnotation} onFocus={focusAnnotation}>
+          <AnnotatedProblemContent section="problem" locale={locale === "zh-CN" ? "zh-CN" : "en"} annotations={problemAnnotations.annotations} focusedId={focusedAnnotationId} disabled={isGuest || !problemAnnotations.isReady} onSave={problemAnnotations.saveAnnotation} onFocus={focusAnnotation}>
             {description ? <Markdown preserveHeading={isCustom}>{description}</Markdown> : <p className="muted">{t("还没有问题描述，点击编辑补充背景和细节。")}</p>}
             {task.hint && <details className="task-hint"><summary><ChevronDown size={16} />{t("提示")}</summary><Markdown>{task.hint}</Markdown></details>}
           </AnnotatedProblemContent>
@@ -373,7 +382,7 @@ function LoadedWorkspace({ task, onTaskChange }: { task: TaskDetails; onTaskChan
           {task.progress.solved_at && <p className="solved-date">{t("解决于 {0}", new Date(task.progress.solved_at).toLocaleString(locale))}</p>}
           {task.progress.last_opened_at && <p className="solved-date">{t("最近打开：{0}", new Date(task.progress.last_opened_at).toLocaleString(locale))}</p>}
         </>}
-        {activeTab === "solution" && solution && <AnnotatedProblemContent section="solution" locale={locale} annotations={problemAnnotations.annotations} focusedId={focusedAnnotationId} disabled={isGuest || !problemAnnotations.isReady} onSave={problemAnnotations.saveAnnotation} onFocus={focusAnnotation}><Markdown preserveHeading>{solution}</Markdown></AnnotatedProblemContent>}
+        {activeTab === "solution" && solution && <AnnotatedProblemContent section="solution" locale={locale === "zh-CN" ? "zh-CN" : "en"} annotations={problemAnnotations.annotations} focusedId={focusedAnnotationId} disabled={isGuest || !problemAnnotations.isReady} onSave={problemAnnotations.saveAnnotation} onFocus={focusAnnotation}><Markdown preserveHeading>{solution}</Markdown></AnnotatedProblemContent>}
         {!isGuest && activeTab === "notes" && <div className="notes-workspace-card"><div className="notes-heading"><div><h2>{t("我的解法")}</h2><p className="muted">{t("记录思路、关键代码与踩过的坑，支持 Markdown。")}</p></div><div className="notes-heading-actions"><Tip content={t("把我的笔记与代码复制成提示词，发给任意 Web AI 解答")}><button type="button" className="button button-small" disabled={isBusy} onClick={() => setWebAiMode("problem")}><Bot size={14} />{t("问 Web AI")}</button></Tip><div className="tc-seg-switch" role="tablist" aria-label={t("编辑或预览")}><button type="button" role="tab" aria-selected={!notesPreview} className={!notesPreview ? "is-active" : ""} onClick={() => setNotesPreview(false)}>{t("编辑")}</button><button type="button" role="tab" aria-selected={notesPreview} className={notesPreview ? "is-active" : ""} onClick={() => setNotesPreview(true)}>{t("预览")}</button></div></div></div>{notesPreview ? draft.notes ? <div className="notes-preview-body"><Markdown>{draft.notes}</Markdown></div> : <div className="empty-state">{t("还没有解法记录。")}</div> : <MarkdownEditor className="notes-editor" rows={14} ariaLabel={t("我的解法")} value={draft.notes} onChange={(notes) => updateDraft({ notes })} placeholder={t("## 解决思路\n\n这次问题的原因是什么？\n\n## 关键实现\n\n## 下次遇到时要注意")} disabled={isBusy} />}
           </div>}
         {activeTab === "results" && <><TestResults results={results} isSubmitting={isSubmitting} code={draft.code} language={codeLanguage} onRunTests={canRunCode ? () => void runTests() : undefined} />

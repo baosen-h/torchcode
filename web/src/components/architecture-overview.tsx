@@ -98,8 +98,9 @@ function ArchitectureChangelog() {
       <div className="architecture-change-list" tabIndex={0} aria-label={t("实现变更列表")}>
         {!changes.length && <p className="muted" role="status">{t("没有匹配的实现变更。")}</p>}
         {changes.map((change) => {
+          const biLocale = locale === "zh-CN" ? "zh-CN" : "en";
           const tags = inferChangeTags(change.id);
-          const parsed = splitSummaryPreview(change.summary[locale]);
+          const parsed = splitSummaryPreview(change.summary[biLocale]);
           const isExpanded = Boolean(expandedIds[change.id]);
           const hasDetails = parsed.bullets.length > 0 || parsed.lead.length > 130;
           return (
@@ -117,7 +118,7 @@ function ArchitectureChangelog() {
                     prefetch={false}
                     href={"/problems/" + encodeURIComponent(change.problemId) + "?returnTo=" + encodeURIComponent("/architecture#changes")}
                   >
-                    {change.title[locale]}
+                    {change.title[biLocale]}
                   </Link>
                 </h3>
                 <p className={isExpanded ? "" : "is-clamped"}>{parsed.lead}</p>
@@ -165,6 +166,7 @@ function ArchitectureChangelog() {
 
 export function ArchitectureOverview() {
   const { t, locale } = useLanguage();
+  const biLocale = locale === "zh-CN" ? "zh-CN" : "en";
   const search = useSearchParams();
   const [animationRun, setAnimationRun] = useState(0);
   const [expandedFileNodes, setExpandedFileNodes] = useState<Record<string, boolean>>({});
@@ -190,7 +192,7 @@ export function ArchitectureOverview() {
         aria-controls="architecture-node-detail"
       >
         <Icon size={21} strokeWidth={1.6} aria-hidden="true" />
-        <span><strong>{node.name}</strong><small>{node.role[locale]}</small></span>
+        <span><strong>{node.name}</strong><small>{node.role[biLocale]}</small></span>
       </Link>
     );
   }
@@ -274,9 +276,9 @@ export function ArchitectureOverview() {
           </div>
           <div className="architecture-detail" id="architecture-node-detail" aria-live="polite">
             <div className="architecture-detail-content" key={active.id}>
-              <span>{active.role[locale]}</span>
+              <span>{active.role[biLocale]}</span>
               <h2>{active.name}</h2>
-              <p>{active.description[locale]}</p>
+              <p>{active.description[biLocale]}</p>
               {active.paths.length > 0 && (
                 <div className="architecture-files-wrap">
                   <div className="architecture-files" aria-label={t("代码位置")}>

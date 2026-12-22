@@ -1,0 +1,56 @@
+{
+  "change": {
+    "id": "single-screen-viewport-i18next-nano-banana-and-tactile-pipeline",
+    "date": "2026-12-22",
+    "title": {
+      "zh-CN": "全站一屏视口预算重构、接入 i18next 多语种（中/英/日）、Nano Banana 视觉资产与许愿池 4 阶段全链路流水线",
+      "en": "Single-Screen 1080p Viewport Budgets, Real i18next Multi-Locale (ZH/EN/JA), Nano Banana Visuals & 4-Stage Visual Agent Pipeline"
+    },
+    "summary": {
+      "zh-CN": "聚焦「高专业感、所见即科技感、零学习成本」与「1920×1080 一屏看全」两项核心体验升级：1) 接入行业标准 i18next + react-i18next 替换自研字典切换，支持中文 / English / 日本語三语种按需异步加载与完整回退链（ja -> en -> zh-CN）；2) 使用 Nano Banana 生成暗色磨砂玻璃等距 3D 张量核心与全链路视觉背景资产，自然融于深色工作台表面；3) 将许愿池原有的扁平状态条升级为可见、有光效的 4 阶段全链路自动化流水线（想法入池 → Agent 执行 → 门禁实测 → 自动上线），并将桌面端许愿池锁定为 calc(100dvh - 54px) 双栏内部滚动壳层；4) 统一收紧总览页（/）、网站架构页（/architecture，变更列表内部滚动）与题库页（/problems）的垂直视口预算，使核心工作面在 1080p 下无需滚动即可完整展示，同时加入 Linear/Raycast 级按压微动效。",
+      "en": "Delivered two flagship UX upgrades focused on Linear/Raycast-caliber craft and strict 1920x1080 single-screen fit: (1) migrated i18n to industry-standard i18next + react-i18next supporting 中文 / English / 日本語 with lazy-loaded bundles and clean fallback chains (ja -> en -> zh-CN); (2) integrated custom Nano Banana dark smoked-glass isometric 3D artwork into the Overview Hero and Wish Pool pipeline backdrop; (3) replaced the flat Wish Pool status bar with a live animated 4-stage full-chain pipeline (Wish Intake -> Agent Build -> Quality Gates -> Auto Ship) inside a fixed calc(100dvh - 54px) split-pane shell; (4) tightened vertical viewport budgets across Overview (/), Architecture (/architecture with internal changelog scroll), and Problem Bank (/problems) so every primary surface fits cleanly within a single 1080p screen, paired with tactile press micro-physics."
+    }
+  },
+  "problem": {
+    "key": "torchcode-build.i18next-fallback-and-pipeline-stage",
+    "title": "实现多语种回退解析器与全链路 4 阶段状态映射",
+    "title_en": "Implement multi-locale fallback resolver and 4-stage pipeline status mapper",
+    "difficulty": "Easy",
+    "categories": [
+      "Web 开发与数据工程/前端架构与状态管理"
+    ],
+    "description": "实现两个纯函数：`resolve_locale_message(key, locale, bundles, fallback_chains)`（按 i18next 风格的多语种回退链解析文案）与 `compute_pipeline_stages(wish_status)`（将许愿状态映射为 4 阶段全链路自动化流水线的可视状态）。\n\n### 函数签名\n```python\ndef resolve_locale_message(\n    key: str,\n    locale: str,\n    bundles: dict[str, dict[str, str]],\n    fallback_chains: dict[str, list[str]],\n) -> str:\n    pass\n\ndef compute_pipeline_stages(wish_status: str) -> list[dict]:\n    pass\n```\n\n### 行为要求\n- `resolve_locale_message` 先查 `bundles.get(locale, {})`，缺失则依次按 `fallback_chains.get(locale, [])` 查找，全缺失时原样返回 `key`。\n- `compute_pipeline_stages` 固定返回 4 个阶段 `[\"intake\", \"agent\", \"verify\", \"ship\"]`，每项形如 `{\"id\": stage_id, \"state\": state}`，其中 `state` 取值 `\"done\" | \"running\" | \"active\" | \"blocked\" | \"pending\"`。\n- 映射规则：\n  - `\"draft\"`：`intake` 为 `\"active\"`，其余 `\"pending\"`；\n  - `\"ready\"`：`intake` 为 `\"done\"`，`agent` 为 `\"active\"`，其余 `\"pending\"`；\n  - `\"running\"`：`intake` 为 `\"done\"`，`agent` 为 `\"running\"`，其余 `\"pending\"`；\n  - `\"blocked\"`：`intake` 为 `\"done\"`，`agent` 为 `\"blocked\"`，其余 `\"pending\"`；\n  - `\"in_review\"`：`intake`、`agent` 为 `\"done\"`，`verify` 为 `\"active\"`，`ship` 为 `\"pending\"`；\n  - `\"done\"`：全部 4 阶段均为 `\"done\"`。",
+    "description_en": "Implement two pure helpers: `resolve_locale_message(key, locale, bundles, fallback_chains)` for i18next-style multi-locale fallback lookup, and `compute_pipeline_stages(wish_status)` to map a wish lifecycle status into the 4-stage visual pipeline.\n\n### Signature\n```python\ndef resolve_locale_message(\n    key: str,\n    locale: str,\n    bundles: dict[str, dict[str, str]],\n    fallback_chains: dict[str, list[str]],\n) -> str:\n    pass\n\ndef compute_pipeline_stages(wish_status: str) -> list[dict]:\n    pass\n```\n\n### Requirements\n- Look up `key` in `bundles.get(locale, {})`, then traverse `fallback_chains.get(locale, [])` in order; return `key` unchanged if absent everywhere.\n- Return 4 stage dicts for `[\"intake\", \"agent\", \"verify\", \"ship\"]` with `{\"id\": stage_id, \"state\": state}` where `state` is `\"done\" | \"running\" | \"active\" | \"blocked\" | \"pending\"` according to the lifecycle status.",
+    "examples": [
+      {
+        "input": "resolve_locale_message('题库', 'ja', {'en': {'题库': 'Library'}, 'ja': {}}, {'ja': ['en', 'zh-CN']})",
+        "output": "'Library'",
+        "explanation": "日语包缺失该键时沿 ja -> en -> zh-CN 回退链命中英语译文。",
+        "explanation_en": "Falls back along ja -> en -> zh-CN when the Japanese bundle lacks the key."
+      },
+      {
+        "input": "compute_pipeline_stages('running')",
+        "output": "[{'id': 'intake', 'state': 'done'}, {'id': 'agent', 'state': 'running'}, {'id': 'verify', 'state': 'pending'}, {'id': 'ship', 'state': 'pending'}]",
+        "explanation": "进行中状态点亮第 1 阶段完成并激活第 2 阶段运行态。",
+        "explanation_en": "Running marks stage 1 done and stage 2 running."
+      }
+    ],
+    "initial_code": "# ✏️ YOUR IMPLEMENTATION HERE\n\ndef resolve_locale_message(\n    key: str,\n    locale: str,\n    bundles: dict[str, dict[str, str]],\n    fallback_chains: dict[str, list[str]],\n) -> str:\n    pass\n\n\ndef compute_pipeline_stages(wish_status: str) -> list[dict]:\n    pass\n",
+    "solution": "### 背景与直觉\n升级到 `i18next` 多语种（中/英/日）与 4 阶段可视流水线后，把回退链查找和阶段状态映射封装成纯函数，可保证多语种无未翻译空洞且流水线节点状态严格一致。\n\n### 核心思路与手算推演\n1. 遍历 `[locale, *fallback_chains.get(locale, [])]`，遇到首个包含 `key` 且值非空的资源包即返回。\n2. 将 `wish_status` 映射为活跃阶段下标 `stage_idx`（`draft: 0`, `ready/running/blocked: 1`, `in_review: 2`, `done: 4`），遍历 4 个阶段，小于下标为 `done`，等于下标按状态取 `blocked/running/active`，大于下标为 `pending`。\n\n### 完整代码\n```python\ndef resolve_locale_message(\n    key: str,\n    locale: str,\n    bundles: dict[str, dict[str, str]],\n    fallback_chains: dict[str, list[str]],\n) -> str:\n    for candidate in [locale, *fallback_chains.get(locale, [])]:\n        val = bundles.get(candidate, {}).get(key)\n        if val:\n            return val\n    return key\n\n\ndef compute_pipeline_stages(wish_status: str) -> list[dict]:\n    stages = [\"intake\", \"agent\", \"verify\", \"ship\"]\n    if wish_status == \"done\":\n        return [{\"id\": s, \"state\": \"done\"} for s in stages]\n    idx_map = {\"draft\": 0, \"ready\": 1, \"running\": 1, \"blocked\": 1, \"in_review\": 2}\n    active_idx = idx_map.get(wish_status, 0)\n    out = []\n    for idx, stage_id in enumerate(stages):\n        if idx < active_idx:\n            state = \"done\"\n        elif idx == active_idx:\n            if wish_status == \"blocked\":\n                state = \"blocked\"\n            elif wish_status == \"running\":\n                state = \"running\"\n            else:\n                state = \"active\"\n        else:\n            state = \"pending\"\n        out.append({\"id\": stage_id, \"state\": state})\n    return out\n```\n\n### 复杂度分析\n回退链查找时间复杂度 $O(L)$（$L$ 为回退语种数），流水线映射固定 4 步为 $O(1)$。\n\n### 常见误区\n把 `done` 的下标设为 `3` 而不是 `4`，会导致最后一个 `ship` 节点停在 `active` 而非 `done`。\n\n**一句话记住**\n多语种按有序回退链短路命中，4 阶段流水线用 `active_idx` 统一驱动已完成、进行中与待执行节点。",
+    "solution_en": "### Context & Intuition\nModeling locale fallback chains and 4-stage pipeline state mapping as pure functions keeps multi-language resolution gap-free and visual workflow states deterministic.\n\n### Core Idea & Hand-Worked Trace\nScan `[locale, *fallback_chains.get(locale, [])]` for the first non-empty match, and map `wish_status` to an active stage index (`done` marks all 4 stages done).\n\n### Complete Code\n```python\ndef resolve_locale_message(\n    key: str,\n    locale: str,\n    bundles: dict[str, dict[str, str]],\n    fallback_chains: dict[str, list[str]],\n) -> str:\n    for candidate in [locale, *fallback_chains.get(locale, [])]:\n        val = bundles.get(candidate, {}).get(key)\n        if val:\n            return val\n    return key\n\n\ndef compute_pipeline_stages(wish_status: str) -> list[dict]:\n    stages = [\"intake\", \"agent\", \"verify\", \"ship\"]\n    if wish_status == \"done\":\n        return [{\"id\": s, \"state\": \"done\"} for s in stages]\n    idx_map = {\"draft\": 0, \"ready\": 1, \"running\": 1, \"blocked\": 1, \"in_review\": 2}\n    active_idx = idx_map.get(wish_status, 0)\n    out = []\n    for idx, stage_id in enumerate(stages):\n        if idx < active_idx:\n            state = \"done\"\n        elif idx == active_idx:\n            if wish_status == \"blocked\":\n                state = \"blocked\"\n            elif wish_status == \"running\":\n                state = \"running\"\n            else:\n                state = \"active\"\n        else:\n            state = \"pending\"\n        out.append({\"id\": stage_id, \"state\": state})\n    return out\n```\n\n### Complexity Analysis\n$O(L)$ for fallback chain lookup and $O(1)$ for 4-stage mapping.\n\n### Common Pitfalls\nSetting `done`'s index to `3` instead of `4` leaves the final `ship` node stuck in `active`.\n\n**Key Takeaway**\nShort-circuit along the locale fallback chain and drive every pipeline step from a single stage index.",
+    "test_cases": [
+      {
+        "id": "locale_fallback_chain_resolution",
+        "name": "多语种回退链解析",
+        "enabled": true,
+        "code": "bundles = {'en': {'题库': 'Library', '总览': 'Overview'}, 'ja': {'总览': '概要'}}\nchains = {'ja': ['en', 'zh-CN'], 'en': ['zh-CN']}\nassert resolve_locale_message('总览', 'ja', bundles, chains) == '概要'\nassert resolve_locale_message('题库', 'ja', bundles, chains) == 'Library'\nassert resolve_locale_message('未定义键', 'ja', bundles, chains) == '未定义键'\n"
+      },
+      {
+        "id": "pipeline_four_stage_states",
+        "name": "4 阶段全链路状态映射",
+        "enabled": true,
+        "code": "assert compute_pipeline_stages('running') == [{'id': 'intake', 'state': 'done'}, {'id': 'agent', 'state': 'running'}, {'id': 'verify', 'state': 'pending'}, {'id': 'ship', 'state': 'pending'}]\nassert compute_pipeline_stages('blocked')[1]['state'] == 'blocked'\nassert all(s['state'] == 'done' for s in compute_pipeline_stages('done'))\n"
+      }
+    ]
+  }
+}

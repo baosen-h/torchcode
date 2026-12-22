@@ -1,40 +1,47 @@
 /* === TorchCode Landing / Workspace Cockpit Home (/) === */
 .home-workspace {
   width: 100%;
-  padding-block: clamp(22px, 3vw, 34px) 56px;
+  padding-block: 10px 12px;
   padding-inline: max(clamp(20px, 3vw, 44px), calc((100% - 1640px) / 2));
   color: var(--foreground);
 }
 
 .home-stack {
   display: grid;
-  gap: 18px;
+  gap: 10px;
 }
 
-/* Focal Editorial Hero Banner with Dot-Matrix Blueprint Grid & Torch Ember Glow */
+/* Focal Editorial Hero Banner with Nano Banana 3D Tensor-Core Visual & Ember Glow */
 .home-hero {
   position: relative;
   display: grid;
-  grid-template-columns: minmax(0, 1.5fr) minmax(300px, 0.9fr);
-  gap: 24px 36px;
+  grid-template-columns: minmax(0, 1.55fr) minmax(300px, 0.85fr);
+  gap: 16px 28px;
   align-items: center;
-  padding: clamp(26px, 3vw, 38px);
-  border-radius: 20px;
+  padding: 14px 24px;
+  border-radius: 18px;
   border: 1px solid var(--border-strong);
   background:
-    radial-gradient(circle at 1px 1px, color-mix(in oklch, var(--ink-0) 9%, transparent) 1px, transparent 0),
-    radial-gradient(ellipse 60% 100% at 88% 12%, color-mix(in oklch, var(--accent-warm) 18%, transparent), transparent 62%),
-    radial-gradient(ellipse 50% 80% at 8% 100%, color-mix(in oklch, oklch(0.66 0.14 250) 11%, transparent), transparent 60%),
+    linear-gradient(90deg, color-mix(in oklch, var(--surface-1) 96%, transparent) 0%, color-mix(in oklch, var(--surface-1) 76%, transparent) 48%, rgba(11, 12, 14, 0.25) 100%),
+    url("/visuals/hero-tensor-core.jpg") right center / cover no-repeat,
     var(--surface-1);
-  background-size: 22px 22px, 100% 100%, 100% 100%, 100% 100%;
   box-shadow: var(--rim-top), var(--shadow-card);
   overflow: hidden;
+}
+:root[data-theme="light"] .home-hero {
+  background:
+    radial-gradient(circle at 1px 1px, color-mix(in oklch, var(--ink-0) 7%, transparent) 1px, transparent 0),
+    radial-gradient(ellipse 60% 100% at 88% 12%, color-mix(in oklch, var(--accent-warm) 14%, transparent), transparent 62%),
+    var(--surface-1);
+  background-size: 22px 22px, 100% 100%, 100% 100%;
 }
 
 .home-hero-copy {
   display: grid;
-  gap: 12px;
+  gap: 8px;
   min-width: 0;
+  position: relative;
+  z-index: 1;
 }
 
 .home-hero-kicker {
@@ -42,20 +49,20 @@
   align-items: center;
   gap: 7px;
   width: fit-content;
-  padding: 5px 12px;
+  padding: 4px 11px;
   border-radius: 999px;
   border: 1px solid color-mix(in srgb, var(--accent-warm) 36%, var(--border-subtle));
   background: color-mix(in srgb, var(--accent-warm) 12%, var(--surface-2));
   color: var(--accent-warm);
   font-family: var(--font-mono), ui-monospace, monospace;
-  font-size: 12px;
+  font-size: 11.5px;
   font-weight: 600;
   letter-spacing: 0.04em;
 }
 
 .home-hero h1 {
   margin: 0;
-  font-size: clamp(28px, 3.2vw, 42px);
+  font-size: clamp(24px, 2.5vw, 32px);
   line-height: 1.15;
   letter-spacing: -0.035em;
   font-weight: 700;
@@ -64,9 +71,9 @@
 
 .home-hero-sub {
   margin: 0;
-  max-width: 660px;
-  font-size: 14.5px;
-  line-height: 1.65;
+  max-width: 640px;
+  font-size: 13.5px;
+  line-height: 1.55;
   color: var(--ink-2);
 }
 
@@ -74,33 +81,35 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 10px;
-  margin-top: 6px;
+  gap: 9px;
+  margin-top: 2px;
 }
 
 .home-hero-actions .button-primary {
-  min-height: 40px;
-  padding-inline: 18px;
+  min-height: 36px;
+  padding-inline: 16px;
   border-radius: 999px;
 }
 
 .home-hero-actions .button:not(.button-primary) {
-  min-height: 40px;
-  padding-inline: 16px;
+  min-height: 36px;
+  padding-inline: 14px;
   border-radius: 999px;
 }
 
 /* Lighter, airy glass mastery card (no heavy recessed black box) */
 .home-hero-resume {
+  position: relative;
+  z-index: 1;
   display: grid;
-  gap: 14px;
-  padding: 20px 22px;
-  border-radius: 16px;
+  gap: 10px;
+  padding: 14px 18px;
+  border-radius: 15px;
   border: 1px solid color-mix(in oklch, var(--ink-0) 14%, transparent);
-  background: color-mix(in oklch, var(--surface-2) 68%, transparent);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-  box-shadow: var(--rim-top), 0 12px 28px -12px rgba(0, 0, 0, 0.45);
+  background: color-mix(in oklch, var(--surface-2) 72%, transparent);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  box-shadow: var(--rim-top), 0 12px 28px -12px rgba(0, 0, 0, 0.5);
 }
 
 .home-hero-resume-top {
@@ -169,21 +178,21 @@
 .home-telemetry-band {
   display: grid;
   grid-template-columns: minmax(340px, 0.96fr) minmax(0, 1.34fr);
-  gap: 16px;
+  gap: 12px;
   align-items: stretch;
 }
 
 .home-metrics-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
+  gap: 10px;
 }
 
 .home-metric-card {
   display: grid;
-  gap: 10px;
-  padding: 16px 20px;
-  border-radius: 15px;
+  gap: 7px;
+  padding: 12px 16px;
+  border-radius: 14px;
   border: 1px solid var(--border-subtle);
   background: var(--surface-1);
   box-shadow: var(--rim-top);
@@ -294,9 +303,9 @@
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  gap: 14px;
-  padding: 20px 22px;
-  border-radius: 15px;
+  gap: 8px;
+  padding: 14px 18px;
+  border-radius: 14px;
   border: 1px solid var(--border-subtle);
   background: var(--surface-1);
   box-shadow: var(--rim-top);
@@ -474,16 +483,16 @@
 .home-bento-grid {
   display: grid;
   grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
-  gap: 18px;
+  gap: 12px;
   align-items: stretch;
 }
 
 .home-panel {
   display: grid;
   align-content: start;
-  gap: 16px;
-  padding: 22px 24px;
-  border-radius: 16px;
+  gap: 10px;
+  padding: 14px 18px;
+  border-radius: 14px;
   border: 1px solid var(--border-subtle);
   background: var(--surface-1);
   box-shadow: var(--rim-top);
@@ -529,8 +538,8 @@
   grid-template-columns: 18px minmax(0, 1fr) auto auto;
   align-items: center;
   gap: 10px;
-  padding: 10px 12px;
-  border-radius: 10px;
+  padding: 7px 10px;
+  border-radius: 9px;
   border: 1px solid transparent;
   color: var(--ink-0);
   transition: background 130ms var(--ease-out), border-color 130ms var(--ease-out);
@@ -553,14 +562,14 @@
 .home-tensor-matrix {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
+  gap: 8px;
 }
 
 .home-tensor-cell-card {
   display: grid;
-  gap: 9px;
-  padding: 12px 14px;
-  border-radius: 12px;
+  gap: 6px;
+  padding: 9px 12px;
+  border-radius: 10px;
   border: 1px solid var(--border-subtle);
   background: color-mix(in oklch, var(--surface-0) 68%, var(--surface-1));
   transition: border-color 140ms var(--ease-out), background 140ms var(--ease-out);
@@ -622,16 +631,16 @@
 
 .home-plan-list {
   display: grid;
-  gap: 10px;
+  gap: 7px;
 }
 
 .home-plan-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 14px;
-  padding: 12px 14px;
-  border-radius: 12px;
+  gap: 12px;
+  padding: 9px 12px;
+  border-radius: 10px;
   border: 1px solid var(--border-subtle);
   background: color-mix(in oklch, var(--surface-0) 70%, var(--surface-1));
   transition: border-color 140ms var(--ease-out), background 140ms var(--ease-out);
@@ -665,14 +674,14 @@
 .home-shortcuts-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
+  gap: 8px;
 }
 
 .home-shortcut-card {
   display: grid;
-  gap: 7px;
-  padding: 14px 15px;
-  border-radius: 13px;
+  gap: 5px;
+  padding: 11px 13px;
+  border-radius: 11px;
   border: 1px solid var(--border-subtle);
   background: color-mix(in oklch, var(--surface-0) 70%, var(--surface-1));
   color: var(--ink-0);

@@ -128,7 +128,7 @@ export function HomeCockpit({
           a.progress.updated_at || a.progress.last_opened_at || a.created_at || "",
         );
       })
-      .slice(0, 6);
+      .slice(0, 4);
   }, [mlTasks]);
 
   const tasksById = useMemo(() => new Map(tasks.map((task) => [task.id, task])), [tasks]);
@@ -145,7 +145,7 @@ export function HomeCockpit({
         const pct = total ? Math.round((solved / total) * 100) : 0;
         return { plan, total, solved, pct };
       })
-      .slice(0, 4);
+      .slice(0, 3);
   }, [studyPlans, tasksById]);
 
   const activePlanCount = studyPlans.filter((p) => p.category !== "daily").length;
@@ -172,20 +172,16 @@ export function HomeCockpit({
               {zh ? "TORCHCODE · PYTORCH & SYSTEMS WORKSPACE" : "TORCHCODE · PYTORCH & SYSTEMS WORKSPACE"}
             </span>
             <h1>
-              {zh
-                ? "从论文与算子到可运行项目，一处完成。"
-                : "From papers and kernels to runnable experiments."}
+              {t("从论文与算子到可运行项目，一处完成。")}
             </h1>
             <p className="home-hero-sub">
-              {zh
-                ? "在内置与自建题库中手写 PyTorch 算子，把书架论文拆成题集与本地 WSL2 GPU 实验项目，所有进度与笔记实时同步。"
-                : "Implement PyTorch kernels, annotate PDF papers on your bookshelf, and assemble solved modules into runnable local GPU experiments."}
+              {t("在内建与自建题库中手写 PyTorch 算子，把阅读论文沉淀成题集与本地 WSL2 GPU 实战项目，所有进度与笔记实时同步。")}
             </p>
             <div className="home-hero-actions">
               {resumeTask ? (
                 <Link className="button button-primary" href={`/problems/${encodeURIComponent(resumeTask.id)}`}>
                   <Play size={15} />
-                  {resumeTask.progress.status === "attempted" ? t("继续上次练习") : t("开始今日练习")}
+                  {resumeTask.progress.status === "attempted" ? t("继续上次练习") : t("开始第一道题")}
                 </Link>
               ) : (
                 <Link className="button button-primary" href="/problems">
@@ -195,7 +191,7 @@ export function HomeCockpit({
               )}
               <Link className="button" href="/problems">
                 <BookOpen size={15} />
-                {t("浏览全部题库")}
+                {t("浏览全量题库")}
               </Link>
               <Link className="button" href="/documents">
                 <Files size={15} />
@@ -299,7 +295,7 @@ export function HomeCockpit({
             <div className="home-heatmap-head">
               <div className="home-heatmap-title">
                 <Activity size={15} aria-hidden="true" />
-                <strong>{zh ? "练习活跃热力图" : "Practice Activity"}</strong>
+                <strong>{t("练习活跃热力图")}</strong>
                 <span className="home-heatmap-total">
                   {zh ? `近 9 个月 ${heatmap.totalEvents} 次练习` : `${heatmap.totalEvents} sessions · 9m`}
                 </span>
@@ -392,8 +388,8 @@ export function HomeCockpit({
           <div className="home-stack">
             <section className="home-panel" aria-label={zh ? "近期练习队列" : "Recent Practice Queue"}>
               <div className="home-panel-head">
-                <h2><BookOpen size={16} aria-hidden="true" />{zh ? "近期练习与快速续做" : "Jump Back Into Practice"}</h2>
-                <Link href="/problems">{zh ? "全部题库" : "All problems"}<ArrowRight size={14} /></Link>
+                <h2><BookOpen size={16} aria-hidden="true" />{t("近期练习与快速续做")}</h2>
+                <Link href="/problems">{t("全部题目")}<ArrowRight size={14} /></Link>
               </div>
               <div className="home-task-list">
                 {recentTasks.map((task) => (
@@ -460,14 +456,14 @@ export function HomeCockpit({
             {topPlans.length > 0 && (
               <section className="home-panel" aria-label={zh ? "题集进度" : "Study Plan Progress"}>
                 <div className="home-panel-head">
-                  <h2><Layers size={16} aria-hidden="true" />{zh ? "活跃题集进度" : "Study Plans"}</h2>
-                  <Link href="/study-plans">{zh ? "全部题集" : "All plans"}<ArrowRight size={14} /></Link>
+                  <h2><Layers size={16} aria-hidden="true" />{t("精选课程与题集进度")}</h2>
+                  <Link href="/study-plans">{t("全部题集")}<ArrowRight size={14} /></Link>
                 </div>
                 <div className="home-plan-list">
                   {topPlans.map(({ plan, total, solved, pct }) => (
                     <Link key={plan.id} href={studyPlanPath(plan.id)} className="home-plan-row">
                       <div className="home-plan-copy">
-                        <strong>{(locale === "en" && plan.title_en) || plan.title}</strong>
+                        <strong>{(locale !== "zh-CN" && plan.title_en) || plan.title}</strong>
                         <small>{zh ? `已完成 ${solved} / ${total} 题` : `${solved} / ${total} solved`}</small>
                       </div>
                       <RadialProgressRing percent={pct} size={46} strokeWidth={3.5} />
@@ -479,7 +475,7 @@ export function HomeCockpit({
 
             <section className="home-panel" aria-label={zh ? "工作区直达" : "Workspace Modules"}>
               <div className="home-panel-head">
-                <h2><Cpu size={16} aria-hidden="true" />{zh ? "工作区直达" : "Workspace Modules"}</h2>
+                <h2><Cpu size={16} aria-hidden="true" />{t("工作区直达")}</h2>
               </div>
               <div className="home-shortcuts-grid">
                 <Link href="/projects" className="home-shortcut-card">

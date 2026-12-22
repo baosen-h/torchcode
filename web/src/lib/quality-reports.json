@@ -1,5 +1,382 @@
 [
   {
+    "release": "single-screen-viewport-i18next-nano-banana-and-tactile-pipeline",
+    "rubric": 2,
+    "profile": "windows-local-v2",
+    "date": "2026-12-22T10:13:05+00:00",
+    "chromium": "159.0.8154.113",
+    "course_sha256": "5e7797859e17eefcd1cad786de838c3f7ed1b564bc8fd444d5ba7777d646a638",
+    "runs": 9,
+    "dataset_sha256": "9940cfac68f8d6a88e25541e015c3f5cf57e9b065a60d71c32993d025c10918e",
+    "environment": {
+      "platform": "Windows-10-10.0.26300-SP0",
+      "machine": "AMD64",
+      "cpu": "Intel64 Family 6 Model 154 Stepping 3, GenuineIntel",
+      "logical_cpus": 20,
+      "python": "3.11.7",
+      "node": "v24.11.1"
+    },
+    "cache": "cold browser; warmed server routes",
+    "load_only": false,
+    "comparison_id": "ci-cache-chrome159-20261222",
+    "workflow_dataset": "quality-course-v2",
+    "results": {
+      "library-desktop": {
+        "value": 342,
+        "samples": [
+          300,
+          322,
+          322,
+          330,
+          334,
+          338,
+          342,
+          350,
+          354
+        ],
+        "trials": [
+          {
+            "duration_ms": 350
+          },
+          {
+            "duration_ms": 342
+          },
+          {
+            "duration_ms": 334
+          },
+          {
+            "duration_ms": 300
+          },
+          {
+            "duration_ms": 330
+          },
+          {
+            "duration_ms": 322
+          },
+          {
+            "duration_ms": 322
+          },
+          {
+            "duration_ms": 338
+          },
+          {
+            "duration_ms": 354
+          }
+        ],
+        "count": 9,
+        "successes": 9,
+        "failed": []
+      },
+      "problem-desktop": {
+        "value": 313,
+        "samples": [
+          278,
+          290,
+          291,
+          291,
+          302,
+          308,
+          313,
+          325,
+          366
+        ],
+        "trials": [
+          {
+            "duration_ms": 302
+          },
+          {
+            "duration_ms": 291
+          },
+          {
+            "duration_ms": 313
+          },
+          {
+            "duration_ms": 291
+          },
+          {
+            "duration_ms": 366
+          },
+          {
+            "duration_ms": 290
+          },
+          {
+            "duration_ms": 308
+          },
+          {
+            "duration_ms": 325
+          },
+          {
+            "duration_ms": 278
+          }
+        ],
+        "count": 9,
+        "successes": 9,
+        "failed": []
+      },
+      "library-mobile": {
+        "value": 1737,
+        "samples": [
+          1371,
+          1383,
+          1483,
+          1487,
+          1560,
+          1705,
+          1737,
+          1816,
+          1960
+        ],
+        "trials": [
+          {
+            "duration_ms": 1371
+          },
+          {
+            "duration_ms": 1960
+          },
+          {
+            "duration_ms": 1560
+          },
+          {
+            "duration_ms": 1705
+          },
+          {
+            "duration_ms": 1737
+          },
+          {
+            "duration_ms": 1483
+          },
+          {
+            "duration_ms": 1383
+          },
+          {
+            "duration_ms": 1816
+          },
+          {
+            "duration_ms": 1487
+          }
+        ],
+        "count": 9,
+        "successes": 9,
+        "failed": []
+      },
+      "problem-mobile": {
+        "value": 1715,
+        "samples": [
+          1038,
+          1210,
+          1226,
+          1605,
+          1633,
+          1644,
+          1715,
+          1752,
+          2032
+        ],
+        "trials": [
+          {
+            "duration_ms": 1752
+          },
+          {
+            "duration_ms": 1715
+          },
+          {
+            "duration_ms": 2032
+          },
+          {
+            "duration_ms": 1644
+          },
+          {
+            "duration_ms": 1038
+          },
+          {
+            "duration_ms": 1210
+          },
+          {
+            "duration_ms": 1226
+          },
+          {
+            "duration_ms": 1633
+          },
+          {
+            "duration_ms": 1605
+          }
+        ],
+        "count": 9,
+        "successes": 9,
+        "failed": []
+      },
+      "random-draw": {
+        "value": 1,
+        "count": 5,
+        "successes": 5
+      },
+      "random-draw-time": {
+        "value": 237,
+        "samples": [
+          182,
+          201,
+          205,
+          237,
+          307
+        ],
+        "count": 5
+      },
+      "database-link": {
+        "value": 1,
+        "count": 5,
+        "successes": 5
+      },
+      "database-link-time": {
+        "value": 556,
+        "samples": [
+          238,
+          240,
+          263,
+          556,
+          580
+        ],
+        "count": 5
+      },
+      "course-link": {
+        "value": 1,
+        "count": 5,
+        "successes": 5
+      },
+      "course-link-time": {
+        "value": 646,
+        "samples": [
+          294,
+          630,
+          631,
+          646,
+          655
+        ],
+        "count": 5
+      },
+      "library-search": {
+        "value": 1,
+        "count": 5,
+        "successes": 5
+      },
+      "library-search-time": {
+        "value": 369,
+        "samples": [
+          353,
+          358,
+          364,
+          369,
+          385
+        ],
+        "count": 5
+      },
+      "mobile-width": {
+        "value": 1,
+        "count": 1,
+        "successes": 1
+      },
+      "draft-save": {
+        "value": 0,
+        "count": 5,
+        "successes": 1,
+        "detail": "Locator.fill: Timeout 5000ms exceeded."
+      },
+      "draft-save-time": {
+        "value": 1102,
+        "samples": [
+          1102
+        ],
+        "count": 5
+      },
+      "run-tests": {
+        "value": 1,
+        "count": 5,
+        "successes": 5
+      },
+      "run-tests-time": {
+        "value": 1237,
+        "samples": [
+          715,
+          1173,
+          1212,
+          1237,
+          1254
+        ],
+        "count": 5
+      },
+      "read-document": {
+        "value": 1,
+        "count": 5,
+        "successes": 5
+      },
+      "read-document-time": {
+        "value": 601,
+        "samples": [
+          511,
+          519,
+          520,
+          601,
+          830
+        ],
+        "count": 5
+      },
+      "auto-preview": {
+        "value": 1.0,
+        "count": 5,
+        "successes": 5
+      },
+      "auto-apply": {
+        "value": 1.0,
+        "count": 5,
+        "successes": 5
+      },
+      "auto-retry": {
+        "value": 1.0,
+        "count": 5,
+        "successes": 5
+      },
+      "auto-reject": {
+        "value": 1.0,
+        "count": 5,
+        "successes": 5
+      },
+      "auto-end-to-end": {
+        "value": 1.0,
+        "count": 5,
+        "successes": 5
+      },
+      "auto-time": {
+        "value": 103,
+        "samples": [
+          92,
+          100,
+          101,
+          103,
+          128
+        ]
+      },
+      "statement": {
+        "value": 1.0,
+        "count": 100,
+        "failed": []
+      },
+      "examples": {
+        "value": 1.0,
+        "count": 100,
+        "failed": []
+      },
+      "assertions": {
+        "value": 1.0,
+        "count": 100,
+        "failed": []
+      },
+      "reference": {
+        "value": 1.0,
+        "count": 100,
+        "failed": []
+      }
+    }
+  },
+  {
     "release": "stitch-wishlist-problems-multilang-vps-and-slimming",
     "rubric": 2,
     "profile": "windows-local-v2",

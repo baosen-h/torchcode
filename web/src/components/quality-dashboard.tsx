@@ -111,10 +111,10 @@ export function QualityDashboard() {
           <div className="quality-release-picker"><span>{zh ? "本版" : "Current release"}</span>
             <BoundedSelect label={zh ? "本版" : "Current release"} value={release.id}
               placeholder={zh ? "搜索日期或版本名称" : "Search date or release"}
-              options={releases.map((entry) => ({ value: entry.id, label: entry.date + " · " + entry.title[locale] }))}
+              options={releases.map((entry) => ({ value: entry.id, label: entry.date + " · " + entry.title[zh ? "zh-CN" : "en"] }))}
               onChange={(value) => router.replace("/architecture/quality?release=" + encodeURIComponent(value), { scroll: false })} />
           </div>
-          <p><span>{zh ? "前版" : "Previous"}</span> {previousRelease ? previousRelease.date + " · " + previousRelease.title[locale] :
+          <p><span>{zh ? "前版" : "Previous"}</span> {previousRelease ? previousRelease.date + " · " + previousRelease.title[zh ? "zh-CN" : "en"] :
             (zh ? "暂无同口径的前版实测" : "No comparable previous measurement")}</p>
         </div>
       </div>

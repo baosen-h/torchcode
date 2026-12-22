@@ -61,11 +61,11 @@ export type DocumentProblemSource = { name: string } & (
 );
 
 export function documentTitle(item: StoredDocument, locale: string) {
-  return (locale === "en" ? item.title_en : item.title_zh) || item.name;
+  return (locale !== "zh-CN" ? item.title_en : item.title_zh) || item.name;
 }
 
 export function documentCategoryName(category: DocumentCategory, locale: string) {
-  return locale === "en" ? category.name_en : category.name_zh;
+  return locale !== "zh-CN" ? category.name_en : category.name_zh;
 }
 
 export function documentCategoryPath(
