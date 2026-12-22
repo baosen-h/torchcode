@@ -221,6 +221,20 @@
   ],
   "changes": [
     {
+      "id": "fix-wishlist-detail-scroll-and-calm-problem-pane",
+      "date": "2026-12-23",
+      "title": {
+        "zh-CN": "修复许愿详情页桌面端滚动卡死，并全面精修做题页左侧阅读排版与配色克制",
+        "en": "Fix desktop scroll lock on Wish Detail and refine left Problem reading pane hierarchy & palette"
+      },
+      "summary": {
+        "zh-CN": "一次性解决两项高频体验痛点：1) 移除 wishlist.css 中旧分屏布局遗留的 @media (min-width: 1100px) .wishlist-page { overflow: hidden; height: calc(100dvh - 54px); } 锁死规则，并在切换视图/上下条许愿时自动回到顶部，彻底恢复许愿详情页上下顺滑滚动与底部体验反馈完整可见；2) 全面精修 /problems/[id] 左侧题面阅读体验（右侧代码编辑器保持原样）：收敛题头配色（渐变标题特效不再污染做题页标题、难度/来源/分类标签统一低饱和克制色调、删除按钮静默悬停才亮红），取消「架构说明 / 函数签名 / 行为要求」外层嵌套双边框消除盒中盒视觉疲劳，去除行内代码碎框边框让长句自然通读，并将「API 实现步骤」脚手架默认折叠、按需展开。",
+        "en": "Resolved two high-frequency UX issues: (1) removed the legacy split-pane @media (min-width: 1100px) .wishlist-page { overflow: hidden; height: calc(100dvh - 54px); } rule that locked scrolling on Wish Detail pages, added bottom breathing room, and reset scroll position cleanly on view/item changes; (2) calmed and decluttered the left problem reading pane on /problems/[id] while leaving the right code editor untouched — excluded workspace titles from rainbow gradient-title effects, harmonized difficulty/source/category metadata into a restrained palette, flattened structured sections (Architecture, Signature, Requirements) out of nested box-in-box frames, removed choppy inline-code borders, and collapsed API Implementation Steps by default until expanded."
+      },
+      "problemKey": "torchcode-build.collapse-recipe-scaffold-sections",
+      "problemId": "custom_db5fcf0878fc515aad12cfa7f7241132"
+    },
+    {
       "id": "wishlist-pagination",
       "date": "2026-12-22",
       "title": {

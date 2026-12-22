@@ -726,34 +726,64 @@ fieldset.form-stack { border: 0; min-width: 0; margin: 0; padding: 0; }
 .workspace-tabs > button { flex-shrink: 0; white-space: nowrap; }
 .workspace-tabs > button.active { color: #f0ece4; border-color: var(--accent-warm); background: var(--surface-0); font-weight: 550; }
 .workspace-tabs button > span { margin-left: 8px; font-size: 12px; }
-.workspace-description { flex: 1; overflow: auto; padding: 26px 28px; min-height: 0; background: var(--surface-0); }
-.task-title-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
-.task-title-row h1 { margin: 0 0 12px; color: #f4f4f8; font-size: 23px; font-weight: 600; line-height: 1.38; overflow-wrap: anywhere; }
-.task-title-row > div { display: flex; flex-shrink: 0; }
-.task-delete-button { margin-inline-start: 6px; }
+.workspace-description { flex: 1; overflow: auto; padding: 28px 32px 48px; min-height: 0; background: var(--surface-0); }
+.task-title-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; }
+.task-title-row h1 { margin: 0 0 12px; color: var(--ink-0); font-size: 21px; font-weight: 620; letter-spacing: -0.02em; line-height: 1.38; overflow-wrap: anywhere; }
+.task-title-row > div { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }
+.task-delete-button { margin-inline-start: 4px; color: var(--ink-2) !important; font-size: 12px; }
+.task-delete-button:hover:not(:disabled) { color: #f08a82 !important; }
 .task-header-meta {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  padding-bottom: 16px;
-  margin-bottom: 18px;
-  border-bottom: 1px solid #2b2b33;
+  gap: 9px;
+  padding-bottom: 18px;
+  margin-bottom: 24px;
+  border-bottom: 1px solid var(--border-subtle);
 }
-.task-metadata { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 0; }
-.solved-label { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: #6fd094; }
+.task-metadata { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 0; }
+.workspace-description .difficulty {
+  border: 1px solid var(--border-subtle);
+  background: var(--surface-1);
+  font-weight: 540;
+}
+.workspace-description .difficulty-easy { color: #8fd4a8; border-color: rgba(143, 212, 168, 0.2); background: rgba(143, 212, 168, 0.07); }
+.workspace-description .difficulty-medium { color: #d8ba88; border-color: rgba(216, 186, 136, 0.22); background: rgba(216, 186, 136, 0.07); }
+.workspace-description .difficulty-hard { color: #e29b95; border-color: rgba(226, 155, 149, 0.22); background: rgba(226, 155, 149, 0.07); }
+.workspace-description .source-label,
+.workspace-description .source-label.custom {
+  color: var(--ink-2);
+  font-size: 12px;
+}
+.workspace-description .category-tag,
+.workspace-description .category-tag-primary {
+  background: var(--surface-1);
+  border: 1px solid var(--border-subtle);
+  color: var(--ink-1);
+  font-weight: 480;
+}
+.workspace-description .category-tag-secondary {
+  background: transparent;
+  border: 1px solid transparent;
+  color: var(--ink-2);
+}
+.solved-label { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: #7cd49c; }
 .task-categories { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-bottom: 0; }
-.task-categories .text-button { font-size: 12px; margin-left: 4px; }
-.source-link { display: inline-flex; align-items: center; gap: 5px; color: #dfa878; font-size: 12px; margin-bottom: 0; }
-.source-link:hover { color: #f6c499; }
+.task-categories .text-button { font-size: 12px; margin-left: 4px; color: var(--ink-2); }
+.task-categories .text-button:hover { color: var(--ink-0); }
+.source-link { display: inline-flex; align-items: center; gap: 5px; color: var(--ink-2); font-size: 12px; margin-bottom: 0; }
+.source-link:hover { color: var(--ink-0); }
+.workspace-description .markdown-body { font-size: 15px; line-height: 1.78; color: var(--ink-1); }
+.workspace-description .markdown-body > p { margin: 0 0 14px; }
+.workspace-description .markdown-body .katex-display { margin: 20px 0; overflow-x: auto; padding: 4px 0; }
 .workspace-description .markdown-body :not(pre) > code {
-  background: rgba(255, 255, 255, 0.065);
-  border: 1px solid rgba(255, 255, 255, 0.09);
-  color: #f0d5bc;
-  padding: 1px 6px;
-  border-radius: 5px;
-  font-size: 0.9em;
+  background: rgba(255, 255, 255, 0.05);
+  border: 0;
+  color: #dcdde5;
+  padding: 1px 5px;
+  border-radius: 4px;
+  font-size: 0.88em;
 }
-.status-select { background: #303034; border: 1px solid #48484f; border-radius: 4px; color: #b7b7c1; font-size: 12px; padding: 3px 6px; }
+.status-select { background: var(--surface-1); border: 1px solid var(--border-subtle); border-radius: 6px; color: var(--ink-1); font-size: 12px; padding: 3px 8px; }
 .personal-task-note { margin-top: 35px; padding: 15px 17px; border: 1px dashed #4b453f; border-radius: 7px; background: #2b2724; color: #b3a18d; font-size: 12px; line-height: 1.9; }
 .solved-date { color: #777783; font-size: 12px; margin-top: 18px; }
 .task-hint { margin-top: 30px; border-top: 1px solid #3a3a3e; padding-top: 20px; }

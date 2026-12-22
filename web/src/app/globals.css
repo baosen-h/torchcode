@@ -1438,59 +1438,48 @@ body {
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
 }
-/* Structured Problem & Solution Section Cards (Scheme 1 — locale-unified headers) */
+/* Structured Problem & Solution Sections (calm borderless hierarchy — no box-inside-box clutter) */
 .md-structured-card {
-  margin: 16px 0;
-  border-radius: 13px;
-  border: 1px solid var(--border-subtle);
-  background: var(--surface-1);
-  box-shadow: var(--rim-top);
-  overflow: hidden;
+  margin: 26px 0 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  overflow: visible;
 }
 .md-structured-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  padding: 10px 16px;
-  border-bottom: 1px solid var(--border-subtle);
-  background: color-mix(in srgb, var(--surface-2) 55%, var(--surface-1));
+  padding: 0 0 10px;
+  border-bottom: 0;
+  background: transparent;
 }
 .md-structured-title {
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 640;
-  letter-spacing: 0.02em;
-  color: var(--ink-1);
+  letter-spacing: 0.015em;
+  color: var(--ink-0);
 }
 .md-structured-body {
-  padding: 14px 18px 16px;
+  padding: 0;
 }
 .md-structured-body > :first-child { margin-top: 0; }
 .md-structured-body > :last-child { margin-bottom: 0; }
-.md-structured-card.is-signature .md-structured-body,
-.md-structured-card.is-code .md-structured-body,
-.md-structured-card.is-examples .md-structured-body {
-  padding: 0;
-}
-.md-structured-card.is-signature .md-code-block,
-.md-structured-card.is-code .md-code-block,
-.md-structured-card.is-examples .md-code-block {
+.md-structured-card .md-code-block {
   margin: 0;
-  border: 0;
-  border-radius: 0;
-  background: var(--surface-0);
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--surface-1) 72%, var(--surface-0));
   box-shadow: none;
 }
-.md-structured-card.is-signature .md-code-head,
-.md-structured-card.is-examples .md-code-head {
-  background: color-mix(in srgb, var(--surface-1) 50%, var(--surface-0));
-  border-bottom-color: color-mix(in srgb, var(--border-subtle) 70%, transparent);
-}
-.md-structured-card.is-examples .md-structured-body > :not(.md-code-block) {
-  padding-inline: 16px;
+.md-structured-card .md-code-head {
+  background: color-mix(in srgb, var(--surface-1) 92%, var(--surface-0));
+  border-bottom: 1px solid color-mix(in srgb, var(--border-subtle) 80%, transparent);
 }
 .md-structured-card.is-examples .md-structured-body > p:last-child {
-  padding-bottom: 12px;
+  padding-bottom: 4px;
 }
 .button:active:not(:disabled) {
   transform: translateY(0.5px);
@@ -1518,30 +1507,36 @@ body {
   padding-left: 0;
   margin: 0;
   display: grid;
-  gap: 10px;
+  gap: 11px;
 }
 .md-structured-card.is-requirements li,
 .md-structured-card.is-pitfalls li {
   position: relative;
-  padding-left: 18px;
+  padding-left: 16px;
   margin: 0;
-  line-height: 1.68;
+  line-height: 1.78;
+  color: var(--ink-1);
 }
 .md-structured-card.is-requirements li::before,
 .md-structured-card.is-pitfalls li::before {
   content: "";
   position: absolute;
   left: 2px;
-  top: 0.66em;
-  width: 6px;
-  height: 6px;
+  top: 0.72em;
+  width: 5px;
+  height: 5px;
   border-radius: 999px;
-  background: var(--accent-warm);
+  background: var(--ink-2);
+  opacity: 0.55;
 }
 
-/* Structured Example I/O Cards (recessed Input/Output panels + muted explanation footer) */
+/* Structured Example I/O Cards (single clean surface — zero nested frame clutter) */
 .md-structured-card.is-example-io {
+  margin: 22px 0 0;
   padding: 15px 16px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--border-subtle);
+  background: color-mix(in srgb, var(--surface-1) 55%, var(--surface-0));
   display: grid;
   gap: 10px;
 }
@@ -1607,13 +1602,12 @@ body {
   font-size: 0.94em;
 }
 
-/* Collapsible API-recipe scaffold inside problem descriptions */
+/* Collapsible API-recipe scaffold inside problem descriptions (collapsed by default) */
 .md-recipe-scaffold {
-  margin: 16px 0;
-  border-radius: 13px;
+  margin: 24px 0 0;
+  border-radius: 10px;
   border: 1px solid var(--border-subtle);
-  background: var(--surface-1);
-  box-shadow: var(--rim-top);
+  background: color-mix(in srgb, var(--surface-1) 50%, var(--surface-0));
   overflow: hidden;
 }
 .md-recipe-summary {
@@ -1621,14 +1615,19 @@ body {
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  padding: 11px 16px;
+  padding: 11px 15px;
   font-size: 13px;
-  font-weight: 640;
-  color: var(--ink-0);
+  font-weight: 560;
+  color: var(--ink-1);
   cursor: pointer;
   list-style: none;
   user-select: none;
-  background: color-mix(in srgb, var(--surface-2) 55%, var(--surface-1));
+  background: transparent;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+.md-recipe-summary:hover {
+  background: color-mix(in srgb, var(--ink-0) 4%, transparent);
+  color: var(--ink-0);
 }
 .md-recipe-summary::-webkit-details-marker { display: none; }
 .md-recipe-title {
@@ -1636,17 +1635,22 @@ body {
   align-items: center;
   gap: 8px;
 }
+.md-recipe-title::before {
+  content: "▸";
+  font-size: 12px;
+  color: var(--ink-2);
+  transition: transform 150ms ease;
+}
+.md-recipe-scaffold[open] .md-recipe-title::before {
+  transform: rotate(90deg);
+}
 .md-recipe-hint {
-  font-size: 11.5px;
-  font-weight: 540;
-  color: var(--accent-warm);
-  padding: 2px 9px;
-  border-radius: 999px;
-  border: 1px solid color-mix(in srgb, var(--accent-warm) 36%, transparent);
-  background: color-mix(in srgb, var(--accent-warm) 11%, transparent);
+  font-size: 12px;
+  font-weight: 450;
+  color: var(--ink-2);
 }
 .md-recipe-body {
-  padding: 14px 18px 16px;
+  padding: 14px 16px 16px;
   border-top: 1px solid var(--border-subtle);
 }
 .md-recipe-body > :first-child { margin-top: 0; }
@@ -3038,7 +3042,7 @@ html[data-transition-preset="cyber-wipe"] dialog[open] {
   0% { background-position: 0% 50%; }
   100% { background-position: 200% 50%; }
 }
-html[data-style-effect="gradient-title"] main h1,
+html[data-style-effect="gradient-title"] main:not(.workspace) h1,
 html[data-style-effect="gradient-title"] .home-hero-copy h1 {
   background: linear-gradient(90deg, #ffbe98, #e06c38, #facc15, #54cc95, #ffbe98);
   background-size: 200% auto;

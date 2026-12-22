@@ -743,9 +743,9 @@ html[data-theme="light"] .md-code-head {
 }
 html[data-theme="light"] .markdown-body code,
 html[data-theme="light"] .workspace-description .markdown-body :not(pre) > code {
-  background: #e7f0fb;
-  border-color: rgba(23, 56, 122, 0.12);
-  color: #1a3f96;
+  background: rgba(15, 23, 42, 0.055);
+  border: 0;
+  color: #1e293b;
 }
 html[data-theme="light"] .markdown-body pre code {
   background: transparent;
@@ -974,12 +974,17 @@ html[data-theme="light"] .study-card-cover-overlay .haulix-radial-gauge {
 html[data-theme="light"] .study-card-cover-overlay .haulix-radial-label {
   color: #0f172a;
 }
+html[data-theme="light"] .md-structured-card:not(.is-example-io) {
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+}
 html[data-theme="light"] .md-recipe-scaffold {
   background: #f8fafc;
-  border-color: rgba(15, 23, 42, 0.11);
+  border-color: rgba(15, 23, 42, 0.1);
 }
 html[data-theme="light"] .md-recipe-summary {
-  background: #f1f5f9;
+  background: transparent;
   color: #0f172a;
 }
 html[data-theme="light"] .doc-notes-page-heading {

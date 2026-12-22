@@ -540,11 +540,11 @@ export function transformSectionCardsTree(tree: HastRootNode, locale: SectionLoc
           const suffix = recipeMatch[1]?.trim();
           const baseLabel = zh ? "API 实现步骤" : "API Implementation Steps";
           const label = suffix ? `${baseLabel} — ${suffix}` : baseLabel;
-          const hint = zh ? "可折叠脚手架" : "Collapsible Scaffold";
+          const hint = zh ? "需要时展开" : "Expand when needed";
           wrapped.push({
             type: "element",
             tagName: "details",
-            properties: { className: ["md-recipe-scaffold"], open: true },
+            properties: { className: ["md-recipe-scaffold"] },
             children: [
               {
                 type: "element",

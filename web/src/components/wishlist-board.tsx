@@ -349,6 +349,7 @@ export function WishlistBoard({
   const [editingFeedbackDraft, setEditingFeedbackDraft] = useState("");
   const [attachTargetFeedbackId, setAttachTargetFeedbackId] = useState("");
   const fileInput = useRef<HTMLInputElement>(null);
+  const pageRef = useRef<HTMLElement>(null);
   const feedbackFileInput = useRef<HTMLInputElement>(null);
   const timelineFileInput = useRef<HTMLInputElement>(null);
   const selected =
@@ -388,6 +389,10 @@ export function WishlistBoard({
     selectedVisibleIndex >= 0 && selectedVisibleIndex < visible.length - 1
       ? visible[selectedVisibleIndex + 1]
       : null;
+
+  useEffect(() => {
+    pageRef.current?.scrollTo({ top: 0, behavior: "instant" });
+  }, [viewMode, selectedId]);
 
   function openWishDetail(id: string) {
     setSelectedId(id);
@@ -639,7 +644,7 @@ export function WishlistBoard({
   }
 
   return (
-    <main className="wishlist-page">
+    <main className="wishlist-page" ref={pageRef}>
       <div className="wishlist-shell">
       {viewMode !== "compose" && (
       <div className="wishlist-toolbar">

@@ -1,0 +1,50 @@
+{
+  "change": {
+    "id": "fix-wishlist-detail-scroll-and-calm-problem-pane",
+    "date": "2026-12-23",
+    "title": {
+      "zh-CN": "修复许愿详情页桌面端滚动卡死，并全面精修做题页左侧阅读排版与配色克制",
+      "en": "Fix desktop scroll lock on Wish Detail and refine left Problem reading pane hierarchy & palette"
+    },
+    "summary": {
+      "zh-CN": "一次性解决两项高频体验痛点：1) 移除 wishlist.css 中旧分屏布局遗留的 @media (min-width: 1100px) .wishlist-page { overflow: hidden; height: calc(100dvh - 54px); } 锁死规则，并在切换视图/上下条许愿时自动回到顶部，彻底恢复许愿详情页上下顺滑滚动与底部体验反馈完整可见；2) 全面精修 /problems/[id] 左侧题面阅读体验（右侧代码编辑器保持原样）：收敛题头配色（渐变标题特效不再污染做题页标题、难度/来源/分类标签统一低饱和克制色调、删除按钮静默悬停才亮红），取消「架构说明 / 函数签名 / 行为要求」外层嵌套双边框消除盒中盒视觉疲劳，去除行内代码碎框边框让长句自然通读，并将「API 实现步骤」脚手架默认折叠、按需展开。",
+      "en": "Resolved two high-frequency UX issues: (1) removed the legacy split-pane @media (min-width: 1100px) .wishlist-page { overflow: hidden; height: calc(100dvh - 54px); } rule that locked scrolling on Wish Detail pages, added bottom breathing room, and reset scroll position cleanly on view/item changes; (2) calmed and decluttered the left problem reading pane on /problems/[id] while leaving the right code editor untouched — excluded workspace titles from rainbow gradient-title effects, harmonized difficulty/source/category metadata into a restrained palette, flattened structured sections (Architecture, Signature, Requirements) out of nested box-in-box frames, removed choppy inline-code borders, and collapsed API Implementation Steps by default until expanded."
+    }
+  },
+  "problem": {
+    "key": "torchcode-build.collapse-recipe-scaffold-sections",
+    "title": "将题面 Markdown 中的分步脚手架区段归类为默认折叠块",
+    "title_en": "Classify Problem Markdown Sections with Default-Collapsed Recipe Scaffolds",
+    "difficulty": "Easy",
+    "categories": [
+      "Web 开发与数据工程/前端组件与设计系统"
+    ],
+    "description": "实现 `classify_problem_sections(headings: list[str]) -> list[dict]`，按 TorchCode 左侧题面排版规则识别每个二级/三级标题的类型，并将「实现步骤 / API 实现步骤 / Steps」类脚手架标记为默认折叠。\n\n### 函数签名\n```python\ndef classify_problem_sections(headings: list[str]) -> list[dict]:\n    pass\n```\n\n### 行为要求\n- 忽略去空白后为空的标题。\n- 对每个标题返回 `{\"heading\": cleaned, \"kind\": kind, \"collapsible\": bool, \"default_open\": bool}`：\n  - 若标题（忽略大小写）匹配 `steps`、`实现步骤`、`api 实现步骤`、`implementation steps` 或 `recipe`，则 `kind = \"recipe\"`、`collapsible = True`、`default_open = False`；\n  - 若匹配 `signature`、`函数签名` 或 `接口签名`，则 `kind = \"signature\"`、`collapsible = False`、`default_open = True`；\n  - 若匹配 `requirements`、`requirement`、`要求`、`行为要求` 或 `规则`，则 `kind = \"requirements\"`、`collapsible = False`、`default_open = True`；\n  - 其余归为 `kind = \"section\"`、`collapsible = False`、`default_open = True`。\n- 保持原始顺序，不修改输入列表。",
+    "description_en": "Implement `classify_problem_sections(headings: list[str]) -> list[dict]` to classify problem Markdown section headings and mark implementation-step scaffolds as collapsible and closed by default.\n\n### Signature\n```python\ndef classify_problem_sections(headings: list[str]) -> list[dict]:\n    pass\n```\n\n### Requirements\n- Skip headings that are empty after stripping.\n- Return `{'heading': cleaned, 'kind': kind, 'collapsible': bool, 'default_open': bool}` per heading:\n  - Recipe headings (`steps`, `实现步骤`, `api 实现步骤`, `implementation steps`, `recipe`, case-insensitive) -> `kind='recipe', collapsible=True, default_open=False`.\n  - Signature headings (`signature`, `函数签名`, `接口签名`) -> `kind='signature', collapsible=False, default_open=True`.\n  - Requirement headings (`requirements`, `requirement`, `要求`, `行为要求`, `规则`) -> `kind='requirements', collapsible=False, default_open=True`.\n  - All others -> `kind='section', collapsible=False, default_open=True`.",
+    "examples": [
+      {
+        "input": "classify_problem_sections(['函数签名', '行为要求', 'API 实现步骤'])",
+        "output": "[{'heading': '函数签名', 'kind': 'signature', 'collapsible': False, 'default_open': True}, {'heading': '行为要求', 'kind': 'requirements', 'collapsible': False, 'default_open': True}, {'heading': 'API 实现步骤', 'kind': 'recipe', 'collapsible': True, 'default_open': False}]",
+        "explanation": "前两节保持开放展示，实现步骤脚手架默认折叠待按需展开。",
+        "explanation_en": "Signature and requirements stay open; the API steps scaffold collapses by default."
+      }
+    ],
+    "initial_code": "# ✏️ YOUR IMPLEMENTATION HERE\n\ndef classify_problem_sections(headings: list[str]) -> list[dict]:\n    pass\n",
+    "solution": "### 背景与直觉\n左侧题面如果把「API 实现步骤」默认全部展开，会挤占首屏视觉焦点并让读者在看清行为契约前就被实现细节淹没。通过统一的标题分类器，让签名与要求保持轻量平铺、让实现步骤默认折叠，可显著减轻阅读噪音。\n\n### 核心思路与手算推演\n把每个非空标题去除首尾空白并转小写，使用三组精确集合匹配 `recipe` / `signature` / `requirements`，其余回退 `section`。\n\n### 完整代码\n```python\n_RECIPE = {\"steps\", \"实现步骤\", \"api 实现步骤\", \"implementation steps\", \"recipe\"}\n_SIGNATURE = {\"signature\", \"函数签名\", \"接口签名\"}\n_REQUIREMENTS = {\"requirements\", \"requirement\", \"要求\", \"行为要求\", \"规则\"}\n\ndef classify_problem_sections(headings: list[str]) -> list[dict]:\n    result: list[dict] = []\n    for raw in headings:\n        cleaned = raw.strip()\n        if not cleaned:\n            continue\n        key = cleaned.lower()\n        if key in _RECIPE:\n            result.append({\"heading\": cleaned, \"kind\": \"recipe\", \"collapsible\": True, \"default_open\": False})\n        elif key in _SIGNATURE:\n            result.append({\"heading\": cleaned, \"kind\": \"signature\", \"collapsible\": False, \"default_open\": True})\n        elif key in _REQUIREMENTS:\n            result.append({\"heading\": cleaned, \"kind\": \"requirements\", \"collapsible\": False, \"default_open\": True})\n        else:\n            result.append({\"heading\": cleaned, \"kind\": \"section\", \"collapsible\": False, \"default_open\": True})\n    return result\n```\n\n### 复杂度分析\n时间与空间复杂度均为 `O(N)`（哈希集合查询 `O(1)`）。\n\n### 常见误区\n忘记对英文标题调用 `.lower()` 会导致 `Steps` 或 `API 实现步骤` 漏匹配。\n\n**一句话记住**：标题归一化去空白小写后查表归类，只有脚手架默认折叠。",
+    "solution_en": "### Context & Intuition\nExpanding API step scaffolds by default crowds the problem pane before learners scan the core contract. Classifying headings deterministically keeps signature and requirements immediately readable while tucking walkthrough steps behind a default-closed disclosure.\n\n### Core Idea & Hand-Worked Trace\nStrip and lowercase each non-empty heading, look up in three normalized sets (`recipe`, `signature`, `requirements`), and fall back to `section`.\n\n### Complete Code\n```python\n_RECIPE = {\"steps\", \"实现步骤\", \"api 实现步骤\", \"implementation steps\", \"recipe\"}\n_SIGNATURE = {\"signature\", \"函数签名\", \"接口签名\"}\n_REQUIREMENTS = {\"requirements\", \"requirement\", \"要求\", \"行为要求\", \"规则\"}\n\ndef classify_problem_sections(headings: list[str]) -> list[dict]:\n    result: list[dict] = []\n    for raw in headings:\n        cleaned = raw.strip()\n        if not cleaned:\n            continue\n        key = cleaned.lower()\n        if key in _RECIPE:\n            result.append({\"heading\": cleaned, \"kind\": \"recipe\", \"collapsible\": True, \"default_open\": False})\n        elif key in _SIGNATURE:\n            result.append({\"heading\": cleaned, \"kind\": \"signature\", \"collapsible\": False, \"default_open\": True})\n        elif key in _REQUIREMENTS:\n            result.append({\"heading\": cleaned, \"kind\": \"requirements\", \"collapsible\": False, \"default_open\": True})\n        else:\n            result.append({\"heading\": cleaned, \"kind\": \"section\", \"collapsible\": False, \"default_open\": True})\n    return result\n```\n\n### Complexity Analysis\n`O(N)` time and space.\n\n### Common Pitfalls\nSkipping `.lower()` misses capitalized English headings like `Steps` or `Signature`.\n\n**Key Takeaway**: Normalize case and whitespace first; only recipe scaffolds default to collapsed.",
+    "test_cases": [
+      {
+        "id": "classifies_recipe_collapsed_by_default",
+        "name": "脚手架区段默认折叠且大小写不敏感",
+        "enabled": true,
+        "code": "out = classify_problem_sections(['  函数签名 ', 'Requirements', 'API 实现步骤', 'Steps'])\nassert [x['kind'] for x in out] == ['signature', 'requirements', 'recipe', 'recipe']\nassert out[2]['collapsible'] is True and out[2]['default_open'] is False\nassert out[3]['collapsible'] is True and out[3]['default_open'] is False"
+      },
+      {
+        "id": "skips_blank_and_handles_general_sections",
+        "name": "忽略空标题并将其他章节归为普通展开块",
+        "enabled": true,
+        "code": "src = ['', '   ', '架构说明']\nout = classify_problem_sections(src)\nassert out == [{'heading': '架构说明', 'kind': 'section', 'collapsible': False, 'default_open': True}]\nassert len(src) == 3"
+      }
+    ]
+  }
+}
