@@ -1414,11 +1414,15 @@ html[data-theme="light"] .workspace-mode-switch button.is-active.is-learn {
   color: #9f330d;
 }
 html[data-theme="light"] .intuition-cockpit {
-  background:
-    radial-gradient(ellipse 70% 34% at 18% 0%, rgba(200, 75, 28, 0.055), transparent 72%),
-    radial-gradient(ellipse 48% 28% at 86% 6%, rgba(59, 130, 246, 0.04), transparent 68%),
-    #f6f8fb;
+  background: #f8fafc;
 }
+html[data-theme="light"] .intuition-cockpit .tok-keyword { color: #1d4ed8; }
+html[data-theme="light"] .intuition-cockpit .tok-control { color: #7e22ce; }
+html[data-theme="light"] .intuition-cockpit .tok-string { color: #b45309; }
+html[data-theme="light"] .intuition-cockpit .tok-func { color: #0f766e; }
+html[data-theme="light"] .intuition-cockpit .tok-type { color: #0369a1; }
+html[data-theme="light"] .intuition-cockpit .tok-number { color: #15803d; }
+html[data-theme="light"] .intuition-cockpit .tok-comment { color: #64748b; }
 html[data-theme="light"] .intuition-header-title {
   color: #0f172a;
 }
@@ -1429,7 +1433,7 @@ html[data-theme="light"] .intuition-spark .markdown-body code,
 html[data-theme="light"] .intuition-takeaway-body .markdown-body code,
 html[data-theme="light"] .intuition-feedback-body .markdown-body code {
   background: rgba(15, 23, 42, 0.06);
-  color: #9a3412;
+  color: #0f172a;
 }
 html[data-theme="light"] .intuition-takeaway {
   border-color: rgba(15, 23, 42, 0.1);
@@ -1445,7 +1449,7 @@ html[data-theme="light"] .intuition-seg {
   background: rgba(15, 23, 42, 0.14);
 }
 html[data-theme="light"] .intuition-seg.is-current {
-  background: #c84b1c;
+  background: #0f172a;
 }
 html[data-theme="light"] .intuition-seg.is-ok {
   background: #15803d;
@@ -1474,17 +1478,17 @@ html[data-theme="light"] .intuition-step-dot {
   background: rgba(15, 23, 42, 0.2);
 }
 html[data-theme="light"] .intuition-step-dot.is-active {
-  background: #c84b1c;
+  background: #0f172a;
 }
 html[data-theme="light"] .intuition-code-frame {
   background: #ffffff;
   box-shadow: 0 2px 10px -4px rgba(15, 23, 42, 0.08);
 }
 html[data-theme="light"] .intuition-code-bar {
-  background: #f8fafc;
+  background: #f1f5f9;
 }
 html[data-theme="light"] .intuition-code-prompt {
-  color: #b53d12;
+  color: #475569;
 }
 html[data-theme="light"] .intuition-code-prompt.is-ok {
   color: #15803d;
@@ -1505,9 +1509,9 @@ html[data-theme="light"] .intuition-code-row.is-target.is-wrong {
   background: rgba(198, 55, 55, 0.07);
 }
 html[data-theme="light"] .intuition-slot {
-  background: #fff7f3;
-  border-color: rgba(200, 75, 28, 0.45);
-  color: #9a3412;
+  background: #f1f5f9;
+  border-color: rgba(15, 23, 42, 0.28);
+  color: #0f172a;
 }
 html[data-theme="light"] .intuition-code-row.is-filled .intuition-slot {
   border-color: rgba(21, 128, 73, 0.45);
@@ -1519,8 +1523,13 @@ html[data-theme="light"] .intuition-option-btn {
   color: #0f172a;
 }
 html[data-theme="light"] .intuition-option-btn:hover {
-  border-color: rgba(200, 75, 28, 0.42);
-  background: #fffaf7;
+  border-color: rgba(15, 23, 42, 0.24);
+  background: #f8fafc;
+}
+html[data-theme="light"] .intuition-option-btn:hover .intuition-choice-key {
+  border-color: rgba(15, 23, 42, 0.22);
+  background: #e2e8f0;
+  color: #0f172a;
 }
 html[data-theme="light"] .intuition-option-btn.is-correct {
   background: rgba(21, 128, 73, 0.07);
@@ -1537,13 +1546,22 @@ html[data-theme="light"] .intuition-option-feedback.is-ok .intuition-feedback-ta
   color: #15803d;
 }
 html[data-theme="light"] .intuition-option-feedback.is-nudge .intuition-feedback-tag {
-  background: rgba(200, 75, 28, 0.12);
-  color: #9a3412;
+  background: rgba(198, 55, 55, 0.12);
+  color: #991b1b;
 }
 html[data-theme="light"] .intuition-next-step-btn {
-  background: rgba(200, 75, 28, 0.1);
-  border-color: rgba(200, 75, 28, 0.35);
-  color: #9a3412;
+  background: #f1f5f9;
+  border-color: rgba(15, 23, 42, 0.2);
+  color: #0f172a;
+}
+html[data-theme="light"] .intuition-action-dock {
+  background: #ffffff;
+  border-top-color: rgba(15, 23, 42, 0.1);
+}
+html[data-theme="light"] .intuition-load-btn {
+  background: #f1f5f9;
+  border-color: rgba(15, 23, 42, 0.18);
+  color: #0f172a;
 }
 html[data-theme="light"] .intuition-action-dock.is-cleared .intuition-dock-status {
   color: #15803d;

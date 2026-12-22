@@ -1747,7 +1747,7 @@ export const ENGLISH: Record<string, string> = {
   "✦ 核心直觉全通！点击载入完整代码运行测试": "✦ All intuition checks mastered! Load full code to run tests",
   "快捷键 1–3 选答 · ← → 切步": "Keys 1–3 to pick · ← → to step",
   "快捷键 1–3 选答": "Keys 1–3 to pick",
-  "同时支持「新建整题」与「局部微调补丁」：修改已有大题的一小段代码/题解时，复制局部修改指南发给 Web AI，贴回几行补丁 JSON 即可秒级应用，未提及部分原样保留。": "Supports both full problem imports and surgical partial patches: copy the Quick Patch Guide for Web AI, paste back a tiny JSON patch to update only what changed while keeping every untouched field intact.",
+  "复制上方统一 AI 格式指南发给任意 Web AI，一份指南同时支持「新建整题」与「局部微调补丁」（未提及字段自动原样保留）。": "Copy the unified AI Format Guide above for any Web AI—one guide handles both full problem creation and surgical partial patches (untouched fields stay intact).",
   "复制局部修改指南": "Copy quick patch guide",
   "已复制局部修改指南": "Patch guide copied",
   "无法复制局部修改指南，请检查剪贴板权限。": "Could not copy the patch guide. Check clipboard permissions.",

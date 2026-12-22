@@ -236,6 +236,17 @@ export function IntuitionPlayPane({
     const dedented = dedentChallengeLines(ch);
     const localizedConcept = t(ch.conceptTag);
 
+    const maxChoiceLen = Math.max(...ch.choices.map((c) => c.label.length), 0);
+    const optionGridCols =
+      ch.choices.length === 2 && maxChoiceLen <= 38
+        ? 2
+        : ch.choices.length === 4 && maxChoiceLen <= 38
+          ? 2
+          : ch.choices.length === 3 && maxChoiceLen <= 22
+            ? 3
+            : 1;
+    const selectedChoice = chosenIdx !== undefined ? ch.choices[chosenIdx] : null;
+
     return (
       <motion.section
         key={ch.id}
@@ -316,7 +327,11 @@ export function IntuitionPlayPane({
           </div>
         </div>
 
-        <div className="intuition-option-deck" role="group" aria-label={localizedConcept}>
+        <div
+          className={`intuition-option-deck ${optionGridCols > 1 ? `is-grid-${optionGridCols}` : ""}`}
+          role="group"
+          aria-label={localizedConcept}
+        >
           {ch.choices.map((choice, cIdx) => {
             const isSelected = chosenIdx === cIdx;
             const stateCls = isSelected
@@ -325,62 +340,63 @@ export function IntuitionPlayPane({
                 : "is-wrong"
               : "";
             return (
-              <div key={`${ch.id}-${cIdx}`} className="intuition-option-item">
-                <button
-                  type="button"
-                  aria-pressed={isSelected}
-                  className={`intuition-option-btn ${stateCls}`}
-                  onClick={() => pickChoice(ch.id, cIdx, choice.isCorrect)}
-                >
-                  <span className="intuition-option-main">
-                    <span className="intuition-choice-key" aria-hidden="true">
-                      {CHOICE_LETTERS[cIdx] ?? cIdx + 1}
-                    </span>
-                    <code>
-                      <HighlightedCode text={choice.label} />
-                    </code>
+              <button
+                key={`${ch.id}-${cIdx}`}
+                type="button"
+                aria-pressed={isSelected}
+                className={`intuition-option-btn ${stateCls}`}
+                onClick={() => pickChoice(ch.id, cIdx, choice.isCorrect)}
+              >
+                <span className="intuition-option-main">
+                  <span className="intuition-choice-key" aria-hidden="true">
+                    {CHOICE_LETTERS[cIdx] ?? cIdx + 1}
                   </span>
-                  {isSelected && (
-                    <span className="intuition-option-icon" aria-hidden="true">
-                      {choice.isCorrect ? <CheckCircle2 size={17} /> : <XCircle size={17} />}
-                    </span>
-                  )}
-                </button>
-                <AnimatePresence initial={false}>
-                  {isSelected && (
-                    <motion.div
-                      initial={{ opacity: 0, y: -4 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      exit={{ opacity: 0, y: -4 }}
-                      transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
-                      className={`intuition-option-feedback ${choice.isCorrect ? "is-ok" : "is-nudge"}`}
-                    >
-                      <span className="intuition-feedback-tag">
-                        {choice.isCorrect ? t("✓ 命中直觉") : t("再想一步")}
-                      </span>
-                      <div className="intuition-feedback-body">
-                        <MarkdownContent>{choice.hint}</MarkdownContent>
-                      </div>
-                      {choice.isCorrect && nextUnsolved >= 0 && (
-                        <button
-                          type="button"
-                          className="intuition-next-step-btn"
-                          onClick={() => {
-                            playSfx("tab");
-                            setActiveIndex(nextUnsolved);
-                          }}
-                        >
-                          {t("下一处直觉")}
-                          <ArrowRight size={13} />
-                        </button>
-                      )}
-                    </motion.div>
-                  )}
-                </AnimatePresence>
-              </div>
+                  <code>
+                    <HighlightedCode text={choice.label} />
+                  </code>
+                </span>
+                {isSelected && (
+                  <span className="intuition-option-icon" aria-hidden="true">
+                    {choice.isCorrect ? <CheckCircle2 size={17} /> : <XCircle size={17} />}
+                  </span>
+                )}
+              </button>
             );
           })}
         </div>
+
+        <AnimatePresence initial={false}>
+          {selectedChoice && (
+            <motion.div
+              key={`${ch.id}-fb-${chosenIdx}`}
+              initial={{ opacity: 0, y: -4 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -4 }}
+              transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+              className={`intuition-option-feedback ${selectedChoice.isCorrect ? "is-ok" : "is-nudge"}`}
+            >
+              <span className="intuition-feedback-tag">
+                {selectedChoice.isCorrect ? t("✓ 命中直觉") : t("再想一步")}
+              </span>
+              <div className="intuition-feedback-body">
+                <MarkdownContent>{selectedChoice.hint}</MarkdownContent>
+              </div>
+              {selectedChoice.isCorrect && nextUnsolved >= 0 && (
+                <button
+                  type="button"
+                  className="intuition-next-step-btn"
+                  onClick={() => {
+                    playSfx("tab");
+                    setActiveIndex(nextUnsolved);
+                  }}
+                >
+                  {t("下一处直觉")}
+                  <ArrowRight size={13} />
+                </button>
+              )}
+            </motion.div>
+          )}
+        </AnimatePresence>
       </motion.section>
     );
   }
@@ -560,42 +576,42 @@ export function IntuitionPlayPane({
               </p>
             </div>
           )}
-
-          <footer className={`intuition-action-dock ${allCleared ? "is-cleared" : ""}`}>
-            <div className="intuition-dock-copy">
-              <span className="intuition-dock-status">
-                {allCleared
-                  ? t("✦ 核心直觉全通！点击载入完整代码运行测试")
-                  : t("直觉打通后一键切回完整工程验证")}
-              </span>
-              {viewMode === "focus" && totalChallenges > 0 && (
-                <span className="intuition-dock-kbd">
-                  {totalChallenges > 1
-                    ? t("快捷键 1–3 选答 · ← → 切步")
-                    : t("快捷键 1–3 选答")}
-                </span>
-              )}
-            </div>
-            <div className="intuition-footer-actions">
-              <button type="button" className="button button-small" onClick={onSwitchToCode}>
-                <Code2 size={14} />
-                {t("切回完整代码")}
-              </button>
-              {playbook.referenceCode && onLoadFullCodeAndRun && (
-                <button
-                  type="button"
-                  className="button button-small button-primary"
-                  onClick={() => onLoadFullCodeAndRun(playbook.referenceCode)}
-                >
-                  <Play size={13} />
-                  {t("载入完整代码并跑通测试")}
-                  <ArrowRight size={13} />
-                </button>
-              )}
-            </div>
-          </footer>
         </div>
       </div>
+
+      <footer className={`intuition-action-dock ${allCleared ? "is-cleared" : ""}`}>
+        <div className="intuition-dock-copy">
+          <span className="intuition-dock-status">
+            {allCleared
+              ? t("✦ 核心直觉全通！点击载入完整代码运行测试")
+              : t("直觉打通后一键切回完整工程验证")}
+          </span>
+          {viewMode === "focus" && totalChallenges > 0 && (
+            <span className="intuition-dock-kbd">
+              {totalChallenges > 1
+                ? t("快捷键 1–3 选答 · ← → 切步")
+                : t("快捷键 1–3 选答")}
+            </span>
+          )}
+        </div>
+        <div className="intuition-footer-actions">
+          <button type="button" className="button button-small" onClick={onSwitchToCode}>
+            <Code2 size={14} />
+            {t("切回完整代码")}
+          </button>
+          {playbook.referenceCode && onLoadFullCodeAndRun && (
+            <button
+              type="button"
+              className={`button button-small ${allCleared ? "button-primary" : "intuition-load-btn"}`}
+              onClick={() => onLoadFullCodeAndRun(playbook.referenceCode)}
+            >
+              <Play size={13} />
+              {t("载入完整代码并跑通测试")}
+              <ArrowRight size={13} />
+            </button>
+          )}
+        </div>
+      </footer>
     </div>
   );
 }

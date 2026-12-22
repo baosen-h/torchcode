@@ -1,0 +1,50 @@
+{
+  "change": {
+    "id": "unified-ai-format-guide-and-cohesive-easy-learning-palette",
+    "date": "2026-12-23",
+    "title": {
+      "zh-CN": "重构统一精简版 Web AI 出题指南与分类去重，并全面统一「轻松学」配色与全幅布局",
+      "en": "Unify & streamline the Web AI Format Guide with topic deduplication, and harmonize Easy Learning's palette and full-bleed layout"
+    },
+    "summary": {
+      "zh-CN": "同步关闭两条核心体验愿望：1) 彻底重构 `format.md` 为一份纯粹面向 AI 的模块化统一指南——将「新建整题 (`torchcode-problems`)」与「局部微调 (`torchcode-problem-patch`)」合一，移除冗余的第二份局部修改按钮、末尾本地终端 `导入命令` 与重复规则，修正示例分类冲突（对齐 `推理、解码与量化/KV Cache`），并在附带题库分类树时自动折叠同一领域下重叠子标签（如 `二叉树` / `二叉树与树结构`、`DFS` / `DFS / BFS 与回溯`）；2) 全面重调「轻松学」视觉与布局：移除左上角发褐的径向渐变和发黄/暗橙虚线提示，背景、代码块、内联代码与高亮 Token 与左侧题面完全同源；取消 880px 窄栏限制并把底部操作栏稳固贴底，彻底消除左右留白与底部 1/3 死黑空洞；短选项自动切换 2–3 列紧凑卡片网格，不再拉伸成空荡长条。",
+      "en": "Completed two focused upgrades: 1) Rebuilt `format.md` into one clean, modular, purely agent-friendly guide unifying full creation (`torchcode-problems`) and surgical patching (`torchcode-problem-patch`), removed the redundant separate patch-guide button and local CLI `导入命令` noise, aligned example categories to `推理、解码与量化/KV Cache`, and added intra-domain overlapping sub-topic deduplication when appending the live category taxonomy; 2) Overhauled Easy Learning's palette and proportions to match the problem pane natively—removing the muddy brownish radial glow, yellowish prompt text, and muted orange dashed highlight; brightening code tokens; expanding to full pane width with a grounded pinned bottom dock (eliminating side gutters and the bottom black void); and rendering compact choices in responsive 2–3 column grids instead of hollow full-width strips."
+    }
+  },
+  "problem": {
+    "key": "torchcode-build.dedupe-overlapping-taxonomy-topics",
+    "title": "为 AI 分类树提示词折叠重叠子类标签",
+    "title_en": "Deduplicate Overlapping Sub-Topics for AI Taxonomy Prompts",
+    "difficulty": "Easy",
+    "categories": [
+      "Web 开发与数据工程/前端组件与设计系统"
+    ],
+    "description": "当题库同一一级领域下同时存在重叠子标签（例如 `二叉树` 与 `二叉树与树结构`，或 `DFS` 与 `DFS / BFS 与回溯`）时，直接全部喂给 Web AI 会导致分类漂移。请实现 `dedupe_overlapping_topics(topics: list[tuple[str, int]]) -> list[str]`，按规范折叠冗余窄标签，输出按题量降序排列的规范子标签列表。\n\n### 函数签名\n```python\ndef dedupe_overlapping_topics(topics: list[tuple[str, int]]) -> list[str]:\n    pass\n```\n\n### 行为要求\n- 每个输入元组为 `(name, count)`，其中 `name` 为子类名，`count` 为该子类下题数。\n- 归一化键 `norm(s)` 定义为：去除空白与分隔符 `/ · - _ | 、 , ， ( ) （ ）` 并转小写；分词集合 `segs(s)` 按上述符号及中文连词 `与`、`和`、`及` 切分并转小写。\n- 按标签字符长度降序、题量降序、名称字典序依次考虑保留候选：若当前候选 `t` 的归一化键与已保留标签完全相同，或被某个更长已保留标签包含（满足 `norm(t) in segs(kept)` 或 `len(norm(t)) >= 2 and norm(kept).startswith(norm(t))`）且 `count <= max(kept_count, 2)`，则折叠丢弃 `t`。\n- 返回最终保留的标签原名列表，按 `count` 降序、名称字典序升序排列。",
+    "description_en": "When a single top-level domain contains near-duplicate sub-topics (such as `二叉树` alongside `二叉树与树结构`, or `DFS` alongside `DFS / BFS 与回溯`), appending all of them to a Web AI prompt causes inconsistent classification. Implement `dedupe_overlapping_topics(topics: list[tuple[str, int]]) -> list[str]` to suppress redundant narrow tags and return canonical topics sorted by count descending.\n\n### Signature\n```python\ndef dedupe_overlapping_topics(topics: list[tuple[str, int]]) -> list[str]:\n    pass\n```\n\n### Requirements\n- Each input tuple is `(name, count)`.\n- `norm(s)` lowercases `s` and strips whitespace and separators `/ · - _ | 、 , ， ( ) （ ）`; `segs(s)` splits lowercased `s` by those separators plus `与`, `和`, `及`.\n- Evaluate candidates by `(-len(name.strip()), -count, name.strip())`: suppress candidate `t` if an already-kept canonical topic `k` has the same `norm`, OR (`norm(t) in segs(k)` or `len(norm(t)) >= 2 and norm(k).startswith(norm(t))`) while `count <= max(k_count, 2)`.\n- Return kept raw names sorted by `(-count, name)`.",
+    "examples": [
+      {
+        "input": "dedupe_overlapping_topics([('DFS', 1), ('DFS / BFS 与回溯', 6), ('二叉树', 2), ('二叉树与树结构', 5)])",
+        "output": "['DFS / BFS 与回溯', '二叉树与树结构']",
+        "explanation": "`DFS` 被 `DFS / BFS 与回溯` 分词包含且题量较小，`二叉树` 是 `二叉树与树结构` 前缀且题量较小，均被折叠。",
+        "explanation_en": "`DFS` is a segment of `DFS / BFS 与回溯` and `二叉树` is a prefix of `二叉树与树结构`; both lower-count shadows are collapsed."
+      }
+    ],
+    "initial_code": "# ✏️ YOUR IMPLEMENTATION HERE\n\ndef dedupe_overlapping_topics(topics: list[tuple[str, int]]) -> list[str]:\n    pass\n",
+    "solution": "### 背景与直觉\n用户长期建题后，同一领域很容易留下短别名与复合规范名并存的历史包袱。在不破坏数据库的前提下，于组装 Web AI 提示词时做一次确定性去重，就能显著提升 AI 归类一致性。\n\n### 核心思路与手算推演\n先按长度从长到短处理，确保更完整的复合标签（如 `DFS / BFS 与回溯`）先进入 `kept`；再对每个更短候选判断归一化等价、分词包含或前缀包含，并在不违背高题量保护阈值 `max(kept_count, 2)` 时抑制冗余短标签；最后按题量降序输出。\n\n### 完整代码\n```python\nimport re\n\ndef dedupe_overlapping_topics(topics: list[tuple[str, int]]) -> list[str]:\n    def norm(s: str) -> str:\n        return re.sub(r\"[\\s/·\\-_|、,，()（）]+\", \"\", s.strip().lower())\n\n    def segs(s: str) -> set[str]:\n        return {p for p in re.split(r\"[\\s/·\\-_|、,，()（）与和及]+\", s.strip().lower()) if p}\n\n    ranked = sorted(\n        [(name.strip(), count) for name, count in topics if name.strip()],\n        key=lambda item: (-len(item[0]), -item[1], item[0]),\n    )\n    kept: list[tuple[str, int, str, set[str]]] = []\n    for name, count in ranked:\n        n_key = norm(name)\n        if not n_key:\n            continue\n        shadowed = any(\n            k_norm == n_key\n            or (\n                (n_key in k_segs or (len(n_key) >= 2 and k_norm.startswith(n_key) and len(k_norm) > len(n_key)))\n                and count <= max(k_count, 2)\n            )\n            for _, k_count, k_norm, k_segs in kept\n        )\n        if not shadowed:\n            kept.append((name, count, n_key, segs(name)))\n    kept.sort(key=lambda item: (-item[1], item[0]))\n    return [item[0] for item in kept]\n```\n\n### 复杂度分析\n设同领域子标签数为 `M`，时间复杂度 `O(M^2)`（单个领域内 `M` 通常小于 20，开销可忽略），空间复杂度 `O(M)`。\n\n### 常见误区\n- 未先按长度降序排列就扫描，会导致短标签先入队而无法被长规范标签折叠。\n- 缺少题量保护条件 `count <= max(k_count, 2)`，可能误杀一个已有大量题目的独立热门子标签。\n\n**一句话记住**：先长后短建立规范集，分词或前缀被涵盖且未占主导的短标签直接折叠。",
+    "solution_en": "### Context & Intuition\nOver time, a single domain accumulates both short legacy aliases and richer composite sub-topics. Deterministically deduplicating the prompt list preserves the database untouched while giving Web AI an unambiguous taxonomy.\n\n### Core Idea & Hand-Worked Trace\nSort longer composite labels first so canonical names enter `kept` before shorter aliases. Suppress any shorter candidate matched by normalized equality, segment containment, or prefix containment whenever `count <= max(k_count, 2)`, then sort kept topics by count descending.\n\n### Complete Code\n```python\nimport re\n\ndef dedupe_overlapping_topics(topics: list[tuple[str, int]]) -> list[str]:\n    def norm(s: str) -> str:\n        return re.sub(r\"[\\s/·\\-_|、,，()（）]+\", \"\", s.strip().lower())\n\n    def segs(s: str) -> set[str]:\n        return {p for p in re.split(r\"[\\s/·\\-_|、,，()（）与和及]+\", s.strip().lower()) if p}\n\n    ranked = sorted(\n        [(name.strip(), count) for name, count in topics if name.strip()],\n        key=lambda item: (-len(item[0]), -item[1], item[0]),\n    )\n    kept: list[tuple[str, int, str, set[str]]] = []\n    for name, count in ranked:\n        n_key = norm(name)\n        if not n_key:\n            continue\n        shadowed = any(\n            k_norm == n_key\n            or (\n                (n_key in k_segs or (len(n_key) >= 2 and k_norm.startswith(n_key) and len(k_norm) > len(n_key)))\n                and count <= max(k_count, 2)\n            )\n            for _, k_count, k_norm, k_segs in kept\n        )\n        if not shadowed:\n            kept.append((name, count, n_key, segs(name)))\n    kept.sort(key=lambda item: (-item[1], item[0]))\n    return [item[0] for item in kept]\n```\n\n### Complexity Analysis\n`O(M^2)` time and `O(M)` space for `M` topics in a domain.\n\n### Common Pitfalls\n- Iterating in arbitrary order lets short aliases enter `kept` before richer composite topics.\n- Omitting the dominance guard (`count <= max(k_count, 2)`) can hide a high-volume standalone topic.\n\n**Key Takeaway**: Rank longer canonical labels first, collapse subsumed lower-count aliases, then sort by activity.",
+    "test_cases": [
+      {
+        "id": "collapse_shadows",
+        "name": "折叠重叠短标签并按题量降序返回",
+        "enabled": true,
+        "code": "res = dedupe_overlapping_topics([('DFS', 1), ('DFS / BFS 与回溯', 6), ('二叉树', 2), ('二叉树与树结构', 5), ('动态规划', 4)])\nassert res == ['DFS / BFS 与回溯', '二叉树与树结构', '动态规划']"
+      },
+      {
+        "id": "keep_dominant_short",
+        "name": "题量显著领先的独立短标签予以保留",
+        "enabled": true,
+        "code": "res = dedupe_overlapping_topics([('DFS', 12), ('DFS / BFS 与回溯', 2)])\nassert res == ['DFS', 'DFS / BFS 与回溯']"
+      }
+    ]
+  }
+}

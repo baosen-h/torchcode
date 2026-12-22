@@ -159,3 +159,73 @@ export function countCategoryProblems(tasks: Task[], categories?: Category[]) {
   }
   return counts;
 }
+
+function normalizeTopicKey(label: string): string {
+  return label
+    .normalize("NFKC")
+    .toLowerCase()
+    .replace(/[\s/·\-_|、,，()（）]+/g, "");
+}
+
+function splitTopicSegments(label: string): string[] {
+  return label
+    .normalize("NFKC")
+    .toLowerCase()
+    .split(/[\s/·\-_|、,，与和及]+/)
+    .map((part) => part.trim())
+    .filter(Boolean);
+}
+
+/**
+ * Deduplicate overlapping sub-topics within a single domain when generating Web AI prompts.
+ * Example: collapses shadow short tags like `二叉树` when `二叉树与树结构` exists in the same domain,
+ * or `DFS` when `DFS / BFS 与回溯` exists, keeping the richer canonical sub-topic so AI classifies consistently.
+ */
+export function selectCanonicalTopicsForPrompt(
+  topics: Category[],
+  label: CategoryLabel,
+  counts?: Map<string, { total: number; solved: number }>,
+): Category[] {
+  const ranked = [...topics].sort((a, b) => {
+    const labelA = label(a).trim();
+    const labelB = label(b).trim();
+    const countA = counts?.get(a.id)?.total ?? 0;
+    const countB = counts?.get(b.id)?.total ?? 0;
+    // Prefer richer composite labels first when checking subsumption, breaking ties by task count
+    if (labelB.length !== labelA.length) return labelB.length - labelA.length;
+    if (countB !== countA) return countB - countA;
+    return labelA.localeCompare(labelB);
+  });
+
+  const kept: Array<{ cat: Category; norm: string; segs: string[]; count: number }> = [];
+  for (const cat of ranked) {
+    const raw = label(cat).trim();
+    const norm = normalizeTopicKey(raw);
+    if (!norm) continue;
+    const segs = splitTopicSegments(raw);
+    const count = counts?.get(cat.id)?.total ?? 0;
+
+    const shadowed = kept.some((existing) => {
+      if (existing.norm === norm) return true;
+      // If this shorter topic is already a complete segment or strict prefix of a richer canonical topic
+      // in the same domain (e.g. `DFS` inside `DFS / BFS 与回溯`, `二叉树` inside `二叉树与树结构`),
+      // suppress the redundant narrower duplicate unless it overwhelmingly dominates in problem count.
+      const isContained =
+        existing.segs.includes(norm) ||
+        (norm.length >= 2 && existing.norm.startsWith(norm) && existing.norm.length > norm.length);
+      if (!isContained) return false;
+      return count <= Math.max(existing.count, 2);
+    });
+
+    if (!shadowed) {
+      kept.push({ cat, norm, segs, count });
+    }
+  }
+
+  return kept
+    .sort((a, b) => {
+      if (b.count !== a.count) return b.count - a.count;
+      return label(a.cat).localeCompare(label(b.cat));
+    })
+    .map((item) => item.cat);
+}

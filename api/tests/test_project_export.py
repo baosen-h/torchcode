@@ -986,6 +986,22 @@ class ProjectExportTests(unittest.TestCase):
             self.assertIn("固定上下限", text)
             self.assertIn("完整、连贯的思维链", text)
 
+        # Unified format.md: both creation + patch modes, canonical categories, zero local CLI clutter
+        self.assertIn("torchcode-problems", format_md)
+        self.assertIn("torchcode-problem-patch", format_md)
+        self.assertIn("推理、解码与量化/KV Cache", format_md)
+        self.assertNotIn("注意力与模型结构/KV Cache", format_md)
+        self.assertNotIn("推理与量化部署/量化", format_md)
+        self.assertNotIn("## 导入命令", format_md)
+        self.assertNotIn("import_problems.py", format_md)
+
+        example_json = json.loads(
+            (Path(__file__).resolve().parents[2] / "web/public/problem-import/example.json").read_text(encoding="utf-8")
+        )
+        self.assertEqual(example_json["format"], "torchcode-problems")
+        self.assertIn("### 背景与直觉", example_json["problems"][0]["solution"])
+        self.assertIn("**一句话记住**", example_json["problems"][0]["solution"])
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -3,7 +3,7 @@
 import { type ChangeEvent, type ReactNode, useMemo, useRef, useState } from "react";
 import { ClipboardPaste, Copy, Download, FileUp, Sparkles, Upload } from "lucide-react";
 import { API_BASE, api, errorMessage, problemTitle, type Task } from "@/lib/api";
-import { groupCategoriesByLayer } from "@/lib/categories";
+import { countCategoryProblems, groupCategoriesByLayer, selectCanonicalTopicsForPrompt } from "@/lib/categories";
 import { useLanguage } from "@/lib/i18n";
 import { useLibrary } from "./library-provider";
 import {
@@ -56,45 +56,6 @@ export type ProblemImportReport = {
   problems: ProblemImportItem[];
   quality_summary?: PackQualitySummary | null;
 };
-
-const QUICK_PATCH_GUIDE = `# TorchCode 已有题目局部微调指南（增量补丁 · 无需重写整题）
-
-当只需要修改已有大题的**一小部分代码、题干、题解、测试用例或轻松学直觉卡片**时，**请勿重写整道题**！
-只输出下面这个超轻量 \`torchcode-problem-patch\` JSON 代码块（不要多余寒暄），未提及的所有字段会自动 100% 原样保留：
-
-\`\`\`json
-{
-  "format": "torchcode-problem-patch",
-  "version": 1,
-  "patches": [
-    {
-      "problem_number": 352,
-      "title": "可选：原题标题（也可用 target_id 精确指定）",
-      "edits": [
-        {
-          "field": "solution",
-          "find": "原内容中唯一匹配的旧片段",
-          "replace": "修改后的新片段"
-        }
-      ],
-      "set": {
-        "initial_code": "可选：仅当需要整段替换某个字段时才写；不改的字段全部省略"
-      },
-      "add_test_cases": [
-        { "id": "edge-1", "name": "新增边界用例", "code": "assert ...", "enabled": true }
-      ]
-    }
-  ]
-}
-\`\`\`
-
-规则：
-1. 局部改几行优先用 \`edits\`（\`field\` 支持 \`title\` / \`title_en\` / \`description\` / \`description_en\` / \`initial_code\` / \`solution\` / \`solution_en\`）；\`find\` 必须精确匹配原内容（可带 1–2 行上下文保证唯一）。
-2. 只改某个完整字段（如仅更新 \`intuition\` 轻松学卡片或 \`initial_code\`）放进 \`set\`；新增/更新单条测试用 \`add_test_cases\`，删除测试用 \`remove_test_case_ids\`。
-3. 严格合法 RFC 8259 JSON（字符串内反斜杠双写，换行写 \`\\n\`，无注释和尾随逗号）。
-
----
-请告诉我你想修改哪道题的哪一小部分：`;
 
 function submitPack(content: string, endpoint: string) {
   return api<ProblemImportReport>(endpoint, { method: "POST", body: content });
@@ -272,7 +233,7 @@ export function ProblemImport({ onClose, onImported, existingTasks = [] }: {
   existingTasks?: Task[];
 }) {
   const { t, categoryLabel } = useLanguage();
-  const { categories } = useLibrary();
+  const { categories, tasks } = useLibrary();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [inputMode, setInputMode] = useState<"paste" | "file">("paste");
   const [pastedText, setPastedText] = useState("");
@@ -282,7 +243,6 @@ export function ProblemImport({ onClose, onImported, existingTasks = [] }: {
   const [replaceTargets, setReplaceTargets] = useState<Map<string, string>>(() => new Map());
   const [error, setError] = useState("");
   const [hasCopied, setHasCopied] = useState(false);
-  const [hasCopiedPatchGuide, setHasCopiedPatchGuide] = useState(false);
   const [isBusy, setIsBusy] = useState(false);
 
   const autoMatchedProblems = useMemo(
@@ -292,22 +252,25 @@ export function ProblemImport({ onClose, onImported, existingTasks = [] }: {
 
   function formatCurrentCategoryTree(): string {
     const grouped = groupCategoriesByLayer(categories);
+    const counts = countCategoryProblems(tasks, categories);
     const lines: string[] = [];
     for (const { category, children } of grouped.domains) {
       const domainName = categoryLabel(category);
-      if (children.length) {
-        const topics = children.map((child) => `\`${categoryLabel(child)}\``).join("、");
+      const cleanChildren = selectCanonicalTopicsForPrompt(children, categoryLabel, counts);
+      if (cleanChildren.length) {
+        const topics = cleanChildren.map((child) => `\`${categoryLabel(child)}\``).join("、");
         lines.push(`- **${domainName}**：${topics}`);
       } else {
         lines.push(`- **${domainName}**`);
       }
     }
-    if (grouped.orphanTopics.length) {
-      const orphans = grouped.orphanTopics.map((topic) => `\`${categoryLabel(topic)}\``).join("、");
+    const cleanOrphans = selectCanonicalTopicsForPrompt(grouped.orphanTopics, categoryLabel, counts);
+    if (cleanOrphans.length) {
+      const orphans = cleanOrphans.map((topic) => `\`${categoryLabel(topic)}\``).join("、");
       lines.push(`- **其他细分技法**：${orphans}`);
     }
     if (!lines.length) return "";
-    return `\n\n---\n\n## 当前题库已有两级分类（出题时请优先复用 \`"一级领域/二级子类"\`）\n\n${lines.join("\n")}\n`;
+    return `\n\n---\n\n## 当前题库两级分类（请优先复用 \`"一级领域/二级子类"\`）\n\n${lines.join("\n")}\n`;
   }
 
   async function copyGuide() {
@@ -320,16 +283,6 @@ export function ProblemImport({ onClose, onImported, existingTasks = [] }: {
       window.setTimeout(() => setHasCopied(false), 2500);
     } catch {
       setError(t("无法复制，请下载格式指南。"));
-    }
-  }
-
-  async function copyPatchGuide() {
-    try {
-      await navigator.clipboard.writeText(QUICK_PATCH_GUIDE);
-      setHasCopiedPatchGuide(true);
-      window.setTimeout(() => setHasCopiedPatchGuide(false), 2500);
-    } catch {
-      setError(t("无法复制局部修改指南，请检查剪贴板权限。"));
     }
   }
 
@@ -435,10 +388,9 @@ export function ProblemImport({ onClose, onImported, existingTasks = [] }: {
 
   return <Modal title={t("批量导入题目")} onClose={onClose} isBusy={isBusy} wide>
     <div className="backup-dialog-body">
-      <p className="muted">{t("同时支持「新建整题」与「局部微调补丁」：修改已有大题的一小段代码/题解时，复制局部修改指南发给 Web AI，贴回几行补丁 JSON 即可秒级应用，未提及部分原样保留。")}</p>
+      <p className="muted">{t("复制上方统一 AI 格式指南发给任意 Web AI，一份指南同时支持「新建整题」与「局部微调补丁」（未提及字段自动原样保留）。")}</p>
       <div className="problem-import-links">
         <button type="button" className="button button-small" onClick={() => void copyGuide()}><Copy size={14} />{t(hasCopied ? "格式已复制" : "复制 AI 格式指南")}</button>
-        <button type="button" className="button button-small" onClick={() => void copyPatchGuide()}><Sparkles size={14} />{t(hasCopiedPatchGuide ? "已复制局部修改指南" : "复制局部修改指南")}</button>
         <a className="button button-small" href={GUIDE_PATH} download><Download size={14} />{t("下载格式指南")}</a>
         <a className="button button-small" href={TEMPLATE_PATH} download><Download size={14} />{t("下载 JSON 模板")}</a>
         <a className="text-button" href={API_BASE + "/problem-import/schema"} target="_blank" rel="noreferrer">{t("查看 JSON Schema")}</a>
