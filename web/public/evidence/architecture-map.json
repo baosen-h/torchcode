@@ -221,6 +221,20 @@
   ],
   "changes": [
     {
+      "id": "remove-redundant-project-easy-learn-pill",
+      "date": "2026-12-23",
+      "title": {
+        "zh-CN": "移除项目库模块行冗余的「轻松学」按钮胶囊，保持列表干净聚焦",
+        "en": "Remove redundant Easy Learning button pills from Project Library module rows"
+      },
+      "summary": {
+        "zh-CN": "移除项目库每个模块行右侧重复排列的 `✨ 轻松学` 按钮胶囊及其对应无用样式：点击模块行进入题目后，编辑器顶部已常驻「完整代码 / 轻松学」切换开关，无需在项目列表中重复堆叠入口，同时完整保留「已通过 / 已看懂 / 待探索」状态徽章与进度同步。",
+        "en": "Removed the repetitive `Easy Learning` pill buttons from Project Library module rows along with unused CSS rules. Clicking any module already opens the problem workspace where the Code / Easy Learning toggle lives, keeping the project list calm and uncluttered while preserving status badges and mastery sync."
+      },
+      "problemKey": "torchcode-build.compute-module-status-badge",
+      "problemId": "custom_0deaa3203e1d561d9e892c9a5acc22c7"
+    },
+    {
       "id": "fix-windows-local-companion-bat-launcher",
       "date": "2026-12-23",
       "title": {

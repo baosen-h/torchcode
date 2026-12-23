@@ -1586,16 +1586,6 @@ html[data-theme="light"] .problem-patch-hunk code.is-add {
 html[data-theme="light"] .project-module-item:hover {
   background: rgba(15, 23, 42, 0.04);
 }
-html[data-theme="light"] .project-module-learn-btn {
-  background: rgba(200, 75, 28, 0.08);
-  border-color: rgba(200, 75, 28, 0.26);
-  color: #9a3412;
-}
-html[data-theme="light"] .project-module-learn-btn:hover {
-  background: rgba(200, 75, 28, 0.14);
-  border-color: rgba(200, 75, 28, 0.42);
-  color: #7c2d12;
-}
 html[data-theme="light"] .project-module-status.is-understood {
   color: #0f766e;
   background: rgba(15, 118, 110, 0.1);

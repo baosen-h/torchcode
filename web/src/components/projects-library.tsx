@@ -668,14 +668,6 @@ export function ProjectsLibrary({
                             </span>
                           </Link>
                           <div className="project-module-trailing">
-                            <Link
-                              href={`/problems/${encodeURIComponent(m.task_id)}?mode=learn&returnTo=${encodeURIComponent("/projects")}`}
-                              className={`project-module-learn-btn${m.status === "solved" ? " is-solved-review" : ""}`}
-                              title={t("用直觉模式轻松看懂这一节")}
-                            >
-                              <Sparkles size={11} />
-                              {t("轻松学")}
-                            </Link>
                             <Link href={problemHref} className={`project-module-status ${statusClass}`}>
                               {statusLabel}
                             </Link>

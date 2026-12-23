@@ -407,38 +407,6 @@
   gap: 8px;
   flex-shrink: 0;
 }
-.project-module-learn-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 4px;
-  min-width: 72px;
-  padding: 3px 10px;
-  border-radius: 999px;
-  border: 1px solid rgba(235, 141, 77, 0.28);
-  background: rgba(235, 141, 77, 0.1);
-  color: #f5bf8d;
-  font-size: 12px;
-  font-weight: 540;
-  text-decoration: none;
-  white-space: nowrap;
-  flex-shrink: 0;
-  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease, opacity 140ms ease;
-}
-.project-module-learn-btn:hover {
-  background: rgba(235, 141, 77, 0.18);
-  border-color: rgba(235, 141, 77, 0.48);
-  color: #ffe0c2;
-}
-.project-module-learn-btn.is-solved-review {
-  opacity: 0;
-  pointer-events: none;
-}
-.project-module-item:hover .project-module-learn-btn.is-solved-review,
-.project-module-learn-btn.is-solved-review:focus-visible {
-  opacity: 1;
-  pointer-events: auto;
-}
 .project-module-dot.is-solved { background: #4ade80; }
 .project-module-dot.is-understood { background: #34d399; }
 .project-module-dot.is-draft { background: #f59e56; }

@@ -156,7 +156,8 @@
           "torchcode-build.dedent-code-window-lines",
           "torchcode-build.filter-early-exit-guard-returns",
           "torchcode-build.dedupe-overlapping-taxonomy-topics",
-          "torchcode-build.resolve-valid-python-candidate"
+          "torchcode-build.resolve-valid-python-candidate",
+          "torchcode-build.compute-module-status-badge"
         ]
       },
       {
@@ -5798,6 +5799,36 @@
           "name": "全部不可用或探测失败返回 None",
           "enabled": true,
           "code": "assert select_valid_python([('', (3, 12)), ('C:/bad/python.exe', None)]) is None"
+        }
+      ]
+    },
+    {
+      "key": "torchcode-build.compute-module-status-badge",
+      "title": "计算实战项目模块行的优先级状态标签",
+      "title_en": "Compute Priority Status Badge for Project Module Rows",
+      "difficulty": "Easy",
+      "categories": [
+        "Web 开发与数据工程/前端组件与设计系统"
+      ],
+      "description": "项目库模块行按优先级展示唯一状态徽章：`solved` > `understood`（未通过但已在轻松学标记看懂）> `draft`（有本地草稿）> `todo`。请实现 `resolve_module_status(solved: bool, understood: bool, has_draft: bool) -> str`。\n\n### 函数签名\n```python\ndef resolve_module_status(solved: bool, understood: bool, has_draft: bool) -> str:\n    pass\n```\n\n### 行为要求\n- 按严格优先级返回 `\"solved\"`、`\"understood\"`、`\"draft\"` 或 `\"todo\"` 四个小写状态字符串之一。\n- 当 `solved` 为 `True` 时，无论 `understood` 或 `has_draft` 为何值，均返回 `\"solved\"`。",
+      "description_en": "Project Library module rows display a single status badge with strict priority: `solved` > `understood` (marked mastered in Easy Learning) > `draft` > `todo`. Implement `resolve_module_status(solved: bool, understood: bool, has_draft: bool) -> str`.\n\n### Signature\n```python\ndef resolve_module_status(solved: bool, understood: bool, has_draft: bool) -> str:\n    pass\n```\n\n### Requirements\n- Return one of `\"solved\"`, `\"understood\"`, `\"draft\"`, or `\"todo\"` following strict precedence.\n- Whenever `solved` is `True`, return `\"solved\"` regardless of `understood` or `has_draft`.",
+      "examples": [
+        {
+          "input": "[resolve_module_status(True, True, True), resolve_module_status(False, True, True), resolve_module_status(False, False, True), resolve_module_status(False, False, False)]",
+          "output": "['solved', 'understood', 'draft', 'todo']",
+          "explanation": "按 solved > understood > draft > todo 严格互斥判定。",
+          "explanation_en": "Evaluates mutually exclusive states in strict order: solved > understood > draft > todo."
+        }
+      ],
+      "initial_code": "# ✏️ YOUR IMPLEMENTATION HERE\n\ndef resolve_module_status(solved: bool, understood: bool, has_draft: bool) -> str:\n    pass\n",
+      "solution": "### 背景与直觉\n单个列表行如果同时堆叠多个动作按钮和状态标签，会造成严重的视觉噪音。把模块状态收敛为一条严格互斥的优先级链，能让项目进度一目了然。\n\n### 核心思路与手算推演\n使用早返回条件链依次判断 `solved` → `understood` → `has_draft` → 默认 `\"todo\"`。\n\n### 完整代码\n```python\ndef resolve_module_status(solved: bool, understood: bool, has_draft: bool) -> str:\n    if solved:\n        return \"solved\"\n    if understood:\n        return \"understood\"\n    if has_draft:\n        return \"draft\"\n    return \"todo\"\n```\n\n### 复杂度分析\n时间 `O(1)`，空间 `O(1)`。\n\n### 常见误区\n把 `has_draft` 写在 `understood` 之前会导致已看懂但留有草稿的模块退回 `draft` 状态。\n\n**一句话记住**：按 `solved → understood → draft → todo` 严格早返回即可。",
+      "solution_en": "### Context & Intuition\nStacking redundant badges and action pills on every row clutters list scanning. Collapsing module state into one mutually exclusive priority chain keeps project cards crisp.\n\n### Core Idea & Hand-Worked Trace\nReturn early in priority order: `solved` -> `understood` -> `draft` -> `todo`.\n\n### Complete Code\n```python\ndef resolve_module_status(solved: bool, understood: bool, has_draft: bool) -> str:\n    if solved:\n        return \"solved\"\n    if understood:\n        return \"understood\"\n    if has_draft:\n        return \"draft\"\n    return \"todo\"\n```\n\n### Complexity Analysis\n`O(1)` time and `O(1)` space.\n\n### Common Pitfalls\nChecking `has_draft` before `understood` demotes a mastered module that still has an in-progress draft.\n\n**Key Takeaway**: Early-return in exact `solved -> understood -> draft -> todo` precedence.",
+      "test_cases": [
+        {
+          "id": "strict_precedence",
+          "name": "验证完整四级优先级",
+          "enabled": true,
+          "code": "assert resolve_module_status(True, True, True) == 'solved'\nassert resolve_module_status(False, True, True) == 'understood'\nassert resolve_module_status(False, False, True) == 'draft'\nassert resolve_module_status(False, False, False) == 'todo'"
         }
       ]
     }
