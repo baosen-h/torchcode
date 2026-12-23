@@ -519,6 +519,20 @@ class CompanionHandler(BaseHTTPRequestHandler):
             self._send_json(400, {"detail": str(exc)})
 
 
+def _is_companion_already_running(host: str, port: int) -> bool:
+    import urllib.request
+
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+    try:
+        with opener.open(f"http://{host}:{port}/health", timeout=1.2) as resp:
+            if resp.status == 200:
+                payload = json.loads(resp.read().decode("utf-8", errors="replace"))
+                return payload.get("service") == "torchcode-local"
+    except Exception:
+        return False
+    return False
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="TorchCode local companion runner (127.0.0.1 only)")
     parser.add_argument("--host", default="127.0.0.1")
@@ -526,7 +540,13 @@ def main() -> None:
     args = parser.parse_args()
     if args.host not in {"127.0.0.1", "localhost"}:
         raise SystemExit("Refusing to bind non-loopback address for security.")
-    server = ThreadingHTTPServer((args.host, args.port), CompanionHandler)
+    if _is_companion_already_running(args.host, args.port):
+        print(f"[torchcode-local] Already running on http://{args.host}:{args.port} - reusing existing instance.", flush=True)
+        return
+    try:
+        server = ThreadingHTTPServer((args.host, args.port), CompanionHandler)
+    except OSError as exc:
+        raise SystemExit(f"[torchcode-local] Cannot bind http://{args.host}:{args.port}: {exc}") from exc
     info = detect_runtime_info()
     print(f"[torchcode-local] v{info['version']} listening on http://{args.host}:{args.port} | gpu={info['gpu_name']} | toolchains={info['toolchains']}", flush=True)
     try:

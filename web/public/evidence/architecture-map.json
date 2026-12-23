@@ -221,6 +221,20 @@
   ],
   "changes": [
     {
+      "id": "fix-windows-local-companion-bat-launcher",
+      "date": "2026-12-23",
+      "title": {
+        "zh-CN": "修复 Windows 一键连接脚本（.bat）闪退且无法连接本机伴侣的致命引号转义缺陷",
+        "en": "Fix Windows Local Companion .bat launcher silent crash from broken cmd.exe quote escaping and add live /health verification"
+      },
+      "summary": {
+        "zh-CN": "根治双击 `connect-torchcode-local.bat` 弹出 3 秒后自动消失且本机伴侣未连通的问题：1) 原脚本 `start ... cmd /c \"%PY_CMD% \\\"%TC_SCRIPT%\\\"\"` 误用反斜杠转义双引号（Windows `cmd.exe` 不支持 `\\\"`），导致子窗口瞬间语法报错退出；改为直接以 `start \"TorchCode Local Companion\" /min \"!PY_EXE!\" -u \"%TC_SCRIPT%\"` 启动，原生支持含空格的 Python 与脚本路径；2) 自动跳过 Windows Store 假壳 `Microsoft\\WindowsApps\\python.exe` 并实测校验 Python 3.9+；3) 启动前/后均使用 `curl.exe --noproxy \"*\"` 真实探测 `http://127.0.0.1:4190/health`（避开 Clash/本地代理干扰），仅在确认连通后自动关闭，失败则留在前台打印完整报错并 `pause`；4) 同步加固 `.ps1`、`.sh` 安装脚本及 `scripts/torchcode_local.py` 防重复绑定保护。",
+        "en": "Fixed the Windows `connect-torchcode-local.bat` launcher closing after 3 seconds without connecting: 1) Removed broken `cmd /c \"%PY_CMD% \\\"%TC_SCRIPT%\\\"\"` backslash-quote escaping (invalid in `cmd.exe`), launching verified Python directly via `start \"TorchCode Local Companion\" /min \"!PY_EXE!\" -u \"%TC_SCRIPT%\"`; 2) Skips Microsoft Store `WindowsApps` stub executables and probes for a real Python 3.9+ interpreter; 3) Verifies `http://127.0.0.1:4190/health` with `--noproxy \"*\"` before reporting success, and runs foreground diagnostics with `pause` on failure so errors never vanish; 4) Hardened `.ps1`/`.sh` launchers and added an already-running guard in `scripts/torchcode_local.py`."
+      },
+      "problemKey": "torchcode-build.resolve-valid-python-candidate",
+      "problemId": "custom_119e3a1c4ad75940b5792c71a098211a"
+    },
+    {
       "id": "unified-ai-format-guide-and-cohesive-easy-learning-palette",
       "date": "2026-12-23",
       "title": {

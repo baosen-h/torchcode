@@ -155,7 +155,8 @@
           "torchcode-build.apply-surgical-text-patch",
           "torchcode-build.dedent-code-window-lines",
           "torchcode-build.filter-early-exit-guard-returns",
-          "torchcode-build.dedupe-overlapping-taxonomy-topics"
+          "torchcode-build.dedupe-overlapping-taxonomy-topics",
+          "torchcode-build.resolve-valid-python-candidate"
         ]
       },
       {
@@ -5761,6 +5762,42 @@
           "name": "题量显著领先的独立短标签予以保留",
           "enabled": true,
           "code": "res = dedupe_overlapping_topics([('DFS', 12), ('DFS / BFS 与回溯', 2)])\nassert res == ['DFS', 'DFS / BFS 与回溯']"
+        }
+      ]
+    },
+    {
+      "key": "torchcode-build.resolve-valid-python-candidate",
+      "title": "筛选可用的本机 Python 解释器路径并过滤 WindowsApps 假壳",
+      "title_en": "Select First Valid Python Interpreter While Filtering WindowsApps Stubs",
+      "difficulty": "Easy",
+      "categories": [
+        "Web 开发与数据工程/后端 API 与鉴权"
+      ],
+      "description": "在 Windows 上执行 `where python` 时，结果常混入 Microsoft Store 假壳路径（包含 `WindowsApps`）或版本过低的 Python 解释器。请实现 `select_valid_python(candidates: list[tuple[str, tuple[int, int] | None]], min_version: tuple[int, int] = (3, 9)) -> str | None`，返回首个真正可用且版本达标的解释器路径。\n\n### 函数签名\n```python\ndef select_valid_python(candidates: list[tuple[str, tuple[int, int] | None]], min_version: tuple[int, int] = (3, 9)) -> str | None:\n    pass\n```\n\n### 行为要求\n- 每个候选元素为 `(path, version)`，其中 `path` 为可执行文件路径，`version` 为 `(major, minor)` 或 `None`（表示探测失败）。\n- 忽略空路径、路径（不区分大小写）包含 `windowsapps` 的假壳，以及 `version is None` 或 `version < min_version` 的候选项。\n- 按输入顺序返回第一个满足条件的 `path.strip()`；若全部不满足，返回 `None`。",
+      "description_en": "On Windows, `where python` frequently returns Microsoft Store shim stubs under `WindowsApps` or outdated Python interpreters. Implement `select_valid_python(candidates, min_version=(3, 9))` to return the first usable interpreter path meeting the minimum version.\n\n### Signature\n```python\ndef select_valid_python(candidates: list[tuple[str, tuple[int, int] | None]], min_version: tuple[int, int] = (3, 9)) -> str | None:\n    pass\n```\n\n### Requirements\n- Each entry is `(path, version)` where `version` is `(major, minor)` or `None` if probing failed.\n- Skip empty paths, any path containing `windowsapps` (case-insensitive), and any entry with `version is None` or `version < min_version`.\n- Return the first valid `path.strip()` in order, or `None` if none qualify.",
+      "examples": [
+        {
+          "input": "select_valid_python([('C:\\\\Users\\\\TT\\\\AppData\\\\Local\\\\Microsoft\\\\WindowsApps\\\\python.exe', (3, 12)), ('C:\\\\Python310\\\\python.exe', (3, 10))])",
+          "output": "'C:\\\\Python310\\\\python.exe'",
+          "explanation": "首个路径位于 WindowsApps 下被跳过，返回第二个真实的 Python 3.10 路径。",
+          "explanation_en": "The first path is a WindowsApps stub and is skipped; returns the second genuine Python 3.10 executable."
+        }
+      ],
+      "initial_code": "# ✏️ YOUR IMPLEMENTATION HERE\n\ndef select_valid_python(candidates: list[tuple[str, tuple[int, int] | None]], min_version: tuple[int, int] = (3, 9)) -> str | None:\n    pass\n",
+      "solution": "### 背景与直觉\nWindows 10/11 默认在 `PATH` 中注入 `WindowsApps\\python.exe` 应用商店跳转壳，很多脚本仅靠 `where python` 判断是否装了 Python，结果一运行就弹窗或静默退出。按顺序过滤假壳与低版本即可稳定定位真实解释器。\n\n### 核心思路与手算推演\n遍历 `(path, version)`：清洗首尾空格，排除空字符串、小写后含 `windowsapps` 的路径，以及 `version is None` 或 `version < min_version` 的项；命中第一项立即返回。\n\n### 完整代码\n```python\ndef select_valid_python(\n    candidates: list[tuple[str, tuple[int, int] | None]],\n    min_version: tuple[int, int] = (3, 9),\n) -> str | None:\n    for raw_path, version in candidates:\n        path = (raw_path or \"\").strip()\n        if not path or \"windowsapps\" in path.lower():\n            continue\n        if version is None or version < min_version:\n            continue\n        return path\n    return None\n```\n\n### 复杂度分析\n时间 `O(N)`（`N` 为候选路径数），空间 `O(1)`。\n\n### 常见误区\n- 只区分大小写匹配 `WindowsApps`，在全小写或混写路径下会漏网。\n- 未先判断 `version is None` 就直接与 `min_version` 比较，会触发 `TypeError`。\n\n**一句话记住**：去空格、不区分大小写排 `windowsapps`、判非空再比版本号元组。",
+      "solution_en": "### Context & Intuition\nWindows injects `WindowsApps\\python.exe` store shims into `PATH`, breaking naive `where python` checks. Filtering out store stubs and probing version tuples finds a genuine interpreter reliably.\n\n### Core Idea & Hand-Worked Trace\nScan `(path, version)` in order, stripping whitespace and skipping empty strings, case-insensitive `windowsapps` paths, `None` versions, and versions below `min_version`.\n\n### Complete Code\n```python\ndef select_valid_python(\n    candidates: list[tuple[str, tuple[int, int] | None]],\n    min_version: tuple[int, int] = (3, 9),\n) -> str | None:\n    for raw_path, version in candidates:\n        path = (raw_path or \"\").strip()\n        if not path or \"windowsapps\" in path.lower():\n            continue\n        if version is None or version < min_version:\n            continue\n        return path\n    return None\n```\n\n### Complexity Analysis\n`O(N)` time and `O(1)` extra space.\n\n### Common Pitfalls\n- Case-sensitive matching misses lowercase `windowsapps` paths.\n- Comparing `None < min_version` without a guard raises `TypeError`.\n\n**Key Takeaway**: Strip paths, reject case-insensitive `windowsapps`, guard `None`, then compare version tuples.",
+      "test_cases": [
+        {
+          "id": "skip_windowsapps_and_old",
+          "name": "跳过 WindowsApps 假壳与旧版 Python",
+          "enabled": true,
+          "code": "cands = [('C:/Users/A/AppData/Local/Microsoft/WindowsApps/python.exe', (3, 12)), ('C:/Python38/python.exe', (3, 8)), ('C:/Python311/python.exe', (3, 11))]\nassert select_valid_python(cands) == 'C:/Python311/python.exe'"
+        },
+        {
+          "id": "handle_none_and_empty",
+          "name": "全部不可用或探测失败返回 None",
+          "enabled": true,
+          "code": "assert select_valid_python([('', (3, 12)), ('C:/bad/python.exe', None)]) is None"
         }
       ]
     }

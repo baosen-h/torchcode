@@ -1002,6 +1002,27 @@ class ProjectExportTests(unittest.TestCase):
         self.assertIn("### 背景与直觉", example_json["problems"][0]["solution"])
         self.assertIn("**一句话记住**", example_json["problems"][0]["solution"])
 
+    def test_local_companion_bat_installer_uses_safe_quoting_and_health_verification(self):
+        with tempfile.TemporaryDirectory() as directory:
+            app = create_app(Path(directory) / "library.db")
+            with TestClient(app) as client:
+                resp = client.get("/api/local-companion/installer?os=bat")
+                self.assertEqual(resp.status_code, 200)
+                bat = resp.text
+                # Must NOT use broken cmd.exe backslash-quote escaping
+                self.assertNotIn('\\"%TC_SCRIPT%\\"', bat)
+                self.assertNotIn('cmd /c "%PY_CMD%', bat)
+                # Must launch verified Python directly, skip WindowsApps stub, verify /health with --noproxy, and pause on error
+                self.assertIn('start "TorchCode Local Companion" /min "!PY_EXE!" -u "%TC_SCRIPT%"', bat)
+                self.assertIn("WindowsApps", bat)
+                self.assertIn('--noproxy "*"', bat)
+                self.assertIn("http://127.0.0.1:4190/health", bat)
+                self.assertIn("pause", bat)
+
+                ps1 = client.get("/api/local-companion/installer?os=ps1").text
+                self.assertIn("WindowsApps", ps1)
+                self.assertIn("http://127.0.0.1:4190/health", ps1)
+
 
 if __name__ == "__main__":
     unittest.main()
