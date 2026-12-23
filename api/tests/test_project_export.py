@@ -1023,6 +1023,32 @@ class ProjectExportTests(unittest.TestCase):
                 self.assertIn("WindowsApps", ps1)
                 self.assertIn("http://127.0.0.1:4190/health", ps1)
 
+    def test_exported_module_raw_docstring_has_zero_syntax_warnings_and_checks_triton_headers(self):
+        import warnings
+        from api.project_templates import _render_check_env_py, _render_module_file
+
+        rendered = _render_module_file(
+            {
+                "id": "custom_attn",
+                "title": "PyTorch 注意力基准测试",
+                "title_en": "PyTorch Attention Benchmarking",
+                "description": r'计算 $O(B \cdot S^2)$ 复杂度与 $\frac{1}{\sqrt{d_k}}$，含 """ 引号测试。',
+                "progress": {"status": "solved"},
+            },
+            "def attn(q, k, v):\n    return q\n",
+            "draft",
+        )
+        self.assertTrue(rendered.startswith('r"""'))
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter("always", SyntaxWarning)
+            compile(rendered, "m10_pytorch_attention.py", "exec")
+        syntax_warns = [w for w in caught if issubclass(w.category, SyntaxWarning)]
+        self.assertEqual(syntax_warns, [], f"Unexpected SyntaxWarning in exported module: {syntax_warns}")
+
+        check_env_src = _render_check_env_py(["torch"])
+        self.assertIn("Python.h", check_env_src)
+        self.assertIn("python{ver}-dev", check_env_src)
+
 
 if __name__ == "__main__":
     unittest.main()

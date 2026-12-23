@@ -136,14 +136,17 @@ def _render_module_file(task: dict[str, Any], code: str, source_label: str) -> s
     title_en = str(task.get("title_en") or "")
     status = str((task.get("progress") or {}).get("status") or "todo")
     sig = extract_signature_summary(str(task.get("description") or task.get("description_en") or ""))
-    header = [
-        f'"""TorchCode module: {title}' + (f" ({title_en})" if title_en and title_en != title else ""),
+    header_lines = [
+        f"TorchCode module: {title}" + (f" ({title_en})" if title_en and title_en != title else ""),
         f"task_id: {task.get('id', '')} | status: {status} | code_source: {source_label}",
     ]
     if sig:
-        header.extend(["", "Reference signature / summary:", sig])
-    header.append('"""')
-    return "\n".join(header) + "\n\n" + code.rstrip() + "\n"
+        header_lines.extend(["", "Reference signature / summary:", sig])
+    # Use a raw docstring and neutralize triple double-quotes / trailing backslash so LaTeX like \cdot never emits SyntaxWarning
+    doc_body = "\n".join(header_lines).replace('"""', "'''")
+    if doc_body.endswith("\\"):
+        doc_body += " "
+    return f'r"""{doc_body}\n"""\n\n' + code.rstrip() + "\n"
 
 
 def _render_requirements_txt(third_party: list[str]) -> str:
@@ -320,7 +323,9 @@ import importlib
 import os
 from pathlib import Path
 import platform
+import shutil
 import sys
+import sysconfig
 
 ROOT = Path(__file__).resolve().parent
 REQUIRED_HINT = {pkgs_literal}
@@ -348,6 +353,21 @@ def main() -> int:
         mps_ok = bool(getattr(torch.backends, "mps", None) and torch.backends.mps.is_available())
         device = "cuda (" + torch.cuda.get_device_name(0) + ")" if cuda_ok else ("mps" if mps_ok else "cpu")
         print(f"Device : {{device}}")
+        if cuda_ok and platform.system() == "Linux":
+            inc_dir = sysconfig.get_path("include") or ""
+            has_py_h = bool(inc_dir) and (Path(inc_dir) / "Python.h").is_file()
+            has_cc = bool(shutil.which("gcc") or shutil.which("clang"))
+            if has_py_h and has_cc:
+                print(f"Triton : [OK] Python.h + C compiler ready for torch.compile ({{inc_dir}})")
+            else:
+                ver = f"{{sys.version_info.major}}.{{sys.version_info.minor}}"
+                missing_tools = []
+                if not has_py_h:
+                    missing_tools.append(f"python{{ver}}-dev (missing {{inc_dir}}/Python.h)")
+                if not has_cc:
+                    missing_tools.append("build-essential (gcc)")
+                print(f"Triton : [WARN] torch.compile / Inductor requires: {{', '.join(missing_tools)}}")
+                print(f"         Fix in WSL2/Linux: sudo apt update && sudo apt install -y python{{ver}}-dev build-essential")
     except Exception:
         print("Device : cpu (PyTorch not detected in this interpreter)")
 

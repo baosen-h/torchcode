@@ -1,0 +1,44 @@
+{
+  "change": {
+    "id": "fix-exported-module-docstring-escapes-and-triton-header-check",
+    "date": "2026-12-23",
+    "title": {
+      "zh-CN": "修复导出模块 LaTeX 注释触发 SyntaxWarning、补充 Triton Python.h 预检并过滤 WSL 代理噪音",
+      "en": "Fix SyntaxWarning in exported module docstrings, add Triton Python.h preflight check, and filter WSL NAT proxy banner"
+    },
+    "summary": {
+      "zh-CN": "系统根治本地 WSL2 运行 PyTorch/torch.compile 实验时的全部关键报错与噪音：1) 在本机 WSL2 Ubuntu 安装 `python3.12-dev`（补齐 `/usr/include/python3.12/Python.h`）并实测通过 RTX 3060 `torch.compile` 编译，彻底解决 `fatal error: Python.h: No such file or directory` 导致的 `InductorError`；2) 将导出模块头部文档字符串改为安全原始字符串 `r\"\"\"...\"\"\"`（中和三引号与末尾反斜杠），消除 Python 3.12 对题干 LaTeX（如 `\\cdot`）报出的 `SyntaxWarning: invalid escape sequence`；3) 升级项目 `check_env.py` 预检，自动检测 Linux/WSL2 下 CUDA 环境的 `Python.h` 与 `gcc` 是否完备并给出精准修复命令；4) 在 `scripts/torchcode_local.py` 中自动过滤无害的 WSL NAT `localhost 代理` 提示行。",
+      "en": "Resolved the warnings and `torch.compile` failure encountered when running WSL2 GPU projects: 1) Installed `python3.12-dev` (`/usr/include/python3.12/Python.h`) in WSL2 Ubuntu and verified RTX 3060 `torch.compile` execution cleanly, eliminating `fatal error: Python.h` / `InductorError`; 2) Switched exported module headers in `_render_module_file` to sanitized raw docstrings (`r\"\"\"...\"\"\"`) so LaTeX sequences like `\\cdot` never emit Python 3.12 `SyntaxWarning`; 3) Added `Python.h` + C compiler detection to generated `check_env.py` for CUDA Linux/WSL2 environments; 4) Filtered the noisy Windows WSL NAT localhost proxy banner in `scripts/torchcode_local.py`."
+    }
+  },
+  "problem": {
+    "key": "torchcode-build.sanitize-python-raw-docstring",
+    "title": "安全构造不触发 SyntaxWarning 的 Python 原始文档字符串",
+    "title_en": "Build a Safe Python Raw Docstring Without SyntaxWarning",
+    "difficulty": "Easy",
+    "categories": [
+      "Web 开发与数据工程/数据管线、备份与发布"
+    ],
+    "description": "在自动生成 Python 模块文件时，若直接将含 LaTeX（如 `\\cdot`、`\\sqrt`）或三双引号 `\"\"\"` 的题干塞入普通 `\"\"\"...\"\"\"` 文档字符串，Python 3.12+ 会触发 `SyntaxWarning: invalid escape sequence`，甚至引发 `SyntaxError`。请实现 `build_safe_raw_docstring(lines: list[str]) -> str`，构造合法且无警告的原始文档字符串字面量。\n\n### 函数签名\n```python\ndef build_safe_raw_docstring(lines: list[str]) -> str:\n    pass\n```\n\n### 行为要求\n- 将 `lines` 用 `\"\\n\"` 拼接为正文，把其中所有连续三个双引号 `\"\"\"` 替换为 `'''`。\n- 若正文以反斜杠 `\\` 结尾，在末尾追加一个空格，避免原始字符串闭合引号被转义。\n- 返回形如 `r\"\"\"<body>\\n\"\"\"` 的完整 Python 原始字符串源码，确保 `compile(..., '<test>', 'exec')` 无任何 `SyntaxWarning` 或 `SyntaxError`。",
+    "description_en": "When code generators embed problem descriptions containing LaTeX (`\\cdot`, `\\sqrt`) or triple double-quotes (`\"\"\"`) inside standard `\"\"\"...\"\"\"` docstrings, Python 3.12+ raises `SyntaxWarning: invalid escape sequence` or `SyntaxError`. Implement `build_safe_raw_docstring(lines: list[str]) -> str` to produce a valid, warning-free raw docstring literal.\n\n### Signature\n```python\ndef build_safe_raw_docstring(lines: list[str]) -> str:\n    pass\n```\n\n### Requirements\n- Join `lines` with `\"\\n\"` and replace every `\"\"\"` with `'''`.\n- If the body ends with a backslash `\\`, append a trailing space so the closing delimiter is never escaped.\n- Return `f'r\"\"\"{body}\\n\"\"\"'` so compiling the result raises zero `SyntaxWarning` or `SyntaxError`.",
+    "examples": [
+      {
+        "input": "build_safe_raw_docstring([r'O(B \\cdot S^2)', 'note: \"\"\"ok\"\"\"'])",
+        "output": "'r\"\"\"O(B \\\\cdot S^2)\\nnote: \\'\\'\\'ok\\'\\'\\'\\n\"\"\"'",
+        "explanation": "保留原始 LaTeX 反斜杠且将三双引号安全替换为三单引号。",
+        "explanation_en": "Preserves raw LaTeX backslashes and neutralizes embedded triple double-quotes."
+      }
+    ],
+    "initial_code": "# ✏️ YOUR IMPLEMENTATION HERE\n\ndef build_safe_raw_docstring(lines: list[str]) -> str:\n    pass\n",
+    "solution": "### 背景与直觉\nPython 3.12 把非原始字符串里的未知反斜杠转义升级为显眼警告；而在原始字符串 `r\"\"\"...\"\"\"` 里，唯独内部 `\"\"\"` 和末尾奇数个 `\\` 会破坏语法。处理这两处边界即可彻底安全。\n\n### 核心思路与手算推演\n先 `\"\\n\".join(lines)`，替换 `\"\"\"` → `'''`，若末尾为 `\\` 则补空格，最后包上 `r\"\"\"...\\n\"\"\"`。\n\n### 完整代码\n```python\ndef build_safe_raw_docstring(lines: list[str]) -> str:\n    body = \"\\n\".join(lines).replace('\"\"\"', \"'''\")\n    if body.endswith(\"\\\\\"):\n        body += \" \"\n    return f'r\"\"\"{body}\\n\"\"\"'\n```\n\n### 复杂度分析\n时间 `O(N)`，空间 `O(N)`（`N` 为总字符数）。\n\n### 常见误区\n- 忘记处理 `body` 末尾的反斜杠（若不换行直接闭合会转义 `\"`）。\n- 未替换正文里的 `\"\"\"`，导致提前闭合文档字符串引发 `SyntaxError`。\n\n**一句话记住**：正文替掉三双引号、末尾避开反斜杠，再用 `r\"\"\"...\"\"\"` 包裹即可。",
+    "solution_en": "### Context & Intuition\nPython 3.12 emits `SyntaxWarning` for invalid escape sequences like `\\c` in normal strings. A raw triple-quoted docstring `r\"\"\"...\"\"\"` eliminates escape warnings once embedded `\"\"\"` and trailing backslashes are neutralized.\n\n### Core Idea & Hand-Worked Trace\nJoin with `\"\\n\"`, replace `\"\"\"` with `'''`, append a space if ending with `\\`, and wrap in `r\"\"\"...\\n\"\"\"`.\n\n### Complete Code\n```python\ndef build_safe_raw_docstring(lines: list[str]) -> str:\n    body = \"\\n\".join(lines).replace('\"\"\"', \"'''\")\n    if body.endswith(\"\\\\\"):\n        body += \" \"\n    return f'r\"\"\"{body}\\n\"\"\"'\n```\n\n### Complexity Analysis\n`O(N)` time and space.\n\n### Common Pitfalls\n- Leaving embedded `\"\"\"` untouched breaks parsing prematurely.\n- Leaving a trailing backslash right before closing quotes causes a `SyntaxError`.\n\n**Key Takeaway**: Neutralize `\"\"\"` and trailing `\\`, then wrap in `r\"\"\"...\"\"\"`.",
+    "test_cases": [
+      {
+        "id": "latex_no_warning",
+        "name": "LaTeX 公式无 SyntaxWarning 且可编译",
+        "enabled": true,
+        "code": "import warnings\nsrc = build_safe_raw_docstring([r'Attention $O(B \\cdot S^2)$', 'quoted \"\"\"block\"\"\"', 'ends with \\\\'])\nwith warnings.catch_warnings(record=True) as w:\n    warnings.simplefilter('always', SyntaxWarning)\n    compile(src, '<test>', 'exec')\nassert [x for x in w if issubclass(x.category, SyntaxWarning)] == []"
+      }
+    ]
+  }
+}

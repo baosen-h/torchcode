@@ -399,6 +399,9 @@ def start_project_job(payload: dict[str, Any]) -> dict[str, Any]:
             assert proc.stdout is not None
             for raw_line in iter(proc.stdout.readline, b""):
                 line = decode_mixed_output(raw_line).replace("\r\n", "\n")
+                stripped = line.strip()
+                if stripped.startswith("wsl:") and ("localhost 代理" in stripped or "localhost proxy" in stripped.lower()):
+                    continue
                 with _JOBS_LOCK:
                     cur = _JOBS[job_id]["log"] + line
                     _JOBS[job_id]["log"] = cur[-MAX_LOG_CHARS:]

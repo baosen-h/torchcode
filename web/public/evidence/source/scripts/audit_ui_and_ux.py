@@ -6,6 +6,7 @@ import argparse
 import gzip
 import json
 import os
+import socket
 import subprocess
 import sys
 import tempfile
@@ -16,6 +17,13 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 
 ROOT = Path(__file__).resolve().parents[1]
+_LOCAL_OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+
+
+def _pick_free_port() -> int:
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
+        sock.bind(("127.0.0.1", 0))
+        return int(sock.getsockname()[1])
 
 
 def check_css_tokens() -> dict:
@@ -27,37 +35,41 @@ def check_css_tokens() -> dict:
 
 def run_ui_and_ux_audit(browser_path: str) -> dict:
     env = {**os.environ, "PYTHONUTF8": "1"}
+    api_port = _pick_free_port()
+    web_port = _pick_free_port()
+    api_base = f"http://127.0.0.1:{api_port}"
+    web_base = f"http://127.0.0.1:{web_port}"
     with tempfile.TemporaryDirectory(prefix="torchcode-ux-") as tmp:
         db = Path(tmp) / "ux.db"
         api_proc = subprocess.Popen(
-            [sys.executable, "-m", "uvicorn", "api.main:app", "--host", "127.0.0.1", "--port", "3197"],
+            [sys.executable, "-m", "uvicorn", "api.main:app", "--host", "127.0.0.1", "--port", str(api_port)],
             cwd=str(ROOT),
             env={**env, "TORCHCODE_DB_PATH": str(db)},
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
         )
         web_proc = subprocess.Popen(
-            ["node", str(ROOT / "web/node_modules/next/dist/bin/next"), "start", "-H", "127.0.0.1", "-p", "3996"],
+            ["node", str(ROOT / "web/node_modules/next/dist/bin/next"), "start", "-H", "127.0.0.1", "-p", str(web_port)],
             cwd=str(ROOT / "web"),
-            env={**env, "TORCHCODE_API_URL": "http://127.0.0.1:3197"},
+            env={**env, "TORCHCODE_API_URL": api_base},
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
         )
         try:
             for _ in range(40):
                 try:
-                    urllib.request.urlopen("http://127.0.0.1:3197/api/health", timeout=1)
-                    urllib.request.urlopen("http://127.0.0.1:3996/problems", timeout=1)
+                    _LOCAL_OPENER.open(f"{api_base}/api/health", timeout=1)
+                    _LOCAL_OPENER.open(f"{web_base}/problems", timeout=1)
                     break
                 except Exception:
                     time.sleep(0.35)
 
             # 1. HTTP gzip compression ratio on /api/library?view=search
             req = urllib.request.Request(
-                "http://127.0.0.1:3197/api/library?view=search",
+                f"{api_base}/api/library?view=search",
                 headers={"Accept-Encoding": "gzip"},
             )
-            with urllib.request.urlopen(req, timeout=5) as resp:
+            with _LOCAL_OPENER.open(req, timeout=5) as resp:
                 encoding = resp.headers.get("Content-Encoding", "")
                 wire_bytes = resp.read()
             raw_bytes = gzip.decompress(wire_bytes) if encoding == "gzip" else wire_bytes
@@ -72,7 +84,7 @@ def run_ui_and_ux_audit(browser_path: str) -> dict:
 
             # 2. Environment API rationality check
             t0 = time.perf_counter()
-            with urllib.request.urlopen("http://127.0.0.1:3197/api/environments/current", timeout=5) as resp:
+            with _LOCAL_OPENER.open(f"{api_base}/api/environments/current", timeout=5) as resp:
                 env_payload = json.loads(resp.read().decode("utf-8"))
             env_ms = round((time.perf_counter() - t0) * 1000, 1)
             selected_env = env_payload.get("selected") or {}
@@ -89,7 +101,7 @@ def run_ui_and_ux_audit(browser_path: str) -> dict:
                 page = desktop.new_page()
 
                 # Check problem page typography
-                page.goto("http://127.0.0.1:3996/problems/relu", wait_until="networkidle", timeout=15_000)
+                page.goto(f"{web_base}/problems/relu", wait_until="networkidle", timeout=15_000)
                 page.wait_for_timeout(300)
                 typo = page.evaluate("""() => {
                   const p = document.querySelector('.markdown-body p');
@@ -130,7 +142,7 @@ def run_ui_and_ux_audit(browser_path: str) -> dict:
                     page.keyboard.press("Escape")
 
                 # Check /documents ergonomics (sidebar collapse + tiny fonts + mobile overflow)
-                page.goto("http://127.0.0.1:3996/documents", wait_until="networkidle", timeout=15_000)
+                page.goto(f"{web_base}/documents", wait_until="networkidle", timeout=15_000)
                 page.wait_for_timeout(300)
                 docs_desktop = page.evaluate("""() => {
                   const toggle = document.querySelector('[data-sidebar-toggle]');
@@ -147,7 +159,7 @@ def run_ui_and_ux_audit(browser_path: str) -> dict:
                 # Mobile /documents overflow check
                 mobile = browser.new_context(locale="zh-CN", viewport={"width": 390, "height": 844}, is_mobile=True)
                 mpage = mobile.new_page()
-                mpage.goto("http://127.0.0.1:3996/documents", wait_until="networkidle", timeout=15_000)
+                mpage.goto(f"{web_base}/documents", wait_until="networkidle", timeout=15_000)
                 mpage.wait_for_timeout(250)
                 docs_mobile_overflow = mpage.evaluate("Math.max(0, document.documentElement.scrollWidth - window.innerWidth)")
                 browser.close()
