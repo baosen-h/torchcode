@@ -1292,6 +1292,43 @@
   color: #d7f2db;
   font-size: 12px;
 }
+.project-patch-pill {
+  margin: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 11px;
+  border-radius: 8px;
+  border: 1px solid color-mix(in srgb, var(--signal-mint, #54cc95) 35%, var(--border-subtle));
+  background: color-mix(in srgb, var(--signal-mint, #54cc95) 10%, var(--surface-1));
+  color: var(--signal-mint, #86efac);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.project-patch-pill svg {
+  flex-shrink: 0;
+}
+.project-error-diag {
+  display: grid;
+  gap: 8px;
+  padding: 11px 13px;
+  border-radius: 10px;
+  border: 1px solid color-mix(in srgb, #e97d77 38%, var(--border-subtle));
+  background: color-mix(in srgb, #e97d77 8%, var(--surface-1));
+}
+.project-error-diag-pre {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-x: auto;
+  font-family: var(--font-mono), ui-monospace, Consolas, monospace;
+  font-size: 12px;
+  line-height: 1.55;
+  color: #f4a49f;
+}
+.project-error-diag-actions {
+  display: flex;
+  justify-content: flex-end;
+}
 
 /* Two-level project category shelf bar */
 .projects-category-bar {

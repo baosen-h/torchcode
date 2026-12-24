@@ -161,7 +161,8 @@
           "torchcode-build.sanitize-python-raw-docstring",
           "torchcode-build.discover-subpackage-pythonpaths",
           "torchcode-build.repair-latex-json-escapes",
-          "torchcode-build.balanced-two-column-module-grid"
+          "torchcode-build.balanced-two-column-module-grid",
+          "torchcode-build.apply-surgical-file-edits"
         ]
       },
       {
@@ -5953,6 +5954,36 @@
           "name": "规范化模块编号前缀与脚本扩展名徽标",
           "enabled": true,
           "code": "res = build_module_grid_items(['m01_env_check', 'm02_bench.py'], ['experiment.py', 'run.sh', 'Makefile'])\nassert [r['badge'] for r in res] == ['M01', 'M02', 'PY', 'SH', 'FILE']\nassert res[0]['display_name'] == 'env_check.py' and res[0]['full_path'] == 'modules/m01_env_check.py'\nassert res[1]['display_name'] == 'bench.py' and res[1]['full_path'] == 'modules/m02_bench.py'\nassert res[2]['kind'] == 'script' and res[4]['display_name'] == 'Makefile'"
+        }
+      ]
+    },
+    {
+      "key": "torchcode-build.apply-surgical-file-edits",
+      "title": "实现带唯一性与缩进容错校验的局部代码补丁引擎",
+      "title_en": "Implement a Surgical Find-and-Replace Code Patcher with Uniqueness Checks",
+      "difficulty": "Medium",
+      "categories": [
+        "Web 开发与数据工程/数据管线、备份与发布"
+      ],
+      "description": "当项目脚本增长到几百行后，让 LLM 整文件重输出极易因输出超限被截断。更稳妥的做法是让 LLM 只输出若干条 `{find, replace}` 局部补丁，再在后端安全合并。请实现 `apply_surgical_edits(source: str, edits: list[dict]) -> str`，按顺序将补丁应用到 `source`。\n\n### 函数签名\n```python\ndef apply_surgical_edits(source: str, edits: list[dict]) -> str:\n    pass\n```\n\n### 行为要求\n- 先将 `source` 与每条补丁的 `find`、`replace` 统一归一化换行符（`\\r\\n` -> `\\n`）。\n- 按顺序处理 `edits` 中的每一项 `{\"find\": ..., \"replace\": ...}`：\n  - 若 `find` 为空或全空白，抛出 `ValueError`；\n  - 优先精确子串匹配：若精确出现 **1 次**，替换为 `replace`；若出现 **大于 1 次**，抛出 `ValueError`（拒绝模糊替换）；\n  - 若精确出现 **0 次**，执行行级去空白容错匹配（忽略每行首尾空白后比较非空行序列）：若唯一匹配到 **1 处**，替换对应原始行区间；若匹配 **0 处或超过 1 处**，抛出 `ValueError`。\n- 返回应用全部补丁后的最终文本。",
+      "description_en": "Re-emitting 600-line scripts verbatim causes LLM output truncation. Implement `apply_surgical_edits(source: str, edits: list[dict]) -> str` to safely apply sequential `{find, replace}` hunks with strict uniqueness checks and a whitespace-tolerant line-level fallback.\n\n### Signature\n```python\ndef apply_surgical_edits(source: str, edits: list[dict]) -> str:\n    pass\n```\n\n### Requirements\n- Normalize `\\r\\n` to `\\n` on `source`, `find`, and `replace`.\n- For each edit in order:\n  - Raise `ValueError` if `find.strip()` is empty.\n  - First try exact substring match: replace if count == 1; raise `ValueError` if count > 1.\n  - If exact count == 0, match trimmed line sequences (`[ln.strip() for ln in ...]`) across source lines: replace the matched line span if uniquely matched (1 span); otherwise raise `ValueError`.\n- Return the patched string.",
+      "examples": [
+        {
+          "input": "apply_surgical_edits('a = 1\\nb = 2\\n', [{'find': 'b = 2', 'replace': 'b = 3'}])",
+          "output": "'a = 1\\nb = 3\\n'",
+          "explanation": "唯一匹配 `b = 2` 并精准替换为 `b = 3`。",
+          "explanation_en": "Uniquely matches `b = 2` and replaces it with `b = 3`."
+        }
+      ],
+      "initial_code": "# ✏️ YOUR IMPLEMENTATION HERE\n\ndef apply_surgical_edits(source: str, edits: list[dict]) -> str:\n    pass\n",
+      "solution": "### 背景与直觉\n局部补丁最怕两件事：一是 `find` 太短导致误改多处（必须校验唯一性），二是 LLM 偶发多/少一个尾随空格导致精确匹配失败（需要行级去空白回退）。\n\n### 核心思路与手算推演\n逐条规范化 `\\r\\n` -> `\\n`；统计 `text.count(find)`：为 1 直接替换、大于 1 立刻报 `ValueError`；为 0 时把 `text` 按 `splitlines(keepends=True)` 切分，并用滑动窗口匹配去首尾空白后的行序列，唯一命中时拼接替换切片并保留尾换行。\n\n### 完整代码\n```python\ndef apply_surgical_edits(source: str, edits: list[dict]) -> str:\n    text = source.replace('\\r\\n', '\\n')\n    for op in edits:\n        find_str = str(op.get('find', '')).replace('\\r\\n', '\\n')\n        replace_str = str(op.get('replace', '')).replace('\\r\\n', '\\n')\n        if not find_str.strip():\n            raise ValueError('find must be non-empty')\n        cnt = text.count(find_str)\n        if cnt == 1:\n            text = text.replace(find_str, replace_str, 1)\n            continue\n        if cnt > 1:\n            raise ValueError(f'ambiguous find: matched {cnt} times')\n        src_lines = text.splitlines(keepends=True)\n        find_lines = [ln.strip() for ln in find_str.splitlines()]\n        while find_lines and not find_lines[0]:\n            find_lines.pop(0)\n        while find_lines and not find_lines[-1]:\n            find_lines.pop()\n        src_stripped = [ln.strip() for ln in src_lines]\n        win = len(find_lines)\n        spans = [\n            (s, s + win)\n            for s in range(0, len(src_stripped) - win + 1)\n            if src_stripped[s : s + win] == find_lines\n        ]\n        if len(spans) != 1:\n            raise ValueError(f'line fallback matched {len(spans)} spans')\n        s_idx, e_idx = spans[0]\n        nl = '\\n' if (src_lines[e_idx - 1].endswith('\\n') and replace_str and not replace_str.endswith('\\n')) else ''\n        text = ''.join(src_lines[:s_idx]) + replace_str + nl + ''.join(src_lines[e_idx:])\n    return text\n```\n\n### 复杂度分析\n单条补丁时间 `O(N * M)`（`N` 为行数，`M` 为窗口行数），空间 `O(N)`。\n\n### 常见误区\n- 未检查 `cnt > 1` 直接调用 `text.replace(find, replace, 1)` 会静默改错位置。\n- 忘记补回被替换行末尾原本的 `\\n` 会把下一行粘在同一行导致 Python 语法错误。\n\n**一句话记住**：精确唯一优先、去空白行窗兜底、零命中或多命中一律报错拒绝静默损坏。",
+      "solution_en": "### Context & Intuition\nSafe code patching must prevent both silent ambiguity (multiple matches) and brittle whitespace misses (extra trailing spaces from LLMs).\n\n### Core Idea & Hand-Worked Trace\nNormalize line endings, check exact `count(find)` (replace on 1, reject >1), and fall back to a sliding window over stripped lines when exact count is 0, preserving the trailing newline.\n\n### Complete Code\n```python\ndef apply_surgical_edits(source: str, edits: list[dict]) -> str:\n    text = source.replace('\\r\\n', '\\n')\n    for op in edits:\n        find_str = str(op.get('find', '')).replace('\\r\\n', '\\n')\n        replace_str = str(op.get('replace', '')).replace('\\r\\n', '\\n')\n        if not find_str.strip():\n            raise ValueError('find must be non-empty')\n        cnt = text.count(find_str)\n        if cnt == 1:\n            text = text.replace(find_str, replace_str, 1)\n            continue\n        if cnt > 1:\n            raise ValueError(f'ambiguous find: matched {cnt} times')\n        src_lines = text.splitlines(keepends=True)\n        find_lines = [ln.strip() for ln in find_str.splitlines()]\n        while find_lines and not find_lines[0]:\n            find_lines.pop(0)\n        while find_lines and not find_lines[-1]:\n            find_lines.pop()\n        src_stripped = [ln.strip() for ln in src_lines]\n        win = len(find_lines)\n        spans = [\n            (s, s + win)\n            for s in range(0, len(src_stripped) - win + 1)\n            if src_stripped[s : s + win] == find_lines\n        ]\n        if len(spans) != 1:\n            raise ValueError(f'line fallback matched {len(spans)} spans')\n        s_idx, e_idx = spans[0]\n        nl = '\\n' if (src_lines[e_idx - 1].endswith('\\n') and replace_str and not replace_str.endswith('\\n')) else ''\n        text = ''.join(src_lines[:s_idx]) + replace_str + nl + ''.join(src_lines[e_idx:])\n    return text\n```\n\n### Complexity Analysis\n`O(N * M)` time and `O(N)` space per hunk.\n\n### Common Pitfalls\n- Blindly calling `replace(..., 1)` when `count > 1` corrupts the wrong site.\n- Dropping the trailing newline glues the next statement onto the replaced line.\n\n**Key Takeaway**: Enforce strict uniqueness on exact match first, fall back to stripped-line spans, and raise on 0 or >1 hits.",
+      "test_cases": [
+        {
+          "id": "exact_and_whitespace_fallback",
+          "name": "精确替换 + 缩进容错 + 模糊/缺失报错校验",
+          "enabled": true,
+          "code": "src = 'def f():\\n    x = 1\\n    return x\\n'\nout = apply_surgical_edits(src, [{'find': '  x = 1  ', 'replace': '    x = 42'}])\nassert out == 'def f():\\n    x = 42\\n    return x\\n'\ntry:\n    apply_surgical_edits('x = 1\\nx = 1\\n', [{'find': 'x = 1', 'replace': 'x = 2'}])\n    assert False, 'should reject ambiguous'\nexcept ValueError:\n    pass\ntry:\n    apply_surgical_edits(src, [{'find': 'missing_line', 'replace': 'pass'}])\n    assert False, 'should reject missing'\nexcept ValueError:\n    pass"
         }
       ]
     }

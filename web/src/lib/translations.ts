@@ -1806,4 +1806,6 @@ export const ENGLISH: Record<string, string> = {
   "自动附带目录树、公开签名与最新脚本": "Auto-attaches tree, public signatures & latest scripts",
   "{0} 模块 · {1} 脚本": "{0} modules · {1} scripts",
   "可结合上方新文档或要求一起发送；如需让 Web AI 细看某几题实现，可切「附带所选模块完整源码」或在下方单选。": "Combine with new docs or goals above; switch to full module sources or pick specific tasks below if Web AI needs exact implementations.",
+  "支持极简增量补丁（torchcode-project-patch/v1，只写新增题目与 file_edits 局部修改，旧模块与未改动脚本 100% 自动保留，防输出过长截断），同时也兼容完整 JSON 蓝图。": "Supports compact incremental patches (torchcode-project-patch/v1: emit only new problems & surgical file_edits; existing modules & untouched scripts are preserved automatically to prevent truncation), plus full plan JSON.",
+  "增量补丁合并预览：自动保留 {0} 个旧模块 · 新增 {1} 个模块 · 局部修改 {2} 个脚本 · 保留 {3} 个未改动文件": "Patch merge preview: kept {0} existing module(s) · +{1} new module(s) · patched {2} script(s) · preserved {3} untouched file(s)",
 };

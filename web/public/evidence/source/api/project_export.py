@@ -98,6 +98,17 @@ class ProjectPlanFile(BaseModel):
     content: str = Field(default="", max_length=MAX_PROJECT_FILE_BYTES)
 
 
+class ProjectFileEditOp(BaseModel):
+    find: str = Field(default="", max_length=60_000)
+    replace: str = Field(default="", max_length=60_000)
+    append: str = Field(default="", max_length=60_000)
+
+
+class ProjectFilePatch(BaseModel):
+    path: str = Field(min_length=1, max_length=140)
+    edits: list[ProjectFileEditOp] = Field(default_factory=list, max_length=64)
+
+
 class ProjectPlanInput(BaseModel):
     schema_version: str = Field(default="torchcode-project-plan/v1", max_length=60)
     project_id: str | None = Field(default=None, max_length=80)
@@ -114,6 +125,304 @@ class ProjectPlanInput(BaseModel):
     external_source_dir: str = Field(default="", max_length=400)
     external_files: list[str | dict[str, Any]] = Field(default_factory=list, max_length=64)
     commands: dict[str, str] = Field(default_factory=dict)
+
+
+_PATCH_ONLY_KEYS = frozenset(
+    {"file_edits", "add_modules", "remove_modules", "add_external_files", "remove_external_files", "remove_files"}
+)
+
+
+def is_project_patch_payload(raw_obj: dict[str, Any], *, has_existing_project: bool = False) -> bool:
+    schema = str(raw_obj.get("schema_version") or "").strip().lower()
+    if schema.startswith("torchcode-project-patch"):
+        return True
+    if str(raw_obj.get("mode") or raw_obj.get("update_mode") or "").strip().lower() == "patch":
+        return True
+    if any(k in raw_obj for k in _PATCH_ONLY_KEYS):
+        return True
+    # Graceful fallback: when updating an existing project and AI only sent new problems or partial files without full modules/files
+    if has_existing_project and ("files" not in raw_obj or "modules" not in raw_obj):
+        return True
+    return False
+
+
+def apply_file_edits(original: str, edits: list[dict[str, Any]], path: str) -> tuple[str, int]:
+    """Apply surgical find/replace (or append) hunks to an existing project script file."""
+    text = (original or "").replace("\r\n", "\n")
+    applied = 0
+    for idx, raw_op in enumerate(edits or [], start=1):
+        if not isinstance(raw_op, dict):
+            raise ValueError(f"{path} 第 {idx} 条 file_edits 格式无效（应为对象）。")
+        append_txt = raw_op.get("append")
+        find_txt = raw_op.get("find")
+        if find_txt is None:
+            find_txt = raw_op.get("search") if raw_op.get("search") is not None else raw_op.get("old")
+        replace_txt = raw_op.get("replace")
+        if replace_txt is None:
+            replace_txt = raw_op.get("new", "")
+
+        if append_txt is not None and not find_txt:
+            addition = str(append_txt).replace("\r\n", "\n")
+            if addition:
+                sep = "" if (not text or text.endswith("\n")) else "\n"
+                text = f"{text}{sep}{addition}"
+                applied += 1
+            continue
+
+        find_str = str(find_txt or "").replace("\r\n", "\n")
+        replace_str = str(replace_txt if replace_txt is not None else "").replace("\r\n", "\n")
+        if not find_str.strip():
+            raise ValueError(f"{path} 第 {idx} 条 file_edits 缺少非空的 find 片段。")
+
+        count = text.count(find_str)
+        if count == 1:
+            text = text.replace(find_str, replace_str, 1)
+            applied += 1
+            continue
+        if count > 1:
+            raise ValueError(
+                f"{path} 第 {idx} 条 file_edits 的 find 片段在原文中出现 {count} 次，请补充 1-2 行上下文使其唯一。"
+            )
+
+        # Whitespace-tolerant fallback: match stripped line sequence uniquely
+        src_lines = text.splitlines(keepends=True)
+        find_lines = [ln.strip() for ln in find_str.splitlines()]
+        # Trim leading/trailing blank lines from needle if needed
+        while find_lines and not find_lines[0]:
+            find_lines.pop(0)
+        while find_lines and not find_lines[-1]:
+            find_lines.pop()
+        matched_spans: list[tuple[int, int]] = []
+        if find_lines:
+            src_stripped = [ln.strip() for ln in src_lines]
+            win = len(find_lines)
+            for start in range(0, len(src_stripped) - win + 1):
+                if src_stripped[start : start + win] == find_lines:
+                    matched_spans.append((start, start + win))
+        if len(matched_spans) == 1:
+            s_idx, e_idx = matched_spans[0]
+            trailing_nl = "\n" if (src_lines[e_idx - 1].endswith("\n") and replace_str and not replace_str.endswith("\n")) else ""
+            text = "".join(src_lines[:s_idx]) + replace_str + trailing_nl + "".join(src_lines[e_idx:])
+            applied += 1
+            continue
+        if len(matched_spans) > 1:
+            raise ValueError(
+                f"{path} 第 {idx} 条 file_edits 的 find 片段（忽略缩进后）匹配到 {len(matched_spans)} 处，请补充上下文使其唯一。"
+            )
+        preview = find_str.strip().splitlines()[0][:80] if find_str.strip() else ""
+        raise ValueError(
+            f"{path} 第 {idx} 条 file_edits 未找到匹配的原文片段（开头：`{preview}`）。"
+            "请确保 find 片段与当前脚本原文完全一致，或改用 files 字段提交完整文件。"
+        )
+    return text, applied
+
+
+def merge_project_patch(
+    raw_obj: dict[str, Any],
+    existing_project: dict[str, Any] | None,
+) -> tuple[dict[str, Any], dict[str, Any]]:
+    """Merge an incremental `torchcode-project-patch/v1` (or partial payload) into an existing project."""
+    has_existing = existing_project is not None
+    is_patch = is_project_patch_payload(raw_obj, has_existing_project=has_existing)
+
+    if not is_patch:
+        merged = dict(raw_obj)
+        if existing_project is not None:
+            for key in ("title", "slug", "description", "study_plan_id", "env_mode", "code_source", "external_source_dir"):
+                if not merged.get(key) and existing_project.get(key):
+                    merged[key] = existing_project[key]
+            if "external_files" not in merged and existing_project.get("external_files"):
+                merged["external_files"] = list(existing_project["external_files"])
+        return merged, {"is_patch": False}
+
+    if existing_project is None:
+        raise ValueError(
+            "增量补丁（torchcode-project-patch/v1）只能用于更新已有项目；请在项目库点击目标项目的「AI 迭代」再粘贴。"
+        )
+
+    # 1. Inherit unchanged metadata
+    merged: dict[str, Any] = {
+        "schema_version": "torchcode-project-plan/v1",
+        "project_id": raw_obj.get("project_id") or existing_project.get("id"),
+        "title": str(raw_obj.get("title") or "").strip() or str(existing_project.get("title") or "TorchCode Project"),
+        "slug": str(raw_obj.get("slug") or "").strip() or str(existing_project.get("slug") or ""),
+        "description": (
+            str(raw_obj.get("description") or "").strip()
+            if "description" in raw_obj and str(raw_obj.get("description") or "").strip()
+            else str(existing_project.get("description") or "")
+        ),
+        "study_plan_id": (
+            raw_obj.get("study_plan_id")
+            if raw_obj.get("study_plan_id") is not None
+            else existing_project.get("study_plan_id")
+        ),
+        "env_mode": raw_obj.get("env_mode") or existing_project.get("env_mode") or "reuse",
+        "code_source": raw_obj.get("code_source") or existing_project.get("code_source") or "passed_draft_or_solution",
+        "external_source_dir": (
+            str(raw_obj.get("external_source_dir") or "").strip()
+            or str(existing_project.get("external_source_dir") or "").strip()
+        ),
+        "commands": {
+            **(existing_project.get("commands") or {}),
+            **(raw_obj.get("commands") if isinstance(raw_obj.get("commands"), dict) else {}),
+        },
+    }
+    if isinstance(raw_obj.get("problems"), list):
+        merged["problems"] = raw_obj["problems"]
+    else:
+        merged["problems"] = []
+    if raw_obj.get("study_plan") is not None:
+        merged["study_plan"] = raw_obj["study_plan"]
+
+    # 2. Merge modules (preserve existing unless removed; append add_modules + any unreferenced new problems)
+    remove_mod_tokens = {
+        str(tok).strip().removeprefix("modules/").removesuffix(".py")
+        for tok in (raw_obj.get("remove_modules") or [])
+        if str(tok).strip()
+    }
+    existing_mods = [
+        {
+            "task_id": str(m.get("task_id") or ""),
+            "module": str(m.get("module") or ""),
+            "role": str(m.get("role") or m.get("title") or ""),
+        }
+        for m in (existing_project.get("modules") or [])
+        if m.get("task_id")
+    ]
+    explicit_full_modules = raw_obj.get("modules")
+    add_modules_raw = raw_obj.get("add_modules") or []
+    removed_modules_count = 0
+    added_modules_count = 0
+
+    if isinstance(explicit_full_modules, list) and explicit_full_modules and not add_modules_raw and not remove_mod_tokens:
+        merged_modules = list(explicit_full_modules)
+        existing_tid_set = {m["task_id"] for m in existing_mods}
+        preserved_modules_count = sum(
+            1 for m in merged_modules if isinstance(m, dict) and str(m.get("task_id") or "") in existing_tid_set
+        )
+        added_modules_count = max(0, len(merged_modules) - preserved_modules_count)
+    else:
+        kept_mods: list[dict[str, Any]] = []
+        for m in existing_mods:
+            if m["task_id"] in remove_mod_tokens or m["module"] in remove_mod_tokens:
+                removed_modules_count += 1
+                continue
+            kept_mods.append(m)
+        preserved_modules_count = len(kept_mods)
+        merged_modules = list(kept_mods)
+        seen_keys = {m.get("task_id") for m in merged_modules if m.get("task_id")}
+        for item in add_modules_raw:
+            if not isinstance(item, dict):
+                continue
+            ref = str(item.get("task_id") or item.get("problem_key") or "").strip()
+            if not ref or ref in seen_keys:
+                continue
+            seen_keys.add(ref)
+            merged_modules.append(item)
+            added_modules_count += 1
+
+    # Auto-wire any new problems in `problems` not yet listed in modules / add_modules
+    referenced_problem_keys = {
+        str(m.get("problem_key") or m.get("task_id") or "").strip()
+        for m in merged_modules
+        if isinstance(m, dict)
+    }
+    for prob in merged["problems"]:
+        if not isinstance(prob, dict):
+            continue
+        pkey = str(prob.get("key") or "").strip()
+        if pkey and pkey not in referenced_problem_keys:
+            next_idx = len(merged_modules) + 1
+            merged_modules.append(
+                {
+                    "problem_key": pkey,
+                    "module": module_slug(prob, next_idx),
+                    "role": str(prob.get("title") or pkey)[:240],
+                }
+            )
+            referenced_problem_keys.add(pkey)
+            added_modules_count += 1
+
+    merged["modules"] = merged_modules
+
+    # 3. Merge files: preserve all existing files, apply remove_files, apply surgical file_edits, upsert files
+    file_map: dict[str, str] = {}
+    file_order: list[str] = []
+    for fitem in existing_project.get("files") or []:
+        fpath = str(fitem.get("path") or "").strip()
+        if fpath:
+            file_map[fpath] = str(fitem.get("content") or "")
+            file_order.append(fpath)
+
+    removed_files: list[str] = []
+    for rpath in raw_obj.get("remove_files") or []:
+        cleaned = str(rpath or "").strip().replace("\\", "/").lstrip("/")
+        if cleaned and cleaned in file_map:
+            del file_map[cleaned]
+            file_order = [p for p in file_order if p != cleaned]
+            removed_files.append(cleaned)
+
+    edited_files: list[dict[str, Any]] = []
+    touched_paths: set[str] = set()
+    for fpatch in raw_obj.get("file_edits") or []:
+        if not isinstance(fpatch, dict):
+            raise ValueError("file_edits 中的每一项都必须是包含 path 和 edits 的对象。")
+        clean_path = _validate_project_file_path(str(fpatch.get("path") or ""))
+        if clean_path not in file_map:
+            raise ValueError(
+                f"file_edits 目标文件 `{clean_path}` 不在当前项目中；若要新建该文件，请放到 `files` 数组中。"
+            )
+        edits_list = fpatch.get("edits")
+        if not isinstance(edits_list, list) or not edits_list:
+            raise ValueError(f"file_edits 中 `{clean_path}` 的 edits 不能为空。")
+        new_content, applied_count = apply_file_edits(file_map[clean_path], edits_list, clean_path)
+        file_map[clean_path] = new_content
+        touched_paths.add(clean_path)
+        edited_files.append({"path": clean_path, "edits": applied_count})
+
+    upserted_files: list[str] = []
+    for fitem in raw_obj.get("files") or []:
+        if not isinstance(fitem, dict):
+            continue
+        clean_path = _validate_project_file_path(str(fitem.get("path") or ""))
+        content = str(fitem.get("content") or "")
+        if clean_path not in file_map:
+            file_order.append(clean_path)
+        file_map[clean_path] = content
+        touched_paths.add(clean_path)
+        upserted_files.append(clean_path)
+
+    merged["files"] = [{"path": p, "content": file_map[p]} for p in file_order if p in file_map]
+    preserved_files_count = sum(1 for p in file_order if p in file_map and p not in touched_paths)
+
+    # 4. Merge external_files
+    if isinstance(raw_obj.get("external_files"), list):
+        merged["external_files"] = raw_obj["external_files"]
+    else:
+        remove_ext = {
+            str(x).strip().replace("\\", "/").strip("/")
+            for x in (raw_obj.get("remove_external_files") or [])
+            if str(x).strip()
+        }
+        base_ext = [
+            ef for ef in (existing_project.get("external_files") or [])
+            if isinstance(ef, dict)
+            and str(ef.get("dst") or ef.get("src") or "").strip("/") not in remove_ext
+        ]
+        add_ext = raw_obj.get("add_external_files") or []
+        merged["external_files"] = [*base_ext, *(add_ext if isinstance(add_ext, list) else [])]
+
+    patch_summary = {
+        "is_patch": True,
+        "preserved_modules_count": preserved_modules_count,
+        "added_modules_count": added_modules_count,
+        "removed_modules_count": removed_modules_count,
+        "edited_files": edited_files,
+        "upserted_files": upserted_files,
+        "removed_files": removed_files,
+        "preserved_files_count": preserved_files_count,
+    }
+    return merged, patch_summary
 
 
 class ProjectCategoryCreate(BaseModel):
@@ -811,7 +1120,7 @@ def _render_existing_project_context(
     ]
     if existing_modules:
         lines.append("")
-        lines.append("### 已有模块清单与对外可导入签名（除非用户明确要求删除，必须在返回 JSON 的 `modules` 中原样保留）")
+        lines.append("### 已有模块清单与对外可导入签名（系统自动原样保留；增量补丁 JSON 中无需重复列出旧模块，仅在需删除时写入 `remove_modules`）")
         for idx, mod in enumerate(existing_modules, start=1):
             tid = str(mod.get("task_id") or "")
             mname = str(mod.get("module") or f"m{idx:02d}")
@@ -829,25 +1138,25 @@ def _render_existing_project_context(
     if existing_ext:
         ext_preview = ", ".join(f"`{ef.get('dst') or ef.get('src')}`" for ef in existing_ext[:16] if isinstance(ef, dict))
         if ext_preview:
-            lines.append(f"- **已有 `external_files`（若仍需使用请保留）**：{ext_preview}")
+            lines.append(f"- **已有 `external_files`（系统自动原样保留，仅追加新文件时写 `add_external_files`）**：{ext_preview}")
     dangling = find_dangling_module_refs(existing_project, missing_task_ids=missing)
     if deleted_modules or dangling:
         lines.append("")
-        lines.append("### ⚠ 已删除模块与悬空引用（必须在本次返回的 JSON 中清理）")
+        lines.append("### ⚠ 已删除模块与悬空引用（请在本次补丁中清理）")
         for mod in deleted_modules:
             lines.append(
                 f"- `modules/{mod.get('module')}.py`（`task_id`: `{mod.get('task_id')}`）对应题目已从题库删除："
-                "**不要**把它放进返回 JSON 的 `modules`。"
+                f"请将 `\"{mod.get('task_id')}\"` 加入 `remove_modules`。"
             )
         for path, names in dangling.items():
             refs = "、".join(f"`modules.{n}`" for n in names)
             lines.append(
-                f"- `{path}` 仍引用已不存在的 {refs}：请在返回的 `files` 中删除对应 `import` 与调用，"
+                f"- `{path}` 仍引用已不存在的 {refs}：请在 `file_edits` 中删除对应 `import` 与调用，"
                 "并保持其余流程可运行（`--preset smoke` 30 秒内通过）。"
             )
     if existing_files:
         lines.append("")
-        lines.append("### 当前项目已有脚本（请在其基础上增量修改，不要丢弃已跑通的逻辑）")
+        lines.append("### 当前项目已有脚本（请优先用 `file_edits` 做局部 `find`/`replace` 修改，切勿把几百行未改代码整篇重写）")
         budget = 24_000
         used = 0
         for fitem in existing_files[:6]:
@@ -993,55 +1302,70 @@ def build_web_ai_prompt_bundle(
     )
     next_mod_idx = len(module_entries) + 1
     canonical_new_problem = build_canonical_example_problem(slug)
-    example_modules: list[dict[str, Any]] = [
-        {"task_id": m["task_id"], "module": m["module"], "role": m["title"][:60]}
-        for m in module_entries
-    ]
-    if existing_project is not None and problem_count != 0:
-        example_modules.append({
-            "problem_key": canonical_new_problem["key"],
-            "module": f"m{next_mod_idx:02d}_new_problem_module",
-            "role": "可选：若本次需求要新增练习题，用 problem_key 引用上方 problems 中的新题 key；仅改脚本时可删去本条并将 problems 设为 []",
-        })
-    existing_ext_example = (
-        existing_project.get("external_files")
-        if (existing_project and existing_project.get("external_files"))
-        else [{"src": "pyproject.toml", "dst": "pyproject.toml", "reason": "Optional: files to auto-copy locally from starter repo (omit or [] if none)"}]
-    )
-    preserved_description = (
-        str(existing_project.get("description") or "").strip()
-        if existing_project is not None
-        else ""
-    ) or resolved_goal
-    schema_payload: dict[str, Any] = {
-        "schema_version": "torchcode-project-plan/v1",
-        "title": project_name,
-        "slug": slug,
-        "description": preserved_description,
-        "study_plan_id": request.study_plan_id,
-        "env_mode": request.env_mode,
-        "code_source": request.code_source,
-        **(
-            {"problems": [] if problem_count == 0 else [canonical_new_problem]}
-            if existing_project is not None
-            else {}
-        ),
-        "modules": example_modules,
-        "files": [
+    if existing_project is not None:
+        # Compact incremental patch schema: omits all unchanged metadata, existing modules, external_files, and unchanged code lines!
+        patch_payload: dict[str, Any] = {
+            "schema_version": "torchcode-project-patch/v1",
+        }
+        if problem_count != 0:
+            patch_payload["problems"] = [canonical_new_problem]
+            patch_payload["add_modules"] = [
+                {
+                    "problem_key": canonical_new_problem["key"],
+                    "module": f"m{next_mod_idx:02d}_new_problem_module",
+                    "role": "本次新增题目模块说明（仅列本次新增，旧模块系统自动 100% 保留）",
+                }
+            ]
+        patch_payload["file_edits"] = [
             {
                 "path": "experiment.py",
-                "content": "# CLI entry invoked by `python run.py smoke` / `python run.py full`\n# Always import from modules.<module> and write outputs under Path(__file__).resolve().parent / 'outputs'\n...",
+                "edits": [
+                    {
+                        "find": "粘贴 experiment.py 中唯一存在的 2–4 行原文锚点",
+                        "replace": "替换后的局部代码片段（只写改动部分，绝不整文件重写！）",
+                    }
+                ],
             }
-        ],
-        "external_files": existing_ext_example,
-        "commands": {
-            "check": "python run.py check",
-            "test": "python run.py test",
-            "smoke": "python run.py smoke",
-            "full": "python run.py full",
-        },
-    }
-    schema_example = json.dumps(schema_payload, ensure_ascii=False, indent=2)
+        ]
+        patch_payload["files"] = [
+            {
+                "path": f"stages/s{next_mod_idx:02d}_helper.py",
+                "content": "# 可选：若新增实验逻辑较长(>60行)，拆到此新文件并在 experiment.py 用 1 处 file_edits 导入调用；无新文件时直接省略或设为 []\n",
+            }
+        ]
+        schema_example = json.dumps(patch_payload, ensure_ascii=False, indent=2)
+    else:
+        example_modules: list[dict[str, Any]] = [
+            {"task_id": m["task_id"], "module": m["module"], "role": m["title"][:60]}
+            for m in module_entries
+        ]
+        existing_ext_example = [
+            {"src": "pyproject.toml", "dst": "pyproject.toml", "reason": "Optional: files to auto-copy locally from starter repo (omit or [] if none)"}
+        ]
+        schema_payload: dict[str, Any] = {
+            "schema_version": "torchcode-project-plan/v1",
+            "title": project_name,
+            "slug": slug,
+            "description": resolved_goal,
+            "study_plan_id": request.study_plan_id,
+            "env_mode": request.env_mode,
+            "code_source": request.code_source,
+            "modules": example_modules,
+            "files": [
+                {
+                    "path": "experiment.py",
+                    "content": "# CLI entry invoked by `python run.py smoke` / `python run.py full`\n# Always import from modules.<module> and write outputs under Path(__file__).resolve().parent / 'outputs'\n...",
+                }
+            ],
+            "external_files": existing_ext_example,
+            "commands": {
+                "check": "python run.py check",
+                "test": "python run.py test",
+                "smoke": "python run.py smoke",
+                "full": "python run.py full",
+            },
+        }
+        schema_example = json.dumps(schema_payload, ensure_ascii=False, indent=2)
 
     category_line = (
         f"   - 现有推荐分类（新增题目时优先复用 `\"一级领域/二级子类\"`）：{', '.join(category_hints[:36])}"
@@ -1050,22 +1374,32 @@ def build_web_ai_prompt_bundle(
     )
     if existing_project is not None:
         if problem_count == 0:
-            problem_count_rule = "   - **本次仅改脚本 / 调整现有模块组装**：将顶层 `\"problems\": []`，不要新增题目。"
+            problem_count_rule = "   - **本次仅改脚本 / 调整现有模块组装**：省略 `problems` 与 `add_modules`（或留空 `[]`），只输出 `file_edits`（或新辅助文件 `files`）。"
         elif problem_count is not None and problem_count > 0:
             problem_count_rule = (
                 f"   - **本次需严格新增 {problem_count} 道配套新练习题**：在顶层 `problems` 数组中生成 {problem_count} 道完整 TorchCode 题目，"
-                "并在 `modules` 末尾逐一追加 `{\"problem_key\": \"<新题key>\", \"module\": \"m0X_...\", \"role\": \"...\"}`（同时**原样保留**旧模块的 `task_id` 项）。"
+                "并在 `add_modules` 中逐一列出新模块 `{\"problem_key\": \"<新题key>\", \"module\": \"m0X_...\", \"role\": \"...\"}`（**无需重复列出任何旧模块**，系统自动 100% 保留）。"
             )
         else:
             problem_count_rule = (
                 "   - 如果上方「迭代需求」或下方「参考资料」要求**新增题目或新练习模块**（例如追加作业里的下一道 Problem），**绝不要把新题的核心代码直接硬编码塞进 `experiment.py` 了事**！"
-                "请：① 在顶层 **`problems`** 数组中新增对应的完整 TorchCode 题目；② 在 **`modules`** 末尾追加 `{\"problem_key\": \"<新题key>\", \"module\": \"m0X_...\", \"role\": \"...\"}`（同时**原样保留**旧模块的 `task_id` 项）；③ 在 `experiment.py` 中直接 `from modules.m0X_... import ...` 调用新题导出的函数/类。若仅修改脚本，可将 `\"problems\": []`。"
+                "请：① 在顶层 **`problems`** 数组中仅输出本次新增的完整 TorchCode 题目；② 在 **`add_modules`** 中仅追加新模块 `{\"problem_key\": \"<新题key>\", \"module\": \"m0X_...\", \"role\": \"...\"}`（旧模块自动保留，勿重复输出）；③ 在 `experiment.py` 中用 `file_edits` 局部导入并调用新模块。若仅修改脚本，直接省略 `problems` 与 `add_modules`。"
             )
         iteration_problem_rules: list[str] = [
+            "4. **⚡ 极简增量补丁模式 `torchcode-project-patch/v1`（防输出超长截断，可节省 75%+ 输出长度！）**：",
+            "   - **绝不重复输出未改动内容**：`title`、`slug`、`description`、`commands`、所有已有 `modules`、所有已有 `external_files` 与未改动的脚本文件，TorchCode 后端会 **100% 自动保留**，禁止在 JSON 中重复抄写。",
+            "   - **修改 `experiment.py` 等大脚本一律优先使用 `file_edits`**：每条给出 `find`（原文唯一 2–4 行锚点）与 `replace`（新片段）；若新增逻辑较长（>60 行），请放到独立新文件写入 `files`（如 `stages/s12_xxx.py`），再在 `experiment.py` 用 1 条极短 `file_edits` 接入，**绝不要把几百行旧脚本整篇重写一遍**。",
+            "   - 如需删除已废弃模块或旧文件，只需写入 `remove_modules` / `remove_files`；如需追加外部参考文件，写入 `add_external_files`。",
             "5. **支持在本次迭代中直接新增练习题（极重要！）**：",
             problem_count_rule,
-            f"   - 新增题目必须严格遵守 TorchCode 金标准与 6 段深透题解规范：{PROBLEM_AUTHORING_SPEC_ZH}",
-            category_line,
+            *(
+                [
+                    f"   - 新增题目必须严格遵守 TorchCode 金标准与 6 段深透题解规范：{PROBLEM_AUTHORING_SPEC_ZH}",
+                    category_line,
+                ]
+                if problem_count != 0
+                else []
+            ),
             f"6. {JSON_STRICT_RULE_ZH}",
         ]
     else:
@@ -1089,9 +1423,14 @@ def build_web_ai_prompt_bundle(
     )
 
     heading = (
-        f"# TorchCode Web AI 项目增量迭代任务（可同时更新脚本 + 新增配套题目）：{project_name}"
+        f"# TorchCode Web AI 项目增量迭代任务（极简补丁 · 防超长截断）：{project_name}"
         if existing_project is not None
         else f"# TorchCode Web AI 项目组装任务：{project_name}"
+    )
+    output_instruction = (
+        "请阅读下方项目上下文与参考资料（如有），**仅输出一个极简合法 `torchcode-project-patch/v1` 增量补丁 JSON 代码块**（禁止多余寒暄、禁止重复输出未改动的旧模块或几百行旧代码），粘贴回 TorchCode 即可自动无损合并并导入新题。"
+        if existing_project is not None
+        else "请阅读下方 TorchCode 模块与参考资料（如有），**仅输出一个合法 `torchcode-project-plan/v1` JSON 代码块**（禁止多余寒暄），粘贴回 TorchCode 即可一次性创建项目。"
     )
 
     bundle_md = "\n".join(
@@ -1101,16 +1440,16 @@ def build_web_ai_prompt_bundle(
             f"> **迭代目标 / 实验目标**：{resolved_goal}",
             *([f"> **参考文档**：`{source_name}`"] if source_name else []),
             "",
-            "请阅读下方 TorchCode 模块、项目上下文与参考资料（如有），**仅输出一个合法 `torchcode-project-plan/v1` JSON 代码块**（禁止多余寒暄），粘贴回 TorchCode 即可一次性导入新题（如有）并更新项目。",
+            output_instruction,
             "",
             "## 硬性工程标准",
-            *_render_project_engineering_rules(env_note, include_preserve_modules=True),
+            *_render_project_engineering_rules(env_note, include_preserve_modules=(existing_project is None)),
             *iteration_problem_rules,
             "",
             *existing_section,
             *data_section,
             *context_section,
-            "## 输出 JSON 模板",
+            "## 输出 JSON 模板" + ("（仅输出本次增量改动）" if existing_project is not None else ""),
             "```json",
             schema_example,
             "```",

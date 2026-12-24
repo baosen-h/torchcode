@@ -252,6 +252,7 @@ export function ProjectAssemblerModal({
   const [isChecking, setIsChecking] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState("");
+  const [copiedRepairPrompt, setCopiedRepairPrompt] = useState(false);
 
   useEffect(() => {
     if (providedDocuments && providedDocuments.length > 0) return;
@@ -1472,16 +1473,23 @@ export function ProjectAssemblerModal({
               </p>
             )}
             <p className="muted project-export-intro">
-              {t("粘贴 Web AI 返回的完整回复（支持 ```json 代码块；新题自动支持「轻松学 · 直觉模式」与公式渲染）。如果 JSON 中带有 problems，系统会一次性同时导入新题目并更新或创建项目。")}
+              {isIterating
+                ? t("支持极简增量补丁（torchcode-project-patch/v1，只写新增题目与 file_edits 局部修改，旧模块与未改动脚本 100% 自动保留，防输出过长截断），同时也兼容完整 JSON 蓝图。")
+                : t("粘贴 Web AI 返回的完整回复（支持 ```json 代码块；新题自动支持「轻松学 · 直觉模式」与公式渲染）。如果 JSON 中带有 problems，系统会一次性同时导入新题目并更新或创建项目。")}
             </p>
             <textarea
               className="field project-json-input"
               rows={10}
               value={rawJson}
-              placeholder={'{\n  "schema_version": "torchcode-project-plan/v1",\n  "title": "CS336 Scaling Laws Lab",\n  "problems": [...],\n  "modules": [...],\n  "files": [{"path": "experiment.py", "content": "..."}]\n}'}
+              placeholder={
+                isIterating
+                  ? '{\n  "schema_version": "torchcode-project-patch/v1",\n  "problems": [...],\n  "add_modules": [{"problem_key": "...", "module": "m12_...", "role": "..."}],\n  "file_edits": [{"path": "experiment.py", "edits": [{"find": "...", "replace": "..."}]}]\n}'
+                  : '{\n  "schema_version": "torchcode-project-plan/v1",\n  "title": "CS336 Scaling Laws Lab",\n  "problems": [...],\n  "modules": [...],\n  "files": [{"path": "experiment.py", "content": "..."}]\n}'
+              }
               onChange={(event) => {
                 setRawJson(event.target.value);
                 setPreview(null);
+                setError("");
               }}
             />
             {preview && (
@@ -1495,6 +1503,26 @@ export function ProjectAssemblerModal({
                     {t("{0} 个模块 · {1} 个脚本文件 · AST 语法全通过", preview.module_count, preview.files.length)}
                   </span>
                 </div>
+                {preview.patch_summary?.is_patch && (
+                  <p className="project-patch-pill" role="status">
+                    <Sparkles size={13} aria-hidden="true" />
+                    <span>
+                      {t(
+                        "增量补丁合并预览：自动保留 {0} 个旧模块 · 新增 {1} 个模块 · 局部修改 {2} 个脚本 · 保留 {3} 个未改动文件",
+                        preview.patch_summary.preserved_modules_count ?? 0,
+                        preview.patch_summary.added_modules_count ?? 0,
+                        preview.patch_summary.edited_files?.length ?? 0,
+                        preview.patch_summary.preserved_files_count ?? 0,
+                      )}
+                    </span>
+                  </p>
+                )}
+                {preview.auto_repairs && preview.auto_repairs.length > 0 && (
+                  <p className="project-patch-pill" role="status">
+                    <Check size={13} aria-hidden="true" />
+                    <span>{t("已自动修复常见 AI JSON 问题：{0}（无需返工，可直接导入）", preview.auto_repairs.join("；"))}</span>
+                  </p>
+                )}
                 {preview.new_problems && preview.new_problems.length > 0 && (
                   <div className="project-preview-problems">
                     <span className="project-preview-sub">
@@ -1544,7 +1572,40 @@ export function ProjectAssemblerModal({
                 </div>
               </div>
             )}
-            <ErrorNotice message={error} />
+            {error && (
+              <div className="project-error-diag" role="alert">
+                <pre className="project-error-diag-pre">{error}</pre>
+                <div className="project-error-diag-actions">
+                  <button
+                    type="button"
+                    className="button button-small"
+                    onClick={async () => {
+                      const repairPrompt = [
+                        "你刚才返回的 TorchCode 项目 JSON 未通过校验，具体报错如下：",
+                        "",
+                        "```text",
+                        error,
+                        "```",
+                        "",
+                        isIterating
+                          ? "请严格改为极简增量补丁格式 `torchcode-project-patch/v1` 重新输出：不要重复输出已有旧模块、元信息或未改动的几百行旧代码；修改已有脚本请用 `file_edits`（提供唯一 2-4 行原文 find 锚点 + replace），确保输出简短完整不被截断，字符串内 LaTeX 反斜杠双写为 `\\\\`。"
+                          : "请仅修复上述报错并重新输出完整合法 RFC 8259 JSON（字符串内 LaTeX 反斜杠双写为 `\\\\`，不要在 JSON 外写多余说明）。",
+                      ].join("\n");
+                      try {
+                        await navigator.clipboard.writeText(repairPrompt);
+                        setCopiedRepairPrompt(true);
+                        window.setTimeout(() => setCopiedRepairPrompt(false), 2400);
+                      } catch {
+                        /* ignore clipboard failure */
+                      }
+                    }}
+                  >
+                    {copiedRepairPrompt ? <Check size={13} /> : <Copy size={13} />}
+                    {copiedRepairPrompt ? t("已复制修复提示") : t("复制报错发给 AI 秒修")}
+                  </button>
+                </div>
+              </div>
+            )}
             <div className="modal-actions">
               <button type="button" className="button" onClick={() => setStep(1)}>
                 {t("← 返回第 1 步")}

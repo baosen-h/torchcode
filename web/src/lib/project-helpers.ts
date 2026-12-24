@@ -109,6 +109,17 @@ export type NewProblemSummary = {
   quality?: ProblemQualityReport | null;
 };
 
+export type ProjectPatchSummary = {
+  is_patch: boolean;
+  preserved_modules_count?: number;
+  added_modules_count?: number;
+  removed_modules_count?: number;
+  edited_files?: { path: string; edits: number }[];
+  upserted_files?: string[];
+  removed_files?: string[];
+  preserved_files_count?: number;
+};
+
 export type ProjectPreview = {
   title: string;
   slug: string;
@@ -125,6 +136,8 @@ export type ProjectPreview = {
   solved_count: number;
   draft_count: number;
   has_experiment_entry: boolean;
+  auto_repairs?: string[];
+  patch_summary?: ProjectPatchSummary | null;
   new_problems?: NewProblemSummary[];
   problem_import?: { added?: number; skipped?: number; ready?: number; quality_summary?: PackQualitySummary | null } | null;
   quality_summary?: PackQualitySummary | null;

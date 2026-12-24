@@ -49,6 +49,7 @@ from api.project_export import (
     build_web_ai_prompt_bundle,
     extract_json_object,
     find_dangling_module_refs,
+    merge_project_patch,
     parse_llm_json_with_diagnostics,
     validate_project_plan,
 )
@@ -1325,12 +1326,15 @@ def create_app(database_path=None, environment_manager=None):
     def preview_or_save_project_plan(request: ProjectPlanRawRequest, apply: bool = False):
         current = workspace()
         try:
-            raw_obj = extract_json_object(request.raw_text)
+            raw_obj, auto_repairs = parse_llm_json_with_diagnostics(request.raw_text)
             if request.project_id and not raw_obj.get("project_id"):
                 raw_obj["project_id"] = request.project_id
             if request.study_plan_id and not raw_obj.get("study_plan_id"):
                 raw_obj["study_plan_id"] = request.study_plan_id
-            plan = ProjectPlanInput.model_validate(raw_obj)
+            target_project_id = str(raw_obj.get("project_id") or "").strip() or None
+            existing_project = current.get_project(target_project_id) if target_project_id else None
+            merged_obj, patch_summary = merge_project_patch(raw_obj, existing_project)
+            plan = ProjectPlanInput.model_validate(merged_obj)
 
             problem_pack_payload: dict | None = None
             problem_preview_report: dict | None = None
@@ -1385,6 +1389,8 @@ def create_app(database_path=None, environment_manager=None):
 
         preview_payload = {
             **validated["preview"],
+            "auto_repairs": auto_repairs,
+            "patch_summary": patch_summary if patch_summary.get("is_patch") else None,
             "new_problems": new_problem_summaries,
             "problem_import": problem_preview_report,
             "quality_summary": summarize_pack_quality(new_problem_summaries, context="project") if new_problem_summaries else None,

@@ -681,7 +681,8 @@ class ProjectExportTests(unittest.TestCase):
                 self.assertEqual(iter_content.status_code, 200, iter_content.text)
                 md2 = iter_content.json()["bundle_markdown"]
                 self.assertIn("当前已有项目上下文", md2)
-                self.assertIn('"task_id": "relu"', md2)
+                self.assertIn("torchcode-project-patch/v1", md2)
+                self.assertIn("`task_id`: `relu`", md2)
                 self.assertIn('"problem_key":', md2)
 
                 # 4. Apply hybrid JSON (existing task_id + new problem via problem_key) -> updates project in-place AND imports problem
@@ -1124,6 +1125,147 @@ class ProjectExportTests(unittest.TestCase):
                 self.assertIn("第 1 行", detail)
                 self.assertIn("^", detail)
                 self.assertIn("截断", detail)
+
+    def test_incremental_project_patch_protocol_preserves_modules_and_patches_scripts_surgically(self):
+        with tempfile.TemporaryDirectory() as directory:
+            app = create_app(Path(directory) / "library.db")
+            with TestClient(app) as client:
+                # 1. Seed existing project with 1 module, 2 scripts, and 1 external_file
+                init_plan = {
+                    "schema_version": "torchcode-project-plan/v1",
+                    "title": "CS336 A2 Systems",
+                    "slug": "cs336-2",
+                    "description": "End-to-end systems benchmark",
+                    "modules": [{"task_id": "relu", "module": "m01_relu", "role": "Base op"}],
+                    "files": [
+                        {
+                            "path": "experiment.py",
+                            "content": (
+                                "from modules.m01_relu import relu\n\n"
+                                "def run_all():\n"
+                                "    return {'stage1': 'ok'}\n\n"
+                                "if __name__ == '__main__':\n"
+                                "    print(run_all())\n"
+                            ),
+                        },
+                        {
+                            "path": "utils.py",
+                            "content": "HELPER_VERSION = 1\n",
+                        },
+                    ],
+                    "external_files": [{"src": "pyproject.toml", "dst": "pyproject.toml", "reason": "deps"}],
+                }
+                created = client.post("/api/projects/plan?apply=true", json={"raw_text": json.dumps(init_plan)}).json()
+                project_id = created["project"]["id"]
+
+                # 2. Iteration prompt with problem_count=0 omits huge problem example & uses compact patch schema
+                prompt_resp = client.post(
+                    "/api/projects/prompt-bundle",
+                    json={
+                        "mode": "existing_tasks",
+                        "project_id": project_id,
+                        "task_ids": [],
+                        "module_context_mode": "structure",
+                        "problem_count": 0,
+                        "goal": "Add timing log to experiment.py",
+                    },
+                )
+                self.assertEqual(prompt_resp.status_code, 200, prompt_resp.text)
+                prompt_md = prompt_resp.json()["bundle_markdown"]
+                self.assertIn("torchcode-project-patch/v1", prompt_md)
+                self.assertIn('"file_edits":', prompt_md)
+                self.assertNotIn('"schema_version": "torchcode-project-plan/v1"', prompt_md)
+
+                # 3. Apply tiny incremental patch: add 1 new problem + surgical file_edits + 1 new helper script
+                #    Notice: NO title/slug/description/old modules/utils.py/external_files repeated!
+                patch_payload = {
+                    "schema_version": "torchcode-project-patch/v1",
+                    "problems": [
+                        {
+                            "key": "cs336.flash-kernel",
+                            "title": "FlashAttention 分块内核",
+                            "title_en": "Tiled FlashAttention Kernel",
+                            "difficulty": "Hard",
+                            "categories": ["注意力与模型结构/多头与高效注意力"],
+                            "description": "计算 $\\frac{QK^T}{\\sqrt{d}}$ 的分块 softmax。",
+                            "description_en": "Compute tiled softmax of $\\frac{QK^T}{\\sqrt{d}}$.",
+                            "examples": [{"input": "flash_step(1)", "output": "1", "explanation": "ok", "explanation_en": "ok"}],
+                            "images": [],
+                            "initial_code": "def flash_step(x):\n    pass\n",
+                            "solution": "```python\ndef flash_step(x):\n    return x\n```",
+                            "solution_en": "```python\ndef flash_step(x):\n    return x\n```",
+                            "test_cases": [{"id": "t1", "name": "basic", "code": "assert flash_step(1) == 1", "enabled": True}],
+                        }
+                    ],
+                    "add_modules": [
+                        {"problem_key": "cs336.flash-kernel", "module": "m02_flash_kernel", "role": "Tiled FlashAttention"}
+                    ],
+                    "file_edits": [
+                        {
+                            "path": "experiment.py",
+                            "edits": [
+                                {
+                                    "find": "from modules.m01_relu import relu",
+                                    "replace": "from modules.m01_relu import relu\nfrom modules.m02_flash_kernel import flash_step",
+                                },
+                                {
+                                    "find": "    return {'stage1': 'ok'}",
+                                    "replace": "    return {'stage1': 'ok', 'stage2': flash_step(1)}",
+                                },
+                            ],
+                        }
+                    ],
+                    "files": [
+                        {"path": "stages/s02_flash.py", "content": "STAGE_NAME = 'flash'\n"}
+                    ],
+                    "add_external_files": [
+                        {"src": "cs336_systems/common.py", "dst": "cs336_systems/common.py", "reason": "shared"}
+                    ],
+                }
+                prev = client.post(
+                    "/api/projects/plan?apply=false",
+                    json={"raw_text": json.dumps(patch_payload), "project_id": project_id},
+                )
+                self.assertEqual(prev.status_code, 200, prev.text)
+                prev_body = prev.json()["preview"]
+                self.assertTrue(prev_body["patch_summary"]["is_patch"])
+                self.assertEqual(prev_body["patch_summary"]["preserved_modules_count"], 1)
+                self.assertEqual(prev_body["patch_summary"]["added_modules_count"], 1)
+                self.assertEqual(prev_body["patch_summary"]["preserved_files_count"], 1)
+                self.assertEqual(prev_body["patch_summary"]["edited_files"], [{"path": "experiment.py", "edits": 2}])
+
+                applied = client.post(
+                    "/api/projects/plan?apply=true",
+                    json={"raw_text": json.dumps(patch_payload), "project_id": project_id},
+                )
+                self.assertEqual(applied.status_code, 200, applied.text)
+                saved = applied.json()["project"]
+                self.assertEqual(saved["title"], "CS336 A2 Systems")
+                self.assertEqual(saved["slug"], "cs336-2")
+                self.assertEqual(len(saved["modules"]), 2)
+                self.assertEqual(saved["modules"][0]["task_id"], "relu")
+                self.assertEqual(saved["modules"][1]["module"], "m02_flash_kernel")
+                files_by_path = {f["path"]: f["content"] for f in saved["files"]}
+                self.assertIn("from modules.m02_flash_kernel import flash_step", files_by_path["experiment.py"])
+                self.assertIn("flash_step(1)", files_by_path["experiment.py"])
+                # Untouched utils.py and existing external_files preserved 100%!
+                self.assertEqual(files_by_path["utils.py"], "HELPER_VERSION = 1\n")
+                self.assertEqual(files_by_path["stages/s02_flash.py"], "STAGE_NAME = 'flash'\n")
+                self.assertEqual(len(saved["external_files"]), 2)
+
+                # 4. Unmatched find anchor in file_edits returns a clear 422 diagnostic
+                bad_patch = {
+                    "schema_version": "torchcode-project-patch/v1",
+                    "file_edits": [
+                        {"path": "experiment.py", "edits": [{"find": "NON_EXISTENT_ANCHOR_LINE", "replace": "pass"}]}
+                    ],
+                }
+                bad_resp = client.post(
+                    "/api/projects/plan?apply=false",
+                    json={"raw_text": json.dumps(bad_patch), "project_id": project_id},
+                )
+                self.assertEqual(bad_resp.status_code, 422)
+                self.assertIn("未找到匹配的原文片段", bad_resp.json()["detail"])
 
 
 if __name__ == "__main__":

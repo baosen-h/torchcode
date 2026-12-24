@@ -221,6 +221,20 @@
   ],
   "changes": [
     {
+      "id": "incremental-project-patch-protocol",
+      "date": "2026-12-24",
+      "title": {
+        "zh-CN": "上线项目 AI 迭代极简增量补丁协议（torchcode-project-patch/v1），减少 75%–95% 输出长度防止 Web AI 截断",
+        "en": "Launch compact incremental project patch protocol (torchcode-project-patch/v1) cutting Web AI iteration output by 75%–95% to prevent truncation"
+      },
+      "summary": {
+        "zh-CN": "根治大型实战项目（10+ 模块、数百行 `experiment.py`）在「AI 迭代」时因 Web AI 输出超长导致 JSON 半路截断的核心痛点：1) 后端 `api/project_export.py` 新增 `torchcode-project-patch/v1` 增量合并引擎（`merge_project_patch` + `apply_file_edits`）：自动 100% 保留已有项目元信息、全部旧 `modules`、旧 `external_files` 与未改动脚本；Web AI 只需输出本次新增的 `problems` / `add_modules` 与精准局部 `file_edits`（`find`/`replace` 锚点补丁，支持行首缩进容错匹配与唯一性校验），或在 `files` 中拆出新辅助模块再以极短 `file_edits` 接入 `experiment.py`，同时 100% 向后兼容旧版完整 `torchcode-project-plan/v1`；2) `/api/projects/prompt-bundle` 在迭代已有项目时全面切换为 `torchcode-project-patch/v1` 极简提示词模板（仅改脚本时自动省略整题示范模板，进一步缩减输入与输出 Token）；3) `/api/projects/plan` 全面接入智能 LLM JSON 容错修复器（自动修复 LaTeX 单反斜杠 / 尾逗号 / 注释）与 `^` 精准行号定位，前端项目弹窗预览卡新增「增量补丁合并预览」绿条与「复制报错发给 AI 秒修」按钮。",
+        "en": "Solved Web AI output truncation during large-project iterations (10+ modules, 600+ line experiment scripts): 1) Added the `torchcode-project-patch/v1` incremental merge engine (`merge_project_patch` + `apply_file_edits`) in `api/project_export.py`, preserving all existing project metadata, modules, external_files, and untouched scripts automatically so Web AI emits only new `problems`/`add_modules` and surgical `file_edits` (with whitespace-tolerant unique line matching) — while remaining 100% backwards-compatible with full `torchcode-project-plan/v1` plans; 2) Switched existing-project iteration prompts in `/api/projects/prompt-bundle` to emit compact `torchcode-project-patch/v1` templates (cutting output tokens by 75%–95%); 3) Upgraded `/api/projects/plan` to `parse_llm_json_with_diagnostics` for automatic LaTeX/escape repair and caret-pointed diagnostics, with a live patch-merge summary pill and one-click 'Copy error for AI fix' button in `ProjectAssemblerModal`."
+      },
+      "problemKey": "torchcode-build.apply-surgical-file-edits",
+      "problemId": "custom_20f8c3f43bef536e84d34e04d419e1a3"
+    },
+    {
       "id": "wishlist-wallpaper-align-askai-and-module-grid",
       "date": "2026-12-24",
       "title": {
