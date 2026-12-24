@@ -1747,6 +1747,8 @@ export const ENGLISH: Record<string, string> = {
   "✦ 核心直觉全通！点击载入完整代码运行测试": "✦ All intuition checks mastered! Load full code to run tests",
   "快捷键 1–3 选答 · ← → 切步": "Keys 1–3 to pick · ← → to step",
   "快捷键 1–3 选答": "Keys 1–3 to pick",
+  "例如：新增 Problem (nsys_profile) 题目模块并串联进 experiment.py，或直接粘贴需要修改的脚本要点 / 报错日志…": "e.g. Add Problem (nsys_profile) module and wire it into experiment.py, or paste script changes / error logs…",
+  "说明最终想跑通的实验目标、评估指标或输出形式（支持多行）": "Describe target experiment goals, metrics, or outputs (multi-line supported)",
   "复制上方统一 AI 格式指南发给任意 Web AI，一份指南同时支持「新建整题」与「局部微调补丁」（未提及字段自动原样保留）。": "Copy the unified AI Format Guide above for any Web AI—one guide handles both full problem creation and surgical partial patches (untouched fields stay intact).",
   "复制局部修改指南": "Copy quick patch guide",
   "已复制局部修改指南": "Patch guide copied",

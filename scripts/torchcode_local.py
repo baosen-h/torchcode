@@ -147,16 +147,23 @@ def discover_local_environments() -> list[dict[str, Any]]:
     if info["wsl_available"]:
         scan_script = (
             'printf "HOME|%s\\n" "$HOME"\n'
+            '_probe_py() {\n'
+            '  "$1" -c "import importlib.util, sysconfig, os; '
+            't=bool(importlib.util.find_spec(\'torch\')); '
+            'inc=sysconfig.get_path(\'include\') or \'\'; '
+            'h=os.path.isfile(os.path.join(inc, \'Python.h\')); '
+            'print(f\'{int(t)}{int(h)}\')" 2>/dev/null || echo "00"\n'
+            '}\n'
             'for d in "$HOME"/*; do\n'
-            '  if [ -d "$d/.venv" ] && [ -f "$d/pyproject.toml" ]; then\n'
-            '    printf "UV_DIR|%s\\n" "$d"\n'
+            '  if [ -x "$d/.venv/bin/python" ] && [ -f "$d/pyproject.toml" ]; then\n'
+            '    printf "UV_DIR|%s|%s\\n" "$d" "$(_probe_py "$d/.venv/bin/python")"\n'
             '  elif [ -x "$d/.venv/bin/python" ]; then\n'
-            '    printf "VENV_PY|%s/.venv/bin/python\\n" "$d"\n'
+            '    printf "VENV_PY|%s/.venv/bin/python|%s\\n" "$d" "$(_probe_py "$d/.venv/bin/python")"\n'
             '  fi\n'
             'done\n'
             'for d in "$HOME"/.local/share/torchcode-venvs/*; do\n'
             '  if [ -x "$d/bin/python" ]; then\n'
-            '    printf "ISOLATED_PY|%s/bin/python\\n" "$d"\n'
+            '    printf "ISOLATED_PY|%s/bin/python|%s\\n" "$d" "$(_probe_py "$d/bin/python")"\n'
             '  fi\n'
             'done\n'
         )
@@ -173,27 +180,38 @@ def discover_local_environments() -> list[dict[str, Any]]:
             if proc.returncode == 0:
                 stdout_text = decode_mixed_output(proc.stdout)
                 wsl_home = ""
-                uv_dirs: list[str] = []
-                venv_pys: list[str] = []
-                isolated_pys: list[str] = []
+                uv_dirs: list[tuple[str, str]] = []
+                venv_pys: list[tuple[str, str]] = []
+                isolated_pys: list[tuple[str, str]] = []
                 for line in stdout_text.splitlines():
                     if "|" not in line:
                         continue
-                    kind, raw_path = line.split("|", 1)
-                    kind, raw_path = kind.strip(), raw_path.strip()
+                    parts = [part.strip() for part in line.split("|")]
+                    kind = parts[0]
+                    raw_path = parts[1] if len(parts) > 1 else ""
+                    flags = parts[2] if len(parts) > 2 else "00"
                     if kind == "HOME":
                         wsl_home = raw_path
-                    elif kind == "UV_DIR":
-                        uv_dirs.append(raw_path)
-                    elif kind == "VENV_PY":
-                        venv_pys.append(raw_path)
-                    elif kind == "ISOLATED_PY":
-                        isolated_pys.append(raw_path)
+                    elif kind == "UV_DIR" and raw_path:
+                        uv_dirs.append((raw_path, flags))
+                    elif kind == "VENV_PY" and raw_path:
+                        venv_pys.append((raw_path, flags))
+                    elif kind == "ISOLATED_PY" and raw_path:
+                        isolated_pys.append((raw_path, flags))
 
                 def _tilde(p: str) -> str:
                     return p.replace(wsl_home, "~", 1) if wsl_home and p.startswith(wsl_home) else p
 
-                for raw_path in uv_dirs:
+                def _cap_suffix(flags: str) -> str:
+                    has_torch = len(flags) >= 1 and flags[0] == "1"
+                    has_py_h = len(flags) >= 2 and flags[1] == "1"
+                    if has_torch and has_py_h:
+                        return "PyTorch + Triton 就绪"
+                    if has_torch:
+                        return "PyTorch 就绪（缺 Python.h）"
+                    return "Python"
+
+                for raw_path, flags in uv_dirs:
                     display_path = _tilde(raw_path)
                     cmd = f"cd {display_path} && uv run"
                     if cmd not in seen_commands:
@@ -202,10 +220,10 @@ def discover_local_environments() -> list[dict[str, Any]]:
                             "name": f"WSL2 · {Path(raw_path).name}",
                             "kind": "wsl-uv",
                             "command": cmd,
-                            "note": f"WSL2 原生盘 uv 环境 · {gpu_short}",
+                            "note": f"{gpu_short} · {_cap_suffix(flags)}",
                             "isDefault": len(discovered) == 0,
                         })
-                for raw_path in venv_pys:
+                for raw_path, flags in venv_pys:
                     display_path = _tilde(raw_path)
                     if display_path not in seen_commands:
                         seen_commands.add(display_path)
@@ -213,12 +231,12 @@ def discover_local_environments() -> list[dict[str, Any]]:
                             "name": f"WSL2 · {Path(raw_path).parent.parent.parent.name}",
                             "kind": "wsl-venv",
                             "command": display_path,
-                            "note": f"WSL2 独立虚拟环境 · {gpu_short}",
+                            "note": f"{gpu_short} · {_cap_suffix(flags)}",
                             "isDefault": len(discovered) == 0,
                         })
                 # Only surface auto-created torchcode-venvs when no primary WSL2 uv/venv exists
                 if not uv_dirs and not venv_pys:
-                    for raw_path in isolated_pys:
+                    for raw_path, flags in isolated_pys:
                         display_path = _tilde(raw_path)
                         if display_path not in seen_commands:
                             seen_commands.add(display_path)
@@ -226,14 +244,14 @@ def discover_local_environments() -> list[dict[str, Any]]:
                                 "name": f"WSL2 · {Path(raw_path).parent.parent.name}",
                                 "kind": "wsl-venv",
                                 "command": display_path,
-                                "note": f"WSL2 独立虚拟环境 · {gpu_short}",
+                                "note": f"{gpu_short} · {_cap_suffix(flags)}",
                                 "isDefault": len(discovered) == 0,
                             })
         except (OSError, subprocess.SubprocessError):
             pass
 
     py_bin = shutil.which("python") or shutil.which("python3")
-    if py_bin and py_bin not in seen_commands:
+    if py_bin and "windowsapps" not in py_bin.lower() and py_bin not in seen_commands:
         seen_commands.add(py_bin)
         parent_name = Path(py_bin).parent.name
         label = f"Windows · {parent_name}" if platform.system() == "Windows" and parent_name else f"{platform.system()} · 默认 Python"
@@ -306,9 +324,9 @@ def unpack_project_workspace(project_dir: Path, payload: dict[str, Any]) -> None
 
 
 def _probe_windows_python(py_path: str) -> bool:
-    """Verify a Windows python.exe actually exists and executes cleanly (guards against broken uv venvs)."""
+    """Verify a Windows python.exe actually exists and executes cleanly (guards against broken uv venvs and WindowsApps stubs)."""
     cleaned = (py_path or "").strip().strip('"').strip("'")
-    if not cleaned or not re.match(r"^[A-Za-z]:[\\/].*\.exe$", cleaned, re.IGNORECASE):
+    if not cleaned or "windowsapps" in cleaned.lower() or not re.match(r"^[A-Za-z]:[\\/].*\.exe$", cleaned, re.IGNORECASE):
         return False
     if not Path(cleaned).is_file():
         return False

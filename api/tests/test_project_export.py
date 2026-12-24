@@ -1049,6 +1049,33 @@ class ProjectExportTests(unittest.TestCase):
         self.assertIn("Python.h", check_env_src)
         self.assertIn("python{ver}-dev", check_env_src)
 
+    def test_modernized_project_standards_runner_pythonpath_and_wsl_fallback(self):
+        from api.project_export import ProjectExportRequest, build_content_project_prompt_bundle
+        from api.project_templates import _render_readme, _render_run_py, _render_run_sh
+
+        bundle = build_content_project_prompt_bundle(
+            ProjectExportRequest(mode="from_content", project_name="Modern Lab"),
+            source_text="Benchmark attention with torch.compile.",
+        )["bundle_markdown"]
+        self.assertIn("torch.set_float32_matmul_precision('high')", bundle)
+        self.assertIn("torch.cuda.OutOfMemoryError", bundle)
+        self.assertIn("推理、解码与量化/KV Cache", bundle)
+        self.assertNotIn("注意力与模型结构/注意力机制", bundle)
+
+        run_py = _render_run_py("Modern Lab", ["m01_attn"])
+        compile(run_py, "run.py", "exec")
+        self.assertIn("_discover_pythonpath_entries", run_py)
+        self.assertIn('env["PYTHONUNBUFFERED"] = "1"', run_py)
+        self.assertIn('"-u", str(entry)', run_py)
+
+        run_sh = _render_run_sh("cd ~/assignment2-systems-main && uv run", slug="modern-lab")
+        self.assertIn("_run_auto_venv", run_sh)
+        self.assertIn("export PYTHONUNBUFFERED=1", run_sh)
+
+        readme = _render_readme("Modern Lab", "modern-lab", "Run benchmarks", "reuse", 2)
+        self.assertIn("bash run.sh check", readme)
+        self.assertIn("Local Companion", readme)
+
 
 if __name__ == "__main__":
     unittest.main()

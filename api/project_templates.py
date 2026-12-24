@@ -203,9 +203,27 @@ def _render_run_sh(local_python: str = "", external_source_dir: str = "", slug: 
         "set -euo pipefail",
         "# Ensure user tool bins (uv, cargo, conda) are on PATH even in non-login shells (e.g. `bash run.sh` from PowerShell)",
         'export PATH="$HOME/.local/bin:$HOME/.cargo/bin:$HOME/.rye/shims:$HOME/miniconda3/bin:$HOME/anaconda3/bin:/usr/local/bin:$PATH"',
+        "export PYTHONUNBUFFERED=1",
+        "export PYTHONUTF8=1",
         'SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"',
         'cd "$SCRIPT_DIR"',
         f'FAST_VENV="$HOME/.local/share/torchcode-venvs/{safe_slug}"',
+        "",
+        "_run_auto_venv() {",
+        '  for cand in "$HOME"/assignment*/.venv/bin/python "$HOME"/*/.venv/bin/python "$HOME"/.local/share/torchcode-venvs/*/bin/python; do',
+        '    if [ -x "$cand" ] && "$cand" -c "import torch, numpy" >/dev/null 2>&1; then',
+        '      echo "[torchcode] 自动复用本机 WSL2 GPU/PyTorch 环境: $cand"',
+        '      exec "$cand" -u "$SCRIPT_DIR/run.py" "$@"',
+        "    fi",
+        "  done",
+        '  for cand in "$HOME"/assignment*/.venv/bin/python "$HOME"/*/.venv/bin/python "$HOME"/.local/share/torchcode-venvs/*/bin/python; do',
+        '    if [ -x "$cand" ] && "$cand" -c "import numpy" >/dev/null 2>&1; then',
+        '      echo "[torchcode] 自动复用本机 WSL2 Python 环境: $cand"',
+        '      exec "$cand" -u "$SCRIPT_DIR/run.py" "$@"',
+        "    fi",
+        "  done",
+        '  exec python3 -u "$SCRIPT_DIR/run.py" "$@"',
+        "}",
         "",
         "# Fast path: sync-external only copies files using stdlib python3 (never triggers uv / .venv rebuilds)",
         'if [ "${1:-}" = "sync-external" ]; then',
@@ -259,54 +277,45 @@ def _render_run_sh(local_python: str = "", external_source_dir: str = "", slug: 
                 "    fi",
                 "    ;;",
                 "esac",
-                'if command -v uv >/dev/null 2>&1; then',
-                '  exec uv run --project "$UV_PROJECT_DIR" python "$SCRIPT_DIR/run.py" "$@"',
-                "else",
-                '  echo "[ERROR] Neither $UV_PROJECT_DIR/.venv/bin/python nor uv was found in WSL2 PATH." >&2',
-                '  echo "Configure your WSL2 env in TorchCode -> Projects -> Local Environments." >&2',
-                "  exit 127",
+                'if command -v uv >/dev/null 2>&1 && [ -d "$UV_PROJECT_DIR" ]; then',
+                '  exec uv run --project "$UV_PROJECT_DIR" python -u "$SCRIPT_DIR/run.py" "$@"',
                 "fi",
+                'echo "[torchcode] Configured uv env ($UV_PROJECT_DIR) not found; falling back to auto-discovery..." >&2',
+                '_run_auto_venv "$@"',
             ])
         else:
             lines.extend([
                 'case "$SCRIPT_DIR" in /mnt/*) export UV_PROJECT_ENVIRONMENT="$FAST_VENV" ;; esac',
                 'if [ -x "$FAST_VENV/bin/python" ] && [ "${TORCHCODE_FORCE_SYNC:-0}" != "1" ]; then',
-                '  exec "$FAST_VENV/bin/python" "$SCRIPT_DIR/run.py" "$@"',
+                '  exec "$FAST_VENV/bin/python" -u "$SCRIPT_DIR/run.py" "$@"',
                 'elif command -v uv >/dev/null 2>&1; then',
-                '  exec uv run python "$SCRIPT_DIR/run.py" "$@"',
+                '  exec uv run python -u "$SCRIPT_DIR/run.py" "$@"',
                 'elif [ -x "$SCRIPT_DIR/.venv/bin/python" ]; then',
-                '  exec "$SCRIPT_DIR/.venv/bin/python" "$SCRIPT_DIR/run.py" "$@"',
+                '  exec "$SCRIPT_DIR/.venv/bin/python" -u "$SCRIPT_DIR/run.py" "$@"',
                 "else",
-                '  exec python3 "$SCRIPT_DIR/run.py" "$@"',
+                '  _run_auto_venv "$@"',
                 "fi",
             ])
     elif posix_py:
         lines.append(f"PY_BIN={_to_bash_path_expr(posix_py)}")
-        lines.append('exec "$PY_BIN" "$SCRIPT_DIR/run.py" "$@"')
+        lines.extend([
+            'if [ -x "$PY_BIN" ]; then',
+            '  exec "$PY_BIN" -u "$SCRIPT_DIR/run.py" "$@"',
+            "fi",
+            'echo "[torchcode] Configured interpreter ($PY_BIN) not found; falling back to auto-discovery..." >&2',
+            '_run_auto_venv "$@"',
+        ])
     else:
         lines.extend([
             'case "$SCRIPT_DIR" in /mnt/*) export UV_PROJECT_ENVIRONMENT="$FAST_VENV" ;; esac',
             'if [ -x "$FAST_VENV/bin/python" ]; then',
-            '  exec "$FAST_VENV/bin/python" "$SCRIPT_DIR/run.py" "$@"',
+            '  exec "$FAST_VENV/bin/python" -u "$SCRIPT_DIR/run.py" "$@"',
             'elif [ -x "$SCRIPT_DIR/.venv/bin/python" ]; then',
-            '  exec "$SCRIPT_DIR/.venv/bin/python" "$SCRIPT_DIR/run.py" "$@"',
+            '  exec "$SCRIPT_DIR/.venv/bin/python" -u "$SCRIPT_DIR/run.py" "$@"',
             'elif command -v uv >/dev/null 2>&1 && [ -f "$SCRIPT_DIR/pyproject.toml" ]; then',
-            '  exec uv run python "$SCRIPT_DIR/run.py" "$@"',
+            '  exec uv run python -u "$SCRIPT_DIR/run.py" "$@"',
             "else",
-            '  # Auto-discover an existing healthy WSL2 PyTorch/GPU venv (shared across projects)',
-            '  for cand in "$HOME"/assignment*/.venv/bin/python "$HOME"/*/.venv/bin/python "$HOME"/.local/share/torchcode-venvs/*/bin/python; do',
-            '    if [ -x "$cand" ] && "$cand" -c "import torch, numpy" >/dev/null 2>&1; then',
-            '      echo "[torchcode] 自动复用本机 WSL2 GPU/PyTorch 环境: $cand"',
-            '      exec "$cand" "$SCRIPT_DIR/run.py" "$@"',
-            '    fi',
-            '  done',
-            '  for cand in "$HOME"/assignment*/.venv/bin/python "$HOME"/*/.venv/bin/python "$HOME"/.local/share/torchcode-venvs/*/bin/python; do',
-            '    if [ -x "$cand" ] && "$cand" -c "import numpy" >/dev/null 2>&1; then',
-            '      echo "[torchcode] 自动复用本机 WSL2 Python 环境: $cand"',
-            '      exec "$cand" "$SCRIPT_DIR/run.py" "$@"',
-            '    fi',
-            '  done',
-            '  exec python3 "$SCRIPT_DIR/run.py" "$@"',
+            '  _run_auto_venv "$@"',
             "fi",
         ])
     return "\n".join(lines) + "\n"
@@ -425,10 +434,29 @@ EXTERNAL_SOURCE_DIR = {ext_dir_literal}
 EXTERNAL_FILES = {ext_files_literal}
 
 
+def _discover_pythonpath_entries() -> list[str]:
+    entries: list[str] = [str(ROOT)]
+    for child in sorted(ROOT.iterdir()):
+        if not child.is_dir() or child.name.startswith(".") or child.name in ("modules", "outputs", "data", "__pycache__"):
+            continue
+        if (child / "pyproject.toml").is_file() or (child / "setup.py").is_file():
+            entries.append(str(child))
+            src_dir = child / "src"
+            if src_dir.is_dir():
+                entries.append(str(src_dir))
+    return entries
+
+
 def _child_env() -> dict[str, str]:
     env = dict(os.environ)
+    env["PYTHONUNBUFFERED"] = "1"
+    env["PYTHONUTF8"] = "1"
     env["TORCHCODE_PROJECT_ROOT"] = str(ROOT)
     env["TORCHCODE_OUTPUT_DIR"] = str(OUTPUT_DIR)
+    extra_paths = _discover_pythonpath_entries()
+    existing_pp = env.get("PYTHONPATH", "")
+    merged = [p for p in extra_paths if p] + ([existing_pp] if existing_pp else [])
+    env["PYTHONPATH"] = os.pathsep.join(merged)
     return env
 
 
@@ -495,6 +523,9 @@ def cmd_check() -> int:
 
 def cmd_test(from_dir: str) -> int:
     sync_external_files(from_dir, quiet_if_present=True)
+    for extra in _discover_pythonpath_entries():
+        if extra not in sys.path:
+            sys.path.insert(0, extra)
     failed = 0
     for name in MODULES:
         try:
@@ -503,6 +534,8 @@ def cmd_test(from_dir: str) -> int:
         except Exception as exc:
             print(f"[FAIL] import modules.{{name}}: {{exc}}")
             failed += 1
+    passed = len(MODULES) - failed
+    print(f"Module imports: {{passed}}/{{len(MODULES)}} passed.")
     return 1 if failed else 0
 
 
@@ -513,7 +546,7 @@ def cmd_experiment(preset: str, device: str, data_path: str, from_dir: str) -> i
         print("No experiment.py assembled yet.")
         print("Next step: hand this folder + COMPOSE_PROMPT.md to your AI to generate experiment.py.")
         return 0
-    cmd = [sys.executable, str(entry), "--preset", preset, "--device", device]
+    cmd = [sys.executable, "-u", str(entry), "--preset", preset, "--device", device]
     resolved_data = (data_path or DEFAULT_DATA).strip()
     if not resolved_data:
         local_data_dir = ROOT / "data"
@@ -603,39 +636,42 @@ def _render_compose_prompt(
 
 
 def _render_readme(project_name: str, slug: str, goal: str, env_mode: str, module_count: int) -> str:
-    env_block = (
-        "```powershell\n"
-        "# Activate your existing PyTorch Conda/venv environment first, then:\n"
-        "python run.py check\n"
-        "python run.py test\n"
-        "```"
+    mode_note = (
+        "Reuse your existing WSL2/Linux uv or local PyTorch environment (zero reinstall)."
         if env_mode == "reuse"
-        else "```powershell\n"
-        "python -m venv .venv\n"
-        ".\\.venv\\Scripts\\Activate.ps1\n"
-        "python run.py check\n"
-        "python run.py test\n"
-        "```"
+        else "Uses an isolated native Linux `.venv` under `~/.local/share/torchcode-venvs/<slug>`."
     )
     return "\n".join([
         f"# {project_name}",
         "",
         f"> Exported from TorchCode ({module_count} modules)." + (f" {goal.strip()}" if goal.strip() else ""),
+        f"> Runtime strategy: {mode_note}",
         "",
         "## Quick Start",
         "",
-        env_block,
+        "### WSL2 / Linux / macOS (Recommended)",
+        "```bash",
+        "bash run.sh check          # Verify Python, PyTorch/CUDA, and Triton Python.h headers",
+        "bash run.sh test           # Import-verify every module in modules/",
+        "bash run.sh smoke          # Fast CPU end-to-end smoke check (<=30s)",
+        "bash run.sh full           # Full-scale run (auto-selects CUDA/MPS/CPU)",
+        "```",
         "",
-        "## Assemble & Run Locally",
+        "### Windows PowerShell / CMD",
+        "```powershell",
+        ".\\run.cmd check",
+        ".\\run.cmd smoke",
+        ".\\run.cmd full",
+        "```",
         "",
-        f"1. Open `{slug}/` in your coding AI (e.g. Antigravity) and say: **\"Follow `COMPOSE_PROMPT.md` to build `experiment.py` and verify `python run.py smoke`.\"**",
-        "2. Run the 30-second CPU smoke verification:",
-        "   ```powershell",
-        "   python run.py smoke",
-        "   ```",
-        "3. Run full-scale training/evaluation (auto CUDA/MPS when available):",
-        "   ```powershell",
-        "   python run.py full",
-        "   ```",
+        "Or click **本机直跑 (Local Companion)** directly inside TorchCode Web for live streaming output.",
+        "",
+        "## Layout",
+        "",
+        "- `modules/`: Your live TorchCode implementations (exported with warning-free raw docstrings).",
+        "- `experiment.py`: Unified CLI entry (`--preset smoke|full`, `--device auto|cpu|cuda|mps`, `--data <path>`).",
+        "- `run.py` / `run.sh` / `run.cmd`: Cross-platform single-command runner (auto-adds project & synced subpackages to `PYTHONPATH`).",
+        "- `check_env.py`: Pre-flight checker for packages, CUDA GPU, and `torch.compile` / Triton headers.",
+        "- `outputs/`: All metrics, traces, and checkpoints written strictly inside this project directory.",
         "",
     ])

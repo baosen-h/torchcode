@@ -221,6 +221,20 @@
   ],
   "changes": [
     {
+      "id": "spacious-iteration-input-and-modernized-project-runtime",
+      "date": "2026-12-24",
+      "title": {
+        "zh-CN": "升级项目迭代需求框为宽幅多行文本域，并按最新标准重构项目提示词、运行器与 WSL2 环境探测",
+        "en": "Upgrade project iteration input to a full-width multi-line textarea and modernize project prompts, runner scripts, and WSL2 env discovery"
+      },
+      "summary": {
+        "zh-CN": "同步关闭两条项目体验愿望：1) 在「新建 / 用 Web AI 迭代项目」弹窗中，将原先挤在半栏里的单行 `本次迭代需求（改脚本 / 新增题目）` 输入框升级为全宽可纵向拉伸的多行 `<textarea>`（上限放宽至 4000 字符），不再截断提示语，可舒畅地编辑多条脚本改动或粘贴报错日志；2) 按最新统一规范重构项目工程体系：抽取单一权威工程标准 `_render_project_engineering_rules` 统一新建与迭代提示词（内建 TF32、CUDA OOM 捕获、原始字符串防 `SyntaxWarning` 与规范二级分类），升级 `run.py` 自动将项目根与外部子包目录加入 `PYTHONPATH` 并默认 `-u` 无缓冲流式输出，为 `run.sh` 增加配置环境缺失时的 WSL2 `.venv` 自动发现回退与现代 `README.md`，并在 `torchcode_local.py` 环境扫描中实时探测 `PyTorch + Triton (Python.h)` 就绪状态且过滤 WindowsApps 假壳。",
+        "en": "Completed two project workflow upgrades: 1) Expanded the cramped half-width single-line 'Iteration Requirements / Experiment Goal' input in ProjectAssemblerModal into a full-width, vertically resizable multi-line `<textarea>` (4000-char limit) so multi-step script edits and pasted error logs are comfortable to review and edit; 2) Modernized the project engine to the new standard: unified project creation and iteration prompt rules under `_render_project_engineering_rules` (including CUDA TF32, OOM recovery, raw-string syntax hygiene, and canonical categories), upgraded `run.py` to auto-discover project & synced subpackage `PYTHONPATH` entries with unbuffered `-u` streaming, added graceful WSL2 `.venv` auto-fallback to `run.sh` and an updated cross-platform `README.md`, and upgraded `torchcode_local.py` environment discovery to report `PyTorch + Triton (Python.h)` readiness while filtering WindowsApps stubs."
+      },
+      "problemKey": "torchcode-build.discover-subpackage-pythonpaths",
+      "problemId": "custom_1603efd94384535e8e16a3dc451761b4"
+    },
+    {
       "id": "fix-exported-module-docstring-escapes-and-triton-header-check",
       "date": "2026-12-23",
       "title": {

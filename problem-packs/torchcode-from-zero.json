@@ -158,7 +158,8 @@
           "torchcode-build.dedupe-overlapping-taxonomy-topics",
           "torchcode-build.resolve-valid-python-candidate",
           "torchcode-build.compute-module-status-badge",
-          "torchcode-build.sanitize-python-raw-docstring"
+          "torchcode-build.sanitize-python-raw-docstring",
+          "torchcode-build.discover-subpackage-pythonpaths"
         ]
       },
       {
@@ -5860,6 +5861,36 @@
           "name": "LaTeX 公式无 SyntaxWarning 且可编译",
           "enabled": true,
           "code": "import warnings\nsrc = build_safe_raw_docstring([r'Attention $O(B \\cdot S^2)$', 'quoted \"\"\"block\"\"\"', 'ends with \\\\'])\nwith warnings.catch_warnings(record=True) as w:\n    warnings.simplefilter('always', SyntaxWarning)\n    compile(src, '<test>', 'exec')\nassert [x for x in w if issubclass(x.category, SyntaxWarning)] == []"
+        }
+      ]
+    },
+    {
+      "key": "torchcode-build.discover-subpackage-pythonpaths",
+      "title": "自动发现项目根目录与外部子包的 PYTHONPATH 列表",
+      "title_en": "Auto-Discover PYTHONPATH Entries for Project Root and Synced Subpackages",
+      "difficulty": "Easy",
+      "categories": [
+        "Web 开发与数据工程/数据管线、备份与发布"
+      ],
+      "description": "导出项目同步外部依赖子包（如 `cs336-basics/`）后，为避免在 `experiment.py` 中硬编码脆弱路径，`run.py` 会自动扫描项目根目录下的一级子目录来组装 `PYTHONPATH`。请实现 `discover_pythonpaths(root: str, subdirs: dict[str, list[str]]) -> list[str]`。\n\n### 函数签名\n```python\ndef discover_pythonpaths(root: str, subdirs: dict[str, list[str]]) -> list[str]:\n    pass\n```\n\n### 行为要求\n- `subdirs` 映射每个一级子目录名到该子目录下直接包含的文件/子目录名列表。\n- 返回列表中首项恒为去除末尾 `/` 的 `root`。\n- 按子目录名字典序遍历：跳过以 `.` 开头的隐藏目录及保留目录 `modules`、`outputs`、`data`、`__pycache__`。\n- 若子目录包含 `pyproject.toml` 或 `setup.py`，将 `f\"{root}/{name}\"` 加入结果；若同时包含 `src` 子目录，紧随其后追加 `f\"{root}/{name}/src\"`。",
+      "description_en": "After syncing external starter subpackages (such as `cs336-basics/`), `run.py` automatically scans top-level subdirectories to populate `PYTHONPATH` without hardcoded path hacks in `experiment.py`. Implement `discover_pythonpaths(root: str, subdirs: dict[str, list[str]]) -> list[str]`.\n\n### Signature\n```python\ndef discover_pythonpaths(root: str, subdirs: dict[str, list[str]]) -> list[str]:\n    pass\n```\n\n### Requirements\n- `subdirs` maps each immediate subdirectory name under `root` to its direct entry names.\n- The returned list always starts with `root.rstrip('/')`.\n- Iterate subdirectory names in sorted order, skipping hidden names starting with `.` and reserved folders `modules`, `outputs`, `data`, `__pycache__`.\n- If a subdirectory contains `pyproject.toml` or `setup.py`, append `f\"{clean_root}/{name}\"`; if it also contains `src`, append `f\"{clean_root}/{name}/src\"` immediately after.",
+      "examples": [
+        {
+          "input": "discover_pythonpaths('/proj', {'modules': ['m01.py'], 'cs336-basics': ['pyproject.toml', 'src'], '.git': ['HEAD']})",
+          "output": "['/proj', '/proj/cs336-basics', '/proj/cs336-basics/src']",
+          "explanation": "跳过 `modules` 与 `.git`，识别含 `pyproject.toml` 的 `cs336-basics` 及其 `src` 目录。",
+          "explanation_en": "Skips `modules` and `.git`, adding `cs336-basics` and its `src` layout."
+        }
+      ],
+      "initial_code": "# ✏️ YOUR IMPLEMENTATION HERE\n\ndef discover_pythonpaths(root: str, subdirs: dict[str, list[str]]) -> list[str]:\n    pass\n",
+      "solution": "### 背景与直觉\n同步外部作业仓库子包时，用户常在脚本顶部反复手写 `sys.path.insert(0, ...)`。把项目根与含 `pyproject.toml`/`setup.py` 的子目录（含 `src/` 布局）自动并入 `PYTHONPATH`，能一次性消灭硬编码路径。\n\n### 核心思路与手算推演\n先规范化 `clean_root = root.rstrip('/')`，初始化 `[clean_root]`；按字典序遍历 `subdirs`，排除隐藏目录与 4 个保留目录，命中包配置文件时追加子目录路径及可选 `src` 路径。\n\n### 完整代码\n```python\nRESERVED_DIRS = {\"modules\", \"outputs\", \"data\", \"__pycache__\"}\n\ndef discover_pythonpaths(root: str, subdirs: dict[str, list[str]]) -> list[str]:\n    clean_root = root.rstrip(\"/\")\n    paths = [clean_root]\n    for name in sorted(subdirs):\n        if name.startswith(\".\") or name in RESERVED_DIRS:\n            continue\n        entries = set(subdirs[name])\n        if \"pyproject.toml\" in entries or \"setup.py\" in entries:\n            base = f\"{clean_root}/{name}\"\n            paths.append(base)\n            if \"src\" in entries:\n                paths.append(f\"{base}/src\")\n    return paths\n```\n\n### 复杂度分析\n设一级子目录数为 `D`、总条目数为 `E`，排序耗时 `O(D log D)`，扫描耗时 `O(E)`，空间 `O(D)`。\n\n### 常见误区\n- 未对 `subdirs` 排序导致返回顺序不稳定。\n- 未跳过 `modules` 或 `.venv` 造成导入路径污染。\n\n**一句话记住**：根目录打底、排序跳过隐藏与保留目录、见 `pyproject.toml`/`setup.py` 就收包并顺带收 `src`。",
+      "solution_en": "### Context & Intuition\nSynced starter packages often force users to litter `experiment.py` with fragile `sys.path.insert` hacks. Auto-registering `root` and valid package folders (including `src/` layouts) in `PYTHONPATH` solves imports cleanly.\n\n### Core Idea & Hand-Worked Trace\nNormalize `root.rstrip('/')`, iterate sorted subdirectory names while skipping hidden/reserved folders, and include any folder containing `pyproject.toml` or `setup.py` (plus its `src/` if present).\n\n### Complete Code\n```python\nRESERVED_DIRS = {\"modules\", \"outputs\", \"data\", \"__pycache__\"}\n\ndef discover_pythonpaths(root: str, subdirs: dict[str, list[str]]) -> list[str]:\n    clean_root = root.rstrip(\"/\")\n    paths = [clean_root]\n    for name in sorted(subdirs):\n        if name.startswith(\".\") or name in RESERVED_DIRS:\n            continue\n        entries = set(subdirs[name])\n        if \"pyproject.toml\" in entries or \"setup.py\" in entries:\n            base = f\"{clean_root}/{name}\"\n            paths.append(base)\n            if \"src\" in entries:\n                paths.append(f\"{base}/src\")\n    return paths\n```\n\n### Complexity Analysis\n`O(D log D + E)` time and `O(D)` space.\n\n### Common Pitfalls\n- Iterating unsorted keys produces nondeterministic import precedence.\n- Forgetting to skip `modules` or hidden directories pollutes `PYTHONPATH`.\n\n**Key Takeaway**: Start with `root`, skip hidden/reserved dirs in sorted order, and append package dirs + optional `src`.",
+      "test_cases": [
+        {
+          "id": "src_and_flat_packages",
+          "name": "同时支持 src 布局与平铺包并跳过保留目录",
+          "enabled": true,
+          "code": "res = discover_pythonpaths('/app/', {'modules': ['pyproject.toml'], 'pkg_b': ['setup.py'], 'pkg_a': ['pyproject.toml', 'src'], '.venv': ['pyproject.toml'], 'notes': ['readme.md']})\nassert res == ['/app', '/app/pkg_a', '/app/pkg_a/src', '/app/pkg_b']"
         }
       ]
     }

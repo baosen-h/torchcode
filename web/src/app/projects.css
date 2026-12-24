@@ -1858,3 +1858,15 @@ button.project-arch-slot:hover {
   align-items: flex-end;
   gap: 10px;
 }
+.project-meta-stack {
+  display: grid;
+  gap: 12px;
+}
+.project-goal-textarea {
+  width: 100%;
+  min-height: 82px;
+  max-height: 260px;
+  resize: vertical;
+  line-height: 1.58;
+  padding: 10px 12px;
+}

@@ -966,15 +966,10 @@ def build_web_ai_prompt_bundle(
             f"> **迭代目标 / 实验目标**：{resolved_goal}",
             *([f"> **参考文档**：`{source_name}`"] if source_name else []),
             "",
-            "请阅读下方所有 TorchCode 模块代码、当前项目上下文与参考资料（如有），**只输出一个合法 JSON 代码块**（不要输出多余解释），格式严格遵循 `torchcode-project-plan/v1`，我会直接粘贴回 TorchCode 一次性导入新题（如有）并更新项目。",
+            "请阅读下方 TorchCode 模块、项目上下文与参考资料（如有），**仅输出一个合法 `torchcode-project-plan/v1` JSON 代码块**（禁止多余寒暄），粘贴回 TorchCode 即可一次性导入新题（如有）并更新项目。",
             "",
-            "## 硬性要求",
-            "1. **绝不重写 `modules/` 中的核心算法**：在 `experiment.py`（及可选 `adapters.py`）中直接 `from modules.<module> import ...` 导入下方模块（以及本次新增的题目模块）；若签名略有差异，只写薄适配层。",
-            "2. **`experiment.py` 必须支持 `argparse` 参数 `--preset {smoke,full}`、`--device {auto,cpu,cuda,mps}` 与可选 `--data <path>`**：",
-            "   - `--preset smoke`：纯 CPU **30 秒内**跑通完整流水线（迷你维度 + 迷你/合成数据），验证全部模块串联无误；",
-            "   - `--preset full`：`auto` 自动选 `cuda`/`mps`/`cpu`，优先读 `--data` 跑完整实验规模。",
-            f"3. **本地环境与项目内输出**：{env_note} **所有输出必须严格写在项目目录内部的 `outputs/` 下**（在 `experiment.py` 中使用 `OUTPUT_DIR = Path(__file__).resolve().parent / \"outputs\"` 或 `os.environ.get(\"TORCHCODE_OUTPUT_DIR\")`，绝不写到项目外目录）。",
-            "4. **保留已有模块的原始 `task_id` 与 `module` 名称**，不要编造不存在的 `task_id`，也不要写入 `run.py` / `check_env.py` / `manifest.json` / `modules/*`（这些由 TorchCode 导出时实时自动生成并挂载用户最新草稿）。",
+            "## 硬性工程标准",
+            *_render_project_engineering_rules(env_note, include_preserve_modules=True),
             *iteration_problem_rules,
             "",
             *existing_section,
@@ -1063,7 +1058,7 @@ def build_content_project_prompt_bundle(
     category_line = (
         f"- 现有推荐分类（优先复用 `\"一级领域/二级子类\"` 格式，勿填 `每日见闻`/`技术回顾`）：{', '.join(category_hints[:36])}"
         if category_hints
-        else '- 分类请使用 `"一级领域/二级子类"` 格式（如 `["注意力与模型结构/注意力机制"]`、`["模型训练与优化/缩放定律"]`）。'
+        else '- 分类请使用 `"一级领域/二级子类"` 格式（如 `["推理、解码与量化/KV Cache"]`、`["算法与数据结构/DFS / BFS 与回溯"]`）。'
     )
 
     canonical_problem = build_canonical_example_problem(slug)
@@ -1144,20 +1139,15 @@ def build_content_project_prompt_bundle(
             f"> **实验目标**：{resolved_goal}",
             *([f"> **参考文档**：`{source_name}`"] if source_name else []),
             "",
-            f"请阅读下方资料，设计 **{count_phrase}循序渐进的 TorchCode 编程题**（每道题对应一个核心模块），并同时产出将这些模块串联起来的**可运行实验项目**。**只输出一个合法 JSON 代码块**（不要输出多余解释），我会直接粘贴回 TorchCode，系统将一次性自动导入新题目到题库并{'更新' if existing_project is not None else '创建'}关联项目。",
+            f"请阅读下方资料，设计 **{count_phrase}循序渐进的 TorchCode 编程题**（每道题对应一个核心模块），并同时产出将这些模块串联起来的**可运行实验项目**。**仅输出一个合法 `torchcode-project-plan/v1` JSON 代码块**（禁止多余寒暄），粘贴回 TorchCode 即可一次性自动导入新题目并{'更新' if existing_project is not None else '创建'}关联项目。",
             "",
-            "## 硬性要求",
-            f"1. **`problems` 数组（{f'共 {problem_count} 题' if problem_count is not None else '数量按资料体量自行决定'}，统一采用 TorchCode 金标准出题与 6 段式深透题解规范）**：",
+            "## 硬性工程标准",
+            f"1. **`problems` 数组（{f'共 {problem_count} 题' if problem_count is not None else '数量按资料体量自主决定'}，统一采用 TorchCode 金标准出题与 6 段式深透题解规范）**：",
             f"   {PROBLEM_AUTHORING_SPEC_ZH}",
             category_line,
             modules_rule,
-            "3. **`files` 数组（至少包含 `experiment.py`，不写 `run.py` / `check_env.py` / `manifest.json` / `modules/*`）**：",
-            "   - `experiment.py` 必须直接 `from modules.<module> import ...` 调用上面题目导出的函数/类，绝不重写核心算法；",
-            "   - 支持 `argparse` 参数 `--preset {smoke,full}`、`--device {auto,cpu,cuda,mps}` 与可选 `--data <path>`：",
-            "     - `--preset smoke`：纯 CPU **30 秒内**跑通全流程并输出 `outputs/metrics.json`；",
-            "     - `--preset full`：`auto` 选设备跑完整实验规模。",
-            f"4. **本地环境与项目内输出**：{env_note} **`experiment.py` 所有输出必须严格写在项目目录内部的 `outputs/` 下**（使用 `OUTPUT_DIR = Path(__file__).resolve().parent / \"outputs\"` 并 `mkdir(parents=True, exist_ok=True)`）。",
-            f"5. {JSON_STRICT_RULE_ZH}",
+            *_render_project_engineering_rules(env_note, include_preserve_modules=False, start_index=3),
+            f"6. {JSON_STRICT_RULE_ZH}",
             "",
             *existing_section,
             *data_lines,
@@ -1192,8 +1182,32 @@ JSON_STRICT_RULE_ZH = (
     "① 只输出**一个**完整 JSON 对象（不要在 JSON 外写多余说明，不要写 `//` 注释或尾随逗号）；"
     "② 字符串内所有 LaTeX 公式与反斜杠必须**双写**（如 `\\\\cdot`、`\\\\frac`、`\\\\sum`、`\\\\sqrt`），路径一律用正斜杠 `/`；"
     "③ 字符串内换行必须写成 `\\n`（不可出现未转义真实换行），Python 代码字符串内优先用单引号 `'...'` 避免与 JSON 双引号冲突；"
-    "④ 所有 `.py` 文件、`solution` 与 `test_cases` 必须通过 Python 3.10+ 语法检查。"
+    "④ 所有 `.py` 文件、`solution` 与 `test_cases` 必须通过 Python 3.10+ 语法检查（正则/LaTeX 字面量一律用原始字符串 `r'...'`，禁止产生 `SyntaxWarning`）。"
 )
+
+
+def _render_project_engineering_rules(
+    env_note: str,
+    *,
+    include_preserve_modules: bool,
+    start_index: int = 1,
+) -> list[str]:
+    """Single canonical engineering rules block shared by project assembly, content-gen, and iteration prompts."""
+    n = start_index
+    rules = [
+        f"{n}. **绝不重写 `modules/` 核心算法，禁止硬编码本机路径**：`experiment.py`（及可选 `adapters.py`）直接 `from modules.<module> import ...` 导入题目模块；`run.py` 已自动把项目根目录与同步进来的外部子包目录加入 `PYTHONPATH`，不要在代码里写死 `/mnt/f/...` 等脆弱路径；也不要生成 `run.py` / `run.sh` / `run.cmd` / `check_env.py` / `manifest.json` / `modules/*`。",
+        f"{n + 1}. **统一 CLI 与两档预设**：`experiment.py` 必须支持 `argparse` 参数 `--preset {{smoke,full}}`、`--device {{auto,cpu,cuda,mps}}` 与可选 `--data <path>`：\n"
+        "   - `--preset smoke`：纯 CPU **30 秒内**跑通全流程并产出 `outputs/metrics.json`；\n"
+        "   - `--preset full`：`auto` 自动选用 `cuda`/`mps`/`cpu`，优先读取 `--data` 跑完整实验规模。",
+        f"{n + 2}. **PyTorch 2.x / GPU 稳健性与项目内输出**：{env_note}\n"
+        "   - **所有产物严格写入项目内 `outputs/`**：统一使用 `OUTPUT_DIR = Path(os.environ.get('TORCHCODE_OUTPUT_DIR') or (Path(__file__).resolve().parent / 'outputs'))` 并 `OUTPUT_DIR.mkdir(parents=True, exist_ok=True)`；\n"
+        "   - **CUDA 最佳实践**：当 `device == 'cuda'` 时调用 `torch.set_float32_matmul_precision('high')` 启用 TF32 Tensor Cores，大批量/长序列 sweep 捕获 `torch.cuda.OutOfMemoryError` 并执行 `torch.cuda.empty_cache()` 记为 `oom` 继续后续项，避免单次 OOM 拖垮整组实验。",
+    ]
+    if include_preserve_modules:
+        rules.append(
+            f"{n + 3}. **保留已有模块的原始 `task_id` 与 `module` 名称**：不要编造不存在的 `task_id`，已有模块原样保留。"
+        )
+    return rules
 
 
 def _format_env_note(request: ProjectExportRequest) -> str:

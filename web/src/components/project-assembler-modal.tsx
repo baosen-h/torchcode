@@ -640,7 +640,7 @@ export function ProjectAssemblerModal({
               </div>
             )}
 
-            <div className="project-export-grid">
+            <div className="project-meta-stack">
               <label className="form-label">
                 {t("项目名称")}
                 <input
@@ -653,16 +653,17 @@ export function ProjectAssemblerModal({
               </label>
               <label className="form-label">
                 {t(isIterating ? "本次迭代需求（改脚本 / 新增题目）" : "实验目标（可选）")}
-                <input
-                  className="field"
+                <textarea
+                  className="field project-goal-textarea"
+                  rows={isIterating ? 3 : 2}
                   value={goal}
                   placeholder={t(
                     isIterating
-                      ? "例如：新增 Problem (nsys_profile) 题目模块并串联进 experiment.py"
-                      : "一句话说明最终想跑通的实验或效果",
+                      ? "例如：新增 Problem (nsys_profile) 题目模块并串联进 experiment.py，或直接粘贴需要修改的脚本要点 / 报错日志…"
+                      : "说明最终想跑通的实验目标、评估指标或输出形式（支持多行）",
                   )}
                   onChange={(event) => setGoal(event.target.value)}
-                  maxLength={1000}
+                  maxLength={4000}
                 />
               </label>
             </div>
