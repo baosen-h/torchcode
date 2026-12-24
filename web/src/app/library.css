@@ -2215,3 +2215,45 @@ button.tag-kind-track:hover {
 .category-choice.is-child { padding-left: 14px; font-size: 12.5px; }
 .backup-category-tile-domain { border-color: rgba(237, 137, 57, 0.34); }
 .backup-category-tile-track { border-style: dashed; border-color: #4f5869; }
+.problem-import-repair-banner {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 12px;
+  border-radius: 9px;
+  border: 1px solid rgba(74, 222, 128, 0.32);
+  background: rgba(74, 222, 128, 0.08);
+  color: #86efac;
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+.problem-import-error-card {
+  display: grid;
+  gap: 8px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  border: 1px solid rgba(248, 113, 113, 0.36);
+  background: rgba(248, 113, 113, 0.08);
+  color: #fecaca;
+}
+.problem-import-error-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.problem-import-error-snippet {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.32);
+  border: 1px solid rgba(248, 113, 113, 0.22);
+  color: #fde68a;
+  font-family: var(--font-mono), Consolas, monospace;
+  font-size: 12px;
+  line-height: 1.55;
+  overflow-x: auto;
+  white-space: pre;
+}

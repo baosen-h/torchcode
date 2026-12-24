@@ -221,6 +221,20 @@
   ],
   "changes": [
     {
+      "id": "documents-wallpaper-folder-picker-and-smart-json-repair",
+      "date": "2026-12-24",
+      "title": {
+        "zh-CN": "恢复文档书架全局壁纸显示、支持系统原生目录选择器并上线 AI 题包 JSON 智能容错修复与精准定位",
+        "en": "Restore ambient wallpaper on Document Bookshelf, add native OS folder picker for repo paths, and enable smart LLM JSON auto-repair with caret diagnostics on problem import"
+      },
+      "summary": {
+        "zh-CN": "同步关闭三条高频体验愿望：1) 修复 `/documents` 文档书架因 `.documents-workspace` 不透明背景色遮挡已装备壁纸的问题，改为透明画布 + 毛玻璃列表/卡片（与项目库视觉一致），同时保持进入 PDF 阅读器后的高对比纯色阅读画布；2) 为「外部仓库本机路径」新增 `选择目录…` 按钮（调用本机伴侣 `POST /pick-folder` 弹出系统原生文件夹选择框直接回填完整绝对路径）与「常用 / 历史仓库路径」一键快捷切换胶囊；3) 为 `/api/problem-import` 接入智能 LLM JSON 自动修复器 `parse_llm_json_with_diagnostics`——自动修复 Web AI 最常出错的 LaTeX 单反斜杠（不仅修复 `\\vert`、`\\cdot`、`\\gcd` 等非法转义，还识别修复与 JSON 控制字符冲突的 `\\text`、`\\frac`、`\\right`、`\\begin`、`\\neq` 避免静默损坏公式）、字符串内原始换行、尾随逗号与 `//` 注释，并在预览条提示已自动修复；若确实被截断或语法受损，则给出带 `^` 箭头定位的精准诊断与一键「复制报错发给 AI 秒修」按钮。",
+        "en": "Resolved three high-impact workflow wishes: 1) Made `.documents-workspace` transparent when an ambient wallpaper is active and applied frosted glass to Bookshelf cards/tables (matching Project Library) while keeping active PDF reading opaque and distraction-free; 2) Added a native OS folder picker (`POST /pick-folder` in `torchcode_local.py`) plus one-click recent/discovered path chips next to the External Repo Local Path input; 3) Wired smart LLM JSON auto-repair (`parse_llm_json_with_diagnostics`) into `/api/problem-import` to automatically fix unescaped LaTeX backslashes (including both invalid escapes like `\\vert`/`\\cdot` and colliding JSON control letters like `\\text`/`\\frac`/`\\right`/`\\begin`/`\\neq`), trailing commas, and `//` comments, displaying an auto-repair confirmation pill on preview and a caret-pointed diagnostic box with a one-click 'Copy error for AI fix' button for genuinely truncated/broken JSON."
+      },
+      "problemKey": "torchcode-build.repair-latex-json-escapes",
+      "problemId": "custom_c24f2f2a64d15a119724d649f1be5c10"
+    },
+    {
       "id": "spacious-iteration-input-and-modernized-project-runtime",
       "date": "2026-12-24",
       "title": {

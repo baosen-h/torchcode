@@ -1076,6 +1076,55 @@ class ProjectExportTests(unittest.TestCase):
         self.assertIn("bash run.sh check", readme)
         self.assertIn("Local Companion", readme)
 
+    def test_problem_import_auto_repairs_latex_escapes_and_formats_caret_diagnostics(self):
+        # 1. Exact real-world Web AI failure case: unescaped \vert + colliding \text / \frac + trailing comma
+        broken_latex_json = r'''{
+  "format": "torchcode-problems",
+  "version": 1,
+  "problems": [
+    {
+      "key": "algo.gcd-of-strings",
+      "title": "字符串的最大公因子",
+      "title_en": "Greatest Common Divisor of Strings",
+      "difficulty": "Easy",
+      "categories": ["算法与数据结构/字符串"],
+      "description": "满足 $$\text{str1} + \text{str2} = \text{str2} + \text{str1}, \quad \vert{}x\vert{} = \gcd(\vert{}\text{str1}\vert{}, \vert{}\text{str2}\vert{})$$ 与 $\frac{1}{2}$。\n\n### 函数签名\n```python\ndef gcd_of_strings(str1: str, str2: str) -> str:\n    pass\n```",
+      "description_en": "Return largest $x$ with $\vert x \vert = \gcd(\vert s_1 \vert, \vert s_2 \vert)$ and $\frac{a}{b}$.",
+      "examples": [{"input": "gcd_of_strings('ABCABC', 'ABC')", "output": "'ABC'", "explanation": "ok", "explanation_en": "ok"}],
+      "images": [],
+      "initial_code": "def gcd_of_strings(str1, str2):\n    pass\n",
+      "solution": "```python\nimport math\ndef gcd_of_strings(str1, str2):\n    return '' if str1 + str2 != str2 + str1 else str1[:math.gcd(len(str1), len(str2))]\n```",
+      "solution_en": "```python\nimport math\ndef gcd_of_strings(str1, str2):\n    return '' if str1 + str2 != str2 + str1 else str1[:math.gcd(len(str1), len(str2))]\n```",
+      "test_cases": [{"id": "t1", "name": "basic", "code": "assert gcd_of_strings('ABCABC', 'ABC') == 'ABC'", "enabled": true}],
+    }
+  ]
+}'''
+        with tempfile.TemporaryDirectory() as directory:
+            app = create_app(Path(directory) / "library.db")
+            with TestClient(app) as client:
+                resp = client.post("/api/problem-import?apply=true", content=broken_latex_json.encode("utf-8"))
+                self.assertEqual(resp.status_code, 200, resp.text)
+                body = resp.json()
+                self.assertEqual(body["added"], 1)
+                self.assertTrue(body.get("auto_repairs"), f"Expected auto_repairs report, got {body}")
+                tid = body["problems"][0]["id"]
+                saved = client.get(f"/api/tasks/{tid}").json()
+                # Verify \text and \frac were NOT corrupted into tab (\t) or form-feed (\x0c)!
+                self.assertNotIn("\t", saved["description"])
+                self.assertNotIn("\x0c", saved["description"])
+                self.assertIn(r"\vert", saved["description"])
+                self.assertIn(r"\frac{1}{2}", saved["description"])
+                self.assertIn(r"\text{str1}", saved["description"])
+
+                # 2. Genuinely truncated JSON returns line/column + caret diagnostic
+                truncated = '{"format": "torchcode-problems", "version": 1, "problems": [{"key": "cut'
+                bad_resp = client.post("/api/problem-import", content=truncated.encode("utf-8"))
+                self.assertEqual(bad_resp.status_code, 422)
+                detail = bad_resp.json()["detail"]
+                self.assertIn("第 1 行", detail)
+                self.assertIn("^", detail)
+                self.assertIn("截断", detail)
+
 
 if __name__ == "__main__":
     unittest.main()

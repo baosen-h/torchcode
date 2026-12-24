@@ -378,15 +378,39 @@ _VALID_JSON_ESCAPES = frozenset('"\\/bfnrt')
 _HEX_CHARS = frozenset("0123456789abcdefABCDEF")
 
 
-def _repair_llm_json(candidate: str) -> str:
+# Common LaTeX commands whose first letter collides with a valid 1-letter JSON escape (\t, \f, \r, \b, \n).
+_LATEX_COLLIDING_COMMANDS = (
+    "text", "times", "theta", "tau", "tilde", "top", "to", "triangle", "tfrac",
+    "frac", "forall", "flat",
+    "right", "rho", "rceil", "rfloor", "rangle", "rightarrow", "Rightarrow",
+    "begin", "beta", "bar", "big", "Big", "binom", "mathbf", "mathbb", "boldsymbol", "boxed",
+    "neq", "nabla", "nu", "not", "natural", "newline",
+)
+
+
+def _matches_latex_colliding_command(text: str, backslash_pos: int) -> bool:
+    """Return True if text[backslash_pos:] starts with an unescaped LaTeX command like \\frac or \\text."""
+    rest = text[backslash_pos + 1 :]
+    for cmd in _LATEX_COLLIDING_COMMANDS:
+        if rest.startswith(cmd):
+            after = rest[len(cmd) : len(cmd) + 1]
+            # Must end command word cleanly (non-ASCII-letter follows, e.g. '{', ' ', '(', ')', '$', '_', '^', '\')
+            if not after or not ("a" <= after.lower() <= "z"):
+                return True
+    return False
+
+
+def _repair_llm_json_with_stats(candidate: str) -> tuple[str, dict[str, int]]:
     """Safely fix common LLM JSON quirks without altering valid JSON semantics:
     - Strip UTF-8 BOM and zero-width characters
-    - Escape invalid backslash sequences inside strings (e.g. LaTeX \\cdot, \\sum, Windows F:\\Desktop)
+    - Escape invalid backslash sequences inside strings (e.g. LaTeX \\vert, \\cdot, \\sum, Windows F:\\Desktop)
+    - Escape colliding LaTeX commands like \\frac, \\text, \\right, \\begin, \\neq inside strings
     - Escape raw newlines/tabs inside strings
     - Strip // line comments and trailing commas before } or ] outside strings
     """
     cleaned = candidate.lstrip("\ufeff").replace("\u200b", "").replace("\u200c", "").replace("\u200d", "")
     out: list[str] = []
+    stats = {"invalid_escapes": 0, "latex_escapes": 0, "raw_newlines": 0, "trailing_commas": 0, "comments": 0}
     n = len(cleaned)
     i = 0
     in_string = False
@@ -397,9 +421,16 @@ def _repair_llm_json(candidate: str) -> str:
             if ch == "\\":
                 if i + 1 >= n:
                     out.append("\\\\")
+                    stats["invalid_escapes"] += 1
                     i += 1
                     continue
                 nxt = cleaned[i + 1]
+                # Check LaTeX command collision before treating \t/\f/\r/\b/\n as control escapes!
+                if nxt in ("t", "f", "r", "b", "n") and _matches_latex_colliding_command(cleaned, i):
+                    out.append("\\\\")
+                    stats["latex_escapes"] += 1
+                    i += 1
+                    continue
                 if nxt in _VALID_JSON_ESCAPES:
                     out.append("\\")
                     out.append(nxt)
@@ -409,8 +440,9 @@ def _repair_llm_json(candidate: str) -> str:
                     out.append(cleaned[i : i + 6])
                     i += 6
                     continue
-                # Invalid JSON escape (e.g. \cdot, \sum, \sqrt, \le, \d, F:\Desktop) -> escape the backslash
+                # Invalid JSON escape (e.g. \vert, \cdot, \sum, \sqrt, \le, \d, F:\Desktop) -> escape the backslash
                 out.append("\\\\")
+                stats["invalid_escapes"] += 1
                 i += 1
                 continue
             if ch == '"':
@@ -420,9 +452,11 @@ def _repair_llm_json(candidate: str) -> str:
                 continue
             if ch == "\n":
                 out.append("\\n")
+                stats["raw_newlines"] += 1
                 i += 1
                 continue
             if ch == "\r":
+                stats["raw_newlines"] += 1
                 if i + 1 < n and cleaned[i + 1] == "\n":
                     out.append("\\n")
                     i += 2
@@ -449,6 +483,7 @@ def _repair_llm_json(candidate: str) -> str:
             i += 1
             continue
         if ch == "/" and i + 1 < n and cleaned[i + 1] == "/":
+            stats["comments"] += 1
             i += 2
             while i < n and cleaned[i] not in ("\n", "\r"):
                 i += 1
@@ -458,12 +493,112 @@ def _repair_llm_json(candidate: str) -> str:
             while j < n and cleaned[j] in " \t\r\n":
                 j += 1
             if j < n and cleaned[j] in "}]":
+                stats["trailing_commas"] += 1
                 i += 1
                 continue
         out.append(ch)
         i += 1
 
-    return "".join(out)
+    return "".join(out), stats
+
+
+def _repair_llm_json(candidate: str) -> str:
+    repaired, _ = _repair_llm_json_with_stats(candidate)
+    return repaired
+
+
+def _format_json_diagnostic(exc: json.JSONDecodeError, failed_text: str) -> str:
+    """Produce a clear diagnostic with exact line, column, probable cause, and caret pointer."""
+    lines = failed_text.splitlines()
+    line_text = lines[exc.lineno - 1] if 1 <= exc.lineno <= len(lines) else ""
+    col_idx = max(0, exc.colno - 1)
+    win_start = max(0, col_idx - 36)
+    win_end = min(len(line_text), col_idx + 44)
+    excerpt = line_text[win_start:win_end]
+    prefix = "…" if win_start > 0 else ""
+    suffix = "…" if win_end < len(line_text) else ""
+    caret_offset = len(prefix) + (col_idx - win_start)
+    pointer_line = " " * caret_offset + "^"
+
+    is_truncated = (
+        exc.pos >= len(failed_text) - 2
+        or "Unterminated string" in exc.msg
+        or failed_text.count("{") > failed_text.count("}")
+        or failed_text.count("[") > failed_text.count("]")
+    )
+    if is_truncated:
+        hint = "JSON 输出疑似被截断（缺少闭合引号或大括号），请让 Web AI 重新输出完整 JSON 或分段导入。"
+    elif "Invalid \\escape" in exc.msg:
+        hint = "检测到非法反斜杠转义（常见于 LaTeX 公式单反斜杠），字符串内反斜杠需双写为 \\\\。"
+    elif "Expecting ',' delimiter" in exc.msg:
+        hint = "字符串内部可能混入了未转义的双引号 \"，或字段之间缺少逗号。"
+    else:
+        hint = "请核对下方箭头（^）指向位置附近的引号、逗号或括号。"
+
+    return (
+        f"JSON 语法错误（第 {exc.lineno} 行第 {exc.colno} 列：{exc.msg}）：{hint}\n"
+        f"{prefix}{excerpt}{suffix}\n"
+        f"{pointer_line}"
+    )
+
+
+def parse_llm_json_with_diagnostics(raw_text: str) -> tuple[dict[str, Any], list[str]]:
+    """Parse Web AI JSON with automatic LaTeX/escape/comma repair and clear caret diagnostics on failure."""
+    text = (raw_text or "").strip().lstrip("\ufeff")
+    if not text:
+        raise ValueError("请先粘贴 Web AI 返回的 JSON 内容。")
+
+    candidates: list[str] = []
+    outer_unwrapped = _strip_outer_code_fence(text)
+    if outer_unwrapped:
+        candidates.append(outer_unwrapped)
+    first_brace = outer_unwrapped.find("{")
+    last_brace = outer_unwrapped.rfind("}")
+    if first_brace != -1 and last_brace > first_brace:
+        braced = outer_unwrapped[first_brace : last_brace + 1]
+        if braced not in candidates:
+            candidates.append(braced)
+    for match in FENCED_JSON_RE.findall(text):
+        cleaned = match.strip()
+        if cleaned and cleaned not in candidates:
+            candidates.append(cleaned)
+    if text not in candidates:
+        candidates.append(text)
+
+    primary_error: tuple[json.JSONDecodeError, str] | None = None
+    for candidate in candidates:
+        repaired, stats = _repair_llm_json_with_stats(candidate)
+        had_latex_fix = stats["latex_escapes"] > 0
+        # If colliding LaTeX escapes (\frac/\text/\right/\begin/\neq) were detected, prefer repaired version first
+        # so json.loads never silently turns \frac into form-feed or \text into tab!
+        attempts: list[tuple[str, bool]] = (
+            [(repaired, True), (candidate, False)] if had_latex_fix else [(candidate, False), (repaired, True)]
+        )
+        for attempt_text, used_repair in attempts:
+            try:
+                parsed = json.loads(attempt_text)
+                if isinstance(parsed, dict):
+                    notes: list[str] = []
+                    if used_repair:
+                        esc_total = stats["invalid_escapes"] + stats["latex_escapes"]
+                        if esc_total:
+                            notes.append(f"自动修复 {esc_total} 处 LaTeX / 反斜杠转义")
+                        if stats["raw_newlines"]:
+                            notes.append(f"自动转义 {stats['raw_newlines']} 处字符串内换行")
+                        if stats["trailing_commas"]:
+                            notes.append(f"自动清理 {stats['trailing_commas']} 处尾随逗号")
+                        if stats["comments"]:
+                            notes.append(f"自动清理 {stats['comments']} 处 // 注释")
+                    return parsed, notes
+            except json.JSONDecodeError as exc:
+                if primary_error is None:
+                    primary_error = (exc, attempt_text)
+                continue
+
+    if primary_error is not None:
+        exc, failed_text = primary_error
+        raise ValueError(_format_json_diagnostic(exc, failed_text)) from exc
+    raise ValueError("无法解析 JSON：请确认粘贴的是完整的 JSON 对象（以 { 开头、} 结尾）。")
 
 
 def _strip_outer_code_fence(text: str) -> str:

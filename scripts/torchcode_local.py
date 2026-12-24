@@ -443,6 +443,57 @@ def start_project_job(payload: dict[str, Any]) -> dict[str, Any]:
     return job
 
 
+def pick_local_folder(initial_dir: str = "") -> dict[str, Any]:
+    """Open the native OS folder picker dialog and return the chosen full filesystem path."""
+    cleaned = (initial_dir or "").strip().strip('"').strip("'")
+    sys_name = platform.system()
+    if sys_name == "Windows":
+        ps_init = cleaned.replace("'", "''") if (cleaned and Path(cleaned).is_dir()) else ""
+        ps_script = (
+            "[Console]::OutputEncoding = [System.Text.Encoding]::UTF8\n"
+            "Add-Type -AssemblyName System.Windows.Forms\n"
+            "$owner = New-Object System.Windows.Forms.Form\n"
+            "$owner.TopMost = $true\n"
+            "$dlg = New-Object System.Windows.Forms.FolderBrowserDialog\n"
+            "$dlg.Description = '选择 TorchCode 本地外部仓库或项目目录'\n"
+            "$dlg.UseDescriptionForTitle = $true\n"
+            "$dlg.ShowNewFolderButton = $false\n"
+            + (f"$dlg.SelectedPath = '{ps_init}'\n" if ps_init else "")
+            + "if ($dlg.ShowDialog($owner) -eq [System.Windows.Forms.DialogResult]::OK) {\n"
+            "  Write-Output $dlg.SelectedPath\n"
+            "}\n"
+            "$owner.Dispose()\n"
+        )
+        proc = subprocess.run(
+            ["powershell", "-NoProfile", "-STA", "-Command", ps_script],
+            capture_output=True,
+            timeout=120,
+        )
+        if proc.returncode != 0:
+            err = decode_mixed_output(proc.stderr).strip() or "Folder picker failed"
+            raise RuntimeError(err)
+        selected = decode_mixed_output(proc.stdout).strip().splitlines()
+        chosen = selected[-1].strip() if selected else ""
+        return {"ok": True, "path": chosen, "cancelled": not bool(chosen)}
+    if sys_name == "Darwin":
+        proc = subprocess.run(
+            ["osascript", "-e", 'POSIX path of (choose folder with prompt "Select Local Repository Folder")'],
+            capture_output=True,
+            timeout=120,
+        )
+        chosen = decode_mixed_output(proc.stdout).strip().rstrip("/")
+        return {"ok": True, "path": chosen, "cancelled": proc.returncode != 0 or not bool(chosen)}
+    for cmd in (
+        ["zenity", "--file-selection", "--directory", "--title=Select Local Folder"],
+        ["kdialog", "--getexistingdirectory", cleaned or str(Path.home())],
+    ):
+        if shutil.which(cmd[0]):
+            proc = subprocess.run(cmd, capture_output=True, timeout=120)
+            chosen = decode_mixed_output(proc.stdout).strip()
+            return {"ok": True, "path": chosen, "cancelled": proc.returncode != 0 or not bool(chosen)}
+    raise RuntimeError("No native folder dialog available on this OS.")
+
+
 def stop_project_job(job_id: str) -> dict[str, Any]:
     with _JOBS_LOCK:
         job = _JOBS.get(job_id)
@@ -519,6 +570,16 @@ class CompanionHandler(BaseHTTPRequestHandler):
         self._send_json(404, {"detail": "not found"})
 
     def do_POST(self) -> None:
+        if self.path == "/pick-folder":
+            try:
+                length = int(self.headers.get("Content-Length") or "0")
+                raw = self.rfile.read(min(length, 64 * 1024)) if length > 0 else b"{}"
+                payload = json.loads(raw.decode("utf-8") or "{}")
+                result = pick_local_folder(str(payload.get("initial_dir") or ""))
+                self._send_json(200, result)
+            except Exception as exc:
+                self._send_json(500, {"ok": False, "detail": str(exc)})
+            return
         if self.path.startswith("/jobs/") and self.path.endswith("/stop"):
             job_id = self.path.split("/jobs/", 1)[1].removesuffix("/stop").strip("/")
             try:

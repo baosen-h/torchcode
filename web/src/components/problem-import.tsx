@@ -55,6 +55,7 @@ export type ProblemImportReport = {
   study_plan?: { id: string; title: string; added: number; created: boolean };
   problems: ProblemImportItem[];
   quality_summary?: PackQualitySummary | null;
+  auto_repairs?: string[];
 };
 
 function submitPack(content: string, endpoint: string) {
@@ -133,6 +134,12 @@ export function ProblemPackPreview({
         <span>{t("替换全部已匹配题目（{0} 道，保留题号与记录）", autoMatchedProblems.length)}</span>
       </label>}
     </div>
+    {preview.auto_repairs && preview.auto_repairs.length > 0 && (
+      <div className="problem-import-repair-banner" role="status">
+        <Sparkles size={14} aria-hidden="true" />
+        <span>{t("已自动修复常见 AI JSON 问题：{0}（无需返工，可直接导入）", preview.auto_repairs.join(" · "))}</span>
+      </div>
+    )}
     {preview.study_plan && <p className="muted">{t("题集「{0}」将新增 {1} 道题。", preview.study_plan.title, preview.study_plan.added)}</p>}
     {!!preview.new_categories.length && <p className="muted">{t("将创建分类：{0}", preview.new_categories.join(" · "))}</p>}
     <QualitySummaryBanner summary={preview.quality_summary} />
@@ -242,6 +249,7 @@ export function ProblemImport({ onClose, onImported, existingTasks = [] }: {
   const [preview, setPreview] = useState<ProblemImportReport | null>(null);
   const [replaceTargets, setReplaceTargets] = useState<Map<string, string>>(() => new Map());
   const [error, setError] = useState("");
+  const [hasCopiedError, setHasCopiedError] = useState(false);
   const [hasCopied, setHasCopied] = useState(false);
   const [isBusy, setIsBusy] = useState(false);
 
@@ -386,6 +394,26 @@ export function ProblemImport({ onClose, onImported, existingTasks = [] }: {
   const canApply = Boolean(preview?.ready || replaceTargets.size || preview?.study_plan?.added);
   const isPatchPreview = preview?.mode === "patch";
 
+  async function copyErrorForAiFix() {
+    if (!error) return;
+    const prompt = [
+      "刚才导入你生成的 TorchCode JSON 时解析失败，精准报错定位如下：",
+      "",
+      "```text",
+      error,
+      "```",
+      "",
+      "请只修复上述语法/转义/截断问题并重新输出完整合法的 RFC 8259 JSON 代码块（所有 LaTeX 反斜杠双写如 `\\\\frac`/`\\\\vert`，字符串内双引号转义或改单引号，无多余寒暄）。",
+    ].join("\n");
+    try {
+      await navigator.clipboard.writeText(prompt);
+      setHasCopiedError(true);
+      window.setTimeout(() => setHasCopiedError(false), 2500);
+    } catch {
+      /* ignore clipboard error */
+    }
+  }
+
   return <Modal title={t("批量导入题目")} onClose={onClose} isBusy={isBusy} wide>
     <div className="backup-dialog-body">
       <p className="muted">{t("复制上方统一 AI 格式指南发给任意 Web AI，一份指南同时支持「新建整题」与「局部微调补丁」（未提及字段自动原样保留）。")}</p>
@@ -490,7 +518,22 @@ export function ProblemImport({ onClose, onImported, existingTasks = [] }: {
           </button>
         </div>
       )}
-      <ErrorNotice message={error} />
+      {error && (
+        error.includes("\n") ? (
+          <div className="problem-import-error-card" role="alert">
+            <div className="problem-import-error-head">
+              <strong>{error.split("\n")[0]}</strong>
+              <button type="button" className="button button-small" onClick={() => void copyErrorForAiFix()}>
+                <Copy size={13} aria-hidden="true" />
+                {t(hasCopiedError ? "已复制修复提示" : "复制报错发给 AI 秒修")}
+              </button>
+            </div>
+            <pre className="problem-import-error-snippet">{error.split("\n").slice(1).join("\n")}</pre>
+          </div>
+        ) : (
+          <ErrorNotice message={error} />
+        )
+      )}
       {preview && <ProblemPackPreview
         preview={preview}
         existingTasks={existingTasks}

@@ -15,6 +15,7 @@ import {
   FileText,
   FileUp,
   FolderKanban,
+  FolderOpen,
   FolderTree,
   Layers,
   Search,
@@ -33,8 +34,10 @@ import {
   LOCAL_PYTHON_KEY,
   formatFileSize,
   inferExternalSourceDir,
+  loadExternalDirHistory,
   readBrowserClip,
   readLocalPref,
+  rememberExternalDir,
   type CodeSourceMode,
   type CreationMode,
   type DataClipDraft,
@@ -216,6 +219,9 @@ export function ProjectAssemblerModal({
   const [externalSourceDir, setExternalSourceDir] = useState(
     () => initialProject?.external_source_dir || (typeof window !== "undefined" ? readLocalPref(EXTERNAL_SOURCE_DIR_KEY) : ""),
   );
+  const [externalDirHistory, setExternalDirHistory] = useState<string[]>(() => loadExternalDirHistory());
+  const [isPickingFolder, setIsPickingFolder] = useState(false);
+  const [folderPickNotice, setFolderPickNotice] = useState("");
   const [contextTree, setContextTree] = useState("");
   const [contextTreeRoot, setContextTreeRoot] = useState("");
   const [contextTreeCount, setContextTreeCount] = useState(0);
@@ -417,7 +423,7 @@ export function ProjectAssemblerModal({
         try { window.localStorage.setItem(LOCAL_PYTHON_KEY, pyClean); } catch { /* optional */ }
       }
       if (extDirClean) {
-        try { window.localStorage.setItem(EXTERNAL_SOURCE_DIR_KEY, extDirClean); } catch { /* optional */ }
+        setExternalDirHistory(rememberExternalDir(extDirClean));
       }
       const sharedPayload = {
         project_id: initialProject?.id ?? null,
@@ -577,6 +583,50 @@ export function ProjectAssemblerModal({
       : dataMode === "none"
         ? t("无外部数据")
         : t("模拟数据");
+
+  const suggestedExternalDirs = useMemo(() => {
+    const candidates: string[] = [];
+    const add = (raw?: string) => {
+      const cleaned = (raw || "").trim();
+      if (cleaned && !candidates.includes(cleaned)) candidates.push(cleaned);
+    };
+    add(initialProject?.external_source_dir);
+    for (const saved of externalDirHistory) add(saved);
+    const envs =
+      providedSavedEnvs && providedSavedEnvs.length > 0
+        ? providedSavedEnvs
+        : typeof window !== "undefined"
+          ? loadSavedLocalEnvs(readLocalPref(LOCAL_PYTHON_KEY))
+          : [];
+    for (const env of envs) {
+      const m = env.command.match(/^cd\s+(.+?)\s*&&\s*uv\s+run/i);
+      if (m?.[1]) add(m[1].trim());
+    }
+    return candidates.slice(0, 6);
+  }, [externalDirHistory, initialProject?.external_source_dir, providedSavedEnvs]);
+
+  async function pickExternalFolderNative() {
+    setIsPickingFolder(true);
+    setFolderPickNotice("");
+    try {
+      const resp = await fetch("http://127.0.0.1:4190/pick-folder", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ initial_dir: externalSourceDir.trim() }),
+      });
+      if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+      const payload = (await resp.json()) as { ok?: boolean; path?: string; cancelled?: boolean; detail?: string };
+      if (!payload.ok) throw new Error(payload.detail || "Folder picker unavailable");
+      if (payload.path && !payload.cancelled) {
+        setExternalSourceDir(payload.path);
+        setExternalDirHistory(rememberExternalDir(payload.path));
+      }
+    } catch {
+      setFolderPickNotice(t("未检测到本机伴侣，请先运行 connect-torchcode-local.bat，或直接点下方常用路径 / 手动粘贴路径。"));
+    } finally {
+      setIsPickingFolder(false);
+    }
+  }
 
   return (
     <Modal
@@ -1029,22 +1079,63 @@ export function ProjectAssemblerModal({
                   </div>
                 </div>
 
-                <label className="form-label project-ext-dir-row">
-                  <span>{t("外部仓库本机路径（填 Windows F:\\... 或 WSL2 ~/... 均可，WSL2 运行时自动映射 /mnt/...）")}</span>
-                  <input
-                    className="field project-mono-input"
-                    value={externalSourceDir}
-                    placeholder={t("如：F:\\Desktop\\job\\agent\\assignment2-systems-main 或 ~/assignment2-systems-main")}
-                    onChange={(event) => setExternalSourceDir(event.target.value)}
-                    maxLength={400}
-                  />
+                <div className="form-label project-ext-dir-row">
+                  <span>{t("外部仓库本机路径（支持选择本地文件夹，或填写 Windows F:\\... / WSL2 ~/...）")}</span>
+                  <div className="project-ext-dir-input-row">
+                    <input
+                      className="field project-mono-input"
+                      aria-label={t("外部仓库本机路径")}
+                      value={externalSourceDir}
+                      placeholder={t("如：F:\\Desktop\\job\\agent\\assignment2-systems-main 或 ~/assignment2-systems-main")}
+                      onChange={(event) => {
+                        setExternalSourceDir(event.target.value);
+                        setFolderPickNotice("");
+                      }}
+                      maxLength={400}
+                    />
+                    <button
+                      type="button"
+                      className="button button-small"
+                      disabled={isPickingFolder}
+                      onClick={() => void pickExternalFolderNative()}
+                      title={t("调用系统文件夹选择器（需本机伴侣运行中）")}
+                    >
+                      <FolderOpen size={14} aria-hidden="true" />
+                      {t(isPickingFolder ? "选择中…" : "选择目录…")}
+                    </button>
+                  </div>
+                  {suggestedExternalDirs.length > 0 && (
+                    <div className="project-ext-dir-chips" role="group" aria-label={t("常用本地仓库路径")}>
+                      <span className="project-ext-dir-chips-label">{t("快捷选择：")}</span>
+                      {suggestedExternalDirs.map((dirPath) => {
+                        const isSelected = externalSourceDir.trim() === dirPath;
+                        const shortLabel = dirPath.replace(/[\\/]+$/, "").split(/[\\/]/).pop() || dirPath;
+                        return (
+                          <button
+                            key={dirPath}
+                            type="button"
+                            className={`project-ext-dir-chip ${isSelected ? "is-active" : ""}`}
+                            title={dirPath}
+                            onClick={() => {
+                              setExternalSourceDir(dirPath);
+                              setExternalDirHistory(rememberExternalDir(dirPath));
+                              setFolderPickNotice("");
+                            }}
+                          >
+                            <code>{shortLabel}</code>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                  {folderPickNotice && <span className="muted project-ext-dir-notice">{folderPickNotice}</span>}
                   {externalSourceDir.trim() && toWslPosixPath(externalSourceDir) !== externalSourceDir.trim() && (
                     <span className="project-parsed-hint">
                       <Check size={12} aria-hidden="true" />
                       {t("WSL2 自动映射只读路径：{0}", toWslPosixPath(externalSourceDir))}
                     </span>
                   )}
-                </label>
+                </div>
 
                 {(contextTree || contextFiles.length > 0) && (
                   <div className="project-context-body">

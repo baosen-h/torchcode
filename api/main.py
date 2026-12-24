@@ -49,6 +49,7 @@ from api.project_export import (
     build_web_ai_prompt_bundle,
     extract_json_object,
     find_dangling_module_refs,
+    parse_llm_json_with_diagnostics,
     validate_project_plan,
 )
 from api.study_plans import StudyPlanBackup, StudyPlanInput, StudyPlanPack
@@ -894,9 +895,13 @@ def create_app(database_path=None, environment_manager=None):
                 if key.strip() and target_id.strip():
                     parsed_replace_targets[key.strip()] = target_id.strip()
         try:
-            decoded_obj = json.loads(payload_bytes.decode("utf-8"))
-        except (UnicodeDecodeError, json.JSONDecodeError) as error:
-            raise HTTPException(status_code=422, detail=f"Invalid JSON: {error}") from error
+            raw_text = payload_bytes.decode("utf-8")
+        except UnicodeDecodeError as error:
+            raise HTTPException(status_code=422, detail=f"文件不是有效的 UTF-8 文本：{error}") from error
+        try:
+            decoded_obj, auto_repairs = parse_llm_json_with_diagnostics(raw_text)
+        except ValueError as error:
+            raise HTTPException(status_code=422, detail=str(error)) from error
         is_patch_pack = isinstance(decoded_obj, dict) and (
             decoded_obj.get("format") == "torchcode-problem-patch"
             or ("patches" in decoded_obj and "problems" not in decoded_obj)
@@ -908,12 +913,15 @@ def create_app(database_path=None, environment_manager=None):
                 issues = error.errors(include_url=False, include_context=False, include_input=False)
                 raise HTTPException(status_code=422, detail=issues) from error
             try:
-                return await run_in_threadpool(
+                patch_result = await run_in_threadpool(
                     workspace().apply_problem_patches,
                     patch_pack.model_dump(),
                     apply,
                     replace_targets=parsed_replace_targets,
                 )
+                if auto_repairs and isinstance(patch_result, dict):
+                    patch_result["auto_repairs"] = auto_repairs
+                return patch_result
             except ValueError as error:
                 raise HTTPException(status_code=422, detail=str(error)) from error
         try:
@@ -929,6 +937,8 @@ def create_app(database_path=None, environment_manager=None):
             replace_keys=parsed_replace_keys,
             replace_targets=parsed_replace_targets,
         )
+        if auto_repairs and isinstance(import_result, dict):
+            import_result["auto_repairs"] = auto_repairs
         return import_result
 
     @application.post("/api/tasks", status_code=201)

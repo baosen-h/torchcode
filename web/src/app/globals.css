@@ -2678,6 +2678,13 @@ html[data-has-wallpaper="true"] .site-header {
   background: color-mix(in srgb, var(--surface-0) 78%, transparent);
   backdrop-filter: blur(14px);
 }
+html[data-has-wallpaper="true"] .documents-workspace {
+  background: transparent;
+}
+html[data-has-wallpaper="true"] .documents-workspace .reader-shell,
+html[data-has-wallpaper="true"] .documents-workspace .doc-reader-stage {
+  background: var(--surface-0);
+}
 html[data-has-wallpaper="true"] .home-metric-card,
 html[data-has-wallpaper="true"] .home-panel,
 html[data-has-wallpaper="true"] .home-heatmap-card,
@@ -2685,6 +2692,9 @@ html[data-has-wallpaper="true"] .architecture-board,
 html[data-has-wallpaper="true"] .wishlist-queue,
 html[data-has-wallpaper="true"] .wishlist-detail,
 html[data-has-wallpaper="true"] .project-card,
+html[data-has-wallpaper="true"] .bookshelf-table-wrap,
+html[data-has-wallpaper="true"] .book-card,
+html[data-has-wallpaper="true"] .bookshelf-quota-pill,
 html[data-has-wallpaper="true"] .visual-card {
   background: color-mix(in srgb, var(--surface-1) 82%, transparent);
   backdrop-filter: blur(12px);

@@ -2,7 +2,35 @@ import type { PackQualitySummary, ProblemQualityReport } from "@/components/prob
 
 export const LOCAL_PYTHON_KEY = "torchcode:local_python";
 export const EXTERNAL_SOURCE_DIR_KEY = "torchcode:external_source_dir";
+export const EXTERNAL_DIRS_HISTORY_KEY = "torchcode:external_dirs_history_v1";
 const MAX_DATA_CLIP_BYTES = 4096;
+
+export function loadExternalDirHistory(): string[] {
+  if (typeof window === "undefined") return [];
+  try {
+    const raw = window.localStorage.getItem(EXTERNAL_DIRS_HISTORY_KEY);
+    const list: string[] = raw ? JSON.parse(raw) : [];
+    const last = (window.localStorage.getItem(EXTERNAL_SOURCE_DIR_KEY) || "").trim();
+    const merged = Array.isArray(list) ? list.map((s) => String(s || "").trim()).filter(Boolean) : [];
+    if (last && !merged.includes(last)) merged.unshift(last);
+    return Array.from(new Set(merged)).slice(0, 8);
+  } catch {
+    return [];
+  }
+}
+
+export function rememberExternalDir(dirPath: string): string[] {
+  const cleaned = (dirPath || "").trim();
+  if (!cleaned || typeof window === "undefined") return loadExternalDirHistory();
+  const next = [cleaned, ...loadExternalDirHistory().filter((p) => p !== cleaned)].slice(0, 8);
+  try {
+    window.localStorage.setItem(EXTERNAL_SOURCE_DIR_KEY, cleaned);
+    window.localStorage.setItem(EXTERNAL_DIRS_HISTORY_KEY, JSON.stringify(next));
+  } catch {
+    /* ignore storage errors */
+  }
+  return next;
+}
 
 export type DataMode = "none" | "synthetic" | "real";
 export type CreationMode = "from_content" | "existing_tasks";
