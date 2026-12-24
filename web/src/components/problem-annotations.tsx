@@ -38,6 +38,7 @@ export function AnnotatedProblemContent({
   disabled,
   onSave,
   onFocus,
+  onAskSelection,
   children,
 }: {
   section: ProblemAnnotation["section"];
@@ -47,6 +48,7 @@ export function AnnotatedProblemContent({
   disabled: boolean;
   onSave: (annotation: ProblemAnnotation) => void;
   onFocus: (id: string) => void;
+  onAskSelection?: (snippet: { quote: string; section: ProblemAnnotation["section"] }) => void;
   children: ReactNode;
 }) {
   const { t } = useLanguage();
@@ -220,6 +222,22 @@ export function AnnotatedProblemContent({
             <MessageSquarePlus size={14} />
             {t("添加笔记")}
           </button>
+          {onAskSelection && (
+            <button
+              type="button"
+              className="problem-ask-selection"
+              onClick={() => {
+                if (!selection) return;
+                const quote = selection.anchor.quote;
+                setSelection(null);
+                window.getSelection()?.removeAllRanges();
+                onAskSelection({ quote, section });
+              }}
+            >
+              <Bot size={14} />
+              {t("只问这处")}
+            </button>
+          )}
           <button
             type="button"
             className="icon-button"
@@ -245,6 +263,7 @@ export function ProblemAnnotationsPanel({
   onClearAll,
   onFocus,
   onAsk,
+  onAskSingle,
   onRetry,
   onClose,
 }: {
@@ -258,6 +277,7 @@ export function ProblemAnnotationsPanel({
   onClearAll: () => void;
   onFocus: (annotation: ProblemAnnotation) => void;
   onAsk: () => void;
+  onAskSingle?: (annotation: ProblemAnnotation) => void;
   onRetry: () => void;
   onClose: () => void;
 }) {
@@ -363,30 +383,44 @@ export function ProblemAnnotationsPanel({
                   {t(annotation.section === "solution" ? "题解" : "问题描述")} ·{" "}
                   {annotation.locale === "en" ? "EN" : "中文"}
                 </span>
-                {!readOnly && (
-                  <div className="problem-annotation-tools">
-                    <div className="problem-annotation-colors">
-                      {COLORS.map(({ id, label }) => (
-                        <button
-                          key={id}
-                          type="button"
-                          className={`problem-highlight-color color-${id}`}
-                          aria-label={t(label)}
-                          aria-pressed={annotation.color === id}
-                          onClick={() => onSave({ ...annotation, color: id })}
-                        />
-                      ))}
-                    </div>
+                <div className="problem-annotation-tools">
+                  {onAskSingle && (
                     <button
                       type="button"
-                      className="icon-button problem-annotation-delete"
-                      aria-label={t("删除笔记")}
-                      onClick={() => onDelete(annotation.id)}
+                      className="problem-annotation-ask"
+                      title={t("只问 Web AI 这一处代码或文字")}
+                      aria-label={t("只问这一处")}
+                      onClick={() => onAskSingle(annotation)}
                     >
-                      <Trash2 size={13} />
+                      <Bot size={12} />
+                      <span>{t("问 AI")}</span>
                     </button>
-                  </div>
-                )}
+                  )}
+                  {!readOnly && (
+                    <>
+                      <div className="problem-annotation-colors">
+                        {COLORS.map(({ id, label }) => (
+                          <button
+                            key={id}
+                            type="button"
+                            className={`problem-highlight-color color-${id}`}
+                            aria-label={t(label)}
+                            aria-pressed={annotation.color === id}
+                            onClick={() => onSave({ ...annotation, color: id })}
+                          />
+                        ))}
+                      </div>
+                      <button
+                        type="button"
+                        className="icon-button problem-annotation-delete"
+                        aria-label={t("删除笔记")}
+                        onClick={() => onDelete(annotation.id)}
+                      >
+                        <Trash2 size={13} />
+                      </button>
+                    </>
+                  )}
+                </div>
               </div>
               <button
                 type="button"

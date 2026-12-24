@@ -164,7 +164,8 @@
           "torchcode-build.balanced-two-column-module-grid",
           "torchcode-build.apply-surgical-file-edits",
           "torchcode-build.visual-explanation-prompt-composer",
-          "torchcode-build.disambiguate-repo-path-chips"
+          "torchcode-build.disambiguate-repo-path-chips",
+          "torchcode-build.extract-surrounding-code-window"
         ]
       },
       {
@@ -6046,6 +6047,36 @@
           "name": "Windows/WSL 规范去重与同名目录前缀区分",
           "enabled": true,
           "code": "res = format_repo_chips(['F:\\\\Desktop\\\\assignment2\\\\', '/mnt/f/Desktop/assignment2', '~/assignment2', '~/unique-lab'])\nassert res == [\n    {'path': 'F:\\\\Desktop\\\\assignment2', 'label': 'Win · assignment2'},\n    {'path': '~/assignment2', 'label': 'WSL · assignment2'},\n    {'path': '~/unique-lab', 'label': 'unique-lab'},\n]"
+        }
+      ]
+    },
+    {
+      "key": "torchcode-build.extract-surrounding-code-window",
+      "title": "为单行代码精准提问提取紧邻 ±R 行上下文窗口",
+      "title_en": "Extract a Bounded ±R Line Surrounding Context Window Around a Code Snippet",
+      "difficulty": "Easy",
+      "categories": [
+        "Web 开发与数据工程/前端界面与交互设计"
+      ],
+      "description": "当用户只划选了一行代码（如 `row_tile_idx = tl.program_id(0)`）向 AI 提问时，把整个 300 行文件发给 AI 既浪费上下文又容易跑题；只发孤零零一行又缺变量定义。请实现 `extract_context_window(source: str, snippet: str, radius: int = 8) -> str`，精准截取包含 `snippet` 的紧邻上下 `radius` 行上下文窗口。\n\n### 函数签名\n```python\ndef extract_context_window(source: str, snippet: str, radius: int = 8) -> str:\n    pass\n```\n\n### 行为要求\n- 将 `source` 和 `snippet` 规范化换行（`\\r\\n` -> `\\n`），若 `source` 或 `snippet.strip()` 为空，返回 `\"\"`。\n- 优先在 `source` 中查找 `snippet.strip()` 的首次精确匹配位置，定位其起止行号 `[start_line, end_line]`（闭区间），截取 `[max(0, start_line - radius), min(total_lines, end_line + radius + 1))` 行并用 `\\n` 拼接后 `.strip()` 返回。\n- 若精确匹配失败，取 `snippet` 第一条非空去空白行 `first_line`（长度 ≥ 4）在 `source` 各行中做首次包含匹配，同样截取其上下 `radius` 行；若仍未找到返回 `\"\"`。",
+      "description_en": "When asking an AI about a single highlighted line inside a long kernel, sending the whole file wastes tokens while sending one isolated line loses variable definitions. Implement `extract_context_window(source: str, snippet: str, radius: int = 8) -> str` to extract a tight ±`radius` line window around `snippet`.\n\n### Signature\n```python\ndef extract_context_window(source: str, snippet: str, radius: int = 8) -> str:\n    pass\n```\n\n### Requirements\n- Normalize `\\r\\n` to `\\n`; return `\"\"` if `source` or `snippet.strip()` is empty.\n- First locate the earliest exact occurrence of `snippet.strip()` in `source`, determine its covered line span `[start_line, end_line]`, and return `lines[max(0, start_line - radius) : end_line + radius + 1]` joined by `\\n` and stripped.\n- If exact match fails, fall back to the first line in `source` containing the first non-empty trimmed line of `snippet` (if length ≥ 4) and return its ±`radius` window; otherwise return `\"\"`.",
+      "examples": [
+        {
+          "input": "extract_context_window('l0\\nl1\\nl2\\nl3\\nl4', 'l2', radius=1)",
+          "output": "'l1\\nl2\\nl3'",
+          "explanation": "`l2` 位于第 2 行，`radius=1` 截取第 1–3 行。",
+          "explanation_en": "`l2` is at line 2, so `radius=1` returns lines 1..3."
+        }
+      ],
+      "initial_code": "# ✏️ YOUR IMPLEMENTATION HERE\n\ndef extract_context_window(source: str, snippet: str, radius: int = 8) -> str:\n    pass\n",
+      "solution": "### 背景与直觉\n在代码阅读器中实现「只问这一行」的关键，是把 300 行原文压缩成包含该函数头与紧邻变量定义的 ±8 行窗口，既省 Token 又让 AI 回答精准不跑偏。\n\n### 核心思路与手算推演\n先统一换行并切分 `lines`；精确匹配成功时用 `src[:idx].count('\\n')` 算出起始行，加上 `needle.count('\\n')` 得结束行并向两侧扩展 `radius`；未命中时按首个非空行（长度 ≥ 4）逐行扫描兜底。\n\n### 完整代码\n```python\ndef extract_context_window(source: str, snippet: str, radius: int = 8) -> str:\n    src = (source or '').replace('\\r\\n', '\\n')\n    needle = (snippet or '').replace('\\r\\n', '\\n').strip()\n    if not src or not needle:\n        return ''\n    lines = src.split('\\n')\n    idx = src.find(needle)\n    if idx != -1:\n        start_line = src[:idx].count('\\n')\n        end_line = start_line + needle.count('\\n')\n        lo = max(0, start_line - radius)\n        hi = min(len(lines), end_line + radius + 1)\n        return '\\n'.join(lines[lo:hi]).strip()\n    first_line = next((ln.strip() for ln in needle.split('\\n') if ln.strip()), '')\n    if len(first_line) < 4:\n        return ''\n    for i, ln in enumerate(lines):\n        if first_line in ln:\n            lo = max(0, i - radius)\n            hi = min(len(lines), i + radius + 1)\n            return '\\n'.join(lines[lo:hi]).strip()\n    return ''\n```\n\n### 复杂度分析\n时间 `O(N)`，空间 `O(N)`。\n\n### 常见误区\n- 多行 `snippet` 忘记把 `needle.count('\\n')` 计入 `end_line`，会导致下文窗口少截几行。\n- 兜底逻辑未限制 `first_line` 最小长度，可能误匹配极短符号如 `)` 或 `x`。\n\n**一句话记住**：精确子串定位起止行号 + 首行包含兜底 + `±radius` 钳位切片。",
+      "solution_en": "### Context & Intuition\nExtracting a tight ±R line context window gives an LLM local variable definitions without flooding the prompt with a 300-line file.\n\n### Core Idea & Hand-Worked Trace\nNormalize line endings, compute `[start_line, end_line]` from the exact substring index (counting `\\n`), and clamp to `[0, len(lines)]`. Fall back to scanning for the first non-empty trimmed line (length ≥ 4) if exact match misses.\n\n### Complete Code\n```python\ndef extract_context_window(source: str, snippet: str, radius: int = 8) -> str:\n    src = (source or '').replace('\\r\\n', '\\n')\n    needle = (snippet or '').replace('\\r\\n', '\\n').strip()\n    if not src or not needle:\n        return ''\n    lines = src.split('\\n')\n    idx = src.find(needle)\n    if idx != -1:\n        start_line = src[:idx].count('\\n')\n        end_line = start_line + needle.count('\\n')\n        lo = max(0, start_line - radius)\n        hi = min(len(lines), end_line + radius + 1)\n        return '\\n'.join(lines[lo:hi]).strip()\n    first_line = next((ln.strip() for ln in needle.split('\\n') if ln.strip()), '')\n    if len(first_line) < 4:\n        return ''\n    for i, ln in enumerate(lines):\n        if first_line in ln:\n            lo = max(0, i - radius)\n            hi = min(len(lines), i + radius + 1)\n            return '\\n'.join(lines[lo:hi]).strip()\n    return ''\n```\n\n### Complexity Analysis\n`O(N)` time and space.\n\n### Common Pitfalls\n- Omitting `needle.count('\\n')` under-slices trailing context for multi-line snippets.\n- Matching tiny fallback tokens like `)` or `x` without a minimum length check.\n\n**Key Takeaway**: Locate exact line bounds first, fall back to a trimmed first-line scan, and slice symmetrically by `±radius`.",
+      "test_cases": [
+        {
+          "id": "exact_multiline_and_fallback",
+          "name": "精确多行窗口与首行兜底测试",
+          "enabled": true,
+          "code": "src = '\\n'.join(f'line_{i} = {i}' for i in range(10))\nassert extract_context_window(src, 'line_4 = 4\\nline_5 = 5', radius=1) == 'line_3 = 3\\nline_4 = 4\\nline_5 = 5\\nline_6 = 6'\nassert extract_context_window(src, '  line_7 = 7  \\nmissing_extra', radius=1) == 'line_6 = 6\\nline_7 = 7\\nline_8 = 8'\nassert extract_context_window(src, 'not_found_anywhere', radius=1) == ''"
         }
       ]
     }

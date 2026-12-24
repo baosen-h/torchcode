@@ -221,6 +221,20 @@
   ],
   "changes": [
     {
+      "id": "problem-ask-ai-single-snippet-focus",
+      "date": "2026-12-24",
+      "title": {
+        "zh-CN": "题目「问 Web AI」支持单段代码精准提问：划词直问、单条笔记直问与弹窗单选切换（不附带整题冗长上下文）",
+        "en": "Add focused single-snippet Ask Web AI mode: 1-click ask from text selection, individual note cards, and selective highlight picker"
+      },
+      "summary": {
+        "zh-CN": "解决读长题解（如 Triton 内核代码）时只想问其中一行代码却被迫把整道题、全部题解和所有笔记一起发给 Web AI 的痛点：1) 题干与题解划词浮条新增「只问这处」按钮，右侧「高亮与笔记」抽屉每条卡片新增「问 AI」按钮，点击即可打开「仅问这一处」聚焦模式；2) `ProblemWebAiModal` 新增「提问范围：仅问这一处 / 整题上下文」切换——聚焦模式下默认只发选中代码/文字片段 + 紧邻 ±8 行上下文 + 可选单行具体疑问，彻底不附带整题题干/整篇题解/全部代码（支持与「图解模式」无缝叠加，也可在多条高亮间一键切换或按需勾选补充）；3) 在「整题上下文」模式下，高亮列表也升级为支持逐条勾选、「全选 / 全不选」与「只问这一条 →」快捷跳转。",
+        "en": "Solved the friction of asking Web AI about a single line of code (e.g., inside a long Triton kernel) without dumping the entire problem and all highlights: 1) Added a 1-click 'Ask only this' button to the problem/solution text selection toolbar and an 'Ask AI' button to every card in the Highlights & Notes drawer; 2) Added a 'Question Scope: Selected Snippet Only / Full Problem' toggle inside `ProblemWebAiModal` — Focused mode sends only the selected snippet, ±8 lines of nearby context, and an optional targeted question (works seamlessly with Image Mode too, with 1-click highlight switching and optional context toggles); 3) Added per-highlight checkboxes, Select All/None, and 'Ask only this →' jumps inside Full Problem mode."
+      },
+      "problemKey": "torchcode-build.extract-surrounding-code-window",
+      "problemId": "custom_a24a697a3b2e50719a9a8ac7af647639"
+    },
+    {
       "id": "modal-alignment-doc-askai-and-repo-picker",
       "date": "2026-12-24",
       "title": {

@@ -22,7 +22,7 @@ import { Tip } from "./primitives";
 import { CategoryPicker, DifficultyBadge, ErrorNotice, Modal } from "./ui";
 import { DialogLoading, LoadingState } from "./loading-state";
 import type { SubmissionResponse } from "./test-results";
-import { ProblemWebAiModal, type ProblemWebAiMode } from "./problem-web-ai-modal";
+import { ProblemWebAiModal, type FocusedSnippet, type ProblemWebAiMode } from "./problem-web-ai-modal";
 import { AnnotatedProblemContent, ProblemAnnotationsPanel } from "./problem-annotations";
 import { useProblemAnnotations } from "@/lib/use-problem-annotations";
 import { MarkdownContent as Markdown } from "./markdown-content";
@@ -191,6 +191,7 @@ function LoadedWorkspace({ task, onTaskChange }: { task: TaskDetails; onTaskChan
   const [confirmation, setConfirmation] = useState<"delete" | "reset" | null>(null);
   const [notesPreview, setNotesPreview] = useState(false);
   const [webAiMode, setWebAiMode] = useState<ProblemWebAiMode | null>(null);
+  const [webAiFocus, setWebAiFocus] = useState<FocusedSnippet | null>(null);
   const [isAnnotationPanelOpen, setIsAnnotationPanelOpen] = useState(false);
   const [focusedAnnotationId, setFocusedAnnotationId] = useState("");
   const [codeLanguage, setCodeLanguage] = useState<"python" | "c" | "cpp">("python");
@@ -378,7 +379,19 @@ function LoadedWorkspace({ task, onTaskChange }: { task: TaskDetails; onTaskChan
               {!isGuest && <button className="text-button" onClick={() => { setSelectedCategories(task.category_ids); setError(""); setIsEditingCategories(true); }}><FolderTree size={14} />{t("调整分类")}</button>}
             </div>
           </div>
-          <AnnotatedProblemContent section="problem" locale={locale === "zh-CN" ? "zh-CN" : "en"} annotations={problemAnnotations.annotations} focusedId={focusedAnnotationId} disabled={isGuest || !problemAnnotations.isReady} onSave={problemAnnotations.saveAnnotation} onFocus={focusAnnotation}>
+          <AnnotatedProblemContent
+            section="problem"
+            locale={locale === "zh-CN" ? "zh-CN" : "en"}
+            annotations={problemAnnotations.annotations}
+            focusedId={focusedAnnotationId}
+            disabled={isGuest || !problemAnnotations.isReady}
+            onSave={problemAnnotations.saveAnnotation}
+            onFocus={focusAnnotation}
+            onAskSelection={(snippet) => {
+              setWebAiFocus(snippet);
+              setWebAiMode("problem");
+            }}
+          >
             {description ? <Markdown preserveHeading={isCustom}>{description}</Markdown> : <p className="muted">{t("还没有问题描述，点击编辑补充背景和细节。")}</p>}
             {task.hint && <details className="task-hint"><summary><ChevronDown size={16} />{t("提示")}</summary><Markdown>{task.hint}</Markdown></details>}
           </AnnotatedProblemContent>
@@ -386,7 +399,23 @@ function LoadedWorkspace({ task, onTaskChange }: { task: TaskDetails; onTaskChan
           {task.progress.solved_at && <p className="solved-date">{t("解决于 {0}", new Date(task.progress.solved_at).toLocaleString(locale))}</p>}
           {task.progress.last_opened_at && <p className="solved-date">{t("最近打开：{0}", new Date(task.progress.last_opened_at).toLocaleString(locale))}</p>}
         </>}
-        {activeTab === "solution" && solution && <AnnotatedProblemContent section="solution" locale={locale === "zh-CN" ? "zh-CN" : "en"} annotations={problemAnnotations.annotations} focusedId={focusedAnnotationId} disabled={isGuest || !problemAnnotations.isReady} onSave={problemAnnotations.saveAnnotation} onFocus={focusAnnotation}><Markdown preserveHeading>{solution}</Markdown></AnnotatedProblemContent>}
+        {activeTab === "solution" && solution && (
+          <AnnotatedProblemContent
+            section="solution"
+            locale={locale === "zh-CN" ? "zh-CN" : "en"}
+            annotations={problemAnnotations.annotations}
+            focusedId={focusedAnnotationId}
+            disabled={isGuest || !problemAnnotations.isReady}
+            onSave={problemAnnotations.saveAnnotation}
+            onFocus={focusAnnotation}
+            onAskSelection={(snippet) => {
+              setWebAiFocus(snippet);
+              setWebAiMode("solution");
+            }}
+          >
+            <Markdown preserveHeading>{solution}</Markdown>
+          </AnnotatedProblemContent>
+        )}
         {!isGuest && activeTab === "notes" && <div className="notes-workspace-card"><div className="notes-heading"><div><h2>{t("我的解法")}</h2><p className="muted">{t("记录思路、关键代码与踩过的坑，支持 Markdown。")}</p></div><div className="notes-heading-actions"><Tip content={t("把我的笔记与代码复制成提示词，发给任意 Web AI 解答")}><button type="button" className="button button-small" disabled={isBusy} onClick={() => setWebAiMode("problem")}><Bot size={14} />{t("问 Web AI")}</button></Tip><div className="tc-seg-switch" role="tablist" aria-label={t("编辑或预览")}><button type="button" role="tab" aria-selected={!notesPreview} className={!notesPreview ? "is-active" : ""} onClick={() => setNotesPreview(false)}>{t("编辑")}</button><button type="button" role="tab" aria-selected={notesPreview} className={notesPreview ? "is-active" : ""} onClick={() => setNotesPreview(true)}>{t("预览")}</button></div></div></div>{notesPreview ? draft.notes ? <div className="notes-preview-body"><Markdown>{draft.notes}</Markdown></div> : <div className="empty-state">{t("还没有解法记录。")}</div> : <MarkdownEditor className="notes-editor" rows={14} ariaLabel={t("我的解法")} value={draft.notes} onChange={(notes) => updateDraft({ notes })} placeholder={t("## 解决思路\n\n这次问题的原因是什么？\n\n## 关键实现\n\n## 下次遇到时要注意")} disabled={isBusy} />}
           </div>}
         {activeTab === "results" && <><TestResults results={results} isSubmitting={isSubmitting} code={draft.code} language={codeLanguage} onRunTests={canRunCode ? () => void runTests() : undefined} />
@@ -410,7 +439,19 @@ function LoadedWorkspace({ task, onTaskChange }: { task: TaskDetails; onTaskChan
         onDelete={problemAnnotations.deleteAnnotation}
         onClearAll={problemAnnotations.clearAllAnnotations}
         onFocus={(annotation) => { setActiveTab(annotation.section); setLocale(annotation.locale); focusAnnotation(annotation.id); }}
-        onAsk={() => setWebAiMode(activeTab === "solution" ? "solution" : "problem")}
+        onAsk={() => {
+          setWebAiFocus(null);
+          setWebAiMode(activeTab === "solution" ? "solution" : "problem");
+        }}
+        onAskSingle={(annotation) => {
+          setWebAiFocus({
+            id: annotation.id,
+            quote: annotation.quote,
+            section: annotation.section,
+            note: annotation.note,
+          });
+          setWebAiMode(annotation.section === "solution" ? "solution" : "problem");
+        }}
         onRetry={problemAnnotations.retry}
         onClose={() => setIsAnnotationPanelOpen(false)}
       />}
@@ -498,6 +539,7 @@ function LoadedWorkspace({ task, onTaskChange }: { task: TaskDetails; onTaskChan
     </div>
     {webAiMode && <ProblemWebAiModal
       initialMode={webAiMode}
+      initialFocus={webAiFocus}
       taskId={task.id}
       problemNumber={task.problem_number}
       isCustom={isCustom}
@@ -518,7 +560,10 @@ function LoadedWorkspace({ task, onTaskChange }: { task: TaskDetails; onTaskChan
         onTaskChange(fresh);
         await refresh().catch(() => undefined);
       }}
-      onClose={() => setWebAiMode(null)}
+      onClose={() => {
+        setWebAiMode(null);
+        setWebAiFocus(null);
+      }}
     />}
     {isEditing && <TaskForm task={task} onClose={() => setIsEditing(false)} onSaved={(updated) => { onTaskChange(updated); setIsEditing(false); if (activeTab === "solution" && !updated.solution?.trim()) setActiveTab("problem"); }} />}
     {isEditingCategories && <Modal title={t("调整题目分类")} onClose={() => setIsEditingCategories(false)} isBusy={isBusy}><p className="muted modal-intro">{t("一道题可以属于多个分类；取消全部选择后进入“未分类”。")}</p><CategoryPicker selected={selectedCategories} onChange={setSelectedCategories} /><ErrorNotice message={error} /><div className="modal-actions"><button className="button" onClick={() => setIsEditingCategories(false)} disabled={isBusy}>{t("取消")}</button><button className="button button-primary" disabled={isBusy} onClick={() => void saveCategories()}>{isBusy ? t("保存中…") : t("保存分类")}</button></div></Modal>}

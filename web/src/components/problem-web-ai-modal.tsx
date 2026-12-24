@@ -19,6 +19,14 @@ import { ErrorNotice, Modal } from "./ui";
 import { WebAiVisualStylePicker } from "./web-ai-visual-picker";
 
 export type ProblemWebAiMode = "problem" | "solution" | "visual" | "patch";
+export type ProblemWebAiScope = "full" | "focused";
+
+export type FocusedSnippet = {
+  id?: string;
+  quote: string;
+  section: "problem" | "solution";
+  note?: string;
+};
 
 const STATEMENT_BUDGET = 8000;
 const SOLUTION_BUDGET = 8000;
@@ -51,8 +59,37 @@ export type ProblemWebAiInput = {
   patchGoal?: string;
   visualStyle?: WebAiVisualStyleId;
   visualCustomHint?: string;
+  scope?: ProblemWebAiScope;
+  focusedSnippet?: FocusedSnippet | null;
+  includeSurroundingContext?: boolean;
+  includeStatementInFocused?: boolean;
+  focusedQuestion?: string;
   annotations?: ProblemAnnotation[];
 };
+
+function extractSurroundingLines(source: string, quote: string, radius = 8): string {
+  const src = (source || "").replace(/\r\n/g, "\n");
+  const needle = (quote || "").trim();
+  if (!src || !needle) return "";
+  const idx = src.indexOf(needle);
+  if (idx !== -1) {
+    const lines = src.split("\n");
+    const startLine = src.slice(0, idx).split("\n").length - 1;
+    const quoteLines = needle.split("\n").length;
+    const lo = Math.max(0, startLine - radius);
+    const hi = Math.min(lines.length, startLine + quoteLines + radius);
+    return lines.slice(lo, hi).join("\n").trim();
+  }
+  // Fallback: match first non-empty line trimmed
+  const firstLine = needle.split("\n").map((l) => l.trim()).find(Boolean);
+  if (!firstLine || firstLine.length < 4) return "";
+  const lines = src.split("\n");
+  const hitIdx = lines.findIndex((l) => l.includes(firstLine));
+  if (hitIdx === -1) return "";
+  const lo = Math.max(0, hitIdx - radius);
+  const hi = Math.min(lines.length, hitIdx + radius + 1);
+  return lines.slice(lo, hi).join("\n").trim();
+}
 
 function clip(text: string, budget: number): string {
   const trimmed = (text || "").trim();
@@ -145,10 +182,61 @@ export function buildProblemWebAiPrompt(input: ProblemWebAiInput): string {
   }
 
   const isVisual = input.mode === "visual";
+  const visualStyle = getVisualStyleById(input.visualStyle || "anime");
+
+  if (input.scope === "focused" && input.focusedSnippet?.quote.trim()) {
+    const snip = input.focusedSnippet;
+    const sourceLabel = snip.section === "solution" ? "题解" : "题目描述";
+    const sourceBody = snip.section === "solution" ? input.solution : input.description;
+    const surrounding = input.includeSurroundingContext
+      ? extractSurroundingLines(sourceBody, snip.quote, 8)
+      : "";
+    const question = (input.focusedQuestion || "").trim();
+    const note = (snip.note || "").trim();
+    const lines: string[] = [
+      isVisual
+        ? `# 单段精准图解（${input.title} · ${sourceLabel}片段 · ${visualStyle.labelZh}风）`
+        : `# 单段精准讲解（${input.title} · ${sourceLabel}片段）`,
+      "",
+      "**回答原则：只聚焦下面选中的这一小段代码/文字，禁止泛泛重讲整道题；简短清晰、分点直击本质，每条 ≤ 2–3 句，关键结论/公式加粗。**",
+      "",
+      `**所属题目**：${input.title}（${input.difficulty || "—"}${input.categories.length ? ` ｜ ${input.categories.join(" / ")}` : ""}）`,
+    ];
+    if (question) lines.push("", `**我的具体疑问**：${question}`);
+    if (isVisual) {
+      lines.push(
+        "",
+        ...buildVisualImageInstructions({
+          styleId: visualStyle.id,
+          customHint: input.visualCustomHint,
+          subject: "problem",
+          allowSpoiler: snip.section === "solution" || input.includeSolution,
+        }),
+      );
+    } else {
+      lines.push(
+        "",
+        "请只针对下方「选中片段」按 3 点简洁回复：",
+        "1. **这处到底在做什么**：用 1–2 句直白解释其作用、参数/维度含义或数学直觉。",
+        `2. **为什么这样写**：点出关键细节与容易踩的坑${note ? "，并直接批改我的笔记理解哪里对/错" : ""}。`,
+        "3. **举个极小例子**：用 1 个具体小数字/小张量走一遍，帮我瞬间看懂。",
+      );
+    }
+    lines.push(...section(`选中片段（来自${sourceLabel}）`, snip.quote.trim(), "text"));
+    if (note) lines.push(...section("我对这一处的笔记", note, "text"));
+    if (surrounding && surrounding !== snip.quote.trim()) {
+      lines.push(...section("紧邻上下文（±8 行，仅作参照）", clip(surrounding, 2400), "text"));
+    }
+    if (input.includeStatementInFocused) lines.push(...section("完整题目描述（参考）", clip(input.description, STATEMENT_BUDGET)));
+    if (input.includeCode && input.code.trim()) lines.push(...section("我的当前代码", clip(input.code, CODE_BUDGET), "python"));
+    if (input.includeResults && input.results) lines.push(...resultsSection(input.results));
+    if (input.includeSolution && input.solution.trim()) lines.push(...section("完整官方题解（参考）", clip(input.solution, SOLUTION_BUDGET)));
+    return lines.join("\n");
+  }
+
   const withSolution = input.mode === "solution" || input.includeSolution;
   const annotations = input.annotations || [];
   const hasOwnWork = input.includeCode || input.includeNotes || annotations.length > 0;
-  const visualStyle = getVisualStyleById(input.visualStyle || "anime");
   const lines: string[] = [
     isVisual
       ? `# 图解模式讲解（${input.title} · ${visualStyle.labelZh}风）`
@@ -238,6 +326,7 @@ function Toggle({
 
 export function ProblemWebAiModal({
   initialMode = "problem",
+  initialFocus = null,
   taskId,
   problemNumber,
   isCustom = false,
@@ -257,6 +346,7 @@ export function ProblemWebAiModal({
   onClose,
 }: {
   initialMode?: ProblemWebAiMode;
+  initialFocus?: FocusedSnippet | null;
   taskId?: string;
   problemNumber?: number;
   isCustom?: boolean;
@@ -277,15 +367,39 @@ export function ProblemWebAiModal({
 }) {
   const { t, locale } = useLanguage();
   const [mode, setMode] = useState<ProblemWebAiMode>(initialMode);
+  const [scope, setScope] = useState<ProblemWebAiScope>(() => (initialFocus ? "focused" : "full"));
+  const [activeFocus, setActiveFocus] = useState<FocusedSnippet | null>(() =>
+    initialFocus ??
+    (annotations[0]
+      ? {
+          id: annotations[0].id,
+          quote: annotations[0].quote,
+          section: annotations[0].section,
+          note: annotations[0].note,
+        }
+      : null),
+  );
+  const [selectedAnnotationIds, setSelectedAnnotationIds] = useState<string[]>(() =>
+    initialFocus?.id ? [initialFocus.id] : annotations.map((a) => a.id),
+  );
+  const [focusedQuestion, setFocusedQuestion] = useState("");
+  const [includeSurroundingContext, setIncludeSurroundingContext] = useState(true);
+  const [includeStatementInFocused, setIncludeStatementInFocused] = useState(false);
   const [visualStyle, setVisualStyle] = useState<WebAiVisualStyleId>(() => loadSavedVisualStyle());
   const [visualCustomHint, setVisualCustomHint] = useState("");
   const hasCode = Boolean(code.trim());
   const hasNotes = Boolean(notes.trim());
   const hasSolution = Boolean(solution.trim());
-  const [includeCode, setIncludeCode] = useState(hasCode && code.trim() !== (initialCode || "").trim());
-  const [includeNotes, setIncludeNotes] = useState(hasNotes);
-  const [includeSolution, setIncludeSolution] = useState(mode === "solution" || mode === "patch");
-  const [includeResults, setIncludeResults] = useState(Boolean(results && !results.success));
+  const [includeCode, setIncludeCode] = useState(() =>
+    initialFocus ? false : hasCode && code.trim() !== (initialCode || "").trim(),
+  );
+  const [includeNotes, setIncludeNotes] = useState(() => (initialFocus ? false : hasNotes));
+  const [includeSolution, setIncludeSolution] = useState(() =>
+    initialFocus ? false : mode === "solution" || mode === "patch",
+  );
+  const [includeResults, setIncludeResults] = useState(() =>
+    initialFocus ? false : Boolean(results && !results.success),
+  );
   const [includeDescription, setIncludeDescription] = useState(false);
   const [includeInitialCode, setIncludeInitialCode] = useState(true);
   const [includeTestCases, setIncludeTestCases] = useState(false);
@@ -297,14 +411,31 @@ export function ProblemWebAiModal({
   const [statusMessage, setStatusMessage] = useState("");
   const activeStyleMeta = getVisualStyleById(visualStyle);
   const activeStyleName = locale === "en" ? activeStyleMeta.labelEn : activeStyleMeta.labelZh;
+  const hasFocusOption = Boolean(activeFocus || annotations.length > 0);
+  const isFocusedScope = scope === "focused" && Boolean(activeFocus?.quote.trim());
+  const selectedAnnotations = useMemo(() => {
+    const idSet = new Set(selectedAnnotationIds);
+    return annotations.filter((a) => idSet.has(a.id));
+  }, [annotations, selectedAnnotationIds]);
+  const hasSurroundingSnippet = useMemo(() => {
+    if (!activeFocus?.quote.trim()) return false;
+    const src = activeFocus.section === "solution" ? solution : description;
+    const surrounding = extractSurroundingLines(src, activeFocus.quote, 8);
+    return Boolean(surrounding && surrounding !== activeFocus.quote.trim());
+  }, [activeFocus, description, solution]);
+
   const copyLabel =
     mode === "patch"
       ? t("复制局部修改提示词")
       : mode === "visual"
-        ? t("复制图解提示词（{0}）", activeStyleName)
-        : mode === "solution"
-          ? t("复制题解讲解与批改提示词")
-          : t("复制题目讲解与引导提示词");
+        ? isFocusedScope
+          ? t("复制单段图解提示词（{0}）", activeStyleName)
+          : t("复制图解提示词（{0}）", activeStyleName)
+        : isFocusedScope
+          ? t("复制单段精准提问提示词")
+          : mode === "solution"
+            ? t("复制题解讲解与批改提示词")
+            : t("复制题目讲解与引导提示词");
 
   const prompt = useMemo(
     () =>
@@ -333,7 +464,12 @@ export function ProblemWebAiModal({
         patchGoal,
         visualStyle,
         visualCustomHint,
-        annotations,
+        scope: isFocusedScope ? "focused" : "full",
+        focusedSnippet: isFocusedScope ? activeFocus : null,
+        includeSurroundingContext,
+        includeStatementInFocused,
+        focusedQuestion,
+        annotations: selectedAnnotations,
       }),
     [
       mode,
@@ -360,7 +496,12 @@ export function ProblemWebAiModal({
       patchGoal,
       visualStyle,
       visualCustomHint,
-      annotations,
+      isFocusedScope,
+      activeFocus,
+      includeSurroundingContext,
+      includeStatementInFocused,
+      focusedQuestion,
+      selectedAnnotations,
     ],
   );
 
@@ -368,8 +509,47 @@ export function ProblemWebAiModal({
     setMode(next);
     setPatchError("");
     setStatusMessage("");
-    if (next === "solution" || next === "patch") setIncludeSolution(true);
-    else if (next === "problem") setIncludeSolution(false);
+    if (next === "patch") {
+      setIncludeSolution(true);
+    } else if (!isFocusedScope) {
+      if (next === "solution") setIncludeSolution(true);
+      else if (next === "problem") setIncludeSolution(false);
+    }
+  }
+
+  function focusSingleAnnotation(annotation: ProblemAnnotation) {
+    setActiveFocus({
+      id: annotation.id,
+      quote: annotation.quote,
+      section: annotation.section,
+      note: annotation.note,
+    });
+    setSelectedAnnotationIds([annotation.id]);
+    setScope("focused");
+    setIncludeCode(false);
+    setIncludeSolution(false);
+    setIncludeStatementInFocused(false);
+    setStatusMessage("");
+  }
+
+  function switchScope(next: ProblemWebAiScope) {
+    setScope(next);
+    setStatusMessage("");
+    if (next === "focused") {
+      if (!activeFocus && annotations[0]) {
+        setActiveFocus({
+          id: annotations[0].id,
+          quote: annotations[0].quote,
+          section: annotations[0].section,
+          note: annotations[0].note,
+        });
+      }
+      setIncludeCode(false);
+      setIncludeSolution(false);
+    } else {
+      setIncludeCode(hasCode && code.trim() !== (initialCode || "").trim());
+      setIncludeSolution(mode === "solution");
+    }
   }
 
   function handleSelectVisualStyle(next: WebAiVisualStyleId) {
@@ -536,6 +716,32 @@ export function ProblemWebAiModal({
           </div>
         ) : (
           <div className="doc-webai-controls">
+            {hasFocusOption && (
+              <div className="problem-ai-scope-bar">
+                <span className="doc-webai-section-label">{t("提问范围")}</span>
+                <div className="tc-seg-switch" role="tablist" aria-label={t("选择提问范围")}>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={isFocusedScope}
+                    className={isFocusedScope ? "is-active" : ""}
+                    onClick={() => switchScope("focused")}
+                  >
+                    {t("仅问这一处")}
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={!isFocusedScope}
+                    className={!isFocusedScope ? "is-active" : ""}
+                    onClick={() => switchScope("full")}
+                  >
+                    {t("整题上下文")}
+                  </button>
+                </div>
+              </div>
+            )}
+
             {mode === "visual" && (
               <WebAiVisualStylePicker
                 value={visualStyle}
@@ -545,50 +751,172 @@ export function ProblemWebAiModal({
               />
             )}
 
-            {annotations.length > 0 && (
-              <details className="problem-ai-annotations-bar">
-                <summary>
-                  <strong>{t("已自动附带 {0} 条高亮与笔记", annotations.length)}</strong>
-                  <span>{t("展开查看")}</span>
-                </summary>
-                <div className="problem-ai-annotations">
-                  {annotations.map((annotation) => (
-                    <div key={annotation.id} className="problem-ai-annotation">
-                      <span>{t(annotation.section === "solution" ? "题解" : "问题描述")}</span>
-                      <blockquote>{annotation.quote}</blockquote>
-                      {annotation.note && <p>{annotation.note}</p>}
+            {isFocusedScope && activeFocus ? (
+              <>
+                <div className="problem-ai-focus-card">
+                  <div className="problem-ai-focus-head">
+                    <strong>{t("聚焦片段（不附带整题冗长内容）")}</strong>
+                    <span className="problem-ai-focus-source">
+                      {t(activeFocus.section === "solution" ? "来自题解" : "来自题干")}
+                    </span>
+                  </div>
+                  <pre className="problem-ai-focus-quote"><code>{activeFocus.quote}</code></pre>
+                  {activeFocus.note?.trim() && (
+                    <p className="problem-ai-focus-note">{t("我的笔记：{0}", activeFocus.note.trim())}</p>
+                  )}
+                  {annotations.length > 1 && (
+                    <div className="problem-ai-focus-switcher" role="group" aria-label={t("切换要单独提问的高亮片段")}>
+                      <span className="doc-webai-section-hint">{t("切换片段：")}</span>
+                      {annotations.map((ann, idx) => {
+                        const isPicked = activeFocus.id ? activeFocus.id === ann.id : activeFocus.quote === ann.quote;
+                        const label = ann.quote.replace(/\s+/g, " ").trim().slice(0, 26);
+                        return (
+                          <button
+                            key={ann.id}
+                            type="button"
+                            className={`problem-ai-focus-pill${isPicked ? " is-active" : ""}`}
+                            title={ann.quote}
+                            onClick={() => focusSingleAnnotation(ann)}
+                          >
+                            #{idx + 1} {label}{ann.quote.length > 26 ? "…" : ""}
+                          </button>
+                        );
+                      })}
                     </div>
-                  ))}
-                </div>
-              </details>
-            )}
-
-            <div className="doc-webai-context-section">
-              <div className="doc-webai-section-head">
-                <span className="doc-webai-section-label">{t("附加给 AI 的上下文")}</span>
-                <span className="doc-webai-section-hint">{t("已默认含题干与提示")}</span>
-              </div>
-              <div className="doc-webai-chip-grid" role="group" aria-label={t("选择附带的内容")}>
-                <Toggle checked={includeCode} onChange={setIncludeCode} label={t("当前代码")} tag={!hasCode ? t("暂无") : undefined} disabled={!hasCode} />
-                <Toggle checked={includeNotes} onChange={setIncludeNotes} label={t("解法笔记")} tag={!hasNotes ? t("暂无") : undefined} disabled={!hasNotes} />
-                <Toggle
-                  checked={includeResults}
-                  onChange={setIncludeResults}
-                  label={t("最近测试结果")}
-                  tag={results ? `${results.passed}/${results.total}` : t("暂无")}
-                  disabled={!results}
-                />
-                {mode !== "solution" && (
-                  <Toggle
-                    checked={includeSolution}
-                    onChange={setIncludeSolution}
-                    label={t("官方题解")}
-                    tag={!hasSolution ? t("暂无") : t("剧透")}
-                    disabled={!hasSolution}
+                  )}
+                  <input
+                    className="field problem-ai-focus-question"
+                    value={focusedQuestion}
+                    maxLength={300}
+                    onChange={(event) => setFocusedQuestion(event.target.value)}
+                    placeholder={t("可选：直接写下对这一行的疑问（如：这里的参数 0 代表什么维度？）")}
                   />
+                </div>
+
+                <div className="doc-webai-context-section">
+                  <div className="doc-webai-section-head">
+                    <span className="doc-webai-section-label">{t("按需补充上下文")}</span>
+                    <span className="doc-webai-section-hint">{t("默认只发选中片段，简洁直击")}</span>
+                  </div>
+                  <div className="doc-webai-chip-grid" role="group" aria-label={t("选择补充内容")}>
+                    <Toggle
+                      checked={includeSurroundingContext}
+                      onChange={setIncludeSurroundingContext}
+                      label={t("附近上下文 (±8行)")}
+                      tag={!hasSurroundingSnippet ? t("暂无") : undefined}
+                      disabled={!hasSurroundingSnippet}
+                    />
+                    <Toggle
+                      checked={includeCode}
+                      onChange={setIncludeCode}
+                      label={t("当前代码")}
+                      tag={!hasCode ? t("暂无") : undefined}
+                      disabled={!hasCode}
+                    />
+                    <Toggle
+                      checked={includeStatementInFocused}
+                      onChange={setIncludeStatementInFocused}
+                      label={t("完整题干")}
+                      tag={!description.trim() ? t("暂无") : undefined}
+                      disabled={!description.trim()}
+                    />
+                    <Toggle
+                      checked={includeSolution}
+                      onChange={setIncludeSolution}
+                      label={t("完整题解")}
+                      tag={!hasSolution ? t("暂无") : undefined}
+                      disabled={!hasSolution}
+                    />
+                  </div>
+                </div>
+              </>
+            ) : (
+              <>
+                {annotations.length > 0 && (
+                  <details className="problem-ai-annotations-bar">
+                    <summary>
+                      <strong>{t("已选 {0}/{1} 条高亮与笔记", selectedAnnotations.length, annotations.length)}</strong>
+                      <span>{t("勾选单条 / 展开")}</span>
+                    </summary>
+                    <div className="problem-ai-annotations">
+                      <div className="problem-ai-annotations-bulk">
+                        <button
+                          type="button"
+                          className="text-button"
+                          onClick={() => setSelectedAnnotationIds(annotations.map((a) => a.id))}
+                        >
+                          {t("全选")}
+                        </button>
+                        <button
+                          type="button"
+                          className="text-button"
+                          onClick={() => setSelectedAnnotationIds([])}
+                        >
+                          {t("全不选")}
+                        </button>
+                      </div>
+                      {annotations.map((annotation) => {
+                        const checked = selectedAnnotationIds.includes(annotation.id);
+                        return (
+                          <div key={annotation.id} className="problem-ai-annotation">
+                            <div className="problem-ai-annotation-row">
+                              <label className="problem-ai-annotation-check">
+                                <input
+                                  type="checkbox"
+                                  checked={checked}
+                                  onChange={() =>
+                                    setSelectedAnnotationIds((prev) =>
+                                      checked ? prev.filter((id) => id !== annotation.id) : [...prev, annotation.id],
+                                    )
+                                  }
+                                />
+                                <span>{t(annotation.section === "solution" ? "题解" : "问题描述")}</span>
+                              </label>
+                              <button
+                                type="button"
+                                className="text-button"
+                                onClick={() => focusSingleAnnotation(annotation)}
+                              >
+                                {t("只问这一条 →")}
+                              </button>
+                            </div>
+                            <blockquote>{annotation.quote}</blockquote>
+                            {annotation.note && <p>{annotation.note}</p>}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </details>
                 )}
-              </div>
-            </div>
+
+                <div className="doc-webai-context-section">
+                  <div className="doc-webai-section-head">
+                    <span className="doc-webai-section-label">{t("附加给 AI 的上下文")}</span>
+                    <span className="doc-webai-section-hint">{t("已默认含题干与提示")}</span>
+                  </div>
+                  <div className="doc-webai-chip-grid" role="group" aria-label={t("选择附带的内容")}>
+                    <Toggle checked={includeCode} onChange={setIncludeCode} label={t("当前代码")} tag={!hasCode ? t("暂无") : undefined} disabled={!hasCode} />
+                    <Toggle checked={includeNotes} onChange={setIncludeNotes} label={t("解法笔记")} tag={!hasNotes ? t("暂无") : undefined} disabled={!hasNotes} />
+                    <Toggle
+                      checked={includeResults}
+                      onChange={setIncludeResults}
+                      label={t("最近测试结果")}
+                      tag={results ? `${results.passed}/${results.total}` : t("暂无")}
+                      disabled={!results}
+                    />
+                    {mode !== "solution" && (
+                      <Toggle
+                        checked={includeSolution}
+                        onChange={setIncludeSolution}
+                        label={t("官方题解")}
+                        tag={!hasSolution ? t("暂无") : t("剧透")}
+                        disabled={!hasSolution}
+                      />
+                    )}
+                  </div>
+                </div>
+              </>
+            )}
 
             <div className="doc-webai-action-row">
               <button type="button" className="button button-primary" onClick={() => void copyPrompt()}>
