@@ -1,0 +1,44 @@
+{
+  "change": {
+    "id": "ask-ai-visual-image-mode",
+    "date": "2026-12-24",
+    "title": {
+      "zh-CN": "为题目与文档「问 Web AI」新增图解模式（Image Mode），支持 6 种画风自由切换与自定义画面提示",
+      "en": "Add Image Mode with 6 selectable visual styles and custom cue input to Problem & Document Ask Web AI modals"
+    },
+    "summary": {
+      "zh-CN": "满足用图解直观学算法与读论文的高频诉求：1) 新增共享视觉配置模块 `web/src/lib/web-ai-visual.ts` 与画风选择器组件 `web/src/components/web-ai-visual-picker.tsx`，内置 6 种画风预设——**日系动漫（Anime）**、**极简信息图（Concise）**、**软萌手绘（Cute）**、**写实 3D（Realistic 3D）**、**白板推导（Whiteboard）**与**赛博蓝图（Blueprint）**，支持可选自定义画面元素（如四格漫画、横版 16:9、拟人讲师等），自动通过 `localStorage` 记住常用画风；2) 在题目工作台 `ProblemWebAiModal` 与文档阅读器 `DocumentWebAiModal` 顶部分段栏统一加入「图解模式」标签页，生成的提示词引导支持生图的 Web AI（如 ChatGPT / Gemini）直接调用绘图工具产出清晰无乱码的教学图解插画，并配 3–4 条简短精准的要点解读（不剧透模式与代码/高亮上下文联动保留）。",
+      "en": "Introduced a dedicated Image Mode across both Problem and Document Ask Web AI flows: 1) Created shared visual presets (`web/src/lib/web-ai-visual.ts`) and `<WebAiVisualStylePicker />` featuring 6 curated styles — Anime, Concise Infographic, Cute Doodle, Realistic 3D, Whiteboard, and Blueprint — plus an optional custom visual-cue input with persistent `localStorage` preference; 2) Added a one-click 'Image Mode' tab to both `ProblemWebAiModal` and `DocumentWebAiModal`, instructing image-capable Web AIs to directly generate clean, typo-free educational illustrations paired with 3–4 concise bullet explanations while respecting spoiler settings and attached highlights/code."
+    }
+  },
+  "problem": {
+    "key": "torchcode-build.visual-explanation-prompt-composer",
+    "title": "按画风预设与剧透策略组装 AI 图解讲解提示词",
+    "title_en": "Compose Styled Visual-Explanation Prompts with Spoiler Controls",
+    "difficulty": "Easy",
+    "categories": [
+      "Web 开发与数据工程/前端界面与交互设计"
+    ],
+    "description": "为了在「问 Web AI」中支持按不同画风（如 `anime` / `concise` / `cute` / `realistic`）一键生成教学图解提示词，请实现 `compose_visual_prompt(topic: str, style: str, custom_hint: str = '', allow_spoiler: bool = False) -> dict`。\n\n### 函数签名\n```python\ndef compose_visual_prompt(topic: str, style: str, custom_hint: str = '', allow_spoiler: bool = False) -> dict:\n    pass\n```\n\n### 行为要求\n- 支持的画风映射表：\n  - `\"anime\"`: `\"Japanese anime cel-shaded illustration\"`\n  - `\"concise\"`: `\"Minimal technical infographic\"`\n  - `\"cute\"`: `\"Cozy kawaii hand-drawn doodle\"`\n  - `\"realistic\"`: `\"Photorealistic 3D isometric studio render\"`\n- 若传入未知 `style`（忽略大小写与前后空白），回退至 `\"concise\"`。\n- 返回字典包含 3 个键：\n  - `\"resolved_style\"`: 归一化后的画风 ID；\n  - `\"spoiler_policy\"`: `allow_spoiler` 为真时为 `\"full_walkthrough\"`，否则为 `\"guided_no_code\"`；\n  - `\"prompt\"`: 包含 `topic.strip()`、对应画风描述、`custom_hint.strip()`（若非空）以及剧透约束词（`\"no full code\"` 当 `allow_spoiler=False`，`\"step-by-step walkthrough\"` 当 `allow_spoiler=True`）的完整提示词字符串。",
+    "description_en": "Implement `compose_visual_prompt(topic: str, style: str, custom_hint: str = '', allow_spoiler: bool = False) -> dict` to assemble styled AI visual-explanation prompts with deterministic fallback and spoiler policies.\n\n### Signature\n```python\ndef compose_visual_prompt(topic: str, style: str, custom_hint: str = '', allow_spoiler: bool = False) -> dict:\n    pass\n```\n\n### Requirements\n- Supported styles (case/whitespace-insensitive, fallback to `\"concise\"` if unknown):\n  - `\"anime\"`: `\"Japanese anime cel-shaded illustration\"`\n  - `\"concise\"`: `\"Minimal technical infographic\"`\n  - `\"cute\"`: `\"Cozy kawaii hand-drawn doodle\"`\n  - `\"realistic\"`: `\"Photorealistic 3D isometric studio render\"`\n- Return a dict with keys:\n  - `\"resolved_style\"`: normalized style id;\n  - `\"spoiler_policy\"`: `\"full_walkthrough\"` if `allow_spoiler` else `\"guided_no_code\"`;\n  - `\"prompt\"`: string including `topic.strip()`, style description, `custom_hint.strip()` (if non-empty), and `\"step-by-step walkthrough\"` (when `allow_spoiler=True`) or `\"no full code\"` (when `allow_spoiler=False`).",
+    "examples": [
+      {
+        "input": "compose_visual_prompt('FlashAttention', 'ANIME', '16:9')['resolved_style']",
+        "output": "'anime'",
+        "explanation": "大小写规范化为 `'anime'`，并在提示词中注入动漫画风与自定义 `16:9` 要求。",
+        "explanation_en": "Normalizes `'ANIME'` to `'anime'` and includes both the style description and `'16:9'` cue."
+      }
+    ],
+    "initial_code": "# ✏️ YOUR IMPLEMENTATION HERE\n\ndef compose_visual_prompt(topic: str, style: str, custom_hint: str = '', allow_spoiler: bool = False) -> dict:\n    pass\n",
+    "solution": "### 背景与直觉\n把画风预设表、兜底逻辑与剧透策略解耦成纯函数，前端弹窗与文档阅读器就能复用同一套行为契约并轻松测试。\n\n### 核心思路与手算推演\n将 `style.strip().lower()` 在映射表中查找，未命中回退 `\"concise\"`；按 `allow_spoiler` 确定策略标记与约束短语；拼接结构化提示词返回字典。\n\n### 完整代码\n```python\nSTYLE_PROMPTS = {\n    'anime': 'Japanese anime cel-shaded illustration',\n    'concise': 'Minimal technical infographic',\n    'cute': 'Cozy kawaii hand-drawn doodle',\n    'realistic': 'Photorealistic 3D isometric studio render',\n}\n\ndef compose_visual_prompt(topic: str, style: str, custom_hint: str = '', allow_spoiler: bool = False) -> dict:\n    key = (style or '').strip().lower()\n    resolved = key if key in STYLE_PROMPTS else 'concise'\n    policy = 'full_walkthrough' if allow_spoiler else 'guided_no_code'\n    spoiler_clause = 'step-by-step walkthrough' if allow_spoiler else 'no full code'\n    parts = [\n        f'Topic: {topic.strip()}',\n        f'Style: {STYLE_PROMPTS[resolved]}',\n        f'Guidance: {spoiler_clause}',\n    ]\n    if custom_hint and custom_hint.strip():\n        parts.append(f'Extra: {custom_hint.strip()}')\n    return {\n        'resolved_style': resolved,\n        'spoiler_policy': policy,\n        'prompt': '\\n'.join(parts),\n    }\n```\n\n### 复杂度分析\n时间 `O(1)`，空间 `O(1)`。\n\n### 常见误区\n- 未对 `style` 做 `.strip().lower()` 导致 `'Anime '` 误回退到默认画风。\n- `custom_hint` 仅含空格时仍拼接空的 `Extra:` 行。\n\n**一句话记住**：规范化键名 + 查表兜底 + 结构化拼接，让多入口画风提示词行为完全一致。",
+    "solution_en": "### Context & Intuition\nFactoring style lookup, fallback, and spoiler policies into a pure helper keeps Problem and Document Ask AI modals consistent and testable.\n\n### Core Idea & Hand-Worked Trace\nNormalize `style` with `.strip().lower()`, fallback to `'concise'`, derive `spoiler_policy` and constraint text from `allow_spoiler`, and join non-empty sections.\n\n### Complete Code\n```python\nSTYLE_PROMPTS = {\n    'anime': 'Japanese anime cel-shaded illustration',\n    'concise': 'Minimal technical infographic',\n    'cute': 'Cozy kawaii hand-drawn doodle',\n    'realistic': 'Photorealistic 3D isometric studio render',\n}\n\ndef compose_visual_prompt(topic: str, style: str, custom_hint: str = '', allow_spoiler: bool = False) -> dict:\n    key = (style or '').strip().lower()\n    resolved = key if key in STYLE_PROMPTS else 'concise'\n    policy = 'full_walkthrough' if allow_spoiler else 'guided_no_code'\n    spoiler_clause = 'step-by-step walkthrough' if allow_spoiler else 'no full code'\n    parts = [\n        f'Topic: {topic.strip()}',\n        f'Style: {STYLE_PROMPTS[resolved]}',\n        f'Guidance: {spoiler_clause}',\n    ]\n    if custom_hint and custom_hint.strip():\n        parts.append(f'Extra: {custom_hint.strip()}')\n    return {\n        'resolved_style': resolved,\n        'spoiler_policy': policy,\n        'prompt': '\\n'.join(parts),\n    }\n```\n\n### Complexity Analysis\n`O(1)` time and space.\n\n### Common Pitfalls\n- Forgetting `.strip().lower()` on `style`.\n- Emitting an empty `Extra:` line when `custom_hint` is whitespace-only.\n\n**Key Takeaway**: Normalize keys, fallback deterministically, and compose prompt sections cleanly.",
+    "test_cases": [
+      {
+        "id": "styles_fallback_and_spoiler",
+        "name": "画风规范化、未知回退与剧透策略校验",
+        "enabled": true,
+        "code": "r1 = compose_visual_prompt('KV Cache', ' Anime ', '4-panel comic', allow_spoiler=False)\nassert r1['resolved_style'] == 'anime' and r1['spoiler_policy'] == 'guided_no_code'\nassert 'Japanese anime cel-shaded illustration' in r1['prompt'] and '4-panel comic' in r1['prompt'] and 'no full code' in r1['prompt']\nr2 = compose_visual_prompt('RoPE', 'unknown_style', allow_spoiler=True)\nassert r2['resolved_style'] == 'concise' and r2['spoiler_policy'] == 'full_walkthrough' and 'step-by-step walkthrough' in r2['prompt']"
+      }
+    ]
+  }
+}

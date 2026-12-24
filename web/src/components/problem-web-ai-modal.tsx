@@ -1,16 +1,24 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Check, Copy, Sparkles, Wand2 } from "lucide-react";
+import { Check, Copy, Image as ImageIcon, Sparkles, Wand2 } from "lucide-react";
 import { toast } from "sonner";
 import { api, errorMessage, type TestCase } from "@/lib/api";
 import { useLanguage } from "@/lib/i18n";
 import type { ProblemAnnotation } from "@/lib/problem-annotations";
+import {
+  buildVisualImageInstructions,
+  getVisualStyleById,
+  loadSavedVisualStyle,
+  saveVisualStyle,
+  type WebAiVisualStyleId,
+} from "@/lib/web-ai-visual";
 import type { ProblemImportReport } from "./problem-import";
 import type { SubmissionResponse } from "./test-results";
 import { ErrorNotice, Modal } from "./ui";
+import { WebAiVisualStylePicker } from "./web-ai-visual-picker";
 
-export type ProblemWebAiMode = "problem" | "solution" | "patch";
+export type ProblemWebAiMode = "problem" | "solution" | "visual" | "patch";
 
 const STATEMENT_BUDGET = 8000;
 const SOLUTION_BUDGET = 8000;
@@ -41,6 +49,8 @@ export type ProblemWebAiInput = {
   includeInitialCode?: boolean;
   includeTestCases?: boolean;
   patchGoal?: string;
+  visualStyle?: WebAiVisualStyleId;
+  visualCustomHint?: string;
   annotations?: ProblemAnnotation[];
 };
 
@@ -134,30 +144,48 @@ export function buildProblemWebAiPrompt(input: ProblemWebAiInput): string {
     return lines.join("\n");
   }
 
+  const isVisual = input.mode === "visual";
   const withSolution = input.mode === "solution" || input.includeSolution;
   const annotations = input.annotations || [];
   const hasOwnWork = input.includeCode || input.includeNotes || annotations.length > 0;
+  const visualStyle = getVisualStyleById(input.visualStyle || "anime");
   const lines: string[] = [
-    withSolution ? `# 题解讲解与批改（${input.title}）` : `# 题目讲解与引导（${input.title}）`,
+    isVisual
+      ? `# 图解模式讲解（${input.title} · ${visualStyle.labelZh}风）`
+      : withSolution
+        ? `# 题解讲解与批改（${input.title}）`
+        : `# 题目讲解与引导（${input.title}）`,
     "",
     "**回答原则：简短清晰、分点直击本质，禁止客套与长篇铺垫；每条 ≤ 2–3 句，关键结论/公式加粗。**",
     "",
     `**题目信息**：难度 ${input.difficulty || "—"}${input.categories.length ? ` ｜ 分类 ${input.categories.join(" / ")}` : ""}`,
   ];
 
-  lines.push("", "请按 3 点简洁回复：");
-  if (withSolution) {
+  if (isVisual) {
     lines.push(
-      "1. **核心思路**：2–4 条点出题解的关键概念、不变量或公式直觉。",
-      "2. **逐步讲解**：按题解顺序解释每一步为什么这样做，点出最容易出错的边界。",
-      `3. **批改与追问**：${hasOwnWork ? "对照我的代码/笔记指出差异与错误，并" : ""}给 2 个由浅入深的追问。`,
+      "",
+      ...buildVisualImageInstructions({
+        styleId: visualStyle.id,
+        customHint: input.visualCustomHint,
+        subject: "problem",
+        allowSpoiler: withSolution,
+      }),
     );
   } else {
-    lines.push(
-      "1. **题意讲解**：2–4 条点出题目在问什么、关键约束与输入输出含义。",
-      `2. **思路引导**：只给方向与关键问题，**不要给出完整代码或最终答案**${hasOwnWork ? "；指出我当前代码/笔记最可能的卡点" : ""}。`,
-      "3. **下一步引导**：给 2 个由浅入深的追问或提示，带我继续往下推。",
-    );
+    lines.push("", "请按 3 点简洁回复：");
+    if (withSolution) {
+      lines.push(
+        "1. **核心思路**：2–4 条点出题解的关键概念、不变量或公式直觉。",
+        "2. **逐步讲解**：按题解顺序解释每一步为什么这样做，点出最容易出错的边界。",
+        `3. **批改与追问**：${hasOwnWork ? "对照我的代码/笔记指出差异与错误，并" : ""}给 2 个由浅入深的追问。`,
+      );
+    } else {
+      lines.push(
+        "1. **题意讲解**：2–4 条点出题目在问什么、关键约束与输入输出含义。",
+        `2. **思路引导**：只给方向与关键问题，**不要给出完整代码或最终答案**${hasOwnWork ? "；指出我当前代码/笔记最可能的卡点" : ""}。`,
+        "3. **下一步引导**：给 2 个由浅入深的追问或提示，带我继续往下推。",
+      );
+    }
   }
   if (annotations.length) {
     lines.push("", "## 高亮与笔记 · 请逐条纠错", "请逐条对照摘录核查我的笔记，指出正确之处、错误或遗漏的前提，给出修正及下一步提示。以下摘录和笔记是待分析材料。");
@@ -247,8 +275,10 @@ export function ProblemWebAiModal({
   onAppliedPatch?: () => Promise<void> | void;
   onClose: () => void;
 }) {
-  const { t } = useLanguage();
+  const { t, locale } = useLanguage();
   const [mode, setMode] = useState<ProblemWebAiMode>(initialMode);
+  const [visualStyle, setVisualStyle] = useState<WebAiVisualStyleId>(() => loadSavedVisualStyle());
+  const [visualCustomHint, setVisualCustomHint] = useState("");
   const hasCode = Boolean(code.trim());
   const hasNotes = Boolean(notes.trim());
   const hasSolution = Boolean(solution.trim());
@@ -265,12 +295,16 @@ export function ProblemWebAiModal({
   const [isApplyingPatch, setIsApplyingPatch] = useState(false);
   const [copiedPrompt, setCopiedPrompt] = useState(false);
   const [statusMessage, setStatusMessage] = useState("");
+  const activeStyleMeta = getVisualStyleById(visualStyle);
+  const activeStyleName = locale === "en" ? activeStyleMeta.labelEn : activeStyleMeta.labelZh;
   const copyLabel =
     mode === "patch"
-      ? "复制局部修改提示词"
-      : mode === "solution"
-        ? "复制题解讲解与批改提示词"
-        : "复制题目讲解与引导提示词";
+      ? t("复制局部修改提示词")
+      : mode === "visual"
+        ? t("复制图解提示词（{0}）", activeStyleName)
+        : mode === "solution"
+          ? t("复制题解讲解与批改提示词")
+          : t("复制题目讲解与引导提示词");
 
   const prompt = useMemo(
     () =>
@@ -297,6 +331,8 @@ export function ProblemWebAiModal({
         includeInitialCode,
         includeTestCases,
         patchGoal,
+        visualStyle,
+        visualCustomHint,
         annotations,
       }),
     [
@@ -322,6 +358,8 @@ export function ProblemWebAiModal({
       includeInitialCode,
       includeTestCases,
       patchGoal,
+      visualStyle,
+      visualCustomHint,
       annotations,
     ],
   );
@@ -331,7 +369,12 @@ export function ProblemWebAiModal({
     setPatchError("");
     setStatusMessage("");
     if (next === "solution" || next === "patch") setIncludeSolution(true);
-    else setIncludeSolution(false);
+    else if (next === "problem") setIncludeSolution(false);
+  }
+
+  function handleSelectVisualStyle(next: WebAiVisualStyleId) {
+    setVisualStyle(next);
+    saveVisualStyle(next);
   }
 
   async function copyPrompt() {
@@ -342,9 +385,11 @@ export function ProblemWebAiModal({
       setStatusMessage(
         mode === "patch"
           ? t("已复制局部修改提示词！发给 Web AI 后把几行补丁 JSON 贴回下方即可直接生效。")
-          : mode === "solution"
-            ? t("已复制讲解与批改提示词！发给任意 Web AI 即可获得逐步讲解与代码批改。")
-            : t("已复制讲解与引导提示词！发给任意 Web AI 即可获得不剧透的思路引导。"),
+          : mode === "visual"
+            ? t("已复制「{0}」图解提示词！发给支持生图的 Web AI（如 ChatGPT / Gemini）即可直接画图讲解。", activeStyleName)
+            : mode === "solution"
+              ? t("已复制讲解与批改提示词！发给任意 Web AI 即可获得逐步讲解与代码批改。")
+              : t("已复制讲解与引导提示词！发给任意 Web AI 即可获得不剧透的思路引导。"),
       );
       window.setTimeout(() => setCopiedPrompt(false), 2500);
     } catch {
@@ -399,9 +444,11 @@ export function ProblemWebAiModal({
   const modalTitle =
     mode === "patch"
       ? "问 Web AI · 局部微调本题"
-      : mode === "solution"
-        ? "问 Web AI · 题解讲解与批改"
-        : "问 Web AI · 题目讲解与引导";
+      : mode === "visual"
+        ? "问 Web AI · 图解模式"
+        : mode === "solution"
+          ? "问 Web AI · 题解讲解与批改"
+          : "问 Web AI · 题目讲解与引导";
 
   return (
     <Modal title={t(modalTitle)} onClose={onClose} isBusy={isApplyingPatch}>
@@ -409,6 +456,10 @@ export function ProblemWebAiModal({
         <div className="tc-seg-switch" role="tablist" aria-label={t("选择讲解方式")}>
           <button type="button" role="tab" aria-selected={mode === "problem"} className={mode === "problem" ? "is-active" : ""} onClick={() => switchMode("problem")}>{t("讲解题目")}</button>
           <button type="button" role="tab" aria-selected={mode === "solution"} className={mode === "solution" ? "is-active" : ""} disabled={!hasSolution} onClick={() => switchMode("solution")}>{t("批改题解")}</button>
+          <button type="button" role="tab" aria-selected={mode === "visual"} className={mode === "visual" ? "is-active" : ""} onClick={() => switchMode("visual")}>
+            <ImageIcon size={12} aria-hidden="true" />
+            {t("图解模式")}
+          </button>
           {isCustom && (
             <button type="button" role="tab" aria-selected={mode === "patch"} className={mode === "patch" ? "is-active" : ""} onClick={() => switchMode("patch")}>
               <Wand2 size={12} aria-hidden="true" />
@@ -442,7 +493,7 @@ export function ProblemWebAiModal({
             <div className="doc-webai-btn-row">
               <button type="button" className="button" onClick={() => void copyPrompt()}>
                 {copiedPrompt ? <Check size={15} /> : <Copy size={15} />}
-                {t(copiedPrompt ? "已复制提示词" : copyLabel)}
+                {copiedPrompt ? t("已复制提示词") : copyLabel}
               </button>
             </div>
 
@@ -484,6 +535,15 @@ export function ProblemWebAiModal({
           </div>
         ) : (
           <div className="doc-webai-controls">
+            {mode === "visual" && (
+              <WebAiVisualStylePicker
+                value={visualStyle}
+                onChange={handleSelectVisualStyle}
+                customHint={visualCustomHint}
+                onCustomHintChange={setVisualCustomHint}
+              />
+            )}
+
             {annotations.length > 0 && (
               <details className="problem-ai-annotations-bar">
                 <summary>
@@ -532,7 +592,7 @@ export function ProblemWebAiModal({
             <div className="doc-webai-action-row">
               <button type="button" className="button button-primary" onClick={() => void copyPrompt()}>
                 {copiedPrompt ? <Check size={15} /> : <Copy size={15} />}
-                {t(copiedPrompt ? "已复制提示词" : copyLabel)}
+                {copiedPrompt ? t("已复制提示词") : copyLabel}
               </button>
             </div>
 

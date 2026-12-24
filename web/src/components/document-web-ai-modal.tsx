@@ -10,7 +10,15 @@ import {
   mapOriginalRectToExpanded,
   renderSplicedPdfToCanvas,
 } from "@/lib/pdf-splice";
+import {
+  buildVisualImageInstructions,
+  getVisualStyleById,
+  loadSavedVisualStyle,
+  saveVisualStyle,
+  type WebAiVisualStyleId,
+} from "@/lib/web-ai-visual";
 import { Modal } from "./ui";
+import { WebAiVisualStylePicker } from "./web-ai-visual-picker";
 
 const MAX_MULTI_PAGES = 6;
 
@@ -286,6 +294,9 @@ export function buildMultiPageWebAiPrompt({
   strokeCount,
   hasCompositeImage,
   userQuestion,
+  visualMode = false,
+  visualStyle = "anime",
+  visualCustomHint = "",
 }: {
   documentTitle: string;
   isPdf: boolean;
@@ -297,15 +308,21 @@ export function buildMultiPageWebAiPrompt({
   strokeCount: number;
   hasCompositeImage: boolean;
   userQuestion: string;
+  visualMode?: boolean;
+  visualStyle?: WebAiVisualStyleId;
+  visualCustomHint?: string;
 }): string {
   const pageLabel = !isPdf
     ? ""
     : pages.length === 1
       ? ` · P.${pages[0]}`
       : ` · P.${pages[0]}–P.${pages[pages.length - 1]}`;
+  const styleMeta = getVisualStyleById(visualStyle);
 
   const lines: string[] = [
-    `# 当前页讲解与批改（${documentTitle}${pageLabel}）`,
+    visualMode
+      ? `# 图解模式讲解（${documentTitle}${pageLabel} · ${styleMeta.labelZh}风）`
+      : `# 当前页讲解与批改（${documentTitle}${pageLabel}）`,
     "",
     "**回答原则：简短清晰、分点直击本质，禁止客套与长篇铺垫；每条 ≤ 2–3 句，关键结论/公式加粗。**",
     ...(hasCompositeImage
@@ -315,10 +332,19 @@ export function buildMultiPageWebAiPrompt({
       : []),
     ...(userQuestion.trim() ? ["", `**我的问题**：${userQuestion.trim()}`] : []),
     "",
-    "请按 3 点简洁回复：",
-    "1. **核心讲解**：2–4 条点出本段关键概念、题意或公式直觉。",
-    "2. **笔记与手写批改**：逐条标出我的理解/推导哪里对、哪里有错或漏边界，直接给修正。",
-    "3. **下一步引导**：给 2 个由浅入深的追问或提示，带我继续往下推。",
+    ...(visualMode
+      ? buildVisualImageInstructions({
+          styleId: styleMeta.id,
+          customHint: visualCustomHint,
+          subject: "document",
+          allowSpoiler: true,
+        })
+      : [
+          "请按 3 点简洁回复：",
+          "1. **核心讲解**：2–4 条点出本段关键概念、题意或公式直觉。",
+          "2. **笔记与手写批改**：逐条标出我的理解/推导哪里对、哪里有错或漏边界，直接给修正。",
+          "3. **下一步引导**：给 2 个由浅入深的追问或提示，带我继续往下推。",
+        ]),
   ];
 
   if (highlights.length) {
@@ -393,10 +419,13 @@ export function DocumentWebAiModal({
   renderPageCanvas: (page: number) => Promise<HTMLCanvasElement | null>;
   onClose: () => void;
 }) {
-  const { t } = useLanguage();
+  const { t, locale } = useLanguage();
   const safeTotal = Math.max(1, totalPages || currentPage || 1);
   const [startPage, setStartPage] = useState(currentPage);
   const [endPage, setEndPage] = useState(currentPage);
+  const [explainMode, setExplainMode] = useState<"text" | "visual">("text");
+  const [visualStyle, setVisualStyle] = useState<WebAiVisualStyleId>(() => loadSavedVisualStyle());
+  const [visualCustomHint, setVisualCustomHint] = useState("");
   const [textState, setTextState] = useState<{ key: string; byPage: Record<number, string> }>({
     key: isPdf ? "" : "non-pdf",
     byPage: {},
@@ -501,6 +530,9 @@ export function DocumentWebAiModal({
     selectedPages,
   ]);
 
+  const activeStyleMeta = getVisualStyleById(visualStyle);
+  const activeStyleName = locale === "en" ? activeStyleMeta.labelEn : activeStyleMeta.labelZh;
+
   const prompt = useMemo(
     () =>
       buildMultiPageWebAiPrompt({
@@ -514,6 +546,9 @@ export function DocumentWebAiModal({
         strokeCount: totalStrokes,
         hasCompositeImage: Boolean(snapshot),
         userQuestion,
+        visualMode: explainMode === "visual",
+        visualStyle,
+        visualCustomHint,
       }),
     [
       documentTitle,
@@ -526,6 +561,9 @@ export function DocumentWebAiModal({
       totalStrokes,
       snapshot,
       userQuestion,
+      explainMode,
+      visualStyle,
+      visualCustomHint,
     ],
   );
 
@@ -574,7 +612,11 @@ export function DocumentWebAiModal({
     try {
       await navigator.clipboard.writeText(prompt);
       setCopiedPrompt(true);
-      setStatusMessage(t("已复制讲解与批改提示词！发给任意 Web AI 即可获得纠偏与下一步思考引导。"));
+      setStatusMessage(
+        explainMode === "visual"
+          ? t("已复制「{0}」图解提示词！发给支持生图的 Web AI（如 ChatGPT / Gemini）即可直接画图讲解。", activeStyleName)
+          : t("已复制讲解与批改提示词！发给任意 Web AI 即可获得纠偏与下一步思考引导。"),
+      );
       window.setTimeout(() => setCopiedPrompt(false), 2500);
     } catch {
       setStatusMessage(t("复制失败，请展开下方预览手动复制。"));
@@ -582,8 +624,29 @@ export function DocumentWebAiModal({
   }
 
   return (
-    <Modal title={t("问 Web AI · 当前页讲解与批改")} onClose={onClose} wide>
+    <Modal title={t(explainMode === "visual" ? "问 Web AI · 图解模式" : "问 Web AI · 当前页讲解与批改")} onClose={onClose} wide>
       <div className="doc-webai-modal">
+        <div className="tc-seg-switch" role="tablist" aria-label={t("选择讲解方式")}>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={explainMode === "text"}
+            className={explainMode === "text" ? "is-active" : ""}
+            onClick={() => { setExplainMode("text"); setStatusMessage(""); }}
+          >
+            {t("文字讲解与批改")}
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={explainMode === "visual"}
+            className={explainMode === "visual" ? "is-active" : ""}
+            onClick={() => { setExplainMode("visual"); setStatusMessage(""); }}
+          >
+            <ImageIcon size={12} aria-hidden="true" />
+            {t("图解模式")}
+          </button>
+        </div>
         {isPdf && safeTotal > 1 && (
           <div className="doc-webai-range-bar" role="group" aria-label={t("选择跨页范围")}>
             <div className="doc-webai-range-presets">
@@ -676,6 +739,18 @@ export function DocumentWebAiModal({
           </div>
 
           <div className="doc-webai-controls">
+            {explainMode === "visual" && (
+              <WebAiVisualStylePicker
+                value={visualStyle}
+                onChange={(next) => {
+                  setVisualStyle(next);
+                  saveVisualStyle(next);
+                }}
+                customHint={visualCustomHint}
+                onCustomHintChange={setVisualCustomHint}
+              />
+            )}
+
             <label className="form-label">
               {t("补充你的问题或卡点（可选）")}
               <textarea
@@ -725,7 +800,11 @@ export function DocumentWebAiModal({
                   onClick={() => void copyPrompt()}
                 >
                   {copiedPrompt ? <Check size={15} /> : <Copy size={15} />}
-                  {t(copiedPrompt ? "已复制提示词" : "复制讲解与批改提示词")}
+                  {copiedPrompt
+                    ? t("已复制提示词")
+                    : explainMode === "visual"
+                      ? t("复制图解提示词（{0}）", activeStyleName)
+                      : t("复制讲解与批改提示词")}
                 </button>
               </div>
             </div>

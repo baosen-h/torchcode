@@ -221,6 +221,20 @@
   ],
   "changes": [
     {
+      "id": "ask-ai-visual-image-mode",
+      "date": "2026-12-24",
+      "title": {
+        "zh-CN": "为题目与文档「问 Web AI」新增图解模式（Image Mode），支持 6 种画风自由切换与自定义画面提示",
+        "en": "Add Image Mode with 6 selectable visual styles and custom cue input to Problem & Document Ask Web AI modals"
+      },
+      "summary": {
+        "zh-CN": "满足用图解直观学算法与读论文的高频诉求：1) 新增共享视觉配置模块 `web/src/lib/web-ai-visual.ts` 与画风选择器组件 `web/src/components/web-ai-visual-picker.tsx`，内置 6 种画风预设——**日系动漫（Anime）**、**极简信息图（Concise）**、**软萌手绘（Cute）**、**写实 3D（Realistic 3D）**、**白板推导（Whiteboard）**与**赛博蓝图（Blueprint）**，支持可选自定义画面元素（如四格漫画、横版 16:9、拟人讲师等），自动通过 `localStorage` 记住常用画风；2) 在题目工作台 `ProblemWebAiModal` 与文档阅读器 `DocumentWebAiModal` 顶部分段栏统一加入「图解模式」标签页，生成的提示词引导支持生图的 Web AI（如 ChatGPT / Gemini）直接调用绘图工具产出清晰无乱码的教学图解插画，并配 3–4 条简短精准的要点解读（不剧透模式与代码/高亮上下文联动保留）。",
+        "en": "Introduced a dedicated Image Mode across both Problem and Document Ask Web AI flows: 1) Created shared visual presets (`web/src/lib/web-ai-visual.ts`) and `<WebAiVisualStylePicker />` featuring 6 curated styles — Anime, Concise Infographic, Cute Doodle, Realistic 3D, Whiteboard, and Blueprint — plus an optional custom visual-cue input with persistent `localStorage` preference; 2) Added a one-click 'Image Mode' tab to both `ProblemWebAiModal` and `DocumentWebAiModal`, instructing image-capable Web AIs to directly generate clean, typo-free educational illustrations paired with 3–4 concise bullet explanations while respecting spoiler settings and attached highlights/code."
+      },
+      "problemKey": "torchcode-build.visual-explanation-prompt-composer",
+      "problemId": "custom_7168cac9d1ff5eb18c54033f03c1db35"
+    },
+    {
       "id": "incremental-project-patch-protocol",
       "date": "2026-12-24",
       "title": {

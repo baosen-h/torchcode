@@ -1808,4 +1808,12 @@ export const ENGLISH: Record<string, string> = {
   "可结合上方新文档或要求一起发送；如需让 Web AI 细看某几题实现，可切「附带所选模块完整源码」或在下方单选。": "Combine with new docs or goals above; switch to full module sources or pick specific tasks below if Web AI needs exact implementations.",
   "支持极简增量补丁（torchcode-project-patch/v1，只写新增题目与 file_edits 局部修改，旧模块与未改动脚本 100% 自动保留，防输出过长截断），同时也兼容完整 JSON 蓝图。": "Supports compact incremental patches (torchcode-project-patch/v1: emit only new problems & surgical file_edits; existing modules & untouched scripts are preserved automatically to prevent truncation), plus full plan JSON.",
   "增量补丁合并预览：自动保留 {0} 个旧模块 · 新增 {1} 个模块 · 局部修改 {2} 个脚本 · 保留 {3} 个未改动文件": "Patch merge preview: kept {0} existing module(s) · +{1} new module(s) · patched {2} script(s) · preserved {3} untouched file(s)",
+  "图解模式": "Image Mode",
+  "问 Web AI · 图解模式": "Ask Web AI · Image Mode",
+  "文字讲解与批改": "Text Explanation",
+  "选择图解画风": "Choose Visual Style",
+  "发给支持生图的 Web AI 即可直接出图讲解": "Paste into an image-capable Web AI to generate visual explanations",
+  "可选：自定义画面元素（如 四格漫画 / 横版 16:9 / 加一只讲师猫娘 / 深色底…）": "Optional: custom visual cues (e.g. 4-panel comic / 16:9 / mascot guide / dark bg…)",
+  "复制图解提示词（{0}）": "Copy Image Prompt ({0})",
+  "已复制「{0}」图解提示词！发给支持生图的 Web AI（如 ChatGPT / Gemini）即可直接画图讲解。": "Copied {0} image-explanation prompt! Paste into an image-capable Web AI (ChatGPT / Gemini) to generate an illustrated explanation.",
 };
