@@ -221,6 +221,20 @@
   ],
   "changes": [
     {
+      "id": "wishlist-wallpaper-align-askai-and-module-grid",
+      "date": "2026-12-24",
+      "title": {
+        "zh-CN": "恢复许愿池背景壁纸、对齐详情宽度与反馈删图，精简问 Web AI 弹窗上下文并规整项目模块双列网格",
+        "en": "Restore Wish Pool wallpaper, align detail width & feedback image deletion, streamline Ask Web AI context chips, and align project module grid"
+      },
+      "summary": {
+        "zh-CN": "一次性完成 3 项界面与交互精修：1) 许愿池 `/wishlist` 在启用全站壁纸时将 `.wishlist-page` 改为透明画布并为列表/详情/新建卡片开启毛玻璃透视（同步适配浅色与深色主题）；将 `.wishlist-detail-view` 宽度与顶部「许愿池」标头 `.wishlist-shell` 完全左右齐平；为每轮体验反馈的已附截图卡片补齐「标注 / 下载 / 删除」按钮，删除直连后端附件清理接口；2) 精简题目页「问 Web AI」弹窗的冗余区域：移除高噪声的字数/分类大胶囊与 `将附带 0 条高亮与笔记` 空占位块（有高亮时收敛为可折叠摘要条），去掉单步模式下的冗余「第 1 步」外框，并将所有上下文复选框升级为对齐的 2×2 可点选胶囊卡片（含 `暂无` / `剧透` / 测试通过率微标签）；3) 重构项目迭代弹窗中的「自动附带目录与模块」卡片：消除原始反引号文本，将参差不齐的流式文件名胶囊改为严格对齐的等高双列网格（含 `M01` 模块序号与 `PY` 脚本类型徽标及单行省略 + Tooltip 完整路径提示）。",
+        "en": "Delivered three focused UI/UX refinements: 1) Made `.wishlist-page` transparent when an ambient wallpaper is active with frosted glass cards (both dark & light themes), aligned `.wishlist-detail-view` flush with the Wish Pool header width, and added Annotate / Download / Delete actions to every feedback round attachment card; 2) Streamlined the Problem 'Ask Web AI' modal by removing bulky character-count pills, hiding the empty '0 highlights & notes' banner (collapsing populated annotations into a compact disclosure), removing redundant 'Step 1' chrome in single-step modes, and upgrading raw checkboxes into a symmetrical 2x2 selectable chip grid with status/spoiler tags; 3) Rebuilt the Project Iteration attached-modules box with a clean slug badge, summary counter, and an aligned equal-height 2-column CSS Grid featuring M01/PY badges and full-path tooltips."
+      },
+      "problemKey": "torchcode-build.balanced-two-column-module-grid",
+      "problemId": "custom_356c272869bb5d6485f461a8730dce16"
+    },
+    {
       "id": "documents-wallpaper-folder-picker-and-smart-json-repair",
       "date": "2026-12-24",
       "title": {

@@ -873,20 +873,43 @@ export function ProjectAssemblerModal({
                   {moduleContextMode === "structure" ? (
                     <div className="project-structure-card">
                       <div className="project-structure-head">
-                        <strong>
-                          <FolderTree size={14} aria-hidden="true" />
-                          {t("将自动附带 `{0}/` 目录树 + {1} 个已有模块公开签名 + 最新脚本", initialProject.slug, initialProject.modules.length)}
-                        </strong>
-                        <small>{t("可同时结合上方新文档/新要求一起发送；如需让 Web AI 细看某几题实现，可切「附带所选模块完整源码」或在下方单选。")}</small>
-                      </div>
-                      <div className="project-ext-file-strip">
-                        {initialProject.modules.map((m) => (
-                          <span key={m.task_id} className="project-ext-file-pill" title={m.title || m.role}>
-                            <code>{`modules/${m.module}.py`}</code>
+                        <div className="project-structure-title-row">
+                          <strong>
+                            <FolderTree size={14} aria-hidden="true" />
+                            <span>{t("自动附带目录树、公开签名与最新脚本")}</span>
+                            <code className="project-structure-slug">{`${initialProject.slug}/`}</code>
+                          </strong>
+                          <span className="project-structure-count">
+                            {t("{0} 模块 · {1} 脚本", initialProject.modules.length, initialProject.files.length)}
                           </span>
-                        ))}
+                        </div>
+                        <small>{t("可结合上方新文档或要求一起发送；如需让 Web AI 细看某几题实现，可切「附带所选模块完整源码」或在下方单选。")}</small>
+                      </div>
+                      <div className="project-structure-file-grid" role="list">
+                        {initialProject.modules.map((m, idx) => {
+                          const relPath = `modules/${m.module}.py`;
+                          const shortName = m.module.replace(/^m\d+_/, "") + ".py";
+                          const badge = `M${String(idx + 1).padStart(2, "0")}`;
+                          return (
+                            <span
+                              key={m.task_id}
+                              role="listitem"
+                              className="project-structure-file-item"
+                              title={m.title ? `${relPath} — ${m.title}` : relPath}
+                            >
+                              <span className="project-structure-file-tag is-module">{badge}</span>
+                              <code>{shortName}</code>
+                            </span>
+                          );
+                        })}
                         {initialProject.files.map((f) => (
-                          <span key={f.path} className="project-ext-file-pill">
+                          <span
+                            key={f.path}
+                            role="listitem"
+                            className="project-structure-file-item is-script"
+                            title={f.path}
+                          >
+                            <span className="project-structure-file-tag is-script">PY</span>
                             <code>{f.path}</code>
                           </span>
                         ))}

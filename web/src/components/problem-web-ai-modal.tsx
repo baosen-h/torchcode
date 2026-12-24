@@ -177,12 +177,34 @@ export function buildProblemWebAiPrompt(input: ProblemWebAiInput): string {
   return lines.join("\n");
 }
 
-function Toggle({ checked, onChange, label, disabled = false }: { checked: boolean; onChange: (next: boolean) => void; label: string; disabled?: boolean }) {
+function Toggle({
+  checked,
+  onChange,
+  label,
+  tag,
+  disabled = false,
+}: {
+  checked: boolean;
+  onChange: (next: boolean) => void;
+  label: string;
+  tag?: string;
+  disabled?: boolean;
+}) {
   return (
-    <label className={`doc-webai-toggle${disabled ? " is-disabled" : ""}`}>
-      <input type="checkbox" checked={checked} disabled={disabled} onChange={(event) => onChange(event.target.checked)} />
-      <span>{label}</span>
-    </label>
+    <button
+      type="button"
+      role="checkbox"
+      aria-checked={checked}
+      disabled={disabled}
+      className={`doc-webai-chip${checked ? " is-checked" : ""}${disabled ? " is-disabled" : ""}`}
+      onClick={() => onChange(!checked)}
+    >
+      <span className="doc-webai-chip-box" aria-hidden="true">
+        {checked && <Check size={11} strokeWidth={2.75} />}
+      </span>
+      <span className="doc-webai-chip-label">{label}</span>
+      {tag && <span className="doc-webai-chip-tag">{tag}</span>}
+    </button>
   );
 }
 
@@ -395,16 +417,6 @@ export function ProblemWebAiModal({
           )}
         </div>
 
-        <div className="doc-webai-badges">
-          <span>{difficulty || "—"}</span>
-          {categories.length > 0 && <span>{categories.join(" / ")}</span>}
-          <span>{t("题干 {0} 字", description.length)}</span>
-          {hasSolution && <span>{t("题解 {0} 字", solution.length)}</span>}
-          {results && (
-            <span className={results.success ? "text-success" : "text-error"}>{t("测试 {0}/{1}", results.passed, results.total)}</span>
-          )}
-        </div>
-
         {mode === "patch" ? (
           <div className="doc-webai-controls">
             <label className="form-label">
@@ -417,11 +429,14 @@ export function ProblemWebAiModal({
               />
             </label>
 
-            <div className="doc-webai-toggles" role="group" aria-label={t("选择附带的当前字段")}>
-              <Toggle checked={includeInitialCode} onChange={setIncludeInitialCode} label={t("附带初始代码")} disabled={!initialCode.trim()} />
-              <Toggle checked={includeSolution} onChange={setIncludeSolution} label={t("附带当前题解")} disabled={!hasSolution} />
-              <Toggle checked={includeDescription} onChange={setIncludeDescription} label={t("附带当前题干")} disabled={!description.trim()} />
-              <Toggle checked={includeTestCases} onChange={setIncludeTestCases} label={t("附带测试用例")} disabled={!testCases.length} />
+            <div className="doc-webai-context-section">
+              <span className="doc-webai-section-label">{t("附带字段")}</span>
+              <div className="doc-webai-chip-grid" role="group" aria-label={t("选择附带的当前字段")}>
+                <Toggle checked={includeInitialCode} onChange={setIncludeInitialCode} label={t("初始代码")} tag={!initialCode.trim() ? t("暂无") : undefined} disabled={!initialCode.trim()} />
+                <Toggle checked={includeSolution} onChange={setIncludeSolution} label={t("当前题解")} tag={!hasSolution ? t("暂无") : undefined} disabled={!hasSolution} />
+                <Toggle checked={includeDescription} onChange={setIncludeDescription} label={t("当前题干")} tag={!description.trim() ? t("暂无") : undefined} disabled={!description.trim()} />
+                <Toggle checked={includeTestCases} onChange={setIncludeTestCases} label={t("测试用例")} tag={!testCases.length ? t("暂无") : t("{0} 条", testCases.length)} disabled={!testCases.length} />
+              </div>
             </div>
 
             <div className="doc-webai-btn-row">
@@ -469,31 +484,56 @@ export function ProblemWebAiModal({
           </div>
         ) : (
           <div className="doc-webai-controls">
-            <div className="problem-ai-annotations">
-              <strong>{t("将附带 {0} 条高亮与笔记", annotations.length)}</strong>
-              {annotations.length === 0 && <p className="muted">{t("选中题目或题解里的文字，添加高亮与笔记。")}</p>}
-              {annotations.map((annotation) => <div key={annotation.id} className="problem-ai-annotation">
-                <span>{t(annotation.section === "solution" ? "题解" : "问题描述")}</span>
-                <blockquote>{annotation.quote}</blockquote>
-                {annotation.note && <p>{annotation.note}</p>}
-              </div>)}
-            </div>
+            {annotations.length > 0 && (
+              <details className="problem-ai-annotations-bar">
+                <summary>
+                  <strong>{t("已自动附带 {0} 条高亮与笔记", annotations.length)}</strong>
+                  <span>{t("展开查看")}</span>
+                </summary>
+                <div className="problem-ai-annotations">
+                  {annotations.map((annotation) => (
+                    <div key={annotation.id} className="problem-ai-annotation">
+                      <span>{t(annotation.section === "solution" ? "题解" : "问题描述")}</span>
+                      <blockquote>{annotation.quote}</blockquote>
+                      {annotation.note && <p>{annotation.note}</p>}
+                    </div>
+                  ))}
+                </div>
+              </details>
+            )}
 
-            <div className="doc-webai-toggles" role="group" aria-label={t("选择附带的内容")}>
-              <Toggle checked={includeCode} onChange={setIncludeCode} label={t("附带我的当前代码")} disabled={!hasCode} />
-              <Toggle checked={includeNotes} onChange={setIncludeNotes} label={t("附带我的解法笔记")} disabled={!hasNotes} />
-              <Toggle checked={includeResults} onChange={setIncludeResults} label={t("附带最近一次测试结果")} disabled={!results} />
-              {mode !== "solution" && <Toggle checked={includeSolution} onChange={setIncludeSolution} label={t("附带官方题解（会剧透）")} disabled={!hasSolution} />}
-            </div>
-
-            <div className="doc-webai-step">
-              <span className="doc-webai-step-label">{t("第 1 步：复制提示词（已附带题目描述、提示与你勾选的内容）")}</span>
-              <div className="doc-webai-btn-row">
-                <button type="button" className="button button-primary" onClick={() => void copyPrompt()}>
-                  {copiedPrompt ? <Check size={15} /> : <Copy size={15} />}
-                  {t(copiedPrompt ? "已复制提示词" : copyLabel)}
-                </button>
+            <div className="doc-webai-context-section">
+              <div className="doc-webai-section-head">
+                <span className="doc-webai-section-label">{t("附加给 AI 的上下文")}</span>
+                <span className="doc-webai-section-hint">{t("已默认含题干与提示")}</span>
               </div>
+              <div className="doc-webai-chip-grid" role="group" aria-label={t("选择附带的内容")}>
+                <Toggle checked={includeCode} onChange={setIncludeCode} label={t("当前代码")} tag={!hasCode ? t("暂无") : undefined} disabled={!hasCode} />
+                <Toggle checked={includeNotes} onChange={setIncludeNotes} label={t("解法笔记")} tag={!hasNotes ? t("暂无") : undefined} disabled={!hasNotes} />
+                <Toggle
+                  checked={includeResults}
+                  onChange={setIncludeResults}
+                  label={t("最近测试结果")}
+                  tag={results ? `${results.passed}/${results.total}` : t("暂无")}
+                  disabled={!results}
+                />
+                {mode !== "solution" && (
+                  <Toggle
+                    checked={includeSolution}
+                    onChange={setIncludeSolution}
+                    label={t("官方题解")}
+                    tag={!hasSolution ? t("暂无") : t("剧透")}
+                    disabled={!hasSolution}
+                  />
+                )}
+              </div>
+            </div>
+
+            <div className="doc-webai-action-row">
+              <button type="button" className="button button-primary" onClick={() => void copyPrompt()}>
+                {copiedPrompt ? <Check size={15} /> : <Copy size={15} />}
+                {t(copiedPrompt ? "已复制提示词" : copyLabel)}
+              </button>
             </div>
 
             {statusMessage && (

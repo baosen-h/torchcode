@@ -1792,17 +1792,62 @@ export function WishlistBoard({
                             {(fb.attachments?.length ?? 0) > 0 && (
                               <div className="wishlist-feedback-thumbs">
                                 {(fb.attachments ?? []).map((att) => (
-                                  <button
-                                    key={att.id}
-                                    type="button"
-                                    className="wishlist-feedback-thumb"
-                                    aria-label={t("放大并标注截图")}
-                                    onClick={() => setPreview(att)}
-                                  >
-                                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                                    <img src={attachmentSrc(att)} alt={att.filename} />
-                                    <span className="wishlist-feedback-thumb-name">{att.filename}</span>
-                                  </button>
+                                  <article key={att.id} className="wishlist-feedback-thumb">
+                                    <button
+                                      type="button"
+                                      className="wishlist-feedback-thumb-preview"
+                                      aria-label={t("放大并标注截图")}
+                                      onClick={() => setPreview(att)}
+                                    >
+                                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                                      <img src={attachmentSrc(att)} alt={att.filename} />
+                                    </button>
+                                    <div className="wishlist-feedback-thumb-foot">
+                                      <span className="wishlist-feedback-thumb-name" title={att.filename}>
+                                        {att.filename}
+                                      </span>
+                                      <div className="wishlist-feedback-thumb-actions">
+                                        {canEdit && att.mime_type.startsWith("image/") && (
+                                          <button
+                                            type="button"
+                                            className="wishlist-mark-btn"
+                                            disabled={isBusy}
+                                            aria-label={t("标注截图 {0}", att.filename)}
+                                            onClick={() => setPreview(att)}
+                                          >
+                                            <PenTool size={12} />
+                                            <span>{t("标注")}</span>
+                                          </button>
+                                        )}
+                                        <a
+                                          href={attachmentSrc(att)}
+                                          download={att.filename}
+                                          aria-label={t("下载附件 {0}", att.filename)}
+                                        >
+                                          <Download size={12} />
+                                        </a>
+                                        {canEdit && (
+                                          <button
+                                            type="button"
+                                            className="wishlist-delete"
+                                            disabled={isBusy}
+                                            aria-label={t("删除附件 {0}", att.filename)}
+                                            onClick={() => {
+                                              setError("");
+                                              setDeleteTarget({
+                                                wishId: selected.id,
+                                                title: selected.title,
+                                                attachment: att,
+                                              });
+                                            }}
+                                          >
+                                            <Trash2 size={12} />
+                                            <span>{t("删除")}</span>
+                                          </button>
+                                        )}
+                                      </div>
+                                    </div>
+                                  </article>
                                 ))}
                               </div>
                             )}

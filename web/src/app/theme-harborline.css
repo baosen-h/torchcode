@@ -397,11 +397,31 @@ html[data-theme="light"] .task-form-optional {
   box-shadow: none;
 }
 html[data-theme="light"] .project-structure-card {
-  background: #ffffff;
+  background: #f8fafc;
   border-color: #bbf7d0;
 }
 html[data-theme="light"] .project-structure-head strong {
-  color: #065f46;
+  color: #0f172a;
+}
+html[data-theme="light"] .project-structure-slug {
+  background: #ecfdf5;
+  border-color: #a7f3d0;
+  color: #047857;
+}
+html[data-theme="light"] .project-structure-file-item {
+  background: #ffffff;
+  border-color: #e2e8f0;
+}
+html[data-theme="light"] .project-structure-file-item code {
+  color: #0f172a;
+}
+html[data-theme="light"] .project-structure-file-tag.is-module {
+  background: #ecfdf5;
+  color: #047857;
+}
+html[data-theme="light"] .project-structure-file-tag.is-script {
+  background: #fff7f3;
+  color: #c2410c;
 }
 html[data-theme="light"] .project-structure-head small,
 html[data-theme="light"] .project-structure-extra summary {
@@ -1286,6 +1306,9 @@ html[data-theme="light"] .project-env-kind-badge.is-windows {
 html[data-theme="light"] .wishlist-page {
   background: #f8fafc;
   color: #0f172a;
+}
+html[data-theme="light"][data-has-wallpaper="true"] .wishlist-page {
+  background: transparent;
 }
 html[data-theme="light"] .wishlist-queue,
 html[data-theme="light"] .wishlist-detail,

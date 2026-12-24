@@ -160,7 +160,8 @@
           "torchcode-build.compute-module-status-badge",
           "torchcode-build.sanitize-python-raw-docstring",
           "torchcode-build.discover-subpackage-pythonpaths",
-          "torchcode-build.repair-latex-json-escapes"
+          "torchcode-build.repair-latex-json-escapes",
+          "torchcode-build.balanced-two-column-module-grid"
         ]
       },
       {
@@ -5922,6 +5923,36 @@
           "name": "修复 \\vert 与 \\frac 同时保留 \\n 与已有 \\\\",
           "enabled": true,
           "code": "import json\nsrc = r'{\"s\": \"$\\frac{1}{2} + \\vert x \\vert + \\\\text{ok}$\\nnext\"}'\nparsed = json.loads(repair_json_latex_escapes(src))['s']\nassert '\\x0c' not in parsed and '\\t' not in parsed\nassert parsed == '$\\\\frac{1}{2} + \\\\vert x \\\\vert + \\\\text{ok}$\\nnext'"
+        }
+      ]
+    },
+    {
+      "key": "torchcode-build.balanced-two-column-module-grid",
+      "title": "为等高双列文件网格计算截断标签与布局分组",
+      "title_en": "Format Aligned Two-Column Module Grid Entries with Deterministic Badges",
+      "difficulty": "Easy",
+      "categories": [
+        "Web 开发与数据工程/前端界面与交互设计"
+      ],
+      "description": "在项目迭代弹窗中，把不等长的 `modules/m01_...py` 与 `experiment.py` 塞进流式 flex 胶囊会导致每行长度参差不齐。请实现 `build_module_grid_items(modules: list[str], scripts: list[str]) -> list[dict]`，将模块列表与脚本列表规范化为用于双列等高网格渲染的结构化条目。\n\n### 函数签名\n```python\ndef build_module_grid_items(modules: list[str], scripts: list[str]) -> list[dict]:\n    pass\n```\n\n### 行为要求\n- 对 `modules` 中的每一项（1-based 序号 `i`）：\n  - `badge` 为 `f\"M{i:02d}\"`；\n  - `kind` 为 `\"module\"`；\n  - `full_path` 为 `f\"modules/{name}.py\"`（若已含 `.py` 后缀则不重复追加）；\n  - `display_name` 去除开头形如 `m\\d+_` 的冗余编号前缀并确保以 `.py` 结尾（若去除后为空则保留原名）。\n- 对 `scripts` 中的每一项：\n  - `badge` 为 `\"PY\"`（若以 `.py` 结尾）否则取大写扩展名（无扩展名时为 `\"FILE\"`）；\n  - `kind` 为 `\"script\"`；\n  - `full_path` 与 `display_name` 均为该脚本路径本身。\n- 返回按「全部模块在前、全部脚本在后」顺序拼接的列表。",
+      "description_en": "Rendering variable-length `modules/m01_...py` paths as flex-wrap pills causes ragged rows. Implement `build_module_grid_items(modules: list[str], scripts: list[str]) -> list[dict]` to normalize module and script names into structured rows for an aligned two-column CSS Grid.\n\n### Signature\n```python\ndef build_module_grid_items(modules: list[str], scripts: list[str]) -> list[dict]:\n    pass\n```\n\n### Requirements\n- For each module (1-based index `i`):\n  - `badge` is `f\"M{i:02d}\"`, `kind` is `\"module\"`;\n  - `full_path` is `f\"modules/{name}.py\"` (do not double `.py`);\n  - `display_name` strips any leading `m\\d+_` prefix and ends with `.py` (fallback to original stem if empty).\n- For each script:\n  - `badge` is `\"PY\"` for `.py` files, otherwise upper-cased file extension (or `\"FILE\"` if none);\n  - `kind` is `\"script\"`, and both `full_path` and `display_name` equal the script path.\n- Return all module items followed by all script items.",
+      "examples": [
+        {
+          "input": "build_module_grid_items(['m01_env_check'], ['experiment.py'])",
+          "output": "[{'badge': 'M01', 'kind': 'module', 'full_path': 'modules/m01_env_check.py', 'display_name': 'env_check.py'}, {'badge': 'PY', 'kind': 'script', 'full_path': 'experiment.py', 'display_name': 'experiment.py'}]",
+          "explanation": "模块剥离重复的 `m01_` 前缀并分配 `M01` 徽标，脚本保留完整路径并标记为 `PY`。",
+          "explanation_en": "Modules strip the redundant `m01_` prefix with an `M01` badge while scripts keep their filename with a `PY` badge."
+        }
+      ],
+      "initial_code": "# ✏️ YOUR IMPLEMENTATION HERE\n\ndef build_module_grid_items(modules: list[str], scripts: list[str]) -> list[dict]:\n    pass\n",
+      "solution": "### 背景与直觉\n双列等高网格里最浪费水平空间的是重复出现的 `modules/m01_` 前缀。把序号提取到固定宽度的等宽徽标 `M01`、只保留有辨识度的核心文件名，同时在 `full_path` 保留完整路径给 Tooltip，可读性和对齐感会同时提升。\n\n### 核心思路与手算推演\n先遍历 `modules`（从 1 开始计数），去掉 `.py` 后缀后用正则 `^m\\d+_` 剥离重复序号前缀再补回 `.py`；再遍历 `scripts`，用 `rsplit('.', 1)` 提取扩展名并转大写，无扩展名回退 `FILE`。\n\n### 完整代码\n```python\nimport re\n\ndef build_module_grid_items(modules: list[str], scripts: list[str]) -> list[dict]:\n    items: list[dict] = []\n    for idx, raw in enumerate(modules, start=1):\n        stem = raw[:-3] if raw.endswith('.py') else raw\n        short_stem = re.sub(r'^m\\d+_', '', stem) or stem\n        items.append({\n            'badge': f'M{idx:02d}',\n            'kind': 'module',\n            'full_path': f'modules/{stem}.py',\n            'display_name': f'{short_stem}.py',\n        })\n    for script in scripts:\n        if '.' in script.rsplit('/', 1)[-1]:\n            ext = script.rsplit('.', 1)[-1].upper()\n            badge = ext or 'FILE'\n        else:\n            badge = 'FILE'\n        items.append({\n            'badge': badge,\n            'kind': 'script',\n            'full_path': script,\n            'display_name': script,\n        })\n    return items\n```\n\n### 复杂度分析\n时间 `O(M + S)`，空间 `O(M + S)`。\n\n### 常见误区\n- 直接对含目录的路径用 `'.' in script` 可能把隐藏目录里的点误判成扩展名，应先取最后一段文件名再判断。\n- 忘记处理传入模块名已带 `.py` 的情况会导致 `modules/foo.py.py`。\n\n**一句话记住**：把固定前缀抽成等宽徽标，把变长主体放进 `minmax(0, 1fr)` 双列网格。",
+      "solution_en": "### Context & Intuition\nRepeating `modules/m01_` in every grid cell wastes horizontal width. Extracting the index into a fixed-width monospace badge (`M01`) and preserving `full_path` for hover tooltips maximizes both scannability and strict grid alignment.\n\n### Core Idea & Hand-Worked Trace\nIterate `modules` (1-indexed), strip optional `.py`, remove leading `m\\d+_` via regex, and rebuild `full_path` and `display_name`. Then iterate `scripts` and derive the upper-cased extension from the basename (defaulting to `FILE`).\n\n### Complete Code\n```python\nimport re\n\ndef build_module_grid_items(modules: list[str], scripts: list[str]) -> list[dict]:\n    items: list[dict] = []\n    for idx, raw in enumerate(modules, start=1):\n        stem = raw[:-3] if raw.endswith('.py') else raw\n        short_stem = re.sub(r'^m\\d+_', '', stem) or stem\n        items.append({\n            'badge': f'M{idx:02d}',\n            'kind': 'module',\n            'full_path': f'modules/{stem}.py',\n            'display_name': f'{short_stem}.py',\n        })\n    for script in scripts:\n        if '.' in script.rsplit('/', 1)[-1]:\n            ext = script.rsplit('.', 1)[-1].upper()\n            badge = ext or 'FILE'\n        else:\n            badge = 'FILE'\n        items.append({\n            'badge': badge,\n            'kind': 'script',\n            'full_path': script,\n            'display_name': script,\n        })\n    return items\n```\n\n### Complexity Analysis\n`O(M + S)` time and space.\n\n### Common Pitfalls\n- Checking `'.' in script` on the full path mistakes directory dots for extensions; inspect only the basename.\n- Double-appending `.py` if the module input already ends with `.py`.\n\n**Key Takeaway**: Hoist repetitive prefixes into fixed-width badges and place variable stems into an equal-width CSS Grid.",
+      "test_cases": [
+        {
+          "id": "module_and_script_grid",
+          "name": "规范化模块编号前缀与脚本扩展名徽标",
+          "enabled": true,
+          "code": "res = build_module_grid_items(['m01_env_check', 'm02_bench.py'], ['experiment.py', 'run.sh', 'Makefile'])\nassert [r['badge'] for r in res] == ['M01', 'M02', 'PY', 'SH', 'FILE']\nassert res[0]['display_name'] == 'env_check.py' and res[0]['full_path'] == 'modules/m01_env_check.py'\nassert res[1]['display_name'] == 'bench.py' and res[1]['full_path'] == 'modules/m02_bench.py'\nassert res[2]['kind'] == 'script' and res[4]['display_name'] == 'Makefile'"
         }
       ]
     }
