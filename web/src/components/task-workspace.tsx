@@ -449,6 +449,8 @@ function LoadedWorkspace({ task, onTaskChange }: { task: TaskDetails; onTaskChan
             quote: annotation.quote,
             section: annotation.section,
             note: annotation.note,
+            prefix: annotation.prefix,
+            suffix: annotation.suffix,
           });
           setWebAiMode(annotation.section === "solution" ? "solution" : "problem");
         }}

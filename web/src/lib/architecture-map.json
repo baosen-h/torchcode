@@ -221,6 +221,20 @@
   ],
   "changes": [
     {
+      "id": "focused-code-context-disambiguation",
+      "date": "2026-12-24",
+      "title": {
+        "zh-CN": "修复单段代码精准提问错匹配到正文行内反引号的问题：结合 DOM 前后文锚点精准定位代码块并自动带出函数签名",
+        "en": "Disambiguate focused code context using DOM prefix/suffix anchors and enclosing function headers inside fenced code blocks"
+      },
+      "summary": {
+        "zh-CN": "修复「单段精准提问」中同一行代码（如 `row_tile_idx = tl.program_id(0)`）先出现在题解文字说明的行内反引号里、再出现在下方 Python 代码块中时，简单 `indexOf` 误抓正文段落而非真正代码上下文的 Bug：1) `AnnotatedProblemContent` 划词与 `ProblemAnnotationsPanel` 单条笔记均透传 DOM 选区真实 `prefix`/`suffix` 锚点；2) `extractSurroundingContext` 枚举所有候选位置，基于 `prefix`/`suffix` 公共前后缀与 Token 重合度打分，同时优先代码块、降权正文行内反引号；3) 当命中位于围栏代码块内部时，严格限定在代码块内截取 ±10 行紧邻代码，并自动向上纳入所属的 `def`/`class` 函数签名与 `@decorator`（如 `@triton.jit` + `def weighted_sum_fwd(...)`），并以对应代码语言围栏输出。",
+        "en": "Fixed a disambiguation bug in Focused Single-Snippet Ask AI where `indexOf` matched an inline backtick mention in solution prose instead of the actual code line inside the fenced Python block: 1) Forwarded DOM selection `prefix`/`suffix` anchors from both text selections and saved annotations into `FocusedSnippet`; 2) Upgraded `extractSurroundingContext` to score every occurrence against `prefix`/`suffix` overlap while preferring fenced code blocks over inline backtick mentions; 3) When matched inside a fenced code block, bounded the ±10 line window strictly inside the block and automatically expanded upward to include the enclosing `def`/`class` signature and decorators (e.g. `@triton.jit` + `def weighted_sum_fwd(...)`)."
+      },
+      "problemKey": "torchcode-build.disambiguate-fenced-code-context",
+      "problemId": "custom_c747742014af5b5ba37a475506254ccb"
+    },
+    {
       "id": "problem-ask-ai-single-snippet-focus",
       "date": "2026-12-24",
       "title": {

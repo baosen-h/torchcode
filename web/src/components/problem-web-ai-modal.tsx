@@ -26,6 +26,8 @@ export type FocusedSnippet = {
   quote: string;
   section: "problem" | "solution";
   note?: string;
+  prefix?: string;
+  suffix?: string;
 };
 
 const STATEMENT_BUDGET = 8000;
@@ -67,28 +69,201 @@ export type ProblemWebAiInput = {
   annotations?: ProblemAnnotation[];
 };
 
-function extractSurroundingLines(source: string, quote: string, radius = 8): string {
-  const src = (source || "").replace(/\r\n/g, "\n");
-  const needle = (quote || "").trim();
-  if (!src || !needle) return "";
-  const idx = src.indexOf(needle);
-  if (idx !== -1) {
-    const lines = src.split("\n");
-    const startLine = src.slice(0, idx).split("\n").length - 1;
-    const quoteLines = needle.split("\n").length;
-    const lo = Math.max(0, startLine - radius);
-    const hi = Math.min(lines.length, startLine + quoteLines + radius);
-    return lines.slice(lo, hi).join("\n").trim();
+type CodeFenceSpan = {
+  openLine: number;
+  bodyStart: number;
+  bodyEnd: number;
+  lang: string;
+};
+
+function parseCodeFences(lines: string[]): CodeFenceSpan[] {
+  const spans: CodeFenceSpan[] = [];
+  let active: { openLine: number; lang: string; ticks: number } | null = null;
+  for (let i = 0; i < lines.length; i += 1) {
+    const trimmed = lines[i].trimStart();
+    const m = trimmed.match(/^(`{3,})([^`]*)$/);
+    if (!active) {
+      if (m) {
+        active = { openLine: i, lang: m[2].trim().split(/\s+/)[0] || "", ticks: m[1].length };
+      }
+    } else if (m && m[1].length >= active.ticks && !m[2].trim()) {
+      spans.push({
+        openLine: active.openLine,
+        bodyStart: active.openLine + 1,
+        bodyEnd: i,
+        lang: active.lang,
+      });
+      active = null;
+    }
   }
-  // Fallback: match first non-empty line trimmed
-  const firstLine = needle.split("\n").map((l) => l.trim()).find(Boolean);
-  if (!firstLine || firstLine.length < 4) return "";
+  if (active) {
+    spans.push({
+      openLine: active.openLine,
+      bodyStart: active.openLine + 1,
+      bodyEnd: lines.length,
+      lang: active.lang,
+    });
+  }
+  return spans;
+}
+
+function normCompact(text: string): string {
+  return text.replace(/[`*_~]/g, "").replace(/\s+/g, " ").trim();
+}
+
+function commonSuffixLen(a: string, b: string): number {
+  let i = a.length - 1;
+  let j = b.length - 1;
+  let count = 0;
+  while (i >= 0 && j >= 0 && a[i] === b[j]) {
+    count += 1;
+    i -= 1;
+    j -= 1;
+  }
+  return count;
+}
+
+function commonPrefixLen(a: string, b: string): number {
+  const limit = Math.min(a.length, b.length);
+  let count = 0;
+  while (count < limit && a[count] === b[count]) count += 1;
+  return count;
+}
+
+function extractSurroundingContext(
+  source: string,
+  snippet: FocusedSnippet,
+  radius = 10,
+): { text: string; lang: string } | null {
+  const src = (source || "").replace(/\r\n/g, "\n");
+  const needle = (snippet.quote || "").replace(/\r\n/g, "\n").trim();
+  if (!src || !needle) return null;
+
   const lines = src.split("\n");
-  const hitIdx = lines.findIndex((l) => l.includes(firstLine));
-  if (hitIdx === -1) return "";
-  const lo = Math.max(0, hitIdx - radius);
-  const hi = Math.min(lines.length, hitIdx + radius + 1);
-  return lines.slice(lo, hi).join("\n").trim();
+  const fences = parseCodeFences(lines);
+  const findFenceForLine = (lineIdx: number) =>
+    fences.find((f) => lineIdx >= f.bodyStart && lineIdx < f.bodyEnd) ?? null;
+
+  // Collect all candidate occurrences (char offset + line bounds)
+  type Candidate = { pos: number; endPos: number; startLine: number; endLine: number; fence: CodeFenceSpan | null };
+  const candidates: Candidate[] = [];
+  let searchFrom = 0;
+  while (searchFrom <= src.length - needle.length) {
+    const idx = src.indexOf(needle, searchFrom);
+    if (idx === -1) break;
+    const startLine = src.slice(0, idx).split("\n").length - 1;
+    const endLine = startLine + needle.split("\n").length - 1;
+    candidates.push({
+      pos: idx,
+      endPos: idx + needle.length,
+      startLine,
+      endLine,
+      fence: findFenceForLine(startLine),
+    });
+    searchFrom = idx + Math.max(1, needle.length);
+  }
+
+  // Fallback: match first non-empty trimmed line if exact multiline quote differs in whitespace/markdown
+  if (!candidates.length) {
+    const firstLine = needle.split("\n").map((l) => l.trim()).find(Boolean);
+    if (!firstLine || firstLine.length < 4) return null;
+    let charPos = 0;
+    for (let i = 0; i < lines.length; i += 1) {
+      const col = lines[i].indexOf(firstLine);
+      if (col !== -1) {
+        candidates.push({
+          pos: charPos + col,
+          endPos: charPos + col + firstLine.length,
+          startLine: i,
+          endLine: i,
+          fence: findFenceForLine(i),
+        });
+      }
+      charPos += lines[i].length + 1;
+    }
+  }
+  if (!candidates.length) return null;
+
+  const normPrefix = normCompact(snippet.prefix || "");
+  const normSuffix = normCompact(snippet.suffix || "");
+  const looksLikeCode = /[=(){}[\].;:]/.test(needle);
+
+  let best = candidates[0];
+  let bestScore = -1;
+  for (const cand of candidates) {
+    let score = 0;
+    const beforeRaw = src.slice(Math.max(0, cand.pos - 160), cand.pos);
+    const afterRaw = src.slice(cand.endPos, cand.endPos + 160);
+    const beforeNorm = normCompact(beforeRaw);
+    const afterNorm = normCompact(afterRaw);
+
+    if (normPrefix) {
+      score += commonSuffixLen(beforeNorm, normPrefix) * 10;
+      const tailTokens = normPrefix.split(" ").filter((tok) => tok.length >= 3).slice(-5);
+      for (const tok of tailTokens) {
+        if (beforeNorm.includes(tok)) score += 6;
+      }
+    }
+    if (normSuffix) {
+      score += commonPrefixLen(afterNorm, normSuffix) * 10;
+      const headTokens = normSuffix.split(" ").filter((tok) => tok.length >= 3).slice(0, 5);
+      for (const tok of headTokens) {
+        if (afterNorm.includes(tok)) score += 6;
+      }
+    }
+
+    // Prefer fenced code block over inline backtick prose mention when asking about code
+    const isInlineBacktickMention =
+      !cand.fence &&
+      src.slice(Math.max(0, cand.pos - 1), cand.pos) === "`" &&
+      src.slice(cand.endPos, cand.endPos + 1) === "`";
+    if (cand.fence && looksLikeCode) score += 25;
+    if (isInlineBacktickMention) score -= 20;
+
+    if (score > bestScore) {
+      bestScore = score;
+      best = cand;
+    }
+  }
+
+  if (best.fence) {
+    let lo = Math.max(best.fence.bodyStart, best.startLine - radius);
+    const hi = Math.min(best.fence.bodyEnd, best.endLine + radius + 1);
+    // If matched inside an indented function/method body, expand upward to include its `def`/`class` signature (up to 26 lines)
+    const matchIndent = lines[best.startLine].length - lines[best.startLine].trimStart().length;
+    if (matchIndent > 0) {
+      const scanFloor = Math.max(best.fence.bodyStart, best.startLine - 26);
+      for (let i = best.startLine - 1; i >= scanFloor; i -= 1) {
+        const ln = lines[i];
+        const trimmed = ln.trimStart();
+        if (!trimmed) continue;
+        const ind = ln.length - trimmed.length;
+        if (ind < matchIndent && /^(?:async\s+)?(?:def|class)\b/.test(trimmed)) {
+          lo = Math.min(lo, i);
+          // Also include immediately preceding decorators (e.g. @triton.jit)
+          let dec = i - 1;
+          while (dec >= best.fence.bodyStart && lines[dec].trimStart().startsWith("@")) {
+            lo = Math.min(lo, dec);
+            dec -= 1;
+          }
+          break;
+        }
+      }
+    }
+    const text = lines.slice(lo, hi).join("\n").trim();
+    return text ? { text, lang: best.fence.lang || "python" } : null;
+  }
+
+  const proseRadius = Math.min(radius, 6);
+  let lo = Math.max(0, best.startLine - proseRadius);
+  let hi = Math.min(lines.length, best.endLine + proseRadius + 1);
+  // Prevent prose window from bleeding across a fenced code block boundary
+  for (const f of fences) {
+    if (f.bodyEnd <= best.startLine && f.bodyEnd >= lo) lo = f.bodyEnd + 1;
+    if (f.openLine > best.endLine && f.openLine < hi) hi = f.openLine;
+  }
+  const text = lines.slice(lo, hi).join("\n").trim();
+  return text ? { text, lang: "text" } : null;
 }
 
 function clip(text: string, budget: number): string {
@@ -189,8 +364,8 @@ export function buildProblemWebAiPrompt(input: ProblemWebAiInput): string {
     const sourceLabel = snip.section === "solution" ? "题解" : "题目描述";
     const sourceBody = snip.section === "solution" ? input.solution : input.description;
     const surrounding = input.includeSurroundingContext
-      ? extractSurroundingLines(sourceBody, snip.quote, 8)
-      : "";
+      ? extractSurroundingContext(sourceBody, snip, 10)
+      : null;
     const question = (input.focusedQuestion || "").trim();
     const note = (snip.note || "").trim();
     const lines: string[] = [
@@ -222,10 +397,10 @@ export function buildProblemWebAiPrompt(input: ProblemWebAiInput): string {
         "3. **举个极小例子**：用 1 个具体小数字/小张量走一遍，帮我瞬间看懂。",
       );
     }
-    lines.push(...section(`选中片段（来自${sourceLabel}）`, snip.quote.trim(), "text"));
+    lines.push(...section(`选中片段（来自${sourceLabel}）`, snip.quote.trim(), surrounding?.lang || "text"));
     if (note) lines.push(...section("我对这一处的笔记", note, "text"));
-    if (surrounding && surrounding !== snip.quote.trim()) {
-      lines.push(...section("紧邻上下文（±8 行，仅作参照）", clip(surrounding, 2400), "text"));
+    if (surrounding && surrounding.text !== snip.quote.trim()) {
+      lines.push(...section("紧邻上下文（仅作参照）", clip(surrounding.text, 2800), surrounding.lang));
     }
     if (input.includeStatementInFocused) lines.push(...section("完整题目描述（参考）", clip(input.description, STATEMENT_BUDGET)));
     if (input.includeCode && input.code.trim()) lines.push(...section("我的当前代码", clip(input.code, CODE_BUDGET), "python"));
@@ -376,6 +551,8 @@ export function ProblemWebAiModal({
           quote: annotations[0].quote,
           section: annotations[0].section,
           note: annotations[0].note,
+          prefix: annotations[0].prefix,
+          suffix: annotations[0].suffix,
         }
       : null),
   );
@@ -420,8 +597,8 @@ export function ProblemWebAiModal({
   const hasSurroundingSnippet = useMemo(() => {
     if (!activeFocus?.quote.trim()) return false;
     const src = activeFocus.section === "solution" ? solution : description;
-    const surrounding = extractSurroundingLines(src, activeFocus.quote, 8);
-    return Boolean(surrounding && surrounding !== activeFocus.quote.trim());
+    const surrounding = extractSurroundingContext(src, activeFocus, 10);
+    return Boolean(surrounding && surrounding.text !== activeFocus.quote.trim());
   }, [activeFocus, description, solution]);
 
   const copyLabel =
@@ -523,6 +700,8 @@ export function ProblemWebAiModal({
       quote: annotation.quote,
       section: annotation.section,
       note: annotation.note,
+      prefix: annotation.prefix,
+      suffix: annotation.suffix,
     });
     setSelectedAnnotationIds([annotation.id]);
     setScope("focused");
@@ -542,6 +721,8 @@ export function ProblemWebAiModal({
           quote: annotations[0].quote,
           section: annotations[0].section,
           note: annotations[0].note,
+          prefix: annotations[0].prefix,
+          suffix: annotations[0].suffix,
         });
       }
       setIncludeCode(false);

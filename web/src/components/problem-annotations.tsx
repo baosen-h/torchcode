@@ -48,7 +48,12 @@ export function AnnotatedProblemContent({
   disabled: boolean;
   onSave: (annotation: ProblemAnnotation) => void;
   onFocus: (id: string) => void;
-  onAskSelection?: (snippet: { quote: string; section: ProblemAnnotation["section"] }) => void;
+  onAskSelection?: (snippet: {
+    quote: string;
+    section: ProblemAnnotation["section"];
+    prefix?: string;
+    suffix?: string;
+  }) => void;
   children: ReactNode;
 }) {
   const { t } = useLanguage();
@@ -228,10 +233,10 @@ export function AnnotatedProblemContent({
               className="problem-ask-selection"
               onClick={() => {
                 if (!selection) return;
-                const quote = selection.anchor.quote;
+                const { quote, prefix, suffix } = selection.anchor;
                 setSelection(null);
                 window.getSelection()?.removeAllRanges();
-                onAskSelection({ quote, section });
+                onAskSelection({ quote, section, prefix, suffix });
               }}
             >
               <Bot size={14} />
