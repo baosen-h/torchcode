@@ -221,6 +221,20 @@
   ],
   "changes": [
     {
+      "id": "modal-alignment-doc-askai-and-repo-picker",
+      "date": "2026-12-24",
+      "title": {
+        "zh-CN": "系统修复文档「问 Web AI」弹窗与外部仓库路径行多处对齐错位，消除同名路径重复胶囊",
+        "en": "Fix modal alignment in Document Ask Web AI and External Repo path picker, and disambiguate quick-pick repo chips"
+      },
+      "summary": {
+        "zh-CN": "针对实拍截图暴露的弹窗对齐与视觉失衡问题逐项根治：1) 为 `.tc-seg-switch` 补齐 `width: fit-content; justify-self: start`，彻底消除 CSS Grid 弹窗中顶部分段切换栏向右拉出一整条空黑条的问题；2) 将文档「问 Web AI」弹窗的「文字讲解 / 图解模式」开关与非零页码/笔记摘要合并到同一顶栏（隐藏 `涂鸦 0 笔` / `答题区 0 个` 零值噪声），并把图解模式的 6 画风卡片与自定义输入框提升为全宽横幅（不再挤压在右半栏导致卡片文案与输入框占位符被截断），下方左右分栏改为等高 `stretch` 对齐、步骤按钮均分铺满，切换画风时自动清除过期的旧画风复制提示；3) 修复项目弹窗中「外部仓库本机路径」输入框因继承 `.form-label .field` 的 `margin-top` 导致比右侧 `选择目录…` 按钮错位 6px 的问题（统一 38px 齐平锁死），并对快捷选择路径按规范 WSL 路径去重、在同名目录（如 Windows 盘与 WSL `~/` 下的同名目录）自动标注 `Win ·` / `WSL ·` 前缀避免出现两个完全一样的胶囊。",
+        "en": "Resolved every reported alignment and visual-balance issue across Ask Web AI and Project modals: 1) Set `width: fit-content; justify-self: start` on `.tc-seg-switch` so segmented tabs never stretch across full-width modal grids leaving dead space; 2) Combined the Document Ask Web AI mode switch and non-zero context pills onto one compact top bar (hiding zero-count noise), elevated the 6-style Image Mode picker to a full-width banner so card descriptions and custom-cue placeholders never truncate, balanced left PDF preview and right controls with `align-items: stretch` and full-width step buttons, and cleared stale copy toasts on style change; 3) Eliminated the 6px vertical offset between the External Repo path input and 'Browse...' button (locking both to 38px height with zero top-margin drift) and deduplicated/disambiguated quick-pick path chips with `Win ·` / `WSL ·` prefixes when basenames collide."
+      },
+      "problemKey": "torchcode-build.disambiguate-repo-path-chips",
+      "problemId": "custom_e40ba96ab0a65157a882c5c5e19e0d31"
+    },
+    {
       "id": "ask-ai-visual-image-mode",
       "date": "2026-12-24",
       "title": {

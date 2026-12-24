@@ -1813,7 +1813,7 @@ export const ENGLISH: Record<string, string> = {
   "文字讲解与批改": "Text Explanation",
   "选择图解画风": "Choose Visual Style",
   "发给支持生图的 Web AI 即可直接出图讲解": "Paste into an image-capable Web AI to generate visual explanations",
-  "可选：自定义画面元素（如 四格漫画 / 横版 16:9 / 加一只讲师猫娘 / 深色底…）": "Optional: custom visual cues (e.g. 4-panel comic / 16:9 / mascot guide / dark bg…)",
+  "可选：自定义画面元素（如 四格漫画 / 横版 16:9 / 拟人讲师 / 深色底…）": "Optional: custom visual cues (e.g. 4-panel comic / 16:9 / mascot guide / dark bg…)",
   "复制图解提示词（{0}）": "Copy Image Prompt ({0})",
   "已复制「{0}」图解提示词！发给支持生图的 Web AI（如 ChatGPT / Gemini）即可直接画图讲解。": "Copied {0} image-explanation prompt! Paste into an image-capable Web AI (ChatGPT / Gemini) to generate an illustrated explanation.",
 };

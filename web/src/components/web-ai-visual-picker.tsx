@@ -12,16 +12,18 @@ export function WebAiVisualStylePicker({
   onChange,
   customHint,
   onCustomHintChange,
+  wide = false,
 }: {
   value: WebAiVisualStyleId;
   onChange: (next: WebAiVisualStyleId) => void;
   customHint: string;
   onCustomHintChange: (next: string) => void;
+  wide?: boolean;
 }) {
   const { t, locale } = useLanguage();
 
   return (
-    <div className="webai-visual-picker">
+    <div className={`webai-visual-picker${wide ? " is-wide" : ""}`}>
       <div className="webai-visual-head">
         <span className="doc-webai-section-label">
           <Palette size={13} aria-hidden="true" />
@@ -29,7 +31,7 @@ export function WebAiVisualStylePicker({
         </span>
         <span className="doc-webai-section-hint">{t("发给支持生图的 Web AI 即可直接出图讲解")}</span>
       </div>
-      <div className="webai-visual-grid" role="radiogroup" aria-label={t("选择图解画风")}>
+      <div className={`webai-visual-grid${wide ? " is-wide" : ""}`} role="radiogroup" aria-label={t("选择图解画风")}>
         {WEB_AI_VISUAL_STYLES.map((style) => {
           const active = style.id === value;
           return (
@@ -59,7 +61,7 @@ export function WebAiVisualStylePicker({
         value={customHint}
         maxLength={200}
         onChange={(event) => onCustomHintChange(event.target.value)}
-        placeholder={t("可选：自定义画面元素（如 四格漫画 / 横版 16:9 / 加一只讲师猫娘 / 深色底…）")}
+        placeholder={t("可选：自定义画面元素（如 四格漫画 / 横版 16:9 / 拟人讲师 / 深色底…）")}
       />
     </div>
   );

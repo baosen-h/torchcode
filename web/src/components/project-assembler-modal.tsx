@@ -587,9 +587,14 @@ export function ProjectAssemblerModal({
 
   const suggestedExternalDirs = useMemo(() => {
     const candidates: string[] = [];
+    const seenCanonical = new Set<string>();
     const add = (raw?: string) => {
-      const cleaned = (raw || "").trim();
-      if (cleaned && !candidates.includes(cleaned)) candidates.push(cleaned);
+      const cleaned = (raw || "").trim().replace(/[\\/]+$/, "");
+      if (!cleaned) return;
+      const canonical = toWslPosixPath(cleaned).toLowerCase();
+      if (seenCanonical.has(canonical)) return;
+      seenCanonical.add(canonical);
+      candidates.push(cleaned);
     };
     add(initialProject?.external_source_dir);
     for (const saved of externalDirHistory) add(saved);
@@ -605,6 +610,22 @@ export function ProjectAssemblerModal({
     }
     return candidates.slice(0, 6);
   }, [externalDirHistory, initialProject?.external_source_dir, providedSavedEnvs]);
+
+  const externalDirChipLabels = useMemo(() => {
+    const baseCounts = new Map<string, number>();
+    for (const p of suggestedExternalDirs) {
+      const base = p.replace(/[\\/]+$/, "").split(/[\\/]/).pop() || p;
+      baseCounts.set(base.toLowerCase(), (baseCounts.get(base.toLowerCase()) ?? 0) + 1);
+    }
+    return new Map(
+      suggestedExternalDirs.map((p) => {
+        const base = p.replace(/[\\/]+$/, "").split(/[\\/]/).pop() || p;
+        if ((baseCounts.get(base.toLowerCase()) ?? 0) <= 1) return [p, base];
+        const envTag = /^[A-Za-z]:[\\/]/.test(p) ? "Win" : p.startsWith("~") || p.startsWith("/") ? "WSL" : "";
+        return [p, envTag ? `${envTag} · ${base}` : p];
+      }),
+    );
+  }, [suggestedExternalDirs]);
 
   async function pickExternalFolderNative() {
     setIsPickingFolder(true);
@@ -1132,8 +1153,8 @@ export function ProjectAssemblerModal({
                     <div className="project-ext-dir-chips" role="group" aria-label={t("常用本地仓库路径")}>
                       <span className="project-ext-dir-chips-label">{t("快捷选择：")}</span>
                       {suggestedExternalDirs.map((dirPath) => {
-                        const isSelected = externalSourceDir.trim() === dirPath;
-                        const shortLabel = dirPath.replace(/[\\/]+$/, "").split(/[\\/]/).pop() || dirPath;
+                        const isSelected = externalSourceDir.trim().replace(/[\\/]+$/, "") === dirPath;
+                        const shortLabel = externalDirChipLabels.get(dirPath) ?? dirPath;
                         return (
                           <button
                             key={dirPath}

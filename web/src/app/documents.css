@@ -1884,11 +1884,11 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
-  padding: 9px 12px;
+  gap: 8px 12px;
+  padding: 8px 12px;
   border-radius: 10px;
-  border: 1px solid #2d2d37;
-  background: #17171d;
+  border: 1px solid var(--border-subtle);
+  background: var(--surface-1);
 }
 .doc-webai-range-presets {
   display: flex;
@@ -1896,17 +1896,17 @@
   gap: 6px;
 }
 .doc-webai-range-presets .button.is-active {
-  border-color: rgba(237, 137, 57, 0.6);
-  background: rgba(237, 137, 57, 0.16);
-  color: #ffd5ae;
+  border-color: color-mix(in srgb, var(--accent-warm) 55%, var(--border-subtle));
+  background: color-mix(in srgb, var(--accent-warm) 14%, var(--surface-2));
+  color: var(--ink-0);
 }
 .doc-webai-range-inputs {
   display: inline-flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: 7px;
   font-size: 12.5px;
-  color: #c8c6d6;
+  color: var(--ink-1);
 }
 .doc-webai-range-inputs label {
   display: inline-flex;
@@ -1914,13 +1914,15 @@
   gap: 5px;
 }
 .doc-webai-range-inputs input[type="number"] {
-  width: 58px;
-  padding: 4px 6px;
+  width: 54px;
+  height: 28px;
+  padding: 0 6px;
   border-radius: 6px;
-  border: 1px solid #333340;
-  background: #111116;
-  color: #f0eff6;
+  border: 1px solid var(--border-subtle);
+  background: var(--surface-0);
+  color: var(--ink-0);
   font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
   text-align: center;
 }
 .doc-webai-range-inputs input[type="number"]:focus {

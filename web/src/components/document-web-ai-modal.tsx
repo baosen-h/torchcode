@@ -626,26 +626,41 @@ export function DocumentWebAiModal({
   return (
     <Modal title={t(explainMode === "visual" ? "问 Web AI · 图解模式" : "问 Web AI · 当前页讲解与批改")} onClose={onClose} wide>
       <div className="doc-webai-modal">
-        <div className="tc-seg-switch" role="tablist" aria-label={t("选择讲解方式")}>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={explainMode === "text"}
-            className={explainMode === "text" ? "is-active" : ""}
-            onClick={() => { setExplainMode("text"); setStatusMessage(""); }}
-          >
-            {t("文字讲解与批改")}
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={explainMode === "visual"}
-            className={explainMode === "visual" ? "is-active" : ""}
-            onClick={() => { setExplainMode("visual"); setStatusMessage(""); }}
-          >
-            <ImageIcon size={12} aria-hidden="true" />
-            {t("图解模式")}
-          </button>
+        <div className="doc-webai-topbar">
+          <div className="tc-seg-switch" role="tablist" aria-label={t("选择讲解方式")}>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={explainMode === "text"}
+              className={explainMode === "text" ? "is-active" : ""}
+              onClick={() => { setExplainMode("text"); setStatusMessage(""); }}
+            >
+              {t("文字讲解与批改")}
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={explainMode === "visual"}
+              className={explainMode === "visual" ? "is-active" : ""}
+              onClick={() => { setExplainMode("visual"); setStatusMessage(""); }}
+            >
+              <ImageIcon size={12} aria-hidden="true" />
+              {t("图解模式")}
+            </button>
+          </div>
+          <div className="doc-webai-meta-strip">
+            <span>
+              {!isPdf
+                ? t("当前文档")
+                : selectedPages.length > 1
+                  ? t("第 {0}–{1} 页（共 {2} 页）", selectedPages[0], selectedPages[selectedPages.length - 1], selectedPages.length)
+                  : t("第 {0} 页", selectedPages[0])}
+            </span>
+            {totalStrokes > 0 && <span>{t("涂鸦 {0} 笔", totalStrokes)}</span>}
+            {selectedHighlights.length > 0 && <span>{t("高亮/笔记 {0} 条", selectedHighlights.length)}</span>}
+            {selectedAnswerAreas.length > 0 && <span>{t("答题区 {0} 个", selectedAnswerAreas.length)}</span>}
+            {isLoadingText && <span>{t("提取页面文字中…")}</span>}
+          </div>
         </div>
         {isPdf && safeTotal > 1 && (
           <div className="doc-webai-range-bar" role="group" aria-label={t("选择跨页范围")}>
@@ -709,19 +724,21 @@ export function DocumentWebAiModal({
           </div>
         )}
 
-        <div className="doc-webai-badges">
-          <span>
-            {!isPdf
-              ? t("当前文档")
-              : selectedPages.length > 1
-                ? t("第 {0}–{1} 页（共 {2} 页）", selectedPages[0], selectedPages[selectedPages.length - 1], selectedPages.length)
-                : t("第 {0} 页", selectedPages[0])}
-          </span>
-          <span>{t("涂鸦 {0} 笔", totalStrokes)}</span>
-          <span>{t("高亮/笔记 {0} 条", selectedHighlights.length)}</span>
-          <span>{t("答题区 {0} 个", selectedAnswerAreas.length)}</span>
-          {isLoadingText && <span>{t("提取页面文字中…")}</span>}
-        </div>
+        {explainMode === "visual" && (
+          <div className="doc-webai-visual-banner">
+            <WebAiVisualStylePicker
+              wide
+              value={visualStyle}
+              onChange={(next) => {
+                setVisualStyle(next);
+                saveVisualStyle(next);
+                setStatusMessage("");
+              }}
+              customHint={visualCustomHint}
+              onCustomHintChange={setVisualCustomHint}
+            />
+          </div>
+        )}
 
         <div className="doc-webai-grid">
           <div className="doc-webai-preview-box">
@@ -739,18 +756,6 @@ export function DocumentWebAiModal({
           </div>
 
           <div className="doc-webai-controls">
-            {explainMode === "visual" && (
-              <WebAiVisualStylePicker
-                value={visualStyle}
-                onChange={(next) => {
-                  setVisualStyle(next);
-                  saveVisualStyle(next);
-                }}
-                customHint={visualCustomHint}
-                onCustomHintChange={setVisualCustomHint}
-              />
-            )}
-
             <label className="form-label">
               {t("补充你的问题或卡点（可选）")}
               <textarea

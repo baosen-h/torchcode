@@ -2042,7 +2042,45 @@ body {
 }
 .doc-webai-modal {
   display: grid;
-  gap: 14px;
+  gap: 12px;
+}
+.doc-webai-topbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+}
+.doc-webai-meta-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.doc-webai-meta-strip span {
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--border-subtle);
+  background: var(--surface-2);
+  color: var(--ink-1);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.doc-webai-visual-banner {
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--border-subtle);
+  background: var(--surface-1);
+}
+.webai-visual-grid.is-wide {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.webai-visual-picker.is-wide .webai-visual-card {
+  padding: 10px 12px;
+}
+.webai-visual-picker.is-wide .webai-visual-card small {
+  -webkit-line-clamp: 1;
 }
 .doc-webai-badges {
   display: flex;
@@ -2052,24 +2090,25 @@ body {
 .doc-webai-badges span {
   padding: 3px 9px;
   border-radius: 999px;
-  border: 1px solid #2f2f39;
-  background: #1b1b22;
-  color: #c8c6d6;
+  border: 1px solid var(--border-subtle);
+  background: var(--surface-2);
+  color: var(--ink-1);
   font-size: 12px;
 }
 .doc-webai-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
-  gap: 16px;
-  align-items: start;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 14px;
+  align-items: stretch;
 }
 .doc-webai-preview-box {
-  border-radius: 10px;
-  border: 1px solid #2e2e38;
-  background: #101014;
-  padding: 10px;
-  min-height: 240px;
-  max-height: 460px;
+  border-radius: 12px;
+  border: 1px solid var(--border-subtle);
+  background: var(--surface-0);
+  padding: 12px;
+  min-height: 260px;
+  max-height: 480px;
+  height: 100%;
   overflow: auto;
   display: grid;
   place-items: center;
@@ -2079,38 +2118,44 @@ body {
   height: auto;
   display: block;
   border-radius: 6px;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
 }
 .doc-webai-preview-loading {
   display: grid;
   justify-items: center;
   gap: 8px;
   padding: 36px 14px;
-  color: #a6a4b5;
+  color: var(--ink-2);
   font-size: 13px;
   text-align: center;
 }
 .doc-webai-controls {
-  display: grid;
+  display: flex;
+  flex-direction: column;
   gap: 12px;
+  min-width: 0;
 }
 .doc-webai-step {
   display: grid;
   gap: 8px;
-  padding: 11px 12px;
+  padding: 11px 13px;
   border-radius: 10px;
-  border: 1px solid #2b2b34;
-  background: #18181e;
+  border: 1px solid var(--border-subtle);
+  background: var(--surface-1);
 }
 .doc-webai-step-label {
   font-size: 12.5px;
-  color: #d6d4e2;
+  color: var(--ink-1);
   line-height: 1.45;
 }
 .doc-webai-btn-row {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
+}
+.doc-webai-step .doc-webai-btn-row > .button {
+  flex: 1 1 130px;
+  justify-content: center;
 }
 .doc-webai-img-btn {
   border-color: rgba(96, 165, 250, 0.5);

@@ -375,6 +375,7 @@ export function ProblemWebAiModal({
   function handleSelectVisualStyle(next: WebAiVisualStyleId) {
     setVisualStyle(next);
     saveVisualStyle(next);
+    setStatusMessage("");
   }
 
   async function copyPrompt() {

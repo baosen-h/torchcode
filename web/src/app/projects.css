@@ -2011,16 +2011,24 @@ button.project-arch-slot:hover {
 }
 .project-ext-dir-input-row {
   display: flex;
-  align-items: stretch;
+  align-items: center;
   gap: 8px;
+  margin-top: 6px;
 }
 .project-ext-dir-input-row .field {
   flex: 1;
   min-width: 0;
+  margin-top: 0;
+  height: 38px;
+  min-height: 38px;
+  padding: 0 12px;
 }
 .project-ext-dir-input-row .button {
   flex-shrink: 0;
   white-space: nowrap;
+  height: 38px;
+  min-height: 38px;
+  padding: 0 13px;
 }
 .project-ext-dir-chips {
   display: flex;
