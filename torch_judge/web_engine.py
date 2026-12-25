@@ -69,6 +69,8 @@ def execute_code(task_id: str, user_code: str) -> Dict[str, Any]:
 
     user_fn = namespace[fn_name]
     test_results: List[Dict[str, Any]] = []
+    first_probe: Optional[Dict[str, Any]] = None
+    failing_probe: Optional[Dict[str, Any]] = None
 
     # 2. Run each test against the user's function
     for i, test in enumerate(tests, 1):
@@ -82,10 +84,17 @@ def execute_code(task_id: str, user_code: str) -> Dict[str, Any]:
         test_passed = False
         error_msg = None
         error_traceback = None
+        probe = None
         
         with redirect_stdout(test_stdout), redirect_stderr(test_stderr):
             try:
-                exec(compile(test_code, f"<test:{test['name']}>", "exec"), test_namespace)
+                if i == 1:
+                    from api.tensor_probe import LineTensorProbe
+                    probe = LineTensorProbe("<user_code>")
+                    with probe:
+                        exec(compile(test_code, f"<test:{test['name']}>", "exec"), test_namespace)
+                else:
+                    exec(compile(test_code, f"<test:{test['name']}>", "exec"), test_namespace)
                 test_passed = True
                 passed += 1
             except AssertionError as e:
@@ -114,6 +123,18 @@ def execute_code(task_id: str, user_code: str) -> Dict[str, Any]:
                     error_traceback = ""
                 else:
                     error_traceback = "".join(clean_tb).strip()
+        if i == 1 and probe is not None:
+            first_probe = probe.to_dict(test["name"])
+        elif not test_passed and failing_probe is None:
+            try:
+                from api.tensor_probe import LineTensorProbe
+                fail_probe = LineTensorProbe("<user_code>")
+                with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
+                    with fail_probe:
+                        exec(compile(test_code, f"<test:{test['name']}>", "exec"), {fn_name: user_fn})
+            except BaseException:
+                pass
+            failing_probe = fail_probe.to_dict(test["name"])
                 
         elapsed = time.perf_counter() - t0
         total_time += elapsed
@@ -136,5 +157,6 @@ def execute_code(task_id: str, user_code: str) -> Dict[str, Any]:
         "total_time_ms": total_time * 1000,
         "tests": test_results,
         "stdout": stdout_capture.getvalue(),
-        "stderr": stderr_capture.getvalue()
+        "stderr": stderr_capture.getvalue(),
+        "line_probes": failing_probe or first_probe,
     }

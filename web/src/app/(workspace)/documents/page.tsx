@@ -1,12 +1,10 @@
-import "@/app/documents.css";
-import "@/app/projects.css";
-import { DocumentLibrary } from "@/components/document-library";
+import { WorksheetHost } from "@/components/worksheet-host";
+import type { DocumentLibrary } from "@/lib/documents";
 import { serverApi } from "@/lib/auth-server";
-import type { DocumentLibrary as DocLibraryData } from "@/lib/documents";
 
 export const dynamic = "force-dynamic";
 
 export default async function DocumentsPage() {
-  const initialLibrary = await serverApi<DocLibraryData>("/documents");
-  return <DocumentLibrary initialLibrary={initialLibrary} />;
+  const initialDocLibrary = await serverApi<DocumentLibrary>("/documents");
+  return <WorksheetHost initialDocLibrary={initialDocLibrary} openIndexFilter="document" />;
 }

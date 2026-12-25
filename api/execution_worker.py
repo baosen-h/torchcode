@@ -130,19 +130,31 @@ def exception_details(error):
     return f"{type(error).__name__}: {error}".rstrip(": "), "".join(traceback.format_exception(type(error), error, error.__traceback__))
 
 
-def run_script(compiled_code, test=None):
+def run_script(compiled_code, test=None, collect_probe=False):
     stdout, stderr = BoundedOutput(), BoundedOutput()
     started = time.perf_counter()
     error_message = None
     error_traceback = None
     failure_detail = None
+    probe_data = None
     namespace = {"__name__": "__main__"}
     with redirect_stdout(stdout), redirect_stderr(stderr):
         try:
-            exec(compiled_code, namespace)
-            if test is not None:
-                exec(compile(test["code"], f"<test:{test['name']}>", "exec"), namespace)
+            if collect_probe:
+                from api.tensor_probe import LineTensorProbe
+                probe = LineTensorProbe("<user_code>")
+                with probe:
+                    exec(compiled_code, namespace)
+                    if test is not None:
+                        exec(compile(test["code"], f"<test:{test['name']}>", "exec"), namespace)
+                probe_data = probe.to_dict(test["name"] if test is not None else "run")
+            else:
+                exec(compiled_code, namespace)
+                if test is not None:
+                    exec(compile(test["code"], f"<test:{test['name']}>", "exec"), namespace)
         except BaseException as error:
+            if collect_probe and "probe" in locals():
+                probe_data = probe.to_dict(test["name"] if test is not None else "run")
             error_message, error_traceback = exception_details(error)
             if test is not None:
                 failure_detail = inspect_assertion_failure(error, test.get("code", ""), namespace)
@@ -157,13 +169,15 @@ def run_script(compiled_code, test=None):
         "failure_detail": failure_detail,
         "stdout": stdout.getvalue(),
         "stderr": stderr.getvalue(),
+        "line_probes": probe_data,
     }
 
 
 def execute(payload):
     tests = [test for test in payload["test_cases"] if test.get("enabled", True)]
     result = {"mode": "tests" if tests else "run", "success": False, "passed": 0,
-              "total": len(tests), "tests": [], "stdout": "", "stderr": "", "total_time_ms": 0}
+              "total": len(tests), "tests": [], "stdout": "", "stderr": "", "total_time_ms": 0,
+              "line_probes": None}
     started = time.perf_counter()
     try:
         compiled_code = compile(payload["code"], "<user_code>", "exec")
@@ -171,16 +185,31 @@ def execute(payload):
         result["error"], result["traceback"] = exception_details(error)
         return result
     if not tests:
-        execution = run_script(compiled_code)
-        result.update(success=execution["passed"], stdout=execution["stdout"], stderr=execution["stderr"])
+        execution = run_script(compiled_code, collect_probe=True)
+        result.update(
+            success=execution["passed"],
+            stdout=execution["stdout"],
+            stderr=execution["stderr"],
+            line_probes=execution.get("line_probes"),
+        )
         if not execution["passed"]:
             result.update(error=execution["error_msg"], traceback=execution["error_traceback"])
         result["total_time_ms"] = (time.perf_counter() - started) * 1000
         return result
-    for test in tests:
-        execution = run_script(compiled_code, test)
-        result["tests"].append({"id": test["id"], "name": test["name"], "code": test["code"], **execution})
+    first_probe = None
+    failing_probe = None
+    for idx, test in enumerate(tests):
+        execution = run_script(compiled_code, test, collect_probe=(idx == 0))
+        if idx == 0:
+            first_probe = execution.get("line_probes")
+        elif not execution["passed"] and failing_probe is None:
+            # Re-run first failing test with probe so user sees the exact failing line tensors
+            probed_fail = run_script(compiled_code, test, collect_probe=True)
+            failing_probe = probed_fail.get("line_probes")
+        row = {k: v for k, v in execution.items() if k != "line_probes"}
+        result["tests"].append({"id": test["id"], "name": test["name"], "code": test["code"], **row})
         result["passed"] += int(execution["passed"])
+    result["line_probes"] = failing_probe or first_probe
     result["success"] = result["passed"] == result["total"]
     result["total_time_ms"] = (time.perf_counter() - started) * 1000
     return result

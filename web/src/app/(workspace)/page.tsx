@@ -1,9 +1,40 @@
-import { HomeCockpit } from "@/components/home-cockpit";
-import type { Library } from "@/lib/api";
+import { WorksheetHost } from "@/components/worksheet-host";
+import type { Library, TaskDetails } from "@/lib/api";
+import type { DocumentLibrary } from "@/lib/documents";
+import type { ProjectCategory, SavedProject } from "@/lib/project-helpers";
 import { serverApi } from "@/lib/auth-server";
 
+export const dynamic = "force-dynamic";
+
 export default async function Home() {
-  const initialLibrary = await serverApi<Library>("/library?view=compact");
-  const todayIso = new Date().toISOString().slice(0, 10);
-  return <HomeCockpit initialLibrary={initialLibrary} todayIso={todayIso} />;
+  const [initialLibrary, initialProjectsData, initialDocLibrary] = await Promise.all([
+    serverApi<Library>("/library?view=compact"),
+    serverApi<{ projects: SavedProject[]; categories?: ProjectCategory[] }>("/projects"),
+    serverApi<DocumentLibrary>("/documents"),
+  ]);
+
+  let initialTask: TaskDetails | null = null;
+  if (
+    !(initialProjectsData?.projects?.length) &&
+    !(initialDocLibrary?.documents?.length) &&
+    initialLibrary?.tasks?.length
+  ) {
+    const pick =
+      initialLibrary.tasks.find((tk) => tk.progress.status === "attempted") ??
+      initialLibrary.tasks[0];
+    if (pick) {
+      initialTask = await serverApi<TaskDetails>(
+        `/tasks/${encodeURIComponent(pick.id)}?record_open=0`,
+      );
+    }
+  }
+
+  return (
+    <WorksheetHost
+      initialLibrary={initialLibrary}
+      initialTask={initialTask}
+      initialProjectsData={initialProjectsData}
+      initialDocLibrary={initialDocLibrary}
+    />
+  );
 }

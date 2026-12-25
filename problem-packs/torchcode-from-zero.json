@@ -169,7 +169,8 @@
           "torchcode-build.disambiguate-fenced-code-context",
           "torchcode-build.compact-ellipsis-pagination",
           "torchcode-build.pointer-spotlight-coordinates",
-          "torchcode-build.attention-flux-and-rope-invariance"
+          "torchcode-build.attention-flux-and-rope-invariance",
+          "torchcode-build.bounded-line-tensor-probe"
         ]
       },
       {
@@ -6219,6 +6220,42 @@
           "name": "非法维度或非正温度抛出 ValueError",
           "enabled": true,
           "code": "for args in [([], [], 1.0), ([[1.0]], [[1.0]], 0.0), ([[1.0, 2.0]], [[1.0]], 1.0)]:\n    try:\n        compute_attention_telemetry(*args)\n        raise AssertionError('expected ValueError')\n    except ValueError:\n        pass"
+        }
+      ]
+    },
+    {
+      "key": "torchcode-build.bounded-line-tensor-probe",
+      "title": "为 Python 逐行张量探针实现循环事件上限与首次 NaN 锁存",
+      "title_en": "Implement Bounded Per-Line Trace Aggregation with First-NaN Latching",
+      "difficulty": "Medium",
+      "categories": [
+        "平台架构、测试与治理/执行沙箱与观测"
+      ],
+      "description": "在 `sys.settrace` 逐行张量探针中，如果用户代码包含长循环，探针不能无限记录，也不能让后续正常迭代覆盖掉某一行曾经出现的 `NaN` / `Inf` 异常。请实现 `aggregate_line_probes(events: list[dict], max_events: int = 5000) -> dict`，按行聚合并锁存首次异常。\n\n### 函数签名\n```python\ndef aggregate_line_probes(events: list[dict], max_events: int = 5000) -> dict:\n    pass\n```\n\n### 行为要求\n- 若 `max_events <= 0`，抛出 `ValueError`。\n- 顺序处理 `events`（每项含 `line: int`、`var: str`、`value: str`、`has_nan: bool`、`has_inf: bool`），最多处理 `max_events` 条；若 `len(events) > max_events`，标记 `capped = True`。\n- 对每一行 `line`（输出键为字符串 `str(line)`）：\n  - `hits` 累加该行被处理的事件次数；\n  - `has_nan` / `has_inf` 取逻辑或（一旦出现 `True` 永久保持 `True`）；\n  - `snapshot` 为最新一次 `{\"var\": ..., \"value\": ...}`——**除非**该行已锁存 `has_nan` 或 `has_inf` 且当前新事件既无 `NaN` 也无 `Inf`，此时必须保留异常发生时的 `snapshot` 不被覆盖。\n- 返回 `{\"lines\": lines_dict, \"processed\": count, \"capped\": capped}`。",
+      "description_en": "When tracing user Python code line-by-line via `sys.settrace`, tight training loops must be bounded and a line that produces `NaN`/`Inf` on an early iteration must not have its diagnostic snapshot overwritten by later clean iterations. Implement `aggregate_line_probes(events: list[dict], max_events: int = 5000) -> dict`.\n\n### Signature\n```python\ndef aggregate_line_probes(events: list[dict], max_events: int = 5000) -> dict:\n    pass\n```\n\n### Requirements\n- Raise `ValueError` if `max_events <= 0`.\n- Process up to `max_events` items from `events` (each having `line: int`, `var: str`, `value: str`, `has_nan: bool`, `has_inf: bool`); set `capped = len(events) > max_events`.\n- For each `line` (keyed as `str(line)`):\n  - Increment `hits`;\n  - Latch `has_nan` and `has_inf` via logical OR;\n  - Update `snapshot = {\"var\": ev[\"var\"], \"value\": ev[\"value\"]}` **unless** the line has already latched a NaN/Inf and the incoming event has neither `has_nan` nor `has_inf`.\n- Return `{\"lines\": lines_dict, \"processed\": count, \"capped\": capped}`.",
+      "examples": [
+        {
+          "input": "aggregate_line_probes([{'line': 4, 'var': 'x', 'value': 'NaN', 'has_nan': True, 'has_inf': False}, {'line': 4, 'var': 'x', 'value': '1.0', 'has_nan': False, 'has_inf': False}])",
+          "output": "{'lines': {'4': {'hits': 2, 'has_nan': True, 'has_inf': False, 'snapshot': {'var': 'x', 'value': 'NaN'}}}, 'processed': 2, 'capped': False}",
+          "explanation": "第 4 行首次出现 NaN 后被锁存，第 2 次正常值 1.0 累加 hits 但不覆盖异常快照。",
+          "explanation_en": "Line 4 latches its NaN snapshot on hit 1; hit 2 increments hits without overwriting the latched NaN value."
+        }
+      ],
+      "initial_code": "# ✏️ YOUR IMPLEMENTATION HERE\n\ndef aggregate_line_probes(events: list[dict], max_events: int = 5000) -> dict:\n    pass\n",
+      "solution": "### 背景与直觉\n在深度学习调试中，数值爆炸（`NaN`/`Inf`）常常只在第 2 步或某个分支出现，随后被条件覆盖或循环推进。用「上限截断 + 首次异常锁存」可以把内存严格锁在 `O(代码行数)`，同时永不丢失第一个炸掉张量的现场。\n\n### 核心思路与手算推演\n先校验 `max_events > 0`，切片 `events[:max_events]` 并计算 `capped`。遍历每条事件，按 `str(line)` 更新 `hits`、`has_nan`、`has_inf`；仅在当前行尚未锁存异常、或新事件本身也含异常时更新 `snapshot`。\n\n### 完整代码\n```python\ndef aggregate_line_probes(events: list[dict], max_events: int = 5000) -> dict:\n    if max_events <= 0:\n        raise ValueError(\"max_events must be positive\")\n    capped = len(events) > max_events\n    sliced = events[:max_events]\n    lines: dict[str, dict] = {}\n    for ev in sliced:\n        key = str(ev[\"line\"])\n        ev_nan = bool(ev.get(\"has_nan\"))\n        ev_inf = bool(ev.get(\"has_inf\"))\n        snap = {\"var\": ev[\"var\"], \"value\": ev[\"value\"]}\n        rec = lines.get(key)\n        if rec is None:\n            lines[key] = {\n                \"hits\": 1,\n                \"has_nan\": ev_nan,\n                \"has_inf\": ev_inf,\n                \"snapshot\": snap,\n            }\n        else:\n            already_bad = rec[\"has_nan\"] or rec[\"has_inf\"]\n            rec[\"hits\"] += 1\n            rec[\"has_nan\"] = rec[\"has_nan\"] or ev_nan\n            rec[\"has_inf\"] = rec[\"has_inf\"] or ev_inf\n            if (ev_nan or ev_inf) or not already_bad:\n                rec[\"snapshot\"] = snap\n    return {\"lines\": lines, \"processed\": len(sliced), \"capped\": capped}\n```\n\n### 复杂度分析\n时间 `O(min(N, max_events))`，空间 `O(唯一行数)`。\n\n### 常见误区\n- 用 `rec[\"has_nan\"] = ev_nan` 覆盖而非逻辑或，会导致后续正常迭代抹掉异常标记。\n- 忘记先判断 `already_bad` 再更新 `snapshot`。\n\n**一句话记住**：循环上限截断保速度，异常标志逻辑或锁存保现场。",
+      "solution_en": "### Context & Intuition\nIn PyTorch debugging, numerical blowups (`NaN`/`Inf`) often occur on an early iteration before later steps obscure them. Combining an event cap with first-anomaly latching bounds memory to `O(unique_lines)` while preserving the exact failing state.\n\n### Core Idea & Hand-Worked Trace\nValidate `max_events > 0`, slice `events[:max_events]`, and track `hits`, latched `has_nan`/`has_inf`, and `snapshot` per `str(line)`. Only overwrite `snapshot` if the line has not latched a prior anomaly or if the new event is itself anomalous.\n\n### Complete Code\n```python\ndef aggregate_line_probes(events: list[dict], max_events: int = 5000) -> dict:\n    if max_events <= 0:\n        raise ValueError(\"max_events must be positive\")\n    capped = len(events) > max_events\n    sliced = events[:max_events]\n    lines: dict[str, dict] = {}\n    for ev in sliced:\n        key = str(ev[\"line\"])\n        ev_nan = bool(ev.get(\"has_nan\"))\n        ev_inf = bool(ev.get(\"has_inf\"))\n        snap = {\"var\": ev[\"var\"], \"value\": ev[\"value\"]}\n        rec = lines.get(key)\n        if rec is None:\n            lines[key] = {\n                \"hits\": 1,\n                \"has_nan\": ev_nan,\n                \"has_inf\": ev_inf,\n                \"snapshot\": snap,\n            }\n        else:\n            already_bad = rec[\"has_nan\"] or rec[\"has_inf\"]\n            rec[\"hits\"] += 1\n            rec[\"has_nan\"] = rec[\"has_nan\"] or ev_nan\n            rec[\"has_inf\"] = rec[\"has_inf\"] or ev_inf\n            if (ev_nan or ev_inf) or not already_bad:\n                rec[\"snapshot\"] = snap\n    return {\"lines\": lines, \"processed\": len(sliced), \"capped\": capped}\n```\n\n### Complexity Analysis\n`O(min(N, max_events))` time and `O(unique_lines)` space.\n\n### Common Pitfalls\n- Overwriting `has_nan` instead of OR-latching it.\n- Overwriting a latched NaN snapshot with a subsequent clean iteration.\n\n**Key Takeaway**: Cap event count for speed and OR-latch anomalies so the first bad tensor is never overwritten.",
+      "test_cases": [
+        {
+          "id": "latch_and_cap",
+          "name": "首次 NaN 锁存与上限截断",
+          "enabled": true,
+          "code": "events = [\n    {'line': 4, 'var': 's', 'value': '1.0', 'has_nan': False, 'has_inf': False},\n    {'line': 4, 'var': 's', 'value': 'NaN', 'has_nan': True, 'has_inf': False},\n    {'line': 4, 'var': 's', 'value': '2.0', 'has_nan': False, 'has_inf': False},\n    {'line': 5, 'var': 'w', 'value': '0.5', 'has_nan': False, 'has_inf': False},\n]\nres = aggregate_line_probes(events, max_events=3)\nassert res['capped'] is True and res['processed'] == 3\nassert '5' not in res['lines']\nassert res['lines']['4']['hits'] == 3 and res['lines']['4']['has_nan'] is True\nassert res['lines']['4']['snapshot']['value'] == 'NaN'"
+        },
+        {
+          "id": "invalid_cap",
+          "name": "非法 max_events 抛 ValueError",
+          "enabled": true,
+          "code": "try:\n    aggregate_line_probes([], max_events=0)\n    raise AssertionError('expected ValueError')\nexcept ValueError:\n    pass"
         }
       ]
     }

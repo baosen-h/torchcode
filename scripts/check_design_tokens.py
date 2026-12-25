@@ -92,8 +92,8 @@ def run_governance_audit(browser_path: str) -> dict:
                 errors: list[str] = []
                 page.on("pageerror", lambda e: errors.append(str(e)))
 
-                page.goto("http://127.0.0.1:3993/problems", wait_until="networkidle", timeout=15_000)
-                page.wait_for_timeout(250)
+                page.goto("http://127.0.0.1:3993/", wait_until="networkidle", timeout=15_000)
+                page.wait_for_timeout(350)
                 measured = page.evaluate("""() => {
                   const canvas = document.createElement('canvas');
                   canvas.width = 1;
@@ -121,12 +121,12 @@ def run_governance_audit(browser_path: str) -> dict:
                   };
                 }""")
 
-                # Also verify Radix Select, Popover & Harborline Ice-Blue light toggle
+                # Also verify Radix Popover, Worksheet Index Drawer & light theme toggle
                 page.click(".header-audio-btn")
                 page.wait_for_selector("[role='slider']", timeout=3000)
                 page.keyboard.press("Escape")
-                page.click(".filter-select")
-                page.wait_for_selector("[role='option']", timeout=3000)
+                page.click(".ws-index-trigger")
+                page.wait_for_selector("[role='dialog']", timeout=3000)
                 page.keyboard.press("Escape")
                 page.click(".header-theme-btn")
                 page.wait_for_timeout(360)

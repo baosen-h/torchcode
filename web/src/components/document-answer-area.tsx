@@ -5,10 +5,12 @@ import { createPortal } from "react-dom";
 import {
   ArrowDownToLine,
   ArrowUpToLine,
+  Code2,
   Grid2x2,
   GripHorizontal,
   ImagePlus,
   LoaderCircle,
+  Play,
   Trash2,
   Type,
   X,
@@ -19,6 +21,7 @@ import { api, errorMessage } from "@/lib/api";
 import type { AnswerArea, AnswerAreaPaper, ReaderTheme } from "@/lib/documents";
 import { useLanguage } from "@/lib/i18n";
 import { columnBounds, type SplicedGapBox } from "@/lib/pdf-splice";
+import { formatProbeRecordInline, type LineProbePayload, type SubmissionResponse } from "./test-results";
 
 const PAPER_CYCLE: AnswerAreaPaper[] = ["blank", "grid", "lined"];
 const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
@@ -54,8 +57,13 @@ export function SplicedGapOverlay({
   const { t } = useLanguage();
   const { area } = gap;
   const images = area.images ?? [];
+  const isCodeBlock = area.kind === "code";
   const [isTyping, setIsTyping] = useState(Boolean(area.text.trim()));
   const [isUploading, setIsUploading] = useState(false);
+  const [isRunningCode, setIsRunningCode] = useState(false);
+  const [codeProbes, setCodeProbes] = useState<LineProbePayload | null>(null);
+  const [codeStdout, setCodeStdout] = useState("");
+  const [codeError, setCodeError] = useState("");
   const [isDragOver, setIsDragOver] = useState(false);
   const [lightboxUrl, setLightboxUrl] = useState("");
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -205,7 +213,43 @@ export function SplicedGapOverlay({
     onChange(area.id, { images: images.filter((_, idx) => idx !== index) });
   }
 
-  const isEmpty = !area.text.trim() && !images.length && !isTyping;
+  function toggleCodeMode() {
+    if (isReadOnly) return;
+    if (isCodeBlock) {
+      onChange(area.id, { kind: "note" });
+      return;
+    }
+    const starter =
+      (area.code || "").trim() ||
+      "import torch\n\nx = torch.randn(2, 4)\ny = torch.softmax(x, dim=-1)\nprint(y.shape)\n";
+    onChange(area.id, {
+      kind: "code",
+      code: starter,
+      height: Math.max(area.height, 0.34),
+    });
+  }
+
+  async function runSplicedCode() {
+    const src = (area.code || "").trim();
+    if (!src || isRunningCode) return;
+    setIsRunningCode(true);
+    setCodeError("");
+    try {
+      const res = await api<SubmissionResponse>("/worksheet/probe", {
+        method: "POST",
+        body: JSON.stringify({ code: src, language: "python" }),
+      });
+      setCodeProbes(res.line_probes ?? null);
+      setCodeStdout(res.stdout || "");
+      setCodeError(res.error || res.stderr || "");
+    } catch (caught) {
+      setCodeError(errorMessage(caught));
+    } finally {
+      setIsRunningCode(false);
+    }
+  }
+
+  const isEmpty = !isCodeBlock && !area.text.trim() && !images.length && !isTyping;
 
   return (
     <>
@@ -303,10 +347,35 @@ export function SplicedGapOverlay({
             </span>
             <button
               type="button"
-              className={`doc-answer-btn ${isTyping ? "is-active" : ""}`}
+              className={`doc-answer-btn ${isCodeBlock ? "is-active" : ""}`}
+              title={t("切换为可运行 Python 代码块（带逐行张量探针）")}
+              aria-label={t("切换为 Python 代码块")}
+              onClick={toggleCodeMode}
+            >
+              <Code2 size={13} />
+            </button>
+            {isCodeBlock && (
+              <button
+                type="button"
+                className="doc-answer-btn is-active"
+                title={t("运行代码并显示逐行张量探针 (Ctrl+Enter)")}
+                aria-label={t("运行代码块")}
+                disabled={isRunningCode}
+                onClick={() => void runSplicedCode()}
+              >
+                {isRunningCode ? <LoaderCircle size={13} className="agent-spinner" /> : <Play size={13} />}
+              </button>
+            )}
+            <button
+              type="button"
+              className={`doc-answer-btn ${isTyping && !isCodeBlock ? "is-active" : ""}`}
               title={t("键盘文字输入")}
               aria-label={t("键盘文字输入")}
-              onClick={() => (isTyping ? setIsTyping(false) : enableTyping())}
+              onClick={() => {
+                if (isCodeBlock) onChange(area.id, { kind: "note" });
+                if (isTyping && !isCodeBlock) setIsTyping(false);
+                else enableTyping();
+              }}
             >
               <Type size={13} />
             </button>
@@ -349,30 +418,89 @@ export function SplicedGapOverlay({
         )}
 
         <div className={`pdf-gap-body ${isGlobalDrawing ? "is-passthrough" : ""}`}>
-          {isEmpty && !isReadOnly && !isGlobalDrawing && (
-            <button
-              type="button"
-              className="pdf-gap-empty-hint"
-              onClick={enableTyping}
-            >
-              <ImagePlus size={15} aria-hidden="true" />
-              <span>{t("点击输入解答文字，或直接 Ctrl+V 粘贴 Nsight / 实验截图（也可开启涂鸦手写）")}</span>
-            </button>
-          )}
+          {isCodeBlock ? (
+            <div className="pdf-spliced-code-block" onPointerDown={(e) => e.stopPropagation()}>
+              <div className="pdf-spliced-code-editor-row">
+                <textarea
+                  className="pdf-spliced-code-input"
+                  spellCheck={false}
+                  readOnly={isReadOnly}
+                  value={area.code || ""}
+                  aria-label={t("PDF 页内 Python 代码块")}
+                  onChange={(event) => onChange(area.id, { code: event.target.value })}
+                  onKeyDown={(event) => {
+                    if ((event.ctrlKey || event.metaKey) && event.key === "Enter") {
+                      event.preventDefault();
+                      void runSplicedCode();
+                    }
+                  }}
+                />
+                {codeProbes && Object.keys(codeProbes.lines).length > 0 && (
+                  <div className="pdf-spliced-probe-gutter" aria-label={t("逐行张量探针输出")}>
+                    {(area.code || "").split("\n").map((_, idx) => {
+                      const rec = codeProbes.lines[String(idx + 1)];
+                      const isErr = codeProbes.error_line === idx + 1;
+                      return (
+                        <div
+                          key={idx}
+                          className={`pdf-spliced-probe-line${rec?.has_nan || rec?.has_inf || isErr ? " is-alert" : ""}`}
+                        >
+                          {isErr
+                            ? `!! ${codeProbes.error_msg || "Error"}`
+                            : rec
+                              ? formatProbeRecordInline(rec).trim()
+                              : ""}
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+              {(codeStdout || codeError) && (
+                <div className={`pdf-spliced-code-out${codeError ? " is-error" : ""}`}>
+                  {codeStdout && <pre>{codeStdout}</pre>}
+                  {codeError && <pre className="is-err-text">{codeError}</pre>}
+                </div>
+              )}
+            </div>
+          ) : (
+            <>
+              {isEmpty && !isReadOnly && !isGlobalDrawing && (
+                <div className="pdf-gap-empty-actions">
+                  <button
+                    type="button"
+                    className="pdf-gap-empty-hint"
+                    onClick={enableTyping}
+                  >
+                    <ImagePlus size={15} aria-hidden="true" />
+                    <span>{t("点击输入解答文字或 Ctrl+V 贴图")}</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="pdf-gap-empty-hint is-code"
+                    onClick={toggleCodeMode}
+                  >
+                    <Code2 size={15} aria-hidden="true" />
+                    <span>{t("插入可运行 Python 代码块")}</span>
+                  </button>
+                </div>
+              )}
 
-          {(isTyping || area.text.trim()) && (
-            <textarea
-              ref={textareaRef}
-              className={`pdf-gap-textarea ${isGlobalDrawing || !isTyping ? "is-passthrough" : ""}`}
-              readOnly={isReadOnly || isGlobalDrawing || !isTyping}
-              value={area.text}
-              placeholder={t("输入文字推导，或直接 Ctrl+V 粘贴截图…")}
-              onPaste={handlePaste}
-              onChange={(event) => onChange(area.id, { text: event.target.value })}
-              onBlur={() => {
-                if (!area.text.trim()) setIsTyping(false);
-              }}
-            />
+              {(isTyping || area.text.trim()) && (
+                <textarea
+                  ref={textareaRef}
+                  className={`pdf-gap-textarea ${isGlobalDrawing || !isTyping ? "is-passthrough" : ""}`}
+                  readOnly={isReadOnly || isGlobalDrawing || !isTyping}
+                  value={area.text}
+                  placeholder={t("输入文字推导，或直接 Ctrl+V 粘贴截图…")}
+                  onPaste={handlePaste}
+                  onChange={(event) => onChange(area.id, { text: event.target.value })}
+                  onBlur={() => {
+                    if (!area.text.trim()) setIsTyping(false);
+                  }}
+                />
+              )}
+            </>
           )}
 
           {images.length > 0 && (

@@ -6,7 +6,7 @@ import { apiResponse, errorMessage, problemTitle, type Category, type StudyPlan,
 import { matchingCategoryIds } from "@/lib/categories";
 import { useLanguage } from "@/lib/i18n";
 import { CompactCategoryFilter } from "./compact-category-filter";
-import { LOCAL_PYTHON_KEY } from "./projects-library";
+import { LOCAL_PYTHON_KEY } from "@/lib/project-helpers";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./primitives";
 import { DifficultyBadge, ErrorNotice, Modal } from "./ui";
 

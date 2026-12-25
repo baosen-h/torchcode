@@ -5,7 +5,7 @@ import { useLanguage } from "@/lib/i18n";
 import { useEffect, useId, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { AlertCircle, BookOpen, Check, ChevronDown, FileText, FolderKanban, FolderTree, Languages, LayoutDashboard, Layers, LogOut, Moon, Music, Palette, Settings, Sun, UserRound, Volume1, Volume2, VolumeX, X, Wand2 } from "lucide-react";
+import { AlertCircle, Check, ChevronDown, FolderTree, Languages, LayoutDashboard, LogOut, Moon, Music, Palette, Settings, Sun, UserRound, Volume1, Volume2, VolumeX, X, Wand2 } from "lucide-react";
 import { api, errorMessage, Difficulty } from "@/lib/api";
 import { categoryKind, categoryTagClass, findCategories, groupCategoriesByLayer, sortCategoriesByLayer } from "@/lib/categories";
 import { ensureGlobalAudioGestures, getAudioPrefs, playSectionSfx, playSfx, sectionKeyForPath, setBgmVolume, setSfxVolume, subscribeAudioPrefs, toggleBgm, toggleSfx, type AudioPrefs } from "@/lib/sound-engine";
@@ -91,11 +91,7 @@ export function SiteHeader() {
       <div className="site-header-inner">
       <Link href="/architecture" className="brand" aria-current={pathname.startsWith("/architecture") ? "page" : undefined} onClick={() => playSectionSfx("/architecture")}><b className="brand-wordmark"><em className="brand-ember">Torch</em>Code</b><span className="brand-sub">{t("网站架构")}</span></Link>
       <nav aria-label={t("主导航")}>
-        <Link href="/" prefetch className={pathname === "/" ? "active" : ""} onClick={() => playSectionSfx("/")}><LayoutDashboard size={16} />{t("总览")}</Link>
-        <Link href="/problems" prefetch className={pathname.startsWith("/problems") ? "active" : ""} onClick={() => playSectionSfx("/problems")}><BookOpen size={16} />{t("题库")}</Link>
-        <Link href="/study-plans" prefetch className={pathname.startsWith("/study-plans") ? "active" : ""} onClick={() => playSectionSfx("/study-plans")}><Layers size={16} />{t("题集")}</Link>
-        <Link href="/projects" prefetch className={pathname.startsWith("/projects") ? "active" : ""} onClick={() => playSectionSfx("/projects")}><FolderKanban size={16} />{t("项目库")}</Link>
-        <Link href="/documents" prefetch className={pathname === "/documents" ? "active" : ""} onClick={() => playSectionSfx("/documents")}><FileText size={16} />{t("文档")}</Link>
+        <Link href="/" prefetch className={pathname === "/" || pathname.startsWith("/problems") || pathname.startsWith("/study-plans") || pathname.startsWith("/projects") || pathname === "/documents" ? "active" : ""} onClick={() => playSectionSfx("/")}><LayoutDashboard size={16} />{t("工作表")}</Link>
       </nav>
       <div className="site-account-controls">
         <CommandPalette />
