@@ -221,6 +221,20 @@
   ],
   "changes": [
     {
+      "id": "public-demo-readme-and-light-mode-overhaul",
+      "date": "2026-12-25",
+      "title": {
+        "zh-CN": "重构公开演示站（CS336 Assignment 1 隔离体验、访客限流与交流反馈）、重写 README 并全面修复浅色模式可读性与壁纸雾化",
+        "en": "Rebuild Public Demo (isolated CS336 Assignment 1 showcase, visitor cap & community lounge), refresh README & dark screenshots, and overhaul Light Mode contrast & wallpapers"
+      },
+      "summary": {
+        "zh-CN": "同步交付公开展示体系与浅色模式深度修复：1) 新增 `api/demo_hub.py` 与 `problem-packs/demo-cs336-assignment1.json`：`demo-torchcode.duckdns.org`（`TORCHCODE_GUEST_ORIGIN`）在完全独立的 `.guest.db` 中仅保留 41 道内置 PyTorch 题 + 5 道配套题，并将 1 个配套题集与 1 个配套项目统一命名为「CS336 Assignment 1」，彻底隔离所有私人题目、文档、项目、内部许愿池与架构变更记录；2) 公开访客可在浏览器本地编辑并真实运行测试（不写回共享库），同时提供 `TORCHCODE_DEMO_MAX_VISITORS` 并发席位限流（满员时弹出友好倒计时重试与自部署引导）与 `TORCHCODE_DEMO_MAX_RUNS` 运行并发限制，并在顶栏以轻量「交流与反馈」聊天室替代内部许愿池；3) 实拍最新暗色双语高清截图（总览、题库、做题台、CS336 Assignment 1 项目）并重写 `README.md` / `README.zh-CN.md` 与 `deploy/public-demo.md`；4) 全面修复浅色模式可读性与视觉层：`theme-harborline.css` 补齐文档书架列表（`.bookshelf-table` / `.bookshelf-row-title`）、格式徽章、做题工作台、许愿池与视觉资产工坊的深色文字/清晰边框对比度；`globals.css` 移除将壁纸强行压成 4% 灰雾的 `opacity: 0.16 !important` 并为浅色流光标题切换高对比日间色带；`visual-theme-provider.tsx` 为浅色模式粒子特效切换日间可见色板。",
+        "en": "Delivered the revamped Public Demo experience, refreshed README/screenshots, and a comprehensive Light Mode overhaul: 1) Added `api/demo_hub.py` and `problem-packs/demo-cs336-assignment1.json` so `TORCHCODE_GUEST_ORIGIN` seeds an isolated `.guest.db` containing only the 41 built-in PyTorch exercises + 5 curated modules paired with 1 study plan and 1 project named `CS336 Assignment 1`, hiding all private problems, documents, wish pool, and architecture changelogs; 2) Enabled ephemeral browser code editing & live test execution for public visitors guarded by `TORCHCODE_DEMO_MAX_VISITORS` (with friendly capacity-full auto-retry modal) and `TORCHCODE_DEMO_MAX_RUNS`, plus a lightweight header `Lounge & Feedback` drawer; 3) Captured fresh Dark Mode EN/ZH screenshots and rewrote `README.md`, `README.zh-CN.md`, and `deploy/public-demo.md`; 4) Fixed Light Mode readability and visuals across the app: added crisp ink/border overrides for Document Shelf tables (`.bookshelf-table` / `.bookshelf-row-title`), Problem Workspace, Wish Pool, and Visual Studio; removed the `opacity: 0.16 !important` wallpaper fog clamp and added high-contrast daytime gradient titles and daylight-visible ambient particles."
+      },
+      "problemKey": "torchcode-build.sliding-window-visitor-gate",
+      "problemId": "custom_1d1dbd22d065529f931baf869281105f"
+    },
+    {
       "id": "code-line-ask-remove-cpp-quota-input-and-fluency",
       "date": "2026-12-25",
       "title": {

@@ -27,6 +27,7 @@ from api.auth import AccountStore, add_authentication, configured_origin
 from api.problem_annotations import ProblemAnnotation, create_problem_annotations_router
 from api.wishes import create_wish_router, wish_agent_token, wish_store_for
 from api.custom_runner import run_custom_code, run_builtin_code as execute_code
+from api.demo_hub import DemoHub, create_demo_router
 from api.environments import EnvironmentManager, EnvironmentBusyError
 from api.environment_routes import create_environment_router
 from api.documents import create_document_router, read_document_text
@@ -464,11 +465,63 @@ def create_app(database_path=None, environment_manager=None):
             os.chmod(library.path, 0o600)
         return library
 
+    demo_showcase_file = Path(__file__).resolve().parents[1] / "problem-packs/demo-cs336-assignment1.json"
+    demo_showcase_bytes = demo_showcase_file.read_bytes() if demo_showcase_file.is_file() else None
+    demo_showcase_raw = json.loads(demo_showcase_bytes.decode("utf-8")) if demo_showcase_bytes else None
+    demo_showcase_revision = sha256(demo_showcase_bytes).hexdigest() if demo_showcase_bytes else None
+
+    def synchronize_demo_showcase(library):
+        if not demo_showcase_raw or not demo_showcase_revision:
+            return
+        with library.connection() as connection:
+            current = connection.execute("SELECT value FROM metadata WHERE key = 'torchcode_demo_showcase_revision'").fetchone()
+            if current and current[0] == demo_showcase_revision:
+                return
+            connection.execute("BEGIN IMMEDIATE")
+            connection.execute("DELETE FROM documents")
+            connection.execute("DELETE FROM projects")
+            connection.execute("DELETE FROM study_plans")
+            connection.execute("DELETE FROM custom_tasks")
+            connection.execute("DELETE FROM progress")
+            pack_payload = {
+                "format": demo_showcase_raw.get("format", "torchcode-problems"),
+                "version": demo_showcase_raw.get("version", 1),
+                "study_plan": demo_showcase_raw.get("study_plan"),
+                "problems": demo_showcase_raw.get("problems", []),
+            }
+            validated = ProblemPack.model_validate(pack_payload).model_dump()
+            report = library.import_problem_pack(validated, True, transaction=connection)
+            connection.execute("INSERT OR REPLACE INTO metadata VALUES ('torchcode_demo_showcase_revision', ?)", (demo_showcase_revision,))
+        # Upsert the single curated CS336 Assignment 1 project linked to those 5 tasks
+        project_spec = demo_showcase_raw.get("project")
+        if project_spec:
+            key_to_id = {item["key"]: item["id"] for item in report.get("problems", [])}
+            plan_id = (report.get("study_plan") or {}).get("id")
+            modules = []
+            for mod in project_spec.get("modules", []):
+                tid = key_to_id.get(mod["key"])
+                if tid:
+                    modules.append({"task_id": tid, "module": mod["module"], "role": mod["role"]})
+            library.save_project(
+                {
+                    "slug": project_spec["slug"],
+                    "title": project_spec["title"],
+                    "description": project_spec.get("description", ""),
+                    "study_plan_id": plan_id,
+                    "env_mode": "reuse",
+                    "code_source": "draft_or_solution",
+                    "modules": modules,
+                    "files": project_spec.get("files", []),
+                    "commands": {"smoke": "python experiment.py --preset smoke", "full": "python experiment.py --preset full"},
+                },
+                identifier="project_demo_cs336_assignment_1",
+            )
+
     @lru_cache(maxsize=1)
     def guest_workspace():
         library = LibraryStore(store.path.with_suffix(".guest.db"))
         library.initialize(set(TASKS))
-        synchronize_course(library)
+        synchronize_demo_showcase(library)
         return library
 
     def workspace_for(account):
@@ -476,12 +529,15 @@ def create_app(database_path=None, environment_manager=None):
             return guest_workspace()
         return store if account.role == "owner" else member_workspace(account.id)
 
+    demo_hub = DemoHub(store.path.with_suffix(".demo-community.db"))
+
     @asynccontextmanager
     async def lifespan(application):
         store.initialize(set(TASKS))
         synchronize_course(store)
         initialize_problem_agent(store)
         wish_store.initialize()
+        demo_hub.initialize()
         if accounts is not None:
             accounts.initialize()
         try:
@@ -499,6 +555,7 @@ def create_app(database_path=None, environment_manager=None):
     application.include_router(create_problem_annotations_router(workspace, set(TASKS)))
     application.include_router(agent_router)
     application.include_router(create_wish_router(wish_store, wish_token))
+    application.include_router(create_demo_router(demo_hub))
     application.mount("/api/mcp", mcp_app)
 
     @application.exception_handler(EnvironmentBusyError)
@@ -1055,8 +1112,20 @@ def create_app(database_path=None, environment_manager=None):
             pass
 
     @application.post("/api/submit/{task_id}")
-    def submit_code(task_id: str, request: SubmitRequest):
+    def submit_code(task_id: str, request: SubmitRequest, http_request: Request):
+        account = getattr(http_request.state, "account", None)
+        is_guest = account is not None and account.role == "guest"
         task = task_details(task_id)
+        if is_guest:
+            visitor_id = http_request.headers.get("x-torchcode-demo-visitor", "").strip()
+            with demo_hub.run_slot(visitor_id):
+                if task["source"] == "custom":
+                    result = run_custom_code(request.code, task["test_cases"], timeout_seconds=12)
+                else:
+                    result = execute_code(task_id, request.code, timeout_seconds=12)
+            result["environment"] = {"id": "demo-sandbox", "name": "Demo CPU Sandbox"}
+            result["demo_ephemeral"] = True
+            return result
         if task["source"] == "custom":
             if request.tests_revision is not None and request.tests_revision != task["tests_revision"]:
                 raise HTTPException(status_code=409, detail="测试用例已更新，请刷新后重新运行")

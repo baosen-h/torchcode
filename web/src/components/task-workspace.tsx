@@ -175,7 +175,9 @@ function LoadedWorkspace({ task, onTaskChange }: { task: TaskDetails; onTaskChan
   const currentPosition = currentPlan?.items.findIndex((item) => item.task_id === task.id) ?? -1;
   const nextProblem = currentPosition >= 0 ? currentPlan?.items[currentPosition + 1] : undefined;
   const previousProblem = currentPosition > 0 ? currentPlan?.items[currentPosition - 1] : undefined;
-  const { draft, updateDraft, flush, saveState, saveError, storageWarning } = useTaskDraft(task);
+  const isCustom = task.source === "custom";
+  const isGuest = account?.role === "guest";
+  const { draft, updateDraft, flush, saveState, saveError, storageWarning } = useTaskDraft(task, isGuest);
   const [activeTab, setActiveTab] = useState<"problem" | "solution" | "notes" | "tests" | "results">("problem");
   const [rightMode, setRightMode] = useState<"code" | "learn">(() =>
     searchParams.get("mode") === "learn" ? "learn" : "code",
@@ -208,15 +210,13 @@ function LoadedWorkspace({ task, onTaskChange }: { task: TaskDetails; onTaskChan
     });
     return () => { cancelled = true; };
   }, [isCompact, SplitView]);
-  const isCustom = task.source === "custom";
-  const isGuest = account?.role === "guest";
   const problemAnnotations = useProblemAnnotations(task.id, isGuest);
 
   function focusAnnotation(id: string) {
     setFocusedAnnotationId(id);
     setIsAnnotationPanelOpen(true);
   }
-  const canRunCode = account?.role !== "member" && account?.role !== "guest";
+  const canRunCode = account?.role !== "member";
   const testSuite = useTestCases(task, (updated) => {
     onTaskChange(updated);
     void refresh().catch(() => undefined);
@@ -278,9 +278,9 @@ function LoadedWorkspace({ task, onTaskChange }: { task: TaskDetails; onTaskChan
     setActiveTab("results");
     setCompactPanel("details");
     try {
-      await flush();
+      if (!isGuest) await flush();
       let submissionTask = task;
-      if (isCustom) {
+      if (isCustom && !isGuest) {
         try { submissionTask = await testSuite.save(); }
         catch { sendRun({ type: "RESET" }); setActiveTab("tests"); return; }
       }
@@ -288,7 +288,7 @@ function LoadedWorkspace({ task, onTaskChange }: { task: TaskDetails; onTaskChan
         method: "POST",
         body: JSON.stringify({
           code: draft.code,
-          ...(isCustom ? { tests_revision: submissionTask.tests_revision } : {}),
+          ...(isCustom && !isGuest ? { tests_revision: submissionTask.tests_revision } : {}),
         }),
       });
       if (result.success) {
@@ -472,7 +472,7 @@ function LoadedWorkspace({ task, onTaskChange }: { task: TaskDetails; onTaskChan
   }
 
   const rightPane = (
-    <div className="workspace-right"><div className="editor-heading"><span style={{ display: "inline-flex", alignItems: "center", gap: 10 }}><span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}><span className="editor-language-dot" />Python · PyTorch</span><span className="workspace-mode-switch" role="tablist" aria-label={t("学习模式切换")}><button type="button" role="tab" aria-selected={rightMode === "code"} className={rightMode === "code" ? "is-active" : ""} onClick={() => setRightMode("code")}><Code2 size={12} />{t("完整代码")}</button><button type="button" role="tab" aria-selected={rightMode === "learn"} className={rightMode === "learn" ? "is-active is-learn" : ""} onClick={() => setRightMode("learn")}><Sparkles size={12} />{t("轻松学")}</button></span></span><span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>{rightMode === "code" && codeSelection && <Tip content={t("只针对编辑器中当前行或选中代码向 Web AI 提问（选中代码也会弹出浮窗，或右键菜单）")} shortcut="Alt ⇧ A"><button type="button" className="editor-ask-line-btn" onClick={() => askCodeSelection(codeSelection)}><Bot size={12} />{codeSelection.startLine === codeSelection.endLine ? t("问 L{0}", codeSelection.startLine) : t("问 L{0}–{1}", codeSelection.startLine, codeSelection.endLine)}</button></Tip>}{canRunCode && rightMode === "code" && <EnvironmentPicker />}{account?.role !== "guest" && <button className={`save-indicator ${saveState === "error" ? "text-error" : ""}`} onClick={() => void flush().catch(() => undefined)} disabled={saveState === "saving"}>{saveLabels[saveState]}</button>}</span></div>
+    <div className="workspace-right"><div className="editor-heading"><span style={{ display: "inline-flex", alignItems: "center", gap: 10 }}><span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}><span className="editor-language-dot" />Python · PyTorch</span><span className="workspace-mode-switch" role="tablist" aria-label={t("学习模式切换")}><button type="button" role="tab" aria-selected={rightMode === "code"} className={rightMode === "code" ? "is-active" : ""} onClick={() => setRightMode("code")}><Code2 size={12} />{t("完整代码")}</button><button type="button" role="tab" aria-selected={rightMode === "learn"} className={rightMode === "learn" ? "is-active is-learn" : ""} onClick={() => setRightMode("learn")}><Sparkles size={12} />{t("轻松学")}</button></span></span><span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>{rightMode === "code" && codeSelection && <Tip content={t("只针对编辑器中当前行或选中代码向 Web AI 提问（选中代码也会弹出浮窗，或右键菜单）")} shortcut="Alt ⇧ A"><button type="button" className="editor-ask-line-btn" onClick={() => askCodeSelection(codeSelection)}><Bot size={12} />{codeSelection.startLine === codeSelection.endLine ? t("问 L{0}", codeSelection.startLine) : t("问 L{0}–{1}", codeSelection.startLine, codeSelection.endLine)}</button></Tip>}{canRunCode && !isGuest && rightMode === "code" && <EnvironmentPicker />}{account?.role !== "guest" && <button className={`save-indicator ${saveState === "error" ? "text-error" : ""}`} onClick={() => void flush().catch(() => undefined)} disabled={saveState === "saving"}>{saveLabels[saveState]}</button>}</span></div>
       {rightMode === "learn" ? (
         <IntuitionPlayPane
           taskId={task.id}
@@ -481,30 +481,26 @@ function LoadedWorkspace({ task, onTaskChange }: { task: TaskDetails; onTaskChan
           solution={solution || ""}
           onSwitchToCode={() => setRightMode("code")}
           onLoadFullCodeAndRun={
-            !isGuest
-              ? (fullCode) => {
-                  updateDraft({ code: fullCode });
-                  setRightMode("code");
-                  toast.success(t("已将完整可运行代码填入右侧编辑器，可直接点击「运行测试」验证！"));
-                }
-              : undefined
+            (fullCode) => {
+              updateDraft({ code: fullCode });
+              setRightMode("code");
+              toast.success(t("已将完整可运行代码填入右侧编辑器，可直接点击「运行测试」验证！"));
+            }
           }
         />
       ) : (
-        <div className="editor-container">{(!isCompact || hasOpenedEditor) && <Editor height="100%" language="python" value={draft.code} onChange={(value) => { if ((value ?? "") !== draft.code) updateDraft({ code: value ?? "" }); }} onSelectionChange={setCodeSelection} onAskCodeSelection={askCodeSelection} askActionLabel={t("问 Web AI：只问这行 / 选中代码")} loading={<LoadingState />} options={{ readOnly: isSubmitting || isGuest, automaticLayout: true, minimap: { enabled: false }, fontSize: 14, fontFamily: "'JetBrains Mono', 'Consolas', monospace", lineHeight: 24, padding: { top: 16 }, scrollBeyondLastLine: false, wordWrap: "on", formatOnPaste: true }} />}</div>
+        <div className="editor-container">{(!isCompact || hasOpenedEditor) && <Editor height="100%" language="python" value={draft.code} onChange={(value) => { if ((value ?? "") !== draft.code) updateDraft({ code: value ?? "" }); }} onSelectionChange={setCodeSelection} onAskCodeSelection={askCodeSelection} askActionLabel={t("问 Web AI：只问这行 / 选中代码")} loading={<LoadingState />} options={{ readOnly: isSubmitting, automaticLayout: true, minimap: { enabled: false }, fontSize: 14, fontFamily: "'JetBrains Mono', 'Consolas', monospace", lineHeight: 24, padding: { top: 16 }, scrollBeyondLastLine: false, wordWrap: "on", formatOnPaste: true }} />}</div>
       )}
-      <div className="editor-footer"><span>{t(STATUS_LABELS[task.progress.status])}</span><span>{rightMode === "learn" ? t("直觉探索模式 · 完整代码随时保留且可一键载入") : isCustom ? t("代码与解法自动保存 · 用例需保存") : t("代码与解法自动保存")}</span></div>
+      <div className="editor-footer"><span>{t(STATUS_LABELS[task.progress.status])}</span><span>{isGuest ? t("公开体验模式 · 支持实时运行测试（本地暂存，不覆盖他人数据）") : rightMode === "learn" ? t("直觉探索模式 · 完整代码随时保留且可一键载入") : isCustom ? t("代码与解法自动保存 · 用例需保存") : t("代码与解法自动保存")}</span></div>
     </div>
   );
 
   return <main className="workspace">
     <div className="workspace-toolbar"><div className="workspace-breadcrumb"><button className="text-button" disabled={isBusy || isSubmitting} onClick={() => void navigateAfterSave(returnPath)}><ArrowLeft size={16} />{isReturningToProjects ? t("返回项目库") : t(currentPlan ? "返回题集" : returnPath === "/architecture#changes" ? "返回架构变更" : "返回题库")}</button><span className="toolbar-divider" /><span className="truncate">{localizedTitle}</span></div>
       <div className="toolbar-actions">
-        {!isGuest && (
-          <Tip content={t("恢复为题目初始代码")}>
-            <button className="button button-small" disabled={isBusy || isSubmitting} onClick={() => { setError(""); setConfirmation("reset"); }}><RotateCcw size={15} />{t("重置代码")}</button>
-          </Tip>
-        )}
+        <Tip content={t("恢复为题目初始代码")}>
+          <button className="button button-small" disabled={isBusy || isSubmitting} onClick={() => { setError(""); setConfirmation("reset"); }}><RotateCcw size={15} />{t("重置代码")}</button>
+        </Tip>
         {(isCustom || account?.role === "member") && (
           <Tip content={hasSolved ? t("取消完成标记") : t("手动标记本题已完成")}>
             <button className={`button ${hasSolved ? "button-solved" : ""}`} disabled={isBusy || isSubmitting || testSuite.isSaving} onClick={() => void updateStatus(hasSolved ? "todo" : "solved")}><Check size={16} />{hasSolved ? t("已解决 · 撤销") : t("标记已解决")}</button>

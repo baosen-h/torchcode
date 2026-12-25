@@ -1871,4 +1871,10 @@ export const ENGLISH: Record<string, string> = {
   "问 Web AI：只问这行 / 选中代码": "Ask Web AI: Explain This Line / Selection",
   "只针对编辑器中当前行或选中代码向 Web AI 提问（选中代码也会弹出浮窗，或右键菜单）": "Ask Web AI about the current line or selected code in the editor (or right-click selection)",
   "你粘贴的是源代码（如 Python 代码）而不是题目 JSON 包。请把上方「复制格式指南」发给 Web AI，让它输出完整的 {\"format\":\"torchcode-problems\", ...} JSON 后再粘贴。": "You pasted raw source code (e.g. Python) instead of a problem JSON pack. Send the Format Guide above to Web AI and paste the returned {\"format\":\"torchcode-problems\", ...} JSON here.",
+  "交流与反馈": "Lounge & Feedback",
+  "公开交流与反馈": "Public Lounge & Feedback",
+  "体验席位已满": "Demo capacity full",
+  "筛选留言类型": "Filter message channel",
+  "选择留言分类": "Select message tag",
+  "公开体验模式 · 支持实时运行测试（本地暂存，不覆盖他人数据）": "Public Demo · Live test execution (saved locally only, never overwrites shared data)",
 };

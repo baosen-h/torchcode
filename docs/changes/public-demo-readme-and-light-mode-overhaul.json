@@ -1,0 +1,50 @@
+{
+  "change": {
+    "id": "public-demo-readme-and-light-mode-overhaul",
+    "date": "2026-12-25",
+    "title": {
+      "zh-CN": "重构公开演示站（CS336 Assignment 1 隔离体验、访客限流与交流反馈）、重写 README 并全面修复浅色模式可读性与壁纸雾化",
+      "en": "Rebuild Public Demo (isolated CS336 Assignment 1 showcase, visitor cap & community lounge), refresh README & dark screenshots, and overhaul Light Mode contrast & wallpapers"
+    },
+    "summary": {
+      "zh-CN": "同步交付公开展示体系与浅色模式深度修复：1) 新增 `api/demo_hub.py` 与 `problem-packs/demo-cs336-assignment1.json`：`demo-torchcode.duckdns.org`（`TORCHCODE_GUEST_ORIGIN`）在完全独立的 `.guest.db` 中仅保留 41 道内置 PyTorch 题 + 5 道配套题，并将 1 个配套题集与 1 个配套项目统一命名为「CS336 Assignment 1」，彻底隔离所有私人题目、文档、项目、内部许愿池与架构变更记录；2) 公开访客可在浏览器本地编辑并真实运行测试（不写回共享库），同时提供 `TORCHCODE_DEMO_MAX_VISITORS` 并发席位限流（满员时弹出友好倒计时重试与自部署引导）与 `TORCHCODE_DEMO_MAX_RUNS` 运行并发限制，并在顶栏以轻量「交流与反馈」聊天室替代内部许愿池；3) 实拍最新暗色双语高清截图（总览、题库、做题台、CS336 Assignment 1 项目）并重写 `README.md` / `README.zh-CN.md` 与 `deploy/public-demo.md`；4) 全面修复浅色模式可读性与视觉层：`theme-harborline.css` 补齐文档书架列表（`.bookshelf-table` / `.bookshelf-row-title`）、格式徽章、做题工作台、许愿池与视觉资产工坊的深色文字/清晰边框对比度；`globals.css` 移除将壁纸强行压成 4% 灰雾的 `opacity: 0.16 !important` 并为浅色流光标题切换高对比日间色带；`visual-theme-provider.tsx` 为浅色模式粒子特效切换日间可见色板。",
+      "en": "Delivered the revamped Public Demo experience, refreshed README/screenshots, and a comprehensive Light Mode overhaul: 1) Added `api/demo_hub.py` and `problem-packs/demo-cs336-assignment1.json` so `TORCHCODE_GUEST_ORIGIN` seeds an isolated `.guest.db` containing only the 41 built-in PyTorch exercises + 5 curated modules paired with 1 study plan and 1 project named `CS336 Assignment 1`, hiding all private problems, documents, wish pool, and architecture changelogs; 2) Enabled ephemeral browser code editing & live test execution for public visitors guarded by `TORCHCODE_DEMO_MAX_VISITORS` (with friendly capacity-full auto-retry modal) and `TORCHCODE_DEMO_MAX_RUNS`, plus a lightweight header `Lounge & Feedback` drawer; 3) Captured fresh Dark Mode EN/ZH screenshots and rewrote `README.md`, `README.zh-CN.md`, and `deploy/public-demo.md`; 4) Fixed Light Mode readability and visuals across the app: added crisp ink/border overrides for Document Shelf tables (`.bookshelf-table` / `.bookshelf-row-title`), Problem Workspace, Wish Pool, and Visual Studio; removed the `opacity: 0.16 !important` wallpaper fog clamp and added high-contrast daytime gradient titles and daylight-visible ambient particles."
+    }
+  },
+  "problem": {
+    "key": "torchcode-build.sliding-window-visitor-gate",
+    "title": "为公开演示站实现基于滑动 TTL 的并发访客席位准入器",
+    "title_en": "Implement a Sliding-TTL Concurrent Visitor Admission Gate",
+    "difficulty": "Easy",
+    "categories": [
+      "Web 开发与数据工程/接口与服务架构"
+    ],
+    "description": "公开演示站需要限制同时在线访客数以保护代码沙箱流畅度。请实现 `VisitorGate(limit: int, ttl_seconds: float)`，支持心跳续期 `heartbeat(visitor_id: str, now: float) -> dict` 与主动离开 `leave(visitor_id: str, now: float) -> int`。\n\n### 函数签名\n```python\nclass VisitorGate:\n    def __init__(self, limit: int, ttl_seconds: float):\n        pass\n\n    def heartbeat(self, visitor_id: str, now: float) -> dict:\n        pass\n\n    def leave(self, visitor_id: str, now: float) -> int:\n        pass\n```\n\n### 行为要求\n- 若 `limit < 1` 或 `ttl_seconds <= 0`，`__init__` 抛出 `ValueError`。\n- 每次 `heartbeat` 与 `leave` 均先清理所有 `now - last_seen >= ttl_seconds` 的过期访客。\n- 若 `visitor_id` 已在活跃表中，刷新其 `last_seen = now` 并返回 `admitted=True`；否则当 `active < limit` 时准入并记录 `now`，满员时拒绝（`admitted=False`）且不覆盖现有访客。\n- `heartbeat` 返回 `{\"admitted\": bool, \"active\": int, \"limit\": int}`；`leave` 移除指定访客并返回剩余活跃人数 `int`。",
+    "description_en": "A public demo site caps active concurrent visitors to keep its code sandbox responsive. Implement `VisitorGate(limit: int, ttl_seconds: float)` with sliding-TTL `heartbeat(visitor_id: str, now: float) -> dict` and `leave(visitor_id: str, now: float) -> int`.\n\n### Signature\n```python\nclass VisitorGate:\n    def __init__(self, limit: int, ttl_seconds: float):\n        pass\n\n    def heartbeat(self, visitor_id: str, now: float) -> dict:\n        pass\n\n    def leave(self, visitor_id: str, now: float) -> int:\n        pass\n```\n\n### Requirements\n- Raise `ValueError` in `__init__` if `limit < 1` or `ttl_seconds <= 0`.\n- On every `heartbeat` and `leave`, first evict entries where `now - last_seen >= ttl_seconds`.\n- Existing active visitors refresh `last_seen = now` and stay admitted; new visitors are admitted only while `len(active) < limit`.\n- `heartbeat` returns `{\"admitted\": bool, \"active\": int, \"limit\": int}`; `leave` removes `visitor_id` if present and returns remaining active count.",
+    "examples": [
+      {
+        "input": "g = VisitorGate(2, 60.0); g.heartbeat('a', 0); g.heartbeat('b', 10); g.heartbeat('c', 20)",
+        "output": "{'admitted': False, 'active': 2, 'limit': 2}",
+        "explanation": "席位上限为 2，第 3 位访客 c 在前两位未过期时被拒绝，等 t=60 过期后即可准入。",
+        "explanation_en": "With limit 2, visitor c is rejected at t=20 while a and b are active, and admitted once a expires at t=60."
+      }
+    ],
+    "initial_code": "# ✏️ YOUR IMPLEMENTATION HERE\n\nclass VisitorGate:\n    def __init__(self, limit: int, ttl_seconds: float):\n        pass\n\n    def heartbeat(self, visitor_id: str, now: float) -> dict:\n        pass\n\n    def leave(self, visitor_id: str, now: float) -> int:\n        pass\n",
+    "solution": "### 背景与直觉\n公开演示站不能只靠单次请求限流：用户打开网页浏览与运行代码是一个持续会话。用带滑动 TTL 的字典记录活跃访客，既能防止刷新页面误占双倍名额，也能在用户直接关闭标签页后自动回收席位。\n\n### 核心思路与手算推演\n维护 `self._active: dict[str, float]` 映射 `visitor_id -> last_seen`。每次操作先过滤掉 `now - ts >= ttl_seconds` 的过期项，再判断已有访客续期或新访客准入。\n\n### 完整代码\n```python\nclass VisitorGate:\n    def __init__(self, limit: int, ttl_seconds: float):\n        if limit < 1 or ttl_seconds <= 0:\n            raise ValueError(\"limit must be >= 1 and ttl_seconds > 0\")\n        self.limit = limit\n        self.ttl_seconds = float(ttl_seconds)\n        self._active: dict[str, float] = {}\n\n    def _prune(self, now: float) -> None:\n        cutoff = now - self.ttl_seconds\n        expired = [vid for vid, ts in self._active.items() if ts <= cutoff]\n        for vid in expired:\n            del self._active[vid]\n\n    def heartbeat(self, visitor_id: str, now: float) -> dict:\n        self._prune(now)\n        if visitor_id in self._active:\n            self._active[visitor_id] = now\n            admitted = True\n        elif len(self._active) < self.limit:\n            self._active[visitor_id] = now\n            admitted = True\n        else:\n            admitted = False\n        return {\"admitted\": admitted, \"active\": len(self._active), \"limit\": self.limit}\n\n    def leave(self, visitor_id: str, now: float) -> int:\n        self._prune(now)\n        self._active.pop(visitor_id, None)\n        return len(self._active)\n```\n\n### 复杂度分析\n时间 `O(M)`（`M <= limit` 为活跃人数），空间 `O(limit)`。\n\n### 常见误区\n- 未区分已有访客续期与新访客，导致满员时在线老访客续期被自己踢出。\n\n**一句话记住**：先删过期再判老客续期，剩余名额放行新客。",
+    "solution_en": "### Context & Intuition\nPer-request rate limiting does not bound concurrent browser sessions. A sliding-TTL active map lets existing visitors renew smoothly while reclaiming abandoned tabs automatically.\n\n### Core Idea & Hand-Worked Trace\nStore `visitor_id -> last_seen`, evict entries with `now - ts >= ttl_seconds` on every call, renew existing visitors unconditionally, and admit new ones only below `limit`.\n\n### Complete Code\n```python\nclass VisitorGate:\n    def __init__(self, limit: int, ttl_seconds: float):\n        if limit < 1 or ttl_seconds <= 0:\n            raise ValueError(\"limit must be >= 1 and ttl_seconds > 0\")\n        self.limit = limit\n        self.ttl_seconds = float(ttl_seconds)\n        self._active: dict[str, float] = {}\n\n    def _prune(self, now: float) -> None:\n        cutoff = now - self.ttl_seconds\n        expired = [vid for vid, ts in self._active.items() if ts <= cutoff]\n        for vid in expired:\n            del self._active[vid]\n\n    def heartbeat(self, visitor_id: str, now: float) -> dict:\n        self._prune(now)\n        if visitor_id in self._active:\n            self._active[visitor_id] = now\n            admitted = True\n        elif len(self._active) < self.limit:\n            self._active[visitor_id] = now\n            admitted = True\n        else:\n            admitted = False\n        return {\"admitted\": admitted, \"active\": len(self._active), \"limit\": self.limit}\n\n    def leave(self, visitor_id: str, now: float) -> int:\n        self._prune(now)\n        self._active.pop(visitor_id, None)\n        return len(self._active)\n```\n\n### Complexity Analysis\n`O(limit)` time per call and `O(limit)` memory.\n\n### Common Pitfalls\n- Rejecting an already-admitted visitor's heartbeat when `len(active) == limit`.\n\n**Key Takeaway**: Prune expired entries first, renew existing visitors, and admit newcomers only below `limit`.",
+    "test_cases": [
+      {
+        "id": "admission_and_expiry",
+        "name": "满员拒绝、续期保活与过期回收",
+        "enabled": true,
+        "code": "g = VisitorGate(2, 60.0)\nassert g.heartbeat('a', 0.0) == {'admitted': True, 'active': 1, 'limit': 2}\nassert g.heartbeat('b', 10.0) == {'admitted': True, 'active': 2, 'limit': 2}\nassert g.heartbeat('a', 20.0) == {'admitted': True, 'active': 2, 'limit': 2}\nassert g.heartbeat('c', 30.0) == {'admitted': False, 'active': 2, 'limit': 2}\nassert g.heartbeat('c', 70.0) == {'admitted': True, 'active': 2, 'limit': 2}\nassert g.leave('c', 75.0) == 1"
+      },
+      {
+        "id": "invalid_init",
+        "name": "非法上限或 TTL 抛出 ValueError",
+        "enabled": true,
+        "code": "for args in [(0, 60.0), (2, 0.0), (2, -5.0)]:\n    try:\n        VisitorGate(*args)\n        raise AssertionError('expected ValueError')\n    except ValueError:\n        pass"
+      }
+    ]
+  }
+}

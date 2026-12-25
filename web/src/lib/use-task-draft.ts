@@ -18,9 +18,11 @@ function readDraft(task: TaskDetails): Draft {
   return fallback;
 }
 
-export function useTaskDraft(task: TaskDetails) {
+export function useTaskDraft(task: TaskDetails, localOnly = false) {
   const [draft, setDraft] = useState(() => readDraft(task));
-  const [saveState, setSaveState] = useState<SaveState>(() => draft.draft_updated_at === task.progress.draft_updated_at ? "saved" : "pending");
+  const [saveState, setSaveState] = useState<SaveState>(() =>
+    localOnly || draft.draft_updated_at === task.progress.draft_updated_at ? "saved" : "pending",
+  );
   const [saveError, setSaveError] = useState("");
   const [storageWarning, setStorageWarning] = useState("");
   const latest = useRef(draft);
@@ -29,14 +31,16 @@ export function useTaskDraft(task: TaskDetails) {
   const isMounted = useRef(true);
 
   const persist = useCallback((snapshot: Draft) => {
+    if (localOnly) return Promise.resolve();
     const operation = queue.current.catch(() => undefined).then(() => api(`/tasks/${task.id}/progress`, {
       method: "PATCH", body: JSON.stringify(snapshot),
     }));
     queue.current = operation;
     return operation;
-  }, [task.id]);
+  }, [localOnly, task.id]);
 
   const flush = useCallback(async () => {
+    if (localOnly) return;
     const snapshot = latest.current;
     if (snapshot.draft_updated_at === savedTimestamp.current) return queue.current;
     if (isMounted.current) setSaveState("saving");
@@ -54,14 +58,14 @@ export function useTaskDraft(task: TaskDetails) {
       }
       throw error;
     }
-  }, [persist]);
+  }, [localOnly, persist]);
 
   function updateDraft(changes: Partial<Pick<Draft, "code" | "notes">>) {
     const previousTime = Date.parse(latest.current.draft_updated_at) || 0;
     const next = { ...latest.current, ...changes, draft_updated_at: new Date(Math.max(Date.now(), previousTime + 1)).toISOString() };
     latest.current = next;
     setDraft(next);
-    setSaveState("pending");
+    setSaveState(localOnly ? "saved" : "pending");
     try {
       localStorage.setItem(taskCacheKey("draft", task.id), JSON.stringify(next));
       setStorageWarning("");
@@ -69,18 +73,18 @@ export function useTaskDraft(task: TaskDetails) {
   }
 
   useEffect(() => {
-    if (draft.draft_updated_at === savedTimestamp.current) return;
+    if (localOnly || draft.draft_updated_at === savedTimestamp.current) return;
     const timeout = setTimeout(() => { void flush().catch(() => undefined); }, 700);
     return () => clearTimeout(timeout);
-  }, [draft, flush]);
+  }, [draft, flush, localOnly]);
 
   useEffect(() => {
     isMounted.current = true;
     return () => {
       isMounted.current = false;
-      if (latest.current.draft_updated_at !== savedTimestamp.current) void persist(latest.current).catch(() => undefined);
+      if (!localOnly && latest.current.draft_updated_at !== savedTimestamp.current) void persist(latest.current).catch(() => undefined);
     };
-  }, [persist]);
+  }, [localOnly, persist]);
 
   return { draft, updateDraft, flush, saveState, saveError, storageWarning };
 }

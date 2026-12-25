@@ -13,6 +13,7 @@ import { useAppTheme } from "@/lib/theme";
 import { CategorySearch } from "./category-search";
 import { AccountAvatar } from "./account-avatar";
 import { CommandPalette } from "./command-palette";
+import { DemoHeaderControls } from "./demo-experience";
 import { useLibrary, useLibraryIdentity } from "./library-provider";
 import {
   DropdownMenu,
@@ -78,7 +79,9 @@ export function SiteHeader() {
         <Link href="/problems" prefetch className={pathname.startsWith("/problems") ? "active" : ""} onClick={() => playSectionSfx("/problems")}><BookOpen size={16} />{t("题库")}</Link>
         <Link href="/study-plans" prefetch className={pathname.startsWith("/study-plans") ? "active" : ""} onClick={() => playSectionSfx("/study-plans")}><Layers size={16} />{t("题集")}</Link>
         <Link href="/projects" prefetch className={pathname.startsWith("/projects") ? "active" : ""} onClick={() => playSectionSfx("/projects")}><FolderKanban size={16} />{t("项目库")}</Link>
-        <Link href="/documents" prefetch className={pathname === "/documents" ? "active" : ""} onClick={() => playSectionSfx("/documents")}><FileText size={16} />{t("文档")}</Link>
+        {account?.role !== "guest" && (
+          <Link href="/documents" prefetch className={pathname === "/documents" ? "active" : ""} onClick={() => playSectionSfx("/documents")}><FileText size={16} />{t("文档")}</Link>
+        )}
       </nav>
       <div className="site-account-controls">
         <CommandPalette />
@@ -220,7 +223,7 @@ export function SiteHeader() {
             </DropdownMenuContent>
           </DropdownMenu>
         )}
-        {account?.role === "guest" && <span className="guest-mode-pill">{t("测试用户 · 只读")}</span>}
+        {account?.role === "guest" && <DemoHeaderControls />}
       </div>
       </div>
     </header>

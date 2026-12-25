@@ -1609,3 +1609,278 @@ html[data-theme="light"] .project-module-status.is-understood {
   background: rgba(15, 118, 110, 0.1);
   border-color: rgba(15, 118, 110, 0.26);
 }
+
+/* ===== Comprehensive Daylight Contrast & Surface Polish ===== */
+/* 1. Document Shelf Table, Tabs, Badges & Empty States (fixes invisible light text on white) */
+html[data-theme="light"] .bookshelf-table-wrap {
+  background: rgba(255, 255, 255, 0.94);
+  border-color: rgba(15, 23, 42, 0.12);
+  box-shadow: var(--shadow-card);
+}
+html[data-theme="light"] .bookshelf-table th {
+  background: #f1f5f9;
+  color: #334155;
+  border-bottom: 1px solid rgba(15, 23, 42, 0.12);
+}
+html[data-theme="light"] .bookshelf-table td {
+  color: #1e293b;
+  border-bottom: 1px solid rgba(15, 23, 42, 0.08);
+}
+html[data-theme="light"] .bookshelf-table tbody tr:hover {
+  background: #eef4fc;
+}
+html[data-theme="light"] .bookshelf-row-title {
+  color: #0f172a;
+}
+html[data-theme="light"] .bookshelf-row-title:hover {
+  color: #b53d12;
+}
+html[data-theme="light"] .bookshelf-controls {
+  border-bottom-color: rgba(15, 23, 42, 0.1);
+}
+html[data-theme="light"] .shelf-tab {
+  background: rgba(255, 255, 255, 0.9);
+  border-color: rgba(15, 23, 42, 0.12);
+  color: #334155;
+}
+html[data-theme="light"] .shelf-tab span {
+  color: #64748b;
+}
+html[data-theme="light"] .shelf-tab:hover {
+  border-color: rgba(15, 23, 42, 0.24);
+  color: #0f172a;
+}
+html[data-theme="light"] .shelf-tab.is-active {
+  background: #0f172a;
+  border-color: #0f172a;
+  color: #ffffff;
+}
+html[data-theme="light"] .shelf-tab.is-active span {
+  color: #cbd5e1;
+}
+html[data-theme="light"] .shelf-subtab {
+  background: #f8fafc;
+  border-color: rgba(15, 23, 42, 0.12);
+  color: #334155;
+}
+html[data-theme="light"] .shelf-subtab span {
+  color: #64748b;
+}
+html[data-theme="light"] .shelf-subtab:hover {
+  border-color: rgba(181, 61, 18, 0.4);
+  color: #0f172a;
+}
+html[data-theme="light"] .shelf-subtab.is-active {
+  background: rgba(181, 61, 18, 0.12);
+  border-color: rgba(181, 61, 18, 0.42);
+  color: #9f330d;
+}
+html[data-theme="light"] .shelf-subtab.is-active span {
+  color: #b53d12;
+}
+html[data-theme="light"] .bookshelf-quota-track {
+  background: #e2e8f0;
+}
+html[data-theme="light"] .bookshelf-drop-banner {
+  background: rgba(181, 61, 18, 0.08);
+  color: #9f330d;
+}
+html[data-theme="light"] .bookshelf-progress {
+  color: #b53d12;
+}
+html[data-theme="light"] .doc-cat-create-box {
+  background: #ffffff;
+  border-color: rgba(15, 23, 42, 0.12);
+}
+html[data-theme="light"] .doc-cat-create-box summary {
+  color: #b53d12;
+}
+html[data-theme="light"] .doc-cat-create-body {
+  border-top-color: rgba(15, 23, 42, 0.09);
+}
+html[data-theme="light"] .bookshelf-empty-state,
+html[data-theme="light"] .bookshelf-no-match {
+  background: rgba(255, 255, 255, 0.9);
+  border-color: rgba(15, 23, 42, 0.16);
+}
+html[data-theme="light"] .bookshelf-empty-state h2 {
+  color: #0f172a;
+}
+html[data-theme="light"] .bookshelf-empty-state p,
+html[data-theme="light"] .bookshelf-no-match p {
+  color: #475569;
+}
+html[data-theme="light"] .document-welcome-icon {
+  background: #fff4ee;
+  border-color: rgba(181, 61, 18, 0.24);
+  color: #b53d12;
+}
+html[data-theme="light"] .format-pdf {
+  color: #b91c1c;
+  background: rgba(220, 38, 38, 0.1);
+}
+html[data-theme="light"] .format-docx,
+html[data-theme="light"] .format-doc {
+  color: #1d4ed8;
+  background: rgba(37, 99, 235, 0.1);
+}
+html[data-theme="light"] .format-md {
+  color: #0f766e;
+  background: rgba(15, 118, 110, 0.1);
+}
+html[data-theme="light"] .format-txt {
+  color: #9a5512;
+  background: rgba(180, 105, 14, 0.12);
+}
+
+/* 2. Problem Workspace & Code Editor Light Mode Hierarchy */
+html[data-theme="light"] .workspace {
+  background: #eef2f7;
+}
+html[data-theme="light"] .workspace-toolbar {
+  background: rgba(255, 255, 255, 0.94);
+  border-bottom: 1px solid rgba(15, 23, 42, 0.11);
+  color: #0f172a;
+}
+html[data-theme="light"] .workspace-breadcrumb {
+  color: #0f172a;
+}
+html[data-theme="light"] .workspace-breadcrumb .truncate {
+  color: #0f172a;
+  font-weight: 560;
+}
+html[data-theme="light"] .workspace-breadcrumb .text-button {
+  color: #334155;
+}
+html[data-theme="light"] .workspace-breadcrumb .text-button:hover {
+  color: #0f172a;
+}
+html[data-theme="light"] .workspace-left,
+html[data-theme="light"] .workspace-right {
+  background: #ffffff;
+  border-color: rgba(15, 23, 42, 0.12);
+}
+html[data-theme="light"] .workspace-description {
+  background: #ffffff;
+  color: #1e293b;
+}
+html[data-theme="light"] .workspace-tabs {
+  background: #f8fafc;
+  border-bottom: 1px solid rgba(15, 23, 42, 0.1);
+}
+html[data-theme="light"] .workspace-tabs > button {
+  color: #475569;
+}
+html[data-theme="light"] .workspace-tabs > button:hover {
+  color: #0f172a;
+}
+html[data-theme="light"] .workspace-tabs > button.active {
+  color: #0f172a;
+  background: #ffffff;
+  border-color: #b53d12;
+  font-weight: 600;
+}
+html[data-theme="light"] .editor-heading {
+  background: #f8fafc;
+  border-bottom: 1px solid rgba(15, 23, 42, 0.1);
+  color: #1e293b;
+}
+html[data-theme="light"] .editor-footer {
+  background: #f8fafc;
+  border-top: 1px solid rgba(15, 23, 42, 0.1);
+  color: #475569;
+}
+html[data-theme="light"] .editor-ask-line-btn {
+  background: rgba(181, 61, 18, 0.09);
+  border-color: rgba(181, 61, 18, 0.32);
+  color: #9f330d;
+}
+html[data-theme="light"] .editor-ask-line-btn:hover {
+  background: rgba(181, 61, 18, 0.16);
+  border-color: #b53d12;
+}
+html[data-theme="light"] .editor-ask-floating {
+  background: rgba(255, 255, 255, 0.96);
+  border-color: rgba(181, 61, 18, 0.45);
+  color: #0f172a;
+  box-shadow: 0 8px 22px rgba(15, 23, 42, 0.16);
+}
+html[data-theme="light"] .editor-ask-floating:hover {
+  background: #fff4ee;
+  border-color: #b53d12;
+}
+html[data-theme="light"] .workspace-mode-switch {
+  background: #e8eef6;
+  border-color: rgba(15, 23, 42, 0.1);
+}
+html[data-theme="light"] .workspace-mode-switch button {
+  color: #475569;
+}
+html[data-theme="light"] .workspace-mode-switch button.is-active {
+  background: #ffffff;
+  color: #0f172a;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08);
+}
+
+/* 3. Wish Pool & Visual Assets Studio Daylight Surfaces */
+html[data-theme="light"] .wishlist-detail-surface,
+html[data-theme="light"] .wishlist-compose-card,
+html[data-theme="light"] .wishlist-list-toolbar,
+html[data-theme="light"] .wishlist-commit-group,
+html[data-theme="light"] .wishlist-quota-stepper {
+  background: rgba(255, 255, 255, 0.92);
+  border-color: rgba(15, 23, 42, 0.12);
+  color: #1e293b;
+}
+html[data-theme="light"] .wishlist-quota-input {
+  color: #0f172a;
+}
+html[data-theme="light"] .wishlist-quota-input:hover:not(:disabled) {
+  background: #f1f5f9;
+}
+html[data-theme="light"] .wishlist-quota-input:focus {
+  background: #ffffff;
+  border-color: #b53d12;
+}
+html[data-theme="light"] .wishlist-quota-step-btn {
+  background: #f1f5f9;
+  border-color: rgba(15, 23, 42, 0.14);
+  color: #0f172a;
+}
+html[data-theme="light"] .wishlist-quota-hint {
+  color: #475569;
+  border-left-color: rgba(15, 23, 42, 0.12);
+}
+html[data-theme="light"] .visual-card,
+html[data-theme="light"] .visual-font-card,
+html[data-theme="light"] .visual-effect-card,
+html[data-theme="light"] .visual-ui-card,
+html[data-theme="light"] .visual-icon-tile {
+  background: rgba(255, 255, 255, 0.92);
+  border-color: rgba(15, 23, 42, 0.12);
+  color: #0f172a;
+}
+html[data-theme="light"] .visual-card p,
+html[data-theme="light"] .visual-font-card p,
+html[data-theme="light"] .visual-effect-card p,
+html[data-theme="light"] .visual-ui-card p {
+  color: #475569;
+}
+html[data-theme="light"] .visual-studio-header h1,
+html[data-theme="light"] .wishlist-heading h1 {
+  color: #0f172a;
+}
+html[data-theme="light"] .visual-studio-header p,
+html[data-theme="light"] .wishlist-heading p {
+  color: #475569;
+}
+html[data-theme="light"] .architecture-change-list .architecture-change {
+  background: rgba(255, 255, 255, 0.92);
+  border-color: rgba(15, 23, 42, 0.11);
+}
+html[data-theme="light"] .architecture-change-body strong {
+  color: #0f172a;
+}
+html[data-theme="light"] .architecture-change-body p {
+  color: #334155;
+}

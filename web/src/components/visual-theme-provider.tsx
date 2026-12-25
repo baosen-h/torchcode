@@ -79,12 +79,15 @@ function AmbientParticleCanvas({ mode }: { mode: CanvasAmbientMode }) {
         if (p.x < -20) p.x = canvas.width + 16;
         if (p.x > canvas.width + 20) p.x = -16;
 
+        const isLight = document.documentElement.dataset.theme === "light";
         const alpha = 0.35 + 0.45 * (0.5 + 0.5 * Math.sin(p.phase));
         if (mode === "sakura") {
           ctx.save();
           ctx.translate(p.x, p.y);
           ctx.rotate(p.rot);
-          ctx.fillStyle = `rgba(255, 179, 206, ${(alpha * 0.85).toFixed(2)})`;
+          ctx.fillStyle = isLight
+            ? `rgba(232, 86, 140, ${(alpha * 0.82).toFixed(2)})`
+            : `rgba(255, 179, 206, ${(alpha * 0.85).toFixed(2)})`;
           ctx.beginPath();
           ctx.ellipse(0, 0, p.r, p.r * 0.55, 0, 0, Math.PI * 2);
           ctx.fill();
@@ -92,11 +95,15 @@ function AmbientParticleCanvas({ mode }: { mode: CanvasAmbientMode }) {
         } else if (mode === "snow") {
           ctx.beginPath();
           ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
-          ctx.fillStyle = `rgba(235, 245, 255, ${(alpha * 0.78).toFixed(2)})`;
+          ctx.fillStyle = isLight
+            ? `rgba(79, 134, 214, ${(alpha * 0.65).toFixed(2)})`
+            : `rgba(235, 245, 255, ${(alpha * 0.78).toFixed(2)})`;
           ctx.fill();
         } else if (mode === "rain") {
-          ctx.strokeStyle = `rgba(118, 208, 255, ${(0.22 + (p.r / 30) * 0.25).toFixed(2)})`;
-          ctx.lineWidth = 1.1;
+          ctx.strokeStyle = isLight
+            ? `rgba(37, 99, 235, ${(0.28 + (p.r / 30) * 0.26).toFixed(2)})`
+            : `rgba(118, 208, 255, ${(0.22 + (p.r / 30) * 0.25).toFixed(2)})`;
+          ctx.lineWidth = 1.15;
           ctx.beginPath();
           ctx.moveTo(p.x, p.y);
           ctx.lineTo(p.x - 2.6, p.y + p.r);
@@ -104,12 +111,16 @@ function AmbientParticleCanvas({ mode }: { mode: CanvasAmbientMode }) {
         } else if (mode === "embers") {
           ctx.beginPath();
           ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
-          ctx.fillStyle = `rgba(224, 108, 56, ${alpha.toFixed(2)})`;
+          ctx.fillStyle = isLight
+            ? `rgba(194, 65, 12, ${(alpha * 0.82).toFixed(2)})`
+            : `rgba(224, 108, 56, ${alpha.toFixed(2)})`;
           ctx.fill();
         } else {
           ctx.beginPath();
           ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
-          ctx.fillStyle = `rgba(216, 232, 255, ${(alpha * 0.78).toFixed(2)})`;
+          ctx.fillStyle = isLight
+            ? `rgba(79, 70, 229, ${(alpha * 0.62).toFixed(2)})`
+            : `rgba(216, 232, 255, ${(alpha * 0.78).toFixed(2)})`;
           ctx.fill();
         }
       }
@@ -320,9 +331,10 @@ function InteractiveFxCanvas({
         if (Math.abs(dx) > 0.4 || Math.abs(dy) > 0.4) keepRunning = true;
 
         if (cursorEffect === "spotlight") {
+          const isLight = document.documentElement.dataset.theme === "light";
           const grad = ctx.createRadialGradient(pointer.rx, pointer.ry, 0, pointer.rx, pointer.ry, 180);
-          grad.addColorStop(0, "rgba(224, 108, 56, 0.13)");
-          grad.addColorStop(0.55, "rgba(84, 204, 149, 0.05)");
+          grad.addColorStop(0, isLight ? "rgba(194, 65, 12, 0.14)" : "rgba(224, 108, 56, 0.13)");
+          grad.addColorStop(0.55, isLight ? "rgba(37, 99, 235, 0.06)" : "rgba(84, 204, 149, 0.05)");
           grad.addColorStop(1, "rgba(224, 108, 56, 0)");
           ctx.fillStyle = grad;
           ctx.fillRect(pointer.rx - 180, pointer.ry - 180, 360, 360);
@@ -502,10 +514,13 @@ export function VisualThemeProvider() {
         <div
           className="tc-ambient-wallpaper"
           aria-hidden="true"
-          style={{
-            backgroundImage: `url("${prefs.bgVisual}")`,
-            opacity: prefs.bgOpacity,
-          }}
+          style={
+            {
+              backgroundImage: `url("${prefs.bgVisual}")`,
+              opacity: prefs.bgOpacity,
+              "--tc-wallpaper-opacity": String(prefs.bgOpacity),
+            } as React.CSSProperties
+          }
         />
       )}
       {isCanvasAmbient && <AmbientParticleCanvas mode={effect} />}

@@ -1,38 +1,72 @@
 # TorchCode
 
-[English](README.md) · [MIT 许可证](LICENSE)
+[English](README.md) · [在线公开体验](https://demo-torchcode.duckdns.org) · [MIT 许可证](LICENSE)
 
-TorchCode 用于练习机器学习代码和管理题库，内置 PyTorch 练习，支持自定义题目、代码测试、进度记录、题包导入导出，以及用 AI 出题、整理题库和配置运行环境。文档库可保存 PDF、Word、Markdown 和文本，支持缩放、目录和阅读进度。
+**一个方便好用、可自由本地自部署的 [TorchCode](https://github.com/duoan/TorchCode) 网页工作台。**  
+把 PyTorch 算子练习、自建题库与题集、本地 GPU 实战项目组装、PDF 论文精读批注与 Web AI 提示词整合在同一处，默认深色沉浸体验。
 
-> **设计总则 · 简短清晰（Short & Clear）**
-> 1 屏 1 焦点 · 最多 1 个暖橙主按钮 · 宽幅清爽列表（`<= 6` 列）优于窄卡片堆砌 · 统一深色平面 `PageShell` + 贴右 `6px` 隐形滚动条 · AI 与详情按需展开 · SSR 极速直出。详见 [AGENTS.md](AGENTS.md) 与 [docs/ui-and-speed-standard.md](docs/ui-and-speed-standard.md)。
+![TorchCode 总览工作台](assets/screenshots/zh-CN/overview.png)
 
-测试网站：[demo-torchcode.duckdns.org](https://demo-torchcode.duckdns.org/problems)
+## 在线公开体验
 
-![TorchCode 中文题库](assets/screenshots/zh-CN/library.png)
+直接访问 **[demo-torchcode.duckdns.org](https://demo-torchcode.duckdns.org)**（默认暗哑深色模式）：
 
-## 安装
+- **精简且完全隔离**：包含 **41 道内置经典 PyTorch 练习** + **5 道配套练习**，并串联为 **`CS336 Assignment 1`** 题集与实战项目；与私人日常站点数据完全物理隔离。
+- **可直接运行代码（带人数限流保护）**：支持在浏览器直接修改代码并运行测试（结果仅本地暂存，不覆盖他人数据）；为保证运行流畅度会限制同时在线访客席位，满员时给出友好提示与自动重试。
+- **轻量交流与反馈**：点击顶栏「交流与反馈」即可与其他访客交流思路、打卡或留下建议。
 
-需要 Python 3.10+、Node.js 22.13+ 和 npm。Windows 可安装 Miniconda 或 Anaconda，然后运行：
+公开演示站隔离与部署方案详见 [deploy/public-demo.md](deploy/public-demo.md)。
+
+---
+
+## 核心功能
+
+- **题库与题集**：内置 41 道 PyTorch 算子题，支持双语自定义题目、Markdown + KaTeX 公式、两级主题分类与专题题集进度追踪。
+- **聚焦做题工作台**：Monaco Python 编辑器，支持**代码逐行 / 拖选直问 Web AI**（`Alt+Shift+A` 或浮窗胶囊）、「轻松学」直觉引导模式与实时测试结果。
+- **实战项目库**：把已做题目串联成可运行的本地 Python / PyTorch 项目（如 `CS336 Assignment 1`），一键导出 `.zip` 或通过本机伴侣在 WSL2 / 本地 GPU 直跑。
+- **文档书架与精读** *(自部署私有空间)*：本地管理 PDF、Markdown、Word 与文本资料，支持高亮批注、行内答题区与 Web AI 精读。
+- **深浅双主题与视觉资产工坊**：默认暗哑深色 + 清晰日间浅色模式，支持自定义壁纸、字体、品牌色板与轻量氛围动效。
+
+| 题库总览 | 做题工作台 |
+| --- | --- |
+| ![题库总览](assets/screenshots/zh-CN/library.png) | ![做题工作台](assets/screenshots/zh-CN/test-results.png) |
+
+![CS336 Assignment 1 实战项目展示](assets/screenshots/zh-CN/projects.png)
+
+---
+
+## 快速本地自部署
+
+需要 **Python 3.10+** 与 **Node.js 22+**。
 
 ```sh
 git clone https://github.com/baosen-h/torchcode.git
 cd torchcode
-conda create -n torchcode python=3.11 pip -y
-conda activate torchcode
+
+# 1. 创建 Python 环境并安装依赖
+python -m venv .venv
+# Windows: .venv\Scripts\activate  |  macOS/Linux: source .venv/bin/activate
 python -m pip install -r api/requirements.txt torch
-cd web
-npm ci
+
+# 2. 安装前端依赖
+cd web && npm ci && cd ..
 ```
 
-Windows 双击项目根目录的 `start_torchcode.bat` 启动。其他系统可在项目根目录运行 `python -m uvicorn api.main:app --host 127.0.0.1 --port 8000`，再进入 `web/` 运行 `npm run build` 和 `npm start -- --hostname 127.0.0.1`。
+### 启动
 
-运行环境页可以创建不依赖 Conda 的独立 Python 环境，也可以让 AI 分析某道题的依赖，确认后新建环境或安装到已有环境。在线部署时操作的是服务器环境，仅站点所有者可管理。
+- **Windows**：直接双击根目录 [start_torchcode.bat](start_torchcode.bat)（首次运行自动构建前端并启动前后端）。
+- **macOS / Linux / 手动启动**：
+  ```sh
+  # 终端 1 — 后端 API
+  python -m uvicorn api.main:app --host 127.0.0.1 --port 8000
 
-文档按账号单独存储，单份最大 30 MB，每个文档库最多 500 MB。旧版 `.doc` 的在线预览需要服务器安装 LibreOffice（或通过 `TORCHCODE_LIBREOFFICE` 指定程序路径）；未安装时仍可保存和下载原件。文档保存在对应账号的 SQLite 数据库中，不包含在题库 JSON 备份里；完整备份请同时备份数据库文件。
+  # 终端 2 — 前端 Web
+  cd web && npm run build && npm start -- --hostname 127.0.0.1 --port 3000
+  ```
+  浏览器打开 **[http://127.0.0.1:3000](http://127.0.0.1:3000)**，个人数据默认保存在本地 `data/library.db`。
 
-PDF 使用浏览器内置阅读器，支持连续滚动、缩放和选中文字后按 Ctrl+C 复制；扫描图片型 PDF 需要先进行文字识别。Word、Markdown 和文本采用站内排版，并保存阅读位置和字号。
+题目 JSON 导入规范与 MCP 接入详见 [web/public/problem-import/format.md](web/public/problem-import/format.md) 与 [docs/torchcode-mcp.md](docs/torchcode-mcp.md)。
 
-## 来源
+## 来源与致谢
 
-内置题目、判题工具、Notebook 集成和初始网页界面来自上游 TorchCode。[上游项目](https://github.com/duoan/TorchCode) · [署名及来源版本](NOTICE.md)
+内置算子题与判题框架基于上游项目 [duoan/TorchCode](https://github.com/duoan/TorchCode)。详见 [NOTICE.md](NOTICE.md)。

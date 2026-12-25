@@ -1,52 +1,72 @@
 # TorchCode
 
-[简体中文](README.zh-CN.md) · [MIT License](LICENSE)
+[简体中文](README.zh-CN.md) · [Live Demo](https://demo-torchcode.duckdns.org) · [MIT License](LICENSE)
 
-TorchCode is a local workspace for practicing machine learning code and keeping a personal problem library. It includes 41 PyTorch exercises and supports custom Python problems.
+**A convenient, self-hostable web workspace for [TorchCode](https://github.com/duoan/TorchCode).**  
+Practice PyTorch operators, organize custom problems and study plans, assemble solved modules into runnable local GPU projects, and read/annotate PDF papers in one dark-first workspace.
 
-> **Design North Star — Short & Clear (简短清晰)**
-> One focus per screen · 1 warm-amber primary CTA · Clean wide lists (`<= 6` cols) over cluttered cards · Unified flat dark `PageShell` with quiet right-edge scrollbars · On-demand AI drawers · Fast SSR-first loads. See [AGENTS.md](AGENTS.md) & [docs/ui-and-speed-standard.md](docs/ui-and-speed-standard.md).
+![TorchCode Overview Dashboard](assets/screenshots/en/overview.png)
 
-Test the read-only demo at [demo-torchcode.duckdns.org](https://demo-torchcode.duckdns.org/problems).
+## Live Public Demo
 
-![TorchCode problem library in English](assets/screenshots/en/library.png)
+Try the live workspace directly at **[demo-torchcode.duckdns.org](https://demo-torchcode.duckdns.org)** (dark mode by default):
 
-## Quick start
+- **Curated & Isolated**: Includes all **41 built-in TorchCode PyTorch exercises** plus **5 curated modules** paired with the **`CS336 Assignment 1`** study plan and project. Completely isolated from any private data.
+- **Runnable Sandbox with Visitor Cap**: Edit code and run tests right in your browser (ephemeral per visitor — never overwrites shared state). Concurrent visitor slots are capped to keep execution smooth; if full, retry automatically or self-host locally in minutes.
+- **Community Lounge & Feedback**: Use **Lounge & Feedback** in the top bar to share thoughts, check in on exercises, or leave feedback.
 
-Install Python 3.10+, Node.js 22.13+, and npm. The Windows launcher uses Miniconda or Anaconda.
+See [deploy/public-demo.md](deploy/public-demo.md) for the isolated VPS deployment guide.
+
+---
+
+## Highlights
+
+- **Problem Bank & Study Plans**: 41 built-in PyTorch exercises + unlimited custom bilingual problems with Markdown, KaTeX math, structured examples, and 2-level topic categories.
+- **Focused Coding Workbench**: Monaco Python editor, line-by-line & selection **Ask Web AI** (`Alt+Shift+A` / floating pill), Intuition guided learning mode, and instant test feedback.
+- **Runnable Lab Projects**: Link solved problems into a runnable Python/PyTorch project (e.g. `CS336 Assignment 1`), export as a `.zip`, or run directly on your local GPU / WSL2 via the Local Companion bridge.
+- **Document Bookshelf & Reader** *(self-hosted)*: Store PDF, Markdown, Word, and text files locally with highlighting, inline answer blocks, and Web AI study prompts.
+- **Dark & Daylight Themes + Visual Studio**: Default matte dark workspace with a crisp daylight twin, plus customizable wallpapers, fonts, palettes, and subtle effects.
+
+| Problem Bank | Coding Workbench |
+| --- | --- |
+| ![Problem Bank](assets/screenshots/en/library.png) | ![Coding Workbench](assets/screenshots/en/test-results.png) |
+
+![CS336 Assignment 1 Project Showcase](assets/screenshots/en/projects.png)
+
+---
+
+## Quick Start (Self-Host Locally)
+
+Requires **Python 3.10+** and **Node.js 22+**.
 
 ```sh
 git clone https://github.com/baosen-h/torchcode.git
 cd torchcode
-conda create -n torchcode python=3.11 pip -y
-conda activate torchcode
+
+# 1. Backend environment (venv / conda / uv)
+python -m venv .venv
+# Windows: .venv\Scripts\activate  |  macOS/Linux: source .venv/bin/activate
 python -m pip install -r api/requirements.txt torch
-cd web
-npm ci
-cd ..
+
+# 2. Frontend dependencies
+cd web && npm ci && cd ..
 ```
 
-On Windows, double-click [start_torchcode.bat](start_torchcode.bat). The first launch builds the frontend. Later launches reuse the build until the frontend changes. Press Enter in the launcher to stop the services it started.
+### Launch
 
-For manual startup, run `python -m uvicorn api.main:app --host 127.0.0.1 --port 8000` from the repository root with the Python environment active. In a second terminal, run `npm run build` and `npm start -- --hostname 127.0.0.1` from `web/`. Open [the local problem library](http://127.0.0.1:3000/problems).
+- **Windows**: double-click [start_torchcode.bat](start_torchcode.bat) (builds on first run and starts both API + Web automatically).
+- **macOS / Linux / Manual**:
+  ```sh
+  # Terminal 1 — API
+  python -m uvicorn api.main:app --host 127.0.0.1 --port 8000
 
-## What you can do
+  # Terminal 2 — Web
+  cd web && npm run build && npm start -- --hostname 127.0.0.1 --port 3000
+  ```
+  Open **[http://127.0.0.1:3000](http://127.0.0.1:3000)**. Your personal library is stored locally in `data/library.db`.
 
-- Create and organize problems with Markdown, images, source links, and multiple categories. Save solutions and track completed or recently opened problems. Switch between English and Chinese from the header.
-- Run Python code and custom tests in a selected Conda, uv, or venv environment. Create isolated Python environments without Conda, or let AI analyze an exercise and review a dependency plan before creating an environment or adding packages to an existing one. Online environment management is limited to the site owner.
-- Keep PDF, Word, Markdown, and text files in a private document library with zoom, headings, full-screen reading, and saved reading progress. Files are limited to 30 MB each and 500 MB per library. Legacy `.doc` previews require LibreOffice on the server (`TORCHCODE_LIBREOFFICE` can specify its executable); originals can still be saved and downloaded without it.
-- Import problem packs through the browser, CLI, or MCP. Packs can include starter code, tests, and reference solutions. [Problem pack format](web/public/problem-import/format.md) · [MCP setup](docs/torchcode-mcp.md)
-- Generate practice problems, order categories, and organize bilingual problem titles with a connected model.
-- Export or restore a JSON backup from the library. Your local library is stored in `data/library.db` by default.
-
-Documents live in the corresponding account's SQLite database and are not included in problem-library JSON backups. Back up the database files to preserve the full document library.
-
-PDF files use the browser's built-in reader for continuous scrolling, zoom, and selecting text to copy with Ctrl+C. Image-only scans need OCR before text can be selected. Word, Markdown, and plain text use the in-app reader with saved position and font size.
-
-![Python editor and custom test results in English](assets/screenshots/en/test-results.png)
-
-Run trusted Python code locally. Exercise code runs with the backend user's permissions.
+For problem pack JSON specs and MCP setup, see [web/public/problem-import/format.md](web/public/problem-import/format.md) and [docs/torchcode-mcp.md](docs/torchcode-mcp.md).
 
 ## Credits
 
-The original exercises, judge, notebook integration, and initial web interface come from upstream TorchCode. [Upstream project](https://github.com/duoan/TorchCode) · [Attribution and source revision](NOTICE.md)
+Built on top of the original TorchCode exercises and judge by [duoan/TorchCode](https://github.com/duoan/TorchCode). See [NOTICE.md](NOTICE.md).

@@ -258,25 +258,46 @@ class WorkspaceAccessTests(unittest.TestCase):
 
     def test_public_guest_reads_builtins_and_cannot_change_any_data(self):
         demo_origin = "https://demo.example"
-        with patch.dict("os.environ", {"TORCHCODE_GUEST_ORIGIN": demo_origin}):
+        with patch.dict("os.environ", {"TORCHCODE_GUEST_ORIGIN": demo_origin, "TORCHCODE_DEMO_MAX_VISITORS": "2"}):
             guest_app = create_app(self.database)
             with TestClient(guest_app, base_url=demo_origin) as guest:
                 library = guest.get("/api/library", headers={"Origin": demo_origin})
                 self.assertEqual(library.status_code, 200, library.text)
-                self.assertGreaterEqual(len(library.json()["tasks"]), 41)
-                self.assertTrue(all(task["source"] == "builtin" for task in library.json()["tasks"]))
+                tasks = library.json()["tasks"]
+                self.assertEqual(len(tasks), 46)
+                self.assertEqual(sum(1 for task in tasks if task["source"] == "builtin"), 41)
+                self.assertEqual(sum(1 for task in tasks if task["source"] == "custom"), 5)
+                plans = library.json()["study_plans"]
+                self.assertEqual(len(plans), 1)
+                self.assertEqual(plans[0]["title"], "CS336 Assignment 1")
+                projects = guest.get("/api/projects", headers={"Origin": demo_origin})
+                self.assertEqual(projects.status_code, 200)
+                self.assertEqual(len(projects.json()["projects"]), 1)
+                self.assertEqual(projects.json()["projects"][0]["title"], "CS336 Assignment 1")
                 guest_database = self.database.with_suffix(".guest.db")
                 self.assertNotEqual(library.json()["database_id"], LibraryStore(self.database).database_id())
                 headers = {"X-TorchCode-Guest": "1"}
                 self.assertEqual(guest.get("/api/auth/session", headers=headers).status_code, 403)
                 self.assertEqual(guest.get("/api/environments/current", headers=headers).status_code, 403)
                 self.assertEqual(guest.get("/api/mcp/", headers=headers).status_code, 403)
+                self.assertEqual(guest.get("/api/wishes", headers=headers).status_code, 403)
                 self.assertEqual(guest.post("/api/tasks", headers=headers, json={"title": "Guest"}).status_code, 403)
                 self.assertEqual(guest.patch("/api/tasks/relu/progress", headers=headers,
                                              json={"status": "solved"}).status_code, 403)
                 self.assertEqual(guest.post("/api/problem-import?apply=true", headers=headers, json={"problems": []}).status_code, 403)
                 self.assertEqual(guest.put("/api/categories/order", headers=headers,
                                            json={"category_ids": []}).status_code, 403)
+                # Visitor concurrency gate admits up to 2 visitors and rejects the 3rd cleanly
+                p1 = guest.post("/api/demo/presence", headers=headers, json={"visitor_id": "visitor_demo_001"})
+                p2 = guest.post("/api/demo/presence", headers=headers, json={"visitor_id": "visitor_demo_002"})
+                p3 = guest.post("/api/demo/presence", headers=headers, json={"visitor_id": "visitor_demo_003"})
+                self.assertTrue(p1.json()["admitted"])
+                self.assertTrue(p2.json()["admitted"])
+                self.assertFalse(p3.json()["admitted"])
+                # Public community lounge accepts messages without touching owner DB
+                msg = guest.post("/api/demo/messages", headers={**headers, "X-TorchCode-Demo-Visitor": "visitor_demo_001"},
+                                 json={"nickname": "Alice", "kind": "feedback", "body": "Love CS336 Assignment 1!"})
+                self.assertEqual(msg.status_code, 201, msg.text)
                 opened = guest.get("/api/tasks/relu", headers=headers)
                 self.assertEqual(opened.status_code, 200)
                 self.assertIsNone(opened.json()["progress"]["last_opened_at"])

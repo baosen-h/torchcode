@@ -96,11 +96,30 @@ export function clearTaskCache(taskId: string) {
   } catch { /* Browser cache is optional. */ }
 }
 
+const DEMO_VISITOR_KEY = "torchcode_demo_visitor_id";
+
+export function getDemoVisitorId(): string {
+  if (typeof window === "undefined") return "";
+  try {
+    let id = window.sessionStorage.getItem(DEMO_VISITOR_KEY) || "";
+    if (!/^[A-Za-z0-9_-]{8,64}$/.test(id)) {
+      id = `v_${crypto.randomUUID().replace(/-/g, "").slice(0, 20)}`;
+      window.sessionStorage.setItem(DEMO_VISITOR_KEY, id);
+    }
+    return id;
+  } catch {
+    return "visitor_ephemeral_01";
+  }
+}
+
 export function apiRequestHeaders(): Record<string, string> {
   const accountMeta = browserAccount();
   if (!accountMeta) return {};
-  return { "X-TorchCode-Account": accountMeta.content,
-    ...(accountMeta.dataset.role === "guest" ? { "X-TorchCode-Guest": "1" } : {}) };
+  const isGuest = accountMeta.dataset.role === "guest";
+  return {
+    "X-TorchCode-Account": accountMeta.content,
+    ...(isGuest ? { "X-TorchCode-Guest": "1", "X-TorchCode-Demo-Visitor": getDemoVisitorId() } : {}),
+  };
 }
 
 export async function apiResponse(path: string, options: RequestInit = {}): Promise<Response> {

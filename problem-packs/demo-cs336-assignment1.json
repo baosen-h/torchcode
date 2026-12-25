@@ -1,0 +1,214 @@
+{
+  "format": "torchcode-problems",
+  "version": 1,
+  "study_plan": {
+    "key": "demo.cs336-assignment-1",
+    "title": "CS336 Assignment 1",
+    "title_en": "CS336 Assignment 1",
+    "description": "围绕 17M Transformer 语言模型预训练实验，从模型组装与单批次过拟合诊断、学习率稳定性边界扫描、固定 Token 预算 Batch Size 对比、自回归文本解码到端到端训练流水线，5 个可运行模块完整串联。",
+    "description_en": "Five runnable modules walking through 17M Transformer LM pretraining: model assembly & single-batch overfit diagnostics, learning-rate edge-of-stability sweep, fixed token-budget batch-size scaling, autoregressive decoding from checkpoints, and an end-to-end training pipeline.",
+    "sections": [
+      {
+        "title": "CS336 Assignment 1 · 核心实验模块",
+        "title_en": "CS336 Assignment 1 · Core Lab Modules",
+        "keys": [
+          "demo.cs336-a1.assemble-transformer-overfit",
+          "demo.cs336-a1.lr-sweep-edge-of-stability",
+          "demo.cs336-a1.fixed-token-batch-size",
+          "demo.cs336-a1.checkpoint-autoregressive-decode",
+          "demo.cs336-a1.end-to-end-training-loop"
+        ]
+      }
+    ]
+  },
+  "project": {
+    "slug": "cs336-assignment-1",
+    "title": "CS336 Assignment 1",
+    "description": "围绕 17M Transformer 语言模型预训练实验，完整覆盖可训练模型组装与单批次过拟合诊断、学习率稳定性边界扫描、固定 Token 预算 Batch Size 对比、检查点自回归解码与端到端训练流水线。",
+    "modules": [
+      {
+        "key": "demo.cs336-a1.assemble-transformer-overfit",
+        "module": "m01_transformer_overfit",
+        "role": "组装 17M TransformerLM 与单批次过拟合诊断"
+      },
+      {
+        "key": "demo.cs336-a1.lr-sweep-edge-of-stability",
+        "module": "m02_lr_sweep_stability",
+        "role": "学习率网格搜索与稳定性边界分析（LR Sweep & Edge of Stability）"
+      },
+      {
+        "key": "demo.cs336-a1.fixed-token-batch-size",
+        "module": "m03_fixed_token_batch_size",
+        "role": "固定 Token 预算下的 Batch Size 对比实验"
+      },
+      {
+        "key": "demo.cs336-a1.checkpoint-autoregressive-decode",
+        "module": "m04_checkpoint_decode",
+        "role": "基于检查点与自回归解码器的端到端文本生成"
+      },
+      {
+        "key": "demo.cs336-a1.end-to-end-training-loop",
+        "module": "m05_end_to_end_pipeline",
+        "role": "端到端运行语言模型训练流水线"
+      }
+    ],
+    "files": [
+      {
+        "path": "experiment.py",
+        "content": "import argparse\nfrom modules.m01_transformer_overfit import run_single_batch_overfit_check\nfrom modules.m02_lr_sweep_stability import summarize_lr_sweep\nfrom modules.m03_fixed_token_batch_size import plan_fixed_token_runs\n\ndef main():\n    parser = argparse.ArgumentParser(description='CS336 Assignment 1 Experiment Runner')\n    parser.add_argument('--preset', choices=['smoke', 'full'], default='smoke')\n    args = parser.parse_args()\n    print(f'[cs336-assignment-1] preset={args.preset}')\n    print('[plan]', plan_fixed_token_runs(total_tokens=4096, context_length=64, batch_sizes=[4, 8, 16]))\n\nif __name__ == '__main__':\n    main()\n"
+      }
+    ]
+  },
+  "problems": [
+    {
+      "key": "demo.cs336-a1.assemble-transformer-overfit",
+      "title": "组装 17M TransformerLM 与单批次过拟合诊断",
+      "title_en": "Assemble 17M TransformerLM & Single-Batch Overfit Diagnostics",
+      "difficulty": "Medium",
+      "categories": [
+        "注意力与模型结构/Transformer 结构"
+      ],
+      "description": "在正式大规模预训练前，先用微型 Transformer 架构验证前向形状、参数量统计与**单批次过拟合**（Loss 须稳定下降）。\n\n### 函数签名\n```python\nimport torch\nimport torch.nn as nn\n\ndef run_single_batch_overfit_check(\n    model: nn.Module,\n    x: torch.Tensor,\n    y: torch.Tensor,\n    steps: int = 20,\n    lr: float = 1e-2,\n) -> dict:\n    pass\n```\n\n### 行为要求\n- 使用 `torch.optim.AdamW(model.parameters(), lr=lr)` 在同一个 `(x, y)` 批次上训练 `steps` 步（`steps >= 1`）。\n- 每步执行 `zero_grad(set_to_none=True)` → 前向计算 `logits` → `F.cross_entropy(logits.reshape(-1, logits.size(-1)), y.reshape(-1))` → `backward()` → `step()`。\n- 记录每步标量损失列表 `losses`（`list[float]`），返回 `{\"initial_loss\": losses[0], \"final_loss\": losses[-1], \"losses\": losses, \"overfit_ok\": losses[-1] < losses[0] * 0.5}`。",
+      "description_en": "Before launching a full pretraining run, verify forward shapes and gradient flow with a **single-batch overfit check** (loss must drop cleanly).\n\n### Signature\n```python\nimport torch\nimport torch.nn as nn\n\ndef run_single_batch_overfit_check(\n    model: nn.Module,\n    x: torch.Tensor,\n    y: torch.Tensor,\n    steps: int = 20,\n    lr: float = 1e-2,\n) -> dict:\n    pass\n```\n\n### Requirements\n- Optimize `model` on the fixed `(x, y)` batch for `steps` iterations using `torch.optim.AdamW(model.parameters(), lr=lr)`.\n- Each step runs `zero_grad(set_to_none=True)` → `logits = model(x)` → `F.cross_entropy(logits.reshape(-1, logits.size(-1)), y.reshape(-1))` → `backward()` → `step()`.\n- Return `{\"initial_loss\": losses[0], \"final_loss\": losses[-1], \"losses\": losses, \"overfit_ok\": losses[-1] < losses[0] * 0.5}`.",
+      "examples": [
+        {
+          "input": "tiny_lm = TinyLM(vocab=32, d_model=32); run_single_batch_overfit_check(tiny_lm, x, y, steps=25, lr=2e-2)",
+          "output": "{'initial_loss': ~3.5, 'final_loss': <1.0, 'overfit_ok': True}",
+          "explanation": "同一小批次反复更新 25 步后，交叉熵损失显著下降并满足 overfit_ok=True。",
+          "explanation_en": "After 25 steps on one fixed batch, cross-entropy drops sharply and overfit_ok becomes True."
+        }
+      ],
+      "initial_code": "import torch\nimport torch.nn as nn\nimport torch.nn.functional as F\n\n# ✏️ YOUR IMPLEMENTATION HERE\ndef run_single_batch_overfit_check(\n    model: nn.Module,\n    x: torch.Tensor,\n    y: torch.Tensor,\n    steps: int = 20,\n    lr: float = 1e-2,\n) -> dict:\n    pass\n",
+      "solution": "### 背景与直觉\n大规模预训练最昂贵的 Bug 是静默梯度断裂或错位标签。先用单批次过拟合把 Loss 压到接近 0，能在几秒内验证前向、损失和反向链路全部畅通。\n\n### 核心思路与手算推演\n将 `logits` 从 `(B, T, V)` 展平为 `(B*T, V)`、`y` 展平为 `(B*T,)`，用 `AdamW` 循环更新 `steps` 次并记录每步 `float(loss.item())`。\n\n### 完整代码\n```python\nimport torch\nimport torch.nn as nn\nimport torch.nn.functional as F\n\ndef run_single_batch_overfit_check(\n    model: nn.Module,\n    x: torch.Tensor,\n    y: torch.Tensor,\n    steps: int = 20,\n    lr: float = 1e-2,\n) -> dict:\n    if steps < 1:\n        raise ValueError('steps must be >= 1')\n    model.train()\n    optimizer = torch.optim.AdamW(model.parameters(), lr=lr)\n    losses = []\n    for _ in range(steps):\n        optimizer.zero_grad(set_to_none=True)\n        logits = model(x)\n        loss = F.cross_entropy(logits.reshape(-1, logits.size(-1)), y.reshape(-1))\n        loss.backward()\n        optimizer.step()\n        losses.append(float(loss.item()))\n    return {\n        'initial_loss': losses[0],\n        'final_loss': losses[-1],\n        'losses': losses,\n        'overfit_ok': losses[-1] < losses[0] * 0.5,\n    }\n```\n\n### 复杂度分析\n时间 `O(steps · C_step)`，空间仅保存 `steps` 个浮点损失。\n\n### 常见误区\n- 忘记 `optimizer.zero_grad(set_to_none=True)` 导致梯度累积振荡。\n- 直接保存 `loss` 张量而非 `loss.item()` 导致计算图滞留内存。\n\n**一句话记住**：先跑单批次过拟合验证链路，展平 `(B*T, V)` 算交叉熵并记录标量 `loss.item()`。",
+      "solution_en": "### Context & Intuition\nSingle-batch overfitting catches silent gradient bugs or shifted labels in seconds before spending GPU hours.\n\n### Core Idea & Hand-Worked Trace\nFlatten `logits` to `(B*T, V)` and `y` to `(B*T,)`, step `AdamW` for `steps` iterations, and record scalar `loss.item()`.\n\n### Complete Code\n```python\nimport torch\nimport torch.nn as nn\nimport torch.nn.functional as F\n\ndef run_single_batch_overfit_check(\n    model: nn.Module,\n    x: torch.Tensor,\n    y: torch.Tensor,\n    steps: int = 20,\n    lr: float = 1e-2,\n) -> dict:\n    if steps < 1:\n        raise ValueError('steps must be >= 1')\n    model.train()\n    optimizer = torch.optim.AdamW(model.parameters(), lr=lr)\n    losses = []\n    for _ in range(steps):\n        optimizer.zero_grad(set_to_none=True)\n        logits = model(x)\n        loss = F.cross_entropy(logits.reshape(-1, logits.size(-1)), y.reshape(-1))\n        loss.backward()\n        optimizer.step()\n        losses.append(float(loss.item()))\n    return {\n        'initial_loss': losses[0],\n        'final_loss': losses[-1],\n        'losses': losses,\n        'overfit_ok': losses[-1] < losses[0] * 0.5,\n    }\n```\n\n### Complexity Analysis\n`O(steps · C_step)` compute and `O(steps)` scalar memory.\n\n### Common Pitfalls\n- Appending raw `loss` tensors instead of `loss.item()` retains the autograd graph.\n\n**Key Takeaway**: Always overfit one batch first and detach logged losses with `.item()`.",
+      "test_cases": [
+        {
+          "id": "overfit_tiny_lm",
+          "name": "单批次过拟合损失下降超过 50%",
+          "enabled": true,
+          "code": "torch.manual_seed(0)\nclass TinyLM(nn.Module):\n    def __init__(self, v=24, d=32):\n        super().__init__()\n        self.emb = nn.Embedding(v, d)\n        self.ff = nn.Sequential(nn.Linear(d, d), nn.GELU(), nn.Linear(d, v))\n    def forward(self, x):\n        return self.ff(self.emb(x))\nm = TinyLM()\nx = torch.randint(0, 24, (2, 8))\ny = torch.randint(0, 24, (2, 8))\nres = run_single_batch_overfit_check(m, x, y, steps=30, lr=3e-2)\nassert len(res['losses']) == 30\nassert res['overfit_ok'] is True\nassert res['final_loss'] < res['initial_loss'] * 0.5"
+        }
+      ]
+    },
+    {
+      "key": "demo.cs336-a1.lr-sweep-edge-of-stability",
+      "title": "学习率网格搜索与稳定性边界分析（LR Sweep & Edge of Stability）",
+      "title_en": "Learning Rate Sweep & Edge of Stability Analysis",
+      "difficulty": "Easy",
+      "categories": [
+        "优化与训练/学习率调度与梯度裁剪"
+      ],
+      "description": "在学习率网格搜索（LR Sweep）中，需要将发散（NaN/Inf 或最终损失高于阈值）的运行标记为不稳定，并找出**最优稳定学习率**与**稳定性边界（最小发散学习率）**。\n\n### 函数签名\n```python\ndef summarize_lr_sweep(runs: list[dict], diverge_threshold: float = 10.0) -> dict:\n    pass\n```\n\n### 行为要求\n- 每条记录形如 `{\"lr\": float, \"losses\": list[float]}`。\n- 若 `losses` 为空、包含非有限值（`NaN`/`Inf`）或最后一步损失 `> diverge_threshold`，判定为不稳定（`diverged`），否则判定为稳定（`stable`）。\n- 返回字典包含：`best_lr`（稳定运行中最终损失最小的学习率，无则 `None`）、`best_loss`（对应最小最终损失，无则 `None`）、`edge_of_stability_lr`（所有不稳定运行中最小的学习率，无则 `None`）、`stable_lrs`（升序稳定学习率列表）。",
+      "description_en": "Analyze learning-rate sweep runs by separating stable vs. diverged trajectories and reporting both the **best stable LR** and the **edge-of-stability LR**.\n\n### Signature\n```python\ndef summarize_lr_sweep(runs: list[dict], diverge_threshold: float = 10.0) -> dict:\n    pass\n```\n\n### Requirements\n- Each entry has `{\"lr\": float, \"losses\": list[float]}`.\n- A run is diverged if `losses` is empty, contains any non-finite value (`NaN`/`Inf`), or ends with `losses[-1] > diverge_threshold`.\n- Return `{\"best_lr\", \"best_loss\", \"edge_of_stability_lr\", \"stable_lrs\"}` where `stable_lrs` is sorted ascending.",
+      "examples": [
+        {
+          "input": "summarize_lr_sweep([{'lr': 1e-3, 'losses': [3.0, 1.8]}, {'lr': 3e-3, 'losses': [3.0, 1.4]}, {'lr': 1e-2, 'losses': [3.0, float('nan')]}])",
+          "output": "{'best_lr': 0.003, 'best_loss': 1.4, 'edge_of_stability_lr': 0.01, 'stable_lrs': [0.001, 0.003]}",
+          "explanation": "lr=0.003 最终损失最低，lr=0.01 出现 NaN 成为稳定性边界。",
+          "explanation_en": "lr=0.003 achieves the lowest final loss while lr=0.01 hits NaN as the stability boundary."
+        }
+      ],
+      "initial_code": "import math\n\n# ✏️ YOUR IMPLEMENTATION HERE\ndef summarize_lr_sweep(runs: list[dict], diverge_threshold: float = 10.0) -> dict:\n    pass\n",
+      "solution": "### 背景与直觉\nTransformer 训练的最优学习率往往紧挨着发散边界。系统化区分稳定与发散轨迹，能避免拍脑袋选学习率。\n\n### 核心思路与手算推演\n逐条检查 `all(math.isfinite(v) for v in losses)` 与 `losses[-1] <= diverge_threshold`，分别收集稳定项与发散项，按规则取最小值。\n\n### 完整代码\n```python\nimport math\n\ndef summarize_lr_sweep(runs: list[dict], diverge_threshold: float = 10.0) -> dict:\n    stable = []\n    diverged_lrs = []\n    for run in runs:\n        lr = float(run['lr'])\n        losses = run.get('losses') or []\n        is_ok = bool(losses) and all(math.isfinite(v) for v in losses) and losses[-1] <= diverge_threshold\n        if is_ok:\n            stable.append((lr, float(losses[-1])))\n        else:\n            diverged_lrs.append(lr)\n    best_lr, best_loss = (None, None)\n    if stable:\n        best_lr, best_loss = min(stable, key=lambda item: (item[1], item[0]))\n    return {\n        'best_lr': best_lr,\n        'best_loss': best_loss,\n        'edge_of_stability_lr': min(diverged_lrs) if diverged_lrs else None,\n        'stable_lrs': sorted(lr for lr, _ in stable),\n    }\n```\n\n### 复杂度分析\n时间 `O(R · L + R log R)`，空间 `O(R)`。\n\n### 常见误区\n- 只检查最后一步是否 finite，漏掉中间步出现 `NaN` 的轨迹。\n\n**一句话记住**：整条曲线全有限且末步不超阈才算稳定，最优看末步最小损失，边界看最小发散 LR。",
+      "solution_en": "### Context & Intuition\nOptimal Transformer learning rates typically sit just below the divergence threshold.\n\n### Core Idea & Hand-Worked Trace\nCheck `all(math.isfinite(v) for v in losses)` and `losses[-1] <= diverge_threshold`, then pick the minimum final loss among stable runs and minimum LR among diverged runs.\n\n### Complete Code\n```python\nimport math\n\ndef summarize_lr_sweep(runs: list[dict], diverge_threshold: float = 10.0) -> dict:\n    stable = []\n    diverged_lrs = []\n    for run in runs:\n        lr = float(run['lr'])\n        losses = run.get('losses') or []\n        is_ok = bool(losses) and all(math.isfinite(v) for v in losses) and losses[-1] <= diverge_threshold\n        if is_ok:\n            stable.append((lr, float(losses[-1])))\n        else:\n            diverged_lrs.append(lr)\n    best_lr, best_loss = (None, None)\n    if stable:\n        best_lr, best_loss = min(stable, key=lambda item: (item[1], item[0]))\n    return {\n        'best_lr': best_lr,\n        'best_loss': best_loss,\n        'edge_of_stability_lr': min(diverged_lrs) if diverged_lrs else None,\n        'stable_lrs': sorted(lr for lr, _ in stable),\n    }\n```\n\n### Complexity Analysis\n`O(R · L + R log R)` time, `O(R)` space.\n\n### Common Pitfalls\n- Checking only `losses[-1]` misses mid-run `NaN`s.\n\n**Key Takeaway**: Require every logged step to be finite before declaring a run stable.",
+      "test_cases": [
+        {
+          "id": "sweep_summary",
+          "name": "识别最优稳定 LR 与最小发散边界",
+          "enabled": true,
+          "code": "res = summarize_lr_sweep([\n    {'lr': 1e-3, 'losses': [3.2, 2.0]},\n    {'lr': 3e-3, 'losses': [3.2, 1.5]},\n    {'lr': 1e-2, 'losses': [3.2, float('nan')]},\n    {'lr': 3e-2, 'losses': [3.2, 18.0]},\n])\nassert res == {'best_lr': 0.003, 'best_loss': 1.5, 'edge_of_stability_lr': 0.01, 'stable_lrs': [0.001, 0.003]}"
+        }
+      ]
+    },
+    {
+      "key": "demo.cs336-a1.fixed-token-batch-size",
+      "title": "固定 Token 预算下的 Batch Size 对比实验",
+      "title_en": "Fixed Token-Budget Batch Size Scaling Experiment",
+      "difficulty": "Easy",
+      "categories": [
+        "优化与训练/吞吐与显存优化"
+      ],
+      "description": "在总 Token 预算 `total_tokens` 与上下文长度 `context_length` 固定时，不同 `batch_size` 对应的训练步数与有效 Token 预算须公平对齐。\n\n### 函数签名\n```python\ndef plan_fixed_token_runs(total_tokens: int, context_length: int, batch_sizes: list[int]) -> list[dict]:\n    pass\n```\n\n### 行为要求\n- 若 `total_tokens <= 0`、`context_length <= 0` 或任一 `batch_size <= 0`，抛出 `ValueError`。\n- 对每个 `bs` 计算 `tokens_per_step = bs * context_length`、`steps = max(1, total_tokens // tokens_per_step)`、`actual_tokens = steps * tokens_per_step`。\n- 按输入顺序返回列表，每项为 `{\"batch_size\": bs, \"tokens_per_step\": tokens_per_step, \"steps\": steps, \"actual_tokens\": actual_tokens}`。",
+      "description_en": "Align training step counts across different `batch_sizes` under a fixed `total_tokens` budget and `context_length`.\n\n### Signature\n```python\ndef plan_fixed_token_runs(total_tokens: int, context_length: int, batch_sizes: list[int]) -> list[dict]:\n    pass\n```\n\n### Requirements\n- Raise `ValueError` if `total_tokens <= 0`, `context_length <= 0`, or any `bs <= 0`.\n- For each `bs`, compute `tokens_per_step = bs * context_length`, `steps = max(1, total_tokens // tokens_per_step)`, and `actual_tokens = steps * tokens_per_step`.",
+      "examples": [
+        {
+          "input": "plan_fixed_token_runs(4096, 64, [4, 8, 16])",
+          "output": "[{'batch_size': 4, 'tokens_per_step': 256, 'steps': 16, 'actual_tokens': 4096}, {'batch_size': 8, 'tokens_per_step': 512, 'steps': 8, 'actual_tokens': 4096}, {'batch_size': 16, 'tokens_per_step': 1024, 'steps': 4, 'actual_tokens': 4096}]",
+          "explanation": "Batch Size 翻倍时步数减半，三组实验精确消耗相同的 4096 Tokens。",
+          "explanation_en": "Doubling batch size halves step count so all three runs consume 4096 tokens."
+        }
+      ],
+      "initial_code": "# ✏️ YOUR IMPLEMENTATION HERE\ndef plan_fixed_token_runs(total_tokens: int, context_length: int, batch_sizes: list[int]) -> list[dict]:\n    pass\n",
+      "solution": "### 背景与直觉\n对比 Batch Size 时如果固定步数，大 Batch 会多看数倍数据导致结论失真；必须固定总 Token 预算。\n\n### 核心思路与手算推演\n先做正整数校验，再按 `tokens_per_step = bs * context_length` 计算步数与实际消费 Token 数。\n\n### 完整代码\n```python\ndef plan_fixed_token_runs(total_tokens: int, context_length: int, batch_sizes: list[int]) -> list[dict]:\n    if total_tokens <= 0 or context_length <= 0:\n        raise ValueError('total_tokens and context_length must be positive')\n    plan = []\n    for bs in batch_sizes:\n        if bs <= 0:\n            raise ValueError('batch_size must be positive')\n        tokens_per_step = bs * context_length\n        steps = max(1, total_tokens // tokens_per_step)\n        plan.append({\n            'batch_size': bs,\n            'tokens_per_step': tokens_per_step,\n            'steps': steps,\n            'actual_tokens': steps * tokens_per_step,\n        })\n    return plan\n```\n\n### 复杂度分析\n时间 `O(len(batch_sizes))`，空间 `O(len(batch_sizes))`。\n\n### 常见误区\n- 忽略 `tokens_per_step > total_tokens` 时整除得 0，需要 `max(1, ...)` 保底 1 步。\n\n**一句话记住**：公平比 Batch Size 要固定总 Token 预算，`steps = max(1, total_tokens // (bs * T))`。",
+      "solution_en": "### Context & Intuition\nComparing batch sizes at fixed steps gives larger batches more tokens; always match total tokens instead.\n\n### Core Idea & Hand-Worked Trace\nValidate positive inputs, compute `tokens_per_step = bs * context_length`, and guard `steps` with `max(1, ...)`.\n\n### Complete Code\n```python\ndef plan_fixed_token_runs(total_tokens: int, context_length: int, batch_sizes: list[int]) -> list[dict]:\n    if total_tokens <= 0 or context_length <= 0:\n        raise ValueError('total_tokens and context_length must be positive')\n    plan = []\n    for bs in batch_sizes:\n        if bs <= 0:\n            raise ValueError('batch_size must be positive')\n        tokens_per_step = bs * context_length\n        steps = max(1, total_tokens // tokens_per_step)\n        plan.append({\n            'batch_size': bs,\n            'tokens_per_step': tokens_per_step,\n            'steps': steps,\n            'actual_tokens': steps * tokens_per_step,\n        })\n    return plan\n```\n\n### Complexity Analysis\n`O(K)` time and space for `K` batch sizes.\n\n### Common Pitfalls\n- Allowing `steps = 0` when one step exceeds `total_tokens`.\n\n**Key Takeaway**: Match total token budget rather than step count across batch sizes.",
+      "test_cases": [
+        {
+          "id": "fixed_tokens",
+          "name": "等预算步数换算正确",
+          "enabled": true,
+          "code": "out = plan_fixed_token_runs(4096, 64, [4, 8, 16])\nassert [r['steps'] for r in out] == [16, 8, 4]\nassert all(r['actual_tokens'] == 4096 for r in out)"
+        }
+      ]
+    },
+    {
+      "key": "demo.cs336-a1.checkpoint-autoregressive-decode",
+      "title": "基于检查点与自回归解码器的端到端文本生成",
+      "title_en": "End-to-End Text Generation from Checkpoint & Autoregressive Decoder",
+      "difficulty": "Medium",
+      "categories": [
+        "推理、解码与量化/采样与解码策略"
+      ],
+      "description": "实现带上下文窗口截断、温度缩放与 `eos_token_id` 提前终止的自回归生成函数 `generate_tokens`。\n\n### 函数签名\n```python\nimport torch\nimport torch.nn as nn\n\ndef generate_tokens(\n    model: nn.Module,\n    prompt_ids: torch.Tensor,\n    max_new_tokens: int,\n    context_length: int,\n    temperature: float = 0.0,\n    eos_token_id: int | None = None,\n) -> torch.Tensor:\n    pass\n```\n\n### 行为要求\n- `prompt_ids` 形状为 `(1, T)`（不原地修改输入），在 `torch.no_grad()` 下循环最多 `max_new_tokens` 步。\n- 每步仅将最后 `context_length` 个 token 送入 `model`，取末位 logits `(1, V)`。\n- 当 `temperature <= 0` 时用贪心 `argmax(dim=-1, keepdim=True)`；当 `temperature > 0` 时按 `softmax(logits / temperature, dim=-1)` 用 `torch.multinomial(..., num_samples=1)` 采样。\n- 拼接新 token 后若等于 `eos_token_id` 则立即停止并返回最终 `(1, T_out)` 张量。",
+      "description_en": "Implement autoregressive decoding `generate_tokens` with sliding `context_length` truncation, temperature scaling, and `eos_token_id` early stopping.\n\n### Signature\n```python\nimport torch\nimport torch.nn as nn\n\ndef generate_tokens(\n    model: nn.Module,\n    prompt_ids: torch.Tensor,\n    max_new_tokens: int,\n    context_length: int,\n    temperature: float = 0.0,\n    eos_token_id: int | None = None,\n) -> torch.Tensor:\n    pass\n```\n\n### Requirements\n- Do not mutate `prompt_ids` (`(1, T)`). Run under `torch.no_grad()` for up to `max_new_tokens` steps.\n- Feed `out[:, -context_length:]` into `model`, take last-position logits `(1, V)`.\n- Use greedy `argmax` when `temperature <= 0`, else sample via `torch.multinomial(softmax(logits / temperature), 1)`.\n- Stop early right after appending `eos_token_id`.",
+      "examples": [
+        {
+          "input": "generate_tokens(model, torch.tensor([[1, 2]]), max_new_tokens=4, context_length=4, temperature=0.0, eos_token_id=5)",
+          "output": "tensor([[1, 2, 3, 4, 5]])",
+          "explanation": "贪心逐步生成并在命中 eos=5 后提前停止。",
+          "explanation_en": "Greedily decodes tokens and stops immediately after emitting eos=5."
+        }
+      ],
+      "initial_code": "import torch\nimport torch.nn as nn\nimport torch.nn.functional as F\n\n# ✏️ YOUR IMPLEMENTATION HERE\ndef generate_tokens(\n    model: nn.Module,\n    prompt_ids: torch.Tensor,\n    max_new_tokens: int,\n    context_length: int,\n    temperature: float = 0.0,\n    eos_token_id: int | None = None,\n) -> torch.Tensor:\n    pass\n",
+      "solution": "### 背景与直觉\n自回归生成时若不裁剪超过 `context_length` 的前缀会触发位置编码越界；贪心模式与温度采样统一在一个循环内最简洁。\n\n### 核心思路与手算推演\n克隆 `prompt_ids`，在 `torch.no_grad()` 中按 `out[:, -context_length:]` 前向，选出下一 token 并 `torch.cat` 拼接，命中 `eos_token_id` 即 `break`。\n\n### 完整代码\n```python\nimport torch\nimport torch.nn as nn\nimport torch.nn.functional as F\n\ndef generate_tokens(\n    model: nn.Module,\n    prompt_ids: torch.Tensor,\n    max_new_tokens: int,\n    context_length: int,\n    temperature: float = 0.0,\n    eos_token_id: int | None = None,\n) -> torch.Tensor:\n    model.eval()\n    out = prompt_ids.clone()\n    with torch.no_grad():\n        for _ in range(max_new_tokens):\n            cond = out[:, -context_length:]\n            logits = model(cond)[:, -1, :]\n            if temperature <= 0:\n                next_id = torch.argmax(logits, dim=-1, keepdim=True)\n            else:\n                probs = F.softmax(logits / temperature, dim=-1)\n                next_id = torch.multinomial(probs, num_samples=1)\n            out = torch.cat([out, next_id], dim=-1)\n            if eos_token_id is not None and int(next_id.item()) == eos_token_id:\n                break\n    return out\n```\n\n### 复杂度分析\n每步前向 `O(min(T, context_length))` 窗口，共最多 `max_new_tokens` 步。\n\n### 常见误区\n- 忘记 `keepdim=True` 导致 `torch.cat` 维度不匹配。\n\n**一句话记住**：截断尾窗口 → 取末位 logits → 贪心/温度采样 → 拼接并判 EOS。",
+      "solution_en": "### Context & Intuition\nTruncating to the trailing `context_length` prevents positional-embedding overflow during long generations.\n\n### Core Idea & Hand-Worked Trace\nClone `prompt_ids`, forward `out[:, -context_length:]` under `no_grad`, sample or argmax the last token, concatenate, and break on EOS.\n\n### Complete Code\n```python\nimport torch\nimport torch.nn as nn\nimport torch.nn.functional as F\n\ndef generate_tokens(\n    model: nn.Module,\n    prompt_ids: torch.Tensor,\n    max_new_tokens: int,\n    context_length: int,\n    temperature: float = 0.0,\n    eos_token_id: int | None = None,\n) -> torch.Tensor:\n    model.eval()\n    out = prompt_ids.clone()\n    with torch.no_grad():\n        for _ in range(max_new_tokens):\n            cond = out[:, -context_length:]\n            logits = model(cond)[:, -1, :]\n            if temperature <= 0:\n                next_id = torch.argmax(logits, dim=-1, keepdim=True)\n            else:\n                probs = F.softmax(logits / temperature, dim=-1)\n                next_id = torch.multinomial(probs, num_samples=1)\n            out = torch.cat([out, next_id], dim=-1)\n            if eos_token_id is not None and int(next_id.item()) == eos_token_id:\n                break\n    return out\n```\n\n### Complexity Analysis\nUp to `max_new_tokens` forward passes over a `<= context_length` window.\n\n### Common Pitfalls\n- Omitting `keepdim=True` on `argmax` breaks `torch.cat`.\n\n**Key Takeaway**: Crop trailing context, slice last logits, sample/argmax, concat, and stop on EOS.",
+      "test_cases": [
+        {
+          "id": "greedy_eos",
+          "name": "贪心解码与 EOS 提前终止",
+          "enabled": true,
+          "code": "class IncModel(nn.Module):\n    def forward(self, x):\n        b, t = x.shape\n        logits = torch.full((b, t, 10), -10.0)\n        nxt = (x[:, -1] + 1).clamp(max=9)\n        logits[0, -1, int(nxt.item())] = 10.0\n        return logits\np = torch.tensor([[1, 2]])\nout = generate_tokens(IncModel(), p, max_new_tokens=6, context_length=3, temperature=0.0, eos_token_id=5)\nassert out.tolist() == [[1, 2, 3, 4, 5]]\nassert p.tolist() == [[1, 2]]"
+        }
+      ]
+    },
+    {
+      "key": "demo.cs336-a1.end-to-end-training-loop",
+      "title": "端到端运行语言模型训练流水线",
+      "title_en": "End-to-End Language Model Training Pipeline",
+      "difficulty": "Medium",
+      "categories": [
+        "优化与训练/检查点、数据加载与训练循环"
+      ],
+      "description": "实现带余弦学习率调度（线性 Warmup → Cosine Decay）、梯度裁剪与检查点导出的紧凑训练步进器 `run_training_pipeline`。\n\n### 函数签名\n```python\nimport math\nimport torch\nimport torch.nn as nn\n\ndef cosine_lr(step: int, max_lr: float, min_lr: float, warmup_steps: int, total_steps: int) -> float:\n    pass\n\ndef run_training_pipeline(\n    model: nn.Module,\n    batches: list[tuple[torch.Tensor, torch.Tensor]],\n    max_lr: float = 1e-2,\n    min_lr: float = 1e-3,\n    warmup_steps: int = 2,\n    max_grad_norm: float = 1.0,\n) -> dict:\n    pass\n```\n\n### 行为要求\n- `cosine_lr`：`step < warmup_steps` 时线性上升 `max_lr * (step + 1) / warmup_steps`；`step >= total_steps` 返回 `min_lr`；中间按余弦衰减到 `min_lr`。\n- `run_training_pipeline`：按 `batches` 顺序执行每步更新，先设置本步 `lr = cosine_lr(i, ...)`，再前向算交叉熵、反向传播、`clip_grad_norm_(model.parameters(), max_grad_norm)` 与 `optimizer.step()`。\n- 返回 `{\"steps\": len(batches), \"lrs\": lrs, \"losses\": losses, \"state_dict_keys\": len(model.state_dict())}`。",
+      "description_en": "Implement a compact training pipeline with linear warmup + cosine LR decay, gradient clipping, and checkpoint state reporting.\n\n### Signature\n```python\nimport math\nimport torch\nimport torch.nn as nn\n\ndef cosine_lr(step: int, max_lr: float, min_lr: float, warmup_steps: int, total_steps: int) -> float:\n    pass\n\ndef run_training_pipeline(\n    model: nn.Module,\n    batches: list[tuple[torch.Tensor, torch.Tensor]],\n    max_lr: float = 1e-2,\n    min_lr: float = 1e-3,\n    warmup_steps: int = 2,\n    max_grad_norm: float = 1.0,\n) -> dict:\n    pass\n```\n\n### Requirements\n- `cosine_lr`: linearly warms up to `max_lr` over `warmup_steps`, then cosine-decays to `min_lr` by `total_steps`.\n- `run_training_pipeline`: sets each step's LR, computes cross-entropy loss, backprops, clips gradients to `max_grad_norm`, and steps `AdamW`.\n- Return `{\"steps\": len(batches), \"lrs\": lrs, \"losses\": losses, \"state_dict_keys\": len(model.state_dict())}`.",
+      "examples": [
+        {
+          "input": "cosine_lr(0, 1e-2, 1e-3, warmup_steps=2, total_steps=6)",
+          "output": "0.005",
+          "explanation": "第 0 步线性热身到一半学习率 0.005。",
+          "explanation_en": "Step 0 warms up linearly to half of max_lr (0.005)."
+        }
+      ],
+      "initial_code": "import math\nimport torch\nimport torch.nn as nn\nimport torch.nn.functional as F\n\n# ✏️ YOUR IMPLEMENTATION HERE\ndef cosine_lr(step: int, max_lr: float, min_lr: float, warmup_steps: int, total_steps: int) -> float:\n    pass\n\ndef run_training_pipeline(\n    model: nn.Module,\n    batches: list[tuple[torch.Tensor, torch.Tensor]],\n    max_lr: float = 1e-2,\n    min_lr: float = 1e-3,\n    warmup_steps: int = 2,\n    max_grad_norm: float = 1.0,\n) -> dict:\n    pass\n",
+      "solution": "### 背景与直觉\n完整语言模型训练主循环由四个核心部件咬合：学习率调度、交叉熵前反向、梯度范数裁剪与检查点权重管理。\n\n### 核心思路与手算推演\n先实现 `cosine_lr` 覆盖热身/余弦/平台三段，再在循环中更新 `group['lr']` 并用 `clip_grad_norm_` 稳住训练。\n\n### 完整代码\n```python\nimport math\nimport torch\nimport torch.nn as nn\nimport torch.nn.functional as F\n\ndef cosine_lr(step: int, max_lr: float, min_lr: float, warmup_steps: int, total_steps: int) -> float:\n    if warmup_steps > 0 and step < warmup_steps:\n        return max_lr * (step + 1) / warmup_steps\n    if step >= total_steps:\n        return min_lr\n    denom = max(1, total_steps - warmup_steps)\n    progress = (step - warmup_steps) / denom\n    return min_lr + 0.5 * (max_lr - min_lr) * (1.0 + math.cos(math.pi * progress))\n\ndef run_training_pipeline(\n    model: nn.Module,\n    batches: list[tuple[torch.Tensor, torch.Tensor]],\n    max_lr: float = 1e-2,\n    min_lr: float = 1e-3,\n    warmup_steps: int = 2,\n    max_grad_norm: float = 1.0,\n) -> dict:\n    model.train()\n    optimizer = torch.optim.AdamW(model.parameters(), lr=max_lr)\n    total_steps = max(1, len(batches))\n    lrs, losses = [], []\n    for i, (x, y) in enumerate(batches):\n        lr = cosine_lr(i, max_lr, min_lr, warmup_steps, total_steps)\n        for group in optimizer.param_groups:\n            group['lr'] = lr\n        optimizer.zero_grad(set_to_none=True)\n        logits = model(x)\n        loss = F.cross_entropy(logits.reshape(-1, logits.size(-1)), y.reshape(-1))\n        loss.backward()\n        nn.utils.clip_grad_norm_(model.parameters(), max_grad_norm)\n        optimizer.step()\n        lrs.append(float(lr))\n        losses.append(float(loss.item()))\n    return {\n        'steps': len(batches),\n        'lrs': lrs,\n        'losses': losses,\n        'state_dict_keys': len(model.state_dict()),\n    }\n```\n\n### 复杂度分析\n每步 `O(C_step + P)`（梯度裁剪遍历参数量 `P`）。\n\n### 常见误区\n- 在 `optimizer.step()` 之后再做梯度裁剪，导致裁剪完全失效。\n\n**一句话记住**：调 LR → 清梯度 → 前向算 Loss → 反向 → 裁剪梯度 → 更新参数。",
+      "solution_en": "### Context & Intuition\nA solid LM training loop interlocks LR scheduling, cross-entropy forward/backward, gradient clipping, and clean state dicts.\n\n### Core Idea & Hand-Worked Trace\nCompute 3-phase `cosine_lr`, assign it to every optimizer param group, clip gradients before `optimizer.step()`, and record metrics.\n\n### Complete Code\n```python\nimport math\nimport torch\nimport torch.nn as nn\nimport torch.nn.functional as F\n\ndef cosine_lr(step: int, max_lr: float, min_lr: float, warmup_steps: int, total_steps: int) -> float:\n    if warmup_steps > 0 and step < warmup_steps:\n        return max_lr * (step + 1) / warmup_steps\n    if step >= total_steps:\n        return min_lr\n    denom = max(1, total_steps - warmup_steps)\n    progress = (step - warmup_steps) / denom\n    return min_lr + 0.5 * (max_lr - min_lr) * (1.0 + math.cos(math.pi * progress))\n\ndef run_training_pipeline(\n    model: nn.Module,\n    batches: list[tuple[torch.Tensor, torch.Tensor]],\n    max_lr: float = 1e-2,\n    min_lr: float = 1e-3,\n    warmup_steps: int = 2,\n    max_grad_norm: float = 1.0,\n) -> dict:\n    model.train()\n    optimizer = torch.optim.AdamW(model.parameters(), lr=max_lr)\n    total_steps = max(1, len(batches))\n    lrs, losses = [], []\n    for i, (x, y) in enumerate(batches):\n        lr = cosine_lr(i, max_lr, min_lr, warmup_steps, total_steps)\n        for group in optimizer.param_groups:\n            group['lr'] = lr\n        optimizer.zero_grad(set_to_none=True)\n        logits = model(x)\n        loss = F.cross_entropy(logits.reshape(-1, logits.size(-1)), y.reshape(-1))\n        loss.backward()\n        nn.utils.clip_grad_norm_(model.parameters(), max_grad_norm)\n        optimizer.step()\n        lrs.append(float(lr))\n        losses.append(float(loss.item()))\n    return {\n        'steps': len(batches),\n        'lrs': lrs,\n        'losses': losses,\n        'state_dict_keys': len(model.state_dict()),\n    }\n```\n\n### Complexity Analysis\n`O(C_step + P)` per step where `P` is parameter count.\n\n### Common Pitfalls\n- Calling `clip_grad_norm_` after `optimizer.step()` has no effect.\n\n**Key Takeaway**: Set LR → zero_grad → forward/loss → backward → clip_grad_norm_ → step.",
+      "test_cases": [
+        {
+          "id": "pipeline_run",
+          "name": "余弦调度与训练循环跑通",
+          "enabled": true,
+          "code": "assert abs(cosine_lr(0, 1e-2, 1e-3, 2, 6) - 0.005) < 1e-9\nassert abs(cosine_lr(1, 1e-2, 1e-3, 2, 6) - 0.01) < 1e-9\ntorch.manual_seed(0)\nm = nn.Sequential(nn.Embedding(16, 16), nn.Linear(16, 16))\nbatches = [(torch.randint(0, 16, (2, 6)), torch.randint(0, 16, (2, 6))) for _ in range(6)]\nres = run_training_pipeline(m, batches, max_lr=1e-2, min_lr=1e-3, warmup_steps=2, max_grad_norm=1.0)\nassert res['steps'] == 6 and len(res['lrs']) == 6 and len(res['losses']) == 6\nassert res['state_dict_keys'] >= 2"
+        }
+      ]
+    }
+  ]
+}

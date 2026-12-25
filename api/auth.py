@@ -414,9 +414,19 @@ def add_authentication(app, accounts, origin, guest_origin, current_workspace, w
                 return response
             if supplied:
                 return JSONResponse({"detail": "许愿池令牌无效。"}, status_code=403)
-        if is_guest_request and changes_state:
-            return JSONResponse({"detail": "测试用户只能浏览，不能更改或保存数据。"}, status_code=403)
-        if changes_state and request_origin != origin:
+        is_demo_allowed_write = (
+            path.startswith("/api/submit/")
+            or path == "/api/demo/presence"
+            or path == "/api/demo/messages"
+        )
+        if is_guest_request and path.startswith("/api/wishes"):
+            return JSONResponse({"detail": "公开体验站不开放内部许愿池，请使用「交流与反馈」。"}, status_code=403)
+        if is_guest_request and changes_state and not is_demo_allowed_write:
+            return JSONResponse({"detail": "测试用户只能体验运行代码与交流反馈，不能更改题库或保存数据。"}, status_code=403)
+        allowed_origins = {origin} | ({guest_origin} if is_guest_request and guest_origin else set())
+        if changes_state and request_origin and request_origin not in allowed_origins:
+            return JSONResponse({"detail": "请从当前 TorchCode 网站操作。"}, status_code=403)
+        if changes_state and not request_origin and not is_guest_request:
             return JSONResponse({"detail": "请从当前 TorchCode 网站操作。"}, status_code=403)
         if is_guest_request and path.startswith("/api/auth/"):
             return JSONResponse({"detail": "测试用户不能登录或管理账号。"}, status_code=403)
@@ -427,13 +437,14 @@ def add_authentication(app, accounts, origin, guest_origin, current_workspace, w
         if account is None:
             return JSONResponse({"detail": "请先登录。"}, status_code=401)
         if owner_required(path) and account.role != "owner":
-            return JSONResponse({"detail": "此功能仅供站点所有者使用。"}, status_code=403)
+            if not (account.role == "guest" and path.startswith("/api/submit/")):
+                return JSONResponse({"detail": "此功能仅供站点所有者使用。"}, status_code=403)
         if account.role == "guest" and path.startswith("/api/environments"):
             return JSONResponse({"detail": "测试用户不能访问运行环境。"}, status_code=403)
         if account.role == "guest" and path.startswith("/api/auth/profile"):
             return JSONResponse({"detail": "测试用户不能管理账号。"}, status_code=403)
         account_header = request.headers.get("x-torchcode-account")
-        if (changes_state or account_header is not None) and account_header != account.id:
+        if not is_guest_request and (changes_state or account_header is not None) and account_header != account.id:
             return JSONResponse({"detail": "当前账号已切换，请重新打开页面。"}, status_code=409,
                                 headers={"X-TorchCode-Account-Changed": "1"})
         request.state.account = account

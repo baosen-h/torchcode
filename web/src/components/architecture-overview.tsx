@@ -25,6 +25,7 @@ import {
 import architecture from "@/lib/architecture-map.json";
 import { useLanguage } from "@/lib/i18n";
 import { studyPlanPath } from "@/lib/study-plans";
+import { useLibraryIdentity } from "./library-provider";
 
 const icons = {
   gateway: Globe,
@@ -168,6 +169,8 @@ function ArchitectureChangelog() {
 
 export function ArchitectureOverview() {
   const { t, locale } = useLanguage();
+  const { account } = useLibraryIdentity();
+  const isGuest = account?.role === "guest";
   const biLocale = locale === "zh-CN" ? "zh-CN" : "en";
   const search = useSearchParams();
   const [animationRun, setAnimationRun] = useState(0);
@@ -208,15 +211,19 @@ export function ArchitectureOverview() {
             <p>{t("从浏览器到数据、判题与 AI，点开节点查看它在 TorchCode 里负责什么。")}</p>
           </div>
           <div className="architecture-heading-actions">
-            <Link className="button" href="/architecture/standards">
-              <Braces size={16} />{locale === "zh-CN" ? "标准与透明流程" : "Standards and transparency"}
-            </Link>
-            <Link className="button" href="/architecture/quality">
-              <ChartNoAxesColumn size={16} />{locale === "zh-CN" ? "质量实测" : "Quality measurements"}
-            </Link>
-            <Link className="button" href="/architecture/database">
-              <Database size={16} />{t("数据库设计")}
-            </Link>
+            {!isGuest && (
+              <>
+                <Link className="button" href="/architecture/standards">
+                  <Braces size={16} />{locale === "zh-CN" ? "标准与透明流程" : "Standards and transparency"}
+                </Link>
+                <Link className="button" href="/architecture/quality">
+                  <ChartNoAxesColumn size={16} />{locale === "zh-CN" ? "质量实测" : "Quality measurements"}
+                </Link>
+                <Link className="button" href="/architecture/database">
+                  <Database size={16} />{t("数据库设计")}
+                </Link>
+              </>
+            )}
             <Link className="button" href="/problems">
               <ArrowLeft size={16} />{t("返回题库")}
             </Link>
@@ -307,12 +314,16 @@ export function ArchitectureOverview() {
             </div>
           </div>
         </section>
-        <ArchitectureChangelog />
-        <Link className="architecture-course" href={studyPlanPath(architecture.coursePlanId)}>
-          <BookOpen size={22} aria-hidden="true" />
-          <span>{t("从零搭建 TorchCode")}</span>
-          <ArrowRight size={17} aria-hidden="true" />
-        </Link>
+        {!isGuest && (
+          <>
+            <ArchitectureChangelog />
+            <Link className="architecture-course" href={studyPlanPath(architecture.coursePlanId)}>
+              <BookOpen size={22} aria-hidden="true" />
+              <span>{t("从零搭建 TorchCode")}</span>
+              <ArrowRight size={17} aria-hidden="true" />
+            </Link>
+          </>
+        )}
       </div>
     </main>
   );
