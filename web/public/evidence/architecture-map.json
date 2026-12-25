@@ -221,6 +221,20 @@
   ],
   "changes": [
     {
+      "id": "full-page-chat-room-and-cute-mascot-assets",
+      "date": "2026-12-25",
+      "title": {
+        "zh-CN": "用 Stitch 打造整页式「Torch Café 聊天室」（/lounge）、新增可爱小橘猫矢量视觉资产，并隐藏公开站视觉资产切换入口",
+        "en": "Launch full-page Stitch-designed Torch Café Chat Room (/lounge) with cute mascot assets and hide guest visual-asset switching"
+      },
+      "summary": {
+        "zh-CN": "响应许愿 `40e73b878881` 及即时体验反馈完成三项升级：1) 新增独立整页聊天室路由 `/lounge`（`web/src/app/(workspace)/lounge/page.tsx` + `web/src/components/public-lounge-room.tsx`），按照 Stitch 聊天室设计稿实现「左侧频道与在线成员侧栏 + 右侧全屏高度实时对话流」：消息按时间正序从上到下滚动（他人消息左对齐、本人消息暖橙气泡右对齐，支持行内代码胶囊与快捷表情/破冰胶囊），底部停靠一体化聊天输入栏（内联昵称胶囊 + 频道切换 + 回车发送）；2) 新增两件原创可爱矢量视觉资产 `web/public/visuals/lounge-cozy-cafe.svg`（星夜天台戴眼镜橘猫 + 暖橙灯笼 + 张量笔记本 + 热抹茶）与 `web/public/visuals/lounge-ember-cat.svg`（火苗小橘猫吉祥物头像）并登记至 `docs/visual-assets-manifest.json`；3) 移除公开站顶栏「视觉资产」入口并在 `visual-assets-studio.tsx` 对访客返回仅站点所有者开放的提示，公开站默认自动继承站主配置而不再暴露切换器。",
+        "en": "Completed wish `40e73b878881` and live feedback: 1) Launched a dedicated full-page live chat room route `/lounge` (`web/src/app/(workspace)/lounge/page.tsx`, `web/src/components/public-lounge-room.tsx`) faithful to our Stitch chat-room design — featuring a left channel & online-members sidebar, a full-height chronological chat stream (left-aligned peer bubbles, right-aligned warm-ember self bubbles, inline code spans, quick starter chips), and a docked bottom chat input bar with inline nickname pill, channel toggle, quick emojis, and Enter-to-send; 2) Crafted two new cute vector visual assets (`web/public/visuals/lounge-cozy-cafe.svg` and `web/public/visuals/lounge-ember-cat.svg`) registered in `docs/visual-assets-manifest.json`; 3) Removed the `Visual Assets` button from the Public Demo header and restricted `/visual-assets` to owners so public visitors seamlessly inherit the owner's showcase visuals without exposing the asset picker."
+      },
+      "problemKey": "torchcode-build.chat-room-chronological-and-inline-code",
+      "problemId": "custom_77649860c052507b929a1060e77008fa"
+    },
+    {
       "id": "stitch-lounge-drawer-portal-fix",
       "date": "2026-12-25",
       "title": {

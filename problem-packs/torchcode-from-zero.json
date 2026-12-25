@@ -173,7 +173,8 @@
           "torchcode-build.visual-defaults-merge-precedence",
           "torchcode-build.idempotent-caddy-site-block-rewrite",
           "torchcode-build.i18n-fallback-category-label",
-          "torchcode-build.channel-counts-and-monogram-initials"
+          "torchcode-build.channel-counts-and-monogram-initials",
+          "torchcode-build.chat-room-chronological-and-inline-code"
         ]
       },
       {
@@ -6373,6 +6374,42 @@
           "name": "中英文多词/单词/空串首字母规范化",
           "enabled": true,
           "code": "assert monogram_initials('Kaelen Yu') == 'KY'\nassert monogram_initials('Alex_ML') == 'AM'\nassert monogram_initials('Mingzhe') == 'MI'\nassert monogram_initials('   ') == '?'"
+        }
+      ]
+    },
+    {
+      "key": "torchcode-build.chat-room-chronological-and-inline-code",
+      "title": "聊天室消息正序排列与安全行内代码切分",
+      "title_en": "Order Chat Room Messages Chronologically and Tokenize Inline Code Spans",
+      "difficulty": "Easy",
+      "categories": [
+        "Web 开发与数据工程/前端界面与交互设计"
+      ],
+      "description": "在整页聊天室中，后端按最新在前（倒序）返回消息列表，前端需要先按频道过滤再转为时间正序（旧消息在上、新消息在下），同时把消息正文中的反引号片段 `` `code` `` 切分为普通文本与行内代码两种 token。请实现 `prepare_chat_stream(messages: list[dict], channel: str) -> list[dict]` 与 `split_inline_code(text: str) -> list[tuple[str, str]]`。\n\n### 函数签名\n```python\ndef prepare_chat_stream(messages: list[dict], channel: str) -> list[dict]:\n    pass\n\ndef split_inline_code(text: str) -> list[tuple[str, str]]:\n    pass\n```\n\n### 行为要求\n- `prepare_chat_stream`：不原地修改输入；当 `channel != 'all'` 时仅保留 `msg.get('kind') == channel` 的消息；按输入逆序返回（保证最旧在上、最新在下）。\n- `split_inline_code`：将非空、不含换行且长度 `1..60` 的反引号片段 `` `...` `` 切为 `('code', inner)`，其余非空普通文本切为 `('text', chunk)`。",
+      "description_en": "Backend chat APIs return newest messages first, whereas live chat rooms render oldest-to-newest and style inline backtick code spans. Implement `prepare_chat_stream(messages: list[dict], channel: str) -> list[dict]` and `split_inline_code(text: str) -> list[tuple[str, str]]`.\n\n### Signature\n```python\ndef prepare_chat_stream(messages: list[dict], channel: str) -> list[dict]:\n    pass\n\ndef split_inline_code(text: str) -> list[tuple[str, str]]:\n    pass\n```\n\n### Requirements\n- `prepare_chat_stream`: never mutate `messages`; filter by `msg.get('kind') == channel` when `channel != 'all'`, and reverse into chronological order.\n- `split_inline_code`: emit `('code', inner)` for single-line backtick spans of length `1..60` and `('text', chunk)` for non-empty surrounding text.",
+      "examples": [
+        {
+          "input": "split_inline_code('try `float32` before `cumsum`')",
+          "output": "[('text', 'try '), ('code', 'float32'), ('text', ' before '), ('code', 'cumsum')]",
+          "explanation": "反引号内的代码片段被安全切分为 code token，避免原始 HTML 注入。",
+          "explanation_en": "Backtick spans are cleanly tokenized as code tokens without raw HTML injection."
+        }
+      ],
+      "initial_code": "# ✏️ YOUR IMPLEMENTATION HERE\nimport re\n\ndef prepare_chat_stream(messages: list[dict], channel: str) -> list[dict]:\n    pass\n\ndef split_inline_code(text: str) -> list[tuple[str, str]]:\n    pass\n",
+      "solution": "### 背景与直觉\n用结构化 token 渲染行内代码比拼装 `dangerouslySetInnerHTML` 更安全；把倒序 API 数据在前端逆序渲染则天然契合聊天室底部最新消息的阅读习惯。\n\n### 核心思路与手算推演\n先过滤再切片 `[::-1]` 返回新列表；`re.split(r'(`[^`\\n]{1,60}`)', text)` 保留分隔符，逐段判断首尾反引号即可。\n\n### 完整代码\n```python\nimport re\n\ndef prepare_chat_stream(messages: list[dict], channel: str) -> list[dict]:\n    filtered = messages if channel == 'all' else [m for m in messages if m.get('kind') == channel]\n    return list(reversed(filtered))\n\ndef split_inline_code(text: str) -> list[tuple[str, str]]:\n    tokens: list[tuple[str, str]] = []\n    for part in re.split(r'(`[^`\\n]{1,60}`)', text):\n        if not part:\n            continue\n        if part.startswith('`') and part.endswith('`') and len(part) > 2:\n            tokens.append(('code', part[1:-1]))\n        else:\n            tokens.append(('text', part))\n    return tokens\n```\n\n### 复杂度分析\n时间与空间复杂度均为 `O(N)`。\n\n### 常见误区\n- 调用 `messages.reverse()` 原地破坏调用方列表，或漏掉空串过滤。\n\n**一句话记住**：过滤后逆序得正序消息流，单行正则安全切分反引号代码胶囊。",
+      "solution_en": "### Context & Intuition\nTokenizing inline code spans avoids unsafe raw HTML injection while reversing newest-first API rows gives an authentic bottom-anchored chat stream.\n\n### Core Idea & Hand-Worked Trace\nFilter non-destructively and return `list(reversed(filtered))`; split text with `re.split(r'(`[^`\\n]{1,60}`)', text)` and tag each non-empty segment.\n\n### Complete Code\n```python\nimport re\n\ndef prepare_chat_stream(messages: list[dict], channel: str) -> list[dict]:\n    filtered = messages if channel == 'all' else [m for m in messages if m.get('kind') == channel]\n    return list(reversed(filtered))\n\ndef split_inline_code(text: str) -> list[tuple[str, str]]:\n    tokens: list[tuple[str, str]] = []\n    for part in re.split(r'(`[^`\\n]{1,60}`)', text):\n        if not part:\n            continue\n        if part.startswith('`') and part.endswith('`') and len(part) > 2:\n            tokens.append(('code', part[1:-1]))\n        else:\n            tokens.append(('text', part))\n    return tokens\n```\n\n### Complexity Analysis\n`O(N)` time and space.\n\n### Common Pitfalls\n- Calling `.reverse()` in place mutates the caller's array.\n\n**Key Takeaway**: Return a reversed filtered copy and split single-line backticks into safe tokens.",
+      "test_cases": [
+        {
+          "id": "chronological_and_filter",
+          "name": "按频道过滤且转为正序且不改原数组",
+          "enabled": true,
+          "code": "src = [{'id': '3', 'kind': 'chat'}, {'id': '2', 'kind': 'feedback'}, {'id': '1', 'kind': 'chat'}]\nassert [m['id'] for m in prepare_chat_stream(src, 'all')] == ['1', '2', '3']\nassert [m['id'] for m in prepare_chat_stream(src, 'chat')] == ['1', '3']\nassert [m['id'] for m in src] == ['3', '2', '1']"
+        },
+        {
+          "id": "inline_code_tokens",
+          "name": "正确切分单行反引号代码与普通文本",
+          "enabled": true,
+          "code": "assert split_inline_code('use `float32` + `cumsum`!') == [('text', 'use '), ('code', 'float32'), ('text', ' + '), ('code', 'cumsum'), ('text', '!')]\nassert split_inline_code('plain text') == [('text', 'plain text')]"
         }
       ]
     }

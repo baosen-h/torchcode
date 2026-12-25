@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" role="img" aria-label="TorchCode Cozy Ember Cat Mascot">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#2a1d17"/>
+      <stop offset="100%" stop-color="#171a24"/>
+    </linearGradient>
+    <linearGradient id="fur" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#f9b572"/>
+      <stop offset="100%" stop-color="#e07434"/>
+    </linearGradient>
+    <linearGradient id="spark" x1="0" y1="1" x2="0" y2="0">
+      <stop offset="0%" stop-color="#ea580c"/>
+      <stop offset="100%" stop-color="#fde047"/>
+    </linearGradient>
+  </defs>
+  <rect width="128" height="128" rx="30" fill="url(#bg)"/>
+  <circle cx="64" cy="64" r="52" fill="#ed8939" opacity="0.12"/>
+  <!-- Cute little flame sprout on head -->
+  <path d="M64 13 C70 21 71 27 68 33 C66 36 62 36 60 33 C57 27 58 21 64 13 Z" fill="url(#spark)"/>
+  <!-- Cat ears -->
+  <path d="M32 54 L24 26 L50 40 Z" fill="#f39c52"/>
+  <path d="M33 50 L29 33 L45 42 Z" fill="#f9a8d4" opacity="0.72"/>
+  <path d="M96 54 L104 26 L78 40 Z" fill="#f39c52"/>
+  <path d="M95 50 L99 33 L83 42 Z" fill="#f9a8d4" opacity="0.72"/>
+  <!-- Head -->
+  <ellipse cx="64" cy="70" rx="38" ry="33" fill="url(#fur)"/>
+  <!-- Tabby stripes -->
+  <path d="M57 41 V49 M64 39 V50 M71 41 V49" stroke="#b45309" stroke-width="3.2" stroke-linecap="round" opacity="0.75"/>
+  <!-- Cheeks -->
+  <ellipse cx="40" cy="78" rx="6.5" ry="3.8" fill="#fb7185" opacity="0.6"/>
+  <ellipse cx="88" cy="78" rx="6.5" ry="3.8" fill="#fb7185" opacity="0.6"/>
+  <!-- Eyes -->
+  <circle cx="49" cy="68" r="5.2" fill="#18181f"/>
+  <circle cx="47.2" cy="66.2" r="1.9" fill="#ffffff"/>
+  <circle cx="79" cy="68" r="5.2" fill="#18181f"/>
+  <circle cx="77.2" cy="66.2" r="1.9" fill="#ffffff"/>
+  <!-- Round glasses -->
+  <circle cx="49" cy="68" r="10.5" fill="none" stroke="#fef3c7" stroke-width="2.2"/>
+  <circle cx="79" cy="68" r="10.5" fill="none" stroke="#fef3c7" stroke-width="2.2"/>
+  <path d="M59.5 68 H68.5" stroke="#fef3c7" stroke-width="2.2"/>
+  <!-- Nose + :3 smile -->
+  <polygon points="64,74 60.5,77.5 67.5,77.5" fill="#f472b6"/>
+  <path d="M57 81 Q60.5 85.5 64 81 Q67.5 85.5 71 81" fill="none" stroke="#3f2314" stroke-width="2.4" stroke-linecap="round"/>
+  <!-- Tiny sparkle star -->
+  <path d="M106 32 l1.5 4.5 4.5 1.5 -4.5 1.5 -1.5 4.5 -1.5 -4.5 -4.5 -1.5 4.5 -1.5z" fill="#fde68a"/>
+</svg>

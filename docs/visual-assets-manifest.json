@@ -267,6 +267,36 @@
       "status": "active",
       "summary": "暗色叠层等距 GPU 硅片张量阵列，作为系统架构与项目实验的克制底纹。",
       "summary_en": "Stacked isometric obsidian silicon tensor tiles backing the Architecture board."
+    },
+    {
+      "id": "lounge-cozy-cafe",
+      "filename": "lounge-cozy-cafe.svg",
+      "url": "/visuals/lounge-cozy-cafe.svg",
+      "category": "anime",
+      "recommended_slot": "hero",
+      "style": "星夜茶话猫 · Cozy Torch Café",
+      "style_en": "Cozy Rooftop · Torch Café Cat",
+      "surface": "公开聊天室 (/lounge)",
+      "surface_en": "Public Chat Room (/lounge)",
+      "generator": "Code Vector SVG",
+      "status": "active",
+      "summary": "戴圆框眼镜的橘猫与暖橙灯笼、微光张量笔记本、热抹茶相伴的星夜天台茶话室横幅，矢量高清零失真。",
+      "summary_en": "Cute bespectacled tabby cat mascot with a warm ember lantern, glowing tensor laptop, and steaming matcha under a starry rooftop sky."
+    },
+    {
+      "id": "lounge-ember-cat",
+      "filename": "lounge-ember-cat.svg",
+      "url": "/visuals/lounge-ember-cat.svg",
+      "category": "anime",
+      "recommended_slot": "pipeline",
+      "style": "火苗小橘猫 · Ember Cat Mascot",
+      "style_en": "Cute Mascot · Ember Cat",
+      "surface": "聊天室吉祥物头像 (/lounge)",
+      "surface_en": "Chat Room Mascot Avatar (/lounge)",
+      "generator": "Code Vector SVG",
+      "status": "active",
+      "summary": "头顶小小火苗、戴圆框眼镜的 TorchCode 聊天室吉祥物头像，小尺寸依然轮廓清晰可爱。",
+      "summary_en": "TorchCode's cute ember-sprout tabby cat mascot icon wearing round glasses, crisp at any avatar size."
     }
   ]
 }

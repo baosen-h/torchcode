@@ -283,6 +283,35 @@ export function VisualAssetsStudio() {
     toast.success(zh ? "已删除自定义壁纸" : "Removed custom wallpaper");
   }
 
+  if (isGuest) {
+    return (
+      <main className="visual-assets-page">
+        <div className="visual-assets-shell">
+          <header className="visual-assets-header">
+            <div className="visual-assets-title-group">
+              <div className="visual-assets-kicker">
+                <Palette size={14} />
+                <span>{zh ? "公开演示站视觉方案已自动同步" : "Public Demo Visuals Synced"}</span>
+              </div>
+              <h1>{zh ? "视觉资产工坊仅对站点所有者开放" : "Visual Assets Studio is Owner-Only"}</h1>
+              <p>
+                {zh
+                  ? "公开体验站统一呈现当前精选视觉主题与动效；本地自部署 TorchCode 后即可自由切换全部壁纸、字体与动效资产。"
+                  : "The public demo showcases the curated site-wide visual theme automatically. Self-host TorchCode locally to customize wallpapers, fonts, and effects."}
+              </p>
+            </div>
+            <div className="visual-assets-header-actions">
+              <Link className="button button-primary" href="/">
+                <ArrowLeft size={14} />
+                {t("返回总览")}
+              </Link>
+            </div>
+          </header>
+        </div>
+      </main>
+    );
+  }
+
   return (
     <main className="visual-assets-page">
       <div className="visual-assets-shell">
