@@ -221,6 +221,20 @@
   ],
   "changes": [
     {
+      "id": "complete-english-i18n-and-readme-screenshots",
+      "date": "2026-12-25",
+      "title": {
+        "zh-CN": "补齐英文模式全部 187 处缺失译文、分类与项目简介翻译，并重拍全套英文/中文 README 截图",
+        "en": "Complete all 187 missing English translations (editor modes, categories, projects) and refresh README screenshots"
+      },
+      "summary": {
+        "zh-CN": "全量扫描并彻底修复英文模式下残留中文的问题（许愿 `d6f2d033acb8`）：1) 在 `web/src/lib/i18n.tsx` 中将 `categoryLabel` 升级为对任意无 `name_en` 的分类自动回退到 `t(name_zh || name)`，在 `web/src/components/projects-library.tsx` 中对项目简介调用 `t(...)`，并将 `problem-packs/demo-cs336-assignment1.json` 的 5 道示例题归入内置领域以避免侧栏出现重复中文域名；2) 在 `web/src/lib/translations.ts` 中一次性补齐全部 187 条缺失英文译文（包含编辑器 `完整代码`/`轻松学`、项目状态 `待探索`/`已看懂`、全部两级领域/子类名称、CS336 Assignment 1 简介以及文档/题集/架构/许愿池/环境页文案，零重复键）；3) 重新构建并实拍中英文暗色高清 README 截图，逐张人工查验确认英文模式下零中文残留。",
+        "en": "Audited and fixed all untranslated Chinese strings in English mode (wish `d6f2d033acb8`): 1) Updated `categoryLabel` in `web/src/lib/i18n.tsx` to translate any category lacking `name_en` via `t(name_zh || name)`, wrapped project descriptions with `t(...)` in `web/src/components/projects-library.tsx`, and aligned `demo-cs336-assignment1.json` categories to built-in domains so no duplicate Chinese domains appear in the sidebar; 2) Added all 187 missing English translations to `web/src/lib/translations.ts` (including `Full Code`/`Easy Learn`, `To Explore`/`Understood`, all standard 2-level categories, CS336 Assignment 1 description, and documents/study-plans/architecture/wishlist/environments labels with zero duplicate keys); 3) Rebuilt and recaptured fresh EN/ZH Dark Mode README screenshots and visually verified zero untranslated Chinese across all four English captures."
+      },
+      "problemKey": "torchcode-build.i18n-fallback-category-label",
+      "problemId": "custom_cea93299412c566e83d8917a0e48e25e"
+    },
+    {
       "id": "remove-mcp-and-auto-sync-public-demo-routing",
       "date": "2026-12-25",
       "title": {

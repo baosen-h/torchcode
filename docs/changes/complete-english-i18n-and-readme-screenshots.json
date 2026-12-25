@@ -1,0 +1,50 @@
+{
+  "change": {
+    "id": "complete-english-i18n-and-readme-screenshots",
+    "date": "2026-12-25",
+    "title": {
+      "zh-CN": "补齐英文模式全部 187 处缺失译文、分类与项目简介翻译，并重拍全套英文/中文 README 截图",
+      "en": "Complete all 187 missing English translations (editor modes, categories, projects) and refresh README screenshots"
+    },
+    "summary": {
+      "zh-CN": "全量扫描并彻底修复英文模式下残留中文的问题（许愿 `d6f2d033acb8`）：1) 在 `web/src/lib/i18n.tsx` 中将 `categoryLabel` 升级为对任意无 `name_en` 的分类自动回退到 `t(name_zh || name)`，在 `web/src/components/projects-library.tsx` 中对项目简介调用 `t(...)`，并将 `problem-packs/demo-cs336-assignment1.json` 的 5 道示例题归入内置领域以避免侧栏出现重复中文域名；2) 在 `web/src/lib/translations.ts` 中一次性补齐全部 187 条缺失英文译文（包含编辑器 `完整代码`/`轻松学`、项目状态 `待探索`/`已看懂`、全部两级领域/子类名称、CS336 Assignment 1 简介以及文档/题集/架构/许愿池/环境页文案，零重复键）；3) 重新构建并实拍中英文暗色高清 README 截图，逐张人工查验确认英文模式下零中文残留。",
+      "en": "Audited and fixed all untranslated Chinese strings in English mode (wish `d6f2d033acb8`): 1) Updated `categoryLabel` in `web/src/lib/i18n.tsx` to translate any category lacking `name_en` via `t(name_zh || name)`, wrapped project descriptions with `t(...)` in `web/src/components/projects-library.tsx`, and aligned `demo-cs336-assignment1.json` categories to built-in domains so no duplicate Chinese domains appear in the sidebar; 2) Added all 187 missing English translations to `web/src/lib/translations.ts` (including `Full Code`/`Easy Learn`, `To Explore`/`Understood`, all standard 2-level categories, CS336 Assignment 1 description, and documents/study-plans/architecture/wishlist/environments labels with zero duplicate keys); 3) Rebuilt and recaptured fresh EN/ZH Dark Mode README screenshots and visually verified zero untranslated Chinese across all four English captures."
+    }
+  },
+  "problem": {
+    "key": "torchcode-build.i18n-fallback-category-label",
+    "title": "实现支持双语字段与词典回退的分类显示名解析器",
+    "title_en": "Resolve Localized Category Display Labels with Dictionary Fallback",
+    "difficulty": "Easy",
+    "categories": [
+      "Web 开发与数据工程/前端界面与交互设计"
+    ],
+    "description": "当分类记录在数据库中可能缺少 `name_en` 字段时，英文模式下不应只对写死的 7 个旧分类查词典，而应统一对未提供 `name_en` 的分类回退查询翻译词典。请实现 `resolve_category_label(category: dict, locale: str, dictionary: dict[str, str]) -> str`。\n\n### 函数签名\n```python\ndef resolve_category_label(\n    category: dict,\n    locale: str,\n    dictionary: dict[str, str],\n) -> str:\n    pass\n```\n\n### 行为要求\n- 去除字段首尾空白；`locale == 'zh-CN'` 时优先返回非空 `name_zh`，否则回退到 `name`。\n- 英文模式（`locale != 'zh-CN'`）时：优先返回非空 `name_en`；若为空，则用 `name_zh` 或 `name` 作为键查 `dictionary`，命中则返回译文，未命中则返回原名。",
+    "description_en": "When database category records omit `name_en`, English mode should fall back to the translation dictionary for any category instead of a tiny hardcoded allowlist. Implement `resolve_category_label(category: dict, locale: str, dictionary: dict[str, str]) -> str`.\n\n### Signature\n```python\ndef resolve_category_label(\n    category: dict,\n    locale: str,\n    dictionary: dict[str, str],\n) -> str:\n    pass\n```\n\n### Requirements\n- Strip surrounding whitespace. When `locale == 'zh-CN'`, prefer non-empty `name_zh`, falling back to `name`.\n- When `locale != 'zh-CN'`, prefer non-empty `name_en`; otherwise look up `name_zh` or `name` in `dictionary` and fall back to the raw label if absent.",
+    "examples": [
+      {
+        "input": "resolve_category_label({'name': 'Transformer 结构', 'name_zh': 'Transformer 结构', 'name_en': ''}, 'en', {'Transformer 结构': 'Transformer Architecture'})",
+        "output": "'Transformer Architecture'",
+        "explanation": "name_en 为空时自动命中词典返回英文名。",
+        "explanation_en": "Falls back to the dictionary when name_en is blank."
+      }
+    ],
+    "initial_code": "# ✏️ YOUR IMPLEMENTATION HERE\n\ndef resolve_category_label(\n    category: dict,\n    locale: str,\n    dictionary: dict[str, str],\n) -> str:\n    pass\n",
+    "solution": "### 背景与直觉\n固定白名单会随着新分类导入迅速过期。把 `name_en` 缺失统一交由词典回退处理，才能保证新增子类在英文模式下立即生效。\n\n### 核心思路与手算推演\n先对 `name`、`name_zh`、`name_en` 做 `.strip()` 清洗；中文模式返回 `name_zh or name`；英文模式先看 `name_en`，为空则以 `zh_key = name_zh or name` 查 `dictionary.get(zh_key, zh_key)`。\n\n### 完整代码\n```python\ndef resolve_category_label(\n    category: dict,\n    locale: str,\n    dictionary: dict[str, str],\n) -> str:\n    name = str(category.get('name') or '').strip()\n    name_zh = str(category.get('name_zh') or '').strip()\n    name_en = str(category.get('name_en') or '').strip()\n    zh_label = name_zh or name\n    if locale == 'zh-CN':\n        return zh_label\n    if name_en:\n        return name_en\n    return dictionary.get(zh_label, zh_label)\n```\n\n### 复杂度分析\n哈希表查询，时间与空间复杂度均为 `O(1)`。\n\n### 常见误区\n- 未做 `.strip()` 导致 `'   '` 被误判为有效的 `name_en`。\n\n**一句话记住**：中文优先 `name_zh`，英文优先 `name_en`，缺省一律走词典回退。",
+    "solution_en": "### Context & Intuition\nHardcoded allowlists rot whenever new categories are imported. Falling back to the translation dictionary keeps English mode complete automatically.\n\n### Core Idea & Hand-Worked Trace\nTrim `name`, `name_zh`, and `name_en`. Return `name_zh or name` in `zh-CN`; otherwise return `name_en` if non-empty, else `dictionary.get(zh_label, zh_label)`.\n\n### Complete Code\n```python\ndef resolve_category_label(\n    category: dict,\n    locale: str,\n    dictionary: dict[str, str],\n) -> str:\n    name = str(category.get('name') or '').strip()\n    name_zh = str(category.get('name_zh') or '').strip()\n    name_en = str(category.get('name_en') or '').strip()\n    zh_label = name_zh or name\n    if locale == 'zh-CN':\n        return zh_label\n    if name_en:\n        return name_en\n    return dictionary.get(zh_label, zh_label)\n```\n\n### Complexity Analysis\n`O(1)` dictionary lookup.\n\n### Common Pitfalls\n- Treating whitespace-only `name_en` as a valid English label.\n\n**Key Takeaway**: Strip fields, prefer explicit `name_en`, and fall back to dictionary lookup for every category.",
+    "test_cases": [
+      {
+        "id": "english_dictionary_fallback",
+        "name": "英文模式缺 name_en 时命中词典并忽略空白 name_en",
+        "enabled": true,
+        "code": "d = {'Transformer 结构': 'Transformer Architecture'}\nassert resolve_category_label({'name': 'Transformer 结构', 'name_en': '   '}, 'en', d) == 'Transformer Architecture'\nassert resolve_category_label({'name': '自定义', 'name_en': ''}, 'en', d) == '自定义'"
+      },
+      {
+        "id": "explicit_and_zh_priority",
+        "name": "显式 name_en 与中文模式优先级正确",
+        "enabled": true,
+        "code": "d = {'优化与训练': 'Fallback'}\nassert resolve_category_label({'name': '优化与训练', 'name_en': 'Optimization & training'}, 'en', d) == 'Optimization & training'\nassert resolve_category_label({'name': 'opt', 'name_zh': '优化与训练', 'name_en': 'Optimization'}, 'zh-CN', d) == '优化与训练'"
+      }
+    ]
+  }
+}

@@ -188,8 +188,6 @@ export function translate(message: string, ...values: Value[]) {
   return translateFor(browserLocale(), message, ...values);
 }
 
-const DEFAULT_CATEGORY_NAMES = new Set(["基础算子", "损失函数", "归一化与正则化", "模型结构", "优化与训练", "推理与分词", "训练调试"]);
-
 type LanguageContextValue = { categoryLabel: (category: CategoryNames) => string; locale: Locale; setLocale: (locale: Locale) => void; t: Translator };
 const LanguageContext = createContext<LanguageContextValue | null>(null);
 
@@ -228,7 +226,8 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
 
   const categoryLabel = useCallback(({ name, name_zh, name_en }: CategoryNames) => {
     if (locale === "zh-CN") return name_zh || name;
-    return name_en || (DEFAULT_CATEGORY_NAMES.has(name) ? t(name) : name);
+    if (name_en) return name_en;
+    return t(name_zh || name);
   }, [locale, t]);
 
   const value = useMemo(() => ({ locale, setLocale, t, categoryLabel }), [locale, t, categoryLabel]);

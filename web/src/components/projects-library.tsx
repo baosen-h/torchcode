@@ -508,8 +508,8 @@ export function ProjectsLibrary({
                           <span className="projects-env-badge is-ready">{t("真实数据 ({0})", clips.length)}</span>
                         )}
                       </div>
-                      <p className="project-row-desc" title={project.description || ""}>
-                        {project.description || "\u00a0"}
+                      <p className="project-row-desc" title={project.description ? t(project.description) : ""}>
+                        {project.description ? t(project.description) : "\u00a0"}
                       </p>
                       <div className="project-row-stats">
                         <span className="project-row-stat-main">
