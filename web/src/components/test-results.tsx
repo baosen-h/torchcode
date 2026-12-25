@@ -7,67 +7,6 @@ import { Progress } from "@/lib/api";
 import { useLanguage } from "@/lib/i18n";
 import { playSfx } from "@/lib/sound-engine";
 
-export type LineProbeEntry = {
-  name: string;
-  kind: "tensor" | "ndarray" | "scalar" | "collection";
-  shape?: number[];
-  dtype?: string;
-  device?: string;
-  numel?: number;
-  min?: number | string;
-  max?: number | string;
-  mean?: number | string;
-  true_ratio?: number;
-  value?: number | string | boolean;
-  summary?: string;
-  has_nan?: boolean;
-  has_inf?: boolean;
-  sample?: (number | string | boolean)[];
-};
-
-export type LineProbeRecord = {
-  line: number;
-  hits: number;
-  has_nan?: boolean;
-  has_inf?: boolean;
-  entries: LineProbeEntry[];
-};
-
-export type LineProbePayload = {
-  lines: Record<string, LineProbeRecord>;
-  error_line: number | null;
-  error_msg?: string | null;
-  capped?: boolean;
-  events?: number;
-  test_name?: string;
-};
-
-export function formatProbeEntryCompact(entry: LineProbeEntry): string {
-  const prefix = entry.name === "return" ? "return" : entry.name;
-  if (entry.kind === "tensor" || entry.kind === "ndarray") {
-    const shape = `(${(entry.shape ?? []).join(", ")})`;
-    const shortType = (entry.dtype || "").replace("float", "f").replace("int", "i").replace("bfloat", "bf");
-    const flags = [entry.has_nan ? "NaN!" : "", entry.has_inf ? "Inf!" : ""].filter(Boolean).join(" ");
-    const range =
-      entry.true_ratio !== undefined
-        ? `${Math.round(entry.true_ratio * 100)}% True`
-        : entry.min !== undefined && entry.max !== undefined
-          ? `[${entry.min}..${entry.max}]`
-          : "";
-    return `${prefix}: ${entry.kind === "tensor" ? "Tensor" : "ndarray"}${shape} ${shortType} ${range} ${flags}`.trim();
-  }
-  if (entry.kind === "scalar") {
-    return `${prefix} = ${String(entry.value)}`;
-  }
-  return `${prefix}: ${entry.summary ?? ""}`.trim();
-}
-
-export function formatProbeRecordInline(rec: LineProbeRecord): string {
-  const parts = rec.entries.slice(0, 2).map(formatProbeEntryCompact);
-  const hitsSuffix = rec.hits > 1 ? ` ×${rec.hits}` : "";
-  return `  -> ${parts.join(" | ")}${hitsSuffix}`;
-}
-
 export type SubmissionResponse = {
   success: boolean;
   mode?: "run" | "tests";
@@ -79,7 +18,6 @@ export type SubmissionResponse = {
   total: number;
   total_time_ms?: number;
   progress?: Progress;
-  line_probes?: LineProbePayload | null;
   tests: {
     name: string;
     code: string;

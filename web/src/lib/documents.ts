@@ -142,9 +142,7 @@ export type AnswerArea = {
   width: number;
   height: number;
   paper: AnswerAreaPaper;
-  kind?: "note" | "code";
   text: string;
-  code?: string;
   strokes: DrawingStroke[];
   images?: string[];
   collapsed?: boolean;

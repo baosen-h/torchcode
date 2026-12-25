@@ -44,15 +44,19 @@
         "web/public/problem-import/category-plan.md",
         "web/src/components/workspace-split.tsx",
         "web/src/components/project-export-modal.tsx",
+        "web/src/components/projects-library.tsx",
         "web/src/components/compact-category-filter.tsx",
+        "web/src/components/problem-library.tsx",
         "web/src/components/random-problem.tsx",
         "web/src/components/ui.tsx",
         "web/src/app/globals.css",
         "web/src/components/category-manager.tsx",
         "web/src/app/documents.css",
         "web/src/app/architecture.css",
+        "web/src/components/task-workspace.tsx",
         "web/src/lib/api.ts",
         "web/src/components/test-results.tsx",
+        "web/src/components/study-plans.tsx",
         "web/src/app/library.css",
         "web/src/lib/code-highlight.ts",
         "web/src/components/markdown-content.tsx",
@@ -63,6 +67,7 @@
         "web/src/components/document-drawing-panel.tsx",
         "web/src/components/pdf-reader.tsx",
         "web/src/components/document-reader.tsx",
+        "web/src/components/document-library.tsx",
         "web/src/components/document-cover.tsx",
         "web/src/components/document-organization-agent.tsx",
         "web/public/problem-import/format.md",
@@ -103,6 +108,8 @@
         "web/src/components/ui/haulix-widgets.tsx",
         "web/src/app/theme-harborline.css",
         "web/src/app/(workspace)/page.tsx",
+        "web/src/app/home.css",
+        "web/src/components/home-cockpit.tsx",
         "web/src/components/task-form.tsx",
         "web/src/components/architecture-overview.tsx",
         "web/public/covers/cover-systems.jpg",
@@ -123,11 +130,7 @@
         "web/src/components/visual-assets-studio.tsx",
         "web/src/components/visual-theme-provider.tsx",
         "web/src/lib/visual-assets.ts",
-        "web/src/app/visual-assets.css",
-        "web/src/components/worksheet-host.tsx",
-        "web/src/components/worksheet-code-block.tsx",
-        "web/src/components/worksheet-index-drawer.tsx",
-        "web/src/app/worksheet.css"
+        "web/src/app/visual-assets.css"
       ]
     },
     {
@@ -156,8 +159,7 @@
         "api/wishes.py",
         "api/tests/test_wishes.py",
         "api/problem_annotations.py",
-        "api/tests/test_problem_annotations.py",
-        "api/tensor_probe.py"
+        "api/tests/test_problem_annotations.py"
       ]
     }
   ],
@@ -219,48 +221,6 @@
   ],
   "changes": [
     {
-      "id": "computable-worksheet-and-inline-tensor-probe",
-      "date": "2026-12-25",
-      "title": {
-        "zh-CN": "重构为单一「可计算工作表」与行内逐行张量探针，永久删除五房间旧外壳与玩具面板",
-        "en": "Rebuild around the Computable Worksheet & inline per-line sys.settrace Tensor Probe, permanently deleting the 5-room shell and toy panels"
-      },
-      "summary": {
-        "zh-CN": "严格按第一性原理范式协议落地两大核心机制并执行全量清理：1) 后端新增 `api/tensor_probe.py`（基于受限 `sys.settrace` 的逐行张量与变量探针，严格只追踪 `<user_code>`，单次运行上限 5,000 行事件并自动脱钩，首次 NaN/Inf 锁存，支持所有内置题、自定义题及 `POST /api/worksheet/probe` 页内代码块），并在第 1 条用例通过但后续用例失败时自动对首个失败用例重新采样，确保每行代码旁直接显示真实运行时的 `shape / dtype / [min..max] / NaN / sample`；2) 将整站重构为单一连续表面「可计算工作表（`WorksheetHost` + `WorksheetCodeBlock` + `WorksheetIndexDrawer`）」：`/` 首屏即直接打开你的活跃工作表（项目、可计算 PDF、题集或算子代码块），PDF 切开缝隙（`SplicedGapOverlay`）支持一键转为可运行 Python 代码块并直接输出逐行张量探针，项目工作表在同一垂直流中串联全部模块代码块与底部 `experiment.py` 本机运行块（修改上游模块自动标脏提示重跑），且仅聚焦代码块挂载 Monaco（其余块以轻量静态代码+行内探针保持流畅滚动）；3) 永久删除 `home-cockpit.tsx`、`neural-atlas.tsx`、`tensor-microscope.tsx`、`task-workspace.tsx`、`problem-library.tsx`、`study-plans.tsx`、`projects-library.tsx`、`document-library.tsx` 及其 3 份独立 CSS，旧 URL 全部无损接入统一工作表，顶栏收敛为单一「工作表」入口。",
-        "en": "Executed the first-principles paradigm shift and full Kill List cleanup: 1) Added `api/tensor_probe.py`, a bounded `sys.settrace` per-line tensor & variable probe strictly scoped to `<user_code>` (5,000-event cap with clean detach, first-NaN/Inf latching, automatic re-probe on first failing test, plus `POST /api/worksheet/probe` for ad-hoc spliced PDF code blocks) wired into both `api/execution_worker.py` and `torch_judge/web_engine.py`; 2) Rebuilt the workspace around one continuous primitive — the Computable Worksheet (`WorksheetHost`, `WorksheetCodeBlock`, `WorksheetIndexDrawer`) — where `/` opens directly into your active Worksheet on first paint, inline Monaco decorations render real per-line `Tensor(shape) dtype [min..max]` telemetry beside every executed line (with active-on-click Monaco hydration), PDF page splices (`SplicedGapOverlay`) convert directly into executable Python blocks with inline probes, and Project Worksheets stack all linked modules above an inline `experiment.py` System Run Block with stale-module detection; 3) Permanently deleted `home-cockpit.tsx`, `neural-atlas.tsx`, `tensor-microscope.tsx`, `task-workspace.tsx`, `problem-library.tsx`, `study-plans.tsx`, `projects-library.tsx`, `document-library.tsx`, and their 3 stylesheets, routing all legacy URLs seamlessly into the unified Worksheet."
-      },
-      "problemKey": "torchcode-build.bounded-line-tensor-probe",
-      "problemId": "custom_ef303b84423156339b0241cf2e207dd0"
-    },
-    {
-      "id": "point-of-no-return-neural-atlas-and-tensor-microscope",
-      "date": "2026-12-25",
-      "title": {
-        "zh-CN": "颠覆传统 SaaS 首页范式：上线全屏「活体神经星图宇宙」与 Bret Victor 级「交互式张量显微镜」",
-        "en": "Paradigm Shift from SaaS Dashboard: Launch Full-Viewport Living Neural Atlas & Bret Victor-Style Interactive Tensor Microscope"
-      },
-      "summary": {
-        "zh-CN": "彻底打破传统刷题站「KPI 方框 + 表格」的旧范式，从第一性原理重构 TorchCode 的认知界面：1) 将首页 `/` 默认视图升级为 60fps 全屏「活体神经星图宇宙（Neural Atlas）」——全库 190+ 道 ML/系统算子按真实领域星团与黄金螺旋分布为星点与弯曲突触连线，已通过算子如余烬恒星点亮并支持一键发射「前向信号脉冲波」，进行中前沿带雷达呼吸环，支持画布惯性平移、光标缩放、节点弹簧拖拽、景深聚焦悬停准星、关键词磁吸检索、星团镜头平滑飞跃、右侧硬件级节点检视仪，且同时雕琢深色天文台与浅色瑞士蓝图双美学；2) 从零打造纯浏览器实时 60fps 数值计算的「交互式张量显微镜（Tensor Microscope）」，同时接入首页与每一道题目的代码工作台右侧（按题干自动匹配最相关仪器）：包含可上下直接拖拽 Q/K 矩阵数值的注意力与 Top-p 通量图（实时算香农熵与权重热力图）、RoPE 复平面三频旋转示波器（拖动平移验证 +k 直观证明相对距离不变性）、张量步幅与 FlashAttention SRAM 分块 1D HBM 显存透视仪、以及可拖拽离群峰的 LayerNorm/RMSNorm 与真位级 BF16/FP16/INT8 量化误差仪；3) 顶栏右上保留「星图宇宙 / 张量显微镜 / 经典总览」一键切换。",
-        "en": "Replaced the conventional SaaS KPI-card homepage paradigm from first principles with two original computational instruments: 1) Made `/` open directly into the 60fps full-viewport Living Neural Atlas — mapping every ML & systems problem into golden-angle domain constellations with curved synaptic axons, glowing compiled ember stars, radar-pulsing active frontiers, one-click animated Forward-Pass photon waves, inertia pan & cursor-centered zoom, elastic node spring-dragging, cinema rack-focus hover reticles, constellation camera fly-to, live search spotlighting, a hardware-styled Node Inspector dock, and tailored Dark Observatory + Light Swiss Blueprint aesthetics; 2) Built a real 60fps direct-manipulation Tensor Microscope computational lab accessible both on `/` and embedded inside every Problem Workbench (auto-selecting the relevant instrument): draggable Q/K matrix scrubbers with live SVG Attention & Top-p Flux + Shannon entropy, 3-frequency RoPE complex-plane oscilloscopes with a live +k relative-distance invariance proof scrubber, Logical 2D-to-1D HBM Stride & FlashAttention SRAM Tile X-Ray, and draggable outlier activations with live LayerNorm/RMSNorm + true bit-level BF16/FP16/INT8 quantization error & SNR telemetry."
-      },
-      "problemKey": "torchcode-build.attention-flux-and-rope-invariance",
-      "problemId": "custom_2ec5e3935f325456ad6581b286dbd5d3"
-    },
-    {
-      "id": "flagship-spotlight-command-center-zen-workbench",
-      "date": "2026-12-25",
-      "title": {
-        "zh-CN": "上线全站指针追踪聚光灯、顶栏快捷调色盘、Raycast 级 ⌘K 命令中心、动态张量流首屏与做题沉浸专注模式",
-        "en": "Launch site-wide pointer spotlight lighting, Header Quick Craft popover, Raycast-grade ⌘K Command Center, kinetic Hero tensor flow, and Zen Focus Workbench"
-      },
-      "summary": {
-        "zh-CN": "围绕「品位、易用性、酷炫感与创新体验零妥协」交付 5 项旗舰级全站升级：1) 零重渲染 GPU 指针追踪聚光光效（Pointer Spotlight）：鼠标划过首页 Hero、指标卡、Bento 面板、项目卡、视觉资产卡与架构节点时，表面细腻亮起随品牌主色联动的物理微光折射，完全尊重系统减弱动画偏好；2) 顶部导航栏新增「快捷外观调色盘」弹窗：在任意做题页或文档页 1 键实时切换 6 套品牌色板（Torch Ember / Gemini / Claude / ChatGPT 翡翠 / Linear 靛蓝 / 樱花绯红）、4 套卡片材质（含 Apple 液态玻璃）与 4 套氛围质感层（含 Awwwards 胶片颗粒与顶部天光）；3) 升级 ⌘K 为 Raycast 级分组命令中心：按「快速导航 / 即时外观与氛围 / 直达题目」分组，支持直接键入 `glass`、`gemini`、`胶片` 等关键词瞬间换肤或触发特效，并补全视觉资产工坊与总览直达；4) 首页 Hero 叠加矢量动态张量计算图脉冲与实时连续练习/外观工坊入口，算子掌握矩阵同步展示精确完成百分比；5) 做题工作台新增「沉浸专注模式（Alt+Z）」一键折叠顶栏释放全屏视野、AC 全通过时自动绽放庆祝动效与提示音，并修复 Monaco 代码编辑器实时联动视觉工坊代码字族与连字（fontLigatures）。",
-        "en": "Delivered five flagship zero-compromise upgrades across the workspace: 1) Zero-re-render GPU pointer-tracked specular spotlight lighting across Hero, KPI cards, Bento panels, project cards, studio cards, and architecture nodes synced to your active brand accent; 2) Header Quick Appearance Craft popover for 1-click live switching of 6 brand palettes, 4 card surfaces (including Apple Liquid Glass), and 4 pro surface textures (including Film Grain & Top Spotlight) from any page; 3) Raycast-grade grouped ⌘K Command Center (`Navigate` / `Instant Studio Craft` / `Problems`) letting users type `glass`, `gemini`, or `grain` to restyle live plus footer key hints; 4) Kinetic vector neural-flow SVG animation, live streak + Visual Studio shortcut chips in the Overview Hero, and exact percentage telemetry in the Operator Mastery Matrix; 5) Task Workbench Zen Focus Mode (`Alt+Z`), automatic AC celebration bursts + success chime when all tests pass, and live Monaco editor sync with Visual Studio code fonts & ligatures."
-      },
-      "problemKey": "torchcode-build.pointer-spotlight-coordinates",
-      "problemId": "custom_1224b34d769d54d686e509e3428461d4"
-    },
-    {
       "id": "askai-memory-font-metrics-ui-surfaces-and-pager",
       "date": "2026-12-25",
       "title": {
@@ -268,8 +228,8 @@
         "en": "Remember Ask Web AI mode, fix narrow CJK fonts, launch UI Craft & Brand Palette Studio, and paginate all visual asset catalogs"
       },
       "summary": {
-        "zh-CN": "一次交付 5 项高频体验升级：1) 题目与文档「问 Web AI」弹窗记忆用户上次选择的讲解模式（如「图解模式」或「讲解题目」），不再每次打开或点「只问这处」时强行重置回「批改题解」；同时为单段精准提问新增 Markdown 行内代码剥离匹配，彻底修复含反引号句子的「附近上下文 (±8行) 暂无」问题；2) 定位并修复部分界面字体显得偏窄的根因——将 `Comic Neue` 的默认中文搭配由偏窄海报体（站酷黄油体）升级为 1:1 方形宽度的圆润动漫字库（`M PLUS Rounded 1c` + 幼圆/思源黑体），并为所有表达性艺术字注入光学字距与标题负字距重置；3) 在视觉资产工坊新增第 5 个主标签「组件与色板 (24)」，支持一键全站切换 6 套旗舰品牌强调色板（Torch Ember / Gemini / Claude / ChatGPT 翡翠 / Linear 靛蓝 / 樱花绯红）、6 套卡片材质（含 Apple 液态玻璃、悬浮柔影、建筑线框、棱镜光沿、柔润大圆角）、4 套输入框/搜索框皮肤、4 套按钮/胶囊风格与 4 套顶级氛围质感层（Awwwards 胶片颗粒、Vercel 顶部天光、工程点阵），并内置「顶级站点资产标杆指南」；4) 抽离通用 `<VisualAssetPager />` 分页控件，为壁纸画廊、UI 图标库、字体库、动效库与组件材质库全面提供上一页/页码/下一页切换与分类筛选。",
-        "en": "Delivered five focused upgrades: 1) Persisted the user's last selected Ask Web AI mode across both Problem and Document modals (no longer resetting to Solution Review when reopening or using Focused Ask) and added Markdown-stripped prose matching so backticked sentences reliably capture surrounding context; 2) Fixed narrow CJK display typography by replacing the condensed poster CJK fallback in `Comic Neue` with 1:1 square-width rounded anime CJK (`M PLUS Rounded 1c`) and adding optical tracking and heading letter-spacing compensation for all expressive UI fonts; 3) Launched a new 5th Studio tab — UI Craft & Palettes (24 assets) — offering live site-wide presets for 6 flagship Brand Accent Palettes (Torch Ember, Gemini, Claude, ChatGPT Emerald, Linear Indigo, Sakura), 6 Card Surfaces (including Apple Liquid Glass & Prism Rim), 4 Input & Search Box skins, 4 Button & Pill styles, and 4 Pro Surface Polish overlays (Awwwards Film Grain, Top Ambient Spotlight, Blueprint Dots), plus a collapsible Flagship Web Asset Benchmark Guide; 4) Built a reusable `<VisualAssetPager />` pagination control wired into Wallpapers, UI Icons, Fonts, Effects, and UI Craft catalogs."
+        "zh-CN": "一次交付 5 项高频体验升级：1) 题目与文档「问 Web AI」弹窗记忆用户上次选择的讲解模式（如「图解模式」或「讲解题目」），不再每次打开或点「只问这处」时强行重置回「批改题解」；同时为单段精准提问新增 Markdown 行内代码剥离匹配，彻底修复含反引号句子的「附近上下文 (±8行) 暂无」问题；2) 定位并修复部分界面字体显得偏窄的根因——将 `Comic Neue` 的默认中文搭配由偏窄海报体（站酷黄油体）升级为 1:1 方形宽度的圆润动漫字库（`M PLUS Rounded 1c` + 幼圆/思源黑体），并为所有表达性艺术字注入光学字距与标题负字距重置；3) 在视觉资产工坊新增第 5 个主标签「组件与色板 (24)」，支持一键全站切换 6 套旗舰品牌强调色板（Torch Ember / Gemini / Claude / ChatGPT 翡翠 / Linear 靛蓝 / 樱花绯红）、6 套卡片材质（含 Apple 液态玻璃、悬浮柔影、建筑线框、棱镜光沿、柔润大圆角）、4 套输入框/搜索框皮肤、4 套按钮/胶囊风格与 4 套顶级氛围质感层（Awwwards 胶片颗粒、Vercel 顶部天光、工程点阵），并内置「顶级站点资产标杆指南」；4) 抽离通用 `<VisualAssetPager />` 分页控件，为壁纸画廊、UI 图标库、字体库、动效库与组件材质库全面提供上一页/页码/下一页切换与分类筛选。（已按用户反馈完整回滚后续实验改动并恢复至此稳定基线。）",
+        "en": "Delivered five focused upgrades: 1) Persisted the user's last selected Ask Web AI mode across both Problem and Document modals (no longer resetting to Solution Review when reopening or using Focused Ask) and added Markdown-stripped prose matching so backticked sentences reliably capture surrounding context; 2) Fixed narrow CJK display typography by replacing the condensed poster CJK fallback in `Comic Neue` with 1:1 square-width rounded anime CJK (`M PLUS Rounded 1c`) and adding optical tracking and heading letter-spacing compensation for all expressive UI fonts; 3) Launched a new 5th Studio tab — UI Craft & Palettes (24 assets) — offering live site-wide presets for 6 flagship Brand Accent Palettes (Torch Ember, Gemini, Claude, ChatGPT Emerald, Linear Indigo, Sakura), 6 Card Surfaces (including Apple Liquid Glass & Prism Rim), 4 Input & Search Box skins, 4 Button & Pill styles, and 4 Pro Surface Polish overlays (Awwwards Film Grain, Top Ambient Spotlight, Blueprint Dots), plus a collapsible Flagship Web Asset Benchmark Guide; 4) Built a reusable `<VisualAssetPager />` pagination control wired into Wallpapers, UI Icons, Fonts, Effects, and UI Craft catalogs. (Restored to this verified baseline after reverting subsequent experimental changes per user feedback.)"
       },
       "problemKey": "torchcode-build.compact-ellipsis-pagination",
       "problemId": "custom_0e343fe3b0d1548e8d1caebd5f5395d2"

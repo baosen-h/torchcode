@@ -1088,15 +1088,6 @@ def create_app(database_path=None, environment_manager=None):
         _record_run_event(task_id, result)
         return result
 
-    @application.post("/api/worksheet/probe")
-    def probe_worksheet_code(request: SubmitRequest):
-        if request.language in ("c", "cpp"):
-            return run_c_or_cpp_code(request.code, language=request.language)
-        with environments.lease() as (environment, command):
-            result = run_custom_code(request.code, [], **({"command_prefix": command} if command else {}))
-        result["environment"] = {"id": environment["id"], "name": environment["name"]}
-        return result
-
     @application.get("/api/categories/export")
     def export_categories():
         return workspace().export_categories_snapshot(TASKS)

@@ -81,9 +81,7 @@ class AnswerArea(BaseModel):
     width: float = Field(default=1.0, ge=0.12, le=1.0)
     height: float = Field(default=0.26, ge=0.06, le=2.0)
     paper: Literal["grid", "lined", "blank"] = "grid"
-    kind: Literal["note", "code"] = "note"
     text: str = Field(default="", max_length=12000)
-    code: str = Field(default="", max_length=24000)
     strokes: list[DrawingStroke] = Field(default_factory=list, max_length=400)
     images: list[str] = Field(default_factory=list, max_length=20)
     collapsed: bool = False
@@ -451,9 +449,7 @@ def create_document_router(workspace):
                 "width": aw,
                 "height": ah,
                 "paper": area.paper,
-                "kind": area.kind,
                 "text": area.text,
-                "code": area.code,
                 "strokes": compact_stroke_list(area.strokes),
                 "images": [
                     u.strip()[:512]

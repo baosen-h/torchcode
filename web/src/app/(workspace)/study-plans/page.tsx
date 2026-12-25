@@ -1,10 +1,9 @@
-import { WorksheetHost } from "@/components/worksheet-host";
+import { StudyPlans } from "@/components/study-plans";
 import type { Library } from "@/lib/api";
 import { serverApi } from "@/lib/auth-server";
-
-export const dynamic = "force-dynamic";
+import "../../study-plans.css";
 
 export default async function StudyPlansPage() {
   const initialLibrary = await serverApi<Library>("/library?view=compact");
-  return <WorksheetHost initialLibrary={initialLibrary} openIndexFilter="plan" />;
+  return <StudyPlans initialLibrary={initialLibrary} />;
 }

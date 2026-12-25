@@ -167,10 +167,7 @@
           "torchcode-build.disambiguate-repo-path-chips",
           "torchcode-build.extract-surrounding-code-window",
           "torchcode-build.disambiguate-fenced-code-context",
-          "torchcode-build.compact-ellipsis-pagination",
-          "torchcode-build.pointer-spotlight-coordinates",
-          "torchcode-build.attention-flux-and-rope-invariance",
-          "torchcode-build.bounded-line-tensor-probe"
+          "torchcode-build.compact-ellipsis-pagination"
         ]
       },
       {
@@ -6148,114 +6145,6 @@
           "name": "非法 page_size 抛出 ValueError",
           "enabled": true,
           "code": "try:\n    build_pagination_view(10, 1, 0)\n    raise AssertionError('expected ValueError')\nexcept ValueError:\n    pass"
-        }
-      ]
-    },
-    {
-      "key": "torchcode-build.pointer-spotlight-coordinates",
-      "title": "为指针追踪卡片聚光灯计算局部坐标与边界衰减",
-      "title_en": "Compute Local Card Pointer Spotlight Coordinates and Clamped Glow Intensity",
-      "difficulty": "Easy",
-      "categories": [
-        "Web 开发与数据工程/前端界面与交互设计"
-      ],
-      "description": "在 Linear / Raycast 风格的卡片聚光灯交互中，需要根据鼠标视口坐标 `(client_x, client_y)` 和卡片边界矩形 `rect = (left, top, width, height)` 计算局部光照坐标，并给出用于平滑过渡的光照强度。请实现 `compute_spotlight_state(client_x: float, client_y: float, rect: tuple[float, float, float, float], margin: float = 40.0) -> dict`。\n\n### 函数签名\n```python\ndef compute_spotlight_state(client_x: float, client_y: float, rect: tuple[float, float, float, float], margin: float = 40.0) -> dict:\n    pass\n```\n\n### 行为要求\n- 解包 `left, top, width, height = rect`；若 `width <= 0` 或 `height <= 0` 或 `margin < 0`，抛出 `ValueError`。\n- 计算相对卡片左上角的局部坐标：`local_x = client_x - left`、`local_y = client_y - top`。\n- 计算鼠标到卡片矩形的欧氏距离 `dist`（在卡片内部或边上时 `dist = 0.0`）：\n  - `dx = max(0.0, left - client_x, client_x - (left + width))`\n  - `dy = max(0.0, top - client_y, client_y - (top + height))`\n  - `dist = (dx * dx + dy * dy) ** 0.5`\n- `inside = (dist == 0.0)`。\n- 光照强度 `intensity`：\n  - 若 `inside` 为真，为 `1.0`；\n  - 若 `margin == 0` 且不在内部，为 `0.0`；\n  - 否则按线性衰减 `max(0.0, 1.0 - dist / margin)`。\n- 返回包含 `local_x`、`local_y`、`inside`、`intensity`（保留浮点精度即可）与 `active`（`intensity > 0.0`）的字典。",
-      "description_en": "Linear/Raycast-style pointer spotlight cards transform viewport coordinates `(client_x, client_y)` relative to a card bounding box `rect = (left, top, width, height)` and compute smooth proximity falloff. Implement `compute_spotlight_state(client_x: float, client_y: float, rect: tuple[float, float, float, float], margin: float = 40.0) -> dict`.\n\n### Signature\n```python\ndef compute_spotlight_state(client_x: float, client_y: float, rect: tuple[float, float, float, float], margin: float = 40.0) -> dict:\n    pass\n```\n\n### Requirements\n- Unpack `left, top, width, height = rect`; raise `ValueError` if `width <= 0`, `height <= 0`, or `margin < 0`.\n- Compute local offsets `local_x = client_x - left`, `local_y = client_y - top`.\n- Compute Euclidean distance `dist` from pointer to the rectangle (`0.0` when inside or on an edge):\n  - `dx = max(0.0, left - client_x, client_x - (left + width))`\n  - `dy = max(0.0, top - client_y, client_y - (top + height))`\n  - `dist = (dx * dx + dy * dy) ** 0.5`\n- `inside = (dist == 0.0)`.\n- `intensity` is `1.0` when `inside`; `0.0` if `margin == 0` and outside; otherwise `max(0.0, 1.0 - dist / margin)`.\n- Return dict with keys `local_x`, `local_y`, `inside`, `intensity`, and `active` (`intensity > 0.0`).",
-      "examples": [
-        {
-          "input": "compute_spotlight_state(150.0, 80.0, (100.0, 50.0, 200.0, 100.0), margin=40.0)",
-          "output": "{'local_x': 50.0, 'local_y': 30.0, 'inside': True, 'intensity': 1.0, 'active': True}",
-          "explanation": "鼠标落在卡片内部，局部坐标为 (50, 30)，光照强度满值 1.0。",
-          "explanation_en": "Pointer lies inside the card at local offset (50, 30) with full intensity 1.0."
-        }
-      ],
-      "initial_code": "# ✏️ YOUR IMPLEMENTATION HERE\n\ndef compute_spotlight_state(client_x: float, client_y: float, rect: tuple[float, float, float, float], margin: float = 40.0) -> dict:\n    pass\n",
-      "solution": "### 背景与直觉\n在卡片边界外保留一段 `margin` 邻域衰减，可以让多张相邻卡片同时产生连贯的边缘高光过渡，而不会在鼠标离开边线的 1px 处突兀闪烁。\n\n### 核心思路与手算推演\n先校验矩形宽高与 `margin` 合法性；用轴对齐矩形有符号距离公式 `dx, dy` 求出鼠标到卡片的最短欧氏距离 `dist`；内部强度为 `1.0`，外部按 `1 - dist / margin` 线性钳制到 `[0, 1]`。\n\n### 完整代码\n```python\nimport math\n\ndef compute_spotlight_state(\n    client_x: float,\n    client_y: float,\n    rect: tuple[float, float, float, float],\n    margin: float = 40.0,\n) -> dict:\n    left, top, width, height = rect\n    if width <= 0 or height <= 0 or margin < 0:\n        raise ValueError(\"rect must have positive size and margin must be non-negative\")\n    local_x = client_x - left\n    local_y = client_y - top\n    dx = max(0.0, left - client_x, client_x - (left + width))\n    dy = max(0.0, top - client_y, client_y - (top + height))\n    dist = math.hypot(dx, dy)\n    inside = dist == 0.0\n    if inside:\n        intensity = 1.0\n    elif margin == 0:\n        intensity = 0.0\n    else:\n        intensity = max(0.0, 1.0 - dist / margin)\n    return {\n        \"local_x\": local_x,\n        \"local_y\": local_y,\n        \"inside\": inside,\n        \"intensity\": intensity,\n        \"active\": intensity > 0.0,\n    }\n```\n\n### 复杂度分析\n时间 `O(1)`，空间 `O(1)`。\n\n### 常见误区\n- 直接用 `abs(client_x - center_x)` 无法正确算出点到矩形边框的精确距离，角落处会出错。\n- 忘记处理 `margin == 0` 时的除零异常。\n\n**一句话记住**：用 `math.hypot(dx, dy)` 求点到 AABB 的精确距离，再按 `1 - dist / margin` 钳制得到丝滑聚光衰减。",
-      "solution_en": "### Context & Intuition\nEvaluating a soft proximity `margin` around each card lets adjacent cards share a seamless specular rim falloff instead of abruptly flickering off at the 1px border.\n\n### Core Idea & Hand-Worked Trace\nValidate rectangle dimensions and `margin`, compute the exact point-to-AABB Euclidean distance via `dx, dy` and `math.hypot`, then clamp linear falloff `1 - dist / margin` to `[0, 1]`.\n\n### Complete Code\n```python\nimport math\n\ndef compute_spotlight_state(\n    client_x: float,\n    client_y: float,\n    rect: tuple[float, float, float, float],\n    margin: float = 40.0,\n) -> dict:\n    left, top, width, height = rect\n    if width <= 0 or height <= 0 or margin < 0:\n        raise ValueError(\"rect must have positive size and margin must be non-negative\")\n    local_x = client_x - left\n    local_y = client_y - top\n    dx = max(0.0, left - client_x, client_x - (left + width))\n    dy = max(0.0, top - client_y, client_y - (top + height))\n    dist = math.hypot(dx, dy)\n    inside = dist == 0.0\n    if inside:\n        intensity = 1.0\n    elif margin == 0:\n        intensity = 0.0\n    else:\n        intensity = max(0.0, 1.0 - dist / margin)\n    return {\n        \"local_x\": local_x,\n        \"local_y\": local_y,\n        \"inside\": inside,\n        \"intensity\": intensity,\n        \"active\": intensity > 0.0,\n    }\n```\n\n### Complexity Analysis\n`O(1)` time and `O(1)` space.\n\n### Common Pitfalls\n- Using center distance instead of AABB distance distorts corner falloff.\n- Dividing by zero when `margin == 0` and pointer is outside.\n\n**Key Takeaway**: Compute exact point-to-AABB distance with `math.hypot(dx, dy)` and clamp `1 - dist / margin` for smooth proximity glow.",
-      "test_cases": [
-        {
-          "id": "inside_edge_and_falloff",
-          "name": "内部命中、角外衰减与远距熄灭",
-          "enabled": true,
-          "code": "rect = (100.0, 50.0, 200.0, 100.0)\nin_s = compute_spotlight_state(150.0, 80.0, rect, margin=40.0)\nassert in_s == {'local_x': 50.0, 'local_y': 30.0, 'inside': True, 'intensity': 1.0, 'active': True}\nnear_s = compute_spotlight_state(80.0, 100.0, rect, margin=40.0)\nassert not near_s['inside'] and abs(near_s['intensity'] - 0.5) < 1e-9 and near_s['active']\nfar_s = compute_spotlight_state(0.0, 0.0, rect, margin=40.0)\nassert far_s['intensity'] == 0.0 and not far_s['active']\nzero_m = compute_spotlight_state(99.0, 100.0, rect, margin=0.0)\nassert zero_m['intensity'] == 0.0 and not zero_m['active']"
-        },
-        {
-          "id": "invalid_rect_or_margin",
-          "name": "非法矩形或负 margin 抛 ValueError",
-          "enabled": true,
-          "code": "for bad in [((0, 0, 0, 10), 10), ((0, 0, 10, -1), 10), ((0, 0, 10, 10), -5)]:\n    try:\n        compute_spotlight_state(5, 5, bad[0], bad[1])\n        raise AssertionError('expected ValueError')\n    except ValueError:\n        pass"
-        }
-      ]
-    },
-    {
-      "key": "torchcode-build.attention-flux-and-rope-invariance",
-      "title": "计算带温度缩放与因果掩码的注意力权重及行香农熵",
-      "title_en": "Compute Temperature-Scaled Causal Attention Weights and Row Shannon Entropy",
-      "difficulty": "Medium",
-      "categories": [
-        "注意力与模型结构/注意力机制"
-      ],
-      "description": "在交互式「张量显微镜」中，拖动矩阵 `Q`、`K` 或温度 `tau` 时，界面需要实时计算注意力分布与每行的香农熵（Shannon Entropy，单位 bit）以衡量注意力的聚焦程度。请实现 `compute_attention_telemetry(Q: list[list[float]], K: list[list[float]], temperature: float = 1.0, causal: bool = True) -> dict`。\n\n### 函数签名\n```python\ndef compute_attention_telemetry(\n    Q: list[list[float]],\n    K: list[list[float]],\n    temperature: float = 1.0,\n    causal: bool = True,\n) -> dict:\n    pass\n```\n\n### 行为要求\n- `Q` 与 `K` 均为形状 `(T, D)` 的二维浮点列表（`T >= 1, D >= 1`），`temperature > 0`；非法输入抛 `ValueError`。\n- 缩放因子 `scale = math.sqrt(D) * temperature`。\n- 对每个查询行 `i` 与键列 `j`：若 `causal` 为真且 `j > i`，视作被掩码（权重为 `0.0`）；否则 `score[i][j] = sum(Q[i][d] * K[j][d] for d in range(D)) / scale`。\n- 对每行未掩码位置做数值稳定 softmax（先减行最大值）得到注意力权重矩阵 `weights`。\n- 对每行 `i` 计算香农熵 `H_i = -sum(p * math.log2(p) for p in row if p > 1e-12)`。\n- 返回字典：`{\"weights\": weights, \"row_entropies\": row_entropies, \"mean_entropy\": sum(row_entropies) / T}`。",
-      "description_en": "In TorchCode's live Tensor Microscope, scrubbing `Q`, `K`, or temperature `tau` continuously computes attention weights and per-row Shannon entropy (in bits) to quantify focus vs. diffusion. Implement `compute_attention_telemetry(Q: list[list[float]], K: list[list[float]], temperature: float = 1.0, causal: bool = True) -> dict`.\n\n### Signature\n```python\ndef compute_attention_telemetry(\n    Q: list[list[float]],\n    K: list[list[float]],\n    temperature: float = 1.0,\n    causal: bool = True,\n) -> dict:\n    pass\n```\n\n### Requirements\n- `Q` and `K` have shape `(T, D)` with `T >= 1, D >= 1`, and `temperature > 0`; raise `ValueError` otherwise.\n- `scale = math.sqrt(D) * temperature`.\n- For row `i` and column `j`: if `causal` and `j > i`, mask out (weight `0.0`); otherwise `score = dot(Q[i], K[j]) / scale`.\n- Apply numerically stable row-wise softmax over unmasked positions to obtain `weights`.\n- Compute per-row Shannon entropy in bits: `H_i = -sum(p * math.log2(p) for p in row if p > 1e-12)`.\n- Return `{\"weights\": weights, \"row_entropies\": row_entropies, \"mean_entropy\": sum(row_entropies) / T}`.",
-      "examples": [
-        {
-          "input": "compute_attention_telemetry([[1.0, 0.0], [0.0, 1.0]], [[1.0, 0.0], [0.0, 1.0]], temperature=1.0, causal=True)",
-          "output": "weights[0] == [1.0, 0.0], row_entropies[0] == 0.0",
-          "explanation": "因果掩码下第 0 个 token 只能关注自身，权重为 [1.0, 0.0]，香农熵为 0 bit。",
-          "explanation_en": "Under causal masking, token 0 attends only to itself ([1.0, 0.0]), yielding 0.0 bits of entropy."
-        }
-      ],
-      "initial_code": "# ✏️ YOUR IMPLEMENTATION HERE\n\nimport math\n\ndef compute_attention_telemetry(\n    Q: list[list[float]],\n    K: list[list[float]],\n    temperature: float = 1.0,\n    causal: bool = True,\n) -> dict:\n    pass\n",
-      "solution": "### 背景与直觉\n温度 `tau` 越低，softmax 越尖锐，注意力熵趋近 `0 bit`；温度越高，权重越均匀，熵趋近 `log2(有效键数)`。数值稳定 softmax 必须在 `exp` 前减去当前行未掩码元素的最大值，避免上溢。\n\n### 核心思路与手算推演\n先校验 `Q`、`K` 非空且维度一致、`temperature > 0`。逐行收集未掩码得分、求最大值 `m`、计算 `exp(s - m)` 并归一化，最后按 `p > 1e-12` 累加 `-p * log2(p)`。\n\n### 完整代码\n```python\nimport math\n\ndef compute_attention_telemetry(\n    Q: list[list[float]],\n    K: list[list[float]],\n    temperature: float = 1.0,\n    causal: bool = True,\n) -> dict:\n    if not Q or not K or len(Q) != len(K) or temperature <= 0:\n        raise ValueError(\"Q and K must be non-empty with matching T and temperature > 0\")\n    T = len(Q)\n    D = len(Q[0])\n    if D == 0 or any(len(r) != D for r in Q) or any(len(r) != D for r in K):\n        raise ValueError(\"All rows of Q and K must share the same positive dimension D\")\n\n    scale = math.sqrt(D) * temperature\n    weights: list[list[float]] = []\n    row_entropies: list[float] = []\n\n    for i in range(T):\n        limit = i + 1 if causal else T\n        scores = [\n            sum(Q[i][d] * K[j][d] for d in range(D)) / scale\n            for j in range(limit)\n        ]\n        max_s = max(scores)\n        exps = [math.exp(s - max_s) for s in scores]\n        denom = sum(exps)\n        row = [e / denom for e in exps] + [0.0] * (T - limit)\n        weights.append(row)\n        entropy = -sum(p * math.log2(p) for p in row if p > 1e-12)\n        row_entropies.append(entropy)\n\n    return {\n        \"weights\": weights,\n        \"row_entropies\": row_entropies,\n        \"mean_entropy\": sum(row_entropies) / T,\n    }\n```\n\n### 复杂度分析\n时间 `O(T^2 * D)`，空间 `O(T^2)`。\n\n### 常见误区\n- 在 `p == 0.0` 上直接调用 `math.log2(p)` 会触发 `ValueError: math domain error`。\n- 用整个矩阵最大值而不是每行未掩码最大值来做稳定化，极端输入下仍可能下溢为 0。\n\n**一句话记住**：每行只对未掩码位置减行最大值做 softmax，再用 `p > 1e-12` 守卫 `-p log2(p)` 算熵。",
-      "solution_en": "### Context & Intuition\nLower temperature sharpens softmax toward `0 bits` of entropy, whereas high temperature spreads mass toward `log2(valid_keys)`. Subtracting the per-row unmasked maximum before `exp` guarantees numerical stability.\n\n### Core Idea & Hand-Worked Trace\nValidate shapes and `temperature > 0`. For each query row, compute scaled dot products up to `i + 1` (if causal) or `T`, apply max-shifted softmax, pad masked positions with `0.0`, and compute Shannon entropy skipping probabilities `<= 1e-12`.\n\n### Complete Code\n```python\nimport math\n\ndef compute_attention_telemetry(\n    Q: list[list[float]],\n    K: list[list[float]],\n    temperature: float = 1.0,\n    causal: bool = True,\n) -> dict:\n    if not Q or not K or len(Q) != len(K) or temperature <= 0:\n        raise ValueError(\"Q and K must be non-empty with matching T and temperature > 0\")\n    T = len(Q)\n    D = len(Q[0])\n    if D == 0 or any(len(r) != D for r in Q) or any(len(r) != D for r in K):\n        raise ValueError(\"All rows of Q and K must share the same positive dimension D\")\n\n    scale = math.sqrt(D) * temperature\n    weights: list[list[float]] = []\n    row_entropies: list[float] = []\n\n    for i in range(T):\n        limit = i + 1 if causal else T\n        scores = [\n            sum(Q[i][d] * K[j][d] for d in range(D)) / scale\n            for j in range(limit)\n        ]\n        max_s = max(scores)\n        exps = [math.exp(s - max_s) for s in scores]\n        denom = sum(exps)\n        row = [e / denom for e in exps] + [0.0] * (T - limit)\n        weights.append(row)\n        entropy = -sum(p * math.log2(p) for p in row if p > 1e-12)\n        row_entropies.append(entropy)\n\n    return {\n        \"weights\": weights,\n        \"row_entropies\": row_entropies,\n        \"mean_entropy\": sum(row_entropies) / T,\n    }\n```\n\n### Complexity Analysis\n`O(T^2 * D)` time and `O(T^2)` space.\n\n### Common Pitfalls\n- Calling `math.log2(0.0)` on masked positions raises `ValueError`.\n- Forgetting to include `temperature` in `scale = sqrt(D) * temperature`.\n\n**Key Takeaway**: Max-shift each unmasked row before softmax and guard `math.log2(p)` with `p > 1e-12`.",
-      "test_cases": [
-        {
-          "id": "causal_and_uniform_entropy",
-          "name": "因果掩码权重、均匀最大熵与温度尖锐化",
-          "enabled": true,
-          "code": "res = compute_attention_telemetry([[0.0, 0.0], [0.0, 0.0]], [[0.0, 0.0], [0.0, 0.0]], temperature=1.0, causal=True)\nassert res['weights'][0] == [1.0, 0.0] and abs(res['row_entropies'][0]) < 1e-9\nassert all(abs(p - 0.5) < 1e-9 for p in res['weights'][1]) and abs(res['row_entropies'][1] - 1.0) < 1e-9\nsharp = compute_attention_telemetry([[2.0, 0.0], [0.0, 2.0]], [[2.0, 0.0], [0.0, 2.0]], temperature=0.1, causal=False)\nsoft = compute_attention_telemetry([[2.0, 0.0], [0.0, 2.0]], [[2.0, 0.0], [0.0, 2.0]], temperature=2.0, causal=False)\nassert sharp['mean_entropy'] < soft['mean_entropy']"
-        },
-        {
-          "id": "invalid_inputs",
-          "name": "非法维度或非正温度抛出 ValueError",
-          "enabled": true,
-          "code": "for args in [([], [], 1.0), ([[1.0]], [[1.0]], 0.0), ([[1.0, 2.0]], [[1.0]], 1.0)]:\n    try:\n        compute_attention_telemetry(*args)\n        raise AssertionError('expected ValueError')\n    except ValueError:\n        pass"
-        }
-      ]
-    },
-    {
-      "key": "torchcode-build.bounded-line-tensor-probe",
-      "title": "为 Python 逐行张量探针实现循环事件上限与首次 NaN 锁存",
-      "title_en": "Implement Bounded Per-Line Trace Aggregation with First-NaN Latching",
-      "difficulty": "Medium",
-      "categories": [
-        "平台架构、测试与治理/执行沙箱与观测"
-      ],
-      "description": "在 `sys.settrace` 逐行张量探针中，如果用户代码包含长循环，探针不能无限记录，也不能让后续正常迭代覆盖掉某一行曾经出现的 `NaN` / `Inf` 异常。请实现 `aggregate_line_probes(events: list[dict], max_events: int = 5000) -> dict`，按行聚合并锁存首次异常。\n\n### 函数签名\n```python\ndef aggregate_line_probes(events: list[dict], max_events: int = 5000) -> dict:\n    pass\n```\n\n### 行为要求\n- 若 `max_events <= 0`，抛出 `ValueError`。\n- 顺序处理 `events`（每项含 `line: int`、`var: str`、`value: str`、`has_nan: bool`、`has_inf: bool`），最多处理 `max_events` 条；若 `len(events) > max_events`，标记 `capped = True`。\n- 对每一行 `line`（输出键为字符串 `str(line)`）：\n  - `hits` 累加该行被处理的事件次数；\n  - `has_nan` / `has_inf` 取逻辑或（一旦出现 `True` 永久保持 `True`）；\n  - `snapshot` 为最新一次 `{\"var\": ..., \"value\": ...}`——**除非**该行已锁存 `has_nan` 或 `has_inf` 且当前新事件既无 `NaN` 也无 `Inf`，此时必须保留异常发生时的 `snapshot` 不被覆盖。\n- 返回 `{\"lines\": lines_dict, \"processed\": count, \"capped\": capped}`。",
-      "description_en": "When tracing user Python code line-by-line via `sys.settrace`, tight training loops must be bounded and a line that produces `NaN`/`Inf` on an early iteration must not have its diagnostic snapshot overwritten by later clean iterations. Implement `aggregate_line_probes(events: list[dict], max_events: int = 5000) -> dict`.\n\n### Signature\n```python\ndef aggregate_line_probes(events: list[dict], max_events: int = 5000) -> dict:\n    pass\n```\n\n### Requirements\n- Raise `ValueError` if `max_events <= 0`.\n- Process up to `max_events` items from `events` (each having `line: int`, `var: str`, `value: str`, `has_nan: bool`, `has_inf: bool`); set `capped = len(events) > max_events`.\n- For each `line` (keyed as `str(line)`):\n  - Increment `hits`;\n  - Latch `has_nan` and `has_inf` via logical OR;\n  - Update `snapshot = {\"var\": ev[\"var\"], \"value\": ev[\"value\"]}` **unless** the line has already latched a NaN/Inf and the incoming event has neither `has_nan` nor `has_inf`.\n- Return `{\"lines\": lines_dict, \"processed\": count, \"capped\": capped}`.",
-      "examples": [
-        {
-          "input": "aggregate_line_probes([{'line': 4, 'var': 'x', 'value': 'NaN', 'has_nan': True, 'has_inf': False}, {'line': 4, 'var': 'x', 'value': '1.0', 'has_nan': False, 'has_inf': False}])",
-          "output": "{'lines': {'4': {'hits': 2, 'has_nan': True, 'has_inf': False, 'snapshot': {'var': 'x', 'value': 'NaN'}}}, 'processed': 2, 'capped': False}",
-          "explanation": "第 4 行首次出现 NaN 后被锁存，第 2 次正常值 1.0 累加 hits 但不覆盖异常快照。",
-          "explanation_en": "Line 4 latches its NaN snapshot on hit 1; hit 2 increments hits without overwriting the latched NaN value."
-        }
-      ],
-      "initial_code": "# ✏️ YOUR IMPLEMENTATION HERE\n\ndef aggregate_line_probes(events: list[dict], max_events: int = 5000) -> dict:\n    pass\n",
-      "solution": "### 背景与直觉\n在深度学习调试中，数值爆炸（`NaN`/`Inf`）常常只在第 2 步或某个分支出现，随后被条件覆盖或循环推进。用「上限截断 + 首次异常锁存」可以把内存严格锁在 `O(代码行数)`，同时永不丢失第一个炸掉张量的现场。\n\n### 核心思路与手算推演\n先校验 `max_events > 0`，切片 `events[:max_events]` 并计算 `capped`。遍历每条事件，按 `str(line)` 更新 `hits`、`has_nan`、`has_inf`；仅在当前行尚未锁存异常、或新事件本身也含异常时更新 `snapshot`。\n\n### 完整代码\n```python\ndef aggregate_line_probes(events: list[dict], max_events: int = 5000) -> dict:\n    if max_events <= 0:\n        raise ValueError(\"max_events must be positive\")\n    capped = len(events) > max_events\n    sliced = events[:max_events]\n    lines: dict[str, dict] = {}\n    for ev in sliced:\n        key = str(ev[\"line\"])\n        ev_nan = bool(ev.get(\"has_nan\"))\n        ev_inf = bool(ev.get(\"has_inf\"))\n        snap = {\"var\": ev[\"var\"], \"value\": ev[\"value\"]}\n        rec = lines.get(key)\n        if rec is None:\n            lines[key] = {\n                \"hits\": 1,\n                \"has_nan\": ev_nan,\n                \"has_inf\": ev_inf,\n                \"snapshot\": snap,\n            }\n        else:\n            already_bad = rec[\"has_nan\"] or rec[\"has_inf\"]\n            rec[\"hits\"] += 1\n            rec[\"has_nan\"] = rec[\"has_nan\"] or ev_nan\n            rec[\"has_inf\"] = rec[\"has_inf\"] or ev_inf\n            if (ev_nan or ev_inf) or not already_bad:\n                rec[\"snapshot\"] = snap\n    return {\"lines\": lines, \"processed\": len(sliced), \"capped\": capped}\n```\n\n### 复杂度分析\n时间 `O(min(N, max_events))`，空间 `O(唯一行数)`。\n\n### 常见误区\n- 用 `rec[\"has_nan\"] = ev_nan` 覆盖而非逻辑或，会导致后续正常迭代抹掉异常标记。\n- 忘记先判断 `already_bad` 再更新 `snapshot`。\n\n**一句话记住**：循环上限截断保速度，异常标志逻辑或锁存保现场。",
-      "solution_en": "### Context & Intuition\nIn PyTorch debugging, numerical blowups (`NaN`/`Inf`) often occur on an early iteration before later steps obscure them. Combining an event cap with first-anomaly latching bounds memory to `O(unique_lines)` while preserving the exact failing state.\n\n### Core Idea & Hand-Worked Trace\nValidate `max_events > 0`, slice `events[:max_events]`, and track `hits`, latched `has_nan`/`has_inf`, and `snapshot` per `str(line)`. Only overwrite `snapshot` if the line has not latched a prior anomaly or if the new event is itself anomalous.\n\n### Complete Code\n```python\ndef aggregate_line_probes(events: list[dict], max_events: int = 5000) -> dict:\n    if max_events <= 0:\n        raise ValueError(\"max_events must be positive\")\n    capped = len(events) > max_events\n    sliced = events[:max_events]\n    lines: dict[str, dict] = {}\n    for ev in sliced:\n        key = str(ev[\"line\"])\n        ev_nan = bool(ev.get(\"has_nan\"))\n        ev_inf = bool(ev.get(\"has_inf\"))\n        snap = {\"var\": ev[\"var\"], \"value\": ev[\"value\"]}\n        rec = lines.get(key)\n        if rec is None:\n            lines[key] = {\n                \"hits\": 1,\n                \"has_nan\": ev_nan,\n                \"has_inf\": ev_inf,\n                \"snapshot\": snap,\n            }\n        else:\n            already_bad = rec[\"has_nan\"] or rec[\"has_inf\"]\n            rec[\"hits\"] += 1\n            rec[\"has_nan\"] = rec[\"has_nan\"] or ev_nan\n            rec[\"has_inf\"] = rec[\"has_inf\"] or ev_inf\n            if (ev_nan or ev_inf) or not already_bad:\n                rec[\"snapshot\"] = snap\n    return {\"lines\": lines, \"processed\": len(sliced), \"capped\": capped}\n```\n\n### Complexity Analysis\n`O(min(N, max_events))` time and `O(unique_lines)` space.\n\n### Common Pitfalls\n- Overwriting `has_nan` instead of OR-latching it.\n- Overwriting a latched NaN snapshot with a subsequent clean iteration.\n\n**Key Takeaway**: Cap event count for speed and OR-latch anomalies so the first bad tensor is never overwritten.",
-      "test_cases": [
-        {
-          "id": "latch_and_cap",
-          "name": "首次 NaN 锁存与上限截断",
-          "enabled": true,
-          "code": "events = [\n    {'line': 4, 'var': 's', 'value': '1.0', 'has_nan': False, 'has_inf': False},\n    {'line': 4, 'var': 's', 'value': 'NaN', 'has_nan': True, 'has_inf': False},\n    {'line': 4, 'var': 's', 'value': '2.0', 'has_nan': False, 'has_inf': False},\n    {'line': 5, 'var': 'w', 'value': '0.5', 'has_nan': False, 'has_inf': False},\n]\nres = aggregate_line_probes(events, max_events=3)\nassert res['capped'] is True and res['processed'] == 3\nassert '5' not in res['lines']\nassert res['lines']['4']['hits'] == 3 and res['lines']['4']['has_nan'] is True\nassert res['lines']['4']['snapshot']['value'] == 'NaN'"
-        },
-        {
-          "id": "invalid_cap",
-          "name": "非法 max_events 抛 ValueError",
-          "enabled": true,
-          "code": "try:\n    aggregate_line_probes([], max_events=0)\n    raise AssertionError('expected ValueError')\nexcept ValueError:\n    pass"
         }
       ]
     }
