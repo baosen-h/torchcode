@@ -166,7 +166,8 @@
           "torchcode-build.visual-explanation-prompt-composer",
           "torchcode-build.disambiguate-repo-path-chips",
           "torchcode-build.extract-surrounding-code-window",
-          "torchcode-build.disambiguate-fenced-code-context"
+          "torchcode-build.disambiguate-fenced-code-context",
+          "torchcode-build.compact-ellipsis-pagination"
         ]
       },
       {
@@ -6108,6 +6109,42 @@
           "name": "跳过正文反引号并命中代码块且自动带出装饰器与函数头",
           "enabled": true,
           "code": "md = '核心：`row_tile_idx = tl.program_id(0)` 独占分块\\n\\n```python\\n@triton.jit\\ndef weighted_sum_fwd(x_ptr, D):\\n    a = 1\\n    b = 2\\n    row_tile_idx = tl.program_id(0)\\n    x_block_ptr = tl.make_block_ptr(x_ptr)\\n```'\nout = select_best_code_window(md, 'row_tile_idx = tl.program_id(0)', prefix='b = 2', suffix='x_block_ptr', radius=1)\nassert '@triton.jit' in out and 'def weighted_sum_fwd' in out and 'x_block_ptr' in out\nassert '核心' not in out"
+        }
+      ]
+    },
+    {
+      "key": "torchcode-build.compact-ellipsis-pagination",
+      "title": "为高密度资产画廊生成带省略号的紧凑分页页码序列",
+      "title_en": "Build Compact Ellipsis Pagination Tokens and Clamped Slice Bounds",
+      "difficulty": "Easy",
+      "categories": [
+        "Web 开发与数据工程/前端界面与交互设计"
+      ],
+      "description": "当视觉资产库包含几十张壁纸或上百枚 UI 图标时，一次性全部渲染会拉长页面，而把所有页码全部平铺又会让底部分页栏溢出。请实现 `build_pagination_view(total_items: int, page: int, page_size: int, neighbors: int = 1) -> dict`，计算当前页的安全边界与带 `\"...\"` 省略号的紧凑页码序列。\n\n### 函数签名\n```python\ndef build_pagination_view(total_items: int, page: int, page_size: int, neighbors: int = 1) -> dict:\n    pass\n```\n\n### 行为要求\n- 若 `page_size <= 0`，抛出 `ValueError`。\n- `total_pages = max(1, (total_items + page_size - 1) // page_size)`（当 `total_items <= 0` 时为 `1`）。\n- 将 `page` 钳制到 `[1, total_pages]` 得到 `current_page`。\n- 计算 1-based 展示区间 `start_item`、`end_item`（当 `total_items <= 0` 时两者均为 `0`）。\n- 生成紧凑 `tokens` 列表：始终保留第 `1` 页、第 `total_pages` 页以及与 `current_page` 距离 `<= neighbors` 的页码（升序整数）；两段不连续页码之间只插入**一个**字符串 `\"...\"`。\n- 返回包含 `current_page`、`total_pages`、`start_item`、`end_item`、`tokens` 的字典。",
+      "description_en": "When a visual asset studio holds dozens of wallpapers or 150+ UI icons, rendering everything at once makes the page endlessly tall, while printing every page button overflows the pager bar. Implement `build_pagination_view(total_items: int, page: int, page_size: int, neighbors: int = 1) -> dict` to compute clamped bounds and compact pagination tokens with `\"...\"` ellipses.\n\n### Signature\n```python\ndef build_pagination_view(total_items: int, page: int, page_size: int, neighbors: int = 1) -> dict:\n    pass\n```\n\n### Requirements\n- Raise `ValueError` if `page_size <= 0`.\n- `total_pages = max(1, (total_items + page_size - 1) // page_size)` (`1` when `total_items <= 0`).\n- Clamp `page` into `[1, total_pages]` as `current_page`.\n- Compute 1-based inclusive range `start_item` and `end_item` (both `0` when `total_items <= 0`).\n- Build `tokens`: include `1`, `total_pages`, and every page `p` with `abs(p - current_page) <= neighbors` in ascending integer order, inserting a single `\"...\"` string wherever a gap exists.\n- Return a dict with keys `current_page`, `total_pages`, `start_item`, `end_item`, and `tokens`.",
+      "examples": [
+        {
+          "input": "build_pagination_view(total_items=100, page=5, page_size=10, neighbors=1)",
+          "output": "{'current_page': 5, 'total_pages': 10, 'start_item': 41, 'end_item': 50, 'tokens': [1, '...', 4, 5, 6, '...', 10]}",
+          "explanation": "共 10 页，第 5 页保留首尾页与相邻页 4/5/6，两侧间隔各折叠成一个省略号。",
+          "explanation_en": "Across 10 pages, page 5 retains edge pages 1 & 10 plus neighbors 4/5/6, collapsing each gap into one ellipsis."
+        }
+      ],
+      "initial_code": "# ✏️ YOUR IMPLEMENTATION HERE\n\ndef build_pagination_view(total_items: int, page: int, page_size: int, neighbors: int = 1) -> dict:\n    pass\n",
+      "solution": "### 背景与直觉\n在分页组件里，切换筛选词时常常出现原页码大于新总页数的情况；先钳制页码再切片，可以避免白屏。同时只在「边页 + 当前页邻域」以外插入单个 `\"...\"`，能让页码栏在 5 页到 500 页之间始终保持固定宽度。\n\n### 核心思路与手算推演\n1. 先校验 `page_size <= 0` 抛异常；用整数上取整计算 `total_pages`。\n2. 钳制 `current_page = max(1, min(total_pages, page))`。\n3. 顺序遍历 `1..total_pages`，满足 `p in (1, total_pages)` 或 `abs(p - current_page) <= neighbors` 时加入 `p`，否则仅当 `tokens[-1] != \"...\"` 时追加一次 `\"...\"`。\n\n### 完整代码\n```python\ndef build_pagination_view(total_items: int, page: int, page_size: int, neighbors: int = 1) -> dict:\n    if page_size <= 0:\n        raise ValueError(\"page_size must be positive\")\n    n = max(0, total_items)\n    total_pages = max(1, (n + page_size - 1) // page_size) if n > 0 else 1\n    current_page = max(1, min(total_pages, page))\n    if n == 0:\n        start_item, end_item = 0, 0\n    else:\n        start_item = (current_page - 1) * page_size + 1\n        end_item = min(n, current_page * page_size)\n\n    tokens: list[int | str] = []\n    for p in range(1, total_pages + 1):\n        if p == 1 or p == total_pages or abs(p - current_page) <= neighbors:\n            tokens.append(p)\n        elif not tokens or tokens[-1] != \"...\":\n            tokens.append(\"...\")\n\n    return {\n        \"current_page\": current_page,\n        \"total_pages\": total_pages,\n        \"start_item\": start_item,\n        \"end_item\": end_item,\n        \"tokens\": tokens,\n    }\n```\n\n### 复杂度分析\n时间 `O(total_pages)`，空间 `O(1)` 有效输出（最多 `2 * neighbors + 5` 个元素）。\n\n### 常见误区\n- 未对 `total_items == 0` 单独处理会导致 `start_item = 1, end_item = 0`。\n- 连续跳过多页时忘记检查 `tokens[-1] != \"...\"`，导致输出多个重复省略号。\n\n**一句话记住**：先钳制当前页再切片，遍历页码只保留首尾与邻域，连续缺口去重折成单个 `\"...\"`。",
+      "solution_en": "### Context & Intuition\nFiltering an asset catalog often shrinks `total_pages` below the user's previous page number. Clamping `page` first prevents blank views, while emitting only edge pages plus a local neighborhood keeps the pager bar compact from 5 to 500 pages.\n\n### Core Idea & Hand-Worked Trace\n1. Validate `page_size > 0` and compute `total_pages` via ceiling division.\n2. Clamp `current_page` to `[1, total_pages]` and compute 1-based inclusive item bounds.\n3. Iterate `1..total_pages`, keeping edges and `abs(p - current_page) <= neighbors`, and appending `\"...\"` only once per skipped gap.\n\n### Complete Code\n```python\ndef build_pagination_view(total_items: int, page: int, page_size: int, neighbors: int = 1) -> dict:\n    if page_size <= 0:\n        raise ValueError(\"page_size must be positive\")\n    n = max(0, total_items)\n    total_pages = max(1, (n + page_size - 1) // page_size) if n > 0 else 1\n    current_page = max(1, min(total_pages, page))\n    if n == 0:\n        start_item, end_item = 0, 0\n    else:\n        start_item = (current_page - 1) * page_size + 1\n        end_item = min(n, current_page * page_size)\n\n    tokens: list[int | str] = []\n    for p in range(1, total_pages + 1):\n        if p == 1 or p == total_pages or abs(p - current_page) <= neighbors:\n            tokens.append(p)\n        elif not tokens or tokens[-1] != \"...\":\n            tokens.append(\"...\")\n\n    return {\n        \"current_page\": current_page,\n        \"total_pages\": total_pages,\n        \"start_item\": start_item,\n        \"end_item\": end_item,\n        \"tokens\": tokens,\n    }\n```\n\n### Complexity Analysis\n`O(total_pages)` time and at most `2 * neighbors + 5` emitted tokens.\n\n### Common Pitfalls\n- Forgetting the `total_items == 0` guard produces `start_item=1, end_item=0`.\n- Emitting duplicate `\"...\"` entries across multi-page gaps.\n\n**Key Takeaway**: Clamp `page` before slicing, keep only edges and neighbors, and deduplicate every skipped gap into a single `\"...\"`.",
+      "test_cases": [
+        {
+          "id": "middle_and_edges",
+          "name": "中间页双侧省略号与边界钳制",
+          "enabled": true,
+          "code": "mid = build_pagination_view(100, 5, 10, neighbors=1)\nassert mid == {'current_page': 5, 'total_pages': 10, 'start_item': 41, 'end_item': 50, 'tokens': [1, '...', 4, 5, 6, '...', 10]}\nclamped = build_pagination_view(25, 99, 10)\nassert clamped['current_page'] == 3 and clamped['start_item'] == 21 and clamped['end_item'] == 25\nassert clamped['tokens'] == [1, 2, 3]\nempty = build_pagination_view(0, 2, 10)\nassert empty == {'current_page': 1, 'total_pages': 1, 'start_item': 0, 'end_item': 0, 'tokens': [1]}"
+        },
+        {
+          "id": "invalid_page_size",
+          "name": "非法 page_size 抛出 ValueError",
+          "enabled": true,
+          "code": "try:\n    build_pagination_view(10, 1, 0)\n    raise AssertionError('expected ValueError')\nexcept ValueError:\n    pass"
         }
       ]
     }

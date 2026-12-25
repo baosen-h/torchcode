@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { VisualAssetPager } from "./visual-asset-pager";
 import {
   Check,
   CloudRain,
@@ -447,6 +448,19 @@ export const TOTAL_EFFECT_COUNT =
   CELEBRATION_EFFECTS.length +
   AMBIENT_EFFECTS.length;
 
+type EffectSectionId = "all" | "motion" | "transition" | "cursor" | "style" | "celebration" | "scroll" | "ambient";
+
+const ALL_EFFECT_SECTIONS: Exclude<EffectSectionId, "all">[] = [
+  "motion",
+  "transition",
+  "cursor",
+  "style",
+  "celebration",
+  "scroll",
+  "ambient",
+];
+const EFFECT_SECTIONS_PER_PAGE = 2;
+
 export function VisualEffectsCatalog({
   prefs,
   onUpdate,
@@ -458,10 +472,49 @@ export function VisualEffectsCatalog({
   const zh = locale === "zh-CN";
   const [pulseKey, setPulseKey] = useState(0);
   const [transPlayKeys, setTransPlayKeys] = useState<Record<string, number>>({});
+  const [sectionFilter, setSectionFilter] = useState<EffectSectionId>("all");
+  const [page, setPage] = useState(1);
+
+  const visibleSections =
+    sectionFilter === "all"
+      ? ALL_EFFECT_SECTIONS.slice((page - 1) * EFFECT_SECTIONS_PER_PAGE, page * EFFECT_SECTIONS_PER_PAGE)
+      : [sectionFilter];
+  const totalPages =
+    sectionFilter === "all" ? Math.ceil(ALL_EFFECT_SECTIONS.length / EFFECT_SECTIONS_PER_PAGE) : 1;
 
   return (
     <section className="visual-effects-section" aria-label={t("动效与氛围特效库")}>
+      <div className="visual-filter-bar" role="tablist" aria-label={t("动效分类")}>
+        {[
+          { id: "all" as const, zh: `全部动效 (${TOTAL_EFFECT_COUNT})`, en: `All FX (${TOTAL_EFFECT_COUNT})` },
+          { id: "motion" as const, zh: `交互手感 (${MOTION_PRESETS.length})`, en: `Hover & Click (${MOTION_PRESETS.length})` },
+          { id: "transition" as const, zh: `转场 (${TRANSITION_PRESETS.length})`, en: `Transitions (${TRANSITION_PRESETS.length})` },
+          { id: "cursor" as const, zh: `鼠标拖尾 (${CURSOR_EFFECTS.length})`, en: `Cursor (${CURSOR_EFFECTS.length})` },
+          { id: "style" as const, zh: `文字边框 (${STYLE_EFFECTS.length})`, en: `Text & Rim (${STYLE_EFFECTS.length})` },
+          { id: "celebration" as const, zh: `庆祝反馈 (${CELEBRATION_EFFECTS.length})`, en: `Celebration (${CELEBRATION_EFFECTS.length})` },
+          { id: "scroll" as const, zh: `滚动动态 (${SCROLL_EFFECTS.length})`, en: `Scroll (${SCROLL_EFFECTS.length})` },
+          { id: "ambient" as const, zh: `氛围天气 (${AMBIENT_EFFECTS.length})`, en: `Ambient (${AMBIENT_EFFECTS.length})` },
+        ].map((tab) => (
+          <button
+            key={tab.id}
+            type="button"
+            role="tab"
+            aria-selected={sectionFilter === tab.id}
+            className={`visual-filter-pill${sectionFilter === tab.id ? " is-active" : ""}`}
+            onClick={() => {
+              playSfx("tick");
+              setSectionFilter(tab.id);
+              setPage(1);
+            }}
+          >
+            {zh ? tab.zh : tab.en}
+          </button>
+        ))}
+      </div>
+
       {/* 1. Hover & Click Interactions */}
+      {visibleSections.includes("motion") && (
+      <>
       <div className="visual-subsection-head">
         <h2>
           <MousePointerClick size={16} />
@@ -516,6 +569,10 @@ export function VisualEffectsCatalog({
       </div>
 
       {/* 2. Page & Modal Transitions */}
+      </>
+      )}
+      {visibleSections.includes("transition") && (
+      <>
       <div className="visual-subsection-head">
         <h2>
           <Layers size={16} />
@@ -577,6 +634,10 @@ export function VisualEffectsCatalog({
       </div>
 
       {/* 3. Cursor Trails & Follow Effects */}
+      </>
+      )}
+      {visibleSections.includes("cursor") && (
+      <>
       <div className="visual-subsection-head">
         <h2>
           <MousePointer2 size={16} />
@@ -626,6 +687,10 @@ export function VisualEffectsCatalog({
       </div>
 
       {/* 4. Text & Border Effects */}
+      </>
+      )}
+      {visibleSections.includes("style") && (
+      <>
       <div className="visual-subsection-head">
         <h2>
           <Frame size={16} />
@@ -674,6 +739,10 @@ export function VisualEffectsCatalog({
       </div>
 
       {/* 5. Completion Celebrations + Scroll Dynamics */}
+      </>
+      )}
+      {visibleSections.includes("celebration") && (
+      <>
       <div className="visual-subsection-head">
         <h2>
           <PartyPopper size={16} />
@@ -728,6 +797,10 @@ export function VisualEffectsCatalog({
       </div>
 
       {/* 6. Scroll Dynamics */}
+      </>
+      )}
+      {visibleSections.includes("scroll") && (
+      <>
       <div className="visual-subsection-head">
         <h2>
           <ScrollText size={16} />
@@ -785,6 +858,10 @@ export function VisualEffectsCatalog({
       </div>
 
       {/* 7. Ambient Weather, Seasons & Tech Backdrops */}
+      </>
+      )}
+      {visibleSections.includes("ambient") && (
+      <>
       <div className="visual-subsection-head">
         <h2>
           <CloudRain size={16} />
@@ -833,6 +910,17 @@ export function VisualEffectsCatalog({
           );
         })}
       </div>
+      </>
+      )}
+
+      <VisualAssetPager
+        page={page}
+        totalPages={totalPages}
+        totalItems={ALL_EFFECT_SECTIONS.length}
+        pageSize={EFFECT_SECTIONS_PER_PAGE}
+        onChange={setPage}
+        label={zh ? "动效分区分页" : "Motion & FX sections pagination"}
+      />
     </section>
   );
 }

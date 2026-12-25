@@ -21,6 +21,27 @@ import { Modal } from "./ui";
 import { WebAiVisualStylePicker } from "./web-ai-visual-picker";
 
 const MAX_MULTI_PAGES = 6;
+const DOC_WEBAI_MODE_KEY = "torchcode:webai_doc_mode_v1";
+
+function loadSavedDocWebAiMode(): "text" | "visual" {
+  if (typeof window === "undefined") return "text";
+  try {
+    const saved = window.localStorage.getItem(DOC_WEBAI_MODE_KEY);
+    if (saved === "visual" || saved === "text") return saved;
+  } catch {
+    // ignore storage errors
+  }
+  return "text";
+}
+
+function saveDocWebAiMode(mode: "text" | "visual"): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(DOC_WEBAI_MODE_KEY, mode);
+  } catch {
+    // ignore storage errors
+  }
+}
 
 const HIGHLIGHT_FILL: Record<string, string> = {
   yellow: "rgba(250, 204, 21, 0.38)",
@@ -423,7 +444,7 @@ export function DocumentWebAiModal({
   const safeTotal = Math.max(1, totalPages || currentPage || 1);
   const [startPage, setStartPage] = useState(currentPage);
   const [endPage, setEndPage] = useState(currentPage);
-  const [explainMode, setExplainMode] = useState<"text" | "visual">("text");
+  const [explainMode, setExplainMode] = useState<"text" | "visual">(() => loadSavedDocWebAiMode());
   const [visualStyle, setVisualStyle] = useState<WebAiVisualStyleId>(() => loadSavedVisualStyle());
   const [visualCustomHint, setVisualCustomHint] = useState("");
   const [textState, setTextState] = useState<{ key: string; byPage: Record<number, string> }>({
@@ -633,7 +654,7 @@ export function DocumentWebAiModal({
               role="tab"
               aria-selected={explainMode === "text"}
               className={explainMode === "text" ? "is-active" : ""}
-              onClick={() => { setExplainMode("text"); setStatusMessage(""); }}
+              onClick={() => { setExplainMode("text"); saveDocWebAiMode("text"); setStatusMessage(""); }}
             >
               {t("文字讲解与批改")}
             </button>
@@ -642,7 +663,7 @@ export function DocumentWebAiModal({
               role="tab"
               aria-selected={explainMode === "visual"}
               className={explainMode === "visual" ? "is-active" : ""}
-              onClick={() => { setExplainMode("visual"); setStatusMessage(""); }}
+              onClick={() => { setExplainMode("visual"); saveDocWebAiMode("visual"); setStatusMessage(""); }}
             >
               <ImageIcon size={12} aria-hidden="true" />
               {t("图解模式")}

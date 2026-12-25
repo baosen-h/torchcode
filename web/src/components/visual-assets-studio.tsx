@@ -11,6 +11,7 @@ import {
   Maximize2,
   Palette,
   RotateCcw,
+  SlidersHorizontal,
   Sparkles,
   Trash2,
   Type,
@@ -37,9 +38,11 @@ import {
   type VisualPreferences,
 } from "@/lib/visual-assets";
 import { Slider } from "./primitives";
+import { VisualAssetPager } from "./visual-asset-pager";
 import { TOTAL_EFFECT_COUNT, VisualEffectsCatalog } from "./visual-effects-catalog";
 import { TOTAL_FONT_COUNT, VisualFontsCatalog } from "./visual-fonts-catalog";
 import { TOTAL_ICON_COUNT, VisualIconCatalog } from "./visual-icon-catalog";
+import { TOTAL_UI_CRAFT_COUNT, VisualUiCatalog } from "./visual-ui-catalog";
 
 type VisualManifest = {
   anchor?: {
@@ -58,14 +61,22 @@ export function VisualAssetsStudio() {
   const zh = locale === "zh-CN";
   const [manifest, setManifest] = useState<VisualManifest | null>(null);
   const [loading, setLoading] = useState(true);
-  const [studioTab, setStudioTab] = useState<"wallpapers" | "icons" | "fonts" | "effects">("wallpapers");
+  const [studioTab, setStudioTab] = useState<"wallpapers" | "components" | "icons" | "fonts" | "effects">("wallpapers");
   const [category, setCategory] = useState<CategoryFilter>("all");
+  const [wallpaperPage, setWallpaperPage] = useState(1);
+  const WALLPAPER_PAGE_SIZE = 9;
   const studioPrefsReady = useRef(false);
 
   useEffect(() => {
     try {
       const savedTab = window.localStorage.getItem("torchcode_visual_studio_tab");
-      if (savedTab === "wallpapers" || savedTab === "icons" || savedTab === "fonts" || savedTab === "effects") {
+      if (
+        savedTab === "wallpapers" ||
+        savedTab === "components" ||
+        savedTab === "icons" ||
+        savedTab === "fonts" ||
+        savedTab === "effects"
+      ) {
         setStudioTab(savedTab);
       }
       const savedCat = window.localStorage.getItem("torchcode_visual_studio_cat");
@@ -145,6 +156,12 @@ export function VisualAssetsStudio() {
     if (category === "anime") return item.category === "anime";
     return item.category === "3d";
   });
+  const wallpaperTotalPages = Math.max(1, Math.ceil(visibleItems.length / WALLPAPER_PAGE_SIZE));
+  const safeWallpaperPage = Math.min(wallpaperPage, wallpaperTotalPages);
+  const pagedWallpapers = visibleItems.slice(
+    (safeWallpaperPage - 1) * WALLPAPER_PAGE_SIZE,
+    safeWallpaperPage * WALLPAPER_PAGE_SIZE,
+  );
 
   function equip(slot: "bg" | "hero" | "pipeline", url: string, label: string) {
     playSfx("tick");
@@ -189,6 +206,11 @@ export function VisualAssetsStudio() {
       scrollEffect: "none",
       celebrationEffect: "confetti",
       ambientEffect: "none",
+      accentPalette: "ember",
+      cardStyle: "crisp",
+      inputStyle: "recessed",
+      buttonStyle: "sharp",
+      surfaceTexture: "clean",
     });
     setPrefs(next);
     toast.success(zh ? "已恢复默认暗哑视觉配置" : "Restored default visual assets");
@@ -294,7 +316,7 @@ export function VisualAssetsStudio() {
           </div>
         </header>
 
-        {/* Top-level Studio Mode Tabs: Wallpapers / UI Icons / Fonts / Effects */}
+        {/* Top-level Studio Mode Tabs: Wallpapers / UI Craft / UI Icons / Fonts / Effects */}
         <div className="visual-studio-tabs" role="tablist" aria-label={t("视觉资产模块切换")}>
           <button
             type="button"
@@ -305,6 +327,16 @@ export function VisualAssetsStudio() {
           >
             <ImageIcon size={15} />
             {zh ? `壁纸与背景 (${allItems.length})` : `Wallpapers (${allItems.length})`}
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={studioTab === "components"}
+            className={`visual-studio-tab${studioTab === "components" ? " is-active" : ""}`}
+            onClick={() => { playSfx("tick"); setStudioTab("components"); }}
+          >
+            <SlidersHorizontal size={15} />
+            {zh ? `组件与色板 (${TOTAL_UI_CRAFT_COUNT})` : `UI Craft (${TOTAL_UI_CRAFT_COUNT})`}
           </button>
           <button
             type="button"
@@ -338,7 +370,16 @@ export function VisualAssetsStudio() {
           </button>
         </div>
 
-        {studioTab === "icons" ? (
+        {studioTab === "components" ? (
+          <VisualUiCatalog
+            prefs={prefs}
+            onUpdate={(partial, toastMsg) => {
+              playSfx("tick");
+              setPrefs(updateVisualPreference(partial));
+              toast.success(toastMsg);
+            }}
+          />
+        ) : studioTab === "icons" ? (
           <VisualIconCatalog />
         ) : studioTab === "fonts" ? (
           <VisualFontsCatalog
@@ -502,7 +543,7 @@ export function VisualAssetsStudio() {
               role="tab"
               aria-selected={category === tab.id}
               className={`visual-filter-pill${category === tab.id ? " is-active" : ""}`}
-              onClick={() => setCategory(tab.id)}
+              onClick={() => { setCategory(tab.id); setWallpaperPage(1); }}
             >
               {tab.label}
             </button>
@@ -521,8 +562,9 @@ export function VisualAssetsStudio() {
             <p>{category === "custom" ? t("还没有自定义壁纸，点击右上角「导入自定义壁纸」上传或贴链接即可。") : t("暂无可展示的视觉资产。")}</p>
           </div>
         ) : (
+          <>
           <section className="visual-gallery-grid" aria-label={t("视觉资产卡片列表")}>
-            {visibleItems.map((asset) => {
+            {pagedWallpapers.map((asset) => {
               const title = zh ? (asset.style || asset.filename) : (asset.style_en || asset.style || asset.filename);
               const surface = zh ? asset.surface : (asset.surface_en || asset.surface);
               const summary = zh ? asset.summary : (asset.summary_en || asset.summary);
@@ -606,6 +648,15 @@ export function VisualAssetsStudio() {
               );
             })}
           </section>
+          <VisualAssetPager
+            page={safeWallpaperPage}
+            totalPages={wallpaperTotalPages}
+            totalItems={visibleItems.length}
+            pageSize={WALLPAPER_PAGE_SIZE}
+            onChange={setWallpaperPage}
+            label={zh ? "壁纸资产分页" : "Wallpaper gallery pagination"}
+          />
+          </>
         )}
         </>
         )}

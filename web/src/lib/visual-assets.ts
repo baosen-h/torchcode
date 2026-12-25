@@ -93,13 +93,47 @@ export type AmbientEffectId =
   | "aurora"
   | "matrix";
 
+export type AccentPaletteId =
+  | "ember"
+  | "gemini"
+  | "claude"
+  | "emerald"
+  | "linear"
+  | "sakura";
+
+export type CardStyleId =
+  | "crisp"
+  | "liquid-glass"
+  | "elevated"
+  | "editorial"
+  | "prism"
+  | "plush";
+
+export type InputStyleId =
+  | "recessed"
+  | "floating-glass"
+  | "underline"
+  | "luminous";
+
+export type ButtonStyleId =
+  | "sharp"
+  | "pill"
+  | "specular"
+  | "ghost-glow";
+
+export type SurfaceTextureId =
+  | "clean"
+  | "film-grain"
+  | "spotlight"
+  | "dot-grid";
+
 export const UI_FONT_STACKS: Record<UiFontId, string> = {
   inter: 'var(--font-inter), Inter, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", system-ui, sans-serif',
   "plus-jakarta": '"Plus Jakarta Sans", var(--font-inter), "PingFang SC", "Microsoft YaHei", system-ui, sans-serif',
   "space-grotesk": '"Space Grotesk", var(--font-inter), "PingFang SC", "Microsoft YaHei", system-ui, sans-serif',
   newsreader: '"Newsreader", "ZCOOL XiaoWei", Georgia, "Songti SC", "Noto Serif SC", serif',
-  fredoka: '"Fredoka", "ZCOOL KuaiLe", "YouYuan", "PingFang SC", "Microsoft YaHei", sans-serif',
-  "comic-neue": '"Comic Neue", "ZCOOL QingKe HuangYou", "YouYuan", "Microsoft YaHei", cursive, sans-serif',
+  fredoka: '"Fredoka", "ZCOOL KuaiLe", "M PLUS Rounded 1c", "YouYuan", "PingFang SC", "Microsoft YaHei", sans-serif',
+  "comic-neue": '"Comic Neue", "M PLUS Rounded 1c", "YouYuan", "PingFang SC", "Microsoft YaHei", "Noto Sans SC", cursive, sans-serif',
   caveat: '"Caveat", "Ma Shan Zheng", "KaiTi", "STKaiti", cursive, serif',
   silkscreen: '"Silkscreen", "DotGothic16", "SimSun", ui-monospace, monospace',
   outfit: '"Outfit", "Long Cang", "KaiTi", "PingFang SC", sans-serif',
@@ -115,7 +149,7 @@ export const CODE_FONT_STACKS: Record<CodeFontId, string> = {
 };
 
 const EXPRESSIVE_CJK_FONTS_URL =
-  "https://fonts.googleapis.com/css2?family=DotGothic16&family=Long+Cang&family=Ma+Shan+Zheng&family=ZCOOL+KuaiLe&family=ZCOOL+QingKe+HuangYou&family=ZCOOL+XiaoWei&display=swap";
+  "https://fonts.googleapis.com/css2?family=DotGothic16&family=Long+Cang&family=M+PLUS+Rounded+1c:wght@400;500;700&family=Ma+Shan+Zheng&family=ZCOOL+KuaiLe&family=ZCOOL+XiaoWei&display=swap";
 
 const CJK_FONT_IDS = new Set<UiFontId | CodeFontId>([
   "newsreader",
@@ -152,6 +186,11 @@ export const VISUAL_STORAGE_KEYS = {
   scrollEffect: "torchcode_scroll_effect",
   celebrationEffect: "torchcode_celebration_effect",
   ambientEffect: "torchcode_ambient_effect",
+  accentPalette: "torchcode_accent_palette",
+  cardStyle: "torchcode_card_style",
+  inputStyle: "torchcode_input_style",
+  buttonStyle: "torchcode_button_style",
+  surfaceTexture: "torchcode_surface_texture",
 } as const;
 
 export const VISUAL_EVENT = "torchcode-visual-change";
@@ -174,6 +213,11 @@ export type VisualPreferences = {
   scrollEffect: ScrollEffectId;
   celebrationEffect: CelebrationEffectId;
   ambientEffect: AmbientEffectId;
+  accentPalette: AccentPaletteId;
+  cardStyle: CardStyleId;
+  inputStyle: InputStyleId;
+  buttonStyle: ButtonStyleId;
+  surfaceTexture: SurfaceTextureId;
 };
 
 const VALID_MOTIONS: readonly MotionPresetId[] = ["tactile", "specular", "levitation", "ripple", "jelly", "neon"];
@@ -183,6 +227,11 @@ const VALID_STYLES: readonly StyleEffectId[] = ["none", "gradient-title", "neon-
 const VALID_SCROLLS: readonly ScrollEffectId[] = ["none", "progress-bar", "card-reveal"];
 const VALID_CELEBRATIONS: readonly CelebrationEffectId[] = ["confetti", "sakura-burst", "ember-sparks", "pixel-xp"];
 const VALID_AMBIENTS: readonly AmbientEffectId[] = ["none", "sakura", "snow", "rain", "starlight", "embers", "aurora", "matrix"];
+const VALID_ACCENTS: readonly AccentPaletteId[] = ["ember", "gemini", "claude", "emerald", "linear", "sakura"];
+const VALID_CARDS: readonly CardStyleId[] = ["crisp", "liquid-glass", "elevated", "editorial", "prism", "plush"];
+const VALID_INPUTS: readonly InputStyleId[] = ["recessed", "floating-glass", "underline", "luminous"];
+const VALID_BUTTONS: readonly ButtonStyleId[] = ["sharp", "pill", "specular", "ghost-glow"];
+const VALID_TEXTURES: readonly SurfaceTextureId[] = ["clean", "film-grain", "spotlight", "dot-grid"];
 
 export function triggerCelebration(override?: CelebrationEffectId) {
   if (typeof window === "undefined") return;
@@ -206,6 +255,11 @@ export function readVisualPreferences(): VisualPreferences {
       scrollEffect: "none",
       celebrationEffect: "confetti",
       ambientEffect: "none",
+      accentPalette: "ember",
+      cardStyle: "crisp",
+      inputStyle: "recessed",
+      buttonStyle: "sharp",
+      surfaceTexture: "clean",
     };
   }
   const rawOpacity = Number(window.localStorage.getItem(VISUAL_STORAGE_KEYS.bgOpacity));
@@ -238,6 +292,21 @@ export function readVisualPreferences(): VisualPreferences {
   const rawAmbient = window.localStorage.getItem(VISUAL_STORAGE_KEYS.ambientEffect) as AmbientEffectId | null;
   const ambientEffect: AmbientEffectId = rawAmbient && VALID_AMBIENTS.includes(rawAmbient) ? rawAmbient : "none";
 
+  const rawAccent = window.localStorage.getItem(VISUAL_STORAGE_KEYS.accentPalette) as AccentPaletteId | null;
+  const accentPalette: AccentPaletteId = rawAccent && VALID_ACCENTS.includes(rawAccent) ? rawAccent : "ember";
+
+  const rawCard = window.localStorage.getItem(VISUAL_STORAGE_KEYS.cardStyle) as CardStyleId | null;
+  const cardStyle: CardStyleId = rawCard && VALID_CARDS.includes(rawCard) ? rawCard : "crisp";
+
+  const rawInput = window.localStorage.getItem(VISUAL_STORAGE_KEYS.inputStyle) as InputStyleId | null;
+  const inputStyle: InputStyleId = rawInput && VALID_INPUTS.includes(rawInput) ? rawInput : "recessed";
+
+  const rawButton = window.localStorage.getItem(VISUAL_STORAGE_KEYS.buttonStyle) as ButtonStyleId | null;
+  const buttonStyle: ButtonStyleId = rawButton && VALID_BUTTONS.includes(rawButton) ? rawButton : "sharp";
+
+  const rawTexture = window.localStorage.getItem(VISUAL_STORAGE_KEYS.surfaceTexture) as SurfaceTextureId | null;
+  const surfaceTexture: SurfaceTextureId = rawTexture && VALID_TEXTURES.includes(rawTexture) ? rawTexture : "clean";
+
   return {
     bgVisual: window.localStorage.getItem(VISUAL_STORAGE_KEYS.bg) || "",
     bgOpacity,
@@ -252,6 +321,11 @@ export function readVisualPreferences(): VisualPreferences {
     scrollEffect,
     celebrationEffect,
     ambientEffect,
+    accentPalette,
+    cardStyle,
+    inputStyle,
+    buttonStyle,
+    surfaceTexture,
   };
 }
 
@@ -308,6 +382,21 @@ export function applyVisualPreferencesToDocument(prefs: VisualPreferences) {
   if (prefs.ambientEffect !== "none") root.dataset.ambientEffect = prefs.ambientEffect;
   else delete root.dataset.ambientEffect;
 
+  if (prefs.accentPalette !== "ember") root.dataset.accentPalette = prefs.accentPalette;
+  else delete root.dataset.accentPalette;
+
+  if (prefs.cardStyle !== "crisp") root.dataset.cardStyle = prefs.cardStyle;
+  else delete root.dataset.cardStyle;
+
+  if (prefs.inputStyle !== "recessed") root.dataset.inputStyle = prefs.inputStyle;
+  else delete root.dataset.inputStyle;
+
+  if (prefs.buttonStyle !== "sharp") root.dataset.buttonStyle = prefs.buttonStyle;
+  else delete root.dataset.buttonStyle;
+
+  if (prefs.surfaceTexture !== "clean") root.dataset.surfaceTexture = prefs.surfaceTexture;
+  else delete root.dataset.surfaceTexture;
+
   delete root.dataset.iconWeight;
   delete root.dataset.iconTone;
 }
@@ -328,6 +417,11 @@ export function updateVisualPreference(partial: Partial<VisualPreferences>): Vis
     scrollEffect: partial.scrollEffect !== undefined ? partial.scrollEffect : current.scrollEffect,
     celebrationEffect: partial.celebrationEffect !== undefined ? partial.celebrationEffect : current.celebrationEffect,
     ambientEffect: partial.ambientEffect !== undefined ? partial.ambientEffect : current.ambientEffect,
+    accentPalette: partial.accentPalette !== undefined ? partial.accentPalette : current.accentPalette,
+    cardStyle: partial.cardStyle !== undefined ? partial.cardStyle : current.cardStyle,
+    inputStyle: partial.inputStyle !== undefined ? partial.inputStyle : current.inputStyle,
+    buttonStyle: partial.buttonStyle !== undefined ? partial.buttonStyle : current.buttonStyle,
+    surfaceTexture: partial.surfaceTexture !== undefined ? partial.surfaceTexture : current.surfaceTexture,
   };
   if (typeof window !== "undefined") {
     if (next.bgVisual) window.localStorage.setItem(VISUAL_STORAGE_KEYS.bg, next.bgVisual);
@@ -344,6 +438,11 @@ export function updateVisualPreference(partial: Partial<VisualPreferences>): Vis
     window.localStorage.setItem(VISUAL_STORAGE_KEYS.scrollEffect, next.scrollEffect);
     window.localStorage.setItem(VISUAL_STORAGE_KEYS.celebrationEffect, next.celebrationEffect);
     window.localStorage.setItem(VISUAL_STORAGE_KEYS.ambientEffect, next.ambientEffect);
+    window.localStorage.setItem(VISUAL_STORAGE_KEYS.accentPalette, next.accentPalette);
+    window.localStorage.setItem(VISUAL_STORAGE_KEYS.cardStyle, next.cardStyle);
+    window.localStorage.setItem(VISUAL_STORAGE_KEYS.inputStyle, next.inputStyle);
+    window.localStorage.setItem(VISUAL_STORAGE_KEYS.buttonStyle, next.buttonStyle);
+    window.localStorage.setItem(VISUAL_STORAGE_KEYS.surfaceTexture, next.surfaceTexture);
     applyVisualPreferencesToDocument(next);
     window.dispatchEvent(new CustomEvent(VISUAL_EVENT, { detail: next }));
   }

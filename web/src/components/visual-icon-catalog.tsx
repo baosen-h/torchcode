@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { VisualAssetPager } from "./visual-asset-pager";
 import {
   AlarmClock,
   AlertCircle,
@@ -418,7 +419,9 @@ export function VisualIconCatalog() {
   const zh = locale === "zh-CN";
   const [category, setCategory] = useState<IconCategoryId>("all");
   const [query, setQuery] = useState("");
+  const [page, setPage] = useState(1);
   const [copiedName, setCopiedName] = useState("");
+  const ICON_PAGE_SIZE = 36;
 
   const visibleIcons = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -432,6 +435,13 @@ export function VisualIconCatalog() {
       );
     });
   }, [category, query]);
+
+  const totalPages = Math.max(1, Math.ceil(visibleIcons.length / ICON_PAGE_SIZE));
+  const safePage = Math.min(page, totalPages);
+  const pagedIcons = useMemo(
+    () => visibleIcons.slice((safePage - 1) * ICON_PAGE_SIZE, safePage * ICON_PAGE_SIZE),
+    [visibleIcons, safePage],
+  );
 
   async function copyIconSnippet(name: string) {
     playSfx("tick");
@@ -461,7 +471,7 @@ export function VisualIconCatalog() {
             aria-label={t("搜索 UI 图标")}
             placeholder={zh ? `搜索 ${ICON_CATALOG.length} 枚图标（如 文档 / 语言 / terminal）` : `Search ${ICON_CATALOG.length} icons...`}
             value={query}
-            onChange={(event) => setQuery(event.target.value)}
+            onChange={(event) => { setQuery(event.target.value); setPage(1); }}
           />
         </label>
       </div>
@@ -478,7 +488,7 @@ export function VisualIconCatalog() {
               role="tab"
               aria-selected={category === cat.id}
               className={`visual-filter-pill${category === cat.id ? " is-active" : ""}`}
-              onClick={() => setCategory(cat.id)}
+              onClick={() => { setCategory(cat.id); setPage(1); }}
             >
               {zh ? cat.zh : cat.en} ({count})
             </button>
@@ -492,26 +502,36 @@ export function VisualIconCatalog() {
           <p>{t("没有匹配的图标，换个关键词试试。")}</p>
         </div>
       ) : (
-        <div className="visual-icon-grid">
-          {visibleIcons.map(({ name, zh: zhName, Icon }) => {
-            const isCopied = copiedName === name;
-            return (
-              <button
-                key={name}
-                type="button"
-                className={`visual-icon-tile${isCopied ? " is-copied" : ""}`}
-                onClick={() => void copyIconSnippet(name)}
-                title={zh ? `点击复制 <${name} />` : `Click to copy <${name} />`}
-              >
-                <span className="visual-icon-glyph">
-                  <Icon size={21} strokeWidth={1.75} aria-hidden="true" />
-                </span>
-                <strong className="visual-icon-name">{name}</strong>
-                <span className="visual-icon-zh">{isCopied ? t("已复制") : zhName}</span>
-              </button>
-            );
-          })}
-        </div>
+        <>
+          <div className="visual-icon-grid">
+            {pagedIcons.map(({ name, zh: zhName, Icon }) => {
+              const isCopied = copiedName === name;
+              return (
+                <button
+                  key={name}
+                  type="button"
+                  className={`visual-icon-tile${isCopied ? " is-copied" : ""}`}
+                  onClick={() => void copyIconSnippet(name)}
+                  title={zh ? `点击复制 <${name} />` : `Click to copy <${name} />`}
+                >
+                  <span className="visual-icon-glyph">
+                    <Icon size={21} strokeWidth={1.75} aria-hidden="true" />
+                  </span>
+                  <strong className="visual-icon-name">{name}</strong>
+                  <span className="visual-icon-zh">{isCopied ? t("已复制") : zhName}</span>
+                </button>
+              );
+            })}
+          </div>
+          <VisualAssetPager
+            page={safePage}
+            totalPages={totalPages}
+            totalItems={visibleIcons.length}
+            pageSize={ICON_PAGE_SIZE}
+            onChange={setPage}
+            label={zh ? "UI 图标分页" : "UI icon catalog pagination"}
+          />
+        </>
       )}
     </section>
   );

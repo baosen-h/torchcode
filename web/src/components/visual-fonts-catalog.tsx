@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { Check, Code2, Type } from "lucide-react";
 import { useLanguage } from "@/lib/i18n";
 import {
@@ -10,6 +10,7 @@ import {
   type CodeFontId,
   type UiFontId,
 } from "@/lib/visual-assets";
+import { VisualAssetPager } from "./visual-asset-pager";
 
 type FontSpecimen = {
   id: UiFontId | CodeFontId;
@@ -83,15 +84,16 @@ const FONT_CATALOG: FontSpecimen[] = [
   {
     id: "comic-neue",
     role: "ui",
-    name: "Comic Neue + 站酷黄油体",
+    name: "Comic Neue + 圆润动漫体",
     zhTag: "元气动漫漫画体",
     enTag: "Cartoon & Anime",
-    source: "OFL WOFF2 + 动漫标题字库",
-    summaryZh: "轻快漫画手绘英文字形搭配站酷庆科黄油体，宛如轻小说与二次元番剧字幕。",
-    summaryEn: "Lively comic lettering paired with ZCOOL QingKe HuangYou for vibrant anime & cartoon vibes.",
+    source: "OFL WOFF2 + 1:1 宽体动漫字库",
+    summaryZh: "轻快漫画英文搭配标准 1:1 方形宽度的圆润动漫汉字（已替换偏瘦窄的站酷黄油体），清晰舒展不挤压。",
+    summaryEn: "Lively comic lettering paired with full 1:1 square-width rounded anime CJK — crisp, wide, never condensed.",
     sampleTitle: "Anime Spark! · 元气二次元",
     sampleBody: "欢迎来到 TorchCode 冒险工坊！每一道算子题都是一场热血升级之旅。",
     fontFamily: UI_FONT_STACKS["comic-neue"],
+    previewStyle: { letterSpacing: "0.015em" },
   },
   {
     id: "caveat",
@@ -247,6 +249,8 @@ export function VisualFontsCatalog({
 }) {
   const { t, locale } = useLanguage();
   const zh = locale === "zh-CN";
+  const [uiPage, setUiPage] = useState(1);
+  const UI_PAGE_SIZE = 6;
 
   useEffect(() => {
     ensureExpressiveCjkFontsLoaded();
@@ -254,6 +258,8 @@ export function VisualFontsCatalog({
 
   const uiFonts = FONT_CATALOG.filter((f) => f.role === "ui");
   const codeFonts = FONT_CATALOG.filter((f) => f.role === "code");
+  const uiTotalPages = Math.max(1, Math.ceil(uiFonts.length / UI_PAGE_SIZE));
+  const pagedUiFonts = uiFonts.slice((uiPage - 1) * UI_PAGE_SIZE, uiPage * UI_PAGE_SIZE);
 
   return (
     <section className="visual-fonts-section" aria-label={t("字体资产库")}>
@@ -262,10 +268,10 @@ export function VisualFontsCatalog({
           <Type size={16} />
           {zh ? `全站界面与阅读字体 (${uiFonts.length})` : `UI & Reading Typefaces (${uiFonts.length})`}
         </h2>
-        <span>{t("覆盖工程无衬线、软萌圆体、元气动漫、手写涂鸦与复古像素，中英双语实时变化")}</span>
+        <span>{t("已为所有中文艺术字启用 1:1 宽幅配对与光学字距补偿，消除偏窄挤压感")}</span>
       </div>
       <div className="visual-font-grid">
-        {uiFonts.map((font) => {
+        {pagedUiFonts.map((font) => {
           const active = uiFont === font.id;
           return (
             <article key={font.id} className={`visual-font-card${active ? " is-active" : ""}`}>
@@ -297,6 +303,15 @@ export function VisualFontsCatalog({
           );
         })}
       </div>
+
+      <VisualAssetPager
+        page={uiPage}
+        totalPages={uiTotalPages}
+        totalItems={uiFonts.length}
+        pageSize={UI_PAGE_SIZE}
+        onChange={setUiPage}
+        label={zh ? "界面字体分页" : "UI fonts pagination"}
+      />
 
       <div className="visual-subsection-head">
         <h2>

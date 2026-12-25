@@ -3121,6 +3121,39 @@ html[data-ui-font] select {
   font-family: var(--font-sans-active) !important;
 }
 
+/* Optical metrics & wide-tracking compensation for expressive CJK / display UI fonts */
+html[data-ui-font="comic-neue"] body,
+html[data-ui-font="fredoka"] body {
+  letter-spacing: 0.015em;
+}
+html[data-ui-font="comic-neue"] h1,
+html[data-ui-font="comic-neue"] h2,
+html[data-ui-font="comic-neue"] h3,
+html[data-ui-font="fredoka"] h1,
+html[data-ui-font="fredoka"] h2,
+html[data-ui-font="fredoka"] h3,
+html[data-ui-font="silkscreen"] h1,
+html[data-ui-font="silkscreen"] h2,
+html[data-ui-font="silkscreen"] h3 {
+  letter-spacing: 0.015em !important;
+}
+html[data-ui-font="caveat"] body,
+html[data-ui-font="outfit"] body {
+  font-size: 15px;
+  letter-spacing: 0.025em;
+}
+html[data-ui-font="caveat"] h1,
+html[data-ui-font="caveat"] h2,
+html[data-ui-font="caveat"] h3,
+html[data-ui-font="outfit"] h1,
+html[data-ui-font="outfit"] h2,
+html[data-ui-font="outfit"] h3 {
+  letter-spacing: 0.03em !important;
+}
+html[data-ui-font="silkscreen"] body {
+  letter-spacing: 0.02em;
+}
+
 html[data-code-font] code,
 html[data-code-font] pre,
 html[data-code-font] .cm-content,
@@ -3413,10 +3446,231 @@ html[data-style-effect="soft-glow"] .home-metric-value {
 html[data-scroll-effect="card-reveal"] .visual-card,
 html[data-scroll-effect="card-reveal"] .visual-font-card,
 html[data-scroll-effect="card-reveal"] .visual-effect-card,
+html[data-scroll-effect="card-reveal"] .visual-ui-card,
 html[data-scroll-effect="card-reveal"] .project-card,
 html[data-scroll-effect="card-reveal"] .wishlist-commit-row,
 html[data-scroll-effect="card-reveal"] .home-panel {
   animation: tc-cascade-in 360ms var(--ease-out) both;
+}
+
+/* ===== Site-Wide Brand Accent Palettes (Gemini / Claude / ChatGPT / Linear / Sakura) ===== */
+html[data-accent-palette="gemini"] {
+  --accent-warm: #7aa2ff;
+  --accent-solid: #4f78f6;
+  --accent-solid-hover: #6489ff;
+  --accent-solid-active: #3d64de;
+  --accent-soft: rgba(122, 162, 255, 0.16);
+  --ring-focus: rgba(122, 162, 255, 0.48);
+}
+html[data-theme="light"][data-accent-palette="gemini"] {
+  --accent-warm: #365ee0;
+  --accent-solid: #2f55d4;
+  --accent-solid-hover: #2546ba;
+  --accent-solid-active: #1d399c;
+  --accent-soft: rgba(47, 85, 212, 0.12);
+  --ring-focus: rgba(47, 85, 212, 0.34);
+}
+html[data-accent-palette="claude"] {
+  --accent-warm: #da8860;
+  --accent-solid: #c26a40;
+  --accent-solid-hover: #d17a4f;
+  --accent-solid-active: #aa5933;
+  --accent-soft: rgba(218, 136, 96, 0.16);
+  --ring-focus: rgba(218, 136, 96, 0.48);
+}
+html[data-theme="light"][data-accent-palette="claude"] {
+  --accent-warm: #b55427;
+  --accent-solid: #a4491f;
+  --accent-solid-hover: #8f3e19;
+  --accent-solid-active: #7a3313;
+  --accent-soft: rgba(181, 84, 39, 0.11);
+  --ring-focus: rgba(181, 84, 39, 0.32);
+}
+html[data-accent-palette="emerald"] {
+  --accent-warm: #34d399;
+  --accent-solid: #10a37f;
+  --accent-solid-hover: #17b68f;
+  --accent-solid-active: #0d8b6c;
+  --accent-soft: rgba(52, 211, 153, 0.16);
+  --ring-focus: rgba(52, 211, 153, 0.46);
+}
+html[data-theme="light"][data-accent-palette="emerald"] {
+  --accent-warm: #0d8a6a;
+  --accent-solid: #0b7a5d;
+  --accent-solid-hover: #08684f;
+  --accent-solid-active: #065742;
+  --accent-soft: rgba(13, 138, 106, 0.11);
+  --ring-focus: rgba(13, 138, 106, 0.32);
+}
+html[data-accent-palette="linear"] {
+  --accent-warm: #8e96ff;
+  --accent-solid: #5e6ad2;
+  --accent-solid-hover: #707ce0;
+  --accent-solid-active: #4c57bd;
+  --accent-soft: rgba(142, 150, 255, 0.16);
+  --ring-focus: rgba(142, 150, 255, 0.48);
+}
+html[data-theme="light"][data-accent-palette="linear"] {
+  --accent-warm: #4c56c0;
+  --accent-solid: #424cb2;
+  --accent-solid-hover: #363f9e;
+  --accent-solid-active: #2c3487;
+  --accent-soft: rgba(76, 86, 192, 0.11);
+  --ring-focus: rgba(76, 86, 192, 0.32);
+}
+html[data-accent-palette="sakura"] {
+  --accent-warm: #fb7185;
+  --accent-solid: #e14969;
+  --accent-solid-hover: #f05b7b;
+  --accent-solid-active: #c83857;
+  --accent-soft: rgba(251, 113, 133, 0.16);
+  --ring-focus: rgba(251, 113, 133, 0.48);
+}
+html[data-theme="light"][data-accent-palette="sakura"] {
+  --accent-warm: #c92a54;
+  --accent-solid: #b7224a;
+  --accent-solid-hover: #9f1b3f;
+  --accent-solid-active: #881635;
+  --accent-soft: rgba(201, 42, 84, 0.11);
+  --ring-focus: rgba(201, 42, 84, 0.32);
+}
+
+/* ===== Site-Wide Card Surface Presets ===== */
+html[data-card-style="liquid-glass"] :is(.home-panel, .home-metric-card, .home-shortcut-card, .project-card, .plan-card, .doc-card, .visual-card, .visual-font-card, .visual-effect-card, .visual-ui-card, .wishlist-detail-surface, .wishlist-commit-group, .architecture-board, .modal-panel) {
+  border-radius: 20px !important;
+  background: color-mix(in srgb, var(--surface-1) 66%, transparent) !important;
+  backdrop-filter: blur(20px) saturate(150%) !important;
+  -webkit-backdrop-filter: blur(20px) saturate(150%) !important;
+  border-color: rgba(255, 255, 255, 0.16) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.24), inset 0 -1px 0 rgba(255, 255, 255, 0.05), 0 18px 42px -12px rgba(0, 0, 0, 0.56) !important;
+}
+html[data-theme="light"][data-card-style="liquid-glass"] :is(.home-panel, .home-metric-card, .home-shortcut-card, .project-card, .plan-card, .doc-card, .visual-card, .visual-font-card, .visual-effect-card, .visual-ui-card, .wishlist-detail-surface, .wishlist-commit-group, .architecture-board, .modal-panel) {
+  background: rgba(255, 255, 255, 0.72) !important;
+  border-color: rgba(15, 23, 42, 0.11) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.95), 0 16px 36px -12px rgba(15, 23, 42, 0.12) !important;
+}
+
+html[data-card-style="elevated"] :is(.home-panel, .home-metric-card, .home-shortcut-card, .project-card, .plan-card, .doc-card, .visual-card, .visual-font-card, .visual-effect-card, .visual-ui-card, .wishlist-detail-surface, .wishlist-commit-group, .architecture-board) {
+  border-radius: 18px !important;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--surface-2) 65%, var(--surface-1)), var(--surface-1)) !important;
+  border-color: color-mix(in srgb, var(--ink-0) 14%, transparent) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.13), 0 18px 38px -10px rgba(0, 0, 0, 0.62) !important;
+}
+
+html[data-card-style="editorial"] :is(.home-panel, .home-metric-card, .home-shortcut-card, .project-card, .plan-card, .doc-card, .visual-card, .visual-font-card, .visual-effect-card, .visual-ui-card, .wishlist-detail-surface, .wishlist-commit-group, .architecture-board) {
+  border-radius: 8px !important;
+  box-shadow: none !important;
+  border-color: var(--border-strong) !important;
+}
+
+html[data-card-style="prism"] :is(.home-panel, .home-metric-card, .home-shortcut-card, .project-card, .plan-card, .doc-card, .visual-card, .visual-font-card, .visual-effect-card, .visual-ui-card, .wishlist-detail-surface, .wishlist-commit-group, .architecture-board) {
+  border-radius: 16px !important;
+  border-color: color-mix(in srgb, var(--accent-warm) 32%, var(--border-subtle)) !important;
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--accent-warm) 42%, white 20%), 0 10px 30px -10px color-mix(in srgb, var(--accent-warm) 18%, black) !important;
+}
+
+html[data-card-style="plush"] :is(.home-panel, .home-metric-card, .home-shortcut-card, .project-card, .plan-card, .doc-card, .visual-card, .visual-font-card, .visual-effect-card, .visual-ui-card, .wishlist-detail-surface, .wishlist-commit-group, .architecture-board) {
+  border-radius: 24px !important;
+  border-width: 1.5px !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 12px 26px -10px rgba(0, 0, 0, 0.45) !important;
+}
+
+/* ===== Site-Wide Input & Search Box Presets ===== */
+html[data-input-style="floating-glass"] :is(.field, .search-field, .wishlist-search, .visual-icon-search) {
+  border-radius: 14px !important;
+  background: color-mix(in srgb, var(--surface-2) 64%, transparent) !important;
+  backdrop-filter: blur(14px) !important;
+  border-color: rgba(255, 255, 255, 0.16) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 6px 18px -8px rgba(0, 0, 0, 0.48) !important;
+}
+html[data-input-style="floating-glass"] :is(.search-field, .wishlist-search, .visual-icon-search) {
+  border-radius: 999px !important;
+}
+html[data-theme="light"][data-input-style="floating-glass"] :is(.field, .search-field, .wishlist-search, .visual-icon-search) {
+  background: rgba(255, 255, 255, 0.85) !important;
+  border-color: rgba(15, 23, 42, 0.14) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.95), 0 4px 14px -6px rgba(15, 23, 42, 0.1) !important;
+}
+
+html[data-input-style="underline"] :is(input.field, .search-field, .wishlist-search, .visual-icon-search) {
+  border-radius: 0 !important;
+  border-top-color: transparent !important;
+  border-left-color: transparent !important;
+  border-right-color: transparent !important;
+  border-bottom: 1.5px solid var(--border-strong) !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+html[data-input-style="underline"] :is(input.field:focus, .search-field:focus-within, .wishlist-search:focus-within, .visual-icon-search:focus-within) {
+  border-bottom-color: var(--accent-warm) !important;
+}
+
+html[data-input-style="luminous"] :is(.field, .search-field, .wishlist-search, .visual-icon-search) {
+  border-radius: 12px !important;
+  border-color: color-mix(in srgb, var(--accent-warm) 28%, var(--border-strong)) !important;
+}
+html[data-input-style="luminous"] :is(.field:focus, .search-field:focus-within, .wishlist-search:focus-within, .visual-icon-search:focus-within) {
+  border-color: var(--accent-warm) !important;
+  box-shadow: 0 0 0 3px var(--ring-focus), 0 0 20px color-mix(in srgb, var(--accent-warm) 26%, transparent) !important;
+}
+
+/* ===== Site-Wide Button & Segmented Pill Presets ===== */
+html[data-button-style="pill"] :is(.button, .visual-equip-btn, .tc-seg-switch, .tc-seg-switch button, .visual-studio-tab, .visual-filter-pill) {
+  border-radius: 999px !important;
+}
+
+html[data-button-style="specular"] :is(.button, .visual-equip-btn) {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.24), 0 2px 6px rgba(0, 0, 0, 0.32) !important;
+}
+html[data-button-style="specular"] .button-primary,
+html[data-button-style="specular"] .visual-equip-btn.is-active {
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.18), rgba(0, 0, 0, 0.12)) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.38), 0 6px 16px -4px color-mix(in srgb, var(--accent-solid) 52%, transparent) !important;
+}
+
+html[data-button-style="ghost-glow"] .button-primary,
+html[data-button-style="ghost-glow"] .visual-equip-btn.is-active {
+  background: color-mix(in srgb, var(--accent-warm) 18%, var(--surface-2)) !important;
+  color: var(--accent-warm) !important;
+  border: 1px solid color-mix(in srgb, var(--accent-warm) 62%, transparent) !important;
+  box-shadow: 0 0 16px color-mix(in srgb, var(--accent-warm) 28%, transparent) !important;
+}
+html[data-button-style="ghost-glow"] .button-primary:hover:not(:disabled),
+html[data-button-style="ghost-glow"] .visual-equip-btn.is-active:hover {
+  background: color-mix(in srgb, var(--accent-warm) 26%, var(--surface-2)) !important;
+  box-shadow: 0 0 22px color-mix(in srgb, var(--accent-warm) 42%, transparent) !important;
+}
+
+/* ===== Pro Surface Polish Textures (Awwwards Film Grain / Top Spotlight / Dot Grid) ===== */
+html[data-surface-texture="film-grain"] body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 88;
+  pointer-events: none;
+  opacity: 0.036;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  background-size: 180px 180px;
+}
+
+html[data-surface-texture="spotlight"] body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background: radial-gradient(ellipse 68% 32% at 50% -4%, color-mix(in srgb, var(--accent-warm) 20%, transparent), transparent 72%);
+}
+
+html[data-surface-texture="dot-grid"] body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background-image: radial-gradient(color-mix(in srgb, var(--ink-0) 14%, transparent) 1px, transparent 1px);
+  background-size: 22px 22px;
+  mask-image: radial-gradient(ellipse 85% 75% at 50% 25%, #000 40%, transparent 100%);
 }
 
 @media (prefers-reduced-motion: reduce) {

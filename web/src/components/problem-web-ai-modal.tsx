@@ -35,6 +35,32 @@ const SOLUTION_BUDGET = 8000;
 const CODE_BUDGET = 6000;
 const NOTES_BUDGET = 3000;
 const ERROR_BUDGET = 600;
+const PROBLEM_WEBAI_MODE_KEY = "torchcode:webai_problem_mode_v1";
+
+function loadSavedProblemWebAiMode(
+  fallback: ProblemWebAiMode,
+  hasSolution: boolean,
+): ProblemWebAiMode {
+  if (fallback === "patch") return "patch";
+  if (typeof window === "undefined") return fallback;
+  try {
+    const saved = window.localStorage.getItem(PROBLEM_WEBAI_MODE_KEY);
+    if (saved === "problem" || saved === "visual") return saved;
+    if (saved === "solution" && hasSolution) return "solution";
+  } catch {
+    // ignore storage errors
+  }
+  return fallback;
+}
+
+function saveProblemWebAiMode(mode: ProblemWebAiMode): void {
+  if (mode === "patch" || typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(PROBLEM_WEBAI_MODE_KEY, mode);
+  } catch {
+    // ignore storage errors
+  }
+}
 
 export type ProblemWebAiInput = {
   mode: ProblemWebAiMode;
@@ -163,23 +189,61 @@ function extractSurroundingContext(
     searchFrom = idx + Math.max(1, needle.length);
   }
 
-  // Fallback: match first non-empty trimmed line if exact multiline quote differs in whitespace/markdown
+  // Fallback 1: match first non-empty trimmed line if exact multiline quote differs in whitespace
   if (!candidates.length) {
     const firstLine = needle.split("\n").map((l) => l.trim()).find(Boolean);
-    if (!firstLine || firstLine.length < 4) return null;
-    let charPos = 0;
-    for (let i = 0; i < lines.length; i += 1) {
-      const col = lines[i].indexOf(firstLine);
-      if (col !== -1) {
-        candidates.push({
-          pos: charPos + col,
-          endPos: charPos + col + firstLine.length,
-          startLine: i,
-          endLine: i,
-          fence: findFenceForLine(i),
-        });
+    if (firstLine && firstLine.length >= 4) {
+      let charPos = 0;
+      for (let i = 0; i < lines.length; i += 1) {
+        const col = lines[i].indexOf(firstLine);
+        if (col !== -1) {
+          candidates.push({
+            pos: charPos + col,
+            endPos: charPos + col + firstLine.length,
+            startLine: i,
+            endLine: i,
+            fence: findFenceForLine(i),
+          });
+        }
+        charPos += lines[i].length + 1;
       }
-      charPos += lines[i].length + 1;
+    }
+  }
+
+  // Fallback 2: strip inline Markdown (`code`, **bold**, *em*) so rendered DOM prose matches raw Markdown lines
+  if (!candidates.length) {
+    const stripMd = (s: string) =>
+      s
+        .replace(/[`*_~]/g, "")
+        .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
+        .replace(/\s+/g, " ")
+        .trim();
+    const normNeedle = stripMd(needle);
+    const probe =
+      normNeedle.length > 48
+        ? normNeedle.slice(0, 48).trim()
+        : normNeedle;
+    if (probe.length >= 4) {
+      const lineOffsets: number[] = [];
+      let offset = 0;
+      for (let i = 0; i < lines.length; i += 1) {
+        lineOffsets.push(offset);
+        offset += lines[i].length + 1;
+      }
+      for (let i = 0; i < lines.length; i += 1) {
+        const single = stripMd(lines[i]);
+        const joined = i + 1 < lines.length ? `${single} ${stripMd(lines[i + 1])}` : single;
+        if (single.includes(probe) || joined.includes(probe)) {
+          const endLine = single.includes(probe) ? i : Math.min(lines.length - 1, i + 1);
+          candidates.push({
+            pos: lineOffsets[i],
+            endPos: lineOffsets[endLine] + lines[endLine].length,
+            startLine: i,
+            endLine,
+            fence: findFenceForLine(i),
+          });
+        }
+      }
     }
   }
   if (!candidates.length) return null;
@@ -541,7 +605,12 @@ export function ProblemWebAiModal({
   onClose: () => void;
 }) {
   const { t, locale } = useLanguage();
-  const [mode, setMode] = useState<ProblemWebAiMode>(initialMode);
+  const hasCode = Boolean(code.trim());
+  const hasNotes = Boolean(notes.trim());
+  const hasSolution = Boolean(solution.trim());
+  const [mode, setMode] = useState<ProblemWebAiMode>(() =>
+    loadSavedProblemWebAiMode(initialMode, hasSolution),
+  );
   const [scope, setScope] = useState<ProblemWebAiScope>(() => (initialFocus ? "focused" : "full"));
   const [activeFocus, setActiveFocus] = useState<FocusedSnippet | null>(() =>
     initialFocus ??
@@ -564,9 +633,6 @@ export function ProblemWebAiModal({
   const [includeStatementInFocused, setIncludeStatementInFocused] = useState(false);
   const [visualStyle, setVisualStyle] = useState<WebAiVisualStyleId>(() => loadSavedVisualStyle());
   const [visualCustomHint, setVisualCustomHint] = useState("");
-  const hasCode = Boolean(code.trim());
-  const hasNotes = Boolean(notes.trim());
-  const hasSolution = Boolean(solution.trim());
   const [includeCode, setIncludeCode] = useState(() =>
     initialFocus ? false : hasCode && code.trim() !== (initialCode || "").trim(),
   );
@@ -684,6 +750,7 @@ export function ProblemWebAiModal({
 
   function switchMode(next: ProblemWebAiMode) {
     setMode(next);
+    saveProblemWebAiMode(next);
     setPatchError("");
     setStatusMessage("");
     if (next === "patch") {

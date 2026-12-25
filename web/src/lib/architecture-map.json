@@ -221,6 +221,20 @@
   ],
   "changes": [
     {
+      "id": "askai-memory-font-metrics-ui-surfaces-and-pager",
+      "date": "2026-12-25",
+      "title": {
+        "zh-CN": "问 Web AI 记住上次讲解模式、修复偏窄中文字体、上线组件材质/品牌色板工坊并全站视觉资产支持分页",
+        "en": "Remember Ask Web AI mode, fix narrow CJK fonts, launch UI Craft & Brand Palette Studio, and paginate all visual asset catalogs"
+      },
+      "summary": {
+        "zh-CN": "一次交付 5 项高频体验升级：1) 题目与文档「问 Web AI」弹窗记忆用户上次选择的讲解模式（如「图解模式」或「讲解题目」），不再每次打开或点「只问这处」时强行重置回「批改题解」；同时为单段精准提问新增 Markdown 行内代码剥离匹配，彻底修复含反引号句子的「附近上下文 (±8行) 暂无」问题；2) 定位并修复部分界面字体显得偏窄的根因——将 `Comic Neue` 的默认中文搭配由偏窄海报体（站酷黄油体）升级为 1:1 方形宽度的圆润动漫字库（`M PLUS Rounded 1c` + 幼圆/思源黑体），并为所有表达性艺术字注入光学字距与标题负字距重置；3) 在视觉资产工坊新增第 5 个主标签「组件与色板 (24)」，支持一键全站切换 6 套旗舰品牌强调色板（Torch Ember / Gemini / Claude / ChatGPT 翡翠 / Linear 靛蓝 / 樱花绯红）、6 套卡片材质（含 Apple 液态玻璃、悬浮柔影、建筑线框、棱镜光沿、柔润大圆角）、4 套输入框/搜索框皮肤、4 套按钮/胶囊风格与 4 套顶级氛围质感层（Awwwards 胶片颗粒、Vercel 顶部天光、工程点阵），并内置「顶级站点资产标杆指南」；4) 抽离通用 `<VisualAssetPager />` 分页控件，为壁纸画廊、UI 图标库、字体库、动效库与组件材质库全面提供上一页/页码/下一页切换与分类筛选。",
+        "en": "Delivered five focused upgrades: 1) Persisted the user's last selected Ask Web AI mode across both Problem and Document modals (no longer resetting to Solution Review when reopening or using Focused Ask) and added Markdown-stripped prose matching so backticked sentences reliably capture surrounding context; 2) Fixed narrow CJK display typography by replacing the condensed poster CJK fallback in `Comic Neue` with 1:1 square-width rounded anime CJK (`M PLUS Rounded 1c`) and adding optical tracking and heading letter-spacing compensation for all expressive UI fonts; 3) Launched a new 5th Studio tab — UI Craft & Palettes (24 assets) — offering live site-wide presets for 6 flagship Brand Accent Palettes (Torch Ember, Gemini, Claude, ChatGPT Emerald, Linear Indigo, Sakura), 6 Card Surfaces (including Apple Liquid Glass & Prism Rim), 4 Input & Search Box skins, 4 Button & Pill styles, and 4 Pro Surface Polish overlays (Awwwards Film Grain, Top Ambient Spotlight, Blueprint Dots), plus a collapsible Flagship Web Asset Benchmark Guide; 4) Built a reusable `<VisualAssetPager />` pagination control wired into Wallpapers, UI Icons, Fonts, Effects, and UI Craft catalogs."
+      },
+      "problemKey": "torchcode-build.compact-ellipsis-pagination",
+      "problemId": "custom_0e343fe3b0d1548e8d1caebd5f5395d2"
+    },
+    {
       "id": "focused-code-context-disambiguation",
       "date": "2026-12-24",
       "title": {
