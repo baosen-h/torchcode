@@ -7,9 +7,11 @@ import {
   Activity,
   ArrowRight,
   BookOpen,
+  Bot,
   Check,
   Circle,
   Clock3,
+  Copy,
   Cpu,
   FileText,
   FolderKanban,
@@ -17,15 +19,33 @@ import {
   Layers,
   Play,
   Sparkles,
+  Terminal,
 } from "lucide-react";
+import { toast } from "sonner";
 import { buildPracticeHeatmap } from "@/lib/activity-heatmap";
 import { type Library, problemTitle } from "@/lib/api";
 import { countCategoryProblems, groupCategoriesByLayer } from "@/lib/categories";
 import { useLanguage } from "@/lib/i18n";
 import { studyPlanPath } from "@/lib/study-plans";
 import { useLibrary } from "./library-provider";
-import { DifficultyBadge } from "./ui";
+import { DifficultyBadge, Modal } from "./ui";
 import { RadialProgressRing } from "./ui/haulix-widgets";
+
+const ONE_CLICK_AI_SETUP_PROMPT_ZH = `请帮我全权完成 TorchCode 网页工作台的本地安装、配置与启动（不要让我手动敲命令或排查环境）：
+
+1. 克隆仓库：https://github.com/baosen-h/torchcode.git 并进入目录。
+2. 优先检查我电脑是否已装 Docker：
+   - 若 Docker 可用，直接运行 \`docker compose up -d --build\`（内置轻量 CPU PyTorch 与 Next.js，端口 3000）。
+   - 若无 Docker，自动创建独立 Python 3.11 虚拟环境（uv/venv/conda 均可），安装 CPU 版 PyTorch（\`--index-url https://download.pytorch.org/whl/cpu\`）与 \`api/requirements.txt\`，再在 \`web/\` 执行 \`npm ci && npm run build\` 并启动前后端服务。
+3. 验证 \`http://127.0.0.1:3000\` 与 \`/api/health\` 返回 200 OK 后，直接把可点击访问地址发给我。`;
+
+const ONE_CLICK_AI_SETUP_PROMPT_EN = `Please install, configure, and launch the TorchCode web workspace locally on my machine end-to-end without making me troubleshoot manually:
+
+1. Clone https://github.com/baosen-h/torchcode.git and enter the directory.
+2. Prefer the lightweight Docker path if Docker is available:
+   - Run \`docker compose up -d --build\` (slim multi-stage image with CPU PyTorch + Next.js on port 3000).
+   - Otherwise create an isolated Python 3.11 venv (uv/venv/conda), install CPU PyTorch (\`--index-url https://download.pytorch.org/whl/cpu\`) + \`api/requirements.txt\`, run \`npm ci && npm run build\` in \`web/\`, and start API (8000) + Web (3000).
+3. Verify \`http://127.0.0.1:3000\` and \`/api/health\` return 200 OK, then share the ready URL.`;
 
 export function HomeCockpit({
   initialLibrary = null,
@@ -37,7 +57,9 @@ export function HomeCockpit({
   const { t, locale, categoryLabel } = useLanguage();
   const zh = locale === "zh-CN";
   const [hoveredDay, setHoveredDay] = useState<{ date: string; count: number } | null>(null);
+  const [selfHostOpen, setSelfHostOpen] = useState(false);
   const {
+    account,
     tasks: liveTasks,
     categories: liveCategories,
     study_plans: liveStudyPlans,
@@ -198,10 +220,17 @@ export function HomeCockpit({
                 <BookOpen size={15} />
                 {t("浏览全量题库")}
               </Link>
-              <Link className="button" href="/documents">
-                <FileText size={15} />
-                {t("打开文档书架")}
-              </Link>
+              {account?.role === "guest" ? (
+                <button type="button" className="button" onClick={() => setSelfHostOpen(true)}>
+                  <Bot size={15} />
+                  {t("一键 AI 自部署")}
+                </button>
+              ) : (
+                <Link className="button" href="/documents">
+                  <FileText size={15} />
+                  {t("打开文档书架")}
+                </Link>
+              )}
             </div>
           </div>
 
@@ -507,6 +536,50 @@ export function HomeCockpit({
           </section>
         </div>
       </div>
+      {selfHostOpen && (
+        <Modal title={t("一键自部署 TorchCode（AI 自动安装 / 轻量 Docker）")} onClose={() => setSelfHostOpen(false)}>
+          <div className="doc-webai-modal">
+            <p className="muted" style={{ margin: 0, lineHeight: 1.65 }}>
+              {zh
+                ? "复制下方提示词直接发给你的本地 AI（Antigravity / Claude Code / Codex / Cursor），它会自动完成克隆、依赖安装与启动；也可以直接用一条 Docker 命令 1 分钟跑起来。"
+                : "Copy the prompt below and paste it into your local AI agent (Antigravity / Claude Code / Codex / Cursor) for hands-off installation, or launch via lightweight Docker in one command."}
+            </p>
+            <div className="doc-webai-action-row" style={{ gap: 8, flexWrap: "wrap" }}>
+              <button
+                type="button"
+                className="button button-primary"
+                onClick={() => {
+                  const text = zh ? ONE_CLICK_AI_SETUP_PROMPT_ZH : ONE_CLICK_AI_SETUP_PROMPT_EN;
+                  void navigator.clipboard
+                    .writeText(text)
+                    .then(() => toast.success(zh ? "已复制一键配置提示词，贴给本地 AI 即可自动安装！" : "Copied 1-click AI setup prompt!"))
+                    .catch(() => toast.error(zh ? "复制失败" : "Copy failed"));
+                }}
+              >
+                <Copy size={14} />
+                {zh ? "复制给本地 AI 一键安装" : "Copy Prompt for Local AI"}
+              </button>
+              <button
+                type="button"
+                className="button"
+                onClick={() => {
+                  const cmd = "git clone https://github.com/baosen-h/torchcode.git && cd torchcode && docker compose up -d --build";
+                  void navigator.clipboard
+                    .writeText(cmd)
+                    .then(() => toast.success(zh ? "已复制轻量 Docker 启动命令" : "Copied lightweight Docker command"))
+                    .catch(() => toast.error(zh ? "复制失败" : "Copy failed"));
+                }}
+              >
+                <Terminal size={14} />
+                {zh ? "复制轻量 Docker 一键命令" : "Copy Docker One-Liner"}
+              </button>
+            </div>
+            <pre className="doc-webai-prompt-pre" style={{ maxHeight: 220, overflow: "auto" }}>
+              {zh ? ONE_CLICK_AI_SETUP_PROMPT_ZH : ONE_CLICK_AI_SETUP_PROMPT_EN}
+            </pre>
+          </div>
+        </Modal>
+      )}
     </main>
   );
 }

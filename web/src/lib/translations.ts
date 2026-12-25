@@ -1877,4 +1877,8 @@ export const ENGLISH: Record<string, string> = {
   "筛选留言类型": "Filter message channel",
   "选择留言分类": "Select message tag",
   "公开体验模式 · 支持实时运行测试（本地暂存，不覆盖他人数据）": "Public Demo · Live test execution (saved locally only, never overwrites shared data)",
+  "已复制选中内容": "Copied selection",
+  "返回总览": "Back to Overview",
+  "一键 AI 自部署": "1-Click AI Self-Host",
+  "一键自部署 TorchCode（AI 自动安装 / 轻量 Docker）": "Self-Host TorchCode (1-Click AI Setup / Lightweight Docker)",
 };

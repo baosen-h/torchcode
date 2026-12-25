@@ -1,0 +1,50 @@
+{
+  "change": {
+    "id": "public-visual-sync-docker-and-selection-copy",
+    "date": "2026-12-25",
+    "title": {
+      "zh-CN": "公开站同步全套默认视觉资产与动效、新增首页一键 AI 自部署与轻量 Docker，并精简划词工具栏为色点+复制",
+      "en": "Sync active visual assets & effects to Public Demo, add 1-click AI self-host prompt & slim Docker, and streamline selection toolbar with Copy"
+    },
+    "summary": {
+      "zh-CN": "一次交付 4 项关键体验升级：1) 新增 `GET /api/visual-assets`（过滤内部草稿）与 `GET/PUT /api/demo/visual-defaults`，让公开站开箱即呈现与主站完全一致的默认视觉方案（龙猫星夜全站壁纸、宇智波首页 Hero、冬日柔雪氛围、樱花拖尾、流光标题、胶囊按钮与顶部进度条），同时在公开站顶栏开放「视觉资产」入口让访客自由切换，且站主在主站调整视觉后自动同步给新访客；2) 重写轻量多阶段 `Dockerfile`、`docker-compose.yml`、`.dockerignore` 与 `docker/entrypoint.sh`（基于 CPU PyTorch 与 Alpine Next.js 构筑，体积减少 ~2.5 GB），并在公开站首页与 README 新增「一键 AI 自部署」提示词与一条 `docker compose up -d --build` 命令；3) 精简题目/题解划词工具栏（`problem-annotations.tsx`）：移除与 4 色高亮圆点重复的「添加笔记」按钮，改为直观的「复制」按钮并保留「只问这处」；4) 基于最新完整视觉效果重新拍摄中英文暗色高清截图并更新 README。",
+      "en": "Delivered four focused upgrades: 1) Added read-only `GET /api/visual-assets` (filtering internal drafts) and `GET/PUT /api/demo/visual-defaults` so public visitors land with the exact active visual atmosphere (Totoro starry-night wallpaper, anime hero, Cozy Snowfall ambient, sakura cursor, gradient title, pill buttons, progress ribbon) while allowing free local switching via `/visual-assets`, automatically syncing owner updates; 2) Replaced legacy JupyterLab Docker files with a slim multi-stage web `Dockerfile`, `docker-compose.yml`, `.dockerignore`, and `docker/entrypoint.sh` using CPU PyTorch (~2.5 GB smaller), and added a 1-click Local AI Self-Host prompt + Docker command to the homepage and README; 3) Streamlined the text-selection toolbar in `problem-annotations.tsx` by removing the redundant Add Note button and adding a direct Copy button alongside the 4 highlight colors and Focused Ask; 4) Recaptured fresh Dark Mode EN/ZH README screenshots with the full active visual atmosphere."
+    }
+  },
+  "problem": {
+    "key": "torchcode-build.visual-defaults-merge-precedence",
+    "title": "实现站点同步默认视觉配置与浏览器本地自定义覆盖的合并优先级",
+    "title_en": "Merge Synced Site Visual Defaults with Local Browser Overrides",
+    "difficulty": "Easy",
+    "categories": [
+      "Web 开发与数据工程/前端界面与交互设计"
+    ],
+    "description": "当公开演示站需要默认继承站主配置，同时允许访客在本机自由切换视觉资产时，需要清晰处理 `base_defaults`、`synced_defaults` 与 `local_overrides` 的三层合并。请实现 `resolve_visual_config(base_defaults: dict, synced_defaults: dict | None, local_overrides: dict | None, user_customized: bool) -> dict`。\n\n### 函数签名\n```python\ndef resolve_visual_config(\n    base_defaults: dict,\n    synced_defaults: dict | None,\n    local_overrides: dict | None,\n    user_customized: bool,\n) -> dict:\n    pass\n```\n\n### 行为要求\n- 仅保留 `base_defaults` 中已声明的合法键（忽略任何未知键与 `None` 值），不原地修改任何输入字典。\n- 先用 `synced_defaults`（若非空）覆盖 `base_defaults` 得到有效默认配置 `effective`。\n- 仅当 `user_customized` 为 `True` 且 `local_overrides` 非空时，才用 `local_overrides` 覆盖 `effective`；否则直接返回 `effective`（确保未自定义访客始终与站主最新配置一致）。",
+    "description_en": "When a public demo inherits the owner's synced visual setup while still letting visitors customize locally, resolve precedence across `base_defaults`, `synced_defaults`, and `local_overrides`. Implement `resolve_visual_config(base_defaults: dict, synced_defaults: dict | None, local_overrides: dict | None, user_customized: bool) -> dict`.\n\n### Signature\n```python\ndef resolve_visual_config(\n    base_defaults: dict,\n    synced_defaults: dict | None,\n    local_overrides: dict | None,\n    user_customized: bool,\n) -> dict:\n    pass\n```\n\n### Requirements\n- Never mutate inputs; accept only keys present in `base_defaults` and ignore `None` values.\n- Overlay `synced_defaults` onto `base_defaults` to form `effective`.\n- Apply `local_overrides` onto `effective` only when `user_customized` is `True`; otherwise return `effective` so uncustomized visitors always mirror the latest synced setup.",
+    "examples": [
+      {
+        "input": "resolve_visual_config({'ambient': 'none', 'cursor': 'none'}, {'ambient': 'snow'}, {'ambient': 'rain'}, user_customized=False)",
+        "output": "{'ambient': 'snow', 'cursor': 'none'}",
+        "explanation": "未自定义访客直接继承站主同步的 snow 配置，忽略陈旧本地覆盖。",
+        "explanation_en": "Uncustomized visitors inherit the owner's synced snow setting and ignore stale local overrides."
+      }
+    ],
+    "initial_code": "# ✏️ YOUR IMPLEMENTATION HERE\n\ndef resolve_visual_config(\n    base_defaults: dict,\n    synced_defaults: dict | None,\n    local_overrides: dict | None,\n    user_customized: bool,\n) -> dict:\n    pass\n",
+    "solution": "### 背景与直觉\n公开站与主站视觉不同步最常见的原因是：旧本地默认值把新同步配置盖死了。用 `user_customized` 显式区分「用户主动切换」与「默认回退」，两套需求才能兼得。\n\n### 核心思路与手算推演\n先浅拷贝 `base_defaults`，按合法键白名单依次合入 `synced_defaults`；仅当 `user_customized` 为真时再合入 `local_overrides`。\n\n### 完整代码\n```python\ndef resolve_visual_config(\n    base_defaults: dict,\n    synced_defaults: dict | None,\n    local_overrides: dict | None,\n    user_customized: bool,\n) -> dict:\n    effective = dict(base_defaults)\n    allowed = set(base_defaults.keys())\n    if synced_defaults:\n        for key, value in synced_defaults.items():\n            if key in allowed and value is not None:\n                effective[key] = value\n    if user_customized and local_overrides:\n        for key, value in local_overrides.items():\n            if key in allowed and value is not None:\n                effective[key] = value\n    return effective\n```\n\n### 复杂度分析\n时间与空间均为 `O(K)`（`K` 为配置项数量）。\n\n### 常见误区\n- 直接 `base_defaults.update(...)` 原地修改入参，或漏掉未知键白名单过滤。\n\n**一句话记住**：白名单过滤先合入站主同步默认值，仅用户主动自定义后才叠加本地覆盖。",
+    "solution_en": "### Context & Intuition\nUsing an explicit `user_customized` flag lets uncustomized public visitors automatically stay in sync with the owner's visual setup while preserving intentional local overrides.\n\n### Core Idea & Hand-Worked Trace\nCopy `base_defaults`, overlay allowed non-`None` keys from `synced_defaults`, and overlay `local_overrides` only when `user_customized` is `True`.\n\n### Complete Code\n```python\ndef resolve_visual_config(\n    base_defaults: dict,\n    synced_defaults: dict | None,\n    local_overrides: dict | None,\n    user_customized: bool,\n) -> dict:\n    effective = dict(base_defaults)\n    allowed = set(base_defaults.keys())\n    if synced_defaults:\n        for key, value in synced_defaults.items():\n            if key in allowed and value is not None:\n                effective[key] = value\n    if user_customized and local_overrides:\n        for key, value in local_overrides.items():\n            if key in allowed and value is not None:\n                effective[key] = value\n    return effective\n```\n\n### Complexity Analysis\n`O(K)` time and space for `K` visual preference keys.\n\n### Common Pitfalls\n- Mutating `base_defaults` in place or admitting unknown keys.\n\n**Key Takeaway**: Whitelist-merge synced defaults first, then layer local overrides only when `user_customized` is true.",
+    "test_cases": [
+      {
+        "id": "uncustomized_follows_sync",
+        "name": "未自定义访客继承站主同步配置且忽略未知键",
+        "enabled": true,
+        "code": "base = {'ambient': 'none', 'cursor': 'none'}\nout = resolve_visual_config(base, {'ambient': 'snow', 'extra': 'x'}, {'ambient': 'rain'}, False)\nassert out == {'ambient': 'snow', 'cursor': 'none'}\nassert base == {'ambient': 'none', 'cursor': 'none'}"
+      },
+      {
+        "id": "customized_overrides_sync",
+        "name": "自定义访客本地切换优先且忽略 None",
+        "enabled": true,
+        "code": "base = {'ambient': 'none', 'cursor': 'none'}\nout = resolve_visual_config(base, {'ambient': 'snow', 'cursor': 'sakura'}, {'ambient': 'rain', 'cursor': None}, True)\nassert out == {'ambient': 'rain', 'cursor': 'sakura'}"
+      }
+    ]
+  }
+}

@@ -1,88 +1,43 @@
-FROM python:3.11-slim AS build-base
+# syntax=docker/dockerfile:1
 
-# Build-only toolchain for the JupyterLab extension (not kept in runtime image).
-RUN apt-get update && \
-    apt-get install -y --no-install-recommends ca-certificates curl gnupg && \
-    mkdir -p /etc/apt/keyrings && \
-    curl -fsSL https://deb.nodesource.com/gpgkey/nodesource-repo.gpg.key \
-      | gpg --dearmor -o /etc/apt/keyrings/nodesource.gpg && \
-    echo "deb [signed-by=/etc/apt/keyrings/nodesource.gpg] https://deb.nodesource.com/node_20.x nodistro main" \
-      > /etc/apt/sources.list.d/nodesource.list && \
-    apt-get update && \
-    apt-get install -y --no-install-recommends nodejs && \
-    rm -rf /var/lib/apt/lists/*
+# Stage 1: Build Next.js production bundle (lightweight Alpine)
+FROM node:22-alpine AS web-builder
+WORKDIR /build/web
+COPY web/package.json web/package-lock.json ./
+RUN npm ci --no-audit --no-fund
+COPY web/ ./
+ENV NEXT_TELEMETRY_DISABLED=1
+ENV TORCHCODE_API_URL=http://127.0.0.1:8000
+RUN npm run build && npm prune --omit=dev
 
-RUN pip install --no-cache-dir --upgrade pip && \
-    pip install --no-cache-dir \
-      build \
-      "jupyterlab>=4.0" \
-      "hatch-jupyter-builder>=0.5"
-
-FROM build-base AS judge-builder
-
-WORKDIR /src
-
-# Build torch_judge wheel.
-COPY pyproject.toml setup.py README.md ./
-COPY torch_judge/ ./torch_judge/
-RUN python -m build --wheel --outdir /tmp/wheels .
-
-FROM build-base AS labext-builder
-
-# Build precompiled JupyterLab extension wheel.
-# Copy manifests first so dependency install is cacheable between source edits.
-WORKDIR /src/labextension
-COPY labextension/.yarnrc.yml labextension/package.json labextension/pyproject.toml labextension/tsconfig.json labextension/install.json ./
-# Yarn resolutions reference a local patch (license-webpack-plugin fix); it must
-# exist before `jlpm install` resolves dependencies.
-COPY labextension/.yarn ./.yarn
-RUN jlpm install
-
-COPY labextension/style ./style
-COPY labextension/src ./src
-COPY labextension/torchcode_labext ./torchcode_labext
-RUN jlpm run build:prod
-
-WORKDIR /src
-RUN python -m build --wheel --outdir /tmp/wheels /src/labextension
-
-
+# Stage 2: Slim Python + Node runtime with CPU PyTorch (~2.5 GB lighter than CUDA images)
 FROM python:3.11-slim AS runtime
-
-RUN useradd -m -u 1000 user
-
 WORKDIR /app
 
-COPY --from=judge-builder /tmp/wheels /tmp/wheels
-COPY --from=labext-builder /tmp/wheels /tmp/wheels
-# torch >=2 treats NumPy as optional; without it `import torch` prints a
-# "Failed to initialize NumPy" warning and tensor<->numpy interop is disabled.
+COPY --from=web-builder /usr/local/bin/node /usr/local/bin/node
+
+COPY api/requirements.txt ./api/requirements.txt
 RUN pip install --no-cache-dir --upgrade pip && \
-    pip install --no-cache-dir \
-      torch --index-url https://download.pytorch.org/whl/cpu && \
-    pip install --no-cache-dir \
-      numpy \
-      /tmp/wheels/*.whl && \
-    rm -rf /tmp/wheels
+    pip install --no-cache-dir torch --index-url https://download.pytorch.org/whl/cpu && \
+    pip install --no-cache-dir -r api/requirements.txt
 
-COPY templates/ ./templates/
-COPY solutions/ ./solutions/
-COPY entrypoint.sh ./
-RUN chmod +x /app/entrypoint.sh
+COPY api/ ./api/
+COPY torch_judge/ ./torch_judge/
+COPY problem-packs/ ./problem-packs/
+COPY docs/visual-assets-manifest.json ./docs/visual-assets-manifest.json
+COPY --from=web-builder /build/web/.next ./web/.next
+COPY --from=web-builder /build/web/public ./web/public
+COPY --from=web-builder /build/web/node_modules ./web/node_modules
+COPY --from=web-builder /build/web/package.json ./web/package.json
+COPY docker/entrypoint.sh ./docker/entrypoint.sh
+RUN chmod +x ./docker/entrypoint.sh && mkdir -p /app/data
 
-# JupyterLab custom settings: fonts, theme, Simple mode, disable news.
-COPY jupyter_config/overrides.json /tmp/overrides.json
-RUN LAB_DIR=$(jupyter lab path 2>/dev/null | grep "Application" | head -1 | sed 's/.*: *//') && \
-    mkdir -p "$LAB_DIR/settings" && \
-    cp /tmp/overrides.json "$LAB_DIR/settings/overrides.json" && \
-    echo "overrides.json -> $LAB_DIR/settings/"
+ENV PYTHONUTF8=1
+ENV PYTHONUNBUFFERED=1
+ENV NEXT_TELEMETRY_DISABLED=1
+ENV TORCHCODE_API_URL=http://127.0.0.1:8000
+ENV TORCHCODE_DB_PATH=/app/data/library.db
 
-RUN mkdir -p /app/notebooks /app/data && \
-    chown -R user:user /app
+EXPOSE 3000
 
-USER user
-
-ENV PORT=7860
-EXPOSE 7860
-
-ENTRYPOINT ["/app/entrypoint.sh"]
+ENTRYPOINT ["/app/docker/entrypoint.sh"]

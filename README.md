@@ -37,33 +37,44 @@ See [deploy/public-demo.md](deploy/public-demo.md) for the isolated VPS deployme
 
 ## Quick Start (Self-Host Locally)
 
+### Option 1: 1-Click Local AI Setup (Zero Friction)
+
+Copy and paste this prompt directly into your local AI coding agent (**Antigravity / Claude Code / Codex / Cursor**):
+
+```text
+Clone https://github.com/baosen-h/torchcode.git and set up TorchCode locally for me:
+- If Docker is installed, run `docker compose up -d --build` (slim CPU PyTorch + Next.js on port 3000).
+- Otherwise create a Python 3.11 venv, install CPU PyTorch (`--index-url https://download.pytorch.org/whl/cpu`) + `api/requirements.txt`, run `npm ci && npm run build` in `web/`, and start API (8000) + Web (3000).
+- Verify http://127.0.0.1:3000 and /api/health return 200 OK, then give me the URL.
+```
+
+### Option 2: Lightweight Docker (CPU PyTorch, Single Container)
+
+```sh
+git clone https://github.com/baosen-h/torchcode.git
+cd torchcode
+docker compose up -d --build
+```
+
+Open **[http://127.0.0.1:3000](http://127.0.0.1:3000)**. Your SQLite library is persisted in `./data/library.db`.
+
+### Option 3: Manual Local Run
+
 Requires **Python 3.10+** and **Node.js 22+**.
 
 ```sh
 git clone https://github.com/baosen-h/torchcode.git
 cd torchcode
 
-# 1. Backend environment (venv / conda / uv)
 python -m venv .venv
 # Windows: .venv\Scripts\activate  |  macOS/Linux: source .venv/bin/activate
-python -m pip install -r api/requirements.txt torch
-
-# 2. Frontend dependencies
+python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+python -m pip install -r api/requirements.txt
 cd web && npm ci && cd ..
 ```
 
-### Launch
-
-- **Windows**: double-click [start_torchcode.bat](start_torchcode.bat) (builds on first run and starts both API + Web automatically).
-- **macOS / Linux / Manual**:
-  ```sh
-  # Terminal 1 — API
-  python -m uvicorn api.main:app --host 127.0.0.1 --port 8000
-
-  # Terminal 2 — Web
-  cd web && npm run build && npm start -- --hostname 127.0.0.1 --port 3000
-  ```
-  Open **[http://127.0.0.1:3000](http://127.0.0.1:3000)**. Your personal library is stored locally in `data/library.db`.
+- **Windows**: double-click [start_torchcode.bat](start_torchcode.bat).
+- **macOS / Linux**: run `python -m uvicorn api.main:app --host 127.0.0.1 --port 8000`, and in `web/` run `npm run build && npm start -- --hostname 127.0.0.1 --port 3000`.
 
 For problem pack JSON specs and MCP setup, see [web/public/problem-import/format.md](web/public/problem-import/format.md) and [docs/torchcode-mcp.md](docs/torchcode-mcp.md).
 

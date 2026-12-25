@@ -37,33 +37,45 @@
 
 ## 快速本地自部署
 
+### 方式一：复制一句话给本地 AI 一键自动装好（最省心）
+
+将下方提示词直接贴给你的本地 AI（**Antigravity / Claude Code / Codex / Cursor**）：
+
+```text
+请帮我全权完成 TorchCode 网页工作台的本地安装、配置与启动（不要让我手动排查环境）：
+1. 克隆 https://github.com/baosen-h/torchcode.git 并进入目录。
+2. 若本机有 Docker，直接运行 `docker compose up -d --build`（轻量 CPU PyTorch + Next.js，端口 3000）。
+3. 若无 Docker，自动建 Python 3.11 虚拟环境，安装 CPU 版 PyTorch（`--index-url https://download.pytorch.org/whl/cpu`）与 `api/requirements.txt`，在 `web/` 执行 `npm ci && npm run build` 并启动前后端。
+4. 验证 http://127.0.0.1:3000 与 /api/health 返回 200 OK 后把链接发给我。
+```
+
+### 方式二：轻量 Docker 一键启动（CPU PyTorch，单容器更省空间）
+
+```sh
+git clone https://github.com/baosen-h/torchcode.git
+cd torchcode
+docker compose up -d --build
+```
+
+浏览器打开 **[http://127.0.0.1:3000](http://127.0.0.1:3000)**，个人数据持久化在本地 `./data/library.db`。
+
+### 方式三：手动本地启动
+
 需要 **Python 3.10+** 与 **Node.js 22+**。
 
 ```sh
 git clone https://github.com/baosen-h/torchcode.git
 cd torchcode
 
-# 1. 创建 Python 环境并安装依赖
 python -m venv .venv
 # Windows: .venv\Scripts\activate  |  macOS/Linux: source .venv/bin/activate
-python -m pip install -r api/requirements.txt torch
-
-# 2. 安装前端依赖
+python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+python -m pip install -r api/requirements.txt
 cd web && npm ci && cd ..
 ```
 
-### 启动
-
-- **Windows**：直接双击根目录 [start_torchcode.bat](start_torchcode.bat)（首次运行自动构建前端并启动前后端）。
-- **macOS / Linux / 手动启动**：
-  ```sh
-  # 终端 1 — 后端 API
-  python -m uvicorn api.main:app --host 127.0.0.1 --port 8000
-
-  # 终端 2 — 前端 Web
-  cd web && npm run build && npm start -- --hostname 127.0.0.1 --port 3000
-  ```
-  浏览器打开 **[http://127.0.0.1:3000](http://127.0.0.1:3000)**，个人数据默认保存在本地 `data/library.db`。
+- **Windows**：直接双击根目录 [start_torchcode.bat](start_torchcode.bat)。
+- **macOS / Linux**：先启动 `python -m uvicorn api.main:app --host 127.0.0.1 --port 8000`，再在 `web/` 运行 `npm run build && npm start -- --hostname 127.0.0.1 --port 3000`。
 
 题目 JSON 导入规范与 MCP 接入详见 [web/public/problem-import/format.md](web/public/problem-import/format.md) 与 [docs/torchcode-mcp.md](docs/torchcode-mcp.md)。
 

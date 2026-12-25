@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { ExternalLink, MessageSquare, RefreshCw, Send, Sparkles, Users, X } from "lucide-react";
+import Link from "next/link";
+import { ExternalLink, MessageSquare, Palette, RefreshCw, Send, Sparkles, Users, X } from "lucide-react";
 import { api, errorMessage, getDemoVisitorId } from "@/lib/api";
 import { useLanguage } from "@/lib/i18n";
 
@@ -195,6 +196,14 @@ export function DemoHeaderControls() {
                 : "Live Demo"}
           </span>
         </span>
+        <Link
+          href="/visual-assets"
+          className="demo-lounge-btn"
+          title={zh ? "自由切换壁纸、字体、动效与品牌色板" : "Switch wallpapers, fonts, effects & palettes"}
+        >
+          <Palette size={14} aria-hidden="true" />
+          <span>{t("视觉资产")}</span>
+        </Link>
         <button
           type="button"
           className="demo-lounge-btn"

@@ -3,12 +3,13 @@
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import {
   Bot,
+  Copy,
   Highlighter,
-  MessageSquarePlus,
   StickyNote,
   Trash2,
   X,
 } from "lucide-react";
+import { toast } from "sonner";
 import { useLanguage } from "@/lib/i18n";
 import {
   annotationRange,
@@ -222,10 +223,18 @@ export function AnnotatedProblemContent({
           <button
             type="button"
             className="problem-add-note"
-            onClick={() => addAnnotation("yellow", true)}
+            onClick={() => {
+              const text = selection.anchor.quote;
+              setSelection(null);
+              window.getSelection()?.removeAllRanges();
+              void navigator.clipboard
+                .writeText(text)
+                .then(() => toast.success(t("已复制选中内容")))
+                .catch(() => toast.error(t("复制失败")));
+            }}
           >
-            <MessageSquarePlus size={14} />
-            {t("添加笔记")}
+            <Copy size={14} />
+            {t("复制")}
           </button>
           {onAskSelection && (
             <button

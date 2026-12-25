@@ -195,9 +195,32 @@ export const VISUAL_STORAGE_KEYS = {
 
 export const VISUAL_EVENT = "torchcode-visual-change";
 export const CELEBRATION_EVENT = "torchcode-celebration-trigger";
-export const DEFAULT_HERO_VISUAL = "/visuals/hero-tensor-core.jpg";
+export const VISUAL_USER_CUSTOMIZED_KEY = "torchcode_visual_user_customized";
+export const VISUAL_SYNCED_DEFAULTS_KEY = "torchcode_visual_synced_defaults";
+export const DEFAULT_HERO_VISUAL = "/visuals/anime-naruto-leaf.jpg";
 export const DEFAULT_PIPELINE_VISUAL = "/visuals/wishlist-agent-core.jpg";
 export const DEFAULT_BG_OPACITY = 0.36;
+
+export const SHOWCASE_VISUAL_DEFAULTS: VisualPreferences = {
+  bgVisual: "/visuals/anime-ghibli-summer.jpg",
+  bgOpacity: DEFAULT_BG_OPACITY,
+  heroVisual: DEFAULT_HERO_VISUAL,
+  pipelineVisual: DEFAULT_PIPELINE_VISUAL,
+  uiFont: "inter",
+  codeFont: "jetbrains",
+  motionPreset: "tactile",
+  transitionPreset: "fade-slide",
+  cursorEffect: "sakura",
+  styleEffect: "gradient-title",
+  scrollEffect: "progress-bar",
+  celebrationEffect: "confetti",
+  ambientEffect: "snow",
+  accentPalette: "ember",
+  cardStyle: "crisp",
+  inputStyle: "recessed",
+  buttonStyle: "pill",
+  surfaceTexture: "clean",
+};
 
 export type VisualPreferences = {
   bgVisual: string;
@@ -239,79 +262,106 @@ export function triggerCelebration(override?: CelebrationEffectId) {
   window.dispatchEvent(new CustomEvent(CELEBRATION_EVENT, { detail: { kind } }));
 }
 
+export function hasUserCustomizedVisuals(): boolean {
+  if (typeof window === "undefined") return false;
+  try {
+    return window.localStorage.getItem(VISUAL_USER_CUSTOMIZED_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function readSyncedDefaults(): VisualPreferences {
+  if (typeof window === "undefined") return SHOWCASE_VISUAL_DEFAULTS;
+  try {
+    const raw = window.localStorage.getItem(VISUAL_SYNCED_DEFAULTS_KEY);
+    if (!raw) return SHOWCASE_VISUAL_DEFAULTS;
+    const parsed = JSON.parse(raw) as Partial<VisualPreferences>;
+    return { ...SHOWCASE_VISUAL_DEFAULTS, ...parsed };
+  } catch {
+    return SHOWCASE_VISUAL_DEFAULTS;
+  }
+}
+
+export function applySyncedVisualDefaults(remote: Partial<VisualPreferences>): VisualPreferences | null {
+  if (typeof window === "undefined") return null;
+  const merged: VisualPreferences = { ...SHOWCASE_VISUAL_DEFAULTS, ...remote };
+  try {
+    window.localStorage.setItem(VISUAL_SYNCED_DEFAULTS_KEY, JSON.stringify(merged));
+  } catch {
+    // ignore storage errors
+  }
+  if (hasUserCustomizedVisuals()) return null;
+  applyVisualPreferencesToDocument(merged);
+  window.dispatchEvent(new CustomEvent(VISUAL_EVENT, { detail: merged }));
+  return merged;
+}
+
 export function readVisualPreferences(): VisualPreferences {
   if (typeof window === "undefined") {
-    return {
-      bgVisual: "",
-      bgOpacity: DEFAULT_BG_OPACITY,
-      heroVisual: DEFAULT_HERO_VISUAL,
-      pipelineVisual: DEFAULT_PIPELINE_VISUAL,
-      uiFont: "inter",
-      codeFont: "jetbrains",
-      motionPreset: "tactile",
-      transitionPreset: "fade-slide",
-      cursorEffect: "none",
-      styleEffect: "none",
-      scrollEffect: "none",
-      celebrationEffect: "confetti",
-      ambientEffect: "none",
-      accentPalette: "ember",
-      cardStyle: "crisp",
-      inputStyle: "recessed",
-      buttonStyle: "sharp",
-      surfaceTexture: "clean",
-    };
+    return { ...SHOWCASE_VISUAL_DEFAULTS };
+  }
+  const base = readSyncedDefaults();
+  const customized = hasUserCustomizedVisuals();
+  const hasAnyStoredKey =
+    customized ||
+    window.localStorage.getItem(VISUAL_STORAGE_KEYS.bg) !== null ||
+    window.localStorage.getItem(VISUAL_STORAGE_KEYS.ambientEffect) !== null ||
+    window.localStorage.getItem(VISUAL_STORAGE_KEYS.hero) !== null;
+  if (!hasAnyStoredKey) {
+    return { ...base };
   }
   const rawOpacity = Number(window.localStorage.getItem(VISUAL_STORAGE_KEYS.bgOpacity));
   const bgOpacity = Number.isFinite(rawOpacity) && rawOpacity >= 0.08 && rawOpacity <= 0.72
     ? rawOpacity
-    : DEFAULT_BG_OPACITY;
+    : base.bgOpacity;
   const rawUiFont = window.localStorage.getItem(VISUAL_STORAGE_KEYS.uiFont) as UiFontId | null;
-  const uiFont: UiFontId = rawUiFont && rawUiFont in UI_FONT_STACKS ? rawUiFont : "inter";
+  const uiFont: UiFontId = rawUiFont && rawUiFont in UI_FONT_STACKS ? rawUiFont : base.uiFont;
   const rawCodeFont = window.localStorage.getItem(VISUAL_STORAGE_KEYS.codeFont) as CodeFontId | null;
-  const codeFont: CodeFontId = rawCodeFont && rawCodeFont in CODE_FONT_STACKS ? rawCodeFont : "jetbrains";
+  const codeFont: CodeFontId = rawCodeFont && rawCodeFont in CODE_FONT_STACKS ? rawCodeFont : base.codeFont;
 
   const rawMotion = window.localStorage.getItem(VISUAL_STORAGE_KEYS.motionPreset) as MotionPresetId | null;
-  const motionPreset: MotionPresetId = rawMotion && VALID_MOTIONS.includes(rawMotion) ? rawMotion : "tactile";
+  const motionPreset: MotionPresetId = rawMotion && VALID_MOTIONS.includes(rawMotion) ? rawMotion : base.motionPreset;
 
   const rawTrans = window.localStorage.getItem(VISUAL_STORAGE_KEYS.transitionPreset) as TransitionPresetId | null;
-  const transitionPreset: TransitionPresetId = rawTrans && VALID_TRANSITIONS.includes(rawTrans) ? rawTrans : "fade-slide";
+  const transitionPreset: TransitionPresetId = rawTrans && VALID_TRANSITIONS.includes(rawTrans) ? rawTrans : base.transitionPreset;
 
   const rawCursor = window.localStorage.getItem(VISUAL_STORAGE_KEYS.cursorEffect) as CursorEffectId | null;
-  const cursorEffect: CursorEffectId = rawCursor && VALID_CURSORS.includes(rawCursor) ? rawCursor : "none";
+  const cursorEffect: CursorEffectId = rawCursor && VALID_CURSORS.includes(rawCursor) ? rawCursor : base.cursorEffect;
 
   const rawStyle = window.localStorage.getItem(VISUAL_STORAGE_KEYS.styleEffect) as StyleEffectId | null;
-  const styleEffect: StyleEffectId = rawStyle && VALID_STYLES.includes(rawStyle) ? rawStyle : "none";
+  const styleEffect: StyleEffectId = rawStyle && VALID_STYLES.includes(rawStyle) ? rawStyle : base.styleEffect;
 
   const rawScroll = window.localStorage.getItem(VISUAL_STORAGE_KEYS.scrollEffect) as ScrollEffectId | null;
-  const scrollEffect: ScrollEffectId = rawScroll && VALID_SCROLLS.includes(rawScroll) ? rawScroll : "none";
+  const scrollEffect: ScrollEffectId = rawScroll && VALID_SCROLLS.includes(rawScroll) ? rawScroll : base.scrollEffect;
 
   const rawCeleb = window.localStorage.getItem(VISUAL_STORAGE_KEYS.celebrationEffect) as CelebrationEffectId | null;
-  const celebrationEffect: CelebrationEffectId = rawCeleb && VALID_CELEBRATIONS.includes(rawCeleb) ? rawCeleb : "confetti";
+  const celebrationEffect: CelebrationEffectId = rawCeleb && VALID_CELEBRATIONS.includes(rawCeleb) ? rawCeleb : base.celebrationEffect;
 
   const rawAmbient = window.localStorage.getItem(VISUAL_STORAGE_KEYS.ambientEffect) as AmbientEffectId | null;
-  const ambientEffect: AmbientEffectId = rawAmbient && VALID_AMBIENTS.includes(rawAmbient) ? rawAmbient : "none";
+  const ambientEffect: AmbientEffectId = rawAmbient && VALID_AMBIENTS.includes(rawAmbient) ? rawAmbient : base.ambientEffect;
 
   const rawAccent = window.localStorage.getItem(VISUAL_STORAGE_KEYS.accentPalette) as AccentPaletteId | null;
-  const accentPalette: AccentPaletteId = rawAccent && VALID_ACCENTS.includes(rawAccent) ? rawAccent : "ember";
+  const accentPalette: AccentPaletteId = rawAccent && VALID_ACCENTS.includes(rawAccent) ? rawAccent : base.accentPalette;
 
   const rawCard = window.localStorage.getItem(VISUAL_STORAGE_KEYS.cardStyle) as CardStyleId | null;
-  const cardStyle: CardStyleId = rawCard && VALID_CARDS.includes(rawCard) ? rawCard : "crisp";
+  const cardStyle: CardStyleId = rawCard && VALID_CARDS.includes(rawCard) ? rawCard : base.cardStyle;
 
   const rawInput = window.localStorage.getItem(VISUAL_STORAGE_KEYS.inputStyle) as InputStyleId | null;
-  const inputStyle: InputStyleId = rawInput && VALID_INPUTS.includes(rawInput) ? rawInput : "recessed";
+  const inputStyle: InputStyleId = rawInput && VALID_INPUTS.includes(rawInput) ? rawInput : base.inputStyle;
 
   const rawButton = window.localStorage.getItem(VISUAL_STORAGE_KEYS.buttonStyle) as ButtonStyleId | null;
-  const buttonStyle: ButtonStyleId = rawButton && VALID_BUTTONS.includes(rawButton) ? rawButton : "sharp";
+  const buttonStyle: ButtonStyleId = rawButton && VALID_BUTTONS.includes(rawButton) ? rawButton : base.buttonStyle;
 
   const rawTexture = window.localStorage.getItem(VISUAL_STORAGE_KEYS.surfaceTexture) as SurfaceTextureId | null;
-  const surfaceTexture: SurfaceTextureId = rawTexture && VALID_TEXTURES.includes(rawTexture) ? rawTexture : "clean";
+  const surfaceTexture: SurfaceTextureId = rawTexture && VALID_TEXTURES.includes(rawTexture) ? rawTexture : base.surfaceTexture;
 
+  const storedBg = window.localStorage.getItem(VISUAL_STORAGE_KEYS.bg);
   return {
-    bgVisual: window.localStorage.getItem(VISUAL_STORAGE_KEYS.bg) || "",
+    bgVisual: storedBg !== null ? storedBg : base.bgVisual,
     bgOpacity,
-    heroVisual: window.localStorage.getItem(VISUAL_STORAGE_KEYS.hero) || DEFAULT_HERO_VISUAL,
-    pipelineVisual: window.localStorage.getItem(VISUAL_STORAGE_KEYS.pipeline) || DEFAULT_PIPELINE_VISUAL,
+    heroVisual: window.localStorage.getItem(VISUAL_STORAGE_KEYS.hero) || base.heroVisual,
+    pipelineVisual: window.localStorage.getItem(VISUAL_STORAGE_KEYS.pipeline) || base.pipelineVisual,
     uiFont,
     codeFont,
     motionPreset,
@@ -424,8 +474,8 @@ export function updateVisualPreference(partial: Partial<VisualPreferences>): Vis
     surfaceTexture: partial.surfaceTexture !== undefined ? partial.surfaceTexture : current.surfaceTexture,
   };
   if (typeof window !== "undefined") {
-    if (next.bgVisual) window.localStorage.setItem(VISUAL_STORAGE_KEYS.bg, next.bgVisual);
-    else window.localStorage.removeItem(VISUAL_STORAGE_KEYS.bg);
+    window.localStorage.setItem(VISUAL_USER_CUSTOMIZED_KEY, "1");
+    window.localStorage.setItem(VISUAL_STORAGE_KEYS.bg, next.bgVisual || "");
     window.localStorage.setItem(VISUAL_STORAGE_KEYS.bgOpacity, String(next.bgOpacity));
     window.localStorage.setItem(VISUAL_STORAGE_KEYS.hero, next.heroVisual);
     window.localStorage.setItem(VISUAL_STORAGE_KEYS.pipeline, next.pipelineVisual);
@@ -445,6 +495,18 @@ export function updateVisualPreference(partial: Partial<VisualPreferences>): Vis
     window.localStorage.setItem(VISUAL_STORAGE_KEYS.surfaceTexture, next.surfaceTexture);
     applyVisualPreferencesToDocument(next);
     window.dispatchEvent(new CustomEvent(VISUAL_EVENT, { detail: next }));
+    // Keep public demo default visuals synced whenever the site owner updates their active visual setup
+    const meta = document.querySelector<HTMLMetaElement>('meta[name="torchcode-account"]');
+    if (meta?.dataset.role === "owner") {
+      void fetch("/api/demo/visual-defaults", {
+        method: "PUT",
+        headers: {
+          "Content-Type": "application/json",
+          "X-TorchCode-Account": meta.content,
+        },
+        body: JSON.stringify(next),
+      }).catch(() => undefined);
+    }
   }
   return next;
 }

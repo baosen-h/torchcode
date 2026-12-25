@@ -221,6 +221,20 @@
   ],
   "changes": [
     {
+      "id": "public-visual-sync-docker-and-selection-copy",
+      "date": "2026-12-25",
+      "title": {
+        "zh-CN": "公开站同步全套默认视觉资产与动效、新增首页一键 AI 自部署与轻量 Docker，并精简划词工具栏为色点+复制",
+        "en": "Sync active visual assets & effects to Public Demo, add 1-click AI self-host prompt & slim Docker, and streamline selection toolbar with Copy"
+      },
+      "summary": {
+        "zh-CN": "一次交付 4 项关键体验升级：1) 新增 `GET /api/visual-assets`（过滤内部草稿）与 `GET/PUT /api/demo/visual-defaults`，让公开站开箱即呈现与主站完全一致的默认视觉方案（龙猫星夜全站壁纸、宇智波首页 Hero、冬日柔雪氛围、樱花拖尾、流光标题、胶囊按钮与顶部进度条），同时在公开站顶栏开放「视觉资产」入口让访客自由切换，且站主在主站调整视觉后自动同步给新访客；2) 重写轻量多阶段 `Dockerfile`、`docker-compose.yml`、`.dockerignore` 与 `docker/entrypoint.sh`（基于 CPU PyTorch 与 Alpine Next.js 构筑，体积减少 ~2.5 GB），并在公开站首页与 README 新增「一键 AI 自部署」提示词与一条 `docker compose up -d --build` 命令；3) 精简题目/题解划词工具栏（`problem-annotations.tsx`）：移除与 4 色高亮圆点重复的「添加笔记」按钮，改为直观的「复制」按钮并保留「只问这处」；4) 基于最新完整视觉效果重新拍摄中英文暗色高清截图并更新 README。",
+        "en": "Delivered four focused upgrades: 1) Added read-only `GET /api/visual-assets` (filtering internal drafts) and `GET/PUT /api/demo/visual-defaults` so public visitors land with the exact active visual atmosphere (Totoro starry-night wallpaper, anime hero, Cozy Snowfall ambient, sakura cursor, gradient title, pill buttons, progress ribbon) while allowing free local switching via `/visual-assets`, automatically syncing owner updates; 2) Replaced legacy JupyterLab Docker files with a slim multi-stage web `Dockerfile`, `docker-compose.yml`, `.dockerignore`, and `docker/entrypoint.sh` using CPU PyTorch (~2.5 GB smaller), and added a 1-click Local AI Self-Host prompt + Docker command to the homepage and README; 3) Streamlined the text-selection toolbar in `problem-annotations.tsx` by removing the redundant Add Note button and adding a direct Copy button alongside the 4 highlight colors and Focused Ask; 4) Recaptured fresh Dark Mode EN/ZH README screenshots with the full active visual atmosphere."
+      },
+      "problemKey": "torchcode-build.visual-defaults-merge-precedence",
+      "problemId": "custom_89cd8464fefa56e7a60f2addcf5ef02f"
+    },
+    {
       "id": "public-demo-readme-and-light-mode-overhaul",
       "date": "2026-12-25",
       "title": {

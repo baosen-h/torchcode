@@ -294,6 +294,15 @@ class WorkspaceAccessTests(unittest.TestCase):
                 self.assertTrue(p1.json()["admitted"])
                 self.assertTrue(p2.json()["admitted"])
                 self.assertFalse(p3.json()["admitted"])
+                # Public visual assets & synced showcase defaults are readable by guests (writes stay forbidden)
+                vis = guest.get("/api/visual-assets", headers=headers)
+                self.assertEqual(vis.status_code, 200)
+                self.assertTrue(all(item.get("status") != "draft" for item in vis.json().get("assets", [])))
+                vdef = guest.get("/api/demo/visual-defaults", headers=headers)
+                self.assertEqual(vdef.status_code, 200)
+                self.assertEqual(vdef.json()["visuals"]["ambientEffect"], "snow")
+                self.assertEqual(vdef.json()["visuals"]["cursorEffect"], "sakura")
+                self.assertEqual(guest.put("/api/demo/visual-defaults", headers=headers, json={"ambientEffect": "rain"}).status_code, 403)
                 # Public community lounge accepts messages without touching owner DB
                 msg = guest.post("/api/demo/messages", headers={**headers, "X-TorchCode-Demo-Visitor": "visitor_demo_001"},
                                  json={"nickname": "Alice", "kind": "feedback", "body": "Love CS336 Assignment 1!"})

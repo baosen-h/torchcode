@@ -25,7 +25,7 @@ sys.path.append(str(Path(__file__).resolve().parent.parent))
 
 from api.auth import AccountStore, add_authentication, configured_origin
 from api.problem_annotations import ProblemAnnotation, create_problem_annotations_router
-from api.wishes import create_wish_router, wish_agent_token, wish_store_for
+from api.wishes import create_wish_router, load_visual_assets_payload, wish_agent_token, wish_store_for
 from api.custom_runner import run_custom_code, run_builtin_code as execute_code
 from api.demo_hub import DemoHub, create_demo_router
 from api.environments import EnvironmentManager, EnvironmentBusyError
@@ -556,6 +556,17 @@ def create_app(database_path=None, environment_manager=None):
     application.include_router(agent_router)
     application.include_router(create_wish_router(wish_store, wish_token))
     application.include_router(create_demo_router(demo_hub))
+
+    @application.get("/api/visual-assets")
+    def list_public_visual_assets(request: Request):
+        payload = load_visual_assets_payload()
+        account = getattr(request.state, "account", None)
+        if account is not None and account.role == "guest":
+            payload = {
+                **payload,
+                "assets": [item for item in payload.get("assets", []) if item.get("status") != "draft"],
+            }
+        return JSONResponse(payload, headers={"Cache-Control": "private, no-store"})
     application.mount("/api/mcp", mcp_app)
 
     @application.exception_handler(EnvironmentBusyError)

@@ -15,6 +15,7 @@ from uuid import uuid4
 
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field
+import json
 
 
 DEFAULT_MAX_VISITORS = 12
@@ -23,6 +24,28 @@ DEFAULT_MAX_CONCURRENT_RUNS = 2
 DEFAULT_POST_COOLDOWN_SECONDS = 8
 MAX_MESSAGES_KEPT = 200
 VISITOR_ID_RE = re.compile(r"^[A-Za-z0-9_-]{8,64}$")
+
+DEFAULT_SHOWCASE_VISUALS: dict[str, object] = {
+    "bgVisual": "/visuals/anime-ghibli-summer.jpg",
+    "bgOpacity": 0.36,
+    "heroVisual": "/visuals/anime-naruto-leaf.jpg",
+    "pipelineVisual": "/visuals/wishlist-agent-core.jpg",
+    "uiFont": "inter",
+    "codeFont": "jetbrains",
+    "motionPreset": "tactile",
+    "transitionPreset": "fade-slide",
+    "cursorEffect": "sakura",
+    "styleEffect": "gradient-title",
+    "scrollEffect": "progress-bar",
+    "celebrationEffect": "confetti",
+    "ambientEffect": "snow",
+    "accentPalette": "ember",
+    "cardStyle": "crisp",
+    "inputStyle": "recessed",
+    "buttonStyle": "pill",
+    "surfaceTexture": "clean",
+}
+ALLOWED_VISUAL_KEYS = set(DEFAULT_SHOWCASE_VISUALS.keys())
 
 
 def utc_now() -> str:
@@ -167,6 +190,15 @@ class DemoHub:
                 )
                 """
             )
+            conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS demo_settings (
+                    key TEXT PRIMARY KEY,
+                    value_json TEXT NOT NULL,
+                    updated_at TEXT NOT NULL
+                )
+                """
+            )
             count = conn.execute("SELECT COUNT(*) FROM demo_messages").fetchone()[0]
             if count == 0:
                 now = utc_now()
@@ -240,9 +272,62 @@ class DemoHub:
             )
         return entry
 
+    def get_visual_defaults(self) -> dict:
+        self.initialize()
+        with self._connect() as conn:
+            row = conn.execute("SELECT value_json FROM demo_settings WHERE key = 'visual_defaults'").fetchone()
+        merged = dict(DEFAULT_SHOWCASE_VISUALS)
+        if row:
+            try:
+                saved = json.loads(row["value_json"])
+                if isinstance(saved, dict):
+                    for key, value in saved.items():
+                        if key in ALLOWED_VISUAL_KEYS:
+                            merged[key] = value
+            except json.JSONDecodeError:
+                pass
+        return merged
+
+    def save_visual_defaults(self, updates: dict) -> dict:
+        current = self.get_visual_defaults()
+        for key, value in (updates or {}).items():
+            if key not in ALLOWED_VISUAL_KEYS:
+                continue
+            if key == "bgOpacity":
+                try:
+                    num = float(value)
+                    if 0.08 <= num <= 0.72:
+                        current[key] = round(num, 2)
+                except (TypeError, ValueError):
+                    pass
+            elif isinstance(value, str) and len(value) <= 300:
+                if key in ("bgVisual", "heroVisual", "pipelineVisual") and value.startswith("data:"):
+                    continue
+                current[key] = value
+        with self._connect() as conn:
+            conn.execute(
+                "INSERT OR REPLACE INTO demo_settings (key, value_json, updated_at) VALUES ('visual_defaults', ?, ?)",
+                (json.dumps(current, ensure_ascii=False), utc_now()),
+            )
+        return current
+
 
 def create_demo_router(hub: DemoHub) -> APIRouter:
     router = APIRouter(prefix="/api/demo", tags=["demo"])
+
+    @router.get("/visual-defaults")
+    def get_visual_defaults():
+        return {"visuals": hub.get_visual_defaults()}
+
+    @router.put("/visual-defaults")
+    async def put_visual_defaults(request: Request):
+        account = getattr(request.state, "account", None)
+        if account is not None and account.role != "owner":
+            raise HTTPException(status_code=403, detail="仅站点所有者可同步默认视觉配置。")
+        payload = await request.json()
+        if not isinstance(payload, dict):
+            raise HTTPException(status_code=400, detail="无效的视觉配置。")
+        return {"visuals": hub.save_visual_defaults(payload)}
 
     @router.get("/status")
     def get_demo_status(request: Request):

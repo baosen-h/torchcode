@@ -23,6 +23,7 @@ import {
 import { toast } from "sonner";
 import { api } from "@/lib/api";
 import { useLanguage } from "@/lib/i18n";
+import { useLibraryIdentity } from "./library-provider";
 import { playSfx } from "@/lib/sound-engine";
 import {
   compressUploadedWallpaper,
@@ -58,6 +59,8 @@ type CategoryFilter = "all" | "ai-persona" | "anime" | "3d" | "custom";
 
 export function VisualAssetsStudio() {
   const { t, locale } = useLanguage();
+  const { account } = useLibraryIdentity();
+  const isGuest = account?.role === "guest";
   const zh = locale === "zh-CN";
   const [manifest, setManifest] = useState<VisualManifest | null>(null);
   const [loading, setLoading] = useState(true);
@@ -112,7 +115,7 @@ export function VisualAssetsStudio() {
     setPrefs(readVisualPreferences());
     setCustoms(readCustomVisuals());
     let active = true;
-    api<VisualManifest>("/wishes/visual-assets")
+    api<VisualManifest>("/visual-assets")
       .then((res) => {
         if (active) setManifest(res);
       })
@@ -309,9 +312,9 @@ export function VisualAssetsStudio() {
               <RotateCcw size={14} />
               {t("恢复默认")}
             </button>
-            <Link className="button" href="/wishlist">
+            <Link className="button" href={isGuest ? "/" : "/wishlist"}>
               <ArrowLeft size={14} />
-              {t("返回许愿池")}
+              {isGuest ? t("返回总览") : t("返回许愿池")}
             </Link>
           </div>
         </header>

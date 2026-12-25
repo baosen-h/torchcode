@@ -1,14 +1,11 @@
 services:
   torchcode:
-    image: ghcr.io/duoan/torchcode:latest
     build: .
-    user: root
+    container_name: torchcode
     ports:
-      - "8888:8888"
+      - "3000:3000"
     environment:
-      - PORT=8888
+      - TORCHCODE_DB_PATH=/app/data/library.db
     volumes:
-      - ./notebooks:/app/notebooks
-      - ./torch_judge:/app/torch_judge
       - ./data:/app/data
     restart: unless-stopped

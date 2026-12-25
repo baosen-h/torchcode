@@ -2,8 +2,10 @@
 
 import { useEffect, useRef, useState } from "react";
 import {
+  applySyncedVisualDefaults,
   applyVisualPreferencesToDocument,
   CELEBRATION_EVENT,
+  hasUserCustomizedVisuals,
   readVisualPreferences,
   VISUAL_EVENT,
   type AmbientEffectId,
@@ -11,6 +13,7 @@ import {
   type CursorEffectId,
   type VisualPreferences,
 } from "@/lib/visual-assets";
+import { api } from "@/lib/api";
 
 type CanvasAmbientMode = "starlight" | "embers" | "sakura" | "snow" | "rain";
 
@@ -487,6 +490,16 @@ export function VisualThemeProvider() {
       setPrefs(next);
     };
     sync();
+    if (!hasUserCustomizedVisuals()) {
+      void api<{ visuals?: Partial<VisualPreferences> }>("/demo/visual-defaults")
+        .then((res) => {
+          if (res?.visuals) {
+            const updated = applySyncedVisualDefaults(res.visuals);
+            if (updated) setPrefs(updated);
+          }
+        })
+        .catch(() => undefined);
+    }
     const onCelebration = (ev: Event) => {
       const detail = (ev as CustomEvent<{ kind?: CelebrationEffectId }>).detail;
       setCelebration({ id: Date.now() + Math.random(), kind: detail?.kind ?? "confetti" });
