@@ -448,7 +448,7 @@ def create_app(database_path=None, environment_manager=None):
     templates = get_all_templates()
     environments = environment_manager or EnvironmentManager(store.path.with_suffix(".runtime.json"))
     topic_graph = TopicGraph(store.path.with_suffix(".topic-graph.lbug"))
-    agent_router, mcp_sessions, mcp_app = create_problem_agent(
+    agent_router = create_problem_agent(
         store, ProblemPack, MAX_IMPORT_BYTES, {task_id: task["title"] for task_id, task in TASKS.items()},
         task_reader=lambda task_id: task_details(task_id), environment_manager=environments, topic_graph=topic_graph,
     )
@@ -541,8 +541,7 @@ def create_app(database_path=None, environment_manager=None):
         if accounts is not None:
             accounts.initialize()
         try:
-            async with mcp_sessions.run():
-                yield
+            yield
         finally:
             topic_graph.close()
             environments.close()
@@ -567,7 +566,6 @@ def create_app(database_path=None, environment_manager=None):
                 "assets": [item for item in payload.get("assets", []) if item.get("status") != "draft"],
             }
         return JSONResponse(payload, headers={"Cache-Control": "private, no-store"})
-    application.mount("/api/mcp", mcp_app)
 
     @application.exception_handler(EnvironmentBusyError)
     async def environment_busy(request, exception):
@@ -809,7 +807,6 @@ def create_app(database_path=None, environment_manager=None):
             "name": "TorchCode",
             "api_version": API_VERSION,
             "llms_txt": "/llms.txt",
-            "mcp_endpoint": "/api/mcp",
             "routes": {
                 "home": "/",
                 "problems": "/problems",
@@ -827,7 +824,7 @@ def create_app(database_path=None, environment_manager=None):
                 "evidence_architecture": "/evidence/architecture-map.json",
             },
             "capabilities": [
-                "problem_pack_mcp_import",
+                "problem_pack_json_import",
                 "wish_pool_batch_claim",
                 "wish_pool_human_feel_feedback",
                 "pc_bound_bearer_token_auth",

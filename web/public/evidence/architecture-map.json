@@ -204,22 +204,36 @@
     },
     {
       "id": "agents",
-      "name": "AI Agent + MCP",
+      "name": "AI Agent",
       "role": {
         "zh-CN": "模型与工具",
         "en": "Models and tools"
       },
       "description": {
-        "zh-CN": "站内 Agent 复用已连接的模型，生成题目或整理文档。外部 MCP 客户端通过独立接口预览和导入题包。 能力边界评估仅读取按主题汇总的学习证据。",
-        "en": "Site agents reuse configured models to generate problems and organize documents. External MCP clients preview and import packs through a separate endpoint. Frontier assessment uses learning evidence aggregated by topic."
+        "zh-CN": "站内 Agent 复用已连接的模型，生成题目或整理文档；能力边界评估仅读取按主题汇总的学习证据，外部 Agent 通过 /llms.txt 与 /api/agent/manifest 协作。",
+        "en": "Site agents reuse configured models to generate problems and organize documents. Frontier assessment uses learning evidence aggregated by topic, while external agents integrate via /llms.txt and /api/agent/manifest."
       },
       "paths": [
         "api/problem_agent.py",
-        "docs/torchcode-mcp.md"
+        "web/public/llms.txt"
       ]
     }
   ],
   "changes": [
+    {
+      "id": "remove-mcp-and-auto-sync-public-demo-routing",
+      "date": "2026-12-25",
+      "title": {
+        "zh-CN": "彻底移除所有未使用的 MCP 接口/依赖/文档，并在自动部署流水线中同步切换公开体验站 Caddy 路由",
+        "en": "Remove all unused MCP server/token/doc remnants and auto-sync Public Demo Caddy routing in CI deploy"
+      },
+      "summary": {
+        "zh-CN": "响应许愿 `61b2a8826e71` 完成两项系统清理与部署修复：1) 全局移除已废弃的 MCP 链路——删除 `docs/torchcode-mcp.md` 与 `scripts/torchcode_mcp.py`，从 `api/problem_agent.py`、`api/main.py`、`api/auth.py`、`api/requirements.txt` 彻底移除 `FastMCP` 挂载、`/api/mcp`、`/api/problem-agent/tokens` 与 `mcp_access_tokens` 表初始化，并将 `AGENTS.md`、`README*`、`web/public/llms.txt`、`architecture-map.json`、`database-design.json`、`translations.ts` 与 `library.css` 中所有残留的 MCP 引用清理干净；2) 修复 `demo-torchcode.duckdns.org` 仍指向旧版只读实例的问题——新增 `scripts/sync_public_demo_caddy.py` 并在 `.github/workflows/deploy.yml` 中幂等写入 `torchcode-account-api/web` 的 `TORCHCODE_GUEST_ORIGIN` systemd drop-in 与 `/etc/caddy/Caddyfile` 公开站路由（带备份与 `caddy validate` 自动回滚），确保每次推送 `main` 都同步更新主站与隔离公开体验站。",
+        "en": "Completed two system-level cleanups for wish `61b2a8826e71`: 1) Removed all unused MCP remnants across the entire codebase — deleted `docs/torchcode-mcp.md` and `scripts/torchcode_mcp.py`, stripped `FastMCP`, `/api/mcp`, `/api/problem-agent/tokens`, `mcp_access_tokens`, and the `mcp` dependency from `api/problem_agent.py`, `api/main.py`, `api/auth.py`, and `api/requirements.txt`, and cleaned all remaining MCP references from `AGENTS.md`, `README*`, `llms.txt`, `architecture-map.json`, `database-design.json`, `translations.ts`, and `library.css`; 2) Fixed the root cause of `demo-torchcode.duckdns.org` serving an outdated standalone instance by adding `scripts/sync_public_demo_caddy.py` and wiring `.github/workflows/deploy.yml` to idempotently configure `TORCHCODE_GUEST_ORIGIN` systemd drop-ins and safely migrate the `demo-torchcode.duckdns.org` Caddy site block (with backup and `caddy validate` rollback) to `127.0.0.1:8002`/`127.0.0.1:3002`."
+      },
+      "problemKey": "torchcode-build.idempotent-caddy-site-block-rewrite",
+      "problemId": "custom_fd6a4a1aec4655a7a16e70db5593c3e7"
+    },
     {
       "id": "public-visual-sync-docker-and-selection-copy",
       "date": "2026-12-25",

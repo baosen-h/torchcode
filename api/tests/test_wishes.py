@@ -342,7 +342,7 @@ class WishPoolTests(unittest.TestCase):
         body = response.json()
         self.assertEqual(body["schema_version"], "torchcode-agent-manifest/v1")
         self.assertEqual(body["llms_txt"], "/llms.txt")
-        self.assertEqual(body["mcp_endpoint"], "/api/mcp")
+        self.assertNotIn("mcp_endpoint", body)
         self.assertIn("wishlist", body["routes"])
         self.assertIn("wish_pool_batch_claim", body["capabilities"])
 

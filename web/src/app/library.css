@@ -207,7 +207,6 @@
 .agent-problem-content h4 { margin: 12px 0 6px; font-size: 12px; color: #ffb476; }
 .agent-problem-content p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.65; }
 .agent-import-action { margin-top: auto; }
-.agent-mcp { max-width: 740px; }
 .agent-modal .error-notice { margin-top: 14px; }
 @media (max-width: 760px) {
   .agent-workspace.is-split { grid-template-columns: minmax(0, 1fr); }

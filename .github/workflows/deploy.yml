@@ -202,11 +202,30 @@ jobs:
               if [ -d "\$APP_DIR/web/.next" ]; then mv "\$APP_DIR/web/.next" "\$APP_DIR/web/.next.old"; fi
               mv "\$APP_DIR/web/.next.staging" "\$APP_DIR/web/.next"
             fi
+            # Keep demo-torchcode.duckdns.org routed to the live account web/api with isolated guest workspace
+            if [ -f "\$APP_DIR/scripts/sync_public_demo_caddy.py" ]; then
+              SYNC_OUT="\$("\$PYTHON" "\$APP_DIR/scripts/sync_public_demo_caddy.py" --caddyfile /etc/caddy/Caddyfile --backup /var/backups/torchcode/Caddyfile.bak --sync-systemd)"
+              echo "\$SYNC_OUT"
+              if echo "\$SYNC_OUT" | grep -q "systemd_changed=1"; then
+                systemctl daemon-reload
+              fi
+              if echo "\$SYNC_OUT" | grep -q "caddy_changed=1"; then
+                if caddy validate --config /etc/caddy/Caddyfile; then
+                  systemctl reload caddy
+                else
+                  cp /var/backups/torchcode/Caddyfile.bak /etc/caddy/Caddyfile
+                  echo "Caddy validation failed; restored backup" >&2
+                  exit 1
+                fi
+              fi
+            fi
             systemctl restart torchcode-account-api torchcode-account-web
             rm -rf "\$APP_DIR/web/.next.old"
             sleep 3
             systemctl is-active torchcode-account-api torchcode-account-web
             curl -fsS http://127.0.0.1:8002/api/health
+            echo ""
+            curl -fsS -H "X-TorchCode-Guest: 1" -H "X-Forwarded-Host: demo-torchcode.duckdns.org" http://127.0.0.1:8002/api/demo/status
             echo ""
             curl -fsS -o /dev/null http://127.0.0.1:3002/problem-import/format.md
             echo "AUTO_DEPLOY_OK"

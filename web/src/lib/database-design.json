@@ -219,17 +219,13 @@
       },
       "database": "primary",
       "summary": {
-        "zh-CN": "主工作区保存加密的模型连接、MCP 令牌摘要以及数据库迁移记录。",
-        "en": "The primary workspace stores encrypted model connections, MCP token digests, and migration records."
+        "zh-CN": "主工作区保存加密的模型连接以及数据库迁移记录。",
+        "en": "The primary workspace stores encrypted model connections and migration records."
       },
       "tables": [
         [
           "model_connections",
           "provider · base_url · encrypted_key · wire_api"
-        ],
-        [
-          "mcp_access_tokens",
-          "id · digest · scope · expires_at"
         ],
         [
           "metadata",

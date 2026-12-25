@@ -76,7 +76,7 @@ cd web && npm ci && cd ..
 - **Windows**: double-click [start_torchcode.bat](start_torchcode.bat).
 - **macOS / Linux**: run `python -m uvicorn api.main:app --host 127.0.0.1 --port 8000`, and in `web/` run `npm run build && npm start -- --hostname 127.0.0.1 --port 3000`.
 
-For problem pack JSON specs and MCP setup, see [web/public/problem-import/format.md](web/public/problem-import/format.md) and [docs/torchcode-mcp.md](docs/torchcode-mcp.md).
+For problem pack JSON specs, see [web/public/problem-import/format.md](web/public/problem-import/format.md).
 
 ## Credits
 

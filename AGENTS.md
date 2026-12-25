@@ -15,7 +15,7 @@
 - **全权执行**：凡是技术配置（VPS/令牌/CI/部署）、文档研究（设计系统/前端规范）、蓝图落地、页面实拍验收，**全部由 Agent 亲自完成**，绝不把动手步骤或外部阅读作业甩给用户。
 - **人只提意图与感受**：许愿池中若出现 `## 体验反馈（...）` 段落，视为用户基于真实体验提出的最高优先级调优目标；Agent 必须先看实拍页面、直击体感问题完成修复并自动上线。
 - **亲眼验图**：涉及 UI 改动或视觉体检时，必须由 Agent 自己启动本地/实测页面并截取 1920×1080 实拍图逐张检查后再交付。
-- **Agent-Friendly Web**：保持 `/llms.txt`、`GET /api/agent/manifest`、`/api/mcp` 与语义 `data-tc-route` 同步更新，确保任意外部 Agent 都能低 Token 成本、零歧义地理解与操作 TorchCode。
+- **Agent-Friendly Web**：保持 `/llms.txt`、`GET /api/agent/manifest` 与语义 `data-tc-route` 同步更新，确保任意外部 Agent 都能低 Token 成本、零歧义地理解与操作 TorchCode。
 
 ---
 
@@ -37,7 +37,7 @@
   - `python scripts/check_architecture.py`
   - `python scripts/check_release_evidence.py` (matched before/after `comparison_id` in `web/src/lib/quality-reports.json` + `docs/reports/<release>-YYYYMMDD.json`; see [docs/quality-evaluation.md](docs/quality-evaluation.md))
   - `python scripts/publish_transparency.py` (refreshes `web/public/evidence/`)
-- Problem import MCP tools: `problem_pack_format`, `preview_problem_pack`, `import_problem_pack` ([docs/torchcode-mcp.md](docs/torchcode-mcp.md)); CLI fallback `python scripts/import_problems.py PATH --apply`.
+- Problem pack CLI import: `python scripts/import_problems.py PATH --apply` (format: [web/public/problem-import/format.md](web/public/problem-import/format.md)).
 
 ## 3. Wish Pool Protocol（许愿池）
 

@@ -162,7 +162,7 @@
       "Agents & evaluation",
       62,
       82,
-      "\\bagent\\b|mcp|模型调用|工具调用|出题|评估|大模型|structured output|model response|tool call|evaluation|benchmark"
+      "\\bagent\\b|模型调用|工具调用|出题|评估|大模型|structured output|model response|tool call|evaluation|benchmark"
     ],
     [
       "event-replay",
@@ -271,8 +271,8 @@
     "agents": {
       "track": "systems",
       "stage": 3,
-      "zh": "结构化输出、MCP 工具调用、预算控制与客观评测，把大模型纳入可控工程闭环。",
-      "en": "Structured outputs, MCP tool calls, budget guards, and objective evals for controllable LLM agents."
+      "zh": "结构化输出、工具调用、预算控制与客观评测，把大模型纳入可控工程闭环。",
+      "en": "Structured outputs, tool calls, budget guards, and objective evals for controllable LLM agents."
     },
     "event-replay": {
       "track": "systems",

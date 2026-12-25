@@ -91,7 +91,6 @@ class WorkspaceAccessTests(unittest.TestCase):
 
     def test_invite_and_session_keep_member_workspaces_separate(self):
         self.assertEqual(self.owner.get("/api/library").status_code, 401)
-        self.assertEqual(self.owner.get("/api/mcp/").status_code, 401)
         owner_headers, _ = self.register(self.owner, "owner", "owner@example.com")
         category = self.owner.post("/api/categories", headers=owner_headers, json={"name": "Owner category"}).json()
         member_headers, _ = self.register(self.member, "member", "member@example.com")
@@ -279,7 +278,7 @@ class WorkspaceAccessTests(unittest.TestCase):
                 headers = {"X-TorchCode-Guest": "1"}
                 self.assertEqual(guest.get("/api/auth/session", headers=headers).status_code, 403)
                 self.assertEqual(guest.get("/api/environments/current", headers=headers).status_code, 403)
-                self.assertEqual(guest.get("/api/mcp/", headers=headers).status_code, 403)
+                self.assertEqual(guest.get("/api/mcp/", headers=headers).status_code, 404)
                 self.assertEqual(guest.get("/api/wishes", headers=headers).status_code, 403)
                 self.assertEqual(guest.post("/api/tasks", headers=headers, json={"title": "Guest"}).status_code, 403)
                 self.assertEqual(guest.patch("/api/tasks/relu/progress", headers=headers,

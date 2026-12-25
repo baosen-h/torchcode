@@ -6,7 +6,6 @@
 - Agent Manifest (JSON): `/api/agent/manifest`
 - Health Check (JSON): `/api/health`
 - Local Companion Runner (Multi-language / WSL2 GPU bridge): `python scripts/torchcode_local.py` (`http://127.0.0.1:4190`)
-- MCP Server (Streamable HTTP): `/api/mcp`
 - Problem Import Format (Markdown): `/problem-import/format.md`
 - Problem Import Example (JSON): `/problem-import/example.json`
 - Architecture & Transparency Evidence: `/evidence/architecture-map.json`

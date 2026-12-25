@@ -13,7 +13,7 @@ TorchCode 使用轻量可靠的 SQLite 数据库。账户数据库保存账户�
 | 题目分类 | `categories`、`task_categories` | 一题可进多个分类。题集按有序 JSON 存放题目和章节，作答状态按题目 ID 共享 |
 | 实战项目与许愿池 | `projects`、`wishes`、`wish_feedbacks`、`wish_attachments`、`wish_config` | 保存端到端项目编排、多轮反馈时间线、附件与自动消费配置 |
 | 文件与阅读 | `documents`、`document_categories`、`images` | 文档可引用两级分类主题；原始 PDF、预览、阅读位置、画笔与答题区笔记存于工作区，题图由独立表管理 |
-| 模型与 MCP | `model_connections`、`mcp_access_tokens` | 部署的主学习库保存加密的模型连接和 MCP 令牌摘要 |
+| 模型连接 | `model_connections` | 部署的主学习库保存加密的模型连接配置 |
 
 ## 在线表关系图
 
@@ -65,7 +65,7 @@ SQLite 继续作为现阶段的主数据库。按查询和备份负担推进调�
 
 ## SQLite、DBX 与 Agent
 
-SQLite 是网站实际读写数据的引擎。DBX 可以打开 SQLite，提供浏览结构、运行查询、结构对比界面，也可通过 MCP 向 Agent 提供查询工具。网站继续直接访问 SQLite。人工核对表结构可以用 DBX。Agent 若只需在一个库执行固定的迁移或查询，直接使用 SQLite 就够了。需要用一套权限管理和查询工具访问多种数据库时，可以接 DBX MCP。
+SQLite 是网站实际读写数据的引擎。DBX 可以打开 SQLite，提供浏览结构、运行查询与结构对比界面。网站继续直接访问 SQLite，人工核对表结构可以用 DBX，Agent 在单一工作区执行固定迁移或查询时直接使用 SQLite 即可。
 
 课程题包的发布使用稳定题目 ID。启用课程同步后，应用在事务中添加新题与题集条目并记录版本。库里已有题目的内容和进度按原 ID 读取。架构变更通过相同的题目 ID 跳转。
 

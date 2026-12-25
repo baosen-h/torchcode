@@ -1,4 +1,4 @@
-"""Generate validated problem packs and expose the import tools over MCP."""
+"""Generate validated problem packs and run site AI assistant workflows."""
 
 import asyncio
 from hashlib import sha256
@@ -20,12 +20,9 @@ from cryptography.fernet import Fernet, InvalidToken
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.routing import APIRoute
-from mcp.server.fastmcp import FastMCP
-from mcp.server.transport_security import TransportSecuritySettings
-from mcp.types import ToolAnnotations
 from pydantic import BaseModel, ConfigDict, Field, SecretStr, StringConstraints, ValidationError
 from starlette.concurrency import run_in_threadpool
-from starlette.responses import JSONResponse, StreamingResponse
+from starlette.responses import StreamingResponse
 
 from api.document_organization import (
     DOCUMENT_EXCERPT_LENGTH, DOCUMENT_PREVIEW_BATCH_SIZE, STALE_PREVIEW, CategoryLabel as DocumentCategoryLabel, DocumentId,
@@ -39,7 +36,6 @@ from api.universe_coach import CoachRequest, assessment_messages, parse_assessme
 
 RESOURCES = Path(__file__).resolve().parents[1] / "web/public/problem-import"
 LOCAL_HOSTS = {"localhost", "127.0.0.1", "::1", "testserver"}
-TOKEN_LIFETIME = 90 * 86400
 MAX_MODEL_RESPONSE = 2_000_000
 MAX_GENERATED_PROBLEMS = 10
 PACK_START = re.compile(r'\{\s*"(?:format|version|problems)"\s*:')
@@ -225,11 +221,6 @@ def unwrapped_json(output):
     if start != -1 and end > start:
         return text[start:end + 1].strip()
     return text
-
-
-class TokenRequest(BaseModel):
-    name: str = Field(min_length=1, max_length=60, pattern=r"\S")
-    scope: Literal["preview", "import"]
 
 
 class PublicHTTPSConnection(HTTPSConnection):
@@ -512,12 +503,6 @@ def initialize_problem_agent(store):
     with store.connection() as database:
         database.execute("BEGIN IMMEDIATE")
         database.execute("""
-            CREATE TABLE IF NOT EXISTS mcp_access_tokens (
-                id TEXT PRIMARY KEY, name TEXT NOT NULL, scope TEXT NOT NULL,
-                digest TEXT UNIQUE NOT NULL, expires_at INTEGER NOT NULL
-            )
-        """)
-        database.execute("""
             CREATE TABLE IF NOT EXISTS model_connections (
                 provider TEXT PRIMARY KEY, base_url TEXT NOT NULL,
                 encrypted_key BLOB NOT NULL, models_json TEXT NOT NULL,
@@ -532,14 +517,6 @@ def create_problem_agent(store, pack_model, max_bytes, builtin_titles, task_read
     router = APIRouter(prefix="/api/problem-agent", route_class=PrivateInputRoute)
     public_origin = os.environ.get("TORCHCODE_ENVIRONMENT_PUBLIC_ORIGIN", "").rstrip("/")
     proxy_token = os.environ.get("TORCHCODE_ENVIRONMENT_PROXY_TOKEN", "").encode()
-    public_host = urlsplit(public_origin).netloc
-    security = TransportSecuritySettings(
-        allowed_hosts=["127.0.0.1:*", "localhost:*", "127.0.0.1", "localhost", "testserver", public_host],
-        allowed_origins=["http://127.0.0.1:*", "http://localhost:*", public_origin],
-    )
-    mcp = FastMCP("TorchCode", streamable_http_path="/", json_response=True, stateless_http=True,
-                  transport_security=security)
-    mcp_app = mcp.streamable_http_app()
 
     def require_owner(request):
         if getattr(getattr(request.state, "account", None), "role", None) == "owner":
@@ -560,6 +537,10 @@ def create_problem_agent(store, pack_model, max_bytes, builtin_titles, task_read
                 and (origin is None or origin in local_origins)):
             return
         raise HTTPException(403, "请从当前 TorchCode 网站打开出题助手。")
+
+    def problem_resources():
+        return ((RESOURCES / "format.md").read_text(encoding="utf-8"),
+                json.loads((RESOURCES / "example.json").read_text(encoding="utf-8")))
 
     def validate_pack(pack):
         if len(json.dumps(pack, ensure_ascii=False).encode()) > max_bytes:
@@ -1258,88 +1239,4 @@ def create_problem_agent(store, pack_model, max_bytes, builtin_titles, task_read
         require_owner(request)
         return apply_document_organization(store, body.changes)
 
-    @router.get("/tokens")
-    def list_tokens(request: Request):
-        require_owner(request)
-        with store.connection() as database:
-            return [dict(row) for row in database.execute(
-                "SELECT id, name, scope, expires_at FROM mcp_access_tokens ORDER BY expires_at DESC")]
-
-    @router.post("/tokens", status_code=201)
-    def create_token(body: TokenRequest, request: Request):
-        require_owner(request)
-        token_id, token = secrets.token_hex(12), "tc_" + secrets.token_urlsafe(32)
-        with store.connection() as database:
-            database.execute("INSERT INTO mcp_access_tokens VALUES (?, ?, ?, ?, ?)",
-                             (token_id, body.name.strip(), body.scope, sha256(token.encode()).hexdigest(),
-                              int(time.time()) + TOKEN_LIFETIME))
-        return {"token": token}
-
-    @router.delete("/tokens/{token_id}")
-    def revoke_token(token_id: str, request: Request):
-        require_owner(request)
-        with store.connection() as database:
-            database.execute("DELETE FROM mcp_access_tokens WHERE id = ?", (token_id,))
-        return {"revoked": True}
-
-    def problem_resources():
-        return ((RESOURCES / "format.md").read_text(encoding="utf-8"),
-                json.loads((RESOURCES / "example.json").read_text(encoding="utf-8")))
-
-    @mcp.tool(annotations=ToolAnnotations(readOnlyHint=True, openWorldHint=False))
-    def problem_pack_format() -> dict[str, Any]:
-        """Read the problem pack guide, JSON schema, and example."""
-        guide, example = problem_resources()
-        return {"guide": guide, "example": example, "schema": pack_model.model_json_schema()}
-
-    @mcp.tool(annotations=ToolAnnotations(readOnlyHint=True, openWorldHint=False))
-    def preview_problem_pack(pack: dict[str, Any]) -> dict[str, Any]:
-        """Validate the pack and preview additions and duplicates without writing."""
-        return store.import_problem_pack(validate_pack(pack).model_dump(), False)
-
-    @mcp.tool(annotations=ToolAnnotations(destructiveHint=False, idempotentHint=True, openWorldHint=False))
-    def import_problem_pack(pack: dict[str, Any]) -> dict[str, Any]:
-        """Import when the user has requested it. Existing keys are skipped."""
-        authorization = mcp.get_context().request_context.request.headers.get("authorization", "")
-        if token_scope(authorization) != "import":
-            raise ValueError("This MCP token only allows format and preview.")
-        return store.import_problem_pack(validate_pack(pack).model_dump(), True)
-
-    def token_scope(authorization):
-        scheme, _, token = authorization.partition(" ")
-        if scheme.lower() != "bearer" or not token.startswith("tc_") or len(token) != 46:
-            return None
-        with store.connection() as database:
-            row = database.execute("SELECT scope FROM mcp_access_tokens WHERE digest = ? AND expires_at > ?",
-                                   (sha256(token.encode()).hexdigest(), int(time.time()))).fetchone()
-        return row["scope"] if row else None
-
-    async def authenticated_mcp(scope, receive, send):
-        request = Request(scope, receive)
-        if not await run_in_threadpool(token_scope, request.headers.get("authorization", "")):
-            await JSONResponse({"detail": "Valid TorchCode MCP bearer token required."}, 401,
-                               headers={"WWW-Authenticate": "Bearer"})(scope, receive, send)
-            return
-        if request.method != "POST":
-            await mcp_app(scope, receive, send)
-            return
-        body = bytearray()
-        async for chunk in request.stream():
-            if len(body) + len(chunk) > max_bytes:
-                await JSONResponse({"detail": "MCP request exceeds 5 MB."}, 413)(scope, receive, send)
-                return
-            body.extend(chunk)
-
-        body_buffer = bytes(body)
-        has_replayed = False
-
-        async def replay():
-            nonlocal has_replayed
-            if has_replayed:
-                return await receive()
-            has_replayed = True
-            return {"type": "http.request", "body": body_buffer, "more_body": False}
-
-        await mcp_app(scope, replay, send)
-
-    return router, mcp.session_manager, authenticated_mcp
+    return router

@@ -398,10 +398,6 @@ def add_authentication(app, accounts, origin, guest_origin, current_workspace, w
             request.headers.get("x-torchcode-guest") == "1"
             or request_origin == guest_origin or request.url.netloc == guest_host or forwarded_host == guest_host
         ))
-        if is_guest_request and path.startswith("/api/mcp"):
-            return JSONResponse({"detail": "测试用户不能使用 MCP。"}, status_code=403)
-        if not is_guest_request and path == "/api/mcp":
-            return await call_next(request)
         changes_state = request.method not in {"GET", "HEAD", "OPTIONS"}
         if wish_token and path.startswith("/api/wishes"):
             header = request.headers.get("authorization", "")

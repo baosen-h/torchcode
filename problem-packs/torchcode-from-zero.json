@@ -170,7 +170,8 @@
           "torchcode-build.compact-ellipsis-pagination",
           "torchcode-build.editor-line-context-window",
           "torchcode-build.sliding-window-visitor-gate",
-          "torchcode-build.visual-defaults-merge-precedence"
+          "torchcode-build.visual-defaults-merge-precedence",
+          "torchcode-build.idempotent-caddy-site-block-rewrite"
         ]
       },
       {
@@ -6262,6 +6263,42 @@
           "name": "自定义访客本地切换优先且忽略 None",
           "enabled": true,
           "code": "base = {'ambient': 'none', 'cursor': 'none'}\nout = resolve_visual_config(base, {'ambient': 'snow', 'cursor': 'sakura'}, {'ambient': 'rain', 'cursor': None}, True)\nassert out == {'ambient': 'rain', 'cursor': 'sakura'}"
+        }
+      ]
+    },
+    {
+      "key": "torchcode-build.idempotent-caddy-site-block-rewrite",
+      "title": "幂等替换 Caddyfile 指定站点块并保留其他站点",
+      "title_en": "Idempotently Rewrite a Single Caddyfile Site Block While Preserving Sibling Sites",
+      "difficulty": "Medium",
+      "categories": [
+        "系统工程与运维/部署与反向代理"
+      ],
+      "description": "当自动化部署需要同步更新单个子域名（例如公开演示站 `demo-torchcode.duckdns.org`）的反向代理配置时，不能破坏同一份 `Caddyfile` 里的主站配置。请实现 `rewrite_site_block(content: str, domain: str, replacement: str) -> str`。\n\n### 函数签名\n```python\ndef rewrite_site_block(content: str, domain: str, replacement: str) -> str:\n    pass\n```\n\n### 行为要求\n- 匹配以可选 `http://` / `https://` 前缀开头的顶层 `domain { ... }` 站点块，正确跟踪任意嵌套层级的 `{` / `}`（如 `handle` / `reverse_proxy`）。\n- 将首个匹配块替换为 `replacement`，若文件中出现重复的同域名顶层块则一并去重移除；其他站点块必须逐字节保留。\n- 若原文件不存在该域名块，则在文末以单个空行分隔追加 `replacement`；重复执行两次必须完全幂等。",
+      "description_en": "When CI/CD updates reverse-proxy routing for a single subdomain (such as `demo-torchcode.duckdns.org`) inside a shared `Caddyfile`, sibling site blocks must remain untouched. Implement `rewrite_site_block(content: str, domain: str, replacement: str) -> str`.\n\n### Signature\n```python\ndef rewrite_site_block(content: str, domain: str, replacement: str) -> str:\n    pass\n```\n\n### Requirements\n- Match top-level `domain { ... }` blocks (with optional `http://` or `https://` scheme) while tracking nested `{` / `}` depths (`handle`, `reverse_proxy`).\n- Replace the first matching block with `replacement`, remove any duplicate top-level blocks for `domain`, and preserve all other site blocks byte-for-byte.\n- If `domain` is absent, append `replacement` separated by a single blank line; repeated invocations must be idempotent.",
+      "examples": [
+        {
+          "input": "rewrite_site_block('a.org {\\n  respond 200\\n}\\ndemo.org {\\n  handle {\\n    reverse_proxy 127.0.0.1:3000\\n  }\\n}\\n', 'demo.org', 'demo.org {\\n  reverse_proxy 127.0.0.1:3002\\n}\\n')",
+          "output": "'a.org {\\n  respond 200\\n}\\ndemo.org {\\n  reverse_proxy 127.0.0.1:3002\\n}\\n'",
+          "explanation": "嵌套 handle 块被整体替换为新的代理配置，兄弟站点 a.org 保持原样。",
+          "explanation_en": "The nested handle block is replaced atomically while sibling site a.org remains unchanged."
+        }
+      ],
+      "initial_code": "# ✏️ YOUR IMPLEMENTATION HERE\nimport re\n\ndef rewrite_site_block(content: str, domain: str, replacement: str) -> str:\n    pass\n",
+      "solution": "### 背景与直觉\n在多站点 Caddyfile 中直接用非贪婪正则匹配 `{.*?}` 会被内部的 `handle { ... }` 截断导致配置损坏。按行扫描并用花括号深度计数器精确找到块结束行，既简单又 100% 稳定。\n\n### 核心思路与手算推演\n逐行扫描 `content.splitlines(keepends=True)`：遇到匹配顶层 `domain` 的起始行时，计算当前行 `count('{') - count('}')` 并向后消费直至深度归零；首次命中输出 `replacement`，后续同域名重复块直接跳过；若全文件未命中则补足空行后追加。\n\n### 完整代码\n```python\nimport re\n\ndef rewrite_site_block(content: str, domain: str, replacement: str) -> str:\n    pattern = re.compile(rf\"^\\s*(?:https?://)?{re.escape(domain)}\\b[^{{]*\\{{\\s*(?:#.*)?$\")\n    lines = content.splitlines(keepends=True)\n    out: list[str] = []\n    replaced = False\n    i = 0\n    while i < len(lines):\n        line = lines[i]\n        if pattern.match(line):\n            depth = line.count(\"{\") - line.count(\"}\")\n            i += 1\n            while i < len(lines) and depth > 0:\n                depth += lines[i].count(\"{\") - lines[i].count(\"}\")\n                i += 1\n            if not replaced:\n                out.append(replacement)\n                replaced = True\n            continue\n        out.append(line)\n        i += 1\n    result = \"\".join(out)\n    if not replaced:\n        if result and not result.endswith(\"\\n\"):\n            result += \"\\n\"\n        if result and not result.endswith(\"\\n\\n\"):\n            result += \"\\n\"\n        result += replacement\n    return result\n```\n\n### 复杂度分析\n单遍线性扫描，时间与空间复杂度均为 `O(N)`（`N` 为配置文本长度）。\n\n### 常见误区\n- 用正则 `\\{[^}]*\\}` 匹配块体，会在嵌套 `handle` / `reverse_proxy` 处提前截断。\n\n**一句话记住**：按行做花括号深度计数定位整块边界，替换首块、跳过重复块、缺失时补空行追加。",
+      "solution_en": "### Context & Intuition\nRegex-only block matching breaks on nested `handle { ... }` or `reverse_proxy { ... }` directives. Scanning line-by-line with a brace-depth counter isolates the exact top-level site block safely.\n\n### Core Idea & Hand-Worked Trace\nIterate over `content.splitlines(keepends=True)`. When a line matches the top-level `domain` header, track `depth = count('{') - count('}')` until `depth == 0`. Emit `replacement` once and skip duplicates; append with a blank-line separator if absent.\n\n### Complete Code\n```python\nimport re\n\ndef rewrite_site_block(content: str, domain: str, replacement: str) -> str:\n    pattern = re.compile(rf\"^\\s*(?:https?://)?{re.escape(domain)}\\b[^{{]*\\{{\\s*(?:#.*)?$\")\n    lines = content.splitlines(keepends=True)\n    out: list[str] = []\n    replaced = False\n    i = 0\n    while i < len(lines):\n        line = lines[i]\n        if pattern.match(line):\n            depth = line.count(\"{\") - line.count(\"}\")\n            i += 1\n            while i < len(lines) and depth > 0:\n                depth += lines[i].count(\"{\") - lines[i].count(\"}\")\n                i += 1\n            if not replaced:\n                out.append(replacement)\n                replaced = True\n            continue\n        out.append(line)\n        i += 1\n    result = \"\".join(out)\n    if not replaced:\n        if result and not result.endswith(\"\\n\"):\n            result += \"\\n\"\n        if result and not result.endswith(\"\\n\\n\"):\n            result += \"\\n\"\n        result += replacement\n    return result\n```\n\n### Complexity Analysis\n`O(N)` time and space in the length of the Caddyfile.\n\n### Common Pitfalls\n- Matching `{[^}]*}` truncates inside nested directives and corrupts the Caddyfile.\n\n**Key Takeaway**: Count brace depth line-by-line to replace nested site blocks atomically and idempotently.",
+      "test_cases": [
+        {
+          "id": "replaces_nested_block_and_preserves_siblings",
+          "name": "替换含嵌套花括号的站点块并逐字节保留兄弟站点",
+          "enabled": true,
+          "code": "src = 'main.org {\\n  reverse_proxy 127.0.0.1:3002\\n}\\n\\nhttps://demo.org {\\n  handle /api/* {\\n    reverse_proxy 127.0.0.1:8000\\n  }\\n  handle {\\n    reverse_proxy 127.0.0.1:3000\\n  }\\n}\\n'\nrep = 'demo.org {\\n  reverse_proxy 127.0.0.1:3002\\n}\\n'\nout = rewrite_site_block(src, 'demo.org', rep)\nassert 'main.org {\\n  reverse_proxy 127.0.0.1:3002\\n}' in out\nassert '127.0.0.1:8000' not in out\nassert out.endswith(rep)\nassert rewrite_site_block(out, 'demo.org', rep) == out"
+        },
+        {
+          "id": "appends_missing_and_deduplicates",
+          "name": "缺失时补空行追加且合并重复站点块",
+          "enabled": true,
+          "code": "rep = 'demo.org {\\n  reverse_proxy 127.0.0.1:3002\\n}\\n'\nappended = rewrite_site_block('main.org {\\n  respond 200\\n}\\n', 'demo.org', rep)\nassert appended == 'main.org {\\n  respond 200\\n}\\n\\n' + rep\ndup = 'demo.org {\\n  respond 200\\n}\\ndemo.org {\\n  respond 404\\n}\\n'\nassert rewrite_site_block(dup, 'demo.org', rep) == rep"
         }
       ]
     }
