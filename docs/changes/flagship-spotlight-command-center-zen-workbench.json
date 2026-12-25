@@ -1,0 +1,50 @@
+{
+  "change": {
+    "id": "flagship-spotlight-command-center-zen-workbench",
+    "date": "2026-12-25",
+    "title": {
+      "zh-CN": "上线全站指针追踪聚光灯、顶栏快捷调色盘、Raycast 级 ⌘K 命令中心、动态张量流首屏与做题沉浸专注模式",
+      "en": "Launch site-wide pointer spotlight lighting, Header Quick Craft popover, Raycast-grade ⌘K Command Center, kinetic Hero tensor flow, and Zen Focus Workbench"
+    },
+    "summary": {
+      "zh-CN": "围绕「品位、易用性、酷炫感与创新体验零妥协」交付 5 项旗舰级全站升级：1) 零重渲染 GPU 指针追踪聚光光效（Pointer Spotlight）：鼠标划过首页 Hero、指标卡、Bento 面板、项目卡、视觉资产卡与架构节点时，表面细腻亮起随品牌主色联动的物理微光折射，完全尊重系统减弱动画偏好；2) 顶部导航栏新增「快捷外观调色盘」弹窗：在任意做题页或文档页 1 键实时切换 6 套品牌色板（Torch Ember / Gemini / Claude / ChatGPT 翡翠 / Linear 靛蓝 / 樱花绯红）、4 套卡片材质（含 Apple 液态玻璃）与 4 套氛围质感层（含 Awwwards 胶片颗粒与顶部天光）；3) 升级 ⌘K 为 Raycast 级分组命令中心：按「快速导航 / 即时外观与氛围 / 直达题目」分组，支持直接键入 `glass`、`gemini`、`胶片` 等关键词瞬间换肤或触发特效，并补全视觉资产工坊与总览直达；4) 首页 Hero 叠加矢量动态张量计算图脉冲与实时连续练习/外观工坊入口，算子掌握矩阵同步展示精确完成百分比；5) 做题工作台新增「沉浸专注模式（Alt+Z）」一键折叠顶栏释放全屏视野、AC 全通过时自动绽放庆祝动效与提示音，并修复 Monaco 代码编辑器实时联动视觉工坊代码字族与连字（fontLigatures）。",
+      "en": "Delivered five flagship zero-compromise upgrades across the workspace: 1) Zero-re-render GPU pointer-tracked specular spotlight lighting across Hero, KPI cards, Bento panels, project cards, studio cards, and architecture nodes synced to your active brand accent; 2) Header Quick Appearance Craft popover for 1-click live switching of 6 brand palettes, 4 card surfaces (including Apple Liquid Glass), and 4 pro surface textures (including Film Grain & Top Spotlight) from any page; 3) Raycast-grade grouped ⌘K Command Center (`Navigate` / `Instant Studio Craft` / `Problems`) letting users type `glass`, `gemini`, or `grain` to restyle live plus footer key hints; 4) Kinetic vector neural-flow SVG animation, live streak + Visual Studio shortcut chips in the Overview Hero, and exact percentage telemetry in the Operator Mastery Matrix; 5) Task Workbench Zen Focus Mode (`Alt+Z`), automatic AC celebration bursts + success chime when all tests pass, and live Monaco editor sync with Visual Studio code fonts & ligatures."
+    }
+  },
+  "problem": {
+    "key": "torchcode-build.pointer-spotlight-coordinates",
+    "title": "为指针追踪卡片聚光灯计算局部坐标与边界衰减",
+    "title_en": "Compute Local Card Pointer Spotlight Coordinates and Clamped Glow Intensity",
+    "difficulty": "Easy",
+    "categories": [
+      "Web 开发与数据工程/前端界面与交互设计"
+    ],
+    "description": "在 Linear / Raycast 风格的卡片聚光灯交互中，需要根据鼠标视口坐标 `(client_x, client_y)` 和卡片边界矩形 `rect = (left, top, width, height)` 计算局部光照坐标，并给出用于平滑过渡的光照强度。请实现 `compute_spotlight_state(client_x: float, client_y: float, rect: tuple[float, float, float, float], margin: float = 40.0) -> dict`。\n\n### 函数签名\n```python\ndef compute_spotlight_state(client_x: float, client_y: float, rect: tuple[float, float, float, float], margin: float = 40.0) -> dict:\n    pass\n```\n\n### 行为要求\n- 解包 `left, top, width, height = rect`；若 `width <= 0` 或 `height <= 0` 或 `margin < 0`，抛出 `ValueError`。\n- 计算相对卡片左上角的局部坐标：`local_x = client_x - left`、`local_y = client_y - top`。\n- 计算鼠标到卡片矩形的欧氏距离 `dist`（在卡片内部或边上时 `dist = 0.0`）：\n  - `dx = max(0.0, left - client_x, client_x - (left + width))`\n  - `dy = max(0.0, top - client_y, client_y - (top + height))`\n  - `dist = (dx * dx + dy * dy) ** 0.5`\n- `inside = (dist == 0.0)`。\n- 光照强度 `intensity`：\n  - 若 `inside` 为真，为 `1.0`；\n  - 若 `margin == 0` 且不在内部，为 `0.0`；\n  - 否则按线性衰减 `max(0.0, 1.0 - dist / margin)`。\n- 返回包含 `local_x`、`local_y`、`inside`、`intensity`（保留浮点精度即可）与 `active`（`intensity > 0.0`）的字典。",
+    "description_en": "Linear/Raycast-style pointer spotlight cards transform viewport coordinates `(client_x, client_y)` relative to a card bounding box `rect = (left, top, width, height)` and compute smooth proximity falloff. Implement `compute_spotlight_state(client_x: float, client_y: float, rect: tuple[float, float, float, float], margin: float = 40.0) -> dict`.\n\n### Signature\n```python\ndef compute_spotlight_state(client_x: float, client_y: float, rect: tuple[float, float, float, float], margin: float = 40.0) -> dict:\n    pass\n```\n\n### Requirements\n- Unpack `left, top, width, height = rect`; raise `ValueError` if `width <= 0`, `height <= 0`, or `margin < 0`.\n- Compute local offsets `local_x = client_x - left`, `local_y = client_y - top`.\n- Compute Euclidean distance `dist` from pointer to the rectangle (`0.0` when inside or on an edge):\n  - `dx = max(0.0, left - client_x, client_x - (left + width))`\n  - `dy = max(0.0, top - client_y, client_y - (top + height))`\n  - `dist = (dx * dx + dy * dy) ** 0.5`\n- `inside = (dist == 0.0)`.\n- `intensity` is `1.0` when `inside`; `0.0` if `margin == 0` and outside; otherwise `max(0.0, 1.0 - dist / margin)`.\n- Return dict with keys `local_x`, `local_y`, `inside`, `intensity`, and `active` (`intensity > 0.0`).",
+    "examples": [
+      {
+        "input": "compute_spotlight_state(150.0, 80.0, (100.0, 50.0, 200.0, 100.0), margin=40.0)",
+        "output": "{'local_x': 50.0, 'local_y': 30.0, 'inside': True, 'intensity': 1.0, 'active': True}",
+        "explanation": "鼠标落在卡片内部，局部坐标为 (50, 30)，光照强度满值 1.0。",
+        "explanation_en": "Pointer lies inside the card at local offset (50, 30) with full intensity 1.0."
+      }
+    ],
+    "initial_code": "# ✏️ YOUR IMPLEMENTATION HERE\n\ndef compute_spotlight_state(client_x: float, client_y: float, rect: tuple[float, float, float, float], margin: float = 40.0) -> dict:\n    pass\n",
+    "solution": "### 背景与直觉\n在卡片边界外保留一段 `margin` 邻域衰减，可以让多张相邻卡片同时产生连贯的边缘高光过渡，而不会在鼠标离开边线的 1px 处突兀闪烁。\n\n### 核心思路与手算推演\n先校验矩形宽高与 `margin` 合法性；用轴对齐矩形有符号距离公式 `dx, dy` 求出鼠标到卡片的最短欧氏距离 `dist`；内部强度为 `1.0`，外部按 `1 - dist / margin` 线性钳制到 `[0, 1]`。\n\n### 完整代码\n```python\nimport math\n\ndef compute_spotlight_state(\n    client_x: float,\n    client_y: float,\n    rect: tuple[float, float, float, float],\n    margin: float = 40.0,\n) -> dict:\n    left, top, width, height = rect\n    if width <= 0 or height <= 0 or margin < 0:\n        raise ValueError(\"rect must have positive size and margin must be non-negative\")\n    local_x = client_x - left\n    local_y = client_y - top\n    dx = max(0.0, left - client_x, client_x - (left + width))\n    dy = max(0.0, top - client_y, client_y - (top + height))\n    dist = math.hypot(dx, dy)\n    inside = dist == 0.0\n    if inside:\n        intensity = 1.0\n    elif margin == 0:\n        intensity = 0.0\n    else:\n        intensity = max(0.0, 1.0 - dist / margin)\n    return {\n        \"local_x\": local_x,\n        \"local_y\": local_y,\n        \"inside\": inside,\n        \"intensity\": intensity,\n        \"active\": intensity > 0.0,\n    }\n```\n\n### 复杂度分析\n时间 `O(1)`，空间 `O(1)`。\n\n### 常见误区\n- 直接用 `abs(client_x - center_x)` 无法正确算出点到矩形边框的精确距离，角落处会出错。\n- 忘记处理 `margin == 0` 时的除零异常。\n\n**一句话记住**：用 `math.hypot(dx, dy)` 求点到 AABB 的精确距离，再按 `1 - dist / margin` 钳制得到丝滑聚光衰减。",
+    "solution_en": "### Context & Intuition\nEvaluating a soft proximity `margin` around each card lets adjacent cards share a seamless specular rim falloff instead of abruptly flickering off at the 1px border.\n\n### Core Idea & Hand-Worked Trace\nValidate rectangle dimensions and `margin`, compute the exact point-to-AABB Euclidean distance via `dx, dy` and `math.hypot`, then clamp linear falloff `1 - dist / margin` to `[0, 1]`.\n\n### Complete Code\n```python\nimport math\n\ndef compute_spotlight_state(\n    client_x: float,\n    client_y: float,\n    rect: tuple[float, float, float, float],\n    margin: float = 40.0,\n) -> dict:\n    left, top, width, height = rect\n    if width <= 0 or height <= 0 or margin < 0:\n        raise ValueError(\"rect must have positive size and margin must be non-negative\")\n    local_x = client_x - left\n    local_y = client_y - top\n    dx = max(0.0, left - client_x, client_x - (left + width))\n    dy = max(0.0, top - client_y, client_y - (top + height))\n    dist = math.hypot(dx, dy)\n    inside = dist == 0.0\n    if inside:\n        intensity = 1.0\n    elif margin == 0:\n        intensity = 0.0\n    else:\n        intensity = max(0.0, 1.0 - dist / margin)\n    return {\n        \"local_x\": local_x,\n        \"local_y\": local_y,\n        \"inside\": inside,\n        \"intensity\": intensity,\n        \"active\": intensity > 0.0,\n    }\n```\n\n### Complexity Analysis\n`O(1)` time and `O(1)` space.\n\n### Common Pitfalls\n- Using center distance instead of AABB distance distorts corner falloff.\n- Dividing by zero when `margin == 0` and pointer is outside.\n\n**Key Takeaway**: Compute exact point-to-AABB distance with `math.hypot(dx, dy)` and clamp `1 - dist / margin` for smooth proximity glow.",
+    "test_cases": [
+      {
+        "id": "inside_edge_and_falloff",
+        "name": "内部命中、角外衰减与远距熄灭",
+        "enabled": true,
+        "code": "rect = (100.0, 50.0, 200.0, 100.0)\nin_s = compute_spotlight_state(150.0, 80.0, rect, margin=40.0)\nassert in_s == {'local_x': 50.0, 'local_y': 30.0, 'inside': True, 'intensity': 1.0, 'active': True}\nnear_s = compute_spotlight_state(80.0, 100.0, rect, margin=40.0)\nassert not near_s['inside'] and abs(near_s['intensity'] - 0.5) < 1e-9 and near_s['active']\nfar_s = compute_spotlight_state(0.0, 0.0, rect, margin=40.0)\nassert far_s['intensity'] == 0.0 and not far_s['active']\nzero_m = compute_spotlight_state(99.0, 100.0, rect, margin=0.0)\nassert zero_m['intensity'] == 0.0 and not zero_m['active']"
+      },
+      {
+        "id": "invalid_rect_or_margin",
+        "name": "非法矩形或负 margin 抛 ValueError",
+        "enabled": true,
+        "code": "for bad in [((0, 0, 0, 10), 10), ((0, 0, 10, -1), 10), ((0, 0, 10, 10), -5)]:\n    try:\n        compute_spotlight_state(5, 5, bad[0], bad[1])\n        raise AssertionError('expected ValueError')\n    except ValueError:\n        pass"
+      }
+    ]
+  }
+}

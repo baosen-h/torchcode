@@ -41,7 +41,91 @@
   gap: 8px;
   min-width: 0;
   position: relative;
+  z-index: 2;
+}
+
+.home-hero-tensor-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
   z-index: 1;
+  color: var(--ink-0);
+  opacity: 0.65;
+}
+
+.home-hero-tensor-svg .tensor-pulse-line {
+  stroke: var(--accent-warm);
+  stroke-dasharray: 54 420;
+  stroke-dashoffset: 474;
+  opacity: 0.72;
+  filter: drop-shadow(0 0 6px color-mix(in srgb, var(--accent-warm) 65%, transparent));
+  animation: tc-tensor-flow 7.5s linear infinite;
+}
+
+.home-hero-tensor-svg .tensor-pulse-line.is-delayed {
+  stroke: var(--signal-mint, #54cc95);
+  stroke-dasharray: 42 460;
+  stroke-dashoffset: 502;
+  opacity: 0.52;
+  filter: drop-shadow(0 0 6px color-mix(in srgb, var(--signal-mint, #54cc95) 60%, transparent));
+  animation-duration: 9.5s;
+  animation-delay: -3.2s;
+}
+
+.home-hero-tensor-svg .tensor-nodes circle {
+  fill: var(--accent-warm);
+  opacity: 0.48;
+}
+
+@keyframes tc-tensor-flow {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .home-hero-tensor-svg .tensor-pulse-line {
+    animation: none;
+    stroke-dasharray: none;
+    opacity: 0.25;
+  }
+}
+
+.home-hero-kicker-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.home-hero-streak-pill,
+.home-hero-studio-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 560;
+  border: 1px solid var(--border-subtle);
+  background: color-mix(in srgb, var(--surface-2) 78%, transparent);
+  color: var(--ink-1);
+  text-decoration: none;
+  transition: border-color 140ms ease, color 140ms ease, background-color 140ms ease;
+}
+
+.home-hero-streak-pill {
+  color: var(--signal-mint, #54cc95);
+  border-color: color-mix(in oklch, var(--signal-mint, #54cc95) 32%, transparent);
+  background: color-mix(in oklch, var(--signal-mint, #54cc95) 10%, var(--surface-2));
+}
+
+.home-hero-studio-pill:hover {
+  border-color: color-mix(in srgb, var(--accent-warm) 48%, transparent);
+  color: var(--accent-warm);
+  background: color-mix(in srgb, var(--accent-warm) 12%, var(--surface-2));
 }
 
 .home-hero-kicker {
@@ -100,7 +184,7 @@
 /* Lighter, airy glass mastery card (no heavy recessed black box) */
 .home-hero-resume {
   position: relative;
-  z-index: 1;
+  z-index: 2;
   display: grid;
   gap: 10px;
   padding: 14px 18px;

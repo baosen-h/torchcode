@@ -221,6 +221,20 @@
   ],
   "changes": [
     {
+      "id": "flagship-spotlight-command-center-zen-workbench",
+      "date": "2026-12-25",
+      "title": {
+        "zh-CN": "上线全站指针追踪聚光灯、顶栏快捷调色盘、Raycast 级 ⌘K 命令中心、动态张量流首屏与做题沉浸专注模式",
+        "en": "Launch site-wide pointer spotlight lighting, Header Quick Craft popover, Raycast-grade ⌘K Command Center, kinetic Hero tensor flow, and Zen Focus Workbench"
+      },
+      "summary": {
+        "zh-CN": "围绕「品位、易用性、酷炫感与创新体验零妥协」交付 5 项旗舰级全站升级：1) 零重渲染 GPU 指针追踪聚光光效（Pointer Spotlight）：鼠标划过首页 Hero、指标卡、Bento 面板、项目卡、视觉资产卡与架构节点时，表面细腻亮起随品牌主色联动的物理微光折射，完全尊重系统减弱动画偏好；2) 顶部导航栏新增「快捷外观调色盘」弹窗：在任意做题页或文档页 1 键实时切换 6 套品牌色板（Torch Ember / Gemini / Claude / ChatGPT 翡翠 / Linear 靛蓝 / 樱花绯红）、4 套卡片材质（含 Apple 液态玻璃）与 4 套氛围质感层（含 Awwwards 胶片颗粒与顶部天光）；3) 升级 ⌘K 为 Raycast 级分组命令中心：按「快速导航 / 即时外观与氛围 / 直达题目」分组，支持直接键入 `glass`、`gemini`、`胶片` 等关键词瞬间换肤或触发特效，并补全视觉资产工坊与总览直达；4) 首页 Hero 叠加矢量动态张量计算图脉冲与实时连续练习/外观工坊入口，算子掌握矩阵同步展示精确完成百分比；5) 做题工作台新增「沉浸专注模式（Alt+Z）」一键折叠顶栏释放全屏视野、AC 全通过时自动绽放庆祝动效与提示音，并修复 Monaco 代码编辑器实时联动视觉工坊代码字族与连字（fontLigatures）。",
+        "en": "Delivered five flagship zero-compromise upgrades across the workspace: 1) Zero-re-render GPU pointer-tracked specular spotlight lighting across Hero, KPI cards, Bento panels, project cards, studio cards, and architecture nodes synced to your active brand accent; 2) Header Quick Appearance Craft popover for 1-click live switching of 6 brand palettes, 4 card surfaces (including Apple Liquid Glass), and 4 pro surface textures (including Film Grain & Top Spotlight) from any page; 3) Raycast-grade grouped ⌘K Command Center (`Navigate` / `Instant Studio Craft` / `Problems`) letting users type `glass`, `gemini`, or `grain` to restyle live plus footer key hints; 4) Kinetic vector neural-flow SVG animation, live streak + Visual Studio shortcut chips in the Overview Hero, and exact percentage telemetry in the Operator Mastery Matrix; 5) Task Workbench Zen Focus Mode (`Alt+Z`), automatic AC celebration bursts + success chime when all tests pass, and live Monaco editor sync with Visual Studio code fonts & ligatures."
+      },
+      "problemKey": "torchcode-build.pointer-spotlight-coordinates",
+      "problemId": "custom_1224b34d769d54d686e509e3428461d4"
+    },
+    {
       "id": "askai-memory-font-metrics-ui-surfaces-and-pager",
       "date": "2026-12-25",
       "title": {

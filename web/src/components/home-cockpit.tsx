@@ -15,6 +15,7 @@ import {
   FolderKanban,
   Grid2x2,
   Layers,
+  Palette,
   Play,
   Sparkles,
 } from "lucide-react";
@@ -175,11 +176,56 @@ export function HomeCockpit({
     <main className="home-workspace workspace-scroll" tabIndex={0}>
       <div className="home-stack">
         <section className="home-hero" aria-label={zh ? "学习工作台总览" : "Workspace Overview"}>
+          {/* Kinetic Neural Compute-Graph Vector Ambient (crisp at 4K, zero JS overhead) */}
+          <svg
+            className="home-hero-tensor-svg"
+            viewBox="0 0 640 240"
+            fill="none"
+            aria-hidden="true"
+            preserveAspectRatio="xMaxYMid slice"
+          >
+            <g className="tensor-edges" stroke="currentColor" strokeWidth="1" opacity="0.22">
+              <path d="M90 190 C 175 190, 195 75, 285 75 S 395 160, 485 110 S 560 55, 625 55" />
+              <path d="M60 115 C 165 115, 210 155, 315 155 S 430 62, 535 92 S 595 145, 635 145" />
+              <path d="M140 35 C 235 35, 250 120, 355 120 S 475 195, 610 185" />
+            </g>
+            <path
+              className="tensor-pulse-line"
+              d="M90 190 C 175 190, 195 75, 285 75 S 395 160, 485 110 S 560 55, 625 55"
+              strokeWidth="1.75"
+              strokeLinecap="round"
+            />
+            <path
+              className="tensor-pulse-line is-delayed"
+              d="M60 115 C 165 115, 210 155, 315 155 S 430 62, 535 92 S 595 145, 635 145"
+              strokeWidth="1.5"
+              strokeLinecap="round"
+            />
+            <g className="tensor-nodes">
+              <circle cx="285" cy="75" r="3.5" />
+              <circle cx="315" cy="155" r="3" />
+              <circle cx="485" cy="110" r="4" />
+              <circle cx="535" cy="92" r="3.2" />
+              <circle cx="355" cy="120" r="3" />
+            </g>
+          </svg>
           <div className="home-hero-copy">
-            <span className="home-hero-kicker">
-              <Flame size={13} aria-hidden="true" />
-              {zh ? "TORCHCODE · PYTORCH & SYSTEMS WORKSPACE" : "TORCHCODE · PYTORCH & SYSTEMS WORKSPACE"}
-            </span>
+            <div className="home-hero-kicker-row">
+              <span className="home-hero-kicker">
+                <Flame size={13} aria-hidden="true" />
+                {zh ? "TORCHCODE · PYTORCH & SYSTEMS WORKSPACE" : "TORCHCODE · PYTORCH & SYSTEMS WORKSPACE"}
+              </span>
+              {heatmap.currentStreak > 0 && (
+                <span className="home-hero-streak-pill">
+                  <Sparkles size={11} aria-hidden="true" />
+                  {zh ? `连续练习 ${heatmap.currentStreak} 天` : `${heatmap.currentStreak}d active streak`}
+                </span>
+              )}
+              <Link className="home-hero-studio-pill" href="/visual-assets">
+                <Palette size={12} aria-hidden="true" />
+                {t("外观工坊")}
+              </Link>
+            </div>
             <h1>
               {t("从论文与算子到可运行项目，一处完成。")}
             </h1>
@@ -458,7 +504,7 @@ export function HomeCockpit({
                     >
                       <div className="home-tensor-cell-head">
                         <strong>{categoryLabel(category)}</strong>
-                        <span>{solved}/{total}</span>
+                        <span>{solved}/{total} · <em>{pct}%</em></span>
                       </div>
                       <div className="home-tensor-blocks" aria-hidden="true">
                         {Array.from({ length: 8 }).map((_, idx) => (

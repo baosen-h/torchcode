@@ -10,6 +10,15 @@ import { api, errorMessage, Difficulty } from "@/lib/api";
 import { categoryKind, categoryTagClass, findCategories, groupCategoriesByLayer, sortCategoriesByLayer } from "@/lib/categories";
 import { ensureGlobalAudioGestures, getAudioPrefs, playSectionSfx, playSfx, sectionKeyForPath, setBgmVolume, setSfxVolume, subscribeAudioPrefs, toggleBgm, toggleSfx, type AudioPrefs } from "@/lib/sound-engine";
 import { useAppTheme } from "@/lib/theme";
+import {
+  readVisualPreferences,
+  updateVisualPreference,
+  VISUAL_EVENT,
+  type AccentPaletteId,
+  type CardStyleId,
+  type SurfaceTextureId,
+  type VisualPreferences,
+} from "@/lib/visual-assets";
 import { CategorySearch } from "./category-search";
 import { AccountAvatar } from "./account-avatar";
 import { CommandPalette } from "./command-palette";
@@ -38,7 +47,15 @@ export function SiteHeader() {
   const [isSigningOut, setIsSigningOut] = useState(false);
   const [signOutError, setSignOutError] = useState("");
   const [audioPrefs, setAudioPrefs] = useState<AudioPrefs>({ sfx: true, bgm: false, sfxVolume: 0.75, bgmVolume: 0.65 });
+  const [visualPrefs, setVisualPrefs] = useState<VisualPreferences>(() => readVisualPreferences());
   const prevSectionRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    const syncVisual = () => setVisualPrefs(readVisualPreferences());
+    syncVisual();
+    window.addEventListener(VISUAL_EVENT, syncVisual);
+    return () => window.removeEventListener(VISUAL_EVENT, syncVisual);
+  }, []);
 
   useEffect(() => {
     const currentSection = sectionKeyForPath(pathname);
@@ -92,6 +109,107 @@ export function SiteHeader() {
             {theme === "dark" ? <Sun size={15} /> : <Moon size={15} />}
           </button>
         </Tip>
+        <Popover>
+          <Tip content={t("快捷外观调色盘")}>
+            <PopoverTrigger asChild>
+              <button
+                type="button"
+                className="header-craft-btn"
+                aria-label={t("快捷外观调色盘")}
+              >
+                <Palette size={15} />
+              </button>
+            </PopoverTrigger>
+          </Tip>
+          <PopoverContent align="end" className="header-craft-popover">
+            <div className="header-craft-section">
+              <div className="header-craft-label">
+                <span>{t("全站品牌色板")}</span>
+              </div>
+              <div className="header-craft-swatches">
+                {([
+                  { id: "ember", color: "#e06c38", label: "Torch Ember" },
+                  { id: "gemini", color: "#7aa2ff", label: "Gemini Blue" },
+                  { id: "claude", color: "#da8860", label: "Claude Terracotta" },
+                  { id: "emerald", color: "#34d399", label: "ChatGPT Emerald" },
+                  { id: "linear", color: "#8e96ff", label: "Linear Indigo" },
+                  { id: "sakura", color: "#fb7185", label: "Sakura Rose" },
+                ] as { id: AccentPaletteId; color: string; label: string }[]).map((sw) => (
+                  <button
+                    key={sw.id}
+                    type="button"
+                    aria-label={sw.label}
+                    title={sw.label}
+                    className={`header-craft-swatch${visualPrefs.accentPalette === sw.id ? " is-active" : ""}`}
+                    onClick={() => {
+                      playSfx("tick");
+                      setVisualPrefs(updateVisualPreference({ accentPalette: sw.id }));
+                    }}
+                  >
+                    <i style={{ background: sw.color }} />
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="header-craft-section">
+              <div className="header-craft-label">
+                <span>{t("卡片材质")}</span>
+              </div>
+              <div className="header-craft-pills">
+                {([
+                  { id: "crisp", label: t("石墨精密") },
+                  { id: "liquid-glass", label: t("液态玻璃") },
+                  { id: "prism", label: t("棱镜微光") },
+                  { id: "editorial", label: t("建筑线框") },
+                ] as { id: CardStyleId; label: string }[]).map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    className={`header-craft-pill${visualPrefs.cardStyle === item.id ? " is-active" : ""}`}
+                    onClick={() => {
+                      playSfx("tick");
+                      setVisualPrefs(updateVisualPreference({ cardStyle: item.id }));
+                    }}
+                  >
+                    {item.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="header-craft-section">
+              <div className="header-craft-label">
+                <span>{t("氛围质感")}</span>
+              </div>
+              <div className="header-craft-pills">
+                {([
+                  { id: "clean", label: t("纯净画布") },
+                  { id: "film-grain", label: t("胶片颗粒") },
+                  { id: "spotlight", label: t("顶部天光") },
+                  { id: "dot-grid", label: t("工程点阵") },
+                ] as { id: SurfaceTextureId; label: string }[]).map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    className={`header-craft-pill${visualPrefs.surfaceTexture === item.id ? " is-active" : ""}`}
+                    onClick={() => {
+                      playSfx("tick");
+                      setVisualPrefs(updateVisualPreference({ surfaceTexture: item.id }));
+                    }}
+                  >
+                    {item.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <Link href="/visual-assets" className="header-craft-studio-link" onClick={() => playSfx("tick")}>
+              <Palette size={13} />
+              <span>{t("打开完整视觉资产工坊 →")}</span>
+            </Link>
+          </PopoverContent>
+        </Popover>
         <Popover>
           <Tip content={t("音量与音效设置")}>
             <PopoverTrigger asChild>

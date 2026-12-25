@@ -8,9 +8,11 @@ import { type ComponentType, type ReactNode, useEffect, useRef, useState, useSyn
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ArrowLeft, BookOpen, Bot, Check, ChevronDown, Code2, ExternalLink, FolderTree, Pencil, Play, RotateCcw, Sparkles, StickyNote, Trash2 } from "lucide-react";
+import { ArrowLeft, BookOpen, Bot, Check, ChevronDown, Code2, ExternalLink, FolderTree, Maximize2, Minimize2, Pencil, Play, RotateCcw, Sparkles, StickyNote, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { api, COMPLETION_LABELS, deleteCustomProblem, errorMessage, problemTitle, safeReturnPath, STATUS_LABELS, TaskDetails, TaskStatus, TestCase } from "@/lib/api";
+import { playSfx } from "@/lib/sound-engine";
+import { CODE_FONT_STACKS, readVisualPreferences, triggerCelebration, VISUAL_EVENT, type CodeFontId } from "@/lib/visual-assets";
 import { studyPlanPath, studyProblemPath } from "@/lib/study-plans";
 import { runOptimisticMutation } from "@/lib/optimistic-sync";
 import { type MachineConfig, useStateMachine } from "@/lib/state-machine";
@@ -195,9 +197,23 @@ function LoadedWorkspace({ task, onTaskChange }: { task: TaskDetails; onTaskChan
   const [isAnnotationPanelOpen, setIsAnnotationPanelOpen] = useState(false);
   const [focusedAnnotationId, setFocusedAnnotationId] = useState("");
   const [codeLanguage, setCodeLanguage] = useState<"python" | "c" | "cpp">("python");
+  const [zenMode, setZenMode] = useState(false);
+  const [editorCodeFont, setEditorCodeFont] = useState<CodeFontId>(() => readVisualPreferences().codeFont);
   const isCompact = useSyncExternalStore(subscribeToCompactWorkspace, isCompactWorkspace, isServerCompact);
   const [compactPanel, setCompactPanel] = useState<"details" | "editor">("details");
   const [hasOpenedEditor, setHasOpenedEditor] = useState(false);
+
+  useEffect(() => {
+    const syncFont = () => setEditorCodeFont(readVisualPreferences().codeFont);
+    window.addEventListener(VISUAL_EVENT, syncFont);
+    return () => window.removeEventListener(VISUAL_EVENT, syncFont);
+  }, []);
+
+  useEffect(() => {
+    if (zenMode) document.documentElement.dataset.zenMode = "true";
+    else delete document.documentElement.dataset.zenMode;
+    return () => { delete document.documentElement.dataset.zenMode; };
+  }, [zenMode]);
   const [SplitView, setSplitView] = useState<ComponentType<{ left: ReactNode; right: ReactNode }> | null>(null);
   useEffect(() => {
     if (isCompact || SplitView) return;
@@ -293,6 +309,11 @@ function LoadedWorkspace({ task, onTaskChange }: { task: TaskDetails; onTaskChan
       });
       if (result.success) {
         sendRun({ type: "RESOLVE", results: result });
+        if (result.mode !== "run" && result.total > 0) {
+          playSfx("success");
+          triggerCelebration();
+          toast.success(t("全部 {0}/{1} 个测试用例通过！", result.passed, result.total));
+        }
       } else {
         setFailedResult(result);
         sendRun({ type: "RESET" });
@@ -341,11 +362,14 @@ function LoadedWorkspace({ task, onTaskChange }: { task: TaskDetails; onTaskChan
   runShortcutRef.current = { canRun: !isSubmitting && !isBusy && !testSuite.isSaving, run: runTests };
 
   useEffect(() => {
-    if (!canRunCode) return;
     function onKeyDown(event: KeyboardEvent) {
-      if ((event.ctrlKey || event.metaKey) && event.key === "Enter") {
+      if (canRunCode && (event.ctrlKey || event.metaKey) && event.key === "Enter") {
         event.preventDefault();
         if (runShortcutRef.current.canRun) void runShortcutRef.current.run();
+      } else if (event.altKey && event.key.toLowerCase() === "z") {
+        event.preventDefault();
+        playSfx("tick");
+        setZenMode((cur) => !cur);
       }
     }
     window.addEventListener("keydown", onKeyDown);
@@ -492,7 +516,7 @@ function LoadedWorkspace({ task, onTaskChange }: { task: TaskDetails; onTaskChan
           }
         />
       ) : (
-        <div className="editor-container">{(!isCompact || hasOpenedEditor) && <Editor height="100%" language={codeLanguage === "c" ? "c" : codeLanguage === "cpp" ? "cpp" : "python"} value={draft.code} onChange={(value) => { if ((value ?? "") !== draft.code) updateDraft({ code: value ?? "" }); }} loading={<LoadingState />} options={{ readOnly: isSubmitting || isGuest, automaticLayout: true, minimap: { enabled: false }, fontSize: 14, fontFamily: "'JetBrains Mono', 'Consolas', monospace", lineHeight: 24, padding: { top: 16 }, scrollBeyondLastLine: false, wordWrap: "on", formatOnPaste: true }} />}</div>
+        <div className="editor-container">{(!isCompact || hasOpenedEditor) && <Editor height="100%" language={codeLanguage === "c" ? "c" : codeLanguage === "cpp" ? "cpp" : "python"} value={draft.code} onChange={(value) => { if ((value ?? "") !== draft.code) updateDraft({ code: value ?? "" }); }} loading={<LoadingState />} options={{ readOnly: isSubmitting || isGuest, automaticLayout: true, minimap: { enabled: false }, fontSize: 14, fontFamily: CODE_FONT_STACKS[editorCodeFont] || "'JetBrains Mono', 'Consolas', monospace", fontLigatures: true, lineHeight: 24, padding: { top: 16 }, scrollBeyondLastLine: false, wordWrap: "on", formatOnPaste: true }} />}</div>
       )}
       <div className="editor-footer"><span>{t(STATUS_LABELS[task.progress.status])}</span><span>{rightMode === "learn" ? t("直觉探索模式 · 完整代码随时保留且可一键载入") : isCustom ? t("代码与解法自动保存 · 用例需保存") : t("代码与解法自动保存")}</span></div>
     </div>
@@ -501,6 +525,17 @@ function LoadedWorkspace({ task, onTaskChange }: { task: TaskDetails; onTaskChan
   return <main className="workspace">
     <div className="workspace-toolbar"><div className="workspace-breadcrumb"><button className="text-button" disabled={isBusy || isSubmitting} onClick={() => void navigateAfterSave(returnPath)}><ArrowLeft size={16} />{isReturningToProjects ? t("返回项目库") : t(currentPlan ? "返回题集" : returnPath === "/architecture#changes" ? "返回架构变更" : "返回题库")}</button><span className="toolbar-divider" /><span className="truncate">{localizedTitle}</span></div>
       <div className="toolbar-actions">
+        <Tip content={zenMode ? t("退出沉浸专注模式") : t("进入全屏沉浸专注模式")} shortcut="Alt Z">
+          <button
+            type="button"
+            className={`button button-small workspace-zen-btn${zenMode ? " is-active" : ""}`}
+            aria-pressed={zenMode}
+            onClick={() => { playSfx("tick"); setZenMode((cur) => !cur); }}
+          >
+            {zenMode ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
+            {zenMode ? t("退出专注") : t("专注")}
+          </button>
+        </Tip>
         {!isGuest && (
           <Tip content={t("恢复为题目初始代码")}>
             <button className="button button-small" disabled={isBusy || isSubmitting} onClick={() => { setError(""); setConfirmation("reset"); }}><RotateCcw size={15} />{t("重置代码")}</button>

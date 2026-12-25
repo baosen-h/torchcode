@@ -401,6 +401,22 @@ function ScrollProgressRibbon() {
   );
 }
 
+const SPOTLIGHT_CARD_SELECTOR = [
+  ".home-hero",
+  ".home-metric-card",
+  ".home-panel",
+  ".home-heatmap-card",
+  ".home-shortcut-card",
+  ".project-card",
+  ".plan-card",
+  ".visual-card",
+  ".visual-font-card",
+  ".visual-effect-card",
+  ".visual-ui-card",
+  ".wishlist-commit-group",
+  ".architecture-node",
+].join(",");
+
 export function VisualThemeProvider() {
   const [prefs, setPrefs] = useState<VisualPreferences | null>(null);
 
@@ -416,6 +432,54 @@ export function VisualThemeProvider() {
     return () => {
       window.removeEventListener(VISUAL_EVENT, sync);
       window.removeEventListener("storage", sync);
+    };
+  }, []);
+
+  // Zero-re-render pointer-tracked specular card spotlight (Linear / Raycast craft)
+  useEffect(() => {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    let activeCard: HTMLElement | null = null;
+    let rafId = 0;
+    let pendingEvent: PointerEvent | null = null;
+
+    const flush = () => {
+      rafId = 0;
+      const ev = pendingEvent;
+      pendingEvent = null;
+      if (!ev) return;
+      const target = ev.target instanceof Element ? ev.target.closest<HTMLElement>(SPOTLIGHT_CARD_SELECTOR) : null;
+      if (activeCard && activeCard !== target) {
+        activeCard.removeAttribute("data-spotlight-active");
+      }
+      activeCard = target;
+      if (!target) return;
+      const rect = target.getBoundingClientRect();
+      target.style.setProperty("--tc-mx", `${(ev.clientX - rect.left).toFixed(1)}px`);
+      target.style.setProperty("--tc-my", `${(ev.clientY - rect.top).toFixed(1)}px`);
+      target.setAttribute("data-spotlight-active", "true");
+    };
+
+    const onMove = (ev: PointerEvent) => {
+      if (ev.pointerType !== "mouse") return;
+      pendingEvent = ev;
+      if (!rafId) rafId = window.requestAnimationFrame(flush);
+    };
+    const clear = () => {
+      if (activeCard) {
+        activeCard.removeAttribute("data-spotlight-active");
+        activeCard = null;
+      }
+    };
+
+    window.addEventListener("pointermove", onMove, { passive: true });
+    window.addEventListener("blur", clear);
+    document.addEventListener("mouseleave", clear);
+    return () => {
+      if (rafId) window.cancelAnimationFrame(rafId);
+      clear();
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("blur", clear);
+      document.removeEventListener("mouseleave", clear);
     };
   }, []);
 
