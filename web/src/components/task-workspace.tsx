@@ -8,7 +8,7 @@ import { type ComponentType, type ReactNode, useEffect, useRef, useState, useSyn
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ArrowLeft, BookOpen, Bot, Check, ChevronDown, Code2, ExternalLink, FolderTree, Maximize2, Minimize2, Pencil, Play, RotateCcw, Sparkles, StickyNote, Trash2 } from "lucide-react";
+import { ArrowLeft, BookOpen, Bot, Check, ChevronDown, Code2, Cpu, ExternalLink, FolderTree, Maximize2, Minimize2, Pencil, Play, RotateCcw, Sparkles, StickyNote, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { api, COMPLETION_LABELS, deleteCustomProblem, errorMessage, problemTitle, safeReturnPath, STATUS_LABELS, TaskDetails, TaskStatus, TestCase } from "@/lib/api";
 import { playSfx } from "@/lib/sound-engine";
@@ -29,6 +29,7 @@ import { AnnotatedProblemContent, ProblemAnnotationsPanel } from "./problem-anno
 import { useProblemAnnotations } from "@/lib/use-problem-annotations";
 import { MarkdownContent as Markdown } from "./markdown-content";
 import { IntuitionPlayPane } from "./intuition-play-pane";
+import { inferInstrumentForProblem, TensorMicroscope } from "./tensor-microscope";
 
 const Editor = dynamic(() => import("./workspace-code-editor"), { ssr: false, loading: LoadingState });
 const EnvironmentPicker = dynamic(() => import("./environment-picker").then((module) => module.EnvironmentPicker), { ssr: false });
@@ -178,8 +179,8 @@ function LoadedWorkspace({ task, onTaskChange }: { task: TaskDetails; onTaskChan
   const previousProblem = currentPosition > 0 ? currentPlan?.items[currentPosition - 1] : undefined;
   const { draft, updateDraft, flush, saveState, saveError, storageWarning } = useTaskDraft(task);
   const [activeTab, setActiveTab] = useState<"problem" | "solution" | "notes" | "tests" | "results">("problem");
-  const [rightMode, setRightMode] = useState<"code" | "learn">(() =>
-    searchParams.get("mode") === "learn" ? "learn" : "code",
+  const [rightMode, setRightMode] = useState<"code" | "learn" | "lab">(() =>
+    searchParams.get("mode") === "learn" ? "learn" : searchParams.get("mode") === "lab" ? "lab" : "code",
   );
   const [runMachine, sendRun] = useStateMachine(SUBMISSION_MACHINE);
   const [isBusy, setIsBusy] = useState(false);
@@ -497,8 +498,13 @@ function LoadedWorkspace({ task, onTaskChange }: { task: TaskDetails; onTaskChan
         <option value="c">C (GCC)</option>
         <option value="cpp">C++ (G++)</option>
       </select>
-    ) : "Python · PyTorch"}</span><span className="workspace-mode-switch" role="tablist" aria-label={t("学习模式切换")}><button type="button" role="tab" aria-selected={rightMode === "code"} className={rightMode === "code" ? "is-active" : ""} onClick={() => setRightMode("code")}><Code2 size={12} />{t("完整代码")}</button><button type="button" role="tab" aria-selected={rightMode === "learn"} className={rightMode === "learn" ? "is-active is-learn" : ""} onClick={() => setRightMode("learn")}><Sparkles size={12} />{t("轻松学")}</button></span></span><span style={{ display: "inline-flex", alignItems: "center", gap: 10 }}>{canRunCode && codeLanguage === "python" && rightMode === "code" && <EnvironmentPicker />}{account?.role !== "guest" && <button className={`save-indicator ${saveState === "error" ? "text-error" : ""}`} onClick={() => void flush().catch(() => undefined)} disabled={saveState === "saving"}>{saveLabels[saveState]}</button>}</span></div>
-      {rightMode === "learn" ? (
+    ) : "Python · PyTorch"}</span><span className="workspace-mode-switch" role="tablist" aria-label={t("学习模式切换")}><button type="button" role="tab" aria-selected={rightMode === "code"} className={rightMode === "code" ? "is-active" : ""} onClick={() => setRightMode("code")}><Code2 size={12} />{t("完整代码")}</button><button type="button" role="tab" aria-selected={rightMode === "learn"} className={rightMode === "learn" ? "is-active is-learn" : ""} onClick={() => setRightMode("learn")}><Sparkles size={12} />{t("轻松学")}</button><button type="button" role="tab" aria-selected={rightMode === "lab"} className={rightMode === "lab" ? "is-active" : ""} onClick={() => { playSfx("tick"); setRightMode("lab"); }}><Cpu size={12} />{t("张量显微镜")}</button></span></span><span style={{ display: "inline-flex", alignItems: "center", gap: 10 }}>{canRunCode && codeLanguage === "python" && rightMode === "code" && <EnvironmentPicker />}{account?.role !== "guest" && <button className={`save-indicator ${saveState === "error" ? "text-error" : ""}`} onClick={() => void flush().catch(() => undefined)} disabled={saveState === "saving"}>{saveLabels[saveState]}</button>}</span></div>
+      {rightMode === "lab" ? (
+        <TensorMicroscope
+          compact
+          initialInstrument={inferInstrumentForProblem(localizedTitle, description || "")}
+        />
+      ) : rightMode === "learn" ? (
         <IntuitionPlayPane
           taskId={task.id}
           title={localizedTitle}
@@ -518,7 +524,7 @@ function LoadedWorkspace({ task, onTaskChange }: { task: TaskDetails; onTaskChan
       ) : (
         <div className="editor-container">{(!isCompact || hasOpenedEditor) && <Editor height="100%" language={codeLanguage === "c" ? "c" : codeLanguage === "cpp" ? "cpp" : "python"} value={draft.code} onChange={(value) => { if ((value ?? "") !== draft.code) updateDraft({ code: value ?? "" }); }} loading={<LoadingState />} options={{ readOnly: isSubmitting || isGuest, automaticLayout: true, minimap: { enabled: false }, fontSize: 14, fontFamily: CODE_FONT_STACKS[editorCodeFont] || "'JetBrains Mono', 'Consolas', monospace", fontLigatures: true, lineHeight: 24, padding: { top: 16 }, scrollBeyondLastLine: false, wordWrap: "on", formatOnPaste: true }} />}</div>
       )}
-      <div className="editor-footer"><span>{t(STATUS_LABELS[task.progress.status])}</span><span>{rightMode === "learn" ? t("直觉探索模式 · 完整代码随时保留且可一键载入") : isCustom ? t("代码与解法自动保存 · 用例需保存") : t("代码与解法自动保存")}</span></div>
+      <div className="editor-footer"><span>{t(STATUS_LABELS[task.progress.status])}</span><span>{rightMode === "lab" ? t("实时数学显微镜 · 直接拖拽矩阵与参数实时推演") : rightMode === "learn" ? t("直觉探索模式 · 完整代码随时保留且可一键载入") : isCustom ? t("代码与解法自动保存 · 用例需保存") : t("代码与解法自动保存")}</span></div>
     </div>
   );
 

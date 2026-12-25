@@ -168,7 +168,8 @@
           "torchcode-build.extract-surrounding-code-window",
           "torchcode-build.disambiguate-fenced-code-context",
           "torchcode-build.compact-ellipsis-pagination",
-          "torchcode-build.pointer-spotlight-coordinates"
+          "torchcode-build.pointer-spotlight-coordinates",
+          "torchcode-build.attention-flux-and-rope-invariance"
         ]
       },
       {
@@ -6182,6 +6183,42 @@
           "name": "非法矩形或负 margin 抛 ValueError",
           "enabled": true,
           "code": "for bad in [((0, 0, 0, 10), 10), ((0, 0, 10, -1), 10), ((0, 0, 10, 10), -5)]:\n    try:\n        compute_spotlight_state(5, 5, bad[0], bad[1])\n        raise AssertionError('expected ValueError')\n    except ValueError:\n        pass"
+        }
+      ]
+    },
+    {
+      "key": "torchcode-build.attention-flux-and-rope-invariance",
+      "title": "计算带温度缩放与因果掩码的注意力权重及行香农熵",
+      "title_en": "Compute Temperature-Scaled Causal Attention Weights and Row Shannon Entropy",
+      "difficulty": "Medium",
+      "categories": [
+        "注意力与模型结构/注意力机制"
+      ],
+      "description": "在交互式「张量显微镜」中，拖动矩阵 `Q`、`K` 或温度 `tau` 时，界面需要实时计算注意力分布与每行的香农熵（Shannon Entropy，单位 bit）以衡量注意力的聚焦程度。请实现 `compute_attention_telemetry(Q: list[list[float]], K: list[list[float]], temperature: float = 1.0, causal: bool = True) -> dict`。\n\n### 函数签名\n```python\ndef compute_attention_telemetry(\n    Q: list[list[float]],\n    K: list[list[float]],\n    temperature: float = 1.0,\n    causal: bool = True,\n) -> dict:\n    pass\n```\n\n### 行为要求\n- `Q` 与 `K` 均为形状 `(T, D)` 的二维浮点列表（`T >= 1, D >= 1`），`temperature > 0`；非法输入抛 `ValueError`。\n- 缩放因子 `scale = math.sqrt(D) * temperature`。\n- 对每个查询行 `i` 与键列 `j`：若 `causal` 为真且 `j > i`，视作被掩码（权重为 `0.0`）；否则 `score[i][j] = sum(Q[i][d] * K[j][d] for d in range(D)) / scale`。\n- 对每行未掩码位置做数值稳定 softmax（先减行最大值）得到注意力权重矩阵 `weights`。\n- 对每行 `i` 计算香农熵 `H_i = -sum(p * math.log2(p) for p in row if p > 1e-12)`。\n- 返回字典：`{\"weights\": weights, \"row_entropies\": row_entropies, \"mean_entropy\": sum(row_entropies) / T}`。",
+      "description_en": "In TorchCode's live Tensor Microscope, scrubbing `Q`, `K`, or temperature `tau` continuously computes attention weights and per-row Shannon entropy (in bits) to quantify focus vs. diffusion. Implement `compute_attention_telemetry(Q: list[list[float]], K: list[list[float]], temperature: float = 1.0, causal: bool = True) -> dict`.\n\n### Signature\n```python\ndef compute_attention_telemetry(\n    Q: list[list[float]],\n    K: list[list[float]],\n    temperature: float = 1.0,\n    causal: bool = True,\n) -> dict:\n    pass\n```\n\n### Requirements\n- `Q` and `K` have shape `(T, D)` with `T >= 1, D >= 1`, and `temperature > 0`; raise `ValueError` otherwise.\n- `scale = math.sqrt(D) * temperature`.\n- For row `i` and column `j`: if `causal` and `j > i`, mask out (weight `0.0`); otherwise `score = dot(Q[i], K[j]) / scale`.\n- Apply numerically stable row-wise softmax over unmasked positions to obtain `weights`.\n- Compute per-row Shannon entropy in bits: `H_i = -sum(p * math.log2(p) for p in row if p > 1e-12)`.\n- Return `{\"weights\": weights, \"row_entropies\": row_entropies, \"mean_entropy\": sum(row_entropies) / T}`.",
+      "examples": [
+        {
+          "input": "compute_attention_telemetry([[1.0, 0.0], [0.0, 1.0]], [[1.0, 0.0], [0.0, 1.0]], temperature=1.0, causal=True)",
+          "output": "weights[0] == [1.0, 0.0], row_entropies[0] == 0.0",
+          "explanation": "因果掩码下第 0 个 token 只能关注自身，权重为 [1.0, 0.0]，香农熵为 0 bit。",
+          "explanation_en": "Under causal masking, token 0 attends only to itself ([1.0, 0.0]), yielding 0.0 bits of entropy."
+        }
+      ],
+      "initial_code": "# ✏️ YOUR IMPLEMENTATION HERE\n\nimport math\n\ndef compute_attention_telemetry(\n    Q: list[list[float]],\n    K: list[list[float]],\n    temperature: float = 1.0,\n    causal: bool = True,\n) -> dict:\n    pass\n",
+      "solution": "### 背景与直觉\n温度 `tau` 越低，softmax 越尖锐，注意力熵趋近 `0 bit`；温度越高，权重越均匀，熵趋近 `log2(有效键数)`。数值稳定 softmax 必须在 `exp` 前减去当前行未掩码元素的最大值，避免上溢。\n\n### 核心思路与手算推演\n先校验 `Q`、`K` 非空且维度一致、`temperature > 0`。逐行收集未掩码得分、求最大值 `m`、计算 `exp(s - m)` 并归一化，最后按 `p > 1e-12` 累加 `-p * log2(p)`。\n\n### 完整代码\n```python\nimport math\n\ndef compute_attention_telemetry(\n    Q: list[list[float]],\n    K: list[list[float]],\n    temperature: float = 1.0,\n    causal: bool = True,\n) -> dict:\n    if not Q or not K or len(Q) != len(K) or temperature <= 0:\n        raise ValueError(\"Q and K must be non-empty with matching T and temperature > 0\")\n    T = len(Q)\n    D = len(Q[0])\n    if D == 0 or any(len(r) != D for r in Q) or any(len(r) != D for r in K):\n        raise ValueError(\"All rows of Q and K must share the same positive dimension D\")\n\n    scale = math.sqrt(D) * temperature\n    weights: list[list[float]] = []\n    row_entropies: list[float] = []\n\n    for i in range(T):\n        limit = i + 1 if causal else T\n        scores = [\n            sum(Q[i][d] * K[j][d] for d in range(D)) / scale\n            for j in range(limit)\n        ]\n        max_s = max(scores)\n        exps = [math.exp(s - max_s) for s in scores]\n        denom = sum(exps)\n        row = [e / denom for e in exps] + [0.0] * (T - limit)\n        weights.append(row)\n        entropy = -sum(p * math.log2(p) for p in row if p > 1e-12)\n        row_entropies.append(entropy)\n\n    return {\n        \"weights\": weights,\n        \"row_entropies\": row_entropies,\n        \"mean_entropy\": sum(row_entropies) / T,\n    }\n```\n\n### 复杂度分析\n时间 `O(T^2 * D)`，空间 `O(T^2)`。\n\n### 常见误区\n- 在 `p == 0.0` 上直接调用 `math.log2(p)` 会触发 `ValueError: math domain error`。\n- 用整个矩阵最大值而不是每行未掩码最大值来做稳定化，极端输入下仍可能下溢为 0。\n\n**一句话记住**：每行只对未掩码位置减行最大值做 softmax，再用 `p > 1e-12` 守卫 `-p log2(p)` 算熵。",
+      "solution_en": "### Context & Intuition\nLower temperature sharpens softmax toward `0 bits` of entropy, whereas high temperature spreads mass toward `log2(valid_keys)`. Subtracting the per-row unmasked maximum before `exp` guarantees numerical stability.\n\n### Core Idea & Hand-Worked Trace\nValidate shapes and `temperature > 0`. For each query row, compute scaled dot products up to `i + 1` (if causal) or `T`, apply max-shifted softmax, pad masked positions with `0.0`, and compute Shannon entropy skipping probabilities `<= 1e-12`.\n\n### Complete Code\n```python\nimport math\n\ndef compute_attention_telemetry(\n    Q: list[list[float]],\n    K: list[list[float]],\n    temperature: float = 1.0,\n    causal: bool = True,\n) -> dict:\n    if not Q or not K or len(Q) != len(K) or temperature <= 0:\n        raise ValueError(\"Q and K must be non-empty with matching T and temperature > 0\")\n    T = len(Q)\n    D = len(Q[0])\n    if D == 0 or any(len(r) != D for r in Q) or any(len(r) != D for r in K):\n        raise ValueError(\"All rows of Q and K must share the same positive dimension D\")\n\n    scale = math.sqrt(D) * temperature\n    weights: list[list[float]] = []\n    row_entropies: list[float] = []\n\n    for i in range(T):\n        limit = i + 1 if causal else T\n        scores = [\n            sum(Q[i][d] * K[j][d] for d in range(D)) / scale\n            for j in range(limit)\n        ]\n        max_s = max(scores)\n        exps = [math.exp(s - max_s) for s in scores]\n        denom = sum(exps)\n        row = [e / denom for e in exps] + [0.0] * (T - limit)\n        weights.append(row)\n        entropy = -sum(p * math.log2(p) for p in row if p > 1e-12)\n        row_entropies.append(entropy)\n\n    return {\n        \"weights\": weights,\n        \"row_entropies\": row_entropies,\n        \"mean_entropy\": sum(row_entropies) / T,\n    }\n```\n\n### Complexity Analysis\n`O(T^2 * D)` time and `O(T^2)` space.\n\n### Common Pitfalls\n- Calling `math.log2(0.0)` on masked positions raises `ValueError`.\n- Forgetting to include `temperature` in `scale = sqrt(D) * temperature`.\n\n**Key Takeaway**: Max-shift each unmasked row before softmax and guard `math.log2(p)` with `p > 1e-12`.",
+      "test_cases": [
+        {
+          "id": "causal_and_uniform_entropy",
+          "name": "因果掩码权重、均匀最大熵与温度尖锐化",
+          "enabled": true,
+          "code": "res = compute_attention_telemetry([[0.0, 0.0], [0.0, 0.0]], [[0.0, 0.0], [0.0, 0.0]], temperature=1.0, causal=True)\nassert res['weights'][0] == [1.0, 0.0] and abs(res['row_entropies'][0]) < 1e-9\nassert all(abs(p - 0.5) < 1e-9 for p in res['weights'][1]) and abs(res['row_entropies'][1] - 1.0) < 1e-9\nsharp = compute_attention_telemetry([[2.0, 0.0], [0.0, 2.0]], [[2.0, 0.0], [0.0, 2.0]], temperature=0.1, causal=False)\nsoft = compute_attention_telemetry([[2.0, 0.0], [0.0, 2.0]], [[2.0, 0.0], [0.0, 2.0]], temperature=2.0, causal=False)\nassert sharp['mean_entropy'] < soft['mean_entropy']"
+        },
+        {
+          "id": "invalid_inputs",
+          "name": "非法维度或非正温度抛出 ValueError",
+          "enabled": true,
+          "code": "for args in [([], [], 1.0), ([[1.0]], [[1.0]], 0.0), ([[1.0, 2.0]], [[1.0]], 1.0)]:\n    try:\n        compute_attention_telemetry(*args)\n        raise AssertionError('expected ValueError')\n    except ValueError:\n        pass"
         }
       ]
     }

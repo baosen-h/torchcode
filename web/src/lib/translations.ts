@@ -1882,4 +1882,8 @@ export const ENGLISH: Record<string, string> = {
   "进入全屏沉浸专注模式": "Enter Full-Viewport Zen Focus Mode",
   "退出专注": "Exit Zen",
   "专注": "Focus",
+  "星图宇宙": "Neural Atlas",
+  "张量显微镜": "Tensor Lab",
+  "经典总览": "Classic Cockpit",
+  "实时数学显微镜 · 直接拖拽矩阵与参数实时推演": "Live Tensor Microscope · Drag matrices & parameters to sculpt math live",
 };

@@ -221,6 +221,20 @@
   ],
   "changes": [
     {
+      "id": "point-of-no-return-neural-atlas-and-tensor-microscope",
+      "date": "2026-12-25",
+      "title": {
+        "zh-CN": "颠覆传统 SaaS 首页范式：上线全屏「活体神经星图宇宙」与 Bret Victor 级「交互式张量显微镜」",
+        "en": "Paradigm Shift from SaaS Dashboard: Launch Full-Viewport Living Neural Atlas & Bret Victor-Style Interactive Tensor Microscope"
+      },
+      "summary": {
+        "zh-CN": "彻底打破传统刷题站「KPI 方框 + 表格」的旧范式，从第一性原理重构 TorchCode 的认知界面：1) 将首页 `/` 默认视图升级为 60fps 全屏「活体神经星图宇宙（Neural Atlas）」——全库 190+ 道 ML/系统算子按真实领域星团与黄金螺旋分布为星点与弯曲突触连线，已通过算子如余烬恒星点亮并支持一键发射「前向信号脉冲波」，进行中前沿带雷达呼吸环，支持画布惯性平移、光标缩放、节点弹簧拖拽、景深聚焦悬停准星、关键词磁吸检索、星团镜头平滑飞跃、右侧硬件级节点检视仪，且同时雕琢深色天文台与浅色瑞士蓝图双美学；2) 从零打造纯浏览器实时 60fps 数值计算的「交互式张量显微镜（Tensor Microscope）」，同时接入首页与每一道题目的代码工作台右侧（按题干自动匹配最相关仪器）：包含可上下直接拖拽 Q/K 矩阵数值的注意力与 Top-p 通量图（实时算香农熵与权重热力图）、RoPE 复平面三频旋转示波器（拖动平移验证 +k 直观证明相对距离不变性）、张量步幅与 FlashAttention SRAM 分块 1D HBM 显存透视仪、以及可拖拽离群峰的 LayerNorm/RMSNorm 与真位级 BF16/FP16/INT8 量化误差仪；3) 顶栏右上保留「星图宇宙 / 张量显微镜 / 经典总览」一键切换。",
+        "en": "Replaced the conventional SaaS KPI-card homepage paradigm from first principles with two original computational instruments: 1) Made `/` open directly into the 60fps full-viewport Living Neural Atlas — mapping every ML & systems problem into golden-angle domain constellations with curved synaptic axons, glowing compiled ember stars, radar-pulsing active frontiers, one-click animated Forward-Pass photon waves, inertia pan & cursor-centered zoom, elastic node spring-dragging, cinema rack-focus hover reticles, constellation camera fly-to, live search spotlighting, a hardware-styled Node Inspector dock, and tailored Dark Observatory + Light Swiss Blueprint aesthetics; 2) Built a real 60fps direct-manipulation Tensor Microscope computational lab accessible both on `/` and embedded inside every Problem Workbench (auto-selecting the relevant instrument): draggable Q/K matrix scrubbers with live SVG Attention & Top-p Flux + Shannon entropy, 3-frequency RoPE complex-plane oscilloscopes with a live +k relative-distance invariance proof scrubber, Logical 2D-to-1D HBM Stride & FlashAttention SRAM Tile X-Ray, and draggable outlier activations with live LayerNorm/RMSNorm + true bit-level BF16/FP16/INT8 quantization error & SNR telemetry."
+      },
+      "problemKey": "torchcode-build.attention-flux-and-rope-invariance",
+      "problemId": "custom_2ec5e3935f325456ad6581b286dbd5d3"
+    },
+    {
       "id": "flagship-spotlight-command-center-zen-workbench",
       "date": "2026-12-25",
       "title": {

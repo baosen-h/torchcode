@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import {
   Activity,
@@ -9,12 +9,14 @@ import {
   Check,
   Circle,
   Clock3,
+  Compass,
   Cpu,
   FileText,
   Flame,
   FolderKanban,
   Grid2x2,
   Layers,
+  LayoutGrid,
   Palette,
   Play,
   Sparkles,
@@ -23,10 +25,38 @@ import { buildPracticeHeatmap } from "@/lib/activity-heatmap";
 import { type Library, problemTitle } from "@/lib/api";
 import { countCategoryProblems, groupCategoriesByLayer } from "@/lib/categories";
 import { useLanguage } from "@/lib/i18n";
+import { playSfx } from "@/lib/sound-engine";
 import { studyPlanPath } from "@/lib/study-plans";
 import { useLibrary } from "./library-provider";
+import { NeuralAtlas } from "./neural-atlas";
+import { TensorMicroscope } from "./tensor-microscope";
 import { DifficultyBadge } from "./ui";
 import { RadialProgressRing } from "./ui/haulix-widgets";
+
+type HomeSurfaceMode = "atlas" | "lab" | "cockpit";
+const HOME_MODE_KEY = "torchcode:home_surface_mode_v2";
+const HOME_MODE_EVENT = "torchcode-home-mode-change";
+
+function subscribeHomeMode(cb: () => void) {
+  window.addEventListener(HOME_MODE_EVENT, cb);
+  window.addEventListener("storage", cb);
+  return () => {
+    window.removeEventListener(HOME_MODE_EVENT, cb);
+    window.removeEventListener("storage", cb);
+  };
+}
+
+function readHomeModeSnapshot(): HomeSurfaceMode {
+  try {
+    const saved = window.localStorage.getItem(HOME_MODE_KEY);
+    if (saved === "atlas" || saved === "lab" || saved === "cockpit") return saved;
+  } catch { /* ignore */ }
+  return "atlas";
+}
+
+function getServerHomeMode(): HomeSurfaceMode {
+  return "atlas";
+}
 
 export function HomeCockpit({
   initialLibrary = null,
@@ -37,7 +67,16 @@ export function HomeCockpit({
 }) {
   const { t, locale, categoryLabel } = useLanguage();
   const zh = locale === "zh-CN";
+  const surfaceMode = useSyncExternalStore(subscribeHomeMode, readHomeModeSnapshot, getServerHomeMode);
   const [hoveredDay, setHoveredDay] = useState<{ date: string; count: number } | null>(null);
+
+  function switchSurfaceMode(next: HomeSurfaceMode) {
+    playSfx("tick");
+    try {
+      window.localStorage.setItem(HOME_MODE_KEY, next);
+      window.dispatchEvent(new Event(HOME_MODE_EVENT));
+    } catch { /* ignore */ }
+  }
   const {
     tasks: liveTasks,
     categories: liveCategories,
@@ -172,9 +211,78 @@ export function HomeCockpit({
     [tasks, reviews, todayIso, zh],
   );
 
+  const renderModeSwitcher = (inline = false) => (
+    <div
+      className={`atlas-mode-dock${inline ? " is-inline" : ""}`}
+      role="tablist"
+      aria-label={zh ? "首页空间视图切换" : "Home paradigm view switcher"}
+    >
+      <button
+        type="button"
+        role="tab"
+        aria-selected={surfaceMode === "atlas"}
+        className={`atlas-mode-btn${surfaceMode === "atlas" ? " is-active" : ""}`}
+        onClick={() => switchSurfaceMode("atlas")}
+      >
+        <Compass size={14} aria-hidden="true" />
+        <span>{t("星图宇宙")}</span>
+      </button>
+      <button
+        type="button"
+        role="tab"
+        aria-selected={surfaceMode === "lab"}
+        className={`atlas-mode-btn${surfaceMode === "lab" ? " is-active" : ""}`}
+        onClick={() => switchSurfaceMode("lab")}
+      >
+        <Cpu size={14} aria-hidden="true" />
+        <span>{t("张量显微镜")}</span>
+      </button>
+      <button
+        type="button"
+        role="tab"
+        aria-selected={surfaceMode === "cockpit"}
+        className={`atlas-mode-btn${surfaceMode === "cockpit" ? " is-active" : ""}`}
+        onClick={() => switchSurfaceMode("cockpit")}
+      >
+        <LayoutGrid size={14} aria-hidden="true" />
+        <span>{t("经典总览")}</span>
+      </button>
+    </div>
+  );
+
+  if (surfaceMode === "atlas") {
+    return (
+      <main className="atlas-home-shell" tabIndex={0}>
+        {renderModeSwitcher(false)}
+        <NeuralAtlas
+          tasks={mlTasks}
+          categories={categories}
+          resumeTask={resumeTask}
+          streakDays={heatmap.currentStreak}
+          onOpenLab={() => switchSurfaceMode("lab")}
+        />
+      </main>
+    );
+  }
+
+  if (surfaceMode === "lab") {
+    return (
+      <main className="atlas-home-shell" tabIndex={0}>
+        {renderModeSwitcher(false)}
+        <div className="atlas-lab-page">
+          <div className="atlas-lab-inner">
+            <h1 className="sr-only">{zh ? "TorchCode 交互式张量显微镜" : "TorchCode Interactive Tensor Microscope"}</h1>
+            <TensorMicroscope />
+          </div>
+        </div>
+      </main>
+    );
+  }
+
   return (
     <main className="home-workspace workspace-scroll" tabIndex={0}>
       <div className="home-stack">
+        <div style={{ display: "flex", justifyContent: "flex-end" }}>{renderModeSwitcher(true)}</div>
         <section className="home-hero" aria-label={zh ? "学习工作台总览" : "Workspace Overview"}>
           {/* Kinetic Neural Compute-Graph Vector Ambient (crisp at 4K, zero JS overhead) */}
           <svg
