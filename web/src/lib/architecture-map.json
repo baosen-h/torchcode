@@ -221,6 +221,20 @@
   ],
   "changes": [
     {
+      "id": "stitch-lounge-drawer-portal-fix",
+      "date": "2026-12-25",
+      "title": {
+        "zh-CN": "用 Stitch 重构公开「交流与反馈」侧边抽屉并修复 backdrop-filter 裁剪重叠 Bug",
+        "en": "Redesign Public Lounge & Feedback drawer with Stitch and fix header backdrop-filter clipping via createPortal"
+      },
+      "summary": {
+        "zh-CN": "针对许愿 `5dcd07c23092` 与 `bf87b262a61e` 完成两项验证与升级：1) 根治公开站「交流与反馈」抽屉被顶栏压缩重叠的布局缺陷——此前抽屉直接渲染在带 `backdrop-filter` 的 `.site-header` 内部，导致 CSS `position: fixed` 被锁死在顶栏 56px 包含块中；现改用 React `createPortal(..., document.body)` 挂载到视口根节点（`100dvh` 完整高度）；2) 借助 Stitch 重新设计整个抽屉 UI：顶栏新增暖橙图标胶囊与实时绿色在线数徽章、筛选栏改为凹陷分段轨道并带各频道实时计数、消息卡片加入分频道首字母头像与清晰右对齐等宽时间、底部合并为一体化圆角输入卡片（内联昵称 + 频道胶囊 + 无边框文本域 + 快捷键提示 + 暖橙发送胶囊）并补齐浅色模式适配；3) 实测确认 `https://demo-torchcode.duckdns.org` 已完成路由切换（`/api/demo/status`、`/api/demo/visual-defaults` 与 CS336 Assignment 1 均返回 200）。",
+        "en": "Resolved wishes `5dcd07c23092` and `bf87b262a61e`: 1) Fixed the root cause of the clipped/overlapping Public Lounge drawer by rendering both the drawer and capacity-full modal via React `createPortal(..., document.body)` so they escape `.site-header`'s `backdrop-filter` containing block and span full `100dvh`; 2) Redesigned the drawer from our Stitch mockup (`demo-experience.tsx` + `globals.css`) with a live online counter pill, recessed 4-tab segmented filter rail with live channel counts, monogram avatars and tabular timestamps on message cards, a single unified bottom composer card (inline nickname + channel chips + borderless textarea + shortcut hint + warm-orange send pill), and full light-mode parity; 3) Verified live `https://demo-torchcode.duckdns.org` now serves the updated Next.js + FastAPI demo endpoints (`/api/demo/status`, `/api/demo/visual-defaults`, and CS336 Assignment 1)."
+      },
+      "problemKey": "torchcode-build.channel-counts-and-monogram-initials",
+      "problemId": "custom_f8cef3b421115e0a9ba9669edbddf9d4"
+    },
+    {
       "id": "complete-english-i18n-and-readme-screenshots",
       "date": "2026-12-25",
       "title": {

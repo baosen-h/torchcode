@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import Link from "next/link";
 import { ExternalLink, MessageSquare, Palette, RefreshCw, Send, Sparkles, Users, X } from "lucide-react";
 import { api, errorMessage, getDemoVisitorId } from "@/lib/api";
@@ -38,6 +39,16 @@ function formatShortTime(iso: string, locale: string): string {
   if (diffSec < 3600) return locale === "en" ? `${Math.floor(diffSec / 60)}m ago` : `${Math.floor(diffSec / 60)} 分钟前`;
   if (diffSec < 86400) return locale === "en" ? `${Math.floor(diffSec / 3600)}h ago` : `${Math.floor(diffSec / 3600)} 小时前`;
   return new Date(ts).toLocaleDateString(locale === "en" ? "en-US" : "zh-CN", { month: "short", day: "numeric" });
+}
+
+function initialsFor(name: string): string {
+  const cleaned = name.trim();
+  if (!cleaned) return "?";
+  const words = cleaned.split(/[\s_-]+/).filter(Boolean);
+  if (words.length >= 2) {
+    return (words[0][0] + words[1][0]).toUpperCase();
+  }
+  return cleaned.slice(0, 2).toUpperCase();
 }
 
 export function DemoHeaderControls() {
@@ -172,7 +183,14 @@ export function DemoHeaderControls() {
   }
 
   const visibleMessages = filter === "all" ? messages : messages.filter((m) => m.kind === filter);
+  const channelCounts = {
+    all: messages.length,
+    chat: messages.filter((m) => m.kind === "chat").length,
+    feedback: messages.filter((m) => m.kind === "feedback").length,
+    checkin: messages.filter((m) => m.kind === "checkin").length,
+  };
   const isFull = presence !== null && !presence.admitted;
+  const portalTarget = typeof document !== "undefined" ? document.body : null;
 
   return (
     <>
@@ -214,7 +232,7 @@ export function DemoHeaderControls() {
         </button>
       </div>
 
-      {isFull && (
+      {isFull && portalTarget && createPortal(
         <div className="demo-full-backdrop" role="dialog" aria-modal="true" aria-label={t("体验席位已满")}>
           <div className="demo-full-card">
             <div className="demo-full-badge">
@@ -243,10 +261,11 @@ export function DemoHeaderControls() {
               </a>
             </div>
           </div>
-        </div>
+        </div>,
+        portalTarget,
       )}
 
-      {loungeOpen && (
+      {loungeOpen && portalTarget && createPortal(
         <div className="demo-lounge-backdrop" onClick={() => setLoungeOpen(false)}>
           <aside
             className="demo-lounge-drawer"
@@ -256,20 +275,28 @@ export function DemoHeaderControls() {
             onClick={(event) => event.stopPropagation()}
           >
             <header className="demo-lounge-head">
-              <div>
-                <h2>
-                  <MessageSquare size={16} aria-hidden="true" />
-                  {t("公开交流与反馈")}
-                </h2>
+              <div className="demo-lounge-head-main">
+                <div className="demo-lounge-title-row">
+                  <span className="demo-lounge-title-icon" aria-hidden="true">
+                    <MessageSquare size={15} />
+                  </span>
+                  <h2>{t("公开交流与反馈")}</h2>
+                  {presence && (
+                    <span className="demo-lounge-online-pill">
+                      <span className="demo-lounge-online-dot" aria-hidden="true" />
+                      {zh ? `${presence.active}/${presence.limit} 在线` : `${presence.active}/${presence.limit} online`}
+                    </span>
+                  )}
+                </div>
                 <p>
                   {zh
-                    ? "聊聊做题思路、打卡 CS336 Assignment 1，或留下你的使用体验反馈。"
-                    : "Share thoughts on exercises, check in on CS336 Assignment 1, or leave product feedback."}
+                    ? "与正在刷题的开发者实时交流、打卡 CS336 Assignment 1 或提交产品建议"
+                    : "Chat with learners in real time, check in on CS336 Assignment 1, or leave feedback"}
                 </p>
               </div>
               <button
                 type="button"
-                className="icon-button"
+                className="demo-lounge-close"
                 aria-label={t("关闭")}
                 onClick={() => setLoungeOpen(false)}
               >
@@ -277,67 +304,80 @@ export function DemoHeaderControls() {
               </button>
             </header>
 
-            <div className="demo-lounge-filters" role="tablist" aria-label={t("筛选留言类型")}>
-              {(["all", "chat", "feedback", "checkin"] as const).map((tab) => (
-                <button
-                  key={tab}
-                  type="button"
-                  role="tab"
-                  aria-selected={filter === tab}
-                  className={`demo-lounge-tab${filter === tab ? " is-active" : ""}`}
-                  onClick={() => setFilter(tab)}
-                >
-                  {tab === "all" ? (zh ? "全部" : "All") : zh ? KIND_META[tab].zh : KIND_META[tab].en}
-                </button>
-              ))}
+            <div className="demo-lounge-filters-wrap">
+              <div className="demo-lounge-filters" role="tablist" aria-label={t("筛选留言类型")}>
+                {(["all", "chat", "feedback", "checkin"] as const).map((tab) => (
+                  <button
+                    key={tab}
+                    type="button"
+                    role="tab"
+                    aria-selected={filter === tab}
+                    className={`demo-lounge-tab${filter === tab ? " is-active" : ""}`}
+                    onClick={() => setFilter(tab)}
+                  >
+                    <span>{tab === "all" ? (zh ? "全部" : "All") : zh ? KIND_META[tab].zh : KIND_META[tab].en}</span>
+                    <span className="demo-lounge-tab-count">{channelCounts[tab]}</span>
+                  </button>
+                ))}
+              </div>
             </div>
 
             <div className="demo-lounge-feed">
               {visibleMessages.length === 0 ? (
-                <p className="demo-lounge-empty">
-                  {zh ? "还没有这一类的留言，来发第一条吧。" : "No messages in this channel yet — say hi!"}
-                </p>
+                <div className="demo-lounge-empty">
+                  <MessageSquare size={22} aria-hidden="true" />
+                  <p>{zh ? "还没有这一类的留言，来发第一条吧。" : "No messages in this channel yet — say hi!"}</p>
+                </div>
               ) : (
                 visibleMessages.map((msg) => (
                   <article key={msg.id} className="demo-lounge-msg">
-                    <div className="demo-lounge-msg-meta">
-                      <strong>{msg.nickname}</strong>
-                      <span className={`demo-msg-tag is-${msg.kind}`}>
-                        {zh ? KIND_META[msg.kind].zh : KIND_META[msg.kind].en}
-                      </span>
-                      <time>{formatShortTime(msg.created_at, locale)}</time>
+                    <span className={`demo-lounge-avatar is-${msg.kind}`} aria-hidden="true">
+                      {initialsFor(msg.nickname)}
+                    </span>
+                    <div className="demo-lounge-msg-body">
+                      <div className="demo-lounge-msg-meta">
+                        <strong>{msg.nickname}</strong>
+                        <span className={`demo-msg-tag is-${msg.kind}`}>
+                          {zh ? KIND_META[msg.kind].zh : KIND_META[msg.kind].en}
+                        </span>
+                        <time>{formatShortTime(msg.created_at, locale)}</time>
+                      </div>
+                      <p>{msg.body}</p>
                     </div>
-                    <p>{msg.body}</p>
                   </article>
                 ))
               )}
             </div>
 
-            <form className="demo-lounge-composer" onSubmit={(e) => void handleSend(e)}>
-              <div className="demo-lounge-composer-top">
-                <input
-                  className="field demo-lounge-nick"
-                  maxLength={24}
-                  value={nickname}
-                  onChange={(e) => setNickname(e.target.value)}
-                  placeholder={zh ? "昵称（可选）" : "Nickname (optional)"}
-                />
-                <div className="demo-lounge-kind-picks" role="group" aria-label={t("选择留言分类")}>
-                  {(["chat", "feedback", "checkin"] as const).map((k) => (
-                    <button
-                      key={k}
-                      type="button"
-                      className={`demo-kind-chip${kind === k ? " is-active" : ""}`}
-                      onClick={() => setKind(k)}
-                    >
-                      {zh ? KIND_META[k].zh : KIND_META[k].en}
-                    </button>
-                  ))}
+            <form className="demo-lounge-composer-wrap" onSubmit={(e) => void handleSend(e)}>
+              <div className="demo-lounge-composer-card">
+                <div className="demo-lounge-composer-top">
+                  <label className="demo-lounge-nick-label">
+                    <span>{zh ? "昵称:" : "Name:"}</span>
+                    <input
+                      className="demo-lounge-nick"
+                      maxLength={24}
+                      value={nickname}
+                      onChange={(e) => setNickname(e.target.value)}
+                      placeholder={zh ? "匿名访客" : "Guest"}
+                    />
+                  </label>
+                  <div className="demo-lounge-kind-picks" role="group" aria-label={t("选择留言分类")}>
+                    {(["chat", "feedback", "checkin"] as const).map((k) => (
+                      <button
+                        key={k}
+                        type="button"
+                        className={`demo-kind-chip${kind === k ? " is-active" : ""}`}
+                        onClick={() => setKind(k)}
+                      >
+                        {zh ? KIND_META[k].zh : KIND_META[k].en}
+                      </button>
+                    ))}
+                  </div>
                 </div>
-              </div>
-              <div className="demo-lounge-input-row">
+
                 <textarea
-                  className="field demo-lounge-textarea"
+                  className="demo-lounge-textarea"
                   rows={2}
                   maxLength={500}
                   value={body}
@@ -353,23 +393,30 @@ export function DemoHeaderControls() {
                   }}
                   placeholder={
                     zh
-                      ? "说点什么，或留下体验建议…（Enter 发送，Shift+Enter 换行）"
-                      : "Say hello or leave quick feedback… (Enter to send)"
+                      ? "说点什么，或留下体验建议… (Enter 发送)"
+                      : "Say hello or leave product feedback… (Enter to send)"
                   }
                 />
-                <button
-                  type="submit"
-                  className="button button-primary demo-lounge-send"
-                  disabled={isSending || !body.trim()}
-                >
-                  <Send size={14} aria-hidden="true" />
-                  {zh ? "发送" : "Send"}
-                </button>
+
+                <div className="demo-lounge-composer-foot">
+                  <span className="demo-lounge-hint">
+                    {zh ? "Shift + Enter 换行" : "Shift + Enter for newline"}
+                  </span>
+                  <button
+                    type="submit"
+                    className="demo-lounge-send"
+                    disabled={isSending || !body.trim()}
+                  >
+                    <Send size={13} aria-hidden="true" />
+                    <span>{zh ? "发送" : "Send"}</span>
+                  </button>
+                </div>
               </div>
               {sendError && <p className="demo-lounge-error" role="alert">{sendError}</p>}
             </form>
           </aside>
-        </div>
+        </div>,
+        portalTarget,
       )}
     </>
   );

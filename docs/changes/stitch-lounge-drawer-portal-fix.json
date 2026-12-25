@@ -1,0 +1,50 @@
+{
+  "change": {
+    "id": "stitch-lounge-drawer-portal-fix",
+    "date": "2026-12-25",
+    "title": {
+      "zh-CN": "用 Stitch 重构公开「交流与反馈」侧边抽屉并修复 backdrop-filter 裁剪重叠 Bug",
+      "en": "Redesign Public Lounge & Feedback drawer with Stitch and fix header backdrop-filter clipping via createPortal"
+    },
+    "summary": {
+      "zh-CN": "针对许愿 `5dcd07c23092` 与 `bf87b262a61e` 完成两项验证与升级：1) 根治公开站「交流与反馈」抽屉被顶栏压缩重叠的布局缺陷——此前抽屉直接渲染在带 `backdrop-filter` 的 `.site-header` 内部，导致 CSS `position: fixed` 被锁死在顶栏 56px 包含块中；现改用 React `createPortal(..., document.body)` 挂载到视口根节点（`100dvh` 完整高度）；2) 借助 Stitch 重新设计整个抽屉 UI：顶栏新增暖橙图标胶囊与实时绿色在线数徽章、筛选栏改为凹陷分段轨道并带各频道实时计数、消息卡片加入分频道首字母头像与清晰右对齐等宽时间、底部合并为一体化圆角输入卡片（内联昵称 + 频道胶囊 + 无边框文本域 + 快捷键提示 + 暖橙发送胶囊）并补齐浅色模式适配；3) 实测确认 `https://demo-torchcode.duckdns.org` 已完成路由切换（`/api/demo/status`、`/api/demo/visual-defaults` 与 CS336 Assignment 1 均返回 200）。",
+      "en": "Resolved wishes `5dcd07c23092` and `bf87b262a61e`: 1) Fixed the root cause of the clipped/overlapping Public Lounge drawer by rendering both the drawer and capacity-full modal via React `createPortal(..., document.body)` so they escape `.site-header`'s `backdrop-filter` containing block and span full `100dvh`; 2) Redesigned the drawer from our Stitch mockup (`demo-experience.tsx` + `globals.css`) with a live online counter pill, recessed 4-tab segmented filter rail with live channel counts, monogram avatars and tabular timestamps on message cards, a single unified bottom composer card (inline nickname + channel chips + borderless textarea + shortcut hint + warm-orange send pill), and full light-mode parity; 3) Verified live `https://demo-torchcode.duckdns.org` now serves the updated Next.js + FastAPI demo endpoints (`/api/demo/status`, `/api/demo/visual-defaults`, and CS336 Assignment 1)."
+    }
+  },
+  "problem": {
+    "key": "torchcode-build.channel-counts-and-monogram-initials",
+    "title": "统计聊天频道消息计数并生成规范化用户首字母头像",
+    "title_en": "Compute Lounge Channel Message Counts and Monogram Avatar Initials",
+    "difficulty": "Easy",
+    "categories": [
+      "Web 开发与数据工程/前端界面与交互设计"
+    ],
+    "description": "在公开交流抽屉中，筛选轨道需要展示各频道的实时条数，每条消息左侧需要渲染 1–2 个大写字符的首字母头像。请实现 `summarize_lounge_channels(messages: list[dict]) -> dict[str, int]` 与 `monogram_initials(name: str) -> str`。\n\n### 函数签名\n```python\ndef summarize_lounge_channels(messages: list[dict]) -> dict[str, int]:\n    pass\n\ndef monogram_initials(name: str) -> str:\n    pass\n```\n\n### 行为要求\n- `summarize_lounge_channels` 返回固定四键字典 `{'all', 'chat', 'feedback', 'checkin'}`；仅统计合法频道（`chat`/`feedback`/`checkin`），`all` 等于合法消息总数。\n- `monogram_initials` 先去除首尾空白；若为空返回 `'?'`；若按空白、下划线或连字符拆出至少 2 个非空词，取前两个词的首字符拼接并转大写；否则取前 2 个字符转大写。",
+    "description_en": "For the Public Lounge drawer's segmented filter rail and message avatars, implement `summarize_lounge_channels(messages: list[dict]) -> dict[str, int]` and `monogram_initials(name: str) -> str`.\n\n### Signature\n```python\ndef summarize_lounge_channels(messages: list[dict]) -> dict[str, int]:\n    pass\n\ndef monogram_initials(name: str) -> str:\n    pass\n```\n\n### Requirements\n- `summarize_lounge_channels` returns `{'all', 'chat', 'feedback', 'checkin'}` counting only valid channel kinds (`chat`, `feedback`, `checkin`), with `all` equal to their sum.\n- `monogram_initials` trims whitespace, returns `'?'` if empty, joins the first letters of the first two tokens (split on whitespace/`_`/`-`) uppercased when `>= 2` tokens exist, or returns the first 2 characters uppercased otherwise.",
+    "examples": [
+      {
+        "input": "monogram_initials('Kaelen Yu'), monogram_initials('Alex_ML'), monogram_initials('Mingzhe')",
+        "output": "('KY', 'AM', 'MI')",
+        "explanation": "多词取前两词首字母大写，单词取前两位大写。",
+        "explanation_en": "Multi-word names take the first two word initials uppercased; single words take the first two characters."
+      }
+    ],
+    "initial_code": "# ✏️ YOUR IMPLEMENTATION HERE\nimport re\n\ndef summarize_lounge_channels(messages: list[dict]) -> dict[str, int]:\n    pass\n\ndef monogram_initials(name: str) -> str:\n    pass\n",
+    "solution": "### 背景与直觉\n用固定键字典统计频道计数能避免前端渲染 `undefined`，而首字母缩写让多用户对话无需加载外部图片即可快速区分发言人。\n\n### 核心思路与手算推演\n遍历 `messages`，只累加属于 `('chat', 'feedback', 'checkin')` 的条目并同步增加 `all`；`monogram_initials` 用 `re.split(r'[\\s_-]+', cleaned)` 拆词后按规则取首字母。\n\n### 完整代码\n```python\nimport re\n\ndef summarize_lounge_channels(messages: list[dict]) -> dict[str, int]:\n    counts = {'all': 0, 'chat': 0, 'feedback': 0, 'checkin': 0}\n    for msg in messages:\n        kind = msg.get('kind')\n        if kind in ('chat', 'feedback', 'checkin'):\n            counts[kind] += 1\n            counts['all'] += 1\n    return counts\n\ndef monogram_initials(name: str) -> str:\n    cleaned = (name or '').strip()\n    if not cleaned:\n        return '?'\n    words = [w for w in re.split(r'[\\s_-]+', cleaned) if w]\n    if len(words) >= 2:\n        return (words[0][0] + words[1][0]).upper()\n    return cleaned[:2].upper()\n```\n\n### 复杂度分析\n频道统计 `O(N)`，首字母提取 `O(L)`（`L` 为昵称长度）。\n\n### 常见误区\n- 把非法 `kind` 算进 `all` 导致 `all != chat + feedback + checkin`。\n\n**一句话记住**：白名单累加保持 `all` 守恒，按分隔符拆词取双首字母大写。",
+    "solution_en": "### Context & Intuition\nPre-seeding all four channel keys avoids missing counters in the segmented tab rail, while monogram initials differentiate authors without external avatars.\n\n### Core Idea & Hand-Worked Trace\nCount only allowed kinds (`chat`, `feedback`, `checkin`) and increment `all` in lockstep; split trimmed names on `[\\s_-]+` to extract initials.\n\n### Complete Code\n```python\nimport re\n\ndef summarize_lounge_channels(messages: list[dict]) -> dict[str, int]:\n    counts = {'all': 0, 'chat': 0, 'feedback': 0, 'checkin': 0}\n    for msg in messages:\n        kind = msg.get('kind')\n        if kind in ('chat', 'feedback', 'checkin'):\n            counts[kind] += 1\n            counts['all'] += 1\n    return counts\n\ndef monogram_initials(name: str) -> str:\n    cleaned = (name or '').strip()\n    if not cleaned:\n        return '?'\n    words = [w for w in re.split(r'[\\s_-]+', cleaned) if w]\n    if len(words) >= 2:\n        return (words[0][0] + words[1][0]).upper()\n    return cleaned[:2].upper()\n```\n\n### Complexity Analysis\n`O(N)` for message counting, `O(L)` for monogram extraction.\n\n### Common Pitfalls\n- Counting unknown `kind` values in `all` breaks the invariant `all == chat + feedback + checkin`.\n\n**Key Takeaway**: Whitelist channel kinds so totals stay exact, and normalize initials cleanly from word tokens.",
+    "test_cases": [
+      {
+        "id": "counts_and_ignores_unknown",
+        "name": "正确统计合法频道并忽略非法频道",
+        "enabled": true,
+        "code": "msgs = [{'kind': 'chat'}, {'kind': 'feedback'}, {'kind': 'feedback'}, {'kind': 'checkin'}, {'kind': 'spam'}]\nassert summarize_lounge_channels(msgs) == {'all': 4, 'chat': 1, 'feedback': 2, 'checkin': 1}"
+      },
+      {
+        "id": "monogram_cases",
+        "name": "中英文多词/单词/空串首字母规范化",
+        "enabled": true,
+        "code": "assert monogram_initials('Kaelen Yu') == 'KY'\nassert monogram_initials('Alex_ML') == 'AM'\nassert monogram_initials('Mingzhe') == 'MI'\nassert monogram_initials('   ') == '?'"
+      }
+    ]
+  }
+}
