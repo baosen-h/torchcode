@@ -39,16 +39,46 @@ export function DemoHeaderControls() {
   }, []);
 
   useEffect(() => {
+    const TABS_KEY = "torchcode_demo_active_tabs";
+    const tabId = `t_${Math.random().toString(36).slice(2, 10)}_${Date.now().toString(36)}`;
+    const syncTab = (remove: boolean): number => {
+      try {
+        const now = Date.now();
+        const raw = window.localStorage.getItem(TABS_KEY);
+        const parsed = raw ? JSON.parse(raw) : {};
+        const tabs: Record<string, number> = {};
+        if (parsed && typeof parsed === "object") {
+          for (const [k, ts] of Object.entries(parsed)) {
+            if (typeof ts === "number" && now - ts < 90_000) tabs[k] = ts;
+          }
+        }
+        if (remove) {
+          delete tabs[tabId];
+        } else {
+          tabs[tabId] = now;
+        }
+        window.localStorage.setItem(TABS_KEY, JSON.stringify(tabs));
+        return Object.keys(tabs).length;
+      } catch {
+        return remove ? 0 : 1;
+      }
+    };
+
+    syncTab(false);
     const initial = window.setTimeout(() => {
       void sendHeartbeat();
     }, 0);
     const timer = window.setInterval(() => {
+      syncTab(false);
       if (!document.hidden) void sendHeartbeat();
     }, 45_000);
     const onVisible = () => {
+      syncTab(false);
       if (!document.hidden) void sendHeartbeat();
     };
     const onBeforeUnload = () => {
+      const remaining = syncTab(true);
+      if (remaining > 0) return;
       const vid = getDemoVisitorId();
       if (!vid) return;
       try {

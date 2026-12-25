@@ -174,7 +174,8 @@
           "torchcode-build.idempotent-caddy-site-block-rewrite",
           "torchcode-build.i18n-fallback-category-label",
           "torchcode-build.channel-counts-and-monogram-initials",
-          "torchcode-build.chat-room-chronological-and-inline-code"
+          "torchcode-build.chat-room-chronological-and-inline-code",
+          "torchcode-build.multi-tab-visitor-presence-dedup"
         ]
       },
       {
@@ -6410,6 +6411,42 @@
           "name": "正确切分单行反引号代码与普通文本",
           "enabled": true,
           "code": "assert split_inline_code('use `float32` + `cumsum`!') == [('text', 'use '), ('code', 'float32'), ('text', ' + '), ('code', 'cumsum'), ('text', '!')]\nassert split_inline_code('plain text') == [('text', 'plain text')]"
+        }
+      ]
+    },
+    {
+      "key": "torchcode-build.multi-tab-visitor-presence-dedup",
+      "title": "多标签页共享访客 ID 去重与末标签释放判定",
+      "title_en": "Deduplicate Multi-Tab Visitor Presence and Release Slot Only on Last Tab Close",
+      "difficulty": "Easy",
+      "categories": [
+        "Web 开发与数据工程/前端界面与交互设计"
+      ],
+      "description": "当同一浏览器打开多个标签页访问公开演示站时，所有标签页应共享同一个持久化 `visitor_id`；并且关闭其中一个标签页时不应提前释放席位，只有关闭最后一个存活标签页时才返回 `should_release = True`。请实现 `update_active_tabs(tabs: dict[str, int], tab_id: str, now_ms: int, remove: bool, ttl_ms: int = 90000) -> tuple[dict[str, int], bool]`。\n\n### 函数签名\n```python\ndef update_active_tabs(\n    tabs: dict[str, int],\n    tab_id: str,\n    now_ms: int,\n    remove: bool,\n    ttl_ms: int = 90000,\n) -> tuple[dict[str, int], bool]:\n    pass\n```\n\n### 行为要求\n- 不原地修改输入 `tabs`；先过滤掉所有已过期条目（保留满足 `now_ms - ts < ttl_ms` 的条目）。\n- 若 `remove` 为 `True`，从存活集合中移除 `tab_id`；否则写入 `active[tab_id] = now_ms`。\n- 返回 `(active, should_release)`，其中 `should_release` 仅在 `remove is True and len(active) == 0` 时为 `True`。",
+      "description_en": "When a user opens multiple tabs in the same browser, all tabs share one persistent `visitor_id` and closing a non-final tab must not release the presence slot. Implement `update_active_tabs(tabs: dict[str, int], tab_id: str, now_ms: int, remove: bool, ttl_ms: int = 90000) -> tuple[dict[str, int], bool]`.\n\n### Signature\n```python\ndef update_active_tabs(\n    tabs: dict[str, int],\n    tab_id: str,\n    now_ms: int,\n    remove: bool,\n    ttl_ms: int = 90000,\n) -> tuple[dict[str, int], bool]:\n    pass\n```\n\n### Requirements\n- Never mutate `tabs`; first prune expired entries (keep only `now_ms - ts < ttl_ms`).\n- If `remove` is `True`, delete `tab_id`; otherwise record `active[tab_id] = now_ms`.\n- Return `(active, should_release)` where `should_release` is `True` iff `remove` is `True` and `active` is empty.",
+      "examples": [
+        {
+          "input": "update_active_tabs({'t1': 1000, 't2': 2000}, 't1', 5000, remove=True)",
+          "output": "({'t2': 2000}, False)",
+          "explanation": "关闭 t1 时 t2 仍存活，因此不释放席位。",
+          "explanation_en": "Tab t2 is still alive when t1 closes, so should_release is False."
+        }
+      ],
+      "initial_code": "# ✏️ YOUR IMPLEMENTATION HERE\n\ndef update_active_tabs(\n    tabs: dict[str, int],\n    tab_id: str,\n    now_ms: int,\n    remove: bool,\n    ttl_ms: int = 90000,\n) -> tuple[dict[str, int], bool]:\n    pass\n",
+      "solution": "### 背景与直觉\n把 `visitor_id` 存进 `localStorage` 能解决同浏览器多标签重复计数，但若不维护活跃标签表，关闭任意一页就会误删在线席位。带 TTL 的轻量活跃表即可无竞态处理崩溃或异常退出的旧标签。\n\n### 核心思路与手算推演\n先按 `now_ms - ts < ttl_ms` 过滤构建新字典 `active`，按 `remove` 删除或刷新 `tab_id`，最后返回 `(active, remove and len(active) == 0)`。\n\n### 完整代码\n```python\ndef update_active_tabs(\n    tabs: dict[str, int],\n    tab_id: str,\n    now_ms: int,\n    remove: bool,\n    ttl_ms: int = 90000,\n) -> tuple[dict[str, int], bool]:\n    active = {k: v for k, v in tabs.items() if now_ms - v < ttl_ms}\n    if remove:\n        active.pop(tab_id, None)\n    else:\n        active[tab_id] = now_ms\n    return active, (remove and len(active) == 0)\n```\n\n### 复杂度分析\n单遍过滤字典，时间与空间复杂度均为 `O(T)`（`T` 为标签页数）。\n\n### 常见误区\n- 忘记先清理过期僵尸标签，导致崩溃未触发 `beforeunload` 的旧标签永远阻塞释放。\n\n**一句话记住**：先按 TTL 清理僵尸标签，再更新当前标签，仅当移除后归零才释放席位。",
+      "solution_en": "### Context & Intuition\nPersisting `visitor_id` in `localStorage` stops duplicate tab counting, while a TTL-pruned active-tabs map ensures closing one tab does not drop an active multi-tab session.\n\n### Core Idea & Hand-Worked Trace\nFilter out stale entries (`now_ms - ts < ttl_ms`), remove or upsert `tab_id`, and return `(active, remove and not active)`.\n\n### Complete Code\n```python\ndef update_active_tabs(\n    tabs: dict[str, int],\n    tab_id: str,\n    now_ms: int,\n    remove: bool,\n    ttl_ms: int = 90000,\n) -> tuple[dict[str, int], bool]:\n    active = {k: v for k, v in tabs.items() if now_ms - v < ttl_ms}\n    if remove:\n        active.pop(tab_id, None)\n    else:\n        active[tab_id] = now_ms\n    return active, (remove and len(active) == 0)\n```\n\n### Complexity Analysis\n`O(T)` time and space for `T` tracked tabs.\n\n### Common Pitfalls\n- Skipping TTL pruning leaves crashed tabs blocking slot release forever.\n\n**Key Takeaway**: Prune stale tabs first, mutate the copy, and release only when the last live tab closes.",
+      "test_cases": [
+        {
+          "id": "keeps_slot_while_sibling_tab_open",
+          "name": "兄弟标签仍存活时不释放席位",
+          "enabled": true,
+          "code": "orig = {'t1': 1000, 't2': 2000}\nactive, rel = update_active_tabs(orig, 't1', 5000, True)\nassert active == {'t2': 2000} and rel is False\nassert orig == {'t1': 1000, 't2': 2000}"
+        },
+        {
+          "id": "releases_when_last_tab_closes_and_prunes_stale",
+          "name": "清理过期僵尸标签并在最后标签关闭时释放",
+          "enabled": true,
+          "code": "active, rel = update_active_tabs({'stale': 0, 't1': 95000}, 't1', 100000, True, ttl_ms=90000)\nassert active == {} and rel is True\nactive2, rel2 = update_active_tabs({}, 't1', 1000, False)\nassert active2 == {'t1': 1000} and rel2 is False"
         }
       ]
     }

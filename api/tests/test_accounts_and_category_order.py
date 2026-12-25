@@ -286,8 +286,10 @@ class WorkspaceAccessTests(unittest.TestCase):
                 self.assertEqual(guest.post("/api/problem-import?apply=true", headers=headers, json={"problems": []}).status_code, 403)
                 self.assertEqual(guest.put("/api/categories/order", headers=headers,
                                            json={"category_ids": []}).status_code, 403)
-                # Visitor concurrency gate admits up to 2 visitors and rejects the 3rd cleanly
+                # Visitor concurrency gate deduplicates repeat heartbeats for the same user and caps distinct visitors
                 p1 = guest.post("/api/demo/presence", headers=headers, json={"visitor_id": "visitor_demo_001"})
+                p1_again = guest.post("/api/demo/presence", headers=headers, json={"visitor_id": "visitor_demo_001"})
+                self.assertEqual(p1_again.json()["active"], 1)
                 p2 = guest.post("/api/demo/presence", headers=headers, json={"visitor_id": "visitor_demo_002"})
                 p3 = guest.post("/api/demo/presence", headers=headers, json={"visitor_id": "visitor_demo_003"})
                 self.assertTrue(p1.json()["admitted"])

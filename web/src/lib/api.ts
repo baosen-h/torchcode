@@ -101,14 +101,26 @@ const DEMO_VISITOR_KEY = "torchcode_demo_visitor_id";
 export function getDemoVisitorId(): string {
   if (typeof window === "undefined") return "";
   try {
-    let id = window.sessionStorage.getItem(DEMO_VISITOR_KEY) || "";
+    let id = window.localStorage.getItem(DEMO_VISITOR_KEY) || "";
     if (!/^[A-Za-z0-9_-]{8,64}$/.test(id)) {
-      id = `v_${crypto.randomUUID().replace(/-/g, "").slice(0, 20)}`;
-      window.sessionStorage.setItem(DEMO_VISITOR_KEY, id);
+      const legacy = window.sessionStorage.getItem(DEMO_VISITOR_KEY) || "";
+      id = /^[A-Za-z0-9_-]{8,64}$/.test(legacy)
+        ? legacy
+        : `v_${crypto.randomUUID().replace(/-/g, "").slice(0, 20)}`;
+      window.localStorage.setItem(DEMO_VISITOR_KEY, id);
     }
     return id;
   } catch {
-    return "visitor_ephemeral_01";
+    try {
+      let id = window.sessionStorage.getItem(DEMO_VISITOR_KEY) || "";
+      if (!/^[A-Za-z0-9_-]{8,64}$/.test(id)) {
+        id = `v_${crypto.randomUUID().replace(/-/g, "").slice(0, 20)}`;
+        window.sessionStorage.setItem(DEMO_VISITOR_KEY, id);
+      }
+      return id;
+    } catch {
+      return "visitor_ephemeral_01";
+    }
   }
 }
 

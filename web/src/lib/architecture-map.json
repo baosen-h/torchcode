@@ -221,6 +221,20 @@
   ],
   "changes": [
     {
+      "id": "dedup-demo-visitor-id-and-raise-limit-50",
+      "date": "2026-12-25",
+      "title": {
+        "zh-CN": "修复同一用户在多标签/重新打开页面时被重复计为不同访客的 Bug，并将公开体验在线席位上限提升至 50",
+        "en": "Deduplicate same-browser demo visitor IDs across tabs/reopens and raise public visitor cap to 50"
+      },
+      "summary": {
+        "zh-CN": "响应许愿 `40e73b878881` 实测体验反馈完成两项修复：1) 根治同一用户重复计数的原因——此前 `web/src/lib/api.ts` 将 `torchcode_demo_visitor_id` 存在 `sessionStorage` 中，导致用户新开标签页或重新打开浏览器时每次都生成新的随机访客 ID；现迁移为 `localStorage` 持久化（平滑兼容旧 `sessionStorage` 值），并在 `web/src/components/demo-experience.tsx` 中维护多标签活跃表 `torchcode_demo_active_tabs`（仅关闭最后一个标签页时才释放席位），保证同一浏览器多标签与重开始终计为 1 位访客；2) 将默认在线席位上限 `TORCHCODE_DEMO_MAX_VISITORS` 从 12 提升至 50（同步更新 `api/demo_hub.py`、`scripts/sync_public_demo_caddy.py`、`deploy/public-demo.md` 与 `public-lounge-room.tsx`），并将失联超时收紧为 120s 以便更快回收闲置席位。",
+        "en": "Resolved live feedback on wish `40e73b878881`: 1) Fixed the root cause of the same user being counted as multiple visitors — `getDemoVisitorId()` in `web/src/lib/api.ts` previously stored `torchcode_demo_visitor_id` in `sessionStorage`, creating a brand-new ID on every new tab or browser reopen; migrated it to persistent `localStorage` (with legacy migration) and added multi-tab presence tracking (`torchcode_demo_active_tabs`) in `web/src/components/demo-experience.tsx` so closing one of several tabs keeps the slot alive while closing the last tab releases it cleanly; 2) Raised the default public visitor capacity `TORCHCODE_DEMO_MAX_VISITORS` from 12 to 50 across `api/demo_hub.py`, `scripts/sync_public_demo_caddy.py`, `deploy/public-demo.md`, and `public-lounge-room.tsx` with a tighter 120s idle TTL."
+      },
+      "problemKey": "torchcode-build.multi-tab-visitor-presence-dedup",
+      "problemId": "custom_3267672192355fe0b728e95e8a8d5e99"
+    },
+    {
       "id": "full-page-chat-room-and-cute-mascot-assets",
       "date": "2026-12-25",
       "title": {

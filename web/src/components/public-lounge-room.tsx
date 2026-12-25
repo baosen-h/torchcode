@@ -173,7 +173,7 @@ export function PublicLoungeRoom() {
   const { locale } = useLanguage();
   const zh = locale === "zh-CN";
   const [messages, setMessages] = useState<DemoMessage[]>([]);
-  const [presence, setPresence] = useState<PresenceStatus>({ active: 1, limit: 12 });
+  const [presence, setPresence] = useState<PresenceStatus>({ active: 1, limit: 50 });
   const [activeChannel, setActiveChannel] = useState<"all" | MessageKind>("all");
   const [composeKind, setComposeKind] = useState<MessageKind>("chat");
   const [nickname, setNickname] = useState(() => {
@@ -202,7 +202,7 @@ export function PublicLoungeRoom() {
       ]);
       setMessages(msgData.messages || []);
       if (statusData && typeof statusData.active === "number") {
-        setPresence({ active: Math.max(1, statusData.active), limit: statusData.limit || 12 });
+        setPresence({ active: Math.max(1, statusData.active), limit: statusData.limit || 50 });
       }
     } catch {
       // Keep room usable during transient poll error

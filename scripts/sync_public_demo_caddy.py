@@ -10,7 +10,7 @@ import shutil
 DEMO_DOMAIN = "demo-torchcode.duckdns.org"
 SYSTEMD_DROPIN = """[Service]
 Environment=TORCHCODE_GUEST_ORIGIN=https://demo-torchcode.duckdns.org
-Environment=TORCHCODE_DEMO_MAX_VISITORS=12
+Environment=TORCHCODE_DEMO_MAX_VISITORS=50
 Environment=TORCHCODE_DEMO_MAX_RUNS=2
 """
 

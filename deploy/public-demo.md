@@ -20,7 +20,7 @@ This document specifies how the public showcase (`https://demo-torchcode.duckdns
 Public visitors can edit code locally (browser `localStorage` only — never mutating `.guest.db`) and run real tests against `POST /api/submit/{task_id}` inside a bounded CPU sandbox:
 
 - **`TORCHCODE_GUEST_ORIGIN=https://demo-torchcode.duckdns.org`** — enables guest isolation on the demo hostname.
-- **`TORCHCODE_DEMO_MAX_VISITORS=12`** — caps active concurrent visitor slots (sliding 5-minute TTL via `POST /api/demo/presence` heartbeat). When full, new visitors see a clear capacity-full notice with auto-retry countdown and a self-hosting link.
+- **`TORCHCODE_DEMO_MAX_VISITORS=50`** — caps active concurrent visitor slots (persistent browser `localStorage` visitor ID + sliding 2-minute TTL via `POST /api/demo/presence` heartbeat). When full, new visitors see a clear capacity-full notice with auto-retry countdown and a self-hosting link.
 - **`TORCHCODE_DEMO_MAX_RUNS=2`** — caps simultaneous code-execution workers across demo visitors, with a strict 12-second wall-clock timeout per run.
 - **Immutable shared DB**: Guest `POST /api/submit/*` never writes `progress`, `custom_tasks`, `documents`, or `learning_events` to `.guest.db`; all write endpoints outside `/api/submit/*`, `/api/demo/presence`, and `/api/demo/messages` return `403 Forbidden`.
 
@@ -31,7 +31,7 @@ Ensure both the API (`torchcode-account-api`) and Web (`torchcode-account-web`) 
 ```ini
 Environment=TORCHCODE_AUTH_ORIGIN=https://torchcode.duckdns.org
 Environment=TORCHCODE_GUEST_ORIGIN=https://demo-torchcode.duckdns.org
-Environment=TORCHCODE_DEMO_MAX_VISITORS=12
+Environment=TORCHCODE_DEMO_MAX_VISITORS=50
 Environment=TORCHCODE_DEMO_MAX_RUNS=2
 ```
 
