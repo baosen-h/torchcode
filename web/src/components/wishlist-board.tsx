@@ -342,6 +342,7 @@ export function WishlistBoard({
   const [dragId, setDragId] = useState("");
   const [dropId, setDropId] = useState("");
   const [now, setNow] = useState(0);
+  const [quotaDraft, setQuotaDraft] = useState<string | null>(null);
   const [editingId, setEditingId] = useState("");
   const [specDraft, setSpecDraft] = useState("");
   const [editingTitleId, setEditingTitleId] = useState("");
@@ -447,10 +448,16 @@ export function WishlistBoard({
       document.removeEventListener("visibilitychange", onVisible);
     };
   }, [load]);
+  const hasRunningWishes = Boolean(snapshot?.wishes.some((wish) => wish.status === "running"));
   useEffect(() => {
-    const timer = window.setInterval(() => setNow(Date.now()), 1000);
+    setNow(Date.now());
+    if (!hasRunningWishes) return;
+    const tick = () => {
+      if (!document.hidden) setNow(Date.now());
+    };
+    const timer = window.setInterval(tick, 1000);
     return () => window.clearInterval(timer);
-  }, []);
+  }, [hasRunningWishes]);
 
   async function apply(operation: () => Promise<Snapshot>) {
     if (mutation.current || !canEdit) return false;
@@ -697,6 +704,7 @@ export function WishlistBoard({
                 onClick={() => {
                   const current = config.auto_consume ? config.consume_top_n : 0;
                   const next = Math.max(0, current - 1);
+                  setQuotaDraft(null);
                   void patchConfig({
                     auto_consume: next > 0,
                     consume_top_n: next,
@@ -706,9 +714,52 @@ export function WishlistBoard({
               >
                 −
               </button>
-              <span className="wishlist-quota-value">
-                {config.auto_consume ? config.consume_top_n : 0}
-              </span>
+              <input
+                type="text"
+                inputMode="numeric"
+                pattern="[0-9]*"
+                className="wishlist-quota-input"
+                aria-label={t("允许消费位数")}
+                disabled={!canEdit || isBusy}
+                value={quotaDraft ?? String(config.auto_consume ? config.consume_top_n : 0)}
+                onFocus={(event) => {
+                  const cur = String(config.auto_consume ? config.consume_top_n : 0);
+                  setQuotaDraft(cur);
+                  event.currentTarget.select();
+                }}
+                onChange={(event) => {
+                  const raw = event.target.value.replace(/[^0-9]/g, "").slice(0, 2);
+                  setQuotaDraft(raw);
+                }}
+                onBlur={() => {
+                  if (quotaDraft === null) return;
+                  const current = config.auto_consume ? config.consume_top_n : 0;
+                  const parsed = quotaDraft === "" ? 0 : Math.min(50, Math.max(0, Number.parseInt(quotaDraft, 10) || 0));
+                  setQuotaDraft(null);
+                  if (parsed !== current || (parsed > 0 && !config.auto_consume) || (parsed === 0 && config.auto_consume)) {
+                    void patchConfig({
+                      auto_consume: parsed > 0,
+                      consume_top_n: parsed,
+                      clear_target: true,
+                    });
+                  }
+                }}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter") {
+                    event.currentTarget.blur();
+                  } else if (event.key === "Escape") {
+                    setQuotaDraft(null);
+                    event.currentTarget.blur();
+                  } else if (event.key === "ArrowUp" || event.key === "ArrowDown") {
+                    event.preventDefault();
+                    const base = quotaDraft !== null && quotaDraft !== ""
+                      ? Number.parseInt(quotaDraft, 10) || 0
+                      : (config.auto_consume ? config.consume_top_n : 0);
+                    const next = Math.min(50, Math.max(0, base + (event.key === "ArrowUp" ? 1 : -1)));
+                    setQuotaDraft(String(next));
+                  }
+                }}
+              />
               <button
                 type="button"
                 className="wishlist-quota-step-btn"
@@ -717,6 +768,7 @@ export function WishlistBoard({
                 onClick={() => {
                   const current = config.auto_consume ? config.consume_top_n : 0;
                   const next = Math.min(50, current + 1);
+                  setQuotaDraft(null);
                   void patchConfig({
                     auto_consume: true,
                     consume_top_n: next,

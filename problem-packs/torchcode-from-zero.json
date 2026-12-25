@@ -167,7 +167,8 @@
           "torchcode-build.disambiguate-repo-path-chips",
           "torchcode-build.extract-surrounding-code-window",
           "torchcode-build.disambiguate-fenced-code-context",
-          "torchcode-build.compact-ellipsis-pagination"
+          "torchcode-build.compact-ellipsis-pagination",
+          "torchcode-build.editor-line-context-window"
         ]
       },
       {
@@ -6145,6 +6146,48 @@
           "name": "非法 page_size 抛出 ValueError",
           "enabled": true,
           "code": "try:\n    build_pagination_view(10, 1, 0)\n    raise AssertionError('expected ValueError')\nexcept ValueError:\n    pass"
+        }
+      ]
+    },
+    {
+      "key": "torchcode-build.editor-line-context-window",
+      "title": "为编辑器选中代码行构造带行号与 >>> 聚焦标记的上下文窗口",
+      "title_en": "Build a Line-Numbered Focused Code Context Window with Highlight Markers",
+      "difficulty": "Easy",
+      "categories": [
+        "Web 开发与数据工程/前端界面与交互设计"
+      ],
+      "description": "当学习者在代码编辑器中选中第 `line_start..line_end` 行并向 Web AI 提问时，需要截取前后各 `radius` 行紧邻上下文，并为目标行加上 `>>>` 焦点标记与等宽右对齐行号。请实现 `build_line_context_window(code: str, line_start: int, line_end: int | None = None, radius: int = 8) -> str`。\n\n### 函数签名\n```python\ndef build_line_context_window(code: str, line_start: int, line_end: int | None = None, radius: int = 8) -> str:\n    pass\n```\n\n### 行为要求\n- 先统一将 `\\r\\n` 替换为 `\\n`；若 `code.strip() == \"\"` 或 `radius < 0`，抛出 `ValueError`。\n- 1-based 行号校验：若 `line_start < 1` 或超过总行数 `n`，抛出 `ValueError`。\n- `end = line_start if line_end is None else min(n, max(line_start, line_end))`。\n- 计算闭区间 `[lo, hi]`：`lo = max(1, line_start - radius)`，`hi = min(n, end + radius)`。\n- 行号宽度 `pad = len(str(hi))`；对 `lo..hi` 每行按 `f\"{mark} {str(num).rjust(pad)} | {text}\"` 拼接（目标区间内 `mark = \">>>\"`，其余为 `\"   \"`），用 `\"\\n\"` 连接返回。",
+      "description_en": "When a learner selects lines `line_start..line_end` in the code editor to ask Web AI, we extract a `±radius` surrounding snippet with right-aligned line numbers and `>>>` focus markers on the selected lines. Implement `build_line_context_window(code: str, line_start: int, line_end: int | None = None, radius: int = 8) -> str`.\n\n### Signature\n```python\ndef build_line_context_window(code: str, line_start: int, line_end: int | None = None, radius: int = 8) -> str:\n    pass\n```\n\n### Requirements\n- Normalize `\\r\\n` to `\\n`; raise `ValueError` if `code.strip() == \"\"` or `radius < 0`.\n- Validate 1-based `line_start`: raise `ValueError` if `line_start < 1` or `line_start > n`.\n- Compute `end = line_start if line_end is None else min(n, max(line_start, line_end))`.\n- Compute inclusive 1-based bounds `lo = max(1, line_start - radius)` and `hi = min(n, end + radius)`.\n- Set `pad = len(str(hi))` and format each line `num` in `lo..hi` as `f\"{mark} {str(num).rjust(pad)} | {text}\"` where `mark` is `\">>>\"` for `line_start <= num <= end` else `\"   \"`, joined by `\"\\n\"`.",
+      "examples": [
+        {
+          "input": "build_line_context_window('a = 1\\nb = 2\\nc = a + b\\nprint(c)', 2, 3, radius=1)",
+          "output": "'    1 | a = 1\\n>>> 2 | b = 2\\n>>> 3 | c = a + b\\n    4 | print(c)'",
+          "explanation": "选中第 2–3 行且半径为 1，窗口覆盖 1..4 行，第 2、3 行前带 >>> 标记。",
+          "explanation_en": "Selecting lines 2–3 with radius 1 covers lines 1..4 and marks lines 2 and 3 with >>>."
+        }
+      ],
+      "initial_code": "# ✏️ YOUR IMPLEMENTATION HERE\n\ndef build_line_context_window(code: str, line_start: int, line_end: int | None = None, radius: int = 8) -> str:\n    pass\n",
+      "solution": "### 背景与直觉\n代码提问时如果把整个 300 行文件贴给模型，既浪费 token 又稀释注意力；但如果只贴孤立的一行，模型又看不到函数签名与变量来源。截取 `±radius` 行并标出 `>>>` 与对齐行号，能在极短上下文里让模型瞬间锁定目标行。\n\n### 核心思路与手算推演\n1. 先标准化换行符并做输入合法性校验（空代码、`radius < 0`、`line_start` 越界均抛 `ValueError`）。\n2. 将 `line_end` 钳制到 `[line_start, n]`，再算出 `[lo, hi]` 窗口边界。\n3. 用最大行号 `hi` 的位数做右对齐 `rjust(pad)`，确保跨 9→10 行时竖线 `|` 仍然笔直对齐。\n\n### 完整代码\n```python\ndef build_line_context_window(code: str, line_start: int, line_end: int | None = None, radius: int = 8) -> str:\n    if radius < 0 or not (code or \"\").strip():\n        raise ValueError(\"code must be non-empty and radius must be non-negative\")\n    lines = code.replace(\"\\r\\n\", \"\\n\").split(\"\\n\")\n    n = len(lines)\n    if line_start < 1 or line_start > n:\n        raise ValueError(\"line_start out of range\")\n    end = line_start if line_end is None else min(n, max(line_start, line_end))\n    lo = max(1, line_start - radius)\n    hi = min(n, end + radius)\n    pad = len(str(hi))\n    out = []\n    for num in range(lo, hi + 1):\n        mark = \">>>\" if line_start <= num <= end else \"   \"\n        out.append(f\"{mark} {str(num).rjust(pad)} | {lines[num - 1]}\")\n    return \"\\n\".join(out)\n```\n\n### 复杂度分析\n时间 `O(N)`（按行拆分源码），输出长度与窗口行数 `hi - lo + 1` 成线性关系。\n\n### 常见误区\n- 用 `len(str(n))` 而不是 `len(str(hi))` 作为对齐宽度，会导致局部窗口多出无意义前导空格。\n- 忘记处理 `line_end < line_start` 或 `line_end > n` 导致空输出或越界。\n\n**一句话记住**：先钳制选中区间再扩半径，按窗口最大行号对齐并给目标行加 `>>>` 标记。",
+      "solution_en": "### Context & Intuition\nSending an entire 300-line file dilutes attention, while sending one isolated line strips away variable definitions and function signatures. A bounded `±radius` window with aligned line numbers and `>>>` markers gives an LLM exact focus in minimal tokens.\n\n### Core Idea & Hand-Worked Trace\n1. Normalize line endings and validate non-empty code, `radius >= 0`, and `1 <= line_start <= n`.\n2. Clamp `line_end` into `[line_start, n]` and compute `[lo, hi]`.\n3. Right-align line numbers to `len(str(hi))` so the `|` gutter stays aligned across 9→10 transitions.\n\n### Complete Code\n```python\ndef build_line_context_window(code: str, line_start: int, line_end: int | None = None, radius: int = 8) -> str:\n    if radius < 0 or not (code or \"\").strip():\n        raise ValueError(\"code must be non-empty and radius must be non-negative\")\n    lines = code.replace(\"\\r\\n\", \"\\n\").split(\"\\n\")\n    n = len(lines)\n    if line_start < 1 or line_start > n:\n        raise ValueError(\"line_start out of range\")\n    end = line_start if line_end is None else min(n, max(line_start, line_end))\n    lo = max(1, line_start - radius)\n    hi = min(n, end + radius)\n    pad = len(str(hi))\n    out = []\n    for num in range(lo, hi + 1):\n        mark = \">>>\" if line_start <= num <= end else \"   \"\n        out.append(f\"{mark} {str(num).rjust(pad)} | {lines[num - 1]}\")\n    return \"\\n\".join(out)\n```\n\n### Complexity Analysis\n`O(N)` time to split lines and `O(hi - lo + 1)` output size.\n\n### Common Pitfalls\n- Padding by `len(str(n))` instead of `len(str(hi))` inserts extra leading spaces in small windows.\n- Failing to clamp `line_end` when out of bounds.\n\n**Key Takeaway**: Clamp the target span, expand by `radius`, pad to `len(str(hi))`, and prefix selected lines with `>>>`.",
+      "test_cases": [
+        {
+          "id": "basic_range",
+          "name": "多行选中与 >>> 焦点标记",
+          "enabled": true,
+          "code": "src = 'a = 1\\nb = 2\\nc = a + b\\nprint(c)'\nexpected = '    1 | a = 1\\n>>> 2 | b = 2\\n>>> 3 | c = a + b\\n    4 | print(c)'\nassert build_line_context_window(src, 2, 3, radius=1) == expected"
+        },
+        {
+          "id": "double_digit_padding",
+          "name": "跨 9 到 10 行对齐与越界钳制",
+          "enabled": true,
+          "code": "src = '\\n'.join(f'x{i} = {i}' for i in range(1, 13))\nout = build_line_context_window(src, 10, 99, radius=1).splitlines()\nassert out[0] == '     9 | x9 = 9'\nassert out[1] == '>>> 10 | x10 = 10'\nassert out[-1] == '>>> 12 | x12 = 12'"
+        },
+        {
+          "id": "invalid_bounds",
+          "name": "非法行号或空代码抛 ValueError",
+          "enabled": true,
+          "code": "for args in [('   ', 1), ('x = 1', 0), ('x = 1', 2), ('x = 1', 1, 1, -1)]:\n    try:\n        build_line_context_window(*args)\n        raise AssertionError(f'expected ValueError for {args}')\n    except ValueError:\n        pass"
         }
       ]
     }

@@ -62,8 +62,6 @@ def detect_vps_languages():
     py_ver = f"Python {sys.version_info.major}.{sys.version_info.minor}.{sys.version_info.micro}"
     specs = [
         ("python", "Python", [sys.executable], py_ver),
-        ("c", "C (GCC/Clang)", [shutil.which("gcc"), shutil.which("clang")], ""),
-        ("cpp", "C++ (G++/Clang++)", [shutil.which("g++"), shutil.which("clang++")], ""),
         ("node", "Node.js", [shutil.which("node")], ""),
         ("rust", "Rust", [shutil.which("rustc")], ""),
     ]

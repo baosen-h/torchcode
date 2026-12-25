@@ -1077,11 +1077,6 @@ html[data-theme="light"] .architecture-quality-link {
   color: #1d46a8;
   border-bottom-color: rgba(29, 70, 168, 0.35);
 }
-html[data-theme="light"] .architecture-motto {
-  border-left-color: #1d46a8;
-  background: linear-gradient(90deg, rgba(29, 70, 168, 0.1), rgba(255, 255, 255, 0.7) 75%);
-  color: #163a91;
-}
 html[data-theme="light"] .architecture-course {
   background: rgba(255, 255, 255, 0.92);
   border-color: rgba(29, 70, 168, 0.24);

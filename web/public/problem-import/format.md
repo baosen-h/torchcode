@@ -40,13 +40,9 @@
 
 ---
 
-## 2. 严格 JSON 转义与多语言约定
+## 2. 严格 JSON 转义约定
 
 - **RFC 8259 严格转义**：字符串内所有 LaTeX 反斜杠必须双写（如 `\\frac`、`\\cdot`、`\\sum`、`\\sqrt`），换行写 `\n`，Python 代码内字符串优先用单引号 `'...'`，严禁 `//` 注释或尾随逗号。
-- **C / C++ 多语言题目**：
-  - `initial_code` 写紧凑骨架（含必要 `#include` 与待实现函数/`main`），用户在编辑器右上角切 `C` / `C++` 即可编译运行。
-  - `solution` / `solution_en` 的完整代码块使用 ` ```c ` 或 ` ```cpp `。
-  - `test_cases` 可写简短 Python `subprocess` 编译校验脚本，或置为 `[]` 并在 `initial_code` 的 `main()` 内置 `assert`。
 
 ---
 

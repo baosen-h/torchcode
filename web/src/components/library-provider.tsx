@@ -29,7 +29,13 @@ const CATEGORY_ORDER_CHANGED = "torchcode_category_order_changed";
 
 export function LibraryProvider({ account, children }: { account: Account | null; children: React.ReactNode }) {
   const pathname = usePathname();
-  const isLibraryNeeded = !pathname.startsWith("/architecture") && pathname !== "/documents" && pathname !== "/me";
+  const isLibraryNeeded =
+    !pathname.startsWith("/architecture") &&
+    pathname !== "/documents" &&
+    pathname !== "/me" &&
+    pathname !== "/wishlist" &&
+    pathname !== "/visual-assets" &&
+    pathname !== "/environments";
   const [library, setLibrary] = useState<Library>({ database_id: "", categories: [], tasks: [] });
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState("");

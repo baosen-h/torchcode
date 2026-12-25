@@ -1,7 +1,7 @@
 """TorchCode Local Companion Runner (`torchcode-local` v1.5).
 
 Zero-dependency localhost HTTP bridge connecting TorchCode Web to your local
-multi-language runtime (Python / PyTorch / WSL2 + RTX GPU / Rust / C++ / Node.js / CUDA):
+runtime (Python / PyTorch / WSL2 + RTX GPU / Rust / Node.js / CUDA):
   - GET  /health         — detect OS, WSL2, GPU, uv, and installed language toolchains
   - GET  /discover-envs  — auto-scan verified WSL2/uv and local Python environments
   - POST /run            — unpack full exported zip (or files) and run via WSL2/Python/Cargo/Node/Make with unbuffered live logs
@@ -106,8 +106,6 @@ def detect_runtime_info(force_refresh: bool = False) -> dict[str, Any]:
         toolchains.append("Node.js")
     if shutil.which("cargo") or shutil.which("rustc"):
         toolchains.append("Rust")
-    if shutil.which("g++") or shutil.which("clang++") or shutil.which("cl"):
-        toolchains.append("C/C++")
     if shutil.which("go"):
         toolchains.append("Go")
     if shutil.which("nvcc"):

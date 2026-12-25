@@ -25,34 +25,39 @@ function AmbientParticleCanvas({ mode }: { mode: CanvasAmbientMode }) {
     if (!ctx) return;
 
     let rafId = 0;
+    let resizeTimer = 0;
     const resize = () => {
       canvas.width = window.innerWidth;
       canvas.height = window.innerHeight;
     };
+    const onResize = () => {
+      window.clearTimeout(resizeTimer);
+      resizeTimer = window.setTimeout(resize, 120);
+    };
     resize();
-    window.addEventListener("resize", resize);
+    window.addEventListener("resize", onResize, { passive: true });
 
-    const count = mode === "rain" ? 72 : mode === "sakura" ? 34 : mode === "snow" ? 48 : mode === "embers" ? 34 : 46;
+    const count = mode === "rain" ? 64 : mode === "sakura" ? 30 : mode === "snow" ? 42 : mode === "embers" ? 30 : 40;
     const particles = Array.from({ length: count }, () => ({
       x: Math.random() * window.innerWidth,
       y: Math.random() * window.innerHeight,
       r:
-        mode === "sakura" ? 4.2 + Math.random() * 4.5 :
-        mode === "snow" ? 1.6 + Math.random() * 2.8 :
+        mode === "sakura" ? 4.2 + Math.random() * 4.2 :
+        mode === "snow" ? 1.6 + Math.random() * 2.6 :
         mode === "rain" ? 12 + Math.random() * 14 :
-        mode === "embers" ? 1.3 + Math.random() * 2.2 :
-        0.9 + Math.random() * 1.7,
+        mode === "embers" ? 1.3 + Math.random() * 2.1 :
+        0.9 + Math.random() * 1.6,
       vx:
-        mode === "sakura" ? 0.45 + Math.random() * 0.75 :
-        mode === "snow" ? (Math.random() - 0.5) * 0.4 :
+        mode === "sakura" ? 0.45 + Math.random() * 0.72 :
+        mode === "snow" ? (Math.random() - 0.5) * 0.38 :
         mode === "rain" ? -1.8 :
-        mode === "embers" ? (Math.random() - 0.5) * 0.35 :
+        mode === "embers" ? (Math.random() - 0.5) * 0.34 :
         (Math.random() - 0.5) * 0.16,
       vy:
-        mode === "sakura" ? 0.65 + Math.random() * 0.85 :
-        mode === "snow" ? 0.55 + Math.random() * 0.95 :
-        mode === "rain" ? 9.5 + Math.random() * 5.5 :
-        mode === "embers" ? -(0.34 + Math.random() * 0.58) :
+        mode === "sakura" ? 0.65 + Math.random() * 0.82 :
+        mode === "snow" ? 0.55 + Math.random() * 0.92 :
+        mode === "rain" ? 9.5 + Math.random() * 5.2 :
+        mode === "embers" ? -(0.34 + Math.random() * 0.56) :
         (Math.random() - 0.5) * 0.14,
       phase: Math.random() * Math.PI * 2,
       rot: Math.random() * Math.PI * 2,
@@ -60,6 +65,8 @@ function AmbientParticleCanvas({ mode }: { mode: CanvasAmbientMode }) {
     }));
 
     const render = () => {
+      rafId = 0;
+      if (document.hidden) return;
       ctx.clearRect(0, 0, canvas.width, canvas.height);
       for (const p of particles) {
         p.phase += 0.025;
@@ -86,8 +93,6 @@ function AmbientParticleCanvas({ mode }: { mode: CanvasAmbientMode }) {
           ctx.beginPath();
           ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
           ctx.fillStyle = `rgba(235, 245, 255, ${(alpha * 0.78).toFixed(2)})`;
-          ctx.shadowBlur = 8;
-          ctx.shadowColor = "rgba(186, 224, 255, 0.55)";
           ctx.fill();
         } else if (mode === "rain") {
           ctx.strokeStyle = `rgba(118, 208, 255, ${(0.22 + (p.r / 30) * 0.25).toFixed(2)})`;
@@ -100,41 +105,55 @@ function AmbientParticleCanvas({ mode }: { mode: CanvasAmbientMode }) {
           ctx.beginPath();
           ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
           ctx.fillStyle = `rgba(224, 108, 56, ${alpha.toFixed(2)})`;
-          ctx.shadowBlur = 10;
-          ctx.shadowColor = "rgba(224, 108, 56, 0.65)";
           ctx.fill();
         } else {
           ctx.beginPath();
           ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
           ctx.fillStyle = `rgba(216, 232, 255, ${(alpha * 0.78).toFixed(2)})`;
-          ctx.shadowBlur = 6;
-          ctx.shadowColor = "rgba(84, 204, 149, 0.45)";
           ctx.fill();
         }
       }
-      ctx.shadowBlur = 0;
       rafId = window.requestAnimationFrame(render);
     };
-    rafId = window.requestAnimationFrame(render);
+
+    const onVisibility = () => {
+      if (!document.hidden && !rafId) {
+        rafId = window.requestAnimationFrame(render);
+      }
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+    if (!document.hidden) rafId = window.requestAnimationFrame(render);
 
     return () => {
       window.cancelAnimationFrame(rafId);
-      window.removeEventListener("resize", resize);
+      window.clearTimeout(resizeTimer);
+      window.removeEventListener("resize", onResize);
+      document.removeEventListener("visibilitychange", onVisibility);
     };
   }, [mode]);
 
   return <canvas ref={canvasRef} className="tc-ambient-canvas" aria-hidden="true" />;
 }
 
-/** Interactive overlay canvas for Cursor Trails + Click Ripples + Completion Celebrations */
+/** Demand-driven overlay canvas: runs rAF ONLY while particles are active or cursor glow is moving. */
 function InteractiveFxCanvas({
   cursorEffect,
   rippleEnabled,
+  pendingCelebration,
+  onCelebrationIdle,
 }: {
   cursorEffect: CursorEffectId;
   rippleEnabled: boolean;
+  pendingCelebration: { id: number; kind: CelebrationEffectId } | null;
+  onCelebrationIdle?: () => void;
 }) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const spawnRef = useRef<((kind: CelebrationEffectId) => void) | null>(null);
+  const idleCbRef = useRef(onCelebrationIdle);
+
+  useEffect(() => {
+    idleCbRef.current = onCelebrationIdle;
+  }, [onCelebrationIdle]);
 
   useEffect(() => {
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
@@ -144,12 +163,17 @@ function InteractiveFxCanvas({
     if (!ctx) return;
 
     let rafId = 0;
+    let resizeTimer = 0;
     const resize = () => {
       canvas.width = window.innerWidth;
       canvas.height = window.innerHeight;
     };
+    const onResize = () => {
+      window.clearTimeout(resizeTimer);
+      resizeTimer = window.setTimeout(resize, 120);
+    };
     resize();
-    window.addEventListener("resize", resize);
+    window.addEventListener("resize", onResize, { passive: true });
 
     type FxParticle = {
       kind: "star" | "petal" | "confetti" | "ember" | "xp" | "ring";
@@ -169,6 +193,14 @@ function InteractiveFxCanvas({
     const items: FxParticle[] = [];
     const pointer = { x: -999, y: -999, rx: -999, ry: -999, active: false };
     let lastEmit = 0;
+    const tracksPointer = cursorEffect !== "none";
+    const tracksClick = rippleEnabled || cursorEffect === "reticle";
+
+    const scheduleFrame = () => {
+      if (!rafId && !document.hidden) {
+        rafId = window.requestAnimationFrame(render);
+      }
+    };
 
     const spawnCelebration = (kind: CelebrationEffectId) => {
       const cx = window.innerWidth * 0.5;
@@ -197,7 +229,7 @@ function InteractiveFxCanvas({
             : kind === "pixel-xp"
               ? ["#ffd866", "#54cc95", "#60a5fa", "#f472b6"]
               : ["#f97316", "#54cc95", "#60a5fa", "#f472b6", "#facc15", "#a78bfa"];
-      const total = kind === "pixel-xp" ? 36 : 58;
+      const total = kind === "pixel-xp" ? 36 : 54;
       for (let i = 0; i < total; i++) {
         const angle = (Math.PI * 2 * i) / total + (Math.random() - 0.5) * 0.35;
         const speed = 2.8 + Math.random() * 6.5;
@@ -208,19 +240,16 @@ function InteractiveFxCanvas({
           vx: Math.cos(angle) * speed,
           vy: Math.sin(angle) * speed - (kind === "ember-sparks" ? 3.2 : 2.2),
           life: 0,
-          maxLife: 56 + Math.random() * 36,
+          maxLife: 54 + Math.random() * 32,
           size: kind === "sakura-burst" ? 5 + Math.random() * 4 : 4 + Math.random() * 4.5,
           color: colors[i % colors.length],
           rot: Math.random() * Math.PI * 2,
           vrot: (Math.random() - 0.5) * 0.22,
         });
       }
+      scheduleFrame();
     };
-
-    const onCelebration = (ev: Event) => {
-      const detail = (ev as CustomEvent<{ kind?: CelebrationEffectId }>).detail;
-      spawnCelebration(detail?.kind ?? "confetti");
-    };
+    spawnRef.current = spawnCelebration;
 
     const onPointerMove = (e: PointerEvent) => {
       pointer.x = e.clientX;
@@ -230,75 +259,84 @@ function InteractiveFxCanvas({
         pointer.ry = e.clientY;
         pointer.active = true;
       }
-      if (cursorEffect !== "sparkle" && cursorEffect !== "sakura") return;
-      const now = performance.now();
-      if (now - lastEmit < 28) return;
-      lastEmit = now;
-      const palette =
-        cursorEffect === "sakura"
-          ? ["#ffb7d5", "#ff96bf", "#ffe0ec"]
-          : ["#ffd88a", "#e06c38", "#7dd3fc", "#54cc95"];
-      items.push({
-        kind: cursorEffect === "sakura" ? "petal" : "star",
-        x: e.clientX + (Math.random() - 0.5) * 8,
-        y: e.clientY + (Math.random() - 0.5) * 8,
-        vx: (Math.random() - 0.5) * 1.1,
-        vy: cursorEffect === "sakura" ? 0.65 + Math.random() * 0.9 : (Math.random() - 0.6) * 1.1,
-        life: 0,
-        maxLife: 34 + Math.random() * 18,
-        size: cursorEffect === "sakura" ? 4.5 + Math.random() * 3.5 : 3.2 + Math.random() * 3,
-        color: palette[Math.floor(Math.random() * palette.length)],
-        rot: Math.random() * Math.PI,
-        vrot: (Math.random() - 0.5) * 0.14,
-      });
+      if (cursorEffect === "sparkle" || cursorEffect === "sakura") {
+        const now = performance.now();
+        if (now - lastEmit >= 28) {
+          lastEmit = now;
+          const palette =
+            cursorEffect === "sakura"
+              ? ["#ffb7d5", "#ff96bf", "#ffe0ec"]
+              : ["#ffd88a", "#e06c38", "#7dd3fc", "#54cc95"];
+          items.push({
+            kind: cursorEffect === "sakura" ? "petal" : "star",
+            x: e.clientX + (Math.random() - 0.5) * 8,
+            y: e.clientY + (Math.random() - 0.5) * 8,
+            vx: (Math.random() - 0.5) * 1.1,
+            vy: cursorEffect === "sakura" ? 0.65 + Math.random() * 0.9 : (Math.random() - 0.6) * 1.1,
+            life: 0,
+            maxLife: 32 + Math.random() * 16,
+            size: cursorEffect === "sakura" ? 4.5 + Math.random() * 3.5 : 3.2 + Math.random() * 3,
+            color: palette[Math.floor(Math.random() * palette.length)],
+            rot: Math.random() * Math.PI,
+            vrot: (Math.random() - 0.5) * 0.14,
+          });
+        }
+      }
+      scheduleFrame();
     };
 
     const onPointerDown = (e: PointerEvent) => {
-      if (rippleEnabled || cursorEffect === "reticle") {
-        items.push({
-          kind: "ring",
-          x: e.clientX,
-          y: e.clientY,
-          vx: 0,
-          vy: 0,
-          life: 0,
-          maxLife: 28,
-          size: 8,
-          color: cursorEffect === "reticle" ? "#54cc95" : "#e06c38",
-          rot: 0,
-          vrot: 0,
-        });
-      }
+      items.push({
+        kind: "ring",
+        x: e.clientX,
+        y: e.clientY,
+        vx: 0,
+        vy: 0,
+        life: 0,
+        maxLife: 28,
+        size: 8,
+        color: cursorEffect === "reticle" ? "#54cc95" : "#e06c38",
+        rot: 0,
+        vrot: 0,
+      });
+      scheduleFrame();
     };
 
-    window.addEventListener(CELEBRATION_EVENT, onCelebration);
-    window.addEventListener("pointermove", onPointerMove, { passive: true });
-    window.addEventListener("pointerdown", onPointerDown, { passive: true });
+    if (tracksPointer) window.addEventListener("pointermove", onPointerMove, { passive: true });
+    if (tracksClick) window.addEventListener("pointerdown", onPointerDown, { passive: true });
 
     const render = () => {
+      rafId = 0;
+      if (document.hidden) return;
       ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-      if (pointer.active && cursorEffect === "spotlight") {
-        pointer.rx += (pointer.x - pointer.rx) * 0.18;
-        pointer.ry += (pointer.y - pointer.ry) * 0.18;
-        const grad = ctx.createRadialGradient(pointer.rx, pointer.ry, 0, pointer.rx, pointer.ry, 180);
-        grad.addColorStop(0, "rgba(224, 108, 56, 0.13)");
-        grad.addColorStop(0.55, "rgba(84, 204, 149, 0.05)");
-        grad.addColorStop(1, "rgba(224, 108, 56, 0)");
-        ctx.fillStyle = grad;
-        ctx.fillRect(pointer.rx - 180, pointer.ry - 180, 360, 360);
-      } else if (pointer.active && cursorEffect === "reticle") {
-        pointer.rx += (pointer.x - pointer.rx) * 0.22;
-        pointer.ry += (pointer.y - pointer.ry) * 0.22;
-        ctx.strokeStyle = "rgba(84, 204, 149, 0.58)";
-        ctx.lineWidth = 1.4;
-        ctx.beginPath();
-        ctx.arc(pointer.rx, pointer.ry, 15, 0, Math.PI * 2);
-        ctx.stroke();
-        ctx.fillStyle = "rgba(224, 108, 56, 0.85)";
-        ctx.beginPath();
-        ctx.arc(pointer.x, pointer.y, 2.2, 0, Math.PI * 2);
-        ctx.fill();
+      let keepRunning = false;
+      if (pointer.active && (cursorEffect === "spotlight" || cursorEffect === "reticle")) {
+        const dx = pointer.x - pointer.rx;
+        const dy = pointer.y - pointer.ry;
+        const factor = cursorEffect === "reticle" ? 0.22 : 0.18;
+        pointer.rx += dx * factor;
+        pointer.ry += dy * factor;
+        if (Math.abs(dx) > 0.4 || Math.abs(dy) > 0.4) keepRunning = true;
+
+        if (cursorEffect === "spotlight") {
+          const grad = ctx.createRadialGradient(pointer.rx, pointer.ry, 0, pointer.rx, pointer.ry, 180);
+          grad.addColorStop(0, "rgba(224, 108, 56, 0.13)");
+          grad.addColorStop(0.55, "rgba(84, 204, 149, 0.05)");
+          grad.addColorStop(1, "rgba(224, 108, 56, 0)");
+          ctx.fillStyle = grad;
+          ctx.fillRect(pointer.rx - 180, pointer.ry - 180, 360, 360);
+        } else {
+          ctx.strokeStyle = "rgba(84, 204, 149, 0.58)";
+          ctx.lineWidth = 1.4;
+          ctx.beginPath();
+          ctx.arc(pointer.rx, pointer.ry, 15, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.fillStyle = "rgba(224, 108, 56, 0.85)";
+          ctx.beginPath();
+          ctx.arc(pointer.x, pointer.y, 2.2, 0, Math.PI * 2);
+          ctx.fill();
+        }
       }
 
       for (let i = items.length - 1; i >= 0; i--) {
@@ -329,8 +367,6 @@ function InteractiveFxCanvas({
           ctx.font = "700 20px 'Silkscreen', 'JetBrains Mono', monospace";
           ctx.textAlign = "center";
           ctx.fillStyle = p.color;
-          ctx.shadowBlur = 12;
-          ctx.shadowColor = "rgba(255, 216, 102, 0.7)";
           ctx.fillText(p.text, p.x, p.y);
         } else if (p.kind === "star") {
           ctx.translate(p.x, p.y);
@@ -360,49 +396,77 @@ function InteractiveFxCanvas({
         ctx.restore();
       }
 
-      rafId = window.requestAnimationFrame(render);
+      if (items.length > 0 || keepRunning) {
+        rafId = window.requestAnimationFrame(render);
+      } else if (!tracksPointer && !tracksClick) {
+        idleCbRef.current?.();
+      }
     };
-    rafId = window.requestAnimationFrame(render);
 
     return () => {
+      spawnRef.current = null;
       window.cancelAnimationFrame(rafId);
-      window.removeEventListener("resize", resize);
-      window.removeEventListener(CELEBRATION_EVENT, onCelebration);
-      window.removeEventListener("pointermove", onPointerMove);
-      window.removeEventListener("pointerdown", onPointerDown);
+      window.clearTimeout(resizeTimer);
+      window.removeEventListener("resize", onResize);
+      if (tracksPointer) window.removeEventListener("pointermove", onPointerMove);
+      if (tracksClick) window.removeEventListener("pointerdown", onPointerDown);
     };
   }, [cursorEffect, rippleEnabled]);
+
+  useEffect(() => {
+    if (pendingCelebration) {
+      spawnRef.current?.(pendingCelebration.kind);
+    }
+  }, [pendingCelebration]);
 
   return <canvas ref={canvasRef} className="tc-interactive-fx-canvas" aria-hidden="true" />;
 }
 
+/** Zero-re-render GPU-composited scroll progress ribbon */
 function ScrollProgressRibbon() {
-  const [pct, setPct] = useState(0);
+  const fillRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
-    const update = (target?: EventTarget | null) => {
+    let rafId = 0;
+    let lastTarget: EventTarget | null = null;
+    const flush = () => {
+      rafId = 0;
+      const fill = fillRef.current;
+      if (!fill) return;
       const el =
-        target instanceof HTMLElement && target.scrollHeight > target.clientHeight
-          ? target
+        lastTarget instanceof HTMLElement && lastTarget.scrollHeight > lastTarget.clientHeight
+          ? lastTarget
           : document.querySelector("main") || document.documentElement;
       const maxScroll = Math.max(1, el.scrollHeight - el.clientHeight);
-      setPct(Math.min(100, Math.max(0, (el.scrollTop / maxScroll) * 100)));
+      const ratio = Math.min(1, Math.max(0, el.scrollTop / maxScroll));
+      fill.style.transform = `scaleX(${ratio.toFixed(4)})`;
     };
-    const onScroll = (e: Event) => update(e.target);
+    const onScroll = (e: Event) => {
+      lastTarget = e.target;
+      if (!rafId) rafId = window.requestAnimationFrame(flush);
+    };
     window.addEventListener("scroll", onScroll, { passive: true, capture: true });
-    update();
-    return () => window.removeEventListener("scroll", onScroll, true);
+    flush();
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      window.removeEventListener("scroll", onScroll, true);
+    };
   }, []);
 
   return (
     <div className="tc-scroll-ribbon" aria-hidden="true">
-      <div className="tc-scroll-ribbon-fill" style={{ width: `${pct.toFixed(1)}%` }} />
+      <div
+        ref={fillRef}
+        className="tc-scroll-ribbon-fill"
+        style={{ width: "100%", transform: "scaleX(0)", transformOrigin: "left center" }}
+      />
     </div>
   );
 }
 
 export function VisualThemeProvider() {
   const [prefs, setPrefs] = useState<VisualPreferences | null>(null);
+  const [celebration, setCelebration] = useState<{ id: number; kind: CelebrationEffectId } | null>(null);
 
   useEffect(() => {
     const sync = () => {
@@ -411,17 +475,26 @@ export function VisualThemeProvider() {
       setPrefs(next);
     };
     sync();
+    const onCelebration = (ev: Event) => {
+      const detail = (ev as CustomEvent<{ kind?: CelebrationEffectId }>).detail;
+      setCelebration({ id: Date.now() + Math.random(), kind: detail?.kind ?? "confetti" });
+    };
     window.addEventListener(VISUAL_EVENT, sync);
     window.addEventListener("storage", sync);
+    window.addEventListener(CELEBRATION_EVENT, onCelebration);
     return () => {
       window.removeEventListener(VISUAL_EVENT, sync);
       window.removeEventListener("storage", sync);
+      window.removeEventListener(CELEBRATION_EVENT, onCelebration);
     };
   }, []);
 
   const effect: AmbientEffectId = prefs?.ambientEffect ?? "none";
   const isCanvasAmbient =
     effect === "starlight" || effect === "embers" || effect === "sakura" || effect === "snow" || effect === "rain";
+  const cursorEffect: CursorEffectId = prefs?.cursorEffect ?? "none";
+  const rippleEnabled = prefs?.motionPreset === "ripple";
+  const needFxCanvas = cursorEffect !== "none" || rippleEnabled || celebration !== null;
 
   return (
     <>
@@ -439,10 +512,14 @@ export function VisualThemeProvider() {
       {effect === "aurora" && <div className="tc-ambient-aurora" aria-hidden="true" />}
       {effect === "matrix" && <div className="tc-ambient-matrix" aria-hidden="true" />}
       {prefs?.scrollEffect === "progress-bar" && <ScrollProgressRibbon />}
-      <InteractiveFxCanvas
-        cursorEffect={prefs?.cursorEffect ?? "none"}
-        rippleEnabled={prefs?.motionPreset === "ripple"}
-      />
+      {needFxCanvas && (
+        <InteractiveFxCanvas
+          cursorEffect={cursorEffect}
+          rippleEnabled={rippleEnabled}
+          pendingCelebration={celebration}
+          onCelebrationIdle={() => setCelebration(null)}
+        />
+      )}
     </>
   );
 }

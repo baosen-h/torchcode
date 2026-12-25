@@ -222,9 +222,6 @@ export function ArchitectureOverview() {
             </Link>
           </div>
         </header>
-        <blockquote className="architecture-motto">
-          {locale === "zh-CN" ? "凡能被客观衡量的，就一定能被优化。" : "Anything that can be measured objectively can always be improved."}
-        </blockquote>
         <section className="architecture-board" aria-label={t("TorchCode 架构图")}>
           <div className="architecture-flow">
             <div className="architecture-route-heading">

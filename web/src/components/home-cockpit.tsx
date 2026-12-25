@@ -1,5 +1,6 @@
 "use client";
 
+import "@/app/home.css";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
@@ -11,7 +12,6 @@ import {
   Clock3,
   Cpu,
   FileText,
-  Flame,
   FolderKanban,
   Grid2x2,
   Layers,
@@ -176,10 +176,6 @@ export function HomeCockpit({
       <div className="home-stack">
         <section className="home-hero" aria-label={zh ? "学习工作台总览" : "Workspace Overview"}>
           <div className="home-hero-copy">
-            <span className="home-hero-kicker">
-              <Flame size={13} aria-hidden="true" />
-              {zh ? "TORCHCODE · PYTORCH & SYSTEMS WORKSPACE" : "TORCHCODE · PYTORCH & SYSTEMS WORKSPACE"}
-            </span>
             <h1>
               {t("从论文与算子到可运行项目，一处完成。")}
             </h1>

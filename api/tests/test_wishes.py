@@ -541,7 +541,7 @@ class WishPoolTests(unittest.TestCase):
 
         self.assertEqual(infer_wish_scope("换另一台电脑也能一键安装运行 WSL GPU 环境"), "ops")
         self.assertEqual(infer_wish_scope("文档标准清单有很多旧的日报文档"), "docs")
-        self.assertEqual(infer_wish_scope("支持 C++ 刷题与测试用例沙箱"), "course")
+        self.assertEqual(infer_wish_scope("支持 PyTorch 刷题与测试用例沙箱"), "course")
         self.assertEqual(infer_wish_scope("后端 SQLite 数据库 API 401 鉴权报错"), "api")
         self.assertEqual(infer_wish_scope("导航栏图标和按钮对齐更好看一点"), "ui")
 

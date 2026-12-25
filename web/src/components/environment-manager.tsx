@@ -455,7 +455,7 @@ export function EnvironmentManager() {
       "",
       extraNeed
         ? `本次需求：${extraNeed}`
-        : "本次需求：请帮我检查并补齐 VPS 上做题所需的 C/C++（gcc/g++）或常用 Python 科学计算包，安装完成后验证可正常编译/导入。",
+        : "本次需求：请帮我检查并补齐 VPS 上做题所需的常用 Python 科学计算包，安装完成后验证可正常导入。",
     ].join("\n");
     try {
       await navigator.clipboard.writeText(prompt);
@@ -548,7 +548,7 @@ export function EnvironmentManager() {
                     <h2><Terminal size={16} aria-hidden="true" />{zh ? "VPS 已安装语言运行时（CPU 做题沙箱）" : "Installed VPS Language Runtimes (CPU Sandbox)"}</h2>
                   </div>
                   <span className="muted" style={{ fontSize: 12 }}>
-                    {zh ? "GPU 训练环境仅在本机 PC 运行；VPS 负责 Python / C / C++ 等做题执行" : "GPU stays on your PC; VPS runs Python / C / C++ problem execution"}
+                    {zh ? "GPU 训练环境仅在本机 PC 运行；VPS 负责 Python 做题执行" : "GPU stays on your PC; VPS runs Python problem execution"}
                   </span>
                 </div>
                 <div className="companion-meta-pills" style={{ padding: "12px 18px 16px" }}>

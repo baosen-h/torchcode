@@ -221,6 +221,20 @@
   ],
   "changes": [
     {
+      "id": "code-line-ask-remove-cpp-quota-input-and-fluency",
+      "date": "2026-12-25",
+      "title": {
+        "zh-CN": "支持代码编辑器逐行/选中问 Web AI、移除 C/C++ 模块、许愿额度支持直接键入并全面清理冗余与卡顿",
+        "en": "Add line-level editor Ask Web AI, remove C/C++ paths, enable direct quota editing, and eliminate idle runtime bloat"
+      },
+      "summary": {
+        "zh-CN": "一次交付 5 项体验打磨与性能减法：1) 做题页代码编辑器新增「逐行/选中问 Web AI」：将光标点到任意代码行即可在编辑器顶栏一键点「问 L12」，拖选代码段时就近浮出「只问 L12–15」胶囊（并支持右键菜单与 Alt+Shift+A），弹窗自动带入带行号与 >>> 标亮的 ±8 行上下文；2) 彻底移除所有 C / C++ 沙箱编译、语言下拉框、VPS 工具链检测与出题规范说明，回归纯粹 Python / PyTorch 体验；3) 许愿池顶栏「允许消费前 N 位」改为可直接点击键入数字（支持回车提交、上下键微调、Esc 取消）；4) 删除总览页 `TORCHCODE · PYTORCH & SYSTEMS WORKSPACE` 顶标与架构页「凡能被客观衡量的，就一定能被优化。」横幅；5) 全面清理冗余与主线程卡顿：移除无特效时常驻全屏 60fps 的 `<canvas>` 空转循环与每粒子 `shadowBlur`，滚动进度条改纯 GPU `scaleX` 零重渲染，许愿池无运行中任务时停用 1 秒整页刷新计时器，将 `home.css` 从全局移回首页按需加载，剔除 `/wishlist` `/visual-assets` `/environments` 的无效题库拉取，删掉 `globals.css` 中 310 行已废弃 `/plugins` 死样式，并为题库长表开启 `content-visibility: auto`。",
+        "en": "Delivered five UX and fluency upgrades: 1) Added line-level and selection-level Ask Web AI inside the Monaco code editor (header button `Ask L12`, floating selection pill `Ask L12–15`, right-click action & Alt+Shift+A) with line-numbered ±8 line `>>>` context in the focused prompt; 2) Removed all C/C++ sandbox execution, language dropdown, VPS toolchain checks, and format-guide rules to keep TorchCode focused on Python/PyTorch; 3) Turned the Wish Pool quota display into a directly editable numeric input (Enter/blur to commit, ArrowUp/Down to step, Escape to cancel); 4) Removed the Overview hero kicker pill and the Architecture motto banner; 5) Eliminated major runtime overhead and dead code: stopped the always-on 60fps full-viewport `<canvas>` loop when cursor/ripple FX are off, paused ambient canvases when hidden and removed per-particle `shadowBlur`, switched the scroll progress ribbon to zero-rerender `scaleX`, stopped WishlistBoard's idle 1Hz full-page timer when no wish is running, scoped `home.css` out of the global layout, skipped `/api/library` fetches on non-library pages, deleted 310 lines of dead `/plugins` CSS from `globals.css`, and added `content-visibility: auto` to problem table rows."
+      },
+      "problemKey": "torchcode-build.editor-line-context-window",
+      "problemId": "custom_c2db8338c5305359bc3a207a9c6bdef7"
+    },
+    {
       "id": "askai-memory-font-metrics-ui-surfaces-and-pager",
       "date": "2026-12-25",
       "title": {

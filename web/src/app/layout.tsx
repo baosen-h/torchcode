@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import { Inter, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
 import "./library.css";
-import "./home.css";
 import "./theme-harborline.css";
 import { TooltipProvider } from "@/components/primitives";
 import { ThemedToaster } from "@/components/themed-toaster";

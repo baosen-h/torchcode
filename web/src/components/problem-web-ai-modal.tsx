@@ -24,7 +24,9 @@ export type ProblemWebAiScope = "full" | "focused";
 export type FocusedSnippet = {
   id?: string;
   quote: string;
-  section: "problem" | "solution";
+  section: "problem" | "solution" | "my_code";
+  lineStart?: number;
+  lineEnd?: number;
   note?: string;
   prefix?: string;
   suffix?: string;
@@ -330,6 +332,32 @@ function extractSurroundingContext(
   return text ? { text, lang: "text" } : null;
 }
 
+function extractCodeSurroundingContext(
+  code: string,
+  lineStart?: number,
+  lineEnd?: number,
+  radius = 8,
+): { text: string; lang: string } | null {
+  const src = (code || "").replace(/\r\n/g, "\n");
+  if (!src.trim()) return null;
+  const lines = src.split("\n");
+  if (!lineStart || lineStart < 1 || lineStart > lines.length) return null;
+  const startIdx = Math.max(0, lineStart - 1);
+  const endIdx = Math.min(lines.length - 1, Math.max(startIdx, (lineEnd ?? lineStart) - 1));
+  const lo = Math.max(0, startIdx - radius);
+  const hi = Math.min(lines.length, endIdx + radius + 1);
+  const pad = String(hi).length;
+  const formatted = lines
+    .slice(lo, hi)
+    .map((ln, offset) => {
+      const num = lo + offset + 1;
+      const mark = num >= startIdx + 1 && num <= endIdx + 1 ? ">>>" : "   ";
+      return `${mark} ${String(num).padStart(pad, " ")} | ${ln}`;
+    })
+    .join("\n");
+  return formatted ? { text: formatted, lang: "python" } : null;
+}
+
 function clip(text: string, budget: number): string {
   const trimmed = (text || "").trim();
   if (!trimmed) return "";
@@ -425,17 +453,37 @@ export function buildProblemWebAiPrompt(input: ProblemWebAiInput): string {
 
   if (input.scope === "focused" && input.focusedSnippet?.quote.trim()) {
     const snip = input.focusedSnippet;
-    const sourceLabel = snip.section === "solution" ? "题解" : "题目描述";
-    const sourceBody = snip.section === "solution" ? input.solution : input.description;
+    const isMyCode = snip.section === "my_code";
+    const lineTag =
+      isMyCode && snip.lineStart
+        ? snip.lineEnd && snip.lineEnd > snip.lineStart
+          ? `第 ${snip.lineStart}–${snip.lineEnd} 行`
+          : `第 ${snip.lineStart} 行`
+        : "";
+    const sourceLabel = isMyCode
+      ? lineTag
+        ? `我的代码 · ${lineTag}`
+        : "我的代码"
+      : snip.section === "solution"
+        ? "题解"
+        : "题目描述";
+    const sourceBody = isMyCode
+      ? input.code
+      : snip.section === "solution"
+        ? input.solution
+        : input.description;
     const surrounding = input.includeSurroundingContext
-      ? extractSurroundingContext(sourceBody, snip, 10)
+      ? isMyCode
+        ? extractCodeSurroundingContext(input.code, snip.lineStart, snip.lineEnd, 8) ??
+          extractSurroundingContext(input.code, snip, 8)
+        : extractSurroundingContext(sourceBody, snip, 10)
       : null;
     const question = (input.focusedQuestion || "").trim();
     const note = (snip.note || "").trim();
     const lines: string[] = [
       isVisual
-        ? `# 单段精准图解（${input.title} · ${sourceLabel}片段 · ${visualStyle.labelZh}风）`
-        : `# 单段精准讲解（${input.title} · ${sourceLabel}片段）`,
+        ? `# 单段精准图解（${input.title} · ${sourceLabel} · ${visualStyle.labelZh}风）`
+        : `# 单段精准讲解（${input.title} · ${sourceLabel}）`,
       "",
       "**回答原则：只聚焦下面选中的这一小段代码/文字，禁止泛泛重讲整道题；简短清晰、分点直击本质，每条 ≤ 2–3 句，关键结论/公式加粗。**",
       "",
@@ -452,6 +500,14 @@ export function buildProblemWebAiPrompt(input: ProblemWebAiInput): string {
           allowSpoiler: snip.section === "solution" || input.includeSolution,
         }),
       );
+    } else if (isMyCode) {
+      lines.push(
+        "",
+        "请只针对下方「我写的代码行」按 3 点简洁回复：",
+        "1. **这行代码实际做了什么**：用 1–2 句直白解释它在当前上下文里的行为、张量形状/类型变化或状态影响。",
+        "2. **有没有 Bug / 潜在坑**：直接指出是否存在逻辑错误、维度错配、边界漏洞或更地道的 PyTorch 写法（若有问题给最小改动）。",
+        "3. **极小例子对照**：用 1 组具体小数字/小张量走一遍执行前后的结果。",
+      );
     } else {
       lines.push(
         "",
@@ -461,7 +517,7 @@ export function buildProblemWebAiPrompt(input: ProblemWebAiInput): string {
         "3. **举个极小例子**：用 1 个具体小数字/小张量走一遍，帮我瞬间看懂。",
       );
     }
-    lines.push(...section(`选中片段（来自${sourceLabel}）`, snip.quote.trim(), surrounding?.lang || "text"));
+    lines.push(...section(`选中片段（来自${sourceLabel}）`, snip.quote.trim(), isMyCode ? "python" : surrounding?.lang || "text"));
     if (note) lines.push(...section("我对这一处的笔记", note, "text"));
     if (surrounding && surrounding.text !== snip.quote.trim()) {
       lines.push(...section("紧邻上下文（仅作参照）", clip(surrounding.text, 2800), surrounding.lang));
@@ -662,10 +718,16 @@ export function ProblemWebAiModal({
   }, [annotations, selectedAnnotationIds]);
   const hasSurroundingSnippet = useMemo(() => {
     if (!activeFocus?.quote.trim()) return false;
+    if (activeFocus.section === "my_code") {
+      const surrounding =
+        extractCodeSurroundingContext(code, activeFocus.lineStart, activeFocus.lineEnd, 8) ??
+        extractSurroundingContext(code, activeFocus, 8);
+      return Boolean(surrounding && surrounding.text !== activeFocus.quote.trim());
+    }
     const src = activeFocus.section === "solution" ? solution : description;
     const surrounding = extractSurroundingContext(src, activeFocus, 10);
     return Boolean(surrounding && surrounding.text !== activeFocus.quote.trim());
-  }, [activeFocus, description, solution]);
+  }, [activeFocus, code, description, solution]);
 
   const copyLabel =
     mode === "patch"
@@ -1005,7 +1067,13 @@ export function ProblemWebAiModal({
                   <div className="problem-ai-focus-head">
                     <strong>{t("聚焦片段（不附带整题冗长内容）")}</strong>
                     <span className="problem-ai-focus-source">
-                      {t(activeFocus.section === "solution" ? "来自题解" : "来自题干")}
+                      {activeFocus.section === "my_code"
+                        ? activeFocus.lineStart
+                          ? activeFocus.lineEnd && activeFocus.lineEnd > activeFocus.lineStart
+                            ? t("来自我的代码 · L{0}–{1}", activeFocus.lineStart, activeFocus.lineEnd)
+                            : t("来自我的代码 · L{0}", activeFocus.lineStart)
+                          : t("来自我的代码")
+                        : t(activeFocus.section === "solution" ? "来自题解" : "来自题干")}
                     </span>
                   </div>
                   <pre className="problem-ai-focus-quote"><code>{activeFocus.quote}</code></pre>

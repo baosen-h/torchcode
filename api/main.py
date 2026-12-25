@@ -26,7 +26,7 @@ sys.path.append(str(Path(__file__).resolve().parent.parent))
 from api.auth import AccountStore, add_authentication, configured_origin
 from api.problem_annotations import ProblemAnnotation, create_problem_annotations_router
 from api.wishes import create_wish_router, wish_agent_token, wish_store_for
-from api.custom_runner import run_custom_code, run_builtin_code as execute_code, run_c_or_cpp_code
+from api.custom_runner import run_custom_code, run_builtin_code as execute_code
 from api.environments import EnvironmentManager, EnvironmentBusyError
 from api.environment_routes import create_environment_router
 from api.documents import create_document_router, read_document_text
@@ -255,7 +255,6 @@ class ProblemPack(BaseModel):
 class SubmitRequest(BaseModel):
     code: str = Field(max_length=MAX_TEXT_LENGTH)
     tests_revision: int | None = Field(default=None, ge=0)
-    language: Literal["python", "c", "cpp"] = "python"
 
 
 class LegacyRecords(BaseModel):
@@ -1058,12 +1057,6 @@ def create_app(database_path=None, environment_manager=None):
     @application.post("/api/submit/{task_id}")
     def submit_code(task_id: str, request: SubmitRequest):
         task = task_details(task_id)
-        if request.language in ("c", "cpp"):
-            result = run_c_or_cpp_code(request.code, language=request.language)
-            if task["progress"]["status"] != "solved":
-                result["progress"] = store.update_progress(task_id, {"status": "attempted"}, "tests")
-            _record_run_event(task_id, result)
-            return result
         if task["source"] == "custom":
             if request.tests_revision is not None and request.tests_revision != task["tests_revision"]:
                 raise HTTPException(status_code=409, detail="测试用例已更新，请刷新后重新运行")

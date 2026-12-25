@@ -101,8 +101,6 @@ export function formatCodeLanguage(className: string): string {
     ts: "TypeScript",
     tsx: "TSX",
     jsx: "JSX",
-    cpp: "C++",
-    c: "C",
     sh: "Shell",
     bash: "Bash",
     ps1: "PowerShell",

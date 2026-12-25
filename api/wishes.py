@@ -56,11 +56,11 @@ def infer_wish_scope(title: str, spec_md: str = "") -> WishScope:
             "document", "文档", "notes", "笔记", "批注", "pdf", "阅读",
         ) if kw in text
     )
-    # 3. Problem Bank / Course / Import / Multi-language Coding
+    # 3. Problem Bank / Course / Import / Coding
     course_hits = sum(
         1 for kw in (
             "random problem", "随机推荐", "题库", "题目", "批量导入", "problem-import",
-            "other type code", "c++", "题解", "题集", "study plan", "webai code",
+            "题解", "题集", "study plan", "webai code", "刷题", "测试用例",
         ) if kw in text
     )
     # 4. API / Persistence / Prompt / Data State

@@ -559,7 +559,7 @@ textarea.field { resize: vertical; }
 .problem-table th { background: color-mix(in srgb, var(--surface-2) 44%, var(--surface-1)); color: var(--ink-2); font-weight: 560; font-size: 12px; padding: 9px 16px; border-block: 1px solid var(--border-subtle); letter-spacing: 0.02em; }
 .problem-table td { padding: 10px 16px; border-bottom: 1px solid var(--border-subtle); vertical-align: middle; }
 .problem-table tr:last-child td { border-bottom: none; }
-.problem-table tbody tr { transition: background 0.12s ease; }
+.problem-table tbody tr { transition: background 0.12s ease; content-visibility: auto; contain-intrinsic-size: 52px; }
 .problem-table tbody tr:hover { background: color-mix(in srgb, var(--surface-2) 60%, transparent); }
 .problem-table .status-column { width: 52px; padding-right: 4px; text-align: center; }
 .status-button { background: transparent; color: var(--ink-2); display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 6px; transition: background 0.12s, color 0.12s; }

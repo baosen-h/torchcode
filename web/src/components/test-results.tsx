@@ -48,13 +48,11 @@ export function TestResults({
   isSubmitting,
   onRunTests,
   code = "",
-  language = "python",
 }: {
   results: SubmissionResponse | null;
   isSubmitting: boolean;
   onRunTests?: () => void;
   code?: string;
-  language?: "python" | "c" | "cpp";
 }) {
   const { t, locale } = useLanguage();
   const zh = locale === "zh-CN";
@@ -126,11 +124,10 @@ export function TestResults({
     if (!results) return;
     const failedTestErr = tests.find((item) => !item.passed)?.error_msg || "";
     const errText = [results.error, failedTestErr, results.stderr].filter(Boolean).join("\n").slice(0, 2000);
-    const langName = language === "cpp" ? "C++" : language === "c" ? "C" : "Python";
     const prompt = [
       `# TorchCode VPS 装包/补环境提示词（请由 Agent 直接在 VPS 安装并验证）`,
       ``,
-      `我在 TorchCode 做题页使用 **${langName}** 运行代码时遇到环境/依赖报错，请你直接检查 VPS 运行环境并帮我安装缺失的包或编译器（无需让我手动操作）：`,
+      `我在 TorchCode 做题页使用 **Python** 运行代码时遇到环境/依赖报错，请你直接检查 VPS 运行环境并帮我安装缺失的包（无需让我手动操作）：`,
       ``,
       `## 报错输出`,
       "```text",
@@ -138,7 +135,7 @@ export function TestResults({
       "```",
       ``,
       `## 当前代码`,
-      "```" + (language === "cpp" ? "cpp" : language),
+      "```python",
       code.slice(0, 4000),
       "```",
     ].join("\n");
@@ -172,7 +169,7 @@ export function TestResults({
             <button
               type="button"
               className="button button-small"
-              title={zh ? "缺包或缺少 C/C++ 编译器时，一键复制提示词让 Agent 直接在 VPS 安装" : "Copy prompt for Agent to install missing packages or compiler on VPS"}
+              title={zh ? "缺包或依赖报错时，一键复制提示词让 Agent 直接在 VPS 安装" : "Copy prompt for Agent to install missing Python packages on VPS"}
               onClick={() => void copyAgentFixEnvPrompt()}
             >
               <Copy size={12} />
