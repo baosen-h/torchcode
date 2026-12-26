@@ -1,0 +1,56 @@
+{
+  "change": {
+    "id": "visual-assets-bottom-category-pager",
+    "date": "2026-12-26",
+    "title": {
+      "zh-CN": "视觉资产库各分类页底部恢复一键翻类切换条（保留去「全部」直达分类设计）",
+      "en": "Add bottom category switcher bar across all Visual Assets Studio tabs while keeping direct category tabs"
+    },
+    "summary": {
+      "zh-CN": "响应许愿 `47c4b9f34437` 体验反馈：在保留去除「全部」混排、顶部直达分类胶囊的基础上，新增可复用组件 `VisualCategoryPager` 并接入组件与色板、字体资产、动效与特效、壁纸与背景、UI 图标库 5 个标签页底部。浏览完当前分类卡片后无需回滚至页面顶部，直接点击底部「上一页 / 分类直达按钮 / 下一页」即可切换分类并自动平滑回到页首。",
+      "en": "Addressed Round 2 feedback on wish `47c4b9f34437`: Added a reusable `VisualCategoryPager` at the bottom of all 5 Visual Assets Studio tabs (UI Craft, Fonts, Effects, Wallpapers, UI Icons) while preserving the clean top category pills without 'All' dumps. After scrolling through a category's cards, users can switch via Prev / direct category pills / Next at the bottom and smoothly scroll back to the top of the next category."
+    }
+  },
+  "problem": {
+    "key": "torchcode-build.bottom-category-pager-nav",
+    "title": "实现底部分类翻页导航器的上一类、下一类与当前索引定位",
+    "title_en": "Implement Bottom Category Pager Prev/Next Navigation State",
+    "difficulty": "Easy",
+    "categories": [
+      "Web 开发与数据工程/前端界面与交互设计"
+    ],
+    "description": "当页面底部提供分类翻页切换条时，给定有序分类列表 `categories` 与当前选中的分类 `active_id`，请实现 `pager_state(categories, active_id)` 返回字典 `{\"index\": i, \"total\": n, \"prev\": prev_id, \"next\": next_id}`（索引从 1 开始；首项时 `prev` 为 `None`，末项时 `next` 为 `None`；若 `active_id` 不在列表中则回退到首项）。\n\n### 函数签名\n```python\ndef pager_state(categories: list[str], active_id: str) -> dict[str, int | str | None]:\n    pass\n```\n\n### 行为要求\n- 若 `categories` 为空，抛出 `ValueError`。\n- 若 `active_id` 不存在于 `categories`，按第 1 项（索引 `0`）处理。\n- 返回 `index`（1-based）、`total`、`prev`（前一项 ID 或 `None`）、`next`（后一项 ID 或 `None`）。",
+    "description_en": "Given an ordered list of category IDs `categories` and `active_id`, implement `pager_state(categories, active_id)` returning `{\"index\": i, \"total\": n, \"prev\": prev_id, \"next\": next_id}` (1-based `index`, `None` at edges, falling back to index 0 if `active_id` is missing).\n\n### Signature\n```python\ndef pager_state(categories: list[str], active_id: str) -> dict[str, int | str | None]:\n    pass\n```\n\n### Requirements\n- Raise `ValueError` if `categories` is empty.\n- Fall back to the first category if `active_id` is not found.\n- Return 1-based `index`, `total`, `prev` (`None` on first item), and `next` (`None` on last item).",
+    "examples": [
+      {
+        "input": "pager_state(['ui', 'code'], 'ui')",
+        "output": "{'index': 1, 'total': 2, 'prev': None, 'next': 'code'}",
+        "explanation": "首项没有上一类，下一类为 'code'。",
+        "explanation_en": "First item has no previous category and 'code' as next."
+      }
+    ],
+    "initial_code": "# ✏️ YOUR IMPLEMENTATION HERE\n\ndef pager_state(categories: list[str], active_id: str) -> dict[str, int | str | None]:\n    pass\n",
+    "solution": "### 核心思路\n校验非空后查找下标（未命中回退 0），按边界计算 `prev` 与 `next`。\n\n### 完整代码\n```python\ndef pager_state(categories: list[str], active_id: str) -> dict[str, int | str | None]:\n    if not categories:\n        raise ValueError(\"categories must not be empty\")\n    idx = categories.index(active_id) if active_id in categories else 0\n    return {\n        \"index\": idx + 1,\n        \"total\": len(categories),\n        \"prev\": categories[idx - 1] if idx > 0 else None,\n        \"next\": categories[idx + 1] if idx + 1 < len(categories) else None,\n    }\n```\n\n### 复杂度分析\n时间 `O(n)`，空间 `O(1)`。",
+    "solution_en": "### Core Idea\nValidate non-empty list, locate index (defaulting to 0), and compute `prev` and `next` bounds.\n\n### Complete Code\n```python\ndef pager_state(categories: list[str], active_id: str) -> dict[str, int | str | None]:\n    if not categories:\n        raise ValueError(\"categories must not be empty\")\n    idx = categories.index(active_id) if active_id in categories else 0\n    return {\n        \"index\": idx + 1,\n        \"total\": len(categories),\n        \"prev\": categories[idx - 1] if idx > 0 else None,\n        \"next\": categories[idx + 1] if idx + 1 < len(categories) else None,\n    }\n```\n\n### Complexity Analysis\nTime `O(n)`, space `O(1)`.",
+    "test_cases": [
+      {
+        "id": "middle_and_edges",
+        "name": "首项、中间项与末项前后切换正确",
+        "enabled": true,
+        "code": "cats = ['suggest-toolbar', 'palette', 'card']\nassert pager_state(cats, 'suggest-toolbar') == {'index': 1, 'total': 3, 'prev': None, 'next': 'palette'}\nassert pager_state(cats, 'palette') == {'index': 2, 'total': 3, 'prev': 'suggest-toolbar', 'next': 'card'}\nassert pager_state(cats, 'card') == {'index': 3, 'total': 3, 'prev': 'palette', 'next': None}"
+      },
+      {
+        "id": "missing_id_falls_back",
+        "name": "未知分类 ID 安全回退首项",
+        "enabled": true,
+        "code": "assert pager_state(['ui', 'code'], 'all') == {'index': 1, 'total': 2, 'prev': None, 'next': 'code'}"
+      },
+      {
+        "id": "empty_raises",
+        "name": "空列表抛出 ValueError",
+        "enabled": true,
+        "code": "try:\n    pager_state([], 'ui')\n    assert False\nexcept ValueError:\n    pass"
+      }
+    ]
+  }
+}

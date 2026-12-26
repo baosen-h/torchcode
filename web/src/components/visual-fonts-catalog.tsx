@@ -11,6 +11,7 @@ import {
   type CodeFontId,
   type UiFontId,
 } from "@/lib/visual-assets";
+import { VisualCategoryPager } from "./visual-category-pager";
 
 type FontSpecimen = {
   id: UiFontId | CodeFontId;
@@ -257,34 +258,29 @@ export function VisualFontsCatalog({
 
   const uiFonts = FONT_CATALOG.filter((f) => f.role === "ui");
   const codeFonts = FONT_CATALOG.filter((f) => f.role === "code");
+  const fontCategories = [
+    { id: "ui" as const, label: zh ? `全站界面字体 (${uiFonts.length})` : `UI Typefaces (${uiFonts.length})` },
+    { id: "code" as const, label: zh ? `代码等宽字体 (${codeFonts.length})` : `Code Monospace (${codeFonts.length})` },
+  ];
 
   return (
     <section className="visual-fonts-section" aria-label={t("字体资产库")}>
       <div className="visual-filter-bar" role="tablist" aria-label={t("字体分类")}>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={fontTab === "ui"}
-          className={`visual-filter-pill${fontTab === "ui" ? " is-active" : ""}`}
-          onClick={() => {
-            playSfx("tick");
-            setFontTab("ui");
-          }}
-        >
-          {zh ? `全站界面字体 (${uiFonts.length})` : `UI Typefaces (${uiFonts.length})`}
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={fontTab === "code"}
-          className={`visual-filter-pill${fontTab === "code" ? " is-active" : ""}`}
-          onClick={() => {
-            playSfx("tick");
-            setFontTab("code");
-          }}
-        >
-          {zh ? `代码等宽字体 (${codeFonts.length})` : `Code Monospace (${codeFonts.length})`}
-        </button>
+        {fontCategories.map((cat) => (
+          <button
+            key={cat.id}
+            type="button"
+            role="tab"
+            aria-selected={fontTab === cat.id}
+            className={`visual-filter-pill${fontTab === cat.id ? " is-active" : ""}`}
+            onClick={() => {
+              playSfx("tick");
+              setFontTab(cat.id);
+            }}
+          >
+            {cat.label}
+          </button>
+        ))}
       </div>
 
       {fontTab === "ui" ? (
@@ -376,6 +372,13 @@ export function VisualFontsCatalog({
           </div>
         </>
       )}
+
+      <VisualCategoryPager
+        categories={fontCategories}
+        activeId={fontTab}
+        onChange={setFontTab}
+        label={zh ? "字体分类底部分页" : "Font category switcher"}
+      />
     </section>
   );
 }

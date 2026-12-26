@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { VisualCategoryPager } from "./visual-category-pager";
 import {
   Check,
   CloudRain,
@@ -462,18 +463,20 @@ export function VisualEffectsCatalog({
   const [transPlayKeys, setTransPlayKeys] = useState<Record<string, number>>({});
   const [sectionFilter, setSectionFilter] = useState<EffectSectionId>("motion");
 
+  const effectCategories = [
+    { id: "motion" as const, label: zh ? `交互手感 (${MOTION_PRESETS.length})` : `Hover & Click (${MOTION_PRESETS.length})` },
+    { id: "transition" as const, label: zh ? `转场 (${TRANSITION_PRESETS.length})` : `Transitions (${TRANSITION_PRESETS.length})` },
+    { id: "cursor" as const, label: zh ? `鼠标拖尾 (${CURSOR_EFFECTS.length})` : `Cursor (${CURSOR_EFFECTS.length})` },
+    { id: "style" as const, label: zh ? `文字边框 (${STYLE_EFFECTS.length})` : `Text & Rim (${STYLE_EFFECTS.length})` },
+    { id: "celebration" as const, label: zh ? `庆祝反馈 (${CELEBRATION_EFFECTS.length})` : `Celebration (${CELEBRATION_EFFECTS.length})` },
+    { id: "scroll" as const, label: zh ? `滚动动态 (${SCROLL_EFFECTS.length})` : `Scroll (${SCROLL_EFFECTS.length})` },
+    { id: "ambient" as const, label: zh ? `氛围天气 (${AMBIENT_EFFECTS.length})` : `Ambient (${AMBIENT_EFFECTS.length})` },
+  ];
+
   return (
     <section className="visual-effects-section" aria-label={t("动效与氛围特效库")}>
       <div className="visual-filter-bar" role="tablist" aria-label={t("动效分类")}>
-        {[
-          { id: "motion" as const, zh: `交互手感 (${MOTION_PRESETS.length})`, en: `Hover & Click (${MOTION_PRESETS.length})` },
-          { id: "transition" as const, zh: `转场 (${TRANSITION_PRESETS.length})`, en: `Transitions (${TRANSITION_PRESETS.length})` },
-          { id: "cursor" as const, zh: `鼠标拖尾 (${CURSOR_EFFECTS.length})`, en: `Cursor (${CURSOR_EFFECTS.length})` },
-          { id: "style" as const, zh: `文字边框 (${STYLE_EFFECTS.length})`, en: `Text & Rim (${STYLE_EFFECTS.length})` },
-          { id: "celebration" as const, zh: `庆祝反馈 (${CELEBRATION_EFFECTS.length})`, en: `Celebration (${CELEBRATION_EFFECTS.length})` },
-          { id: "scroll" as const, zh: `滚动动态 (${SCROLL_EFFECTS.length})`, en: `Scroll (${SCROLL_EFFECTS.length})` },
-          { id: "ambient" as const, zh: `氛围天气 (${AMBIENT_EFFECTS.length})`, en: `Ambient (${AMBIENT_EFFECTS.length})` },
-        ].map((tab) => (
+        {effectCategories.map((tab) => (
           <button
             key={tab.id}
             type="button"
@@ -485,7 +488,7 @@ export function VisualEffectsCatalog({
               setSectionFilter(tab.id);
             }}
           >
-            {zh ? tab.zh : tab.en}
+            {tab.label}
           </button>
         ))}
       </div>
@@ -891,6 +894,12 @@ export function VisualEffectsCatalog({
       </>
       )}
 
+      <VisualCategoryPager
+        categories={effectCategories}
+        activeId={sectionFilter}
+        onChange={setSectionFilter}
+        label={zh ? "动效分类底部分页" : "Motion & FX category switcher"}
+      />
     </section>
   );
 }

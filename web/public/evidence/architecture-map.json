@@ -218,6 +218,20 @@
   ],
   "changes": [
     {
+      "id": "visual-assets-bottom-category-pager",
+      "date": "2026-12-26",
+      "title": {
+        "zh-CN": "视觉资产库各分类页底部恢复一键翻类切换条（保留去「全部」直达分类设计）",
+        "en": "Add bottom category switcher bar across all Visual Assets Studio tabs while keeping direct category tabs"
+      },
+      "summary": {
+        "zh-CN": "响应许愿 `47c4b9f34437` 体验反馈：在保留去除「全部」混排、顶部直达分类胶囊的基础上，新增可复用组件 `VisualCategoryPager` 并接入组件与色板、字体资产、动效与特效、壁纸与背景、UI 图标库 5 个标签页底部。浏览完当前分类卡片后无需回滚至页面顶部，直接点击底部「上一页 / 分类直达按钮 / 下一页」即可切换分类并自动平滑回到页首。",
+        "en": "Addressed Round 2 feedback on wish `47c4b9f34437`: Added a reusable `VisualCategoryPager` at the bottom of all 5 Visual Assets Studio tabs (UI Craft, Fonts, Effects, Wallpapers, UI Icons) while preserving the clean top category pills without 'All' dumps. After scrolling through a category's cards, users can switch via Prev / direct category pills / Next at the bottom and smoothly scroll back to the top of the next category."
+      },
+      "problemKey": "torchcode-build.bottom-category-pager-nav",
+      "problemId": "custom_18e18160b93a5dfd8034345c970655ff"
+    },
+    {
       "id": "pdf-side-margin-fluency-and-visual-tabs",
       "date": "2026-12-26",
       "title": {

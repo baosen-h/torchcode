@@ -1221,14 +1221,16 @@ button.visual-effect-preview {
 
 .visual-pager-controls {
   display: inline-flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
 }
 
 .visual-pager-pages {
   display: inline-flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 4px;
+  gap: 6px;
 }
 
 .visual-pager-btn,

@@ -40,6 +40,7 @@ import {
 } from "@/lib/visual-assets";
 import { Slider } from "./primitives";
 import { VisualBrandCatalog } from "./visual-brand-catalog";
+import { VisualCategoryPager } from "./visual-category-pager";
 import { TOTAL_BRAND_EDITION_COUNT } from "@/lib/brand-editions";
 import { TOTAL_EFFECT_COUNT, VisualEffectsCatalog } from "./visual-effects-catalog";
 import { TOTAL_FONT_COUNT, VisualFontsCatalog } from "./visual-fonts-catalog";
@@ -151,6 +152,13 @@ export function VisualAssetsStudio() {
   const aiPersonaCount = builtInAssets.filter((item) => item.category === "ai-persona").length;
   const animeCount = builtInAssets.filter((item) => item.category === "anime").length;
   const craft3dCount = builtInAssets.filter((item) => item.category === "3d").length;
+
+  const wallpaperCategories = [
+    { id: "anime" as const, label: zh ? `经典动漫与游戏 (${animeCount})` : `Anime & Games (${animeCount})` },
+    { id: "ai-persona" as const, label: zh ? `AI 拟人角色 (${aiPersonaCount})` : `AI Personas (${aiPersonaCount})` },
+    { id: "3d" as const, label: zh ? `精密暗哑 3D (${craft3dCount})` : `Obsidian 3D (${craft3dCount})` },
+    { id: "custom" as const, label: zh ? `我的自定义 (${customs.length})` : `Custom (${customs.length})` },
+  ];
 
   const visibleItems = allItems.filter((item) => {
     if (category === "custom") return item.category === "custom";
@@ -573,14 +581,9 @@ export function VisualAssetsStudio() {
           </section>
         )}
 
-        {/* Direct category filter pills (no "All" dump or pagination) */}
+        {/* Direct category filter pills (no "All" dump) */}
         <div className="visual-filter-bar" role="tablist" aria-label={t("视觉风格筛选")}>
-          {[
-            { id: "anime" as const, label: zh ? `经典动漫与游戏 (${animeCount})` : `Anime & Games (${animeCount})` },
-            { id: "ai-persona" as const, label: zh ? `AI 拟人角色 (${aiPersonaCount})` : `AI Personas (${aiPersonaCount})` },
-            { id: "3d" as const, label: zh ? `精密暗哑 3D (${craft3dCount})` : `Obsidian 3D (${craft3dCount})` },
-            { id: "custom" as const, label: zh ? `我的自定义 (${customs.length})` : `Custom (${customs.length})` },
-          ].map((tab) => (
+          {wallpaperCategories.map((tab) => (
             <button
               key={tab.id}
               type="button"
@@ -692,6 +695,12 @@ export function VisualAssetsStudio() {
             })}
           </section>
         )}
+        <VisualCategoryPager
+          categories={wallpaperCategories}
+          activeId={category}
+          onChange={setCategory}
+          label={zh ? "壁纸分类底部分页" : "Wallpaper category switcher"}
+        />
         </>
         )}
 

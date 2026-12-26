@@ -250,23 +250,23 @@ def test_brand_editions_fonts_and_i18n(page: Page, base_url: str, _api_base: str
     assert "ZCOOL" not in fonts["bodyFont"] and "ZCOOL" not in fonts["h1Font"], f"Unexpected ZCOOL font: {fonts}"
     assert "Newsreader" in fonts["h1Font"], f"Expected Newsreader serif on Claude h1: {fonts}"
 
-    # Verify Visual Assets Studio uses direct category tabs with zero "全部" dump or awkward pagers
+    # Verify Visual Assets Studio uses direct category tabs (no "全部" dump) + convenient bottom category pager
     page.goto(f"{base_url}/visual-assets", wait_until="networkidle")
     page.locator("button.visual-studio-tab", has_text="组件与色板").first.click()
     page.wait_for_timeout(200)
-    assert page.locator(".visual-pager").count() == 0, "UI Craft tab should not render pagination"
     assert page.locator(".visual-filter-pill", has_text=re.compile(r"^全部")).count() == 0, "UI Craft tab should not render '全部' pill"
-    page.locator(".visual-filter-pill", has_text="品牌色板").first.click()
-    page.wait_for_timeout(150)
-    assert page.locator(".visual-ui-card").count() == 6, "Expected 6 brand accent cards in 1 click"
+    assert page.locator(".visual-pager").count() == 1, "UI Craft tab should render bottom category switcher"
+    page.locator(".visual-pager button.visual-pager-btn", has_text="下一页").first.click()
+    page.wait_for_timeout(200)
+    assert page.locator(".visual-ui-card").count() == 6, "Bottom '下一页' should advance cleanly to Brand Accent Palettes (6 cards)"
 
     page.locator("button.visual-studio-tab", has_text="字体资产").first.click()
     page.wait_for_timeout(200)
-    assert page.locator(".visual-pager").count() == 0, "Fonts tab should not render mid-page pagination"
     assert page.locator(".visual-font-card").count() == 9, "Expected all 9 UI fonts visible at once"
-    page.locator(".visual-filter-pill", has_text="代码等宽字体").first.click()
-    page.wait_for_timeout(150)
-    assert page.locator(".visual-font-card").count() == 6, "Expected all 6 code fonts visible at once"
+    assert page.locator(".visual-pager").count() == 1, "Fonts tab should render bottom category switcher"
+    page.locator(".visual-pager button.visual-pager-btn", has_text="下一页").first.click()
+    page.wait_for_timeout(200)
+    assert page.locator(".visual-font-card").count() == 6, "Bottom '下一页' should switch directly to Code Monospace fonts (6 cards)"
 
     # Verify instant zero-dependency ZH -> EN switch works cleanly
     lang_btn = page.locator("header button[aria-label*='语言'], header button[aria-label*='Language'], header button[title*='English'], header button[title*='语言']").first

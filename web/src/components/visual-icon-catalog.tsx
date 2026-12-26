@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { VisualCategoryPager } from "./visual-category-pager";
 import {
   AlarmClock,
   AlertCircle,
@@ -445,6 +446,15 @@ export function VisualIconCatalog() {
     }
   }
 
+  const iconCategoryOptions = useMemo(
+    () =>
+      ICON_CATEGORIES.map((cat) => {
+        const count = ICON_CATALOG.filter((i) => i.category === cat.id).length;
+        return { id: cat.id, label: `${zh ? cat.zh : cat.en} (${count})` };
+      }),
+    [zh],
+  );
+
   return (
     <section className="visual-icons-section" aria-label={t("全站 UI 图标库")}>
       <div className="visual-icon-controls">
@@ -513,6 +523,14 @@ export function VisualIconCatalog() {
             );
           })}
         </div>
+      )}
+      {!query.trim() && (
+        <VisualCategoryPager
+          categories={iconCategoryOptions}
+          activeId={category}
+          onChange={setCategory}
+          label={zh ? "图标分类底部分页" : "Icon category switcher"}
+        />
       )}
     </section>
   );

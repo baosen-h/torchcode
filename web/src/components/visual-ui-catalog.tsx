@@ -26,6 +26,7 @@ import type {
   SurfaceTextureId,
   VisualPreferences,
 } from "@/lib/visual-assets";
+import { VisualCategoryPager } from "./visual-category-pager";
 
 type UiSectionId = "suggest-toolbar" | "palette" | "card" | "input" | "button" | "texture";
 
@@ -433,19 +434,21 @@ export function VisualUiCatalog({
     setSectionFilter(next);
   }
 
+  const uiCategories = [
+    { id: "suggest-toolbar" as const, label: zh ? `手写候选浮条 (${SUGGEST_TOOLBAR_STYLES.length})` : `Inline Suggest Bar (${SUGGEST_TOOLBAR_STYLES.length})` },
+    { id: "palette" as const, label: zh ? `品牌色板 (${ACCENT_PALETTES.length})` : `Accent Palettes (${ACCENT_PALETTES.length})` },
+    { id: "card" as const, label: zh ? `卡片材质 (${CARD_STYLES.length})` : `Card Surfaces (${CARD_STYLES.length})` },
+    { id: "input" as const, label: zh ? `输入与搜索框 (${INPUT_STYLES.length})` : `Inputs & Search (${INPUT_STYLES.length})` },
+    { id: "button" as const, label: zh ? `按钮与胶囊 (${BUTTON_STYLES.length})` : `Buttons & Pills (${BUTTON_STYLES.length})` },
+    { id: "texture" as const, label: zh ? `顶级氛围质感 (${SURFACE_TEXTURES.length})` : `Pro Surface Polish (${SURFACE_TEXTURES.length})` },
+  ];
+
   return (
     <section className="visual-effects-section" aria-label={t("组件材质与品牌色板")}>
-      {/* Direct 1-click Category Pills (no "All" dump or pagination) */}
+      {/* Direct 1-click Category Pills (no "All" dump) */}
       <div className="visual-icon-controls">
         <div className="visual-filter-bar" role="tablist" aria-label={t("组件资产分类")}>
-          {[
-            { id: "suggest-toolbar" as const, zh: `手写候选浮条 (${SUGGEST_TOOLBAR_STYLES.length})`, en: `Inline Suggest Bar (${SUGGEST_TOOLBAR_STYLES.length})` },
-            { id: "palette" as const, zh: `品牌色板 (${ACCENT_PALETTES.length})`, en: `Accent Palettes (${ACCENT_PALETTES.length})` },
-            { id: "card" as const, zh: `卡片材质 (${CARD_STYLES.length})`, en: `Card Surfaces (${CARD_STYLES.length})` },
-            { id: "input" as const, zh: `输入与搜索框 (${INPUT_STYLES.length})`, en: `Inputs & Search (${INPUT_STYLES.length})` },
-            { id: "button" as const, zh: `按钮与胶囊 (${BUTTON_STYLES.length})`, en: `Buttons & Pills (${BUTTON_STYLES.length})` },
-            { id: "texture" as const, zh: `顶级氛围质感 (${SURFACE_TEXTURES.length})`, en: `Pro Surface Polish (${SURFACE_TEXTURES.length})` },
-          ].map((tab) => (
+          {uiCategories.map((tab) => (
             <button
               key={tab.id}
               type="button"
@@ -454,7 +457,7 @@ export function VisualUiCatalog({
               className={`visual-filter-pill${sectionFilter === tab.id ? " is-active" : ""}`}
               onClick={() => selectFilter(tab.id)}
             >
-              {zh ? tab.zh : tab.en}
+              {tab.label}
             </button>
           ))}
         </div>
@@ -825,6 +828,12 @@ export function VisualUiCatalog({
         </>
       )}
 
+      <VisualCategoryPager
+        categories={uiCategories}
+        activeId={sectionFilter}
+        onChange={setSectionFilter}
+        label={zh ? "组件分类底部分页" : "UI craft category switcher"}
+      />
     </section>
   );
 }
