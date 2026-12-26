@@ -450,12 +450,13 @@ class WishPoolTests(unittest.TestCase):
             json={"merged": True, "note": "第一轮已完成：已支持折叠项目卡片。"},
         ).json()
         w1 = next(x for x in done1["wishes"] if x["id"] == wid)
+        self.assertEqual(w1["notes"], "首版上线")
         self.assertEqual(w1["feedbacks"][0]["id"], fb1_id)
         self.assertEqual(w1["feedbacks"][0]["status"], "resolved")
         self.assertEqual(w1["feedbacks"][0]["agent_reply"], "第一轮已完成：已支持折叠项目卡片。")
         self.assertEqual(w1["feedbacks"][0]["resolved_by_model"], "gemini-3-pro")
         self.assertTrue(w1["feedbacks"][0]["resolved_at"])
-        # Round 2 feedback + its own distinct reply must NOT overwrite Round 1 reply
+        # Round 2 feedback + its own distinct reply must NOT overwrite Round 1 reply or initial notes
         fb2 = self.client.post(f"/api/wishes/{wid}/feedback", json={"feel": "第二轮反馈：精简筛选标签", "reopen": True}).json()
         fb2_id = fb2["created_feedback_id"]
         self.client.post("/api/wishes/claim", json={"model": "gemini-3-pro"})
@@ -464,6 +465,7 @@ class WishPoolTests(unittest.TestCase):
             json={"merged": True, "note": "第二轮已完成：仅保留待认领/进行中/已完成。"},
         ).json()
         w2 = next(x for x in done2["wishes"] if x["id"] == wid)
+        self.assertEqual(w2["notes"], "首版上线")
         self.assertEqual(len(w2["feedbacks"]), 2)
         self.assertEqual(w2["feedbacks"][0]["agent_reply"], "第一轮已完成：已支持折叠项目卡片。")
         self.assertEqual(w2["feedbacks"][1]["id"], fb2_id)

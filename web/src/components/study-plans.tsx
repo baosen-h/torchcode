@@ -21,7 +21,7 @@ const ProjectExportModal = dynamic(
   { loading: DialogLoading },
 );
 const ProjectAssemblerModal = dynamic(
-  () => import("./projects-library").then((module) => module.ProjectAssemblerModal),
+  () => import("./project-assembler-modal").then((module) => module.ProjectAssemblerModal),
   { loading: DialogLoading },
 );
 

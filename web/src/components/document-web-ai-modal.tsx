@@ -1,5 +1,6 @@
 "use client";
 
+import "@/app/webai-modals.css";
 import { useEffect, useMemo, useState } from "react";
 import { Check, Copy, Download, Image as ImageIcon, Loader2, Sparkles } from "lucide-react";
 import { api } from "@/lib/api";

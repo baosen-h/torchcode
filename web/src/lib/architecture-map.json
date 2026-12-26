@@ -218,6 +218,20 @@
   ],
   "changes": [
     {
+      "id": "wishlist-reply-dedup-and-bundle-split",
+      "date": "2026-12-26",
+      "title": {
+        "zh-CN": "修复许愿池多轮反馈回复重复覆盖缺陷，并拆出模态样式与按需加载重型弹窗",
+        "en": "Fix wish multi-round duplicate reply overwrite bug, split modal CSS, and code-split heavy modals"
+      },
+      "summary": {
+        "zh-CN": "响应许愿 `dc1ec1ec6596` 第 3 轮无偏见全栈审查：1) 根治多轮反馈回复重复问题——`api/wishes.py` 在解决后续反馈轮次时保留首轮 `wishes.notes` 不再覆盖为本轮 `agent_reply`，`wishlist-board.tsx` 对历史重复条目做去重并区分「首轮交付说明」与各轮「Agent 本轮交付回复」；2) 将 `globals.css` 中仅模态/画板使用的 `.doc-webai-*`、`.webai-visual-*`（拆至 `webai-modals.css`）与 `.hwr-candidate-*`（归入 `drawing-panel.css`）移出全局表，并清理 `globals.css` 与 `theme-harborline.css` 剩余无引用死选择器（全局表缩减 >670 行）；3) 为 `projects-library.tsx`（`ProjectAssemblerModal` 76 KB / `LocalCompanionModal` / `LocalEnvsModal`）、`wishlist-board.tsx`（`WishComposeView` / `WishImageAnnotatorModal` / `WishPromptModal`）与 `document-reader.tsx`（`pdf-export.ts`）补齐按需加载，解除 `document-library.tsx` / `study-plans.tsx` 对 `projects-library.tsx` 的间接静态耦合。",
+        "en": "Addressed Round 3 unbiased review on wish `dc1ec1ec6596`: (1) fixed multi-round duplicate reply bug in `api/wishes.py` (preserving Round-1 `wishes.notes` when resolving later feedback rounds instead of overwriting it with `agent_reply`) and deduplicated legacy duplicate notes in `wishlist-board.tsx`; (2) split modal-only `.doc-webai-*`/`.webai-visual-*` CSS into `webai-modals.css` and `.hwr-candidate-*` into `drawing-panel.css`, plus pruned remaining zero-reference dead selectors from `globals.css` and `theme-harborline.css` (>670 lines removed globally); (3) lazy-loaded heavy modals in `projects-library.tsx`, `wishlist-board.tsx`, and `pdf-export.ts` in `document-reader.tsx`, decoupling `document-library.tsx`/`study-plans.tsx` from `projects-library.tsx`."
+      },
+      "problemKey": "torchcode-build.wish-round-reply-merge",
+      "problemId": "custom_095026e701a9567f9542e384fe1b30cf"
+    },
+    {
       "id": "drawings-backup-integrity-and-code-dedup",
       "date": "2026-12-26",
       "title": {

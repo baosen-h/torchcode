@@ -385,7 +385,6 @@ html[data-theme="light"] .project-mode-copy small {
   color: #475569;
 }
 html[data-theme="light"] .project-content-panel,
-html[data-theme="light"] .project-iterate-context-card,
 html[data-theme="light"] .study-batch-picker,
 html[data-theme="light"] .project-advanced-details,
 html[data-theme="light"] .project-sep-card,
@@ -427,11 +426,6 @@ html[data-theme="light"] .project-structure-extra summary {
 }
 html[data-theme="light"] .project-structure-extra {
   border-top-color: #e2e8f0;
-}
-html[data-theme="light"] .project-sep-badge.is-source {
-  background: #ffffff;
-  border-color: #e2e8f0;
-  color: #334155;
 }
 html[data-theme="light"] .task-form-optional summary {
   color: #0f172a;
@@ -515,7 +509,6 @@ html[data-theme="light"] .task-title-row h1 {
 html[data-theme="light"] .category-sidebar,
 html[data-theme="light"] .problem-panel,
 html[data-theme="light"] .category-management-panel,
-html[data-theme="light"] .environment-panel,
 html[data-theme="light"] .study-card,
 html[data-theme="light"] .study-summary,
 html[data-theme="light"] .project-card,
@@ -529,11 +522,6 @@ html[data-theme="light"] .quality-checks {
   background: rgba(255, 255, 255, 0.88);
   backdrop-filter: blur(10px);
   border-color: rgba(23, 56, 122, 0.11);
-}
-html[data-theme="light"] .discovery-fresh-tag {
-  background: rgba(14, 116, 144, 0.12);
-  border-color: rgba(14, 116, 144, 0.26);
-  color: #0e5a74;
 }
 html[data-theme="light"] .category-link {
   color: #42546e;
@@ -834,21 +822,6 @@ html[data-theme="light"] .projects-guide-num {
   background: rgba(29, 70, 168, 0.12);
   color: #1d46a8;
 }
-html[data-theme="light"] .project-card-tabs {
-  background: #edf4fc;
-  border-top-color: rgba(23, 56, 122, 0.1);
-  border-bottom-color: rgba(23, 56, 122, 0.1);
-}
-html[data-theme="light"] .project-card-tab {
-  color: #556680;
-}
-html[data-theme="light"] .project-card-tab:hover {
-  color: #0f172a;
-}
-html[data-theme="light"] .project-card-tab.is-active {
-  color: #1d46a8;
-  border-bottom-color: #1d46a8;
-}
 html[data-theme="light"] .project-module-list li + li {
   border-top-color: rgba(23, 56, 122, 0.08);
 }
@@ -917,12 +890,6 @@ html[data-theme="light"] .architecture-node[aria-current] {
   background: #e5effe;
   border-color: #1d46a8;
   box-shadow: 0 0 0 3px rgba(29, 70, 168, 0.1);
-}
-html[data-theme="light"] .architecture-arrow {
-  color: #1d46a8;
-}
-html[data-theme="light"] .architecture-bus-line {
-  stroke: rgba(29, 70, 168, 0.55);
 }
 html[data-theme="light"] .architecture-bus-head,
 html[data-theme="light"] .architecture-bus-dot {
@@ -1096,8 +1063,6 @@ html[data-theme="light"] .study-filter-pills button.is-active {
   border-color: #0f172a;
   color: #f8fbff;
 }
-html[data-theme="light"] .project-cmd-bar,
-html[data-theme="light"] .project-ext-sync-card,
 html[data-theme="light"] .study-batch-picker,
 html[data-theme="light"] .study-batch-list,
 html[data-theme="light"] .project-task-list,
@@ -1105,9 +1070,6 @@ html[data-theme="light"] .lc-block-body {
   background: #eef4fc;
   border-color: rgba(23, 56, 122, 0.12);
   color: #1e293b;
-}
-html[data-theme="light"] .project-cmd-bar code {
-  color: #0f172a;
 }
 html[data-theme="light"] .study-section {
   background: rgba(255, 255, 255, 0.88);
@@ -1197,16 +1159,11 @@ html[data-theme="light"] .env-v2-table tbody tr:hover {
 html[data-theme="light"] .env-v2-table tbody tr.is-selected-row {
   background: #fff7f3;
 }
-html[data-theme="light"] .env-v2-cmd-cell code,
 html[data-theme="light"] .env-v2-pkg-list,
 html[data-theme="light"] .env-v2-console,
-html[data-theme="light"] .env-v2-guide-item,
 html[data-theme="light"] .env-v2-empty-hint {
   background: #f8fafc;
   border-color: #e2e8f0;
-}
-html[data-theme="light"] .env-v2-cmd-cell code {
-  color: #9a3412;
 }
 html[data-theme="light"] .env-v2-pkg-right code {
   background: #ffffff;
@@ -1284,7 +1241,6 @@ html[data-theme="light"] .wishlist-detail {
 }
 html[data-theme="light"] .wishlist-search,
 html[data-theme="light"] .wishlist-sort-toggle,
-html[data-theme="light"] .wishlist-execution,
 html[data-theme="light"] .wishlist-spec,
 html[data-theme="light"] .wishlist-attachment,
 html[data-theme="light"] .wishlist-delivery-note {
@@ -1302,8 +1258,7 @@ html[data-theme="light"] .wishlist-filters > button.is-active {
   border-color: #0f172a;
   color: #ffffff;
 }
-html[data-theme="light"] .wishlist-chip,
-html[data-theme="light"] .wishlist-execution code {
+html[data-theme="light"] .wishlist-chip {
   background: #f1f5f9;
   border-color: #e2e8f0;
   color: #334155;
@@ -1827,11 +1782,9 @@ html[data-theme="light"] .visual-effect-card p,
 html[data-theme="light"] .visual-ui-card p {
   color: #475569;
 }
-html[data-theme="light"] .visual-studio-header h1,
 html[data-theme="light"] .wishlist-heading h1 {
   color: #0f172a;
 }
-html[data-theme="light"] .visual-studio-header p,
 html[data-theme="light"] .wishlist-heading p {
   color: #475569;
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
@@ -35,15 +36,24 @@ import {
 } from "@/lib/project-helpers";
 import { ProjectsEmptyIllustration } from "./empty-illustrations";
 import { useLibrary } from "./library-provider";
-import { LoadingState } from "./loading-state";
-import { LocalCompanionModal } from "./local-companion-modal";
-import { LocalEnvsModal } from "./local-envs-modal";
-import { ProjectAssemblerModal } from "./project-assembler-modal";
+import { DialogLoading, LoadingState } from "./loading-state";
 import { ErrorNotice, Modal } from "./ui";
 import { RadialProgressRing } from "./ui/haulix-widgets";
 
+const LocalCompanionModal = dynamic(
+  () => import("./local-companion-modal").then((m) => m.LocalCompanionModal),
+  { loading: DialogLoading },
+);
+const LocalEnvsModal = dynamic(
+  () => import("./local-envs-modal").then((m) => m.LocalEnvsModal),
+  { loading: DialogLoading },
+);
+const ProjectAssemblerModal = dynamic(
+  () => import("./project-assembler-modal").then((m) => m.ProjectAssemblerModal),
+  { loading: DialogLoading },
+);
+
 export { EXTERNAL_SOURCE_DIR_KEY, LOCAL_PYTHON_KEY, type ProjectCategory, type SavedProject } from "@/lib/project-helpers";
-export { ProjectAssemblerModal } from "./project-assembler-modal";
 
 export function ProjectsLibrary({
   initialData = null,

@@ -1,5 +1,6 @@
 "use client";
 
+import "@/app/drawing-panel.css";
 import { useState } from "react";
 import {
   Check,

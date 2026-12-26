@@ -1,5 +1,6 @@
 "use client";
 
+import "@/app/webai-modals.css";
 import { Palette } from "lucide-react";
 import { useLanguage } from "@/lib/i18n";
 import {

@@ -52,7 +52,6 @@ import {
 } from "@/lib/documents";
 import { useLanguage } from "@/lib/i18n";
 import { useAppTheme } from "@/lib/theme";
-import { exportAnnotatedPdf } from "@/lib/pdf-export";
 import {
   columnBounds,
   computeSplicedLayout,
@@ -542,6 +541,7 @@ export function DocumentReader({
     setDownloadError("");
     setExportProgress(t("准备导出…"));
     try {
+      const { exportAnnotatedPdf } = await import("@/lib/pdf-export");
       await exportAnnotatedPdf({
         document: item,
         annotationsByPage: annotationsRef.current,

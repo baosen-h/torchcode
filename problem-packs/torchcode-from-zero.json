@@ -196,7 +196,8 @@
           "torchcode-build.bottom-category-pager-nav",
           "torchcode-build.problem-drawing-layer-store",
           "torchcode-build.prune-unused-translation-keys",
-          "torchcode-build.backup-task-drawings-filter"
+          "torchcode-build.backup-task-drawings-filter",
+          "torchcode-build.wish-round-reply-merge"
         ]
       },
       {
@@ -7283,6 +7284,42 @@
           "name": "全量备份保留全部非空涂鸦且不修改原字典",
           "enabled": true,
           "code": "src = {'relu': {'pages': {'problem': ['s1']}}, 'empty': {'pages': {}}}\nout = filter_and_prune_drawings(src)\nassert list(out.keys()) == ['relu']\nassert 'empty' in src"
+        }
+      ]
+    },
+    {
+      "key": "torchcode-build.wish-round-reply-merge",
+      "title": "实现许愿池多轮交付回复不覆盖与去重展示逻辑",
+      "title_en": "Implement Non-Overwriting Multi-Round Delivery Notes and Deduplicated Display",
+      "difficulty": "Easy",
+      "categories": [
+        "Web 开发与数据工程/数据管线、备份与发布"
+      ],
+      "description": "在多轮迭代许愿池中，首轮完成后会写入 `notes`；后续每轮反馈完成时应将新回复写入对应反馈的 `agent_reply`，而不能覆盖首轮 `notes`。请实现 `apply_round_completion(existing_notes, new_note, active_feedback_ids)`：\n- 若 `active_feedback_ids` 非空且 `existing_notes.strip()` 非空，则保留 `existing_notes.strip()` 作为 `next_notes`；否则 `next_notes = new_note.strip()`；\n- 返回 `(next_notes, {fb_id: new_note.strip() for fb_id in active_feedback_ids})`。\n\n### 函数签名\n```python\ndef apply_round_completion(\n    existing_notes: str,\n    new_note: str,\n    active_feedback_ids: list[str],\n) -> tuple[str, dict[str, str]]:\n    pass\n```\n\n### 行为要求\n- 去除 `existing_notes` 与 `new_note` 首尾空白。\n- 当 `active_feedback_ids` 为空时，返回空的回复字典并更新 `next_notes`。\n- 当 `active_feedback_ids` 非空但 `existing_notes` 为空时，`next_notes` 与 `agent_reply` 均使用 `new_note.strip()`。",
+      "description_en": "In a multi-round wish workflow, Round 1 writes `notes`, and later feedback rounds should record replies in `agent_reply` without overwriting Round 1's `notes`. Implement `apply_round_completion(existing_notes, new_note, active_feedback_ids)`:\n- If `active_feedback_ids` is non-empty and `existing_notes.strip()` is non-empty, keep `existing_notes.strip()` as `next_notes`; otherwise set `next_notes = new_note.strip()`;\n- Return `(next_notes, {fb_id: new_note.strip() for fb_id in active_feedback_ids})`.\n\n### Signature\n```python\ndef apply_round_completion(\n    existing_notes: str,\n    new_note: str,\n    active_feedback_ids: list[str],\n) -> tuple[str, dict[str, str]]:\n    pass\n```\n\n### Requirements\n- Strip leading/trailing whitespace from `existing_notes` and `new_note`.\n- Return an empty reply dict when `active_feedback_ids` is empty.\n- When `active_feedback_ids` is non-empty and `existing_notes` is blank, use `new_note.strip()` for both `next_notes` and each feedback reply.",
+      "examples": [
+        {
+          "input": "apply_round_completion('首版上线', '第 2 轮完成', ['fb1'])",
+          "output": "('首版上线', {'fb1': '第 2 轮完成'})",
+          "explanation": "保留首轮 notes，仅将新回复写入 fb1 的 agent_reply，避免界面显示两条一模一样的回复。",
+          "explanation_en": "Preserves Round 1 notes and stores the new reply on fb1 to prevent duplicate display."
+        }
+      ],
+      "initial_code": "# ✏️ YOUR IMPLEMENTATION HERE\n\ndef apply_round_completion(\n    existing_notes: str,\n    new_note: str,\n    active_feedback_ids: list[str],\n) -> tuple[str, dict[str, str]]:\n    pass\n",
+      "solution": "### 核心思路\n先清洗文本，再根据是否存在活跃反馈以及首轮说明是否已有内容决定 `next_notes`，避免多轮回复覆盖导致前端重复渲染。\n\n### 完整代码\n```python\ndef apply_round_completion(\n    existing_notes: str,\n    new_note: str,\n    active_feedback_ids: list[str],\n) -> tuple[str, dict[str, str]]:\n    existing = existing_notes.strip()\n    reply = new_note.strip()\n    next_notes = existing if (active_feedback_ids and existing) else reply\n    replies = {fb_id: reply for fb_id in active_feedback_ids}\n    return next_notes, replies\n```\n\n### 复杂度分析\n时间 `O(K)`（`K` 为活跃反馈条数），空间 `O(K)`。",
+      "solution_en": "### Core Idea\nTrim inputs, preserve non-empty Round-1 `notes` when resolving active feedbacks, and map each active feedback id to the new reply.\n\n### Complete Code\n```python\ndef apply_round_completion(\n    existing_notes: str,\n    new_note: str,\n    active_feedback_ids: list[str],\n) -> tuple[str, dict[str, str]]:\n    existing = existing_notes.strip()\n    reply = new_note.strip()\n    next_notes = existing if (active_feedback_ids and existing) else reply\n    replies = {fb_id: reply for fb_id in active_feedback_ids}\n    return next_notes, replies\n```\n\n### Complexity Analysis\nTime `O(K)` and space `O(K)` for `K` active feedbacks.",
+      "test_cases": [
+        {
+          "id": "preserves_round1_notes_on_feedback_round",
+          "name": "后续反馈轮次保留首轮 notes 并记录新回复",
+          "enabled": true,
+          "code": "notes, replies = apply_round_completion(' 首版上线 ', ' 第 2 轮完成 ', ['fb1', 'fb2'])\nassert notes == '首版上线'\nassert replies == {'fb1': '第 2 轮完成', 'fb2': '第 2 轮完成'}"
+        },
+        {
+          "id": "updates_notes_when_initial_round_or_empty",
+          "name": "首轮无反馈或首轮为空时更新 notes",
+          "enabled": true,
+          "code": "assert apply_round_completion('', '首版完成', []) == ('首版完成', {})\nassert apply_round_completion('   ', '补录完成', ['fb1']) == ('补录完成', {'fb1': '补录完成'})"
         }
       ]
     }

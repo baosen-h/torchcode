@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import {
   ArrowLeft,
@@ -49,11 +50,10 @@ import {
   type WishStatus,
 } from "@/lib/wishlist-types";
 import { useLibraryIdentity } from "./library-provider";
+import { DialogLoading } from "./loading-state";
 import { MarkdownContent as Markdown } from "./markdown-content";
 import { Modal } from "./ui";
-import { WishComposeView } from "./wish-compose-view";
-import { WishImageAnnotatorModal } from "./wish-image-annotator";
-import { WishPromptModal, type PromptWishTarget } from "./wish-prompt-modal";
+import type { PromptWishTarget } from "./wish-prompt-modal";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -61,6 +61,19 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "./primitives";
+
+const WishComposeView = dynamic(
+  () => import("./wish-compose-view").then((m) => m.WishComposeView),
+  { loading: DialogLoading },
+);
+const WishImageAnnotatorModal = dynamic(
+  () => import("./wish-image-annotator").then((m) => m.WishImageAnnotatorModal),
+  { loading: DialogLoading },
+);
+const WishPromptModal = dynamic(
+  () => import("./wish-prompt-modal").then((m) => m.WishPromptModal),
+  { loading: DialogLoading },
+);
 
 export type { WishlistSnapshot };
 type Snapshot = WishlistSnapshot;
@@ -1293,12 +1306,26 @@ export function WishlistBoard({
                   {selected.error_log}
                 </p>
               )}
-              {selected.notes && (
-                <div className="wishlist-delivery-box">
-                  <span className="wishlist-label">{t("Agent 交付说明")}</span>
-                  <p className="wishlist-delivery-note">{selected.notes}</p>
-                </div>
-              )}
+              {(() => {
+                const trimmedNotes = selected.notes.trim();
+                if (!trimmedNotes) return null;
+                const feedbackList = selected.feedbacks ?? [];
+                const hasAnyRoundReply = feedbackList.some((item) => Boolean(item.agent_reply));
+                const hasLegacyResolvedFallback =
+                  !hasAnyRoundReply && feedbackList.some((item) => item.status === "resolved");
+                const notesDuplicatesFeedback =
+                  hasLegacyResolvedFallback ||
+                  feedbackList.some((item) => (item.agent_reply || "").trim() === trimmedNotes);
+                if (notesDuplicatesFeedback) return null;
+                return (
+                  <div className="wishlist-delivery-box">
+                    <span className="wishlist-label">
+                      {t(feedbackList.length > 0 ? "首轮交付说明" : "Agent 交付说明")}
+                    </span>
+                    <p className="wishlist-delivery-note">{trimmedNotes}</p>
+                  </div>
+                );
+              })()}
 
               {/* Read-first Description */}
               <div className="wishlist-section-head">

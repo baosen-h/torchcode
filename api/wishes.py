@@ -569,24 +569,31 @@ class WishStore:
             note_text = body.note.strip()
             model_name = (row["claimed_by_model"] or "").strip()
             next_status = "done" if (body.merged or not body.pr_url.strip()) else "in_review"
-            connection.execute(
-                "UPDATE wishes SET status = ?, pr_url = ?, notes = ?, updated_at = ? WHERE id = ?",
-                (next_status, body.pr_url.strip(), note_text, now, wish_id),
-            )
-            if next_status == "done":
-                active_rows = connection.execute(
+            active_rows = (
+                connection.execute(
                     "SELECT id FROM wish_feedbacks WHERE wish_id = ? AND status = 'active' ORDER BY created_at ASC",
                     (wish_id,),
                 ).fetchall()
-                for fb_row in active_rows:
-                    fb_id = fb_row["id"]
-                    specific_reply = (body.feedback_replies.get(fb_id) or note_text).strip()[:4000]
-                    connection.execute(
-                        """UPDATE wish_feedbacks
-                           SET status = 'resolved', agent_reply = ?, resolved_at = ?, resolved_by_model = ?
-                           WHERE id = ?""",
-                        (specific_reply, now, model_name, fb_id),
-                    )
+                if next_status == "done"
+                else []
+            )
+            existing_notes = (row["notes"] or "").strip()
+            # Keep Round-1 delivery summary intact when resolving later feedback rounds
+            # so `wishes.notes` never duplicates `wish_feedbacks.agent_reply`.
+            next_notes = existing_notes if (active_rows and existing_notes) else note_text
+            connection.execute(
+                "UPDATE wishes SET status = ?, pr_url = ?, notes = ?, updated_at = ? WHERE id = ?",
+                (next_status, body.pr_url.strip(), next_notes, now, wish_id),
+            )
+            for fb_row in active_rows:
+                fb_id = fb_row["id"]
+                specific_reply = (body.feedback_replies.get(fb_id) or note_text).strip()[:4000]
+                connection.execute(
+                    """UPDATE wish_feedbacks
+                       SET status = 'resolved', agent_reply = ?, resolved_at = ?, resolved_by_model = ?
+                       WHERE id = ?""",
+                    (specific_reply, now, model_name, fb_id),
+                )
         return self.snapshot()
 
     def block(self, wish_id: str, body: WishBlock) -> dict:

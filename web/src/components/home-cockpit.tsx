@@ -1,6 +1,7 @@
 "use client";
 
 import "@/app/home.css";
+import "@/app/webai-modals.css";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {

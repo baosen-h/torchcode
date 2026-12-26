@@ -1213,6 +1213,7 @@ export const ENGLISH: Record<string, string> = {
   "Agent 已自动完成并上线": "Shipped live by agent",
   "需要你补充一点信息": "Needs a quick clarification from you",
   "Agent 交付说明": "Agent delivery summary",
+  "首轮交付说明": "Round 1 delivery summary",
   "体验反馈 · 让 Agent 继续改": "Feel & Feedback · Let Agent Iterate",
   "提交反馈并交给 Agent": "Send feedback to Agent",
   "已提交体验反馈，已重新排入队列等待 Agent 优化": "Feedback saved and queued at the top for Agent iteration",

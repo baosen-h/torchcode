@@ -1,5 +1,6 @@
 "use client";
 
+import "@/app/webai-modals.css";
 import { useState } from "react";
 import { Check, ClipboardPaste, Copy, Download, Image as ImageIcon, Loader2 } from "lucide-react";
 import { toast } from "sonner";
