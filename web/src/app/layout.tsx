@@ -39,7 +39,10 @@ const SPECULATION_RULES = JSON.stringify({
 });
 
 export const metadata: Metadata = {
-  title: "TorchCode",
+  title: {
+    default: "TorchCode",
+    template: "%s · TorchCode",
+  },
   description: "A personal workspace for machine learning code practice",
 };
 

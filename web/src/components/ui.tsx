@@ -71,6 +71,20 @@ export function SiteHeader() {
     }
   }
   return <>
+    <a
+      href="#main-content"
+      className="skip-link"
+      onClick={(event) => {
+        const main = document.querySelector("main") as HTMLElement | null;
+        if (!main) return;
+        event.preventDefault();
+        if (!main.id) main.id = "main-content";
+        if (!main.hasAttribute("tabindex")) main.setAttribute("tabindex", "-1");
+        main.focus();
+      }}
+    >
+      {t("跳转到正文")}
+    </a>
     <header className="site-header" data-tc-route={pathname}>
       <div className="site-header-inner">
       <Link href="/architecture" className="brand" aria-current={pathname.startsWith("/architecture") ? "page" : undefined} onClick={() => playSectionSfx("/architecture")}><b className="brand-wordmark"><em className="brand-ember">Torch</em>Code</b><span className="brand-sub">{t("网站架构")}</span></Link>

@@ -582,6 +582,15 @@ def create_app(database_path=None, environment_manager=None):
         add_authentication(application, accounts, origin, guest_origin, current_workspace, workspace_for, wish_token)
 
     @application.middleware("http")
+    async def security_response_headers(request, call_next):
+        response = await call_next(request)
+        response.headers.setdefault("X-Content-Type-Options", "nosniff")
+        response.headers.setdefault("X-Frame-Options", "SAMEORIGIN")
+        response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+        response.headers.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
+        return response
+
+    @application.middleware("http")
     async def account_model_usage(request, call_next):
         from api.model_usage import usage_scope
         if not request.url.path.startswith("/api/problem-agent/"):

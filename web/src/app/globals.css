@@ -4379,5 +4379,123 @@ html[data-theme="light"][data-brand-edition="chatgpt"] {
   }
 }
 
-/* ─── Inline Suggest Toolbar (Handwriting Candidate Bar) 6 Visual Asset Skins ── */
+/* ─── WCAG 2.2 AA Skip Link & App Router Resilience Screens (404 / Error) ─── */
+.skip-link {
+  position: fixed;
+  top: -120px;
+  left: 16px;
+  z-index: 2000;
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  padding: 0 14px;
+  border-radius: 9px;
+  background: var(--accent-warm, #ed8939);
+  color: #141210;
+  font-size: 13px;
+  font-weight: 650;
+  text-decoration: none;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+  transition: top 140ms ease;
+}
+.skip-link:focus,
+.skip-link:focus-visible {
+  top: 12px;
+  outline: 2px solid #ffffff;
+  outline-offset: 2px;
+}
+
+.resilience-page {
+  min-height: calc(100dvh - 56px);
+  display: grid;
+  place-items: center;
+  padding: 32px 20px;
+  background: var(--surface-0, #0d0e11);
+  color: var(--ink-0, #f4f4f5);
+}
+.resilience-card {
+  width: min(100%, 480px);
+  display: grid;
+  gap: 12px;
+  padding: 28px 30px;
+  border-radius: 16px;
+  border: 1px solid var(--border-subtle, #2b2d36);
+  background: var(--surface-1, #15161b);
+  box-shadow: 0 20px 56px rgba(0, 0, 0, 0.32);
+}
+.resilience-code {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  padding: 3px 10px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--accent-warm, #ed8939) 42%, transparent);
+  background: color-mix(in srgb, var(--accent-warm, #ed8939) 14%, transparent);
+  color: var(--accent-warm, #ed8939);
+  font-family: var(--font-mono), ui-monospace, monospace;
+  font-size: 12px;
+  font-weight: 650;
+  letter-spacing: 0.06em;
+}
+.resilience-card h1 {
+  margin: 0;
+  font-size: 21px;
+  font-weight: 680;
+  color: var(--ink-0);
+}
+.resilience-card p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.65;
+  color: var(--ink-2);
+}
+.resilience-digest {
+  justify-self: start;
+  padding: 4px 9px;
+  border-radius: 6px;
+  background: var(--surface-2);
+  border: 1px solid var(--border-subtle);
+  color: var(--ink-2);
+  font-family: var(--font-mono), ui-monospace, monospace;
+  font-size: 12px;
+}
+.resilience-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 6px;
+}
+
+.tc-empty-card {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  padding: 44px 24px;
+  margin-block: 12px;
+  border: 1px dashed var(--border-strong, #30323c);
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--surface-1, #16171d) 86%, transparent);
+  backdrop-filter: blur(8px);
+  text-align: center;
+}
+.tc-empty-card h2 {
+  margin: 4px 0 0;
+  font-size: 17px;
+  font-weight: 660;
+  color: var(--ink-0);
+}
+.tc-empty-card p {
+  margin: 0;
+  max-width: 440px;
+  font-size: 13.5px;
+  line-height: 1.65;
+  color: var(--ink-2);
+}
+.tc-empty-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 6px;
+}
 

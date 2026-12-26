@@ -197,7 +197,8 @@
           "torchcode-build.problem-drawing-layer-store",
           "torchcode-build.prune-unused-translation-keys",
           "torchcode-build.backup-task-drawings-filter",
-          "torchcode-build.wish-round-reply-merge"
+          "torchcode-build.wish-round-reply-merge",
+          "torchcode-build.production-readiness-gate"
         ]
       },
       {
@@ -7320,6 +7321,42 @@
           "name": "首轮无反馈或首轮为空时更新 notes",
           "enabled": true,
           "code": "assert apply_round_completion('', '首版完成', []) == ('首版完成', {})\nassert apply_round_completion('   ', '补录完成', ['fb1']) == ('补录完成', {'fb1': '补录完成'})"
+        }
+      ]
+    },
+    {
+      "key": "torchcode-build.production-readiness-gate",
+      "title": "实现商用级 Web 发布门禁校验器（安全头、可访问性与 DOM 预算）",
+      "title_en": "Implement a Production Web Readiness Gate Checker (Security Headers, A11y & DOM Budget)",
+      "difficulty": "Easy",
+      "categories": [
+        "Web 开发与数据工程/数据管线、备份与发布"
+      ],
+      "description": "在上线前，自动化门禁需要校验关键生产指标。请实现 `evaluate_readiness(headers, dom_nodes, tiny_targets, has_skip_link)`：\n- 忽略大小写检查响应头 `headers` 是否包含 `x-content-type-options: nosniff`、`x-frame-options: SAMEORIGIN`、`referrer-policy: strict-origin-when-cross-origin`，且不能泄露 `x-powered-by`；\n- 检查 `dom_nodes <= 1500`、`tiny_targets == 0` 且 `has_skip_link` 为真；\n- 返回包含 `{\"passed\": bool, \"violations\": list[str]}` 的字典（按检查顺序记录违规项代码：`leaked_powered_by`、`missing_header:<name>`、`dom_budget`、`tiny_targets`、`missing_skip_link`）。\n\n### 函数签名\n```python\ndef evaluate_readiness(\n    headers: dict[str, str],\n    dom_nodes: int,\n    tiny_targets: int,\n    has_skip_link: bool,\n) -> dict:\n    pass\n```\n\n### 行为要求\n- 响应头键名比较不区分大小写，值去除首尾空白后精确比对。\n- 无任何违规时 `passed` 为 `True` 且 `violations` 为空列表。",
+      "description_en": "Before launch, an automated gate verifies core production standards. Implement `evaluate_readiness(headers, dom_nodes, tiny_targets, has_skip_link)`:\n- Case-insensitively verify `headers` includes `x-content-type-options: nosniff`, `x-frame-options: SAMEORIGIN`, and `referrer-policy: strict-origin-when-cross-origin`, and does NOT contain `x-powered-by`;\n- Verify `dom_nodes <= 1500`, `tiny_targets == 0`, and `has_skip_link is True`;\n- Return `{\"passed\": bool, \"violations\": list[str]}` recording violation codes in order: `leaked_powered_by`, `missing_header:<name>`, `dom_budget`, `tiny_targets`, `missing_skip_link`.\n\n### Signature\n```python\ndef evaluate_readiness(\n    headers: dict[str, str],\n    dom_nodes: int,\n    tiny_targets: int,\n    has_skip_link: bool,\n) -> dict:\n    pass\n```\n\n### Requirements\n- Compare header names case-insensitively and strip whitespace from header values.\n- Return `passed=True` with an empty `violations` list when all checks pass.",
+      "examples": [
+        {
+          "input": "evaluate_readiness({'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'SAMEORIGIN', 'Referrer-Policy': 'strict-origin-when-cross-origin'}, 450, 0, True)",
+          "output": "{'passed': True, 'violations': []}",
+          "explanation": "全部安全头、DOM 预算与 WCAG 2.2 AA 门禁均通过。",
+          "explanation_en": "All security headers, DOM budget, and WCAG 2.2 AA checks pass."
+        }
+      ],
+      "initial_code": "# ✏️ YOUR IMPLEMENTATION HERE\n\ndef evaluate_readiness(\n    headers: dict[str, str],\n    dom_nodes: int,\n    tiny_targets: int,\n    has_skip_link: bool,\n) -> dict:\n    pass\n",
+      "solution": "### 核心思路\n先将响应头键归一化为小写并去除值首尾空白，再依次校验泄露头、必备 OWASP 头、DOM 预算、最小触控热区和跳过导航链接。\n\n### 完整代码\n```python\ndef evaluate_readiness(\n    headers: dict[str, str],\n    dom_nodes: int,\n    tiny_targets: int,\n    has_skip_link: bool,\n) -> dict:\n    norm = {k.lower(): v.strip() for k, v in headers.items()}\n    violations: list[str] = []\n    if \"x-powered-by\" in norm:\n        violations.append(\"leaked_powered_by\")\n    required = (\n        (\"x-content-type-options\", \"nosniff\"),\n        (\"x-frame-options\", \"SAMEORIGIN\"),\n        (\"referrer-policy\", \"strict-origin-when-cross-origin\"),\n    )\n    for key, expected in required:\n        if norm.get(key) != expected:\n            violations.append(f\"missing_header:{key}\")\n    if dom_nodes > 1500:\n        violations.append(\"dom_budget\")\n    if tiny_targets > 0:\n        violations.append(\"tiny_targets\")\n    if not has_skip_link:\n        violations.append(\"missing_skip_link\")\n    return {\"passed\": not violations, \"violations\": violations}\n```\n\n### 复杂度分析\n时间 `O(H)`（`H` 为响应头数量），空间 `O(H)`。",
+      "solution_en": "### Core Idea\nNormalize header keys to lowercase and trim values, then validate no `x-powered-by` leak, required OWASP headers, DOM budget, target sizes, and skip-link presence.\n\n### Complete Code\n```python\ndef evaluate_readiness(\n    headers: dict[str, str],\n    dom_nodes: int,\n    tiny_targets: int,\n    has_skip_link: bool,\n) -> dict:\n    norm = {k.lower(): v.strip() for k, v in headers.items()}\n    violations: list[str] = []\n    if \"x-powered-by\" in norm:\n        violations.append(\"leaked_powered_by\")\n    required = (\n        (\"x-content-type-options\", \"nosniff\"),\n        (\"x-frame-options\", \"SAMEORIGIN\"),\n        (\"referrer-policy\", \"strict-origin-when-cross-origin\"),\n    )\n    for key, expected in required:\n        if norm.get(key) != expected:\n            violations.append(f\"missing_header:{key}\")\n    if dom_nodes > 1500:\n        violations.append(\"dom_budget\")\n    if tiny_targets > 0:\n        violations.append(\"tiny_targets\")\n    if not has_skip_link:\n        violations.append(\"missing_skip_link\")\n    return {\"passed\": not violations, \"violations\": violations}\n```\n\n### Complexity Analysis\nTime `O(H)` and space `O(H)` for `H` response headers.",
+      "test_cases": [
+        {
+          "id": "passes_full_production_baseline",
+          "name": "符合全部商用发布标准时返回通过",
+          "enabled": true,
+          "code": "res = evaluate_readiness({\n    'X-Content-Type-Options': 'nosniff',\n    'X-Frame-Options': 'SAMEORIGIN',\n    'Referrer-Policy': 'strict-origin-when-cross-origin',\n}, 450, 0, True)\nassert res == {'passed': True, 'violations': []}"
+        },
+        {
+          "id": "reports_all_violations_in_order",
+          "name": "准确捕获泄露头、缺失安全头、DOM 超标与无障碍违规",
+          "enabled": true,
+          "code": "res = evaluate_readiness({'X-Powered-By': 'Next.js'}, 2511, 30, False)\nassert res['passed'] is False\nassert res['violations'] == [\n    'leaked_powered_by',\n    'missing_header:x-content-type-options',\n    'missing_header:x-frame-options',\n    'missing_header:referrer-policy',\n    'dom_budget',\n    'tiny_targets',\n    'missing_skip_link',\n]"
         }
       ]
     }

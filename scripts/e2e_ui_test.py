@@ -500,6 +500,94 @@ def test_lounge_and_architecture_pages(page: Page, base_url: str, _api_base: str
         assert page.locator("main").first.is_visible(), f"{route} failed to render <main>"
 
 
+def test_production_readiness_standards(page: Page, base_url: str, api_base: str) -> None:
+    # 1. OWASP HTTP security headers on both Web & API + no X-Powered-By leak
+    web_resp = page.goto(f"{base_url}/", wait_until="networkidle")
+    assert web_resp is not None and web_resp.status == 200
+    web_headers = {k.lower(): v for k, v in web_resp.headers.items()}
+    assert "x-powered-by" not in web_headers, f"Leaked x-powered-by header: {web_headers.get('x-powered-by')}"
+    for key, expected in (
+        ("x-content-type-options", "nosniff"),
+        ("x-frame-options", "SAMEORIGIN"),
+        ("referrer-policy", "strict-origin-when-cross-origin"),
+        ("permissions-policy", "camera=(), microphone=(), geolocation=()"),
+    ):
+        assert web_headers.get(key) == expected, f"Web header {key} mismatch: {web_headers.get(key)!r}"
+
+    with urllib.request.urlopen(f"{api_base}/api/health", timeout=5) as api_res:
+        api_headers = {k.lower(): v for k, v in api_res.headers.items()}
+    for key, expected in (
+        ("x-content-type-options", "nosniff"),
+        ("x-frame-options", "SAMEORIGIN"),
+        ("referrer-policy", "strict-origin-when-cross-origin"),
+        ("permissions-policy", "camera=(), microphone=(), geolocation=()"),
+    ):
+        assert api_headers.get(key) == expected, f"API header {key} mismatch: {api_headers.get(key)!r}"
+
+    # 2. Branded 404 resilience screen (not raw Next.js white 404)
+    not_found_resp = page.goto(f"{base_url}/nonexistent-e2e-404-route", wait_until="networkidle")
+    assert not_found_resp is not None and not_found_resp.status == 404
+    assert page.locator("main.resilience-page").is_visible(), "Missing branded 404 resilience page"
+    assert page.locator(".resilience-actions a[href='/']").is_visible(), "Missing home recovery CTA on 404 page"
+
+    # 3. Unique route <title>, WCAG 2.2 AA skip link, target sizes >= 24px, DOM budget <= 1500, zero broken images
+    checked_routes = [
+        ("/", "总览"),
+        ("/problems", "题库"),
+        ("/study-plans", "题集"),
+        ("/projects", "项目库"),
+        ("/wishlist", "许愿池"),
+        ("/architecture", "网站架构"),
+        ("/categories", "分类管理"),
+    ]
+    for route, expected_title_part in checked_routes:
+        page.goto(f"{base_url}{route}", wait_until="networkidle")
+        title = page.title()
+        assert expected_title_part in title and "TorchCode" in title, f"Unexpected title on {route}: {title!r}"
+        audit = page.evaluate("""() => {
+            const hasSkipLink = Boolean(document.querySelector('a.skip-link[href="#main-content"]'));
+            const hasMain = Boolean(document.querySelector('main'));
+            const domNodes = document.querySelectorAll('*').length;
+            const brokenImgs = Array.from(document.querySelectorAll('img')).filter(i => i.complete && i.naturalWidth === 0).length;
+            const unnamedBtns = Array.from(document.querySelectorAll('button, a[href]')).filter(el => {
+                const r = el.getBoundingClientRect();
+                if (r.width === 0 || r.height === 0) return false;
+                const label = (el.getAttribute('aria-label') || el.getAttribute('title') || el.textContent || '').trim();
+                return !label;
+            }).length;
+            const tinyTargets = [];
+            for (const el of document.querySelectorAll('button, a[href]')) {
+                const r = el.getBoundingClientRect();
+                if (r.width === 0 || r.height === 0) continue;
+                if (r.width < 24 || r.height < 24) {
+                    if (getComputedStyle(el).display !== 'inline') {
+                        tinyTargets.push({ cls: String(el.className || '').slice(0, 40), w: Math.round(r.width), h: Math.round(r.height) });
+                    }
+                }
+            }
+            const overflowX = document.documentElement.scrollWidth > window.innerWidth + 1;
+            return { hasSkipLink, hasMain, domNodes, brokenImgs, unnamedBtns, tinyTargets, overflowX };
+        }""")
+        assert audit["hasSkipLink"], f"{route} missing WCAG skip link"
+        assert audit["hasMain"], f"{route} missing <main> landmark"
+        assert audit["brokenImgs"] == 0, f"{route} has broken images"
+        assert audit["unnamedBtns"] == 0, f"{route} has unnamed buttons/links"
+        assert not audit["overflowX"], f"{route} has desktop horizontal overflow"
+        assert len(audit["tinyTargets"]) == 0, f"{route} has <24px WCAG targets: {audit['tinyTargets'][:5]}"
+        if route == "/architecture":
+            assert audit["domNodes"] <= 1500, f"/architecture exceeded Lighthouse 1500 DOM budget: {audit['domNodes']}"
+
+    # 4. Mobile 390px viewport overflow check (restore 1600x960 afterwards)
+    try:
+        page.set_viewport_size({"width": 390, "height": 844})
+        for route in ("/", "/problems", "/projects", "/wishlist"):
+            page.goto(f"{base_url}{route}", wait_until="networkidle")
+            mobile_overflow = page.evaluate("() => document.documentElement.scrollWidth > window.innerWidth + 1")
+            assert not mobile_overflow, f"{route} has horizontal overflow at 390px mobile width"
+    finally:
+        page.set_viewport_size({"width": 1600, "height": 960})
+
+
 TESTS = [
     ("overview_cockpit", test_overview_cockpit),
     ("problems_selection_toolbar", test_problems_bank_and_selection_toolbar),
@@ -508,6 +596,7 @@ TESTS = [
     ("wishlist_long_feedback_paste", test_wishlist_long_feedback_paste_back),
     ("brand_editions_and_i18n", test_brand_editions_fonts_and_i18n),
     ("lounge_and_core_routes", test_lounge_and_architecture_pages),
+    ("production_readiness_standards", test_production_readiness_standards),
 ]
 
 

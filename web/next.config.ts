@@ -8,7 +8,15 @@ const typescriptConfig = {
   ...(skipVpsTypecheck ? { ignoreBuildErrors: true } : {}),
 };
 
+const securityHeaders = [
+  { key: "X-Content-Type-Options", value: "nosniff" },
+  { key: "X-Frame-Options", value: "SAMEORIGIN" },
+  { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+  { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
+];
+
 const nextConfig: NextConfig = {
+  poweredByHeader: false,
   skipTrailingSlashRedirect: true,
   experimental: {
     proxyTimeout: 600_000,
@@ -25,6 +33,14 @@ const nextConfig: NextConfig = {
   },
   ...(localBuildDirectory ? { distDir: localBuildDirectory } : {}),
   ...(Object.keys(typescriptConfig).length ? { typescript: typescriptConfig } : {}),
+  async headers() {
+    return [
+      {
+        source: "/:path*",
+        headers: securityHeaders,
+      },
+    ];
+  },
   async rewrites() {
     const apiTarget = process.env.TORCHCODE_API_URL || "http://127.0.0.1:8000";
     return [

@@ -218,6 +218,20 @@
   ],
   "changes": [
     {
+      "id": "production-readiness-standards-hardening",
+      "date": "2026-12-26",
+      "title": {
+        "zh-CN": "对齐商用级生产发布标准：OWASP 安全头、品牌 404/异常恢复、WCAG 2.2 AA 无障碍、路由标题与 DOM 预算治理",
+        "en": "Align with production web standards: OWASP security headers, branded 404/error recovery, WCAG 2.2 AA accessibility, route titles, and DOM budget"
+      },
+      "summary": {
+        "zh-CN": "响应许愿 `dc1ec1ec6596` 第 4 轮商用级标准对标实测：1) 在 `web/next.config.ts`（关闭 `X-Powered-By` 并下发安全头）与 `api/main.py` 补齐 OWASP 基线响应头（`X-Content-Type-Options` / `X-Frame-Options` / `Referrer-Policy` / `Permissions-Policy`）；2) 补齐 App Router 韧性边界 `not-found.tsx`、`error.tsx`、`global-error.tsx`，彻底消除原始白屏 404/报错页；3) 为全部 17 个工作区路由补齐独立标签页标题模板（`%s · TorchCode`）与题目动态标题；4) 落地 WCAG 2.2 AA 跳过导航链接（`跳转到正文`）并将全站 473 处小于 24px 的点击热区统一拉升至 `>= 24×24px`；5) 对 `/architecture` 变更流实行首屏 12 条分页（DOM 节点从 2,511 降至 ~450），补齐 `/study-plans` 与 `/wishlist` 空状态线框插画卡片；6) 在 `scripts/e2e_ui_test.py` 固化第 8 项 `production_readiness_standards` 自动化门禁。",
+        "en": "Addressed Round 4 commercial web readiness audit on wish `dc1ec1ec6596`: (1) enforced OWASP baseline HTTP security headers across `web/next.config.ts` (plus `poweredByHeader: false`) and `api/main.py`; (2) added branded App Router `not-found.tsx`, `error.tsx`, and `global-error.tsx` recovery boundaries; (3) added unique `<title>` metadata (`%s · TorchCode`) across all 17 workspace routes including dynamic problem titles; (4) added WCAG 2.2 AA skip-to-content navigation and expanded all 473 undersized interactive targets across `/`, `/problems`, `/categories`, and `/architecture` to >= 24x24px; (5) paginated `/architecture` changelog (cutting initial DOM nodes from 2,511 to ~450) and upgraded `/study-plans` and `/wishlist` empty states with wireframe illustration cards; (6) codified `production_readiness_standards` as Journey #8 in `scripts/e2e_ui_test.py`."
+      },
+      "problemKey": "torchcode-build.production-readiness-gate",
+      "problemId": "custom_cb4c932b3a28567c96203c83f06ada46"
+    },
+    {
       "id": "wishlist-reply-dedup-and-bundle-split",
       "date": "2026-12-26",
       "title": {

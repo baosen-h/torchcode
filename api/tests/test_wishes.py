@@ -648,6 +648,14 @@ class WishPoolTests(unittest.TestCase):
         )
         self.assertEqual(prompt_res.status_code, 200, prompt_res.text)
 
+    def test_api_emits_owasp_baseline_security_headers(self):
+        health = self.client.get("/api/health")
+        self.assertEqual(health.status_code, 200)
+        self.assertEqual(health.headers.get("x-content-type-options"), "nosniff")
+        self.assertEqual(health.headers.get("x-frame-options"), "SAMEORIGIN")
+        self.assertEqual(health.headers.get("referrer-policy"), "strict-origin-when-cross-origin")
+        self.assertEqual(health.headers.get("permissions-policy"), "camera=(), microphone=(), geolocation=()")
+
 
 if __name__ == "__main__":
     unittest.main()

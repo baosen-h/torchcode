@@ -50,6 +50,7 @@ import {
   type WishStatus,
 } from "@/lib/wishlist-types";
 import { useLibraryIdentity } from "./library-provider";
+import { WishlistEmptyIllustration } from "./empty-illustrations";
 import { DialogLoading } from "./loading-state";
 import { MarkdownContent as Markdown } from "./markdown-content";
 import { Modal } from "./ui";
@@ -719,7 +720,7 @@ export function WishlistBoard({
           {canEdit && (
             <button
               type="button"
-              className="button button-primary"
+              className={snapshot?.wishes.length ? "button button-primary" : "button"}
               onClick={() => setViewMode("compose")}
             >
               <Plus size={14} />
@@ -817,13 +818,27 @@ export function WishlistBoard({
               <p className="wishlist-empty">{t("正在加载许愿池…")}</p>
             )}
             {!isLoading && !visible.length && (
-              <p className="wishlist-empty">
-                {t(
-                  snapshot?.wishes.length
-                    ? "没有匹配的许愿。"
-                    : "还没有许愿。点右上角新建一条。",
-                )}
-              </p>
+              snapshot?.wishes.length ? (
+                <p className="wishlist-empty" role="status">{t("没有匹配的许愿。")}</p>
+              ) : (
+                <div className="tc-empty-card" role="status">
+                  <WishlistEmptyIllustration />
+                  <h2>{t("还没有许愿")}</h2>
+                  <p>{t("写下你的想法、贴上截图或记录体验反馈，交给 Agent 自动实现并验证。")}</p>
+                  {canEdit && (
+                    <div className="tc-empty-card-actions">
+                      <button
+                        type="button"
+                        className="button button-primary"
+                        onClick={() => setViewMode("compose")}
+                      >
+                        <Plus size={14} />
+                        {t("新建第一条许愿")}
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )
             )}
             {groupedVisible.map((group) => (
               <div key={group.dateKey} className="wishlist-date-section">

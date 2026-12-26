@@ -1,6 +1,11 @@
+import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { AccountProfile } from "@/components/account-profile";
 import { requireAccount } from "@/lib/auth-server";
+
+export const metadata: Metadata = {
+  title: "我的账号",
+};
 
 export default async function MyPage() {
   const account = await requireAccount();

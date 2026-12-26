@@ -64,3 +64,59 @@ export function BookshelfEmptyIllustration() {
     </svg>
   );
 }
+
+export function StudyPlansEmptyIllustration() {
+  return (
+    <svg
+      className="tc-empty-wireframe"
+      width="112"
+      height="76"
+      viewBox="0 0 112 76"
+      fill="none"
+      aria-hidden="true"
+    >
+      <path
+        d="M14 58L56 68L98 58M14 44L56 54L98 44"
+        stroke="currentColor"
+        strokeOpacity="0.28"
+        strokeWidth="1.4"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M56 12L96 24L56 36L16 24L56 12Z"
+        fill="var(--accent-warm)"
+        fillOpacity="0.12"
+        stroke="var(--accent-warm)"
+        strokeWidth="1.6"
+        strokeLinejoin="round"
+      />
+      <circle cx="56" cy="24" r="3" fill="var(--accent-warm)" />
+    </svg>
+  );
+}
+
+export function WishlistEmptyIllustration() {
+  return (
+    <svg
+      className="tc-empty-wireframe"
+      width="112"
+      height="76"
+      viewBox="0 0 112 76"
+      fill="none"
+      aria-hidden="true"
+    >
+      <rect x="16" y="14" width="80" height="48" rx="8" stroke="currentColor" strokeOpacity="0.34" strokeWidth="1.4" strokeDasharray="3 3" />
+      <path
+        d="M56 23L59.4 32.6L69 36L59.4 39.4L56 49L52.6 39.4L43 36L52.6 32.6L56 23Z"
+        fill="var(--accent-warm)"
+        fillOpacity="0.18"
+        stroke="var(--accent-warm)"
+        strokeWidth="1.5"
+        strokeLinejoin="round"
+      />
+      <circle cx="77" cy="26" r="2" fill="var(--accent-warm)" fillOpacity="0.7" />
+      <circle cx="35" cy="48" r="1.8" fill="currentColor" fillOpacity="0.45" />
+    </svg>
+  );
+}

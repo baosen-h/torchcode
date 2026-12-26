@@ -11,6 +11,7 @@ import { matchingCategoryIds } from "@/lib/categories";
 import { useLanguage } from "@/lib/i18n";
 import { studyPlanPath, studyProblemPath } from "@/lib/study-plans";
 import { CompactCategoryFilter } from "./compact-category-filter";
+import { StudyPlansEmptyIllustration } from "./empty-illustrations";
 import { useLibrary } from "./library-provider";
 import { DialogLoading, LoadingState } from "./loading-state";
 import { DifficultyBadge, ErrorNotice, Modal } from "./ui";
@@ -304,7 +305,7 @@ export function StudyPlans({ id, initialLibrary = null }: { id?: string; initial
         <div><h1>{t("题集")}</h1><p>{t("按主题和章节浏览练习，或任意组合题目组装本地实验项目。")}</p></div>
         {canEdit && <div className="study-heading-actions">
           <button type="button" className="button" onClick={() => setIsAssemblingProject(true)}><Sparkles size={15} />{t("Web AI 组装项目")}</button>
-          <button type="button" className="button button-primary" onClick={() => setIsEditing(true)}><Plus size={16} />{t("新建题集")}</button>
+          <button type="button" className={visiblePlans.length > 0 ? "button button-primary" : "button"} onClick={() => setIsEditing(true)}><Plus size={16} />{t("新建题集")}</button>
         </div>}
       </header>
       {focusPlan && !planQuery.trim() && (
@@ -416,7 +417,24 @@ export function StudyPlans({ id, initialLibrary = null }: { id?: string; initial
         </section>;
       })}
       {visiblePlans.length > 0 && !filteredPlans.length && <p className="study-empty" role="status">{locale === "zh-CN" ? "没有匹配的题集，换个关键词试试。" : "No matching study plans found."}</p>}
-      {!visiblePlans.length && !error && <p className="study-empty">{t("这里还没有题集。")}</p>}
+      {!visiblePlans.length && !error && (
+        <div className="tc-empty-card" role="status">
+          <StudyPlansEmptyIllustration />
+          <h2>{t("创建你的第一个题集")}</h2>
+          <p>{t("按主题或课程章节把相关练习题串成清晰路线，系统追踪进度并一键组装本地项目。")}</p>
+          <div className="tc-empty-card-actions">
+            {canEdit && (
+              <button type="button" className="button button-primary" onClick={() => setIsEditing(true)}>
+                <Plus size={15} />
+                {t("新建题集")}
+              </button>
+            )}
+            <Link className="button" href="/problems">
+              {t("浏览全量题库")}
+            </Link>
+          </div>
+        </div>
+      )}
     </>}
     {id && !isLoading && !plan && !error && <p className="study-empty">{t("题集不存在，可能已被删除")}</p>}
     {plan && <div className="study-layout">

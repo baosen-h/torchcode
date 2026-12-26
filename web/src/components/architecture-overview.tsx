@@ -68,9 +68,12 @@ function splitSummaryPreview(text: string): { lead: string; bullets: string[] } 
   return { lead: text, bullets: [] };
 }
 
+const INITIAL_CHANGE_LIMIT = 12;
+
 function ArchitectureChangelog() {
   const { t, locale } = useLanguage();
   const [query, setQuery] = useState("");
+  const [visibleCount, setVisibleCount] = useState(INITIAL_CHANGE_LIMIT);
   const [expandedIds, setExpandedIds] = useState<Record<string, boolean>>({});
   const search = query.trim().toLocaleLowerCase();
   const changes = architecture.changes.filter((change) =>
@@ -78,6 +81,8 @@ function ArchitectureChangelog() {
       value.toLocaleLowerCase().includes(search),
     ),
   );
+  const visibleChanges = search ? changes : changes.slice(0, visibleCount);
+  const remainingCount = Math.max(0, changes.length - visibleChanges.length);
 
   function toggleExpanded(id: string) {
     setExpandedIds((prev) => ({ ...prev, [id]: !prev[id] }));
@@ -86,7 +91,11 @@ function ArchitectureChangelog() {
   return (
     <section className="architecture-changelog" id="changes">
       <div className="architecture-section-heading">
-        <h2><GitBranch size={19} aria-hidden="true" />{t("最近的实现变更")}</h2>
+        <h2>
+          <GitBranch size={19} aria-hidden="true" />
+          {t("最近的实现变更")}
+          <span className="architecture-change-count">({changes.length})</span>
+        </h2>
         <label className="search-field architecture-change-search">
           <Search size={15} />
           <input
@@ -94,13 +103,16 @@ function ArchitectureChangelog() {
             aria-label={t("搜索实现变更")}
             placeholder={t("搜变更、技术或日期")}
             value={query}
-            onChange={(event) => setQuery(event.target.value)}
+            onChange={(event) => {
+              setQuery(event.target.value);
+              setVisibleCount(INITIAL_CHANGE_LIMIT);
+            }}
           />
         </label>
       </div>
       <div className="architecture-change-list" tabIndex={0} aria-label={t("实现变更列表")}>
-        {!changes.length && <p className="muted" role="status">{t("没有匹配的实现变更。")}</p>}
-        {changes.map((change) => {
+        {!visibleChanges.length && <p className="muted" role="status">{t("没有匹配的实现变更。")}</p>}
+        {visibleChanges.map((change) => {
           const biLocale = locale === "zh-CN" ? "zh-CN" : "en";
           const tags = inferChangeTags(change.id);
           const parsed = splitSummaryPreview(change.summary[biLocale]);
@@ -162,6 +174,19 @@ function ArchitectureChangelog() {
             </article>
           );
         })}
+        {remainingCount > 0 && (
+          <div className="architecture-load-more-row">
+            <button
+              type="button"
+              className="button"
+              onClick={() => setVisibleCount((prev) => prev + 24)}
+            >
+              {locale === "zh-CN"
+                ? `展开更多历史变更（剩余 ${remainingCount} 条）`
+                : `Show more changes (${remainingCount} remaining)`}
+            </button>
+          </div>
+        )}
       </div>
     </section>
   );

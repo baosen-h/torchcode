@@ -1871,4 +1871,12 @@ export const ENGLISH: Record<string, string> = {
   "涂鸦模式中（支持正文与左右空白边距书写，Ctrl+Z 撤销）": "Drawing mode (write on page or left/right margins, Ctrl+Z to undo)",
   "字体分类": "Font category",
   "在题目描述、题解或右侧代码区直接涂鸦草稿（支持智能笔锋与手写纠字）": "Sketch directly on the problem statement, solution, or code editor (Smart Ink + Handwriting Auto-Correct)",
+  "跳转到正文": "Skip to main content",
+  "页面加载出现异常": "Something went wrong on this page",
+  "刚刚的操作触发了未预期错误，你的练习草稿与数据不会丢失。你可以重试当前视图或返回首页。": "An unexpected error occurred, but your drafts and progress are safe. Try reloading this view or returning home.",
+  "重试当前页面": "Retry page",
+  "创建你的第一个题集": "Create your first study plan",
+  "按主题或课程章节把相关练习题串成清晰路线，系统追踪进度并一键组装本地项目。": "Group related problems by topic or course chapter to track progress systematically and assemble local projects in one click.",
+  "写下你的想法、贴上截图或记录体验反馈，交给 Agent 自动实现并验证。": "Capture an idea, attach screenshots, or leave feel feedback — the Agent implements, verifies, and ships it automatically.",
+  "新建第一条许愿": "Create your first wish",
 };
