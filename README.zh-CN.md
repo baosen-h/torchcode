@@ -77,7 +77,7 @@ cd web && npm ci && cd ..
 - **Windows**：直接双击根目录 [start_torchcode.bat](start_torchcode.bat)。
 - **macOS / Linux**：先启动 `python -m uvicorn api.main:app --host 127.0.0.1 --port 8000`，再在 `web/` 运行 `npm run build && npm start -- --hostname 127.0.0.1 --port 3000`。
 
-题目 JSON 导入规范详见 [web/public/problem-import/format.md](web/public/problem-import/format.md)。
+题目 JSON 导入规范与代码库导航图详见 [web/public/problem-import/format.md](web/public/problem-import/format.md) 与 [CODEBASE_MAP.md](CODEBASE_MAP.md)。
 
 ## 来源与致谢
 

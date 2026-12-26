@@ -1,0 +1,50 @@
+{
+  "change": {
+    "id": "brand-editions-six-per-page-and-codebase-map",
+    "date": "2026-12-26",
+    "title": {
+      "zh-CN": "上线 GitHub/Gemini/Claude/ChatGPT 整套品牌数字资产与一键切换整站、壁纸页收敛为每页 6 张免滚动，并新增 CODEBASE_MAP 与清理遗留文件",
+      "en": "Add GitHub/Gemini/Claude/ChatGPT complete Brand Editions with 1-click whole-site switch, 6-per-page zero-scroll wallpapers, and CODEBASE_MAP cleanup"
+    },
+    "summary": {
+      "zh-CN": "一次交付 3 项许愿升级（`8cacb2a8c166`、`413c1683f3cb`、`2c3626f5585d`）：1) 视觉资产工坊新增独立「品牌整套」标签页（保留原有全部壁纸、组件、图标、字体与动效资产不变），完整收录 GitHub、Gemini、Claude、ChatGPT 与 TorchCode 原厂共 5 套完整数字资产（含真实色彩体系、字体排版、实时组件沙盒预览与专属 SVG 图标集，不展示来源标签），支持一键切换整站色彩/字体/组件/图标风格并随时一键切回默认（`web/src/lib/brand-editions.ts`、`visual-brand-catalog.tsx`、`visual-assets.ts`、`globals.css`、`api/demo_hub.py`）；2) 将壁纸画廊分页从每页 9 张收紧为每页 6 张（2×3 紧凑网格）并优化卡片高度，在 1080p 屏幕下零滚动完整呈现；3) 清理根目录遗留的旧 JupyterLab / Colab 文件（`entrypoint.sh`、`jupyter_config/`、`labextension/`、`quality-report.json`、`scripts/add_colab_*.py`），现代化重写 `Makefile`，并在根目录新增 `CODEBASE_MAP.md`（同步链接至 `AGENTS.md` 与双语 `README`），让任意零上下文 Agent 在 60 秒内定位入口与修改路径。",
+      "en": "Delivered three wishes (`8cacb2a8c166`, `413c1683f3cb`, `2c3626f5585d`): 1) Added a dedicated `Brand Editions` tab inside Visual Assets Studio (preserving all existing assets untouched) with 5 complete, cohesive brand kits — GitHub, Gemini, Claude, ChatGPT, and TorchCode Default — each organized into Color Palette, Typography, Live Component Kit, and Icon Set (without source labels), plus a 1-click whole-site theme switch and instant switch-back (`brand-editions.ts`, `visual-brand-catalog.tsx`, `visual-assets.ts`, `globals.css`, `api/demo_hub.py`); 2) Reduced wallpaper pagination from 9 to 6 cards per page (compact 2×3 grid) so all cards and pager fit cleanly on 1080p without vertical scrolling; 3) Removed legacy JupyterLab/Colab root clutter (`entrypoint.sh`, `jupyter_config/`, `labextension/`, `quality-report.json`, `scripts/add_colab_*.py`), modernized `Makefile`, and added root `CODEBASE_MAP.md` linked from `AGENTS.md` and `README*` for instant zero-context agent navigation."
+    }
+  },
+  "problem": {
+    "key": "torchcode-build.whole-site-brand-edition-switch",
+    "title": "实现整站品牌视觉套件一键切换与安全恢复默认状态",
+    "title_en": "Apply Whole-Site Brand Edition Presets and Restore Default Tokens Cleanly",
+    "difficulty": "Easy",
+    "categories": [
+      "Web 开发与数据工程/前端界面与交互设计"
+    ],
+    "description": "当用户在视觉资产工坊点击「一键切换整站为 GitHub / Gemini / Claude / ChatGPT 风格」时，系统需要原子更新色彩、字体、卡片、输入框、按钮、质感与 `brand_edition` 标识，同时保留用户已选的壁纸与动效设置；遇到非法品牌名时必须回退为 `'default'` 且不原地修改输入字典。请实现 `apply_brand_edition(current_prefs: dict, edition_id: str, presets: dict[str, dict]) -> dict`。\n\n### 函数签名\n```python\ndef apply_brand_edition(\n    current_prefs: dict,\n    edition_id: str,\n    presets: dict[str, dict],\n) -> dict:\n    pass\n```\n\n### 行为要求\n- 不原地修改 `current_prefs` 或 `presets`。\n- 若 `edition_id` 存在于 `presets` 中，使用 `presets[edition_id]` 覆盖对应键并设置 `result['brand_edition'] = edition_id`。\n- 若 `edition_id` 不存在，则回退使用 `presets['default']`（若提供）并设置 `result['brand_edition'] = 'default'`。\n- `current_prefs` 中未被预设覆盖的键（如 `bg_visual`、`ambient_effect`）必须原样保留。",
+    "description_en": "When a user clicks 1-Click Whole-Site Brand Switch (GitHub / Gemini / Claude / ChatGPT), atomically apply that brand's palette, typography, and component tokens while preserving unrelated preferences (such as wallpaper or ambient effects) and falling back cleanly to `'default'` on unknown IDs. Implement `apply_brand_edition(current_prefs: dict, edition_id: str, presets: dict[str, dict]) -> dict`.\n\n### Signature\n```python\ndef apply_brand_edition(\n    current_prefs: dict,\n    edition_id: str,\n    presets: dict[str, dict],\n) -> dict:\n    pass\n```\n\n### Requirements\n- Never mutate `current_prefs` or `presets`.\n- If `edition_id` is in `presets`, overlay `presets[edition_id]` and set `result['brand_edition'] = edition_id`.\n- Otherwise fall back to `presets.get('default', {})` and set `result['brand_edition'] = 'default'`.\n- Preserve all untouched keys in `current_prefs`.",
+    "examples": [
+      {
+        "input": "apply_brand_edition({'bg_visual': 'totoro.jpg', 'ui_font': 'inter', 'brand_edition': 'default'}, 'github', {'github': {'ui_font': 'inter', 'button_style': 'sharp'}, 'default': {'ui_font': 'inter', 'button_style': 'pill'}})",
+        "output": "{'bg_visual': 'totoro.jpg', 'ui_font': 'inter', 'brand_edition': 'github', 'button_style': 'sharp'}",
+        "explanation": "切换 GitHub 整站套装时同步更新按钮与品牌标识，同时保留原有壁纸设置。",
+        "explanation_en": "Switching to GitHub updates the kit tokens and brand_edition while preserving existing wallpaper settings."
+      }
+    ],
+    "initial_code": "# ✏️ YOUR IMPLEMENTATION HERE\n\ndef apply_brand_edition(\n    current_prefs: dict,\n    edition_id: str,\n    presets: dict[str, dict],\n) -> dict:\n    pass\n",
+    "solution": "### 背景与直觉\n整站品牌切换的核心是「原子覆盖品牌相关 token + 保留个人氛围配置」，避免用户切一次 GitHub 风格就把精心选好的壁纸或雪花动效弄丢。\n\n### 核心思路与手算推演\n先浅拷贝 `current_prefs`，判断 `edition_id in presets` 决定 `resolved_id`（不存在则退回 `'default'`），把 `presets.get(resolved_id, {})` 合入副本并显式写入 `brand_edition = resolved_id`。\n\n### 完整代码\n```python\ndef apply_brand_edition(\n    current_prefs: dict,\n    edition_id: str,\n    presets: dict[str, dict],\n) -> dict:\n    result = dict(current_prefs)\n    resolved_id = edition_id if edition_id in presets else 'default'\n    patch = presets.get(resolved_id) or {}\n    for key, value in patch.items():\n        result[key] = value\n    result['brand_edition'] = resolved_id\n    return result\n```\n\n### 复杂度分析\n时间与空间均为 `O(K)`（`K` 为配置项总数）。\n\n### 常见误区\n- 直接把整个 `current_prefs` 替换成 `presets[edition_id]`，导致壁纸等未在预设里的字段丢失。\n\n**一句话记住**：拷贝原配置、按有效品牌 ID 叠加套装 token、显式写定 `brand_edition`。",
+    "solution_en": "### Context & Intuition\nWhole-site brand switching should atomically update design-system tokens while leaving unrelated personal settings (like wallpaper) intact.\n\n### Core Idea & Hand-Worked Trace\nCopy `current_prefs`, resolve `edition_id` against `presets` (falling back to `'default'`), overlay the preset patch, and set `brand_edition`.\n\n### Complete Code\n```python\ndef apply_brand_edition(\n    current_prefs: dict,\n    edition_id: str,\n    presets: dict[str, dict],\n) -> dict:\n    result = dict(current_prefs)\n    resolved_id = edition_id if edition_id in presets else 'default'\n    patch = presets.get(resolved_id) or {}\n    for key, value in patch.items():\n        result[key] = value\n    result['brand_edition'] = resolved_id\n    return result\n```\n\n### Complexity Analysis\n`O(K)` time and space.\n\n### Common Pitfalls\n- Replacing `current_prefs` wholesale drops non-brand preferences.\n\n**Key Takeaway**: Copy first, overlay preset tokens for the resolved brand ID, and pin `brand_edition`.",
+    "test_cases": [
+      {
+        "id": "switches_brand_and_preserves_wallpaper",
+        "name": "切换品牌整套风格并保留原壁纸且不改入参",
+        "enabled": true,
+        "code": "cur = {'bg_visual': 'totoro.jpg', 'ui_font': 'inter', 'brand_edition': 'default'}\npresets = {'github': {'button_style': 'sharp', 'accent': 'emerald'}, 'claude': {'ui_font': 'newsreader'}, 'default': {'ui_font': 'inter', 'button_style': 'pill'}}\nout = apply_brand_edition(cur, 'github', presets)\nassert out == {'bg_visual': 'totoro.jpg', 'ui_font': 'inter', 'brand_edition': 'github', 'button_style': 'sharp', 'accent': 'emerald'}\nassert cur['brand_edition'] == 'default'"
+      },
+      {
+        "id": "unknown_brand_falls_back_to_default",
+        "name": "未知品牌 ID 安全回退默认配置",
+        "enabled": true,
+        "code": "cur = {'bg_visual': 'a.jpg', 'ui_font': 'newsreader', 'brand_edition': 'claude'}\npresets = {'default': {'ui_font': 'inter', 'button_style': 'pill'}}\nout = apply_brand_edition(cur, 'unknown_brand', presets)\nassert out == {'bg_visual': 'a.jpg', 'ui_font': 'inter', 'button_style': 'pill', 'brand_edition': 'default'}"
+      }
+    ]
+  }
+}

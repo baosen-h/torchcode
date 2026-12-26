@@ -4243,3 +4243,197 @@ html[data-theme="light"] .lounge-msg-channel.is-checkin {
   background: rgba(21, 128, 73, 0.1);
   color: #158049;
 }
+
+/* ── Whole-Site Brand Editions (GitHub / Gemini / Claude / ChatGPT) ────────────── */
+html[data-brand-edition="github"] {
+  --surface-0: #0d1117;
+  --surface-1: #161b22;
+  --surface-2: #21262d;
+  --bg: #0d1117;
+  --panel: #161b22;
+  --panel-alt: #21262d;
+  --border-subtle: #30363d;
+  --border-strong: #484f58;
+  --border: #30363d;
+  --ink-0: #f0f6fc;
+  --ink-1: #c9d1d9;
+  --ink-2: #8b949e;
+  --text: #f0f6fc;
+  --muted: #8b949e;
+  --accent-warm: #238636;
+  --accent: #2f81f7;
+  --radius-card: 6px;
+}
+html[data-brand-edition="github"] .site-header {
+  background: rgba(1, 4, 9, 0.92);
+  border-bottom-color: #30363d;
+}
+html[data-brand-edition="github"] .site-nav a.is-active,
+html[data-brand-edition="github"] .nav-link.is-active {
+  border-bottom-color: #f78166;
+}
+html[data-brand-edition="github"] .button,
+html[data-brand-edition="github"] .field {
+  border-radius: 6px;
+}
+html[data-brand-edition="github"] .button-primary {
+  background: #238636;
+  border-color: rgba(240, 246, 252, 0.14);
+  color: #ffffff;
+}
+html[data-brand-edition="github"] .button-primary:hover {
+  background: #2ea043;
+}
+html[data-brand-edition="github"] .lucide {
+  stroke-width: 1.5;
+}
+html[data-theme="light"][data-brand-edition="github"] {
+  --surface-0: #ffffff;
+  --surface-1: #f6f8fa;
+  --surface-2: #eaeef2;
+  --bg: #ffffff;
+  --panel: #f6f8fa;
+  --border-subtle: #d0d7de;
+  --border-strong: #afb8c1;
+  --border: #d0d7de;
+  --ink-0: #1f2328;
+  --ink-1: #424a53;
+  --ink-2: #656d76;
+  --accent-warm: #1f883d;
+  --accent: #0969da;
+}
+html[data-theme="light"][data-brand-edition="github"] .site-header {
+  background: rgba(246, 248, 250, 0.94);
+  border-bottom-color: #d0d7de;
+}
+
+html[data-brand-edition="gemini"] {
+  --surface-0: #131314;
+  --surface-1: #1e1f20;
+  --surface-2: #282a2c;
+  --bg: #131314;
+  --panel: #1e1f20;
+  --panel-alt: #282a2c;
+  --border-subtle: #333537;
+  --border-strong: #494c4f;
+  --border: #333537;
+  --ink-0: #e3e3e3;
+  --ink-1: #d2d5d4;
+  --ink-2: #9aa0a6;
+  --accent-warm: #8ab4f8;
+  --accent: #a8c7fa;
+  --radius-card: 16px;
+}
+html[data-brand-edition="gemini"] .button-primary {
+  background: linear-gradient(135deg, #8ab4f8, #a8c7fa);
+  color: #062e6f;
+  border-color: transparent;
+}
+html[data-brand-edition="gemini"] .lucide {
+  stroke-width: 1.7;
+}
+html[data-theme="light"][data-brand-edition="gemini"] {
+  --surface-0: #f8fafd;
+  --surface-1: #ffffff;
+  --surface-2: #eef3fc;
+  --bg: #f8fafd;
+  --panel: #ffffff;
+  --border-subtle: #dde3ea;
+  --border-strong: #c4cdd8;
+  --ink-0: #1f1f1f;
+  --ink-1: #444746;
+  --ink-2: #5f6368;
+  --accent-warm: #1a73e8;
+  --accent: #1a73e8;
+}
+html[data-theme="light"][data-brand-edition="gemini"] .button-primary {
+  background: #1a73e8;
+  color: #ffffff;
+}
+
+html[data-brand-edition="claude"] {
+  --surface-0: #1f1e1c;
+  --surface-1: #2b2926;
+  --surface-2: #35322e;
+  --bg: #1f1e1c;
+  --panel: #2b2926;
+  --panel-alt: #35322e;
+  --border-subtle: #3e3a34;
+  --border-strong: #534d45;
+  --border: #3e3a34;
+  --ink-0: #ece8df;
+  --ink-1: #d6d0c4;
+  --ink-2: #a9a295;
+  --accent-warm: #d97757;
+  --accent: #e58d6e;
+  --radius-card: 10px;
+}
+html[data-brand-edition="claude"] .button-primary {
+  background: #d97757;
+  color: #fffaf5;
+  border-color: rgba(255, 250, 245, 0.14);
+}
+html[data-brand-edition="claude"] .lucide {
+  stroke-width: 1.6;
+}
+html[data-theme="light"][data-brand-edition="claude"] {
+  --surface-0: #faf9f5;
+  --surface-1: #ffffff;
+  --surface-2: #f2efe7;
+  --bg: #faf9f5;
+  --panel: #ffffff;
+  --border-subtle: #e5e0d5;
+  --border-strong: #cfc7b8;
+  --ink-0: #1f1e1c;
+  --ink-1: #3f3c37;
+  --ink-2: #6f6a61;
+  --accent-warm: #c96442;
+  --accent: #c96442;
+}
+
+html[data-brand-edition="chatgpt"] {
+  --surface-0: #212121;
+  --surface-1: #2f2f2f;
+  --surface-2: #383838;
+  --bg: #212121;
+  --panel: #2f2f2f;
+  --panel-alt: #383838;
+  --border-subtle: #3e3f4b;
+  --border-strong: #555766;
+  --border: #3e3f4b;
+  --ink-0: #ececf1;
+  --ink-1: #d4d4dc;
+  --ink-2: #9b9ba8;
+  --accent-warm: #10a37f;
+  --accent: #36c9a7;
+  --radius-card: 12px;
+}
+html[data-brand-edition="chatgpt"] .site-header {
+  background: rgba(23, 23, 23, 0.94);
+  border-bottom-color: #323232;
+}
+html[data-brand-edition="chatgpt"] .button-primary {
+  background: #10a37f;
+  color: #ffffff;
+  border-color: transparent;
+}
+html[data-brand-edition="chatgpt"] .button-primary:hover {
+  background: #13b88f;
+}
+html[data-brand-edition="chatgpt"] .lucide {
+  stroke-width: 1.75;
+}
+html[data-theme="light"][data-brand-edition="chatgpt"] {
+  --surface-0: #ffffff;
+  --surface-1: #f9f9f9;
+  --surface-2: #efefef;
+  --bg: #ffffff;
+  --panel: #f9f9f9;
+  --border-subtle: #e5e5e5;
+  --border-strong: #d0d0d0;
+  --ink-0: #0d0d0d;
+  --ink-1: #374151;
+  --ink-2: #6b7280;
+  --accent-warm: #10a37f;
+  --accent: #10a37f;
+}

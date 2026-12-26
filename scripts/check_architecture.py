@@ -12,7 +12,7 @@ ROOT = Path(__file__).resolve().parents[1]
 ARCHITECTURE = "web/src/lib/architecture-map.json"
 COURSE = "problem-packs/torchcode-from-zero.json"
 SOURCE_DIRECTORIES = ("api/", "web/src/", "web/public/", "deploy/", "scripts/", "torch_judge/", "templates/", "solutions/")
-SOURCE_FILES = {"docker-compose.yml", "Dockerfile", "entrypoint.sh", "pyproject.toml",
+SOURCE_FILES = {"docker-compose.yml", "Dockerfile", "docker/entrypoint.sh", "pyproject.toml",
                 "web/package.json", "web/package-lock.json", "web/next.config.ts"}
 
 

@@ -1,71 +1,26 @@
-COMPOSE ?= $(shell \
-	if command -v docker >/dev/null 2>&1; then \
-		echo "docker compose"; \
-	elif command -v podman >/dev/null 2>&1; then \
-		echo "podman compose"; \
-	else \
-		echo "docker compose"; \
-	fi)
-CONTAINER ?= $(shell \
-	if command -v docker >/dev/null 2>&1; then \
-		echo "docker"; \
-	elif command -v podman >/dev/null 2>&1; then \
-		echo "podman"; \
-	else \
-		echo "docker"; \
-	fi)
+.PHONY: dev-api dev-web build lint test check docker-up docker-down
 
-.PHONY: run run-build stop clean setup-local badges
+dev-api:
+	python -m uvicorn api.main:app --host 127.0.0.1 --port 8000 --reload
 
-run:
-	@echo "Using compose backend: $(COMPOSE)"
-	@echo "Pulling prebuilt image (if available)..."
-	@pull_status=0; \
-	images="$$( $(COMPOSE) config --images 2>/dev/null )"; \
-	$(COMPOSE) pull || pull_status=$$?; \
-	missing_images=""; \
-	for image in $$images; do \
-		if ! $(CONTAINER) image inspect "$$image" >/dev/null 2>&1; then \
-			missing_images="$$missing_images $$image"; \
-		fi; \
-	done; \
-	if [ -n "$$images" ] && [ -z "$$missing_images" ]; then \
-		if [ $$pull_status -ne 0 ]; then \
-			echo "Prebuilt image pull failed, but local compose images are available. Reusing them."; \
-		fi; \
-		$(COMPOSE) up -d --no-build; \
-	else \
-		echo "Prebuilt image unavailable for this platform. Building locally instead..."; \
-		$(COMPOSE) up --build -d; \
-	fi
-	@echo ""
-	@echo "🔥 TorchCode is running!"
-	@echo "   Open http://localhost:8888"
-	@echo ""
+dev-web:
+	cd web && npm run dev
 
-run-build:
-	@echo "Using compose backend: $(COMPOSE)"
-	$(COMPOSE) up --build -d
-	@echo ""
-	@echo "🔥 TorchCode is running (local build)!"
-	@echo "   Open http://localhost:8888"
-	@echo ""
+build:
+	npm --prefix web run build
 
-stop:
-	@echo "Using compose backend: $(COMPOSE)"
-	$(COMPOSE) down
+lint:
+	npm --prefix web run lint
 
-clean:
-	@echo "Using compose backend: $(COMPOSE)"
-	$(COMPOSE) down -v
-	rm -f data/progress.json
+test:
+	python -m unittest discover -s api/tests
 
-setup-local:
-	@mkdir -p notebooks/_original_templates
-	@cp templates/*.ipynb notebooks/_original_templates/
-	@cp templates/*.ipynb notebooks/
-	@cp solutions/*.ipynb notebooks/
-	@echo "✅ Local notebooks ready in ./notebooks/"
+check: lint test
+	python scripts/check_architecture.py --base HEAD~1 --head HEAD
 
-badges:
-	python scripts/add_colab_badges.py
+docker-up:
+	docker compose up -d --build
+	@echo "TorchCode is running at http://localhost:3000"
+
+docker-down:
+	docker compose down

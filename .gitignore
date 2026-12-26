@@ -19,12 +19,8 @@ dist/
 build/
 .venv/
 
-# JupyterLab extension build artifacts
-labextension/lib/
-labextension/node_modules/
-labextension/torchcode_labext/labextension/
-labextension/tsconfig.tsbuildinfo
-labextension/yarn.lock
+# Local temporary benchmark reports
+quality-report.json
 
 # Local execution environment settings and installation logs
 data/*.runtime.json

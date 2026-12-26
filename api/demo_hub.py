@@ -44,6 +44,7 @@ DEFAULT_SHOWCASE_VISUALS: dict[str, object] = {
     "inputStyle": "recessed",
     "buttonStyle": "pill",
     "surfaceTexture": "clean",
+    "brandEdition": "default",
 }
 ALLOWED_VISUAL_KEYS = set(DEFAULT_SHOWCASE_VISUALS.keys())
 

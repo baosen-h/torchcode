@@ -35,7 +35,7 @@ dev = [
 
 [tool.setuptools.packages.find]
 include = ["torch_judge*"]
-exclude = ["labextension*", "scripts*", "templates*", "solutions*", "jupyter_config*"]
+exclude = ["scripts*", "templates*", "solutions*"]
 
 [tool.setuptools.dynamic]
 version = {attr = "torch_judge._version.__version__"}

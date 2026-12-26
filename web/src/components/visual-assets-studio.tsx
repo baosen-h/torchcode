@@ -40,6 +40,8 @@ import {
 } from "@/lib/visual-assets";
 import { Slider } from "./primitives";
 import { VisualAssetPager } from "./visual-asset-pager";
+import { VisualBrandCatalog } from "./visual-brand-catalog";
+import { TOTAL_BRAND_EDITION_COUNT } from "@/lib/brand-editions";
 import { TOTAL_EFFECT_COUNT, VisualEffectsCatalog } from "./visual-effects-catalog";
 import { TOTAL_FONT_COUNT, VisualFontsCatalog } from "./visual-fonts-catalog";
 import { TOTAL_ICON_COUNT, VisualIconCatalog } from "./visual-icon-catalog";
@@ -64,16 +66,17 @@ export function VisualAssetsStudio() {
   const zh = locale === "zh-CN";
   const [manifest, setManifest] = useState<VisualManifest | null>(null);
   const [loading, setLoading] = useState(true);
-  const [studioTab, setStudioTab] = useState<"wallpapers" | "components" | "icons" | "fonts" | "effects">("wallpapers");
+  const [studioTab, setStudioTab] = useState<"brands" | "wallpapers" | "components" | "icons" | "fonts" | "effects">("wallpapers");
   const [category, setCategory] = useState<CategoryFilter>("all");
   const [wallpaperPage, setWallpaperPage] = useState(1);
-  const WALLPAPER_PAGE_SIZE = 9;
+  const WALLPAPER_PAGE_SIZE = 6;
   const studioPrefsReady = useRef(false);
 
   useEffect(() => {
     try {
       const savedTab = window.localStorage.getItem("torchcode_visual_studio_tab");
       if (
+        savedTab === "brands" ||
         savedTab === "wallpapers" ||
         savedTab === "components" ||
         savedTab === "icons" ||
@@ -214,6 +217,7 @@ export function VisualAssetsStudio() {
       inputStyle: "recessed",
       buttonStyle: "sharp",
       surfaceTexture: "clean",
+      brandEdition: "default",
     });
     setPrefs(next);
     toast.success(zh ? "已恢复默认暗哑视觉配置" : "Restored default visual assets");
@@ -348,8 +352,18 @@ export function VisualAssetsStudio() {
           </div>
         </header>
 
-        {/* Top-level Studio Mode Tabs: Wallpapers / UI Craft / UI Icons / Fonts / Effects */}
+        {/* Top-level Studio Mode Tabs: Brand Editions / Wallpapers / UI Craft / UI Icons / Fonts / Effects */}
         <div className="visual-studio-tabs" role="tablist" aria-label={t("视觉资产模块切换")}>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={studioTab === "brands"}
+            className={`visual-studio-tab${studioTab === "brands" ? " is-active" : ""}`}
+            onClick={() => { playSfx("tick"); setStudioTab("brands"); }}
+          >
+            <Layers size={15} />
+            {zh ? `品牌整套 (${TOTAL_BRAND_EDITION_COUNT})` : `Brand Editions (${TOTAL_BRAND_EDITION_COUNT})`}
+          </button>
           <button
             type="button"
             role="tab"
@@ -402,7 +416,15 @@ export function VisualAssetsStudio() {
           </button>
         </div>
 
-        {studioTab === "components" ? (
+        {studioTab === "brands" ? (
+          <VisualBrandCatalog
+            prefs={prefs}
+            onUpdate={(partial, toastMsg) => {
+              setPrefs(updateVisualPreference(partial));
+              toast.success(toastMsg);
+            }}
+          />
+        ) : studioTab === "components" ? (
           <VisualUiCatalog
             prefs={prefs}
             onUpdate={(partial, toastMsg) => {

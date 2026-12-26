@@ -127,6 +127,13 @@ export type SurfaceTextureId =
   | "spotlight"
   | "dot-grid";
 
+export type BrandEditionId =
+  | "default"
+  | "github"
+  | "gemini"
+  | "claude"
+  | "chatgpt";
+
 export const UI_FONT_STACKS: Record<UiFontId, string> = {
   inter: 'var(--font-inter), Inter, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", system-ui, sans-serif',
   "plus-jakarta": '"Plus Jakarta Sans", var(--font-inter), "PingFang SC", "Microsoft YaHei", system-ui, sans-serif',
@@ -191,6 +198,7 @@ export const VISUAL_STORAGE_KEYS = {
   inputStyle: "torchcode_input_style",
   buttonStyle: "torchcode_button_style",
   surfaceTexture: "torchcode_surface_texture",
+  brandEdition: "torchcode_brand_edition",
 } as const;
 
 export const VISUAL_EVENT = "torchcode-visual-change";
@@ -220,6 +228,7 @@ export const SHOWCASE_VISUAL_DEFAULTS: VisualPreferences = {
   inputStyle: "recessed",
   buttonStyle: "pill",
   surfaceTexture: "clean",
+  brandEdition: "default",
 };
 
 export type VisualPreferences = {
@@ -241,6 +250,7 @@ export type VisualPreferences = {
   inputStyle: InputStyleId;
   buttonStyle: ButtonStyleId;
   surfaceTexture: SurfaceTextureId;
+  brandEdition: BrandEditionId;
 };
 
 const VALID_MOTIONS: readonly MotionPresetId[] = ["tactile", "specular", "levitation", "ripple", "jelly", "neon"];
@@ -255,6 +265,7 @@ const VALID_CARDS: readonly CardStyleId[] = ["crisp", "liquid-glass", "elevated"
 const VALID_INPUTS: readonly InputStyleId[] = ["recessed", "floating-glass", "underline", "luminous"];
 const VALID_BUTTONS: readonly ButtonStyleId[] = ["sharp", "pill", "specular", "ghost-glow"];
 const VALID_TEXTURES: readonly SurfaceTextureId[] = ["clean", "film-grain", "spotlight", "dot-grid"];
+const VALID_BRANDS: readonly BrandEditionId[] = ["default", "github", "gemini", "claude", "chatgpt"];
 
 export function triggerCelebration(override?: CelebrationEffectId) {
   if (typeof window === "undefined") return;
@@ -356,6 +367,9 @@ export function readVisualPreferences(): VisualPreferences {
   const rawTexture = window.localStorage.getItem(VISUAL_STORAGE_KEYS.surfaceTexture) as SurfaceTextureId | null;
   const surfaceTexture: SurfaceTextureId = rawTexture && VALID_TEXTURES.includes(rawTexture) ? rawTexture : base.surfaceTexture;
 
+  const rawBrand = window.localStorage.getItem(VISUAL_STORAGE_KEYS.brandEdition) as BrandEditionId | null;
+  const brandEdition: BrandEditionId = rawBrand && VALID_BRANDS.includes(rawBrand) ? rawBrand : base.brandEdition;
+
   const storedBg = window.localStorage.getItem(VISUAL_STORAGE_KEYS.bg);
   return {
     bgVisual: storedBg !== null ? storedBg : base.bgVisual,
@@ -376,6 +390,7 @@ export function readVisualPreferences(): VisualPreferences {
     inputStyle,
     buttonStyle,
     surfaceTexture,
+    brandEdition,
   };
 }
 
@@ -447,6 +462,9 @@ export function applyVisualPreferencesToDocument(prefs: VisualPreferences) {
   if (prefs.surfaceTexture !== "clean") root.dataset.surfaceTexture = prefs.surfaceTexture;
   else delete root.dataset.surfaceTexture;
 
+  if (prefs.brandEdition && prefs.brandEdition !== "default") root.dataset.brandEdition = prefs.brandEdition;
+  else delete root.dataset.brandEdition;
+
   delete root.dataset.iconWeight;
   delete root.dataset.iconTone;
 }
@@ -472,6 +490,7 @@ export function updateVisualPreference(partial: Partial<VisualPreferences>): Vis
     inputStyle: partial.inputStyle !== undefined ? partial.inputStyle : current.inputStyle,
     buttonStyle: partial.buttonStyle !== undefined ? partial.buttonStyle : current.buttonStyle,
     surfaceTexture: partial.surfaceTexture !== undefined ? partial.surfaceTexture : current.surfaceTexture,
+    brandEdition: partial.brandEdition !== undefined ? partial.brandEdition : current.brandEdition,
   };
   if (typeof window !== "undefined") {
     window.localStorage.setItem(VISUAL_USER_CUSTOMIZED_KEY, "1");
@@ -493,6 +512,7 @@ export function updateVisualPreference(partial: Partial<VisualPreferences>): Vis
     window.localStorage.setItem(VISUAL_STORAGE_KEYS.inputStyle, next.inputStyle);
     window.localStorage.setItem(VISUAL_STORAGE_KEYS.buttonStyle, next.buttonStyle);
     window.localStorage.setItem(VISUAL_STORAGE_KEYS.surfaceTexture, next.surfaceTexture);
+    window.localStorage.setItem(VISUAL_STORAGE_KEYS.brandEdition, next.brandEdition);
     applyVisualPreferencesToDocument(next);
     window.dispatchEvent(new CustomEvent(VISUAL_EVENT, { detail: next }));
     // Keep public demo default visuals synced whenever the site owner updates their active visual setup

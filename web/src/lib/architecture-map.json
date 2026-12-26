@@ -221,6 +221,20 @@
   ],
   "changes": [
     {
+      "id": "brand-editions-six-per-page-and-codebase-map",
+      "date": "2026-12-26",
+      "title": {
+        "zh-CN": "上线 GitHub/Gemini/Claude/ChatGPT 整套品牌数字资产与一键切换整站、壁纸页收敛为每页 6 张免滚动，并新增 CODEBASE_MAP 与清理遗留文件",
+        "en": "Add GitHub/Gemini/Claude/ChatGPT complete Brand Editions with 1-click whole-site switch, 6-per-page zero-scroll wallpapers, and CODEBASE_MAP cleanup"
+      },
+      "summary": {
+        "zh-CN": "一次交付 3 项许愿升级（`8cacb2a8c166`、`413c1683f3cb`、`2c3626f5585d`）：1) 视觉资产工坊新增独立「品牌整套」标签页（保留原有全部壁纸、组件、图标、字体与动效资产不变），完整收录 GitHub、Gemini、Claude、ChatGPT 与 TorchCode 原厂共 5 套完整数字资产（含真实色彩体系、字体排版、实时组件沙盒预览与专属 SVG 图标集，不展示来源标签），支持一键切换整站色彩/字体/组件/图标风格并随时一键切回默认（`web/src/lib/brand-editions.ts`、`visual-brand-catalog.tsx`、`visual-assets.ts`、`globals.css`、`api/demo_hub.py`）；2) 将壁纸画廊分页从每页 9 张收紧为每页 6 张（2×3 紧凑网格）并优化卡片高度，在 1080p 屏幕下零滚动完整呈现；3) 清理根目录遗留的旧 JupyterLab / Colab 文件（`entrypoint.sh`、`jupyter_config/`、`labextension/`、`quality-report.json`、`scripts/add_colab_*.py`），现代化重写 `Makefile`，并在根目录新增 `CODEBASE_MAP.md`（同步链接至 `AGENTS.md` 与双语 `README`），让任意零上下文 Agent 在 60 秒内定位入口与修改路径。",
+        "en": "Delivered three wishes (`8cacb2a8c166`, `413c1683f3cb`, `2c3626f5585d`): 1) Added a dedicated `Brand Editions` tab inside Visual Assets Studio (preserving all existing assets untouched) with 5 complete, cohesive brand kits — GitHub, Gemini, Claude, ChatGPT, and TorchCode Default — each organized into Color Palette, Typography, Live Component Kit, and Icon Set (without source labels), plus a 1-click whole-site theme switch and instant switch-back (`brand-editions.ts`, `visual-brand-catalog.tsx`, `visual-assets.ts`, `globals.css`, `api/demo_hub.py`); 2) Reduced wallpaper pagination from 9 to 6 cards per page (compact 2×3 grid) so all cards and pager fit cleanly on 1080p without vertical scrolling; 3) Removed legacy JupyterLab/Colab root clutter (`entrypoint.sh`, `jupyter_config/`, `labextension/`, `quality-report.json`, `scripts/add_colab_*.py`), modernized `Makefile`, and added root `CODEBASE_MAP.md` linked from `AGENTS.md` and `README*` for instant zero-context agent navigation."
+      },
+      "problemKey": "torchcode-build.whole-site-brand-edition-switch",
+      "problemId": "custom_5c3a8907304a5a4aa889d8484493023a"
+    },
+    {
       "id": "dedup-demo-visitor-id-and-raise-limit-50",
       "date": "2026-12-25",
       "title": {

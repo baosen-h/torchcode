@@ -21,6 +21,8 @@
 
 ## 1. Core Invariants
 
+> **Zero-Context Entry Map**: See [CODEBASE_MAP.md](CODEBASE_MAP.md) for entry points, directory index, and task-to-file lookup.
+
 | Area | Hard Rule |
 | --- | --- |
 | **Stack & UI** | Next.js App Router + FastAPI + SQLite/LadybugDB; enforce **§0 Style North Star** & [docs/ui-and-speed-standard.md](docs/ui-and-speed-standard.md). |
