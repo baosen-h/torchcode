@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Eraser, Highlighter, Pen, Redo2, RotateCcw, Sparkles, Trash2, Type, Undo2, X } from "lucide-react";
+import { Eraser, Highlighter, MessageSquareMore, Pen, Redo2, RotateCcw, Sparkles, Trash2, Type, Undo2, X } from "lucide-react";
 import { buildSmoothSvgPath, type DrawingStroke, type DrawingTool, type HandwritingFont } from "@/lib/documents";
 import { useLanguage } from "@/lib/i18n";
 import {
@@ -38,6 +38,7 @@ export type DrawingBrushState = {
   size: number;
   smartInk: boolean;
   autoText: boolean;
+  showCandidateBar: boolean;
   handwritingLang: HandwritingLang;
   handwritingFont: HandwritingFont;
 };
@@ -139,6 +140,19 @@ export function DrawingToolPanel({
 
           {brush.autoText && (
             <div className="drawing-smart-options">
+              <button
+                type="button"
+                className={`drawing-smart-toggle ${brush.showCandidateBar ? "is-active" : ""}`}
+                aria-pressed={brush.showCandidateBar}
+                data-toggle-candidate-bar="true"
+                onClick={() => onChange({ ...brush, showCandidateBar: !brush.showCandidateBar })}
+              >
+                <span className="drawing-smart-title">
+                  <MessageSquareMore size={13} aria-hidden="true" />
+                  <span>{t("候选浮条")}</span>
+                </span>
+                <span className="drawing-smart-state">{brush.showCandidateBar ? t("已开启") : t("已关闭")}</span>
+              </button>
               <div className="drawing-smart-seg" role="group" aria-label={t("手写识别语言")}>
                 <button
                   type="button"
@@ -715,7 +729,7 @@ export function PageDrawingLayer({
         )}
       </svg>
 
-      {candidateBar && isDrawingActive && (
+      {candidateBar && isDrawingActive && brush.showCandidateBar && (
         <div
           className="hwr-candidate-bar"
           role="toolbar"

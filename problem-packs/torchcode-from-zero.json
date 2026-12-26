@@ -189,7 +189,8 @@
           "torchcode-build.import-reachability-pruner",
           "torchcode-build.one-euro-adaptive-filter",
           "torchcode-build.scoped-category-export-filter",
-          "torchcode-build.pdf-annotation-splice-offset"
+          "torchcode-build.pdf-annotation-splice-offset",
+          "torchcode-build.drawing-prefs-sanitizer"
         ]
       },
       {
@@ -7000,6 +7001,48 @@
           "name": "无答题区时所有引用框偏移为 0",
           "enabled": true,
           "code": "assert compute_annotation_deltas([{'x': 0.4, 'y': 0.8}], [], 900.0) == [0.0]"
+        }
+      ]
+    },
+    {
+      "key": "torchcode-build.drawing-prefs-sanitizer",
+      "title": "实现本地存储画笔偏好的安全白名单合并与兜底函数",
+      "title_en": "Implement a Safe LocalStorage Drawing-Preferences Whitelist Merger",
+      "difficulty": "Easy",
+      "categories": [
+        "Web 开发与数据工程/前端界面与交互设计"
+      ],
+      "description": "浏览器 `localStorage` 中读取的用户偏好可能缺失字段、包含旧版本枚举值或被篡改类型。请实现 `merge_drawing_prefs(defaults, stored)`：仅合并白名单内且类型/枚举合法的字段，其余字段一律保留 `defaults` 中的安全默认值。\n\n### 函数签名\n```python\ndef merge_drawing_prefs(defaults: dict, stored: object) -> dict:\n    pass\n```\n\n### 行为要求\n- 若 `stored` 不是 `dict`，直接返回 `defaults` 的浅拷贝。\n- 布尔字段 `smart_ink`、`auto_text`、`show_candidate_bar` 仅在 `isinstance(val, bool)` 时覆盖。\n- `handwriting_lang` 仅接受 `'zh-Hans'` 或 `'en'`。\n- `handwriting_font` 仅接受 `'handwriting'`、`'serif'`、`'sans'`、`'mono'`。\n- 忽略任何未在白名单中的未知键，且不原地修改 `defaults`。",
+      "description_en": "Preferences loaded from `localStorage` may be missing fields, stale enums, or invalid types. Implement `merge_drawing_prefs(defaults, stored)` to merge only whitelisted, type-checked fields while keeping defaults for invalid entries.\n\n### Signature\n```python\ndef merge_drawing_prefs(defaults: dict, stored: object) -> dict:\n    pass\n```\n\n### Requirements\n- If `stored` is not a `dict`, return a shallow copy of `defaults`.\n- Boolean keys `smart_ink`, `auto_text`, `show_candidate_bar` override only when `isinstance(val, bool)`.\n- `handwriting_lang` accepts only `'zh-Hans'` or `'en'`.\n- `handwriting_font` accepts only `'handwriting'`, `'serif'`, `'sans'`, or `'mono'`.\n- Ignore unknown keys and never mutate `defaults`.",
+      "examples": [
+        {
+          "input": "merge_drawing_prefs({'smart_ink': True, 'show_candidate_bar': True, 'handwriting_lang': 'zh-Hans', 'handwriting_font': 'handwriting'}, {'show_candidate_bar': False, 'handwriting_lang': 'fr', 'extra': 1})",
+          "output": "{'smart_ink': True, 'show_candidate_bar': False, 'handwriting_lang': 'zh-Hans', 'handwriting_font': 'handwriting'}",
+          "explanation": "合法布尔值生效，非法语言 `'fr'` 回退默认值，未知键 `'extra'` 被忽略。",
+          "explanation_en": "Valid boolean overrides, invalid language `'fr'` falls back to default, and unknown key `'extra'` is dropped."
+        }
+      ],
+      "initial_code": "# ✏️ YOUR IMPLEMENTATION HERE\n\ndef merge_drawing_prefs(defaults: dict, stored: object) -> dict:\n    pass\n",
+      "solution": "### 核心思路\n从 `defaults` 浅拷贝出发，对布尔键与枚举键分别用严格 `type/isinstance` 与集合白名单校验，防止脏数据污染前端状态。\n\n### 完整代码\n```python\nBOOL_KEYS = (\"smart_ink\", \"auto_text\", \"show_candidate_bar\")\nVALID_LANGS = {\"zh-Hans\", \"en\"}\nVALID_FONTS = {\"handwriting\", \"serif\", \"sans\", \"mono\"}\n\ndef merge_drawing_prefs(defaults: dict, stored: object) -> dict:\n    result = dict(defaults)\n    if not isinstance(stored, dict):\n        return result\n    for key in BOOL_KEYS:\n        if key in stored and isinstance(stored[key], bool):\n            result[key] = stored[key]\n    if stored.get(\"handwriting_lang\") in VALID_LANGS:\n        result[\"handwriting_lang\"] = stored[\"handwriting_lang\"]\n    if stored.get(\"handwriting_font\") in VALID_FONTS:\n        result[\"handwriting_font\"] = stored[\"handwriting_font\"]\n    return result\n```\n\n### 复杂度分析\n时间与空间均为 `O(1)`。",
+      "solution_en": "### Core Idea\nCopy `defaults` and selectively override only whitelisted boolean and enum keys after strict validation.\n\n### Complete Code\n```python\nBOOL_KEYS = (\"smart_ink\", \"auto_text\", \"show_candidate_bar\")\nVALID_LANGS = {\"zh-Hans\", \"en\"}\nVALID_FONTS = {\"handwriting\", \"serif\", \"sans\", \"mono\"}\n\ndef merge_drawing_prefs(defaults: dict, stored: object) -> dict:\n    result = dict(defaults)\n    if not isinstance(stored, dict):\n        return result\n    for key in BOOL_KEYS:\n        if key in stored and isinstance(stored[key], bool):\n            result[key] = stored[key]\n    if stored.get(\"handwriting_lang\") in VALID_LANGS:\n        result[\"handwriting_lang\"] = stored[\"handwriting_lang\"]\n    if stored.get(\"handwriting_font\") in VALID_FONTS:\n        result[\"handwriting_font\"] = stored[\"handwriting_font\"]\n    return result\n```\n\n### Complexity Analysis\n`O(1)` time and space.",
+      "test_cases": [
+        {
+          "id": "merges_valid_and_rejects_invalid",
+          "name": "合法值覆盖且非法枚举与未知键被忽略",
+          "enabled": true,
+          "code": "d = {'smart_ink': True, 'auto_text': True, 'show_candidate_bar': True, 'handwriting_lang': 'zh-Hans', 'handwriting_font': 'handwriting'}\nout = merge_drawing_prefs(d, {'show_candidate_bar': False, 'smart_ink': 0, 'handwriting_lang': 'en', 'handwriting_font': 'comic', 'hack': True})\nassert out == {'smart_ink': True, 'auto_text': True, 'show_candidate_bar': False, 'handwriting_lang': 'en', 'handwriting_font': 'handwriting'}\nassert d['show_candidate_bar'] is True"
+        },
+        {
+          "id": "non_dict_returns_defaults_copy",
+          "name": "非字典输入返回默认值浅拷贝",
+          "enabled": true,
+          "code": "d = {'smart_ink': True}\nout = merge_drawing_prefs(d, None)\nassert out == d and out is not d"
+        },
+        {
+          "id": "accepts_all_valid_fonts",
+          "name": "全部白名单字体均可生效",
+          "enabled": true,
+          "code": "for f in ('handwriting', 'serif', 'sans', 'mono'):\n    assert merge_drawing_prefs({'handwriting_font': 'sans'}, {'handwriting_font': f})['handwriting_font'] == f"
         }
       ]
     }

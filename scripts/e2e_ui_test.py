@@ -393,6 +393,12 @@ def test_pdf_answer_area_no_overlap_and_selectable(page: Page, base_url: str, ap
     # Wait for HWR auto-correct to convert the messy 'w' into a crisp glyph + floating candidate bar
     page.wait_for_selector("svg.page-drawing-overlay text[data-hwr-glyph='W']", timeout=5000)
     page.wait_for_selector(".hwr-candidate-bar", timeout=3000)
+    # Toggle Inline Suggest Toolbar OFF and back ON to verify instant hide/show
+    page.locator("button[data-toggle-candidate-bar='true']").first.click()
+    page.wait_for_timeout(150)
+    assert page.locator(".hwr-candidate-bar").count() == 0, "Inline suggest toolbar should hide when toggled OFF"
+    page.locator("button[data-toggle-candidate-bar='true']").first.click()
+    page.wait_for_selector(".hwr-candidate-bar", timeout=3000)
     # Switch candidate W -> w (case-sensitive exact match) and verify live update, then restore raw calligraphic ink
     page.locator(".hwr-candidate-btn", has_text=re.compile(r"^w$")).first.click()
     page.wait_for_selector("svg.page-drawing-overlay text[data-hwr-glyph='w']", timeout=3000)

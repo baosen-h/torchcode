@@ -218,6 +218,20 @@
   ],
   "changes": [
     {
+      "id": "toggle-handwriting-inline-suggest-toolbar",
+      "date": "2026-12-26",
+      "title": {
+        "zh-CN": "涂鸦画板新增手写「候选浮条」独立开关并持久化手写偏好",
+        "en": "Add ON/OFF toggle for the Handwriting Inline Suggest Toolbar with persisted drawing preferences"
+      },
+      "summary": {
+        "zh-CN": "交付许愿 `540d42a44079`：在 `document-drawing-panel.tsx` 的智能字迹美化面板内新增「候选浮条（Inline suggest bar）」独立开关（`showCandidateBar`），开启时保留悬浮候选词与一键还原浮条，关闭时静默自动规整字形且不遮挡页面视线；同步在 `document-reader.tsx` 中将智能笔锋、自动纠字、候选浮条、语言与字体风格持久化至 `localStorage`，并在 `scripts/e2e_ui_test.py` 补充开关显隐回归验证。",
+        "en": "Delivered wish `540d42a44079`: Added an explicit ON/OFF toggle (`showCandidateBar` / Inline suggest bar) inside `document-drawing-panel.tsx` so users can silently auto-neaten handwriting without the floating candidate bar blocking the page or toggle it back on anytime; persisted Smart Ink, auto-neaten, inline suggest bar, language, and script font preferences to `localStorage` in `document-reader.tsx`, with E2E toggle verification in `scripts/e2e_ui_test.py`."
+      },
+      "problemKey": "torchcode-build.drawing-prefs-sanitizer",
+      "problemId": "custom_c8480820490c5e24bd0fe1806836cff1"
+    },
+    {
       "id": "fix-pdf-spliced-citation-annotation-layer-shift",
       "date": "2026-12-26",
       "title": {

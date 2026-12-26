@@ -2107,6 +2107,7 @@ export const ENGLISH: Record<string, string> = {
   "已规整为矩形": "Snapped to rectangle",
   "已规整为三角形": "Snapped to triangle",
   "手写自动纠字": "Auto-neaten text",
+  "候选浮条": "Inline suggest bar",
   "手写识别语言": "Handwriting language",
   "规整字体风格": "Neat glyph style",
   "中英": "ZH/EN",

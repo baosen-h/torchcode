@@ -251,15 +251,51 @@ export function DocumentReader({
   const [isExportingPdf, setIsExportingPdf] = useState(false);
   const [exportProgress, setExportProgress] = useState("");
   const [focusedHighlightId, setFocusedHighlightId] = useState("");
-  const [brush, setBrush] = useState<DrawingBrushState>({
+  const [brush, setBrushState] = useState<DrawingBrushState>({
     tool: "pen",
     color: "#3b82f6",
     size: 4,
     smartInk: true,
     autoText: true,
+    showCandidateBar: true,
     handwritingLang: "zh-Hans",
     handwritingFont: "handwriting",
   });
+  useEffect(() => {
+    try {
+      const saved = JSON.parse(window.localStorage.getItem("torchcode:drawing:prefs") || "null");
+      if (saved && typeof saved === "object") {
+        window.requestAnimationFrame(() => {
+          setBrushState((prev) => ({
+            ...prev,
+            smartInk: typeof saved.smartInk === "boolean" ? saved.smartInk : prev.smartInk,
+            autoText: typeof saved.autoText === "boolean" ? saved.autoText : prev.autoText,
+            showCandidateBar: typeof saved.showCandidateBar === "boolean" ? saved.showCandidateBar : prev.showCandidateBar,
+            handwritingLang: saved.handwritingLang === "en" || saved.handwritingLang === "zh-Hans" ? saved.handwritingLang : prev.handwritingLang,
+            handwritingFont:
+              saved.handwritingFont === "handwriting" || saved.handwritingFont === "serif" || saved.handwritingFont === "sans" || saved.handwritingFont === "mono"
+                ? saved.handwritingFont
+                : prev.handwritingFont,
+          }));
+        });
+      }
+    } catch { /* ignore storage errors */ }
+  }, []);
+  const setBrush = useCallback((next: DrawingBrushState) => {
+    setBrushState(next);
+    try {
+      window.localStorage.setItem(
+        "torchcode:drawing:prefs",
+        JSON.stringify({
+          smartInk: next.smartInk,
+          autoText: next.autoText,
+          showCandidateBar: next.showCandidateBar,
+          handwritingLang: next.handwritingLang,
+          handwritingFont: next.handwritingFont,
+        }),
+      );
+    } catch { /* ignore storage errors */ }
+  }, []);
   const [refineHint, setRefineHint] = useState("");
   const refineHintTimerRef = useRef<number | undefined>(undefined);
   const flashRefineHint = useCallback((label: string) => {
