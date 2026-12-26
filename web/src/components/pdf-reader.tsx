@@ -43,7 +43,30 @@ type PageOverlayBox = {
   width: number;
   baseHeight: number;
   height: number;
+  marginLeft: number;
+  marginRight: number;
 };
+
+function pageBoxesEqual(a: PageOverlayBox[], b: PageOverlayBox[]): boolean {
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i++) {
+    const x = a[i];
+    const y = b[i];
+    if (
+      x.pageNumber !== y.pageNumber ||
+      x.top !== y.top ||
+      x.left !== y.left ||
+      x.width !== y.width ||
+      x.baseHeight !== y.baseHeight ||
+      x.height !== y.height ||
+      x.marginLeft !== y.marginLeft ||
+      x.marginRight !== y.marginRight
+    ) {
+      return false;
+    }
+  }
+  return true;
+}
 
 type SidebarTab = "thumbnails" | "outline";
 
@@ -329,9 +352,24 @@ export function PdfReader({
   const [outline, setOutline] = useState<ResolvedOutlineNode[]>([]);
   const [sidebarTab, setSidebarTab] = useState<SidebarTab>("thumbnails");
   const [pageBoxes, setPageBoxes] = useState<PageOverlayBox[]>([]);
-  const [renderTick, setRenderTick] = useState(0);
+  const [globalRenderTick, setGlobalRenderTick] = useState(0);
+  const [pageRenderTicks, setPageRenderTicks] = useState<Record<number, number>>({});
   const [hoverSplit, setHoverSplit] = useState<{ pageNumber: number; yNorm: number } | null>(null);
+  const syncRafRef = useRef<number | null>(null);
   const { t } = useLanguage();
+
+  const highlightsByPage = useMemo(() => {
+    const map = new Map<number, TextHighlight[]>();
+    for (const hl of highlights) {
+      if (!hl.rects.length) continue;
+      const list = map.get(hl.page);
+      if (list) list.push(hl);
+      else map.set(hl.page, [hl]);
+    }
+    return map;
+  }, [highlights]);
+
+  const emptyLayout = useMemo(() => computeSplicedLayout([]), []);
 
   const layoutByPage = useMemo(() => {
     const grouped = new Map<number, AnswerArea[]>();
@@ -478,13 +516,18 @@ export function PdfReader({
         }
       }
       el.classList.toggle("is-spliced-page", hasSplice);
-      syncSplicedTextLayer(el, layout, baseHeight, pageWidth);
-      syncSplicedAnnotationLayer(el, layout, baseHeight, pageWidth);
+      if (hasSplice || el.querySelector('.textLayer[data-spliced="1"]')) {
+        syncSplicedTextLayer(el, layout, baseHeight, pageWidth);
+      }
+      if (hasSplice || el.querySelector('.annotationLayer[data-spliced="1"]')) {
+        syncSplicedAnnotationLayer(el, layout, baseHeight, pageWidth);
+      }
     }
 
     // Second pass: read final offsetTop/Left after layout flow so every page overlay aligns pixel-perfectly
     const baseTop = viewerHost.offsetTop;
     const baseLeft = viewerHost.offsetLeft;
+    const stageWidth = Math.max(scrollRoot.clientWidth, viewerHost.clientWidth);
     const next: PageOverlayBox[] = [];
     for (const el of nodes) {
       const pageNumber = Number(el.dataset.pageNumber);
@@ -493,33 +536,52 @@ export function PdfReader({
       if (Number.isInteger(pageNumber) && pageNumber >= 1 && width > 20 && baseHeight > 20) {
         const layout = layouts.get(pageNumber);
         const totalScale = layout ? layout.totalScale : 1;
+        const left = baseLeft + el.offsetLeft;
+        const marginLeft = Math.max(0, Math.min(360, Math.floor(left - 8)));
+        const marginRight = Math.max(0, Math.min(360, Math.floor(stageWidth - (left + width) - 8)));
         next.push({
           pageNumber,
           top: baseTop + el.offsetTop,
-          left: baseLeft + el.offsetLeft,
+          left,
           width,
           baseHeight,
           height: Math.round(baseHeight * totalScale),
+          marginLeft,
+          marginRight,
         });
       }
     }
-    setPageBoxes(next);
+    setPageBoxes((prev) => (pageBoxesEqual(prev, next) ? prev : next));
   }, [syncSplicedAnnotationLayer, syncSplicedTextLayer]);
 
+  const scheduleSyncPageBoxes = useCallback(() => {
+    if (syncRafRef.current !== null) return;
+    syncRafRef.current = window.requestAnimationFrame(() => {
+      syncRafRef.current = null;
+      syncPageBoxes();
+    });
+  }, [syncPageBoxes]);
+
   useEffect(() => {
-    const frame = window.requestAnimationFrame(syncPageBoxes);
-    return () => window.cancelAnimationFrame(frame);
-  }, [layoutByPage, syncPageBoxes]);
+    scheduleSyncPageBoxes();
+  }, [layoutByPage, scheduleSyncPageBoxes]);
+
+  useEffect(() => {
+    return () => {
+      if (syncRafRef.current !== null) {
+        window.cancelAnimationFrame(syncRafRef.current);
+        syncRafRef.current = null;
+      }
+    };
+  }, []);
 
   useEffect(() => {
     const scrollRoot = container.current;
     if (!scrollRoot || typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(() => {
-      window.requestAnimationFrame(syncPageBoxes);
-    });
+    const observer = new ResizeObserver(scheduleSyncPageBoxes);
     observer.observe(scrollRoot);
     return () => observer.disconnect();
-  }, [syncPageBoxes]);
+  }, [scheduleSyncPageBoxes]);
 
   useEffect(() => {
     if (!container.current) return;
@@ -654,38 +716,41 @@ export function PdfReader({
             "scalechanging",
             () => {
               report();
-              setRenderTick((n) => n + 1);
-              window.requestAnimationFrame(syncPageBoxes);
+              setGlobalRenderTick((n) => n + 1);
+              scheduleSyncPageBoxes();
             },
             { signal },
           );
           bus.on(
             "pagerendered",
-            () => {
-              setRenderTick((n) => n + 1);
-              syncPageBoxes();
+            (evt: { pageNumber?: number }) => {
+              const p = evt?.pageNumber;
+              if (typeof p === "number" && layoutByPageRef.current.has(p)) {
+                setPageRenderTicks((prev) => ({ ...prev, [p]: (prev[p] ?? 0) + 1 }));
+              }
+              scheduleSyncPageBoxes();
             },
             { signal },
           );
           bus.on(
             "textlayerrendered",
             () => {
-              syncPageBoxes();
+              scheduleSyncPageBoxes();
             },
             { signal },
           );
           bus.on(
             "annotationlayerrendered",
             () => {
-              syncPageBoxes();
+              scheduleSyncPageBoxes();
             },
             { signal },
           );
           bus.on(
             "rotationchanging",
             () => {
-              setRenderTick((n) => n + 1);
-              window.requestAnimationFrame(syncPageBoxes);
+              setGlobalRenderTick((n) => n + 1);
+              scheduleSyncPageBoxes();
             },
             { signal },
           );
@@ -711,7 +776,7 @@ export function PdfReader({
       setPageBoxes([]);
       onReady(null);
     };
-  }, [url, initialPage, initialZoom, onView, onReady, syncPageBoxes]);
+  }, [url, initialPage, initialZoom, onView, onReady, scheduleSyncPageBoxes, syncPageBoxes]);
 
   const activeOutlinePage = useMemo(() => {
     const pages = flattenOutlinePages(outline);
@@ -841,7 +906,7 @@ export function PdfReader({
                     pageNumber={pageNumber}
                     viewerHostRef={viewerHostRef}
                     layout={layout}
-                    renderTick={renderTick}
+                    renderTick={globalRenderTick + (pageRenderTicks[pageNumber] ?? 0)}
                   />
                 </div>
               );
@@ -849,10 +914,15 @@ export function PdfReader({
           </div>
           {/* React-owned overlay stage (sibling of .pdfViewer) — never portals into PDF.js DOM */}
           <div className="pdf-drawing-stage">
-            {pageBoxes.map(({ pageNumber, top, left, width, baseHeight, height }) => {
-              const pageHighlights = highlights.filter((hl) => hl.page === pageNumber && hl.rects.length > 0);
-              const layout = layoutByPage.get(pageNumber) ?? computeSplicedLayout([]);
+            {pageBoxes.map(({ pageNumber, top, left, width, baseHeight, height, marginLeft, marginRight }) => {
+              const pageKey = String(pageNumber);
+              const pageStrokes = annotationsByPage[pageKey] || [];
+              const pageHighlights = highlightsByPage.get(pageNumber) ?? [];
+              const layout = layoutByPage.get(pageNumber) ?? emptyLayout;
               const hasSplice = layout.gaps.length > 0;
+              const isNearCurrent = Math.abs(pageNumber - currentPage) <= 3;
+              const hasContent = pageStrokes.length > 0 || pageHighlights.length > 0 || hasSplice;
+              if (!isNearCurrent && !hasContent && !isPickingSplit) return null;
               const splitPreviewBounds = columnBounds(splitColumn);
               return (
                 <div
@@ -888,17 +958,21 @@ export function PdfReader({
                       )}
                     </div>
                   )}
-                  <PageDrawingLayer
-                    width={width}
-                    height={height}
-                    strokes={annotationsByPage[String(pageNumber)] || []}
-                    isDrawingActive={isDrawingActive && !isPickingSplit}
-                    brush={brush}
-                    onAddStroke={(stroke) => onAddStroke(String(pageNumber), stroke)}
-                    onEraseStroke={(strokeId) => onEraseStroke(String(pageNumber), strokeId)}
-                    onReplaceStrokes={(removeIds, replacements) => onReplaceStrokes?.(String(pageNumber), removeIds, replacements)}
-                    onStrokeRefined={onStrokeRefined}
-                  />
+                  {(isDrawingActive || pageStrokes.length > 0) && (
+                    <PageDrawingLayer
+                      width={width}
+                      height={height}
+                      marginLeft={marginLeft}
+                      marginRight={marginRight}
+                      strokes={pageStrokes}
+                      isDrawingActive={isDrawingActive && !isPickingSplit}
+                      brush={brush}
+                      onAddStroke={(stroke) => onAddStroke(pageKey, stroke)}
+                      onEraseStroke={(strokeId) => onEraseStroke(pageKey, strokeId)}
+                      onReplaceStrokes={(removeIds, replacements) => onReplaceStrokes?.(pageKey, removeIds, replacements)}
+                      onStrokeRefined={onStrokeRefined}
+                    />
+                  )}
                   {layout.gaps.map((gap) => (
                     <SplicedGapOverlay
                       key={gap.area.id}

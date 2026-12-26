@@ -139,9 +139,22 @@ function renderSingleAnnotatedPageCanvas({
   const layout = computeSplicedLayout(answerAreas);
   const hasSplice = layout.gaps.length > 0;
 
+  let minNx = 0;
+  let maxNx = 1;
+  for (const s of strokes) {
+    for (const pt of s.points) {
+      if (pt[0] < minNx) minNx = pt[0];
+      if (pt[0] > maxNx) maxNx = pt[0];
+    }
+  }
+  const leftRatio = minNx < -0.005 ? Math.min(1.0, Math.abs(minNx) + 0.04) : 0;
+  const rightRatio = maxNx > 1.005 ? Math.min(1.0, maxNx - 1 + 0.04) : 0;
+
   let width = targetWidth;
   let height = Math.round(targetWidth * 1.28);
   let baseHeight = height;
+  let leftPad = Math.round(width * leftRatio);
+  let rightPad = Math.round(width * rightRatio);
 
   if (baseCanvas && baseCanvas.width > 0 && baseCanvas.height > 0) {
     const source = hasSplice ? document.createElement("canvas") : baseCanvas;
@@ -152,22 +165,24 @@ function renderSingleAnnotatedPageCanvas({
     width = Math.round(source.width * scale);
     height = Math.round(source.height * scale);
     baseHeight = Math.round(baseCanvas.height * scale);
-    out.width = width;
+    leftPad = Math.round(width * leftRatio);
+    rightPad = Math.round(width * rightRatio);
+    out.width = width + leftPad + rightPad;
     out.height = height;
     ctx.fillStyle = "#ffffff";
-    ctx.fillRect(0, 0, width, height);
-    ctx.drawImage(source, 0, 0, width, height);
+    ctx.fillRect(0, 0, out.width, height);
+    ctx.drawImage(source, leftPad, 0, width, height);
   } else {
-    out.width = width;
+    out.width = width + leftPad + rightPad;
     out.height = height;
     ctx.fillStyle = "#ffffff";
-    ctx.fillRect(0, 0, width, height);
+    ctx.fillRect(0, 0, out.width, height);
     ctx.fillStyle = "#18181b";
     ctx.font = "600 28px Inter, 'Microsoft YaHei', sans-serif";
-    ctx.fillText(documentTitle.slice(0, 60), 56, 72);
+    ctx.fillText(documentTitle.slice(0, 60), leftPad + 56, 72);
     ctx.fillStyle = "#3f3f46";
     ctx.font = "18px Inter, 'Microsoft YaHei', sans-serif";
-    drawWrappedText(ctx, (fallbackText || "").slice(0, 3500), 56, 120, width - 112, height - 180, 30);
+    drawWrappedText(ctx, (fallbackText || "").slice(0, 3500), leftPad + 56, 120, width - 112, height - 180, 30);
   }
 
   const scaleFactor = width / 820;
@@ -179,14 +194,14 @@ function renderSingleAnnotatedPageCanvas({
     ctx.fillStyle = HIGHLIGHT_FILL[hl.color] || HIGHLIGHT_FILL.yellow;
     for (const rawRect of hl.rects) {
       const [rx, ry, rw, rh] = hasSplice ? mapOriginalRectToExpanded(rawRect, layout) : rawRect;
-      ctx.fillRect(rx * width, ry * height, rw * width, rh * height);
+      ctx.fillRect(leftPad + rx * width, ry * height, rw * width, rh * height);
     }
     ctx.restore();
   }
 
   // 2. Typed notes & legacy strokes inside each spliced gap
   for (const gap of layout.gaps) {
-    const ax = gap.colX0 * width;
+    const ax = leftPad + gap.colX0 * width;
     const aw = (gap.colX1 - gap.colX0) * width;
     const ay = gap.outY0 * baseHeight;
     const ah = (gap.outY1 - gap.outY0) * baseHeight;
@@ -216,8 +231,8 @@ function renderSingleAnnotatedPageCanvas({
     }
   }
 
-  // 3. Page-level freehand drawing strokes (continuous across PDF + middle gaps)
-  drawStrokesOnCanvas2d(ctx, strokes, 0, 0, width, height, scaleFactor);
+  // 3. Page-level freehand drawing strokes (continuous across PDF + middle gaps + side margins)
+  drawStrokesOnCanvas2d(ctx, strokes, leftPad, 0, width, height, scaleFactor);
   return out;
 }
 

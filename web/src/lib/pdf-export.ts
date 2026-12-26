@@ -52,7 +52,23 @@ function drawWrappedText(
   }
 }
 
+function computeSideMarginRatios(strokes: DrawingStroke[]): { leftRatio: number; rightRatio: number } {
+  let minNx = 0;
+  let maxNx = 1;
+  for (const s of strokes) {
+    for (const pt of s.points) {
+      if (pt[0] < minNx) minNx = pt[0];
+      if (pt[0] > maxNx) maxNx = pt[0];
+    }
+  }
+  const leftRatio = minNx < -0.005 ? Math.min(1.0, Math.abs(minNx) + 0.04) : 0;
+  const rightRatio = maxNx > 1.005 ? Math.min(1.0, maxNx - 1 + 0.04) : 0;
+  return { leftRatio, rightRatio };
+}
+
 async function renderTransparentOverlayPng({
+  pageW,
+  leftPad,
   outW,
   outH,
   baseH,
@@ -60,6 +76,8 @@ async function renderTransparentOverlayPng({
   highlights,
   strokes,
 }: {
+  pageW: number;
+  leftPad: number;
   outW: number;
   outH: number;
   baseH: number;
@@ -71,6 +89,8 @@ async function renderTransparentOverlayPng({
   const dpr = Math.min(2.2, Math.max(1.5, 1400 / Math.max(300, outW)));
   const pxW = Math.round(outW * dpr);
   const pxH = Math.round(outH * dpr);
+  const pagePxW = pageW * dpr;
+  const offsetPxX = leftPad * dpr;
   const basePxH = baseH * dpr;
 
   const canvas = document.createElement("canvas");
@@ -79,12 +99,12 @@ async function renderTransparentOverlayPng({
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("Canvas 2D unavailable");
 
-  const scaleFactor = pxW / 820;
+  const scaleFactor = pagePxW / 820;
 
   // 1. Spliced gap paper patterns + typed CJK notes + any legacy area-scoped strokes
   for (const gap of layout.gaps) {
-    const gx = gap.colX0 * pxW;
-    const gw = (gap.colX1 - gap.colX0) * pxW;
+    const gx = offsetPxX + gap.colX0 * pagePxW;
+    const gw = (gap.colX1 - gap.colX0) * pagePxW;
     const gy = gap.outY0 * basePxH;
     const gh = (gap.outY1 - gap.outY0) * basePxH;
 
@@ -135,13 +155,13 @@ async function renderTransparentOverlayPng({
     ctx.fillStyle = HIGHLIGHT_FILL[hl.color] || HIGHLIGHT_FILL.yellow;
     for (const rawRect of hl.rects) {
       const [rx, ry, rw, rh] = mapOriginalRectToExpanded(rawRect, layout);
-      ctx.fillRect(rx * pxW, ry * pxH, rw * pxW, rh * pxH);
+      ctx.fillRect(offsetPxX + rx * pagePxW, ry * pxH, rw * pagePxW, rh * pxH);
     }
     ctx.restore();
   }
 
-  // 3. Page-level freehand strokes (drawn continuously across PDF + middle gaps)
-  drawStrokesOnCanvas2d(ctx, strokes, 0, 0, pxW, pxH, scaleFactor);
+  // 3. Page-level freehand strokes (drawn continuously across PDF + middle gaps + side margins)
+  drawStrokesOnCanvas2d(ctx, strokes, offsetPxX, 0, pagePxW, pxH, scaleFactor);
 
   const blob = await new Promise<Blob>((resolve, reject) => {
     canvas.toBlob((res) => (res ? resolve(res) : reject(new Error("Overlay PNG export failed"))), "image/png");
@@ -201,7 +221,10 @@ export async function exportAnnotatedPdf({
     const srcPage = srcPages[idx];
     const { width, height } = srcPage.getSize();
     const layout = computeSplicedLayout(pageGaps);
-    const outW = width;
+    const { leftRatio, rightRatio } = computeSideMarginRatios(pageStrokes);
+    const leftPad = width * leftRatio;
+    const rightPad = width * rightRatio;
+    const outW = width + leftPad + rightPad;
     const outH = height * layout.totalScale;
 
     const outPage = outDoc.addPage([outW, outH]);
@@ -209,7 +232,7 @@ export async function exportAnnotatedPdf({
 
     if (!pageGaps.length) {
       const embeddedFull = await outDoc.embedPage(srcPage);
-      outPage.drawPage(embeddedFull, { x: 0, y: 0, width: outW, height: outH });
+      outPage.drawPage(embeddedFull, { x: leftPad, y: 0, width, height: outH });
     } else {
       // Physically splice vector PDF slices above and below every opened blank gap
       for (const strip of layout.strips) {
@@ -224,7 +247,7 @@ export async function exportAnnotatedPdf({
         const embeddedSlice = await outDoc.embedPage(srcPage, { left, bottom, right, top });
         const dstBottom = outH - strip.dstY1 * height;
         outPage.drawPage(embeddedSlice, {
-          x: left,
+          x: leftPad + left,
           y: dstBottom,
           width: sliceW,
           height: sliceH,
@@ -233,6 +256,8 @@ export async function exportAnnotatedPdf({
     }
 
     const overlayPng = await renderTransparentOverlayPng({
+      pageW: width,
+      leftPad,
       outW,
       outH,
       baseH: height,

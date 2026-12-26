@@ -39,7 +39,6 @@ import {
   type VisualPreferences,
 } from "@/lib/visual-assets";
 import { Slider } from "./primitives";
-import { VisualAssetPager } from "./visual-asset-pager";
 import { VisualBrandCatalog } from "./visual-brand-catalog";
 import { TOTAL_BRAND_EDITION_COUNT } from "@/lib/brand-editions";
 import { TOTAL_EFFECT_COUNT, VisualEffectsCatalog } from "./visual-effects-catalog";
@@ -57,7 +56,7 @@ type VisualManifest = {
   assets: VisualAssetItem[];
 };
 
-type CategoryFilter = "all" | "ai-persona" | "anime" | "3d" | "custom";
+type CategoryFilter = "anime" | "ai-persona" | "3d" | "custom";
 
 export function VisualAssetsStudio() {
   const { t, locale } = useLanguage();
@@ -67,9 +66,7 @@ export function VisualAssetsStudio() {
   const [manifest, setManifest] = useState<VisualManifest | null>(null);
   const [loading, setLoading] = useState(true);
   const [studioTab, setStudioTab] = useState<"brands" | "wallpapers" | "components" | "icons" | "fonts" | "effects">("wallpapers");
-  const [category, setCategory] = useState<CategoryFilter>("all");
-  const [wallpaperPage, setWallpaperPage] = useState(1);
-  const WALLPAPER_PAGE_SIZE = 6;
+  const [category, setCategory] = useState<CategoryFilter>("anime");
   const studioPrefsReady = useRef(false);
 
   useEffect(() => {
@@ -86,7 +83,7 @@ export function VisualAssetsStudio() {
         setStudioTab(savedTab);
       }
       const savedCat = window.localStorage.getItem("torchcode_visual_studio_cat");
-      if (savedCat === "all" || savedCat === "ai-persona" || savedCat === "anime" || savedCat === "3d" || savedCat === "custom") {
+      if (savedCat === "ai-persona" || savedCat === "anime" || savedCat === "3d" || savedCat === "custom") {
         setCategory(savedCat);
       }
     } catch {
@@ -156,18 +153,11 @@ export function VisualAssetsStudio() {
   const craft3dCount = builtInAssets.filter((item) => item.category === "3d").length;
 
   const visibleItems = allItems.filter((item) => {
-    if (category === "all") return true;
     if (category === "custom") return item.category === "custom";
     if (category === "ai-persona") return item.category === "ai-persona";
     if (category === "anime") return item.category === "anime";
     return item.category === "3d";
   });
-  const wallpaperTotalPages = Math.max(1, Math.ceil(visibleItems.length / WALLPAPER_PAGE_SIZE));
-  const safeWallpaperPage = Math.min(wallpaperPage, wallpaperTotalPages);
-  const pagedWallpapers = visibleItems.slice(
-    (safeWallpaperPage - 1) * WALLPAPER_PAGE_SIZE,
-    safeWallpaperPage * WALLPAPER_PAGE_SIZE,
-  );
 
   function equip(slot: "bg" | "hero" | "pipeline", url: string, label: string) {
     playSfx("tick");
@@ -583,12 +573,11 @@ export function VisualAssetsStudio() {
           </section>
         )}
 
-        {/* Gemini-style rounded category filter pills */}
+        {/* Direct category filter pills (no "All" dump or pagination) */}
         <div className="visual-filter-bar" role="tablist" aria-label={t("视觉风格筛选")}>
           {[
-            { id: "all" as const, label: zh ? `全部资产 (${allItems.length})` : `All (${allItems.length})` },
-            { id: "ai-persona" as const, label: zh ? `AI 拟人角色 (${aiPersonaCount})` : `AI Personas (${aiPersonaCount})` },
             { id: "anime" as const, label: zh ? `经典动漫与游戏 (${animeCount})` : `Anime & Games (${animeCount})` },
+            { id: "ai-persona" as const, label: zh ? `AI 拟人角色 (${aiPersonaCount})` : `AI Personas (${aiPersonaCount})` },
             { id: "3d" as const, label: zh ? `精密暗哑 3D (${craft3dCount})` : `Obsidian 3D (${craft3dCount})` },
             { id: "custom" as const, label: zh ? `我的自定义 (${customs.length})` : `Custom (${customs.length})` },
           ].map((tab) => (
@@ -598,7 +587,7 @@ export function VisualAssetsStudio() {
               role="tab"
               aria-selected={category === tab.id}
               className={`visual-filter-pill${category === tab.id ? " is-active" : ""}`}
-              onClick={() => { setCategory(tab.id); setWallpaperPage(1); }}
+              onClick={() => { playSfx("tick"); setCategory(tab.id); }}
             >
               {tab.label}
             </button>
@@ -617,9 +606,8 @@ export function VisualAssetsStudio() {
             <p>{category === "custom" ? t("还没有自定义壁纸，点击右上角「导入自定义壁纸」上传或贴链接即可。") : t("暂无可展示的视觉资产。")}</p>
           </div>
         ) : (
-          <>
           <section className="visual-gallery-grid" aria-label={t("视觉资产卡片列表")}>
-            {pagedWallpapers.map((asset) => {
+            {visibleItems.map((asset) => {
               const title = zh ? (asset.style || asset.filename) : (asset.style_en || asset.style || asset.filename);
               const surface = zh ? asset.surface : (asset.surface_en || asset.surface);
               const summary = zh ? asset.summary : (asset.summary_en || asset.summary);
@@ -703,15 +691,6 @@ export function VisualAssetsStudio() {
               );
             })}
           </section>
-          <VisualAssetPager
-            page={safeWallpaperPage}
-            totalPages={wallpaperTotalPages}
-            totalItems={visibleItems.length}
-            pageSize={WALLPAPER_PAGE_SIZE}
-            onChange={setWallpaperPage}
-            label={zh ? "壁纸资产分页" : "Wallpaper gallery pagination"}
-          />
-          </>
         )}
         </>
         )}

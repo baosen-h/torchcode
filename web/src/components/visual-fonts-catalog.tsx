@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { Check, Code2, Type } from "lucide-react";
 import { useLanguage } from "@/lib/i18n";
+import { playSfx } from "@/lib/sound-engine";
 import {
   CODE_FONT_STACKS,
   ensureExpressiveCjkFontsLoaded,
@@ -10,7 +11,6 @@ import {
   type CodeFontId,
   type UiFontId,
 } from "@/lib/visual-assets";
-import { VisualAssetPager } from "./visual-asset-pager";
 
 type FontSpecimen = {
   id: UiFontId | CodeFontId;
@@ -249,8 +249,7 @@ export function VisualFontsCatalog({
 }) {
   const { t, locale } = useLanguage();
   const zh = locale === "zh-CN";
-  const [uiPage, setUiPage] = useState(1);
-  const UI_PAGE_SIZE = 6;
+  const [fontTab, setFontTab] = useState<"ui" | "code">("ui");
 
   useEffect(() => {
     ensureExpressiveCjkFontsLoaded();
@@ -258,103 +257,125 @@ export function VisualFontsCatalog({
 
   const uiFonts = FONT_CATALOG.filter((f) => f.role === "ui");
   const codeFonts = FONT_CATALOG.filter((f) => f.role === "code");
-  const uiTotalPages = Math.max(1, Math.ceil(uiFonts.length / UI_PAGE_SIZE));
-  const pagedUiFonts = uiFonts.slice((uiPage - 1) * UI_PAGE_SIZE, uiPage * UI_PAGE_SIZE);
 
   return (
     <section className="visual-fonts-section" aria-label={t("字体资产库")}>
-      <div className="visual-subsection-head">
-        <h2>
-          <Type size={16} />
-          {zh ? `全站界面与阅读字体 (${uiFonts.length})` : `UI & Reading Typefaces (${uiFonts.length})`}
-        </h2>
-        <span>{t("已为所有中文艺术字启用 1:1 宽幅配对与光学字距补偿，消除偏窄挤压感")}</span>
-      </div>
-      <div className="visual-font-grid">
-        {pagedUiFonts.map((font) => {
-          const active = uiFont === font.id;
-          return (
-            <article key={font.id} className={`visual-font-card${active ? " is-active" : ""}`}>
-              <div className="visual-font-card-top">
-                <div>
-                  <strong>{font.name}</strong>
-                  <span className="visual-font-source">{font.source}</span>
-                </div>
-                <span className="visual-font-tag">{zh ? font.zhTag : font.enTag}</span>
-              </div>
-              <div className="visual-font-specimen" style={{ fontFamily: font.fontFamily }}>
-                <div className="visual-font-specimen-title">{font.sampleTitle}</div>
-                <p className="visual-font-specimen-body" style={font.previewStyle}>
-                  {font.sampleBody}
-                </p>
-              </div>
-              <p className="visual-font-desc">{zh ? font.summaryZh : font.summaryEn}</p>
-              <div className="visual-font-foot">
-                <button
-                  type="button"
-                  className={`visual-equip-btn${active ? " is-active" : ""}`}
-                  onClick={() => onSelectUiFont(font.id as UiFontId)}
-                >
-                  {active && <Check size={13} />}
-                  {active ? t("当前全站字体") : t("设为全站字体")}
-                </button>
-              </div>
-            </article>
-          );
-        })}
+      <div className="visual-filter-bar" role="tablist" aria-label={t("字体分类")}>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={fontTab === "ui"}
+          className={`visual-filter-pill${fontTab === "ui" ? " is-active" : ""}`}
+          onClick={() => {
+            playSfx("tick");
+            setFontTab("ui");
+          }}
+        >
+          {zh ? `全站界面字体 (${uiFonts.length})` : `UI Typefaces (${uiFonts.length})`}
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={fontTab === "code"}
+          className={`visual-filter-pill${fontTab === "code" ? " is-active" : ""}`}
+          onClick={() => {
+            playSfx("tick");
+            setFontTab("code");
+          }}
+        >
+          {zh ? `代码等宽字体 (${codeFonts.length})` : `Code Monospace (${codeFonts.length})`}
+        </button>
       </div>
 
-      <VisualAssetPager
-        page={uiPage}
-        totalPages={uiTotalPages}
-        totalItems={uiFonts.length}
-        pageSize={UI_PAGE_SIZE}
-        onChange={setUiPage}
-        label={zh ? "界面字体分页" : "UI fonts pagination"}
-      />
-
-      <div className="visual-subsection-head">
-        <h2>
-          <Code2 size={16} />
-          {zh ? `代码编辑器与终端等宽字体 (${codeFonts.length})` : `Code & Terminal Fonts (${codeFonts.length})`}
-        </h2>
-        <span>{t("涵盖工程精密、优雅手写斜体、复古 CRT 像素终端与科幻漫画风")}</span>
-      </div>
-      <div className="visual-font-grid">
-        {codeFonts.map((font) => {
-          const active = codeFont === font.id;
-          return (
-            <article key={font.id} className={`visual-font-card${active ? " is-active" : ""}`}>
-              <div className="visual-font-card-top">
-                <div>
-                  <strong>{font.name}</strong>
-                  <span className="visual-font-source">{font.source}</span>
-                </div>
-                <span className="visual-font-tag">{zh ? font.zhTag : font.enTag}</span>
-              </div>
-              <div className="visual-font-specimen is-code" style={{ fontFamily: font.fontFamily }}>
-                <div className="visual-font-specimen-code" style={font.previewStyle}>
-                  {font.sampleTitle}
-                </div>
-                <div className="visual-font-specimen-code muted" style={font.previewStyle}>
-                  {font.sampleBody}
-                </div>
-              </div>
-              <p className="visual-font-desc">{zh ? font.summaryZh : font.summaryEn}</p>
-              <div className="visual-font-foot">
-                <button
-                  type="button"
-                  className={`visual-equip-btn${active ? " is-active" : ""}`}
-                  onClick={() => onSelectCodeFont(font.id as CodeFontId)}
-                >
-                  {active && <Check size={13} />}
-                  {active ? t("当前代码字体") : t("设为代码字体")}
-                </button>
-              </div>
-            </article>
-          );
-        })}
-      </div>
+      {fontTab === "ui" ? (
+        <>
+          <div className="visual-subsection-head">
+            <h2>
+              <Type size={16} />
+              {zh ? `全站界面与阅读字体 (${uiFonts.length})` : `UI & Reading Typefaces (${uiFonts.length})`}
+            </h2>
+            <span>{t("已为所有中文艺术字启用 1:1 宽幅配对与光学字距补偿，消除偏窄挤压感")}</span>
+          </div>
+          <div className="visual-font-grid">
+            {uiFonts.map((font) => {
+              const active = uiFont === font.id;
+              return (
+                <article key={font.id} className={`visual-font-card${active ? " is-active" : ""}`}>
+                  <div className="visual-font-card-top">
+                    <div>
+                      <strong>{font.name}</strong>
+                      <span className="visual-font-source">{font.source}</span>
+                    </div>
+                    <span className="visual-font-tag">{zh ? font.zhTag : font.enTag}</span>
+                  </div>
+                  <div className="visual-font-specimen" style={{ fontFamily: font.fontFamily }}>
+                    <div className="visual-font-specimen-title">{font.sampleTitle}</div>
+                    <p className="visual-font-specimen-body" style={font.previewStyle}>
+                      {font.sampleBody}
+                    </p>
+                  </div>
+                  <p className="visual-font-desc">{zh ? font.summaryZh : font.summaryEn}</p>
+                  <div className="visual-font-foot">
+                    <button
+                      type="button"
+                      className={`visual-equip-btn${active ? " is-active" : ""}`}
+                      onClick={() => onSelectUiFont(font.id as UiFontId)}
+                    >
+                      {active && <Check size={13} />}
+                      {active ? t("当前全站字体") : t("设为全站字体")}
+                    </button>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        </>
+      ) : (
+        <>
+          <div className="visual-subsection-head">
+            <h2>
+              <Code2 size={16} />
+              {zh ? `代码编辑器与终端等宽字体 (${codeFonts.length})` : `Code & Terminal Fonts (${codeFonts.length})`}
+            </h2>
+            <span>{t("涵盖工程精密、优雅手写斜体、复古 CRT 像素终端与科幻漫画风")}</span>
+          </div>
+          <div className="visual-font-grid">
+            {codeFonts.map((font) => {
+              const active = codeFont === font.id;
+              return (
+                <article key={font.id} className={`visual-font-card${active ? " is-active" : ""}`}>
+                  <div className="visual-font-card-top">
+                    <div>
+                      <strong>{font.name}</strong>
+                      <span className="visual-font-source">{font.source}</span>
+                    </div>
+                    <span className="visual-font-tag">{zh ? font.zhTag : font.enTag}</span>
+                  </div>
+                  <div className="visual-font-specimen is-code" style={{ fontFamily: font.fontFamily }}>
+                    <div className="visual-font-specimen-code" style={font.previewStyle}>
+                      {font.sampleTitle}
+                    </div>
+                    <div className="visual-font-specimen-code muted" style={font.previewStyle}>
+                      {font.sampleBody}
+                    </div>
+                  </div>
+                  <p className="visual-font-desc">{zh ? font.summaryZh : font.summaryEn}</p>
+                  <div className="visual-font-foot">
+                    <button
+                      type="button"
+                      className={`visual-equip-btn${active ? " is-active" : ""}`}
+                      onClick={() => onSelectCodeFont(font.id as CodeFontId)}
+                    >
+                      {active && <Check size={13} />}
+                      {active ? t("当前代码字体") : t("设为代码字体")}
+                    </button>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        </>
+      )}
     </section>
   );
 }

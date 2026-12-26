@@ -445,8 +445,7 @@
   font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.04em;
-  background: rgba(20, 20, 24, 0.86);
-  backdrop-filter: blur(4px);
+  background: rgba(18, 18, 22, 0.9);
   border: 1px solid rgba(255, 255, 255, 0.12);
 }
 .book-cover-page-badge {
@@ -459,9 +458,8 @@
   font-size: 12px;
   font-weight: 600;
   color: #ffe2c6;
-  background: rgba(22, 20, 24, 0.88);
+  background: rgba(20, 18, 22, 0.92);
   border: 1px solid rgba(237, 137, 57, 0.45);
-  backdrop-filter: blur(4px);
 }
 
 .book-card-info {
@@ -1157,6 +1155,7 @@
 }
 .pdf-drawing-page-box {
   position: absolute;
+  overflow: visible;
   pointer-events: none;
 }
 .pdf-reader-status {
@@ -1400,15 +1399,34 @@
   justify-content: center;
 }
 
-/* Vector SVG Drawing Overlay on each page */
+/* Vector SVG Drawing Overlay on each page (extends into left/right side margins when space allows) */
 .page-drawing-overlay {
   position: absolute;
-  inset: 0;
+  top: 0;
+  left: 0;
   width: 100%;
   height: 100%;
   z-index: 6;
   pointer-events: none;
   touch-action: auto;
+  overflow: visible;
+}
+.pdf-margin-zone {
+  fill: rgba(255, 255, 255, 0.025);
+}
+.pdf-margin-divider {
+  stroke: rgba(237, 137, 57, 0.32);
+  stroke-width: 1;
+  stroke-dasharray: 4 4;
+  vector-effect: non-scaling-stroke;
+}
+.reader-theme-day .pdf-margin-zone,
+.reader-theme-sepia .pdf-margin-zone {
+  fill: rgba(24, 24, 27, 0.028);
+}
+.reader-theme-day .pdf-margin-divider,
+.reader-theme-sepia .pdf-margin-divider {
+  stroke: rgba(195, 92, 60, 0.35);
 }
 .page-drawing-overlay.is-interactive {
   pointer-events: auto;

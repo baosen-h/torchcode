@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { VisualAssetPager } from "./visual-asset-pager";
 import {
   Check,
   CloudRain,
@@ -448,18 +447,7 @@ export const TOTAL_EFFECT_COUNT =
   CELEBRATION_EFFECTS.length +
   AMBIENT_EFFECTS.length;
 
-type EffectSectionId = "all" | "motion" | "transition" | "cursor" | "style" | "celebration" | "scroll" | "ambient";
-
-const ALL_EFFECT_SECTIONS: Exclude<EffectSectionId, "all">[] = [
-  "motion",
-  "transition",
-  "cursor",
-  "style",
-  "celebration",
-  "scroll",
-  "ambient",
-];
-const EFFECT_SECTIONS_PER_PAGE = 2;
+type EffectSectionId = "motion" | "transition" | "cursor" | "style" | "celebration" | "scroll" | "ambient";
 
 export function VisualEffectsCatalog({
   prefs,
@@ -472,21 +460,12 @@ export function VisualEffectsCatalog({
   const zh = locale === "zh-CN";
   const [pulseKey, setPulseKey] = useState(0);
   const [transPlayKeys, setTransPlayKeys] = useState<Record<string, number>>({});
-  const [sectionFilter, setSectionFilter] = useState<EffectSectionId>("all");
-  const [page, setPage] = useState(1);
-
-  const visibleSections =
-    sectionFilter === "all"
-      ? ALL_EFFECT_SECTIONS.slice((page - 1) * EFFECT_SECTIONS_PER_PAGE, page * EFFECT_SECTIONS_PER_PAGE)
-      : [sectionFilter];
-  const totalPages =
-    sectionFilter === "all" ? Math.ceil(ALL_EFFECT_SECTIONS.length / EFFECT_SECTIONS_PER_PAGE) : 1;
+  const [sectionFilter, setSectionFilter] = useState<EffectSectionId>("motion");
 
   return (
     <section className="visual-effects-section" aria-label={t("动效与氛围特效库")}>
       <div className="visual-filter-bar" role="tablist" aria-label={t("动效分类")}>
         {[
-          { id: "all" as const, zh: `全部动效 (${TOTAL_EFFECT_COUNT})`, en: `All FX (${TOTAL_EFFECT_COUNT})` },
           { id: "motion" as const, zh: `交互手感 (${MOTION_PRESETS.length})`, en: `Hover & Click (${MOTION_PRESETS.length})` },
           { id: "transition" as const, zh: `转场 (${TRANSITION_PRESETS.length})`, en: `Transitions (${TRANSITION_PRESETS.length})` },
           { id: "cursor" as const, zh: `鼠标拖尾 (${CURSOR_EFFECTS.length})`, en: `Cursor (${CURSOR_EFFECTS.length})` },
@@ -504,7 +483,6 @@ export function VisualEffectsCatalog({
             onClick={() => {
               playSfx("tick");
               setSectionFilter(tab.id);
-              setPage(1);
             }}
           >
             {zh ? tab.zh : tab.en}
@@ -513,7 +491,7 @@ export function VisualEffectsCatalog({
       </div>
 
       {/* 1. Hover & Click Interactions */}
-      {visibleSections.includes("motion") && (
+      {sectionFilter === "motion" && (
       <>
       <div className="visual-subsection-head">
         <h2>
@@ -571,7 +549,7 @@ export function VisualEffectsCatalog({
       {/* 2. Page & Modal Transitions */}
       </>
       )}
-      {visibleSections.includes("transition") && (
+      {sectionFilter === "transition" && (
       <>
       <div className="visual-subsection-head">
         <h2>
@@ -636,7 +614,7 @@ export function VisualEffectsCatalog({
       {/* 3. Cursor Trails & Follow Effects */}
       </>
       )}
-      {visibleSections.includes("cursor") && (
+      {sectionFilter === "cursor" && (
       <>
       <div className="visual-subsection-head">
         <h2>
@@ -689,7 +667,7 @@ export function VisualEffectsCatalog({
       {/* 4. Text & Border Effects */}
       </>
       )}
-      {visibleSections.includes("style") && (
+      {sectionFilter === "style" && (
       <>
       <div className="visual-subsection-head">
         <h2>
@@ -741,7 +719,7 @@ export function VisualEffectsCatalog({
       {/* 5. Completion Celebrations + Scroll Dynamics */}
       </>
       )}
-      {visibleSections.includes("celebration") && (
+      {sectionFilter === "celebration" && (
       <>
       <div className="visual-subsection-head">
         <h2>
@@ -799,7 +777,7 @@ export function VisualEffectsCatalog({
       {/* 6. Scroll Dynamics */}
       </>
       )}
-      {visibleSections.includes("scroll") && (
+      {sectionFilter === "scroll" && (
       <>
       <div className="visual-subsection-head">
         <h2>
@@ -860,7 +838,7 @@ export function VisualEffectsCatalog({
       {/* 7. Ambient Weather, Seasons & Tech Backdrops */}
       </>
       )}
-      {visibleSections.includes("ambient") && (
+      {sectionFilter === "ambient" && (
       <>
       <div className="visual-subsection-head">
         <h2>
@@ -913,14 +891,6 @@ export function VisualEffectsCatalog({
       </>
       )}
 
-      <VisualAssetPager
-        page={page}
-        totalPages={totalPages}
-        totalItems={ALL_EFFECT_SECTIONS.length}
-        pageSize={EFFECT_SECTIONS_PER_PAGE}
-        onChange={setPage}
-        label={zh ? "动效分区分页" : "Motion & FX sections pagination"}
-      />
     </section>
   );
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { Eraser, Highlighter, MessageSquareMore, Palette, Pen, Redo2, RotateCcw, Sparkles, Trash2, Type, Undo2, X } from "lucide-react";
 import { buildSmoothSvgPath, type DrawingStroke, type DrawingTool, type HandwritingFont } from "@/lib/documents";
 import { useLanguage } from "@/lib/i18n";
@@ -355,9 +355,83 @@ type CandidatePopoverState = {
   font: HandwritingFont;
 };
 
+const CommittedStrokesLayer = memo(function CommittedStrokesLayer({
+  strokes,
+  width,
+  height,
+  scaleFactor,
+}: {
+  strokes: DrawingStroke[];
+  width: number;
+  height: number;
+  scaleFactor: number;
+}) {
+  const rendered = useMemo(
+    () =>
+      strokes.map((stroke) => {
+        if (stroke.tool === "text" && stroke.text) {
+          const { cx, cy, fontSize } = measureGlyphPlacement(
+            stroke.points,
+            stroke.text,
+            width,
+            height,
+            stroke.size,
+            scaleFactor,
+          );
+          return (
+            <text
+              key={stroke.id}
+              x={cx}
+              y={cy}
+              fill={stroke.color}
+              fillOpacity={stroke.opacity}
+              fontSize={fontSize}
+              fontFamily={HANDWRITING_FONT_STACKS[stroke.font ?? "handwriting"]}
+              fontWeight={500}
+              textAnchor="middle"
+              dominantBaseline="central"
+              data-hwr-glyph={stroke.text}
+              style={{ userSelect: "none" }}
+            >
+              {stroke.text}
+            </text>
+          );
+        }
+        if (stroke.tool === "pen" && stroke.style === "calligraphy" && stroke.points.length >= 2) {
+          return (
+            <path
+              key={stroke.id}
+              d={buildCalligraphySvgPath(stroke.points, width, height, stroke.size, scaleFactor, true)}
+              fill={stroke.color}
+              fillOpacity={stroke.opacity}
+              stroke="none"
+            />
+          );
+        }
+        return (
+          <path
+            key={stroke.id}
+            d={buildSmoothSvgPath(stroke.points, width, height)}
+            fill="none"
+            stroke={stroke.color}
+            strokeWidth={stroke.size * scaleFactor}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            strokeOpacity={stroke.opacity}
+            style={stroke.tool === "highlighter" ? { mixBlendMode: "multiply" } : undefined}
+          />
+        );
+      }),
+    [strokes, width, height, scaleFactor],
+  );
+  return <>{rendered}</>;
+});
+
 export function PageDrawingLayer({
   width,
   height,
+  marginLeft = 0,
+  marginRight = 0,
   strokes,
   isDrawingActive,
   brush,
@@ -368,6 +442,8 @@ export function PageDrawingLayer({
 }: {
   width: number;
   height: number;
+  marginLeft?: number;
+  marginRight?: number;
   strokes: DrawingStroke[];
   isDrawingActive: boolean;
   brush: DrawingBrushState;
@@ -414,11 +490,17 @@ export function PageDrawingLayer({
   if (width <= 0 || height <= 0) return null;
 
   const scaleFactor = Math.max(0.45, width / 800);
+  const safeMarginLeft = Math.max(0, Math.min(width, marginLeft));
+  const safeMarginRight = Math.max(0, Math.min(width, marginRight));
+  const totalWidth = width + safeMarginLeft + safeMarginRight;
+  const minNx = Math.max(-1, -safeMarginLeft / width);
+  const maxNx = Math.min(2, 1 + safeMarginRight / width);
 
   function toNormalized(event: React.PointerEvent<SVGSVGElement>): [number, number] {
     const rect = event.currentTarget.getBoundingClientRect();
-    const nx = Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width));
-    const ny = Math.max(0, Math.min(1, (event.clientY - rect.top) / rect.height));
+    const svgX = ((event.clientX - rect.left) / Math.max(1, rect.width)) * totalWidth - safeMarginLeft;
+    const nx = Math.max(minNx, Math.min(maxNx, svgX / width));
+    const ny = Math.max(0, Math.min(1, (event.clientY - rect.top) / Math.max(1, rect.height)));
     return [nx, ny];
   }
 
@@ -444,7 +526,7 @@ export function PageDrawingLayer({
       const snapped = detectGeometricShape(pixelPts);
       if (!snapped) return;
       const normSnapped: [number, number][] = snapped.points.map(([x, y]) => [
-        Math.max(0, Math.min(1, x / width)),
+        Math.max(minNx, Math.min(maxNx, x / width)),
         Math.max(0, Math.min(1, y / height)),
       ]);
       snappedShapeRef.current = snapped.kind;
@@ -575,7 +657,7 @@ export function PageDrawingLayer({
       stabilizerRef.current.reset();
       const filteredPx = stabilizerRef.current.filter(point[0] * width, point[1] * height, event.timeStamp);
       const startNorm: [number, number] = [
-        Math.max(0, Math.min(1, filteredPx[0] / width)),
+        Math.max(minNx, Math.min(maxNx, filteredPx[0] / width)),
         Math.max(0, Math.min(1, filteredPx[1] / height)),
       ];
       draftPointsRef.current = [startNorm];
@@ -600,7 +682,7 @@ export function PageDrawingLayer({
     if (brush.tool === "pen" && brush.smartInk && stabilizerRef.current) {
       const filteredPx = stabilizerRef.current.filter(rawPoint[0] * width, rawPoint[1] * height, event.timeStamp);
       point = [
-        Math.max(0, Math.min(1, filteredPx[0] / width)),
+        Math.max(minNx, Math.min(maxNx, filteredPx[0] / width)),
         Math.max(0, Math.min(1, filteredPx[1] / height)),
       ];
     }
@@ -689,71 +771,76 @@ export function PageDrawingLayer({
 
   const isDraftCalligraphy = brush.tool === "pen" && brush.smartInk && draftPoints.length >= 2;
 
+  const hasSideMargins = safeMarginLeft > 12 || safeMarginRight > 12;
+
   return (
     <>
       <svg
         className={`page-drawing-overlay ${isDrawingActive ? "is-interactive" : ""} ${cursorClass}`}
-        viewBox={`0 0 ${width} ${height}`}
+        data-margin-left={Math.round(safeMarginLeft)}
+        data-margin-right={Math.round(safeMarginRight)}
+        style={
+          hasSideMargins
+            ? {
+                left: -safeMarginLeft,
+                width: totalWidth,
+                height,
+              }
+            : undefined
+        }
+        viewBox={`${-safeMarginLeft} 0 ${totalWidth} ${height}`}
         preserveAspectRatio="none"
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
         onPointerUp={finishStroke}
         onPointerCancel={finishStroke}
       >
-        {strokes.map((stroke) => {
-          if (stroke.tool === "text" && stroke.text) {
-            const { cx, cy, fontSize } = measureGlyphPlacement(
-              stroke.points,
-              stroke.text,
-              width,
-              height,
-              stroke.size,
-              scaleFactor,
-            );
-            return (
-              <text
-                key={stroke.id}
-                x={cx}
-                y={cy}
-                fill={stroke.color}
-                fillOpacity={stroke.opacity}
-                fontSize={fontSize}
-                fontFamily={HANDWRITING_FONT_STACKS[stroke.font ?? "handwriting"]}
-                fontWeight={500}
-                textAnchor="middle"
-                dominantBaseline="central"
-                data-hwr-glyph={stroke.text}
-                style={{ userSelect: "none" }}
-              >
-                {stroke.text}
-              </text>
-            );
-          }
-          if (stroke.tool === "pen" && stroke.style === "calligraphy" && stroke.points.length >= 2) {
-            return (
-              <path
-                key={stroke.id}
-                d={buildCalligraphySvgPath(stroke.points, width, height, stroke.size, scaleFactor, true)}
-                fill={stroke.color}
-                fillOpacity={stroke.opacity}
-                stroke="none"
-              />
-            );
-          }
-          return (
-            <path
-              key={stroke.id}
-              d={buildSmoothSvgPath(stroke.points, width, height)}
-              fill="none"
-              stroke={stroke.color}
-              strokeWidth={stroke.size * scaleFactor}
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              strokeOpacity={stroke.opacity}
-              style={stroke.tool === "highlighter" ? { mixBlendMode: "multiply" } : undefined}
-            />
-          );
-        })}
+        {isDrawingActive && hasSideMargins && (
+          <g className="pdf-margin-guides" pointerEvents="none" aria-hidden="true">
+            {safeMarginLeft > 12 && (
+              <>
+                <rect
+                  x={-safeMarginLeft}
+                  y={0}
+                  width={safeMarginLeft}
+                  height={height}
+                  className="pdf-margin-zone"
+                />
+                <line
+                  x1={0}
+                  y1={0}
+                  x2={0}
+                  y2={height}
+                  className="pdf-margin-divider"
+                />
+              </>
+            )}
+            {safeMarginRight > 12 && (
+              <>
+                <rect
+                  x={width}
+                  y={0}
+                  width={safeMarginRight}
+                  height={height}
+                  className="pdf-margin-zone"
+                />
+                <line
+                  x1={width}
+                  y1={0}
+                  x2={width}
+                  y2={height}
+                  className="pdf-margin-divider"
+                />
+              </>
+            )}
+          </g>
+        )}
+        <CommittedStrokesLayer
+          strokes={strokes}
+          width={width}
+          height={height}
+          scaleFactor={scaleFactor}
+        />
         {draftPoints.length > 0 && brush.tool !== "eraser" && (
           isDraftCalligraphy ? (
             <path
@@ -783,7 +870,10 @@ export function PageDrawingLayer({
           role="toolbar"
           aria-label={t("手写纠字候选")}
           style={{
-            left: `${Math.max(8, Math.min(84, ((candidateBar.bounds[0][0] + candidateBar.bounds[1][0]) / 2) * 100))}%`,
+            left: `${Math.max(
+              -safeMarginLeft + 12,
+              Math.min(width + safeMarginRight - 140, ((candidateBar.bounds[0][0] + candidateBar.bounds[1][0]) / 2) * width),
+            )}px`,
             top: `${Math.max(2, candidateBar.bounds[0][1] * 100)}%`,
           }}
           onPointerDown={(e) => e.stopPropagation()}

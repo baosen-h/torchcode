@@ -26,9 +26,8 @@ import type {
   SurfaceTextureId,
   VisualPreferences,
 } from "@/lib/visual-assets";
-import { VisualAssetPager } from "./visual-asset-pager";
 
-type UiSectionId = "all" | "palette" | "card" | "input" | "button" | "texture" | "suggest-toolbar";
+type UiSectionId = "suggest-toolbar" | "palette" | "card" | "input" | "button" | "texture";
 
 const ACCENT_PALETTES: {
   id: AccentPaletteId;
@@ -417,16 +416,6 @@ export const TOTAL_UI_CRAFT_COUNT =
   SURFACE_TEXTURES.length +
   SUGGEST_TOOLBAR_STYLES.length;
 
-const ALL_SECTIONS: Exclude<UiSectionId, "all">[] = [
-  "suggest-toolbar",
-  "palette",
-  "card",
-  "input",
-  "button",
-  "texture",
-];
-const SECTIONS_PER_PAGE = 2;
-
 export function VisualUiCatalog({
   prefs,
   onUpdate,
@@ -436,29 +425,20 @@ export function VisualUiCatalog({
 }) {
   const { t, locale } = useLanguage();
   const zh = locale === "zh-CN";
-  const [sectionFilter, setSectionFilter] = useState<UiSectionId>("all");
-  const [page, setPage] = useState(1);
+  const [sectionFilter, setSectionFilter] = useState<UiSectionId>("suggest-toolbar");
   const [showBenchmark, setShowBenchmark] = useState(false);
-
-  const visibleSections =
-    sectionFilter === "all"
-      ? ALL_SECTIONS.slice((page - 1) * SECTIONS_PER_PAGE, page * SECTIONS_PER_PAGE)
-      : [sectionFilter];
-  const totalPages = sectionFilter === "all" ? Math.ceil(ALL_SECTIONS.length / SECTIONS_PER_PAGE) : 1;
 
   function selectFilter(next: UiSectionId) {
     playSfx("tick");
     setSectionFilter(next);
-    setPage(1);
   }
 
   return (
     <section className="visual-effects-section" aria-label={t("组件材质与品牌色板")}>
-      {/* Concise Filter Pills + Flagship Web Benchmark Toggle */}
+      {/* Direct 1-click Category Pills (no "All" dump or pagination) */}
       <div className="visual-icon-controls">
         <div className="visual-filter-bar" role="tablist" aria-label={t("组件资产分类")}>
           {[
-            { id: "all" as const, zh: `全部 (${TOTAL_UI_CRAFT_COUNT})`, en: `All (${TOTAL_UI_CRAFT_COUNT})` },
             { id: "suggest-toolbar" as const, zh: `手写候选浮条 (${SUGGEST_TOOLBAR_STYLES.length})`, en: `Inline Suggest Bar (${SUGGEST_TOOLBAR_STYLES.length})` },
             { id: "palette" as const, zh: `品牌色板 (${ACCENT_PALETTES.length})`, en: `Accent Palettes (${ACCENT_PALETTES.length})` },
             { id: "card" as const, zh: `卡片材质 (${CARD_STYLES.length})`, en: `Card Surfaces (${CARD_STYLES.length})` },
@@ -525,7 +505,7 @@ export function VisualUiCatalog({
       )}
 
       {/* 0. Inline Suggest Toolbar Assets (Handwriting Candidate Bar) */}
-      {visibleSections.includes("suggest-toolbar") && (
+      {sectionFilter === "suggest-toolbar" && (
         <>
           <div className="visual-subsection-head">
             <h2>
@@ -586,7 +566,7 @@ export function VisualUiCatalog({
       )}
 
       {/* 1. Brand Accent Palettes */}
-      {visibleSections.includes("palette") && (
+      {sectionFilter === "palette" && (
         <>
           <div className="visual-subsection-head">
             <h2>
@@ -644,7 +624,7 @@ export function VisualUiCatalog({
       )}
 
       {/* 2. Card Surface Presets */}
-      {visibleSections.includes("card") && (
+      {sectionFilter === "card" && (
         <>
           <div className="visual-subsection-head">
             <h2>
@@ -698,7 +678,7 @@ export function VisualUiCatalog({
       )}
 
       {/* 3. Input & Search Box Presets */}
-      {visibleSections.includes("input") && (
+      {sectionFilter === "input" && (
         <>
           <div className="visual-subsection-head">
             <h2>
@@ -749,7 +729,7 @@ export function VisualUiCatalog({
       )}
 
       {/* 4. Button & Segmented Pill Presets */}
-      {visibleSections.includes("button") && (
+      {sectionFilter === "button" && (
         <>
           <div className="visual-subsection-head">
             <h2>
@@ -799,7 +779,7 @@ export function VisualUiCatalog({
       )}
 
       {/* 5. Pro Surface Polish Textures */}
-      {visibleSections.includes("texture") && (
+      {sectionFilter === "texture" && (
         <>
           <div className="visual-subsection-head">
             <h2>
@@ -845,14 +825,6 @@ export function VisualUiCatalog({
         </>
       )}
 
-      <VisualAssetPager
-        page={page}
-        totalPages={totalPages}
-        totalItems={ALL_SECTIONS.length}
-        pageSize={SECTIONS_PER_PAGE}
-        onChange={setPage}
-        label={zh ? "组件资产分页" : "UI craft sections pagination"}
-      />
     </section>
   );
 }

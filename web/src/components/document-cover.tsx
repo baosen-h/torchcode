@@ -35,9 +35,12 @@ function enqueueRender<T>(task: () => Promise<T>): Promise<T> {
   });
 }
 
+let coverDbPromise: Promise<IDBDatabase | null> | null = null;
+
 function openCoverDb(): Promise<IDBDatabase | null> {
   if (typeof window === "undefined" || !("indexedDB" in window)) return Promise.resolve(null);
-  return new Promise((resolve) => {
+  if (coverDbPromise) return coverDbPromise;
+  coverDbPromise = new Promise((resolve) => {
     try {
       const req = window.indexedDB.open(COVER_DB_NAME, 1);
       req.onupgradeneeded = () => {
@@ -47,11 +50,16 @@ function openCoverDb(): Promise<IDBDatabase | null> {
         }
       };
       req.onsuccess = () => resolve(req.result);
-      req.onerror = () => resolve(null);
+      req.onerror = () => {
+        coverDbPromise = null;
+        resolve(null);
+      };
     } catch {
+      coverDbPromise = null;
       resolve(null);
     }
   });
+  return coverDbPromise;
 }
 
 async function readCachedCover(cacheKey: string): Promise<string | null> {

@@ -250,6 +250,24 @@ def test_brand_editions_fonts_and_i18n(page: Page, base_url: str, _api_base: str
     assert "ZCOOL" not in fonts["bodyFont"] and "ZCOOL" not in fonts["h1Font"], f"Unexpected ZCOOL font: {fonts}"
     assert "Newsreader" in fonts["h1Font"], f"Expected Newsreader serif on Claude h1: {fonts}"
 
+    # Verify Visual Assets Studio uses direct category tabs with zero "全部" dump or awkward pagers
+    page.goto(f"{base_url}/visual-assets", wait_until="networkidle")
+    page.locator("button.visual-studio-tab", has_text="组件与色板").first.click()
+    page.wait_for_timeout(200)
+    assert page.locator(".visual-pager").count() == 0, "UI Craft tab should not render pagination"
+    assert page.locator(".visual-filter-pill", has_text=re.compile(r"^全部")).count() == 0, "UI Craft tab should not render '全部' pill"
+    page.locator(".visual-filter-pill", has_text="品牌色板").first.click()
+    page.wait_for_timeout(150)
+    assert page.locator(".visual-ui-card").count() == 6, "Expected 6 brand accent cards in 1 click"
+
+    page.locator("button.visual-studio-tab", has_text="字体资产").first.click()
+    page.wait_for_timeout(200)
+    assert page.locator(".visual-pager").count() == 0, "Fonts tab should not render mid-page pagination"
+    assert page.locator(".visual-font-card").count() == 9, "Expected all 9 UI fonts visible at once"
+    page.locator(".visual-filter-pill", has_text="代码等宽字体").first.click()
+    page.wait_for_timeout(150)
+    assert page.locator(".visual-font-card").count() == 6, "Expected all 6 code fonts visible at once"
+
     # Verify instant zero-dependency ZH -> EN switch works cleanly
     lang_btn = page.locator("header button[aria-label*='语言'], header button[aria-label*='Language'], header button[title*='English'], header button[title*='语言']").first
     if lang_btn.is_visible():
@@ -406,6 +424,34 @@ def test_pdf_answer_area_no_overlap_and_selectable(page: Page, base_url: str, ap
     page.wait_for_timeout(150)
     assert page.locator("svg.page-drawing-overlay path[stroke='none'][fill='#3b82f6']").count() >= 1, "Restore should bring back calligraphic stroke"
     page.unroute("**/api/documents/handwriting/recognize")
+
+    # Verify painting in the PDF side margin (outside the PDF page rectangle)
+    margin_info = page.evaluate("""() => {
+        const svg = document.querySelector('svg.page-drawing-overlay.is-interactive');
+        const box = document.querySelector('.pdf-drawing-page-box');
+        if (!svg || !box) return null;
+        return {
+            marginLeft: Number(svg.getAttribute('data-margin-left') || 0),
+            marginRight: Number(svg.getAttribute('data-margin-right') || 0),
+            pageRect: box.getBoundingClientRect().toJSON(),
+            svgRect: svg.getBoundingClientRect().toJSON(),
+        };
+    }""")
+    assert margin_info and margin_info["marginRight"] > 40, f"Expected side margin painting area > 40px: {margin_info}"
+    # Draw a vertical margin note stroke strictly to the right of the PDF page edge (clamped inside visible viewport)
+    right_x = margin_info["pageRect"]["right"] + min(45, margin_info["marginRight"] * 0.5)
+    top_y = max(margin_info["pageRect"]["top"] + 120, 200)
+    page.mouse.move(right_x, top_y)
+    page.mouse.down()
+    for dy in (18, 36, 54, 72, 90):
+        page.mouse.move(right_x + (dy % 12), top_y + dy, steps=2)
+    page.mouse.up()
+    page.wait_for_timeout(250)
+    has_margin_path = page.evaluate("""(pageRight) => {
+        const paths = Array.from(document.querySelectorAll('svg.page-drawing-overlay path[fill="#3b82f6"]'));
+        return paths.some(p => p.getBoundingClientRect().right > pageRight + 8);
+    }""", margin_info["pageRect"]["right"])
+    assert has_margin_path, "Expected painted stroke to render inside the right side margin outside the PDF page"
 
 
 

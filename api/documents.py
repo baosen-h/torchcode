@@ -410,7 +410,7 @@ def create_document_router(workspace):
             result = []
             for stroke in raw_strokes[:500]:
                 compact_points = [
-                    [round(max(0.0, min(1.0, float(pt[0]))), 5), round(max(0.0, min(1.0, float(pt[1]))), 5)]
+                    [round(max(-1.0, min(2.0, float(pt[0]))), 5), round(max(0.0, min(1.0, float(pt[1]))), 5)]
                     for pt in stroke.points
                     if len(pt) >= 2
                 ]

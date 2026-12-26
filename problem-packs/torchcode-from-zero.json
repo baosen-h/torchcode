@@ -191,7 +191,8 @@
           "torchcode-build.scoped-category-export-filter",
           "torchcode-build.pdf-annotation-splice-offset",
           "torchcode-build.drawing-prefs-sanitizer",
-          "torchcode-build.suggest-toolbar-skin-cycle"
+          "torchcode-build.suggest-toolbar-skin-cycle",
+          "torchcode-build.pdf-margin-coord-bounds"
         ]
       },
       {
@@ -7086,6 +7087,48 @@
           "name": "空列表抛出 ValueError",
           "enabled": true,
           "code": "try:\n    next_skin_id([], 'a')\n    assert False\nexcept ValueError:\n    pass"
+        }
+      ]
+    },
+    {
+      "key": "torchcode-build.pdf-margin-coord-bounds",
+      "title": "计算带左右扩展边距的 PDF 归一化坐标映射与导出扩展宽",
+      "title_en": "Compute Extended Side-Margin Coordinate Mapping and Export Width",
+      "difficulty": "Easy",
+      "categories": [
+        "Web 开发与数据工程/前端界面与交互设计"
+      ],
+      "description": "当 PDF 阅读器允许用户在页面左右留白区书写时，PDF 正文左边界对应归一化坐标 `nx = 0`，右边界对应 `nx = 1`，左侧留白为负值（下限 `-1.0`），右侧留白超过 `1.0`（上限 `2.0`）。\n\n请实现 `map_margin_pointer(client_x, svg_left, page_width, margin_left, margin_right)`，将画布上的像素坐标 `client_x` 映射为归一化 `nx` 并裁剪到安全范围 `[max(-1.0, -margin_left / page_width), min(2.0, 1.0 + margin_right / page_width)]`。\n\n### 函数签名\n```python\ndef map_margin_pointer(\n    client_x: float,\n    svg_left: float,\n    page_width: float,\n    margin_left: float,\n    margin_right: float,\n) -> float:\n    pass\n```\n\n### 行为要求\n- 若 `page_width <= 0`，抛出 `ValueError`。\n- 将 `margin_left`、`margin_right` 钳位在 `[0.0, page_width]`。\n- 计算 `raw_nx = (client_x - (svg_left + safe_left)) / page_width`。\n- 将 `raw_nx` 裁剪到 `[max(-1.0, -safe_left / page_width), min(2.0, 1.0 + safe_right / page_width)]` 并保留 5 位小数返回。",
+      "description_en": "When a PDF reader lets users annotate in the left/right side margins, the PDF page spans normalized `nx` in `[0.0, 1.0]`, left margin is negative (down to `-1.0`), and right margin exceeds `1.0` (up to `2.0`).\n\nImplement `map_margin_pointer(client_x, svg_left, page_width, margin_left, margin_right)` to convert a pointer pixel `client_x` into a clamped normalized `nx` coordinate rounded to 5 decimal places.\n\n### Signature\n```python\ndef map_margin_pointer(\n    client_x: float,\n    svg_left: float,\n    page_width: float,\n    margin_left: float,\n    margin_right: float,\n) -> float:\n    pass\n```\n\n### Requirements\n- Raise `ValueError` when `page_width <= 0`.\n- Clamp `margin_left` and `margin_right` to `[0.0, page_width]`.\n- Compute `raw_nx = (client_x - (svg_left + safe_left)) / page_width`.\n- Clamp `raw_nx` into `[max(-1.0, -safe_left / page_width), min(2.0, 1.0 + safe_right / page_width)]` and return `round(nx, 5)`.",
+      "examples": [
+        {
+          "input": "map_margin_pointer(1050.0, 100.0, 800.0, 200.0, 200.0)",
+          "output": "0.9375",
+          "explanation": "SVG 左边 100 + 左边距 200 = 页面左缘 300，(1050 - 300) / 800 = 0.9375。",
+          "explanation_en": "Page left edge is 100 + 200 = 300, so (1050 - 300) / 800 = 0.9375."
+        }
+      ],
+      "initial_code": "# ✏️ YOUR IMPLEMENTATION HERE\n\ndef map_margin_pointer(\n    client_x: float,\n    svg_left: float,\n    page_width: float,\n    margin_left: float,\n    margin_right: float,\n) -> float:\n    pass\n",
+      "solution": "### 核心思路\n先校验 `page_width > 0` 并对左右留白宽做边界保护，再以 `svg_left + safe_left` 为 `nx = 0` 原点换算并裁剪。\n\n### 完整代码\n```python\ndef map_margin_pointer(\n    client_x: float,\n    svg_left: float,\n    page_width: float,\n    margin_left: float,\n    margin_right: float,\n) -> float:\n    if page_width <= 0:\n        raise ValueError(\"page_width must be positive\")\n    safe_left = max(0.0, min(page_width, margin_left))\n    safe_right = max(0.0, min(page_width, margin_right))\n    min_nx = max(-1.0, -safe_left / page_width)\n    max_nx = min(2.0, 1.0 + safe_right / page_width)\n    raw_nx = (client_x - (svg_left + safe_left)) / page_width\n    return round(max(min_nx, min(max_nx, raw_nx)), 5)\n```\n\n### 复杂度分析\n时间与空间均为 `O(1)`。",
+      "solution_en": "### Core Idea\nValidate `page_width > 0`, clamp both margins to `[0, page_width]`, compute `nx` relative to `svg_left + safe_left`, and clamp to `[min_nx, max_nx]`.\n\n### Complete Code\n```python\ndef map_margin_pointer(\n    client_x: float,\n    svg_left: float,\n    page_width: float,\n    margin_left: float,\n    margin_right: float,\n) -> float:\n    if page_width <= 0:\n        raise ValueError(\"page_width must be positive\")\n    safe_left = max(0.0, min(page_width, margin_left))\n    safe_right = max(0.0, min(page_width, margin_right))\n    min_nx = max(-1.0, -safe_left / page_width)\n    max_nx = min(2.0, 1.0 + safe_right / page_width)\n    raw_nx = (client_x - (svg_left + safe_left)) / page_width\n    return round(max(min_nx, min(max_nx, raw_nx)), 5)\n```\n\n### Complexity Analysis\n`O(1)` time and space.",
+      "test_cases": [
+        {
+          "id": "inside_left_and_right_margins",
+          "name": "正文与左右边距均正确映射",
+          "enabled": true,
+          "code": "assert map_margin_pointer(200.0, 100.0, 800.0, 200.0, 200.0) == -0.125\nassert map_margin_pointer(1200.0, 100.0, 800.0, 200.0, 200.0) == 1.125\nassert map_margin_pointer(700.0, 100.0, 800.0, 200.0, 200.0) == 0.5"
+        },
+        {
+          "id": "clamps_out_of_bounds_pointer",
+          "name": "越界指针安全裁剪至可用边距边界",
+          "enabled": true,
+          "code": "assert map_margin_pointer(0.0, 100.0, 800.0, 200.0, 200.0) == -0.25\nassert map_margin_pointer(2500.0, 100.0, 800.0, 200.0, 200.0) == 1.25"
+        },
+        {
+          "id": "non_positive_width_raises",
+          "name": "非正页宽抛出 ValueError",
+          "enabled": true,
+          "code": "try:\n    map_margin_pointer(100.0, 0.0, 0.0, 100.0, 100.0)\n    assert False\nexcept ValueError:\n    pass"
         }
       ]
     }

@@ -2166,4 +2166,6 @@ export const ENGLISH: Record<string, string> = {
   "已复制局部微调提示词（{0} 个分类 · {1} 道范围题），粘贴给 Web AI 后把返回的 JSON 贴回下方即可。": "Copied edit-mode prompt ({0} categories · {1} scoped tasks) — paste into Web AI and paste JSON below.",
   "已复制全量整理提示词（{0} 个分类 · {1} 道题），直接粘贴到任意 Web AI 即可。": "Copied full-reorg prompt ({0} categories · {1} tasks) — paste into Web AI.",
   "已导出当前范围内的分类与题目 JSON（{0} 道题）。": "Exported scoped category snapshot JSON ({0} tasks).",
+  "涂鸦模式中（支持正文与左右空白边距书写，Ctrl+Z 撤销）": "Drawing mode (write on page or left/right margins, Ctrl+Z to undo)",
+  "字体分类": "Font category",
 };

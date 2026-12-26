@@ -395,7 +395,7 @@ export function refineHandwritingStroke(
     const snapped = detectGeometricShape(pixelPts);
     if (snapped) {
       return {
-        points: snapped.points.map(([x, y]) => [Math.max(0, Math.min(1, x / width)), Math.max(0, Math.min(1, y / height))]),
+        points: snapped.points.map(([x, y]) => [Math.max(-1, Math.min(2, x / width)), Math.max(0, Math.min(1, y / height))]),
         refined: true,
         snappedShape: snapped.kind,
       };
@@ -412,7 +412,7 @@ export function refineHandwritingStroke(
   const compact = rdpSimplify(balanced, 0.85);
 
   return {
-    points: compact.map(([x, y]) => [Math.max(0, Math.min(1, x / width)), Math.max(0, Math.min(1, y / height))]),
+    points: compact.map(([x, y]) => [Math.max(-1, Math.min(2, x / width)), Math.max(0, Math.min(1, y / height))]),
     refined: true,
     snappedShape: null,
   };

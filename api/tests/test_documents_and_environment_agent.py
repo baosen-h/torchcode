@@ -226,6 +226,34 @@ class DocumentAndAgentTests(unittest.TestCase):
         self.assertEqual(self.client.get(url, headers={"range": "bytes=999-"}).status_code, 416)
         self.assertEqual(self.client.get(url, headers={"range": "bytes=1-4", "if-range": '"stale"'}).content, content)
 
+    def test_document_annotations_preserve_side_margin_stroke_coordinates(self):
+        doc = self.client.post("/api/documents?name=Margins.pdf", content=b"%PDF-1.7\nmargin test").json()
+        payload = {
+            "pages": {
+                "1": [
+                    {
+                        "id": "s_left_margin",
+                        "tool": "pen",
+                        "color": "#3b82f6",
+                        "size": 4,
+                        "opacity": 0.96,
+                        "style": "calligraphy",
+                        "points": [[-0.35, 0.2], [-0.15, 0.3], [1.28, 0.45], [-2.5, 0.5], [3.5, 0.6]],
+                    }
+                ]
+            },
+            "highlights": [],
+            "answer_areas": [],
+        }
+        put = self.client.put(f"/api/documents/{doc['id']}/annotations", json=payload)
+        self.assertEqual(put.status_code, 200, put.text)
+        got = self.client.get(f"/api/documents/{doc['id']}/annotations").json()
+        pts = got["pages"]["1"][0]["points"]
+        self.assertEqual(pts[0], [-0.35, 0.2])
+        self.assertEqual(pts[2], [1.28, 0.45])
+        self.assertEqual(pts[3], [-1.0, 0.5])
+        self.assertEqual(pts[4], [2.0, 0.6])
+
     def test_generation_rejects_missing_examples_but_legacy_import_still_works(self):
         self.connect_model()
         pack = json.loads((Path(__file__).resolve().parents[2] / "web/public/problem-import/example.json").read_text(encoding="utf-8"))

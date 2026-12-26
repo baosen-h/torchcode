@@ -127,6 +127,7 @@ export function DocumentLibrary({ initialLibrary = null }: { initialLibrary?: Li
   const [createdProjectNotice, setCreatedProjectNotice] = useState<{ project: SavedProject; addedProblems: number } | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const previewCache = useRef(new Map<string, DocumentPreview>());
+  const pendingProgressRef = useRef<Map<string, { page: number; zoom: number; scrollTop: number; openedAt: string }>>(new Map());
 
   const documents = useMemo(() => library?.documents ?? [], [library]);
   const categories = useMemo(() => library?.categories ?? [], [library]);
@@ -254,39 +255,38 @@ export function DocumentLibrary({ initialLibrary = null }: { initialLibrary?: Li
     return () => controller.abort();
   }, [initialLibrary]);
 
-  function runViewTransition(update: () => void) {
-    const doc = document as Document & { startViewTransition?: (cb: () => void) => void };
-    if (typeof doc.startViewTransition === "function" && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      doc.startViewTransition(update);
-    } else {
-      update();
-    }
-  }
-
-  function openDocument(item: StoredDocument) {
-    runViewTransition(() => {
-      setSelectedId(item.id);
-    });
-    window.history.replaceState(null, "", `/documents?id=${encodeURIComponent(item.id)}`);
-  }
-
-  function backToShelf() {
-    runViewTransition(() => {
-      setSelectedId("");
-    });
-    window.history.replaceState(null, "", "/documents");
-  }
-
-  const rememberProgress = useCallback((id: string, page: number, zoom: number, scrollTop: number) => {
+  function flushPendingProgressToShelf() {
+    const entries = pendingProgressRef.current;
+    if (entries.size === 0) return;
+    const snapshot = new Map(entries);
+    entries.clear();
     setLibrary(
       (current) =>
         current && {
           ...current,
-          documents: current.documents.map((item) =>
-            item.id === id ? { ...item, page, zoom, scroll_top: scrollTop, last_opened_at: new Date().toISOString() } : item,
-          ),
+          documents: current.documents.map((item) => {
+            const p = snapshot.get(item.id);
+            return p
+              ? { ...item, page: p.page, zoom: p.zoom, scroll_top: p.scrollTop, last_opened_at: p.openedAt }
+              : item;
+          }),
         },
     );
+  }
+
+  function openDocument(item: StoredDocument) {
+    setSelectedId(item.id);
+    window.history.replaceState(null, "", `/documents?id=${encodeURIComponent(item.id)}`);
+  }
+
+  function backToShelf() {
+    flushPendingProgressToShelf();
+    setSelectedId("");
+    window.history.replaceState(null, "", "/documents");
+  }
+
+  const rememberProgress = useCallback((id: string, page: number, zoom: number, scrollTop: number) => {
+    pendingProgressRef.current.set(id, { page, zoom, scrollTop, openedAt: new Date().toISOString() });
   }, []);
 
   async function upload(files: File[]) {

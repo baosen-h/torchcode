@@ -314,7 +314,11 @@ export function DocumentReader({
   const [annotationStatus, setAnnotationStatus] = useState("");
   const hasPendingAnnotationSaveRef = useRef(false);
   const annotationTimerRef = useRef<number | undefined>(undefined);
-  const [articleSize, setArticleSize] = useState({ width: 0, height: 0 });
+  const [articleSize, setArticleSize] = useState({ width: 0, height: 0, marginLeft: 0, marginRight: 0 });
+  const hasSelectionPopoverRef = useRef(false);
+  useEffect(() => {
+    hasSelectionPopoverRef.current = selectionPopover !== null;
+  }, [selectionPopover]);
 
   function updateReaderTheme(next: ReaderTheme) {
     setReaderTheme(next);
@@ -787,6 +791,7 @@ export function DocumentReader({
 
   useEffect(() => {
     const dismissSelection = (event: Event) => {
+      if (!hasSelectionPopoverRef.current) return;
       if (
         event.type === "pointerdown" &&
         event.target instanceof Element &&
@@ -797,6 +802,7 @@ export function DocumentReader({
       setSelectionPopover(null);
     };
     const onSelectionChange = () => {
+      if (!hasSelectionPopoverRef.current && !selectionText.current) return;
       const selected = window.getSelection();
       const belongs =
         !!selected &&
@@ -822,8 +828,8 @@ export function DocumentReader({
     document.addEventListener("pointerdown", dismissSelection);
     document.addEventListener("selectionchange", onSelectionChange);
     window.addEventListener("pointerup", onWindowPointerUp);
-    window.addEventListener("scroll", dismissSelection, true);
-    window.addEventListener("resize", dismissSelection);
+    window.addEventListener("scroll", dismissSelection, { capture: true, passive: true });
+    window.addEventListener("resize", dismissSelection, { passive: true });
     return () => {
       document.removeEventListener("pointerdown", dismissSelection);
       document.removeEventListener("selectionchange", onSelectionChange);
@@ -873,10 +879,16 @@ export function DocumentReader({
       return { id: heading.id, label: heading.textContent ?? "", level: Number(heading.tagName.slice(1)) };
     });
     const measure = () => {
+      const parentWidth = paper.current?.clientWidth ?? el.clientWidth;
+      const sideSpace = Math.max(0, Math.floor((parentWidth - el.clientWidth) / 2) - 8);
+      const margin = Math.min(360, sideSpace);
       setArticleSize((prev) =>
-        prev.width === el.clientWidth && prev.height === el.clientHeight
+        prev.width === el.clientWidth &&
+        prev.height === el.clientHeight &&
+        prev.marginLeft === margin &&
+        prev.marginRight === margin
           ? prev
-          : { width: el.clientWidth, height: el.clientHeight },
+          : { width: el.clientWidth, height: el.clientHeight, marginLeft: margin, marginRight: margin },
       );
     };
     const frame = window.requestAnimationFrame(() => {
@@ -1587,6 +1599,8 @@ export function DocumentReader({
                   <PageDrawingLayer
                     width={articleSize.width}
                     height={articleSize.height}
+                    marginLeft={articleSize.marginLeft}
+                    marginRight={articleSize.marginRight}
                     strokes={annotations.text || []}
                     isDrawingActive={isDrawingOpen}
                     brush={brush}
@@ -1697,7 +1711,7 @@ export function DocumentReader({
 
       <footer className="reader-footer">
         <span role="status">
-          {isDrawingOpen ? t("涂鸦模式中（支持画笔 / 荧光笔 / 橡皮擦，Ctrl+Z 撤销）") : t(isPdf ? "选中文字可高亮与记笔记 · 支持夜间护眼与涂鸦批注" : "选中文字可高亮与记笔记 · 支持护眼主题与排版调节")}
+          {isDrawingOpen ? t("涂鸦模式中（支持正文与左右空白边距书写，Ctrl+Z 撤销）") : t(isPdf ? "选中文字可高亮与记笔记 · 支持夜间护眼与涂鸦批注" : "选中文字可高亮与记笔记 · 支持护眼主题与排版调节")}
         </span>
         <span className="reader-footer-right" role="status">
           {!isReadOnly && activePageAnswerAreaCount > 0 && (
