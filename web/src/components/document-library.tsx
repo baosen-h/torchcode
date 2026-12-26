@@ -941,6 +941,7 @@ export function DocumentLibrary({ initialLibrary = null }: { initialLibrary?: Li
       {organizationScope && (
         <DocumentOrganizationAgent
           documents={organizationScope}
+          categories={categories}
           onClose={() => setOrganizationScope(null)}
           onApplied={() => {
             setOrganizationScope(null);

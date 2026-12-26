@@ -116,6 +116,8 @@ class DocumentRename(BaseModel):
 
 class DocumentOrganizationPromptRequest(BaseModel):
     document_ids: list[DocumentId] = Field(min_length=1, max_length=200)
+    mode: Literal["edit", "full"] = "edit"
+    instruction: str = Field(default="", max_length=2000)
 
 
 class DocumentOrganizationParseRequest(BaseModel):
@@ -313,7 +315,13 @@ def create_document_router(workspace):
 
     @router.post("/organization/prompt")
     def document_organization_prompt(body: DocumentOrganizationPromptRequest):
-        return build_document_organization_prompt(workspace(), body.document_ids, text_reader=read_document_text)
+        return build_document_organization_prompt(
+            workspace(),
+            body.document_ids,
+            text_reader=read_document_text,
+            mode=body.mode,
+            instruction=body.instruction,
+        )
 
     @router.post("/organization/parse")
     def document_organization_parse(body: DocumentOrganizationParseRequest):

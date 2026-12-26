@@ -218,6 +218,20 @@
   ],
   "changes": [
     {
+      "id": "category-and-bookshelf-webai-edit-mode",
+      "date": "2026-12-26",
+      "title": {
+        "zh-CN": "题库分类与文档书架 Web AI 整理弹窗升级 2 步式「局部微调 / 增量编辑」模式",
+        "en": "Upgrade Category & Bookshelf Web AI Organizers with 2-Step Targeted Edit Mode"
+      },
+      "summary": {
+        "zh-CN": "交付许愿 `befd5ae40cc5`：参照项目组装器的高效交互，为「Web AI 分类整理」（`category-web-ai.tsx`）与「AI 整理书架分类与标题」（`document-organization-agent.tsx` + `api/document_organization.py`）统一升级 2 步式编辑模式：1) 默认启用「局部微调 / 增量编辑（省 Token）」并保留「全量整理」切换；2) 题库分类支持按「仅分类结构（0 题） / 仅未分类 / 最近 20 题 / 按分类勾选」精准圈定题目范围，书架支持勾选指定或未分类文档并显示现有分类标签；3) 两者均新增「本次微调要求」自然语言输入框，点击「复制提示词并去第 2 步」自动跳转 JSON 粘贴与预览应用。",
+        "en": "Delivered wish `befd5ae40cc5`: Upgraded both Problem Categories (`category-web-ai.tsx`) and Bookshelf Organizer (`document-organization-agent.tsx` + `api/document_organization.py`) to a unified 2-step Targeted Edit Mode modeled after Project Assembler: 1) Defaults to token-saving Targeted/Incremental Edit with a toggle to Full Reorg; 2) Problem Categories lets users scope tasks by Structure-Only (0 tasks), Uncategorized, Recent 20, or Picked Categories, while Bookshelf lets users check specific or uncategorized docs with current category chips; 3) Both include a natural-language Edit Instructions input and auto-advance to Step 2 JSON preview/apply after copying."
+      },
+      "problemKey": "torchcode-build.scoped-category-export-filter",
+      "problemId": "custom_77d2d4da9cb35434a0ffe0817702c8c9"
+    },
+    {
       "id": "smart-ink-hwr-fit-curve-one-euro",
       "date": "2026-12-26",
       "title": {

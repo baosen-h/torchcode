@@ -228,7 +228,14 @@ def extract_json_payload(raw_text: str) -> dict:
     raise ValueError("无法解析 JSON，请确认粘贴的是包含 `changes` 数组的合法 JSON 对象。")
 
 
-def build_document_organization_prompt(store, identifiers, *, text_reader=None):
+def build_document_organization_prompt(
+    store,
+    identifiers,
+    *,
+    text_reader=None,
+    mode: str = "edit",
+    instruction: str = "",
+):
     categories, documents = organization_snapshot(store, identifiers)
     by_id = {cat["id"]: cat for cat in categories}
     cat_lines = []
@@ -249,9 +256,18 @@ def build_document_organization_prompt(store, identifiers, *, text_reader=None):
                 excerpt = " ".join(text.split())[:420]
             except Exception:
                 excerpt = ""
+        current_cat_label = "未分类"
+        if doc.get("category_id") and doc["category_id"] in by_id:
+            cat = by_id[doc["category_id"]]
+            if cat.get("parent_id") and cat["parent_id"] in by_id:
+                parent = by_id[cat["parent_id"]]
+                current_cat_label = f"{parent['name_zh']} / {cat['name_zh']}"
+            else:
+                current_cat_label = cat["name_zh"]
         block = [
             f"{idx}. `id`: `{doc['id']}`",
             f"   - 文件名：`{doc['name']}`",
+            f"   - 现有分类：{current_cat_label}",
         ]
         if doc.get("title_zh") or doc.get("title_en"):
             block.append(f"   - 现有显示名：{doc.get('title_zh') or '—'} / {doc.get('title_en') or '—'}")
@@ -277,13 +293,35 @@ def build_document_organization_prompt(store, identifiers, *, text_reader=None):
         indent=2,
     )
 
+    is_edit_mode = mode == "edit"
+    clean_instruction = (instruction or "").strip()
+    heading = (
+        "# TorchCode 文档书架 · 局部微调模式（增量编辑）"
+        if is_edit_mode
+        else "# TorchCode 文档书架整理（两级分类 + 双语标题）"
+    )
+    intro = (
+        "当前为**局部微调模式**：仅针对下方选中的待调整文档生成规范双语标题与两级分类（未出现在列表中的书架文档保持 100% 不变；无需改动的文档也可省略）。优先严格复用书架现有分类。"
+        if is_edit_mode
+        else "请阅读下方文档列表，为每份文档生成清晰规范的中英文标题与**两级分类**（例如一级领域 `机器学习 / Machine Learning` + 二级子类 `CS336 / CS336`；如果某类不需要细分，也可只填 `category_zh`/`category_en` 并将 `parent_category_*` 设为 `null`）。"
+    )
+
     prompt = "\n".join([
-        "# TorchCode 文档书架整理（两级分类 + 双语标题）",
+        heading,
         "",
-        "请阅读下方文档列表，为每份文档生成清晰规范的中英文标题与**两级分类**（例如一级领域 `机器学习 / Machine Learning` + 二级子类 `CS336 / CS336`；如果某类不需要细分，也可只填 `category_zh`/`category_en` 并将 `parent_category_*` 设为 `null`）。",
+        intro,
         "",
+        *([
+            "## 本次微调要求（优先严格执行）",
+            clean_instruction,
+            "",
+        ] if clean_instruction else []),
         "## 输出要求",
-        "1. **只输出一个合法 JSON 代码块**（不要多余寒暄），`changes` 数组必须覆盖下方所有文档且原样保留每份文档的 `id`。",
+        (
+            "1. **只输出一个合法 JSON 代码块**（不要多余寒暄），`changes` 数组仅包含需要修改的文档并原样保留其 `id`（若仅改分类不改标题，请沿用其现有显示名）。"
+            if is_edit_mode
+            else "1. **只输出一个合法 JSON 代码块**（不要多余寒暄），`changes` 数组必须覆盖下方所有文档且原样保留每份文档的 `id`。"
+        ),
         "2. 同一课程或系列的文档尽量归入同一个一级领域 + 二级子类（例如 `机器学习` → `CS336`）。",
         "3. `title_zh`（简体中文）和 `title_en`（英文）简短易读，便于书架快速检索。",
         "",

@@ -187,7 +187,8 @@
           "torchcode-build.answer-area-typography-normalization",
           "torchcode-build.smart-ink-stroke-refiner",
           "torchcode-build.import-reachability-pruner",
-          "torchcode-build.one-euro-adaptive-filter"
+          "torchcode-build.one-euro-adaptive-filter",
+          "torchcode-build.scoped-category-export-filter"
         ]
       },
       {
@@ -6912,6 +6913,49 @@
           "name": "非正时间步长抛出 ValueError",
           "enabled": true,
           "code": "try:\n    one_euro_filter_series([1.0], 0.0)\n    assert False\nexcept ValueError:\n    pass"
+        }
+      ]
+    },
+    {
+      "key": "torchcode-build.scoped-category-export-filter",
+      "title": "实现分类快照的增量微调范围过滤器（结构仅导出 / 未分类 / 指定分类）",
+      "title_en": "Implement a Scoped Category Snapshot Filter for Incremental Edit Prompts",
+      "difficulty": "Easy",
+      "categories": [
+        "Web 开发与数据工程/前端界面与交互设计",
+        "算法与数据结构/哈希与集合查找"
+      ],
+      "description": "在题库分类的「局部微调模式」中，发送全量 200+ 道题目给 Web AI 既浪费 Token 又容易误改无关题目。请实现 `filter_category_snapshot(snapshot, scope, picked_category_ids=None, recent_limit=20)`：始终完整保留 `categories`，仅按 `scope` 过滤 `tasks`。\n\n### 函数签名\n```python\ndef filter_category_snapshot(\n    snapshot: dict,\n    scope: str,\n    picked_category_ids: list[str] | None = None,\n    recent_limit: int = 20,\n) -> dict:\n    pass\n```\n\n### 行为要求\n- 保留 `snapshot` 中除 `tasks` 外的其余键，不原地修改输入字典\n- `scope == 'structure_only'`：`tasks` 返回 `[]`\n- `scope == 'uncategorized'`：保留 `not task.get('category_ids')` 的题目（保序）\n- `scope == 'by_category'`：保留至少有一个 `category_id` 在 `picked_category_ids` 集合中的题目（若为空则返回 `[]`）\n- `scope == 'recent'`：保留列表末尾最多 `recent_limit` 道题（`recent_limit <= 0` 返回 `[]`）\n- `scope == 'full'`：保留全部 `tasks` 副本；其他未知 `scope` 抛出 `ValueError`",
+      "description_en": "In category Edit Mode, sending all 200+ tasks to Web AI wastes tokens and risks unintended edits. Implement `filter_category_snapshot(snapshot, scope, picked_category_ids=None, recent_limit=20)` keeping all `categories` intact while filtering `tasks` by `scope`.\n\n### Signature\n```python\ndef filter_category_snapshot(\n    snapshot: dict,\n    scope: str,\n    picked_category_ids: list[str] | None = None,\n    recent_limit: int = 20,\n) -> dict:\n    pass\n```\n\n### Requirements\n- Preserve all other keys in `snapshot` without mutating inputs\n- `'structure_only'` -> `tasks = []`\n- `'uncategorized'` -> keep tasks with empty/missing `category_ids`\n- `'by_category'` -> keep tasks intersecting `picked_category_ids`\n- `'recent'` -> keep the last `recent_limit` tasks (`[]` if `recent_limit <= 0`)\n- `'full'` -> copy all tasks; raise `ValueError` on unknown scope",
+      "examples": [
+        {
+          "input": "filter_category_snapshot({'categories': [{'id': 'c1'}], 'tasks': [{'id': 't1', 'category_ids': []}, {'id': 't2', 'category_ids': ['c1']}]}, 'uncategorized')",
+          "output": "{'categories': [{'id': 'c1'}], 'tasks': [{'id': 't1', 'category_ids': []}]}",
+          "explanation": "完整保留分类树，仅带出未分类题目 t1。",
+          "explanation_en": "Preserves the full category tree and returns only uncategorized task t1."
+        }
+      ],
+      "initial_code": "# ✏️ YOUR IMPLEMENTATION HERE\n\ndef filter_category_snapshot(\n    snapshot: dict,\n    scope: str,\n    picked_category_ids: list[str] | None = None,\n    recent_limit: int = 20,\n) -> dict:\n    pass\n",
+      "solution": "### 核心思路\n浅拷贝顶层快照以保证不可变性，根据 `scope` 对 `tasks` 做线性过滤并把 `picked_category_ids` 转为 `set` 实现 $O(1)$ 查找。\n\n### 完整代码\n```python\ndef filter_category_snapshot(\n    snapshot: dict,\n    scope: str,\n    picked_category_ids: list[str] | None = None,\n    recent_limit: int = 20,\n) -> dict:\n    tasks = list(snapshot.get(\"tasks\") or [])\n    if scope == \"structure_only\":\n        filtered = []\n    elif scope == \"uncategorized\":\n        filtered = [t for t in tasks if not t.get(\"category_ids\")]\n    elif scope == \"by_category\":\n        wanted = set(picked_category_ids or ())\n        filtered = [t for t in tasks if any(cid in wanted for cid in (t.get(\"category_ids\") or ()))] if wanted else []\n    elif scope == \"recent\":\n        filtered = tasks[-recent_limit:] if recent_limit > 0 else []\n    elif scope == \"full\":\n        filtered = tasks\n    else:\n        raise ValueError(f\"Unsupported scope: {scope}\")\n    return {**snapshot, \"tasks\": filtered}\n```\n\n### 复杂度分析\n时间 `O(n * k)`，空间 `O(n)`。",
+      "solution_en": "### Core Idea\nReturn a shallow copy with `tasks` filtered by `scope`, converting `picked_category_ids` to a `set` for `O(1)` membership tests.\n\n### Complete Code\n```python\ndef filter_category_snapshot(\n    snapshot: dict,\n    scope: str,\n    picked_category_ids: list[str] | None = None,\n    recent_limit: int = 20,\n) -> dict:\n    tasks = list(snapshot.get(\"tasks\") or [])\n    if scope == \"structure_only\":\n        filtered = []\n    elif scope == \"uncategorized\":\n        filtered = [t for t in tasks if not t.get(\"category_ids\")]\n    elif scope == \"by_category\":\n        wanted = set(picked_category_ids or ())\n        filtered = [t for t in tasks if any(cid in wanted for cid in (t.get(\"category_ids\") or ()))] if wanted else []\n    elif scope == \"recent\":\n        filtered = tasks[-recent_limit:] if recent_limit > 0 else []\n    elif scope == \"full\":\n        filtered = tasks\n    else:\n        raise ValueError(f\"Unsupported scope: {scope}\")\n    return {**snapshot, \"tasks\": filtered}\n```\n\n### Complexity Analysis\nTime `O(n * k)`, space `O(n)`.",
+      "test_cases": [
+        {
+          "id": "filters_structure_and_uncategorized",
+          "name": "仅分类结构与未分类模式过滤正确",
+          "enabled": true,
+          "code": "snap = {'categories': [{'id': 'c1'}], 'tasks': [{'id': 't1', 'category_ids': []}, {'id': 't2', 'category_ids': ['c1']}]}\nassert filter_category_snapshot(snap, 'structure_only')['tasks'] == []\nassert [t['id'] for t in filter_category_snapshot(snap, 'uncategorized')['tasks']] == ['t1']\nassert len(snap['tasks']) == 2"
+        },
+        {
+          "id": "filters_by_category_and_recent",
+          "name": "按分类与最近 N 题过滤正确",
+          "enabled": true,
+          "code": "snap = {'categories': [], 'tasks': [{'id': f't{i}', 'category_ids': ['c1' if i % 2 == 0 else 'c2']} for i in range(5)]}\nassert [t['id'] for t in filter_category_snapshot(snap, 'by_category', ['c2'])['tasks']] == ['t1', 't3']\nassert [t['id'] for t in filter_category_snapshot(snap, 'recent', recent_limit=2)['tasks']] == ['t3', 't4']"
+        },
+        {
+          "id": "unknown_scope_raises",
+          "name": "非法 scope 抛出 ValueError",
+          "enabled": true,
+          "code": "try:\n    filter_category_snapshot({'categories': [], 'tasks': []}, 'invalid')\n    assert False\nexcept ValueError:\n    pass"
         }
       ]
     }
