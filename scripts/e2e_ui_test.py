@@ -378,7 +378,14 @@ def main() -> int:
         with sync_playwright() as p:
             launch_kwargs = {"executable_path": executable} if executable else {}
             browser = p.chromium.launch(**launch_kwargs)
-            context = browser.new_context(viewport={"width": 1600, "height": 960})
+            context = browser.new_context(
+                viewport={"width": 1600, "height": 960},
+                locale="zh-CN",
+            )
+            context.add_init_script(
+                "if (!window.localStorage.getItem('torchcode_language')) { "
+                "window.localStorage.setItem('torchcode_language', 'zh-CN'); }"
+            )
             page = context.new_page()
 
             page_errors: list[str] = []

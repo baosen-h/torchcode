@@ -218,6 +218,20 @@
   ],
   "changes": [
     {
+      "id": "fix-ci-e2e-locale-determinism",
+      "date": "2026-12-26",
+      "title": {
+        "zh-CN": "修复 GitHub Actions Ubuntu 环境下 Playwright UI E2E 因默认英文 locale 导致的断言失败",
+        "en": "Fix Playwright UI E2E locale determinism on GitHub Actions Ubuntu runners"
+      },
+      "summary": {
+        "zh-CN": "交付许愿 `12933960785e`：GitHub Actions `ubuntu-latest` 上 Chromium 默认 `navigator.language` 为 `en-US`，导致前端自动切到英文界面（`Ask only this` / `Answer Area` / `Brand Editions`），从而让 `scripts/e2e_ui_test.py` 中匹配中文文案的 5 条用例超时失败。现已在 `scripts/e2e_ui_test.py` 创建浏览器上下文时显式固定 `locale=\"zh-CN\"` 并通过 `add_init_script` 预置初始 `torchcode_language=zh-CN`，确保在任何系统语言的 CI Runner 与本机环境中 7/7 条 UI E2E 测试 100% 稳定通过。",
+        "en": "Delivered wish `12933960785e`: on GitHub Actions `ubuntu-latest`, headless Chromium defaults to `en-US`, causing TorchCode's auto-locale detection to render English UI labels (`Ask only this`, `Answer Area`, `Brand Editions`) while `scripts/e2e_ui_test.py` asserted Chinese labels. Pinned `locale=\"zh-CN\"` on `browser.new_context` and seeded initial `torchcode_language=zh-CN` via `context.add_init_script` so all 7 UI E2E journeys pass deterministically across every OS and CI runner."
+      },
+      "problemKey": "torchcode-build.deterministic-e2e-locale-resolution",
+      "problemId": "custom_ccc38dfc258b572da35e66f4f28ca98d"
+    },
+    {
       "id": "fix-pdf-spliced-answer-area-overlap-and-text-selection",
       "date": "2026-12-26",
       "title": {

@@ -1,0 +1,50 @@
+{
+  "change": {
+    "id": "fix-ci-e2e-locale-determinism",
+    "date": "2026-12-26",
+    "title": {
+      "zh-CN": "修复 GitHub Actions Ubuntu 环境下 Playwright UI E2E 因默认英文 locale 导致的断言失败",
+      "en": "Fix Playwright UI E2E locale determinism on GitHub Actions Ubuntu runners"
+    },
+    "summary": {
+      "zh-CN": "交付许愿 `12933960785e`：GitHub Actions `ubuntu-latest` 上 Chromium 默认 `navigator.language` 为 `en-US`，导致前端自动切到英文界面（`Ask only this` / `Answer Area` / `Brand Editions`），从而让 `scripts/e2e_ui_test.py` 中匹配中文文案的 5 条用例超时失败。现已在 `scripts/e2e_ui_test.py` 创建浏览器上下文时显式固定 `locale=\"zh-CN\"` 并通过 `add_init_script` 预置初始 `torchcode_language=zh-CN`，确保在任何系统语言的 CI Runner 与本机环境中 7/7 条 UI E2E 测试 100% 稳定通过。",
+      "en": "Delivered wish `12933960785e`: on GitHub Actions `ubuntu-latest`, headless Chromium defaults to `en-US`, causing TorchCode's auto-locale detection to render English UI labels (`Ask only this`, `Answer Area`, `Brand Editions`) while `scripts/e2e_ui_test.py` asserted Chinese labels. Pinned `locale=\"zh-CN\"` on `browser.new_context` and seeded initial `torchcode_language=zh-CN` via `context.add_init_script` so all 7 UI E2E journeys pass deterministically across every OS and CI runner."
+    }
+  },
+  "problem": {
+    "key": "torchcode-build.deterministic-e2e-locale-resolution",
+    "title": "实现跨环境 E2E 浏览器初始语言解析（显式存储优先于宿主语言）",
+    "title_en": "Resolve Deterministic Browser Initial Locale for Cross-OS E2E Tests",
+    "difficulty": "Easy",
+    "categories": [
+      "Web 开发与数据工程/前端界面与交互设计"
+    ],
+    "description": "在跨平台 CI（Ubuntu 英文环境 vs Windows 中文环境）运行 E2E 测试时，前端语言初始化必须严格遵循「已持久化偏好 > 浏览器 `navigator.language` > 默认回退」的优先级，避免因宿主系统语言不同而偶发失败。请实现 `resolve_initial_locale(stored_locale: str | None, navigator_language: str | None, supported: tuple[str, ...] = ('zh-CN', 'en')) -> str`。\n\n### 函数签名\n```python\ndef resolve_initial_locale(\n    stored_locale: str | None,\n    navigator_language: str | None,\n    supported: tuple[str, ...] = ('zh-CN', 'en'),\n) -> str:\n    pass\n```\n\n### 行为要求\n- 若 `stored_locale` 存在于 `supported` 中，直接返回 `stored_locale`。\n- 否则检查 `navigator_language`（忽略大小写与首尾空白）：若以 `'zh'` 开头且 `'zh-CN'` 在 `supported` 中返回 `'zh-CN'`；若以 `'en'` 开头且 `'en'` 在 `supported` 中返回 `'en'`。\n- 若以上均未命中，返回 `supported[0]`。",
+    "description_en": "Ensure deterministic frontend locale selection across CI runners (English Ubuntu vs Chinese Windows) by prioritizing explicit stored preferences over `navigator.language`. Implement `resolve_initial_locale(stored_locale, navigator_language, supported=('zh-CN', 'en')) -> str`.\n\n### Signature\n```python\ndef resolve_initial_locale(\n    stored_locale: str | None,\n    navigator_language: str | None,\n    supported: tuple[str, ...] = ('zh-CN', 'en'),\n) -> str:\n    pass\n```\n\n### Requirements\n- If `stored_locale` is in `supported`, return it directly.\n- Otherwise normalize `navigator_language` (strip + lowercase): return `'zh-CN'` if it starts with `'zh'` (and `'zh-CN'` is supported), or `'en'` if it starts with `'en'` (and `'en'` is supported).\n- Fall back to `supported[0]`.",
+    "examples": [
+      {
+        "input": "resolve_initial_locale('zh-CN', 'en-US')",
+        "output": "'zh-CN'",
+        "explanation": "显式写入的存储语言优先于 Ubuntu 宿主浏览器的 en-US。",
+        "explanation_en": "Explicitly stored locale overrides the Ubuntu runner's en-US browser language."
+      }
+    ],
+    "initial_code": "# ✏️ YOUR IMPLEMENTATION HERE\n\ndef resolve_initial_locale(\n    stored_locale: str | None,\n    navigator_language: str | None,\n    supported: tuple[str, ...] = ('zh-CN', 'en'),\n) -> str:\n    pass\n",
+    "solution": "### 背景与直觉\nGitHub Actions 的 Ubuntu 镜像默认使用 `en-US`，如果 E2E 不固定初始语言偏好，同一套测试在本地通过、在 CI 就会因文案语言切换而超时。\n\n### 核心思路与手算推演\n依次检查 `stored_locale`、标准化后的 `navigator_language` 前缀（`zh` / `en`），最后兜底返回 `supported[0]`。\n\n### 完整代码\n```python\ndef resolve_initial_locale(\n    stored_locale: str | None,\n    navigator_language: str | None,\n    supported: tuple[str, ...] = ('zh-CN', 'en'),\n) -> str:\n    if stored_locale in supported:\n        return stored_locale\n    lang = (navigator_language or '').strip().lower()\n    if lang.startswith('zh') and 'zh-CN' in supported:\n        return 'zh-CN'\n    if lang.startswith('en') and 'en' in supported:\n        return 'en'\n    return supported[0]\n```\n\n### 复杂度分析\n时间与空间均为 `O(1)`。\n\n### 常见误区\n- 未先校验 `stored_locale in supported`，把脏值直接透传给前端。\n\n**一句话记住**：合法存储偏好优先，其次按 `zh`/`en` 前缀匹配浏览器语言，最后回退默认语言。",
+    "solution_en": "### Context & Intuition\nUbuntu CI runners default to `en-US`, so explicit stored locale preferences must take precedence over host browser language for deterministic E2E runs.\n\n### Core Idea & Hand-Worked Trace\nCheck `stored_locale in supported`, then match normalized `navigator_language` prefixes (`zh`/`en`), falling back to `supported[0]`.\n\n### Complete Code\n```python\ndef resolve_initial_locale(\n    stored_locale: str | None,\n    navigator_language: str | None,\n    supported: tuple[str, ...] = ('zh-CN', 'en'),\n) -> str:\n    if stored_locale in supported:\n        return stored_locale\n    lang = (navigator_language or '').strip().lower()\n    if lang.startswith('zh') and 'zh-CN' in supported:\n        return 'zh-CN'\n    if lang.startswith('en') and 'en' in supported:\n        return 'en'\n    return supported[0]\n```\n\n### Complexity Analysis\n`O(1)` time and space.\n\n### Common Pitfalls\n- Accepting invalid `stored_locale` strings not in `supported`.\n\n**Key Takeaway**: Stored supported locale wins first, then `zh`/`en` navigator prefix, then `supported[0]`.",
+    "test_cases": [
+      {
+        "id": "stored_locale_overrides_runner_language",
+        "name": "显式存储偏好优先于宿主浏览器语言",
+        "enabled": true,
+        "code": "assert resolve_initial_locale('zh-CN', 'en-US') == 'zh-CN'\nassert resolve_initial_locale('en', 'zh-CN') == 'en'"
+      },
+      {
+        "id": "navigator_fallback_and_invalid_stored",
+        "name": "非法或空存储值正确回退到 navigator 或默认语言",
+        "enabled": true,
+        "code": "assert resolve_initial_locale(None, 'en-GB') == 'en'\nassert resolve_initial_locale('fr', 'zh-TW') == 'zh-CN'\nassert resolve_initial_locale(None, 'de-DE') == 'zh-CN'"
+      }
+    ]
+  }
+}
