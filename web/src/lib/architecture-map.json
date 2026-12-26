@@ -221,6 +221,20 @@
   ],
   "changes": [
     {
+      "id": "fix-claude-font-feedback-paste-and-modularize-wishlist",
+      "date": "2026-12-26",
+      "title": {
+        "zh-CN": "修复 Claude 主题中文字体失真、许愿池贴回 Web AI 长回复失败，并拆分重构许愿池大组件与清理废弃脚本",
+        "en": "Fix Claude edition CJK UI font rendering, Wish Pool Web AI feedback paste-back failures, and modularize wishlist-board + unused scripts"
+      },
+      "summary": {
+        "zh-CN": "一次解决 3 项许愿反馈（`42ca63bf6201`、`154d87243e81`、`2c3626f5585d`）：1) 定位到 Claude 品牌主题字体怪异的根因——全局 UI 字体被设为 `newsreader` 且中文回退到了极细海报体 `ZCOOL XiaoWei`；现改为与真实 Anthropic Claude 一致的「正文/按钮/导航使用清晰无衬线体 Inter，仅主标题使用 Newsreader + Noto Serif SC（思源宋体）」，彻底消除小号汉字发虚发尖（`visual-assets.ts`、`brand-editions.ts`、`globals.css`）；2) 根治许愿池「问 Web AI → 贴回体验反馈」保存失败的 4 处缺陷：将后端 `WishFeedback`/`WishFeedbackEdit` 长度上限从 4,000 提升至与前端一致的 20,000 字（`api/wishes.py`）、补齐无活跃反馈时一键回填到反馈框及 409 优雅降级、在弹窗内直接展示错误提示与「从剪贴板粘贴」按钮并安全截断 query 参数（`wish-prompt-modal.tsx`、`wishlist-board.tsx`）；3) 清理 3 个已确认无引用的历史一次性脚本，并将 2,632 行的 `wishlist-board.tsx` 拆分为 `wishlist-types.ts`、`wish-compose-view.tsx` 与 `wish-prompt-modal.tsx`，同步更新 `CODEBASE_MAP.md`。",
+        "en": "Delivered three wishes (`42ca63bf6201`, `154d87243e81`, `2c3626f5585d`): 1) Fixed weird CJK font rendering in Claude Brand Edition by replacing the thin display fallback `ZCOOL XiaoWei` with `Noto Serif SC`, setting Claude UI controls to crisp `Inter` sans-serif while scoping `Newsreader + Noto Serif SC` exclusively to editorial headings (`visual-assets.ts`, `brand-editions.ts`, `globals.css`); 2) Fixed 4 root causes behind Wish Pool Web AI feedback paste-back failures: aligned backend `WishFeedback`/`WishFeedbackEdit` limit with the 20,000-char UI (`api/wishes.py`), ensured `onApplyFeedback` always succeeds (updating active feedback or gracefully pre-filling the feedback composer), added inline modal error alerts + 1-click clipboard paste (`wish-prompt-modal.tsx`), and safely clipped query parameters; 3) Deleted 3 unused one-off scripts, split the 2,632-line `wishlist-board.tsx` monolith into `wishlist-types.ts`, `wish-compose-view.tsx`, and `wish-prompt-modal.tsx`, and updated `CODEBASE_MAP.md`."
+      },
+      "problemKey": "torchcode-build.wishlist-feedback-paste-routing",
+      "problemId": "custom_a01f84e9f3d159359cddcaa18ee1d142"
+    },
+    {
       "id": "brand-editions-six-per-page-and-codebase-map",
       "date": "2026-12-26",
       "title": {

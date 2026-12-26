@@ -157,13 +157,13 @@ class WishBlock(BaseModel):
 
 class WishFeedback(BaseModel):
     model_config = {"extra": "forbid"}
-    feel: str = Field(min_length=1, max_length=4000)
+    feel: str = Field(min_length=1, max_length=MAX_SPEC_CHARS)
     reopen: bool = True
 
 
 class WishFeedbackEdit(BaseModel):
     model_config = {"extra": "forbid"}
-    feel: str = Field(min_length=1, max_length=4000)
+    feel: str = Field(min_length=1, max_length=MAX_SPEC_CHARS)
 
 
 class WishConfigUpdate(BaseModel):
@@ -1022,7 +1022,7 @@ def create_wish_router(store: WishStore, agent_token: str = "") -> APIRouter:
         wish_id: str,
         request: Request,
         question: str = Query(default="", max_length=2000),
-        draft_feedback: str = Query(default="", max_length=4000),
+        draft_feedback: str = Query(default="", max_length=8000),
     ):
         guard(request, False)
         snapshot = store.snapshot()

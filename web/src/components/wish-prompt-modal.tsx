@@ -1,0 +1,346 @@
+"use client";
+
+import { useState } from "react";
+import { Check, ClipboardPaste, Copy, Download, Image as ImageIcon, Loader2 } from "lucide-react";
+import { toast } from "sonner";
+import { api, errorMessage } from "@/lib/api";
+import { useLanguage } from "@/lib/i18n";
+import { attachmentSrc, type Attachment } from "@/lib/wishlist-types";
+import { Modal } from "./ui";
+
+async function composeStitchedImagesBlob(images: Attachment[]): Promise<Blob> {
+  const loaded = await Promise.all(
+    images.map(
+      (att) =>
+        new Promise<{ img: HTMLImageElement; filename: string }>((resolve, reject) => {
+          const img = new Image();
+          img.crossOrigin = "anonymous";
+          img.onload = () => resolve({ img, filename: att.filename });
+          img.onerror = () => reject(new Error(`Failed to load ${att.filename}`));
+          img.src = attachmentSrc(att);
+        }),
+    ),
+  );
+  const padding = 20;
+  const headerH = 30;
+  const gap = 18;
+  const maxWidth = Math.min(
+    1800,
+    Math.max(480, ...loaded.map(({ img }) => img.naturalWidth || 800)),
+  );
+  const scaled = loaded.map(({ img, filename }) => {
+    const scale = img.naturalWidth > maxWidth ? maxWidth / img.naturalWidth : 1;
+    return {
+      img,
+      filename,
+      w: Math.round(img.naturalWidth * scale),
+      h: Math.round(img.naturalHeight * scale),
+    };
+  });
+  const totalHeight =
+    padding * 2 +
+    scaled.reduce((acc, item, idx) => acc + headerH + item.h + (idx > 0 ? gap : 0), 0);
+  const canvas = document.createElement("canvas");
+  canvas.width = maxWidth + padding * 2;
+  canvas.height = totalHeight;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) throw new Error("Canvas unavailable");
+  ctx.fillStyle = "#0B0C0E";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  let y = padding;
+  for (let i = 0; i < scaled.length; i++) {
+    const item = scaled[i];
+    ctx.fillStyle = "#E06C38";
+    ctx.font = "600 14px ui-monospace, Consolas, sans-serif";
+    ctx.fillText(`#${i + 1}  ${item.filename}`, padding, y + 18);
+    y += headerH;
+    ctx.drawImage(item.img, padding, y, item.w, item.h);
+    y += item.h + gap;
+  }
+
+  return await new Promise<Blob>((resolve, reject) => {
+    canvas.toBlob((blob) => {
+      if (blob) resolve(blob);
+      else reject(new Error("Canvas toBlob returned null"));
+    }, "image/png");
+  });
+}
+
+export type PromptWishTarget = {
+  id: string;
+  title: string;
+  prompt: string;
+  images: Attachment[];
+  draftFeedback?: string;
+  activeFeedbackId?: string;
+  fromFeedbackComposer?: boolean;
+};
+
+export function WishPromptModal({
+  wish,
+  canEdit,
+  onClose,
+  onApplyFeedback,
+  onApplySpec,
+}: {
+  wish: PromptWishTarget;
+  canEdit: boolean;
+  onClose: () => void;
+  onApplyFeedback?: (feel: string) => Promise<boolean>;
+  onApplySpec?: (specMd: string) => Promise<boolean>;
+}) {
+  const { t, locale } = useLanguage();
+  const zh = locale === "zh-CN";
+  const [promptText, setPromptText] = useState(wish.prompt);
+  const [question, setQuestion] = useState("");
+  const [replyDraft, setReplyDraft] = useState("");
+  const [replyError, setReplyError] = useState("");
+  const [isUpdating, setIsUpdating] = useState(false);
+  const [isSavingReply, setIsSavingReply] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const [isStitching, setIsStitching] = useState(false);
+  const [copiedImage, setCopiedImage] = useState(false);
+
+  async function regeneratePrompt() {
+    setIsUpdating(true);
+    try {
+      const params = new URLSearchParams();
+      if (question.trim()) params.set("question", question.trim());
+      if (wish.draftFeedback?.trim()) {
+        params.set("draft_feedback", wish.draftFeedback.trim().slice(0, 3500));
+      }
+      const qs = params.toString() ? `?${params.toString()}` : "";
+      const data = await api<{ prompt: string }>(`/wishes/${wish.id}/prompt${qs}`);
+      setPromptText(data.prompt);
+      setCopied(false);
+    } catch (failure) {
+      toast.error(errorMessage(failure));
+    } finally {
+      setIsUpdating(false);
+    }
+  }
+
+  async function copyPrompt() {
+    try {
+      await navigator.clipboard.writeText(promptText);
+      setCopied(true);
+      toast.success(t("已复制提示词"));
+      window.setTimeout(() => setCopied(false), 2000);
+    } catch {
+      toast.error(t("复制失败，请手动复制下方提示词。"));
+    }
+  }
+
+  async function pasteFromClipboard() {
+    try {
+      const clip = await navigator.clipboard.readText();
+      if (!clip.trim()) {
+        toast.error(zh ? "剪贴板里没有可粘贴的文字" : "Clipboard has no text to paste");
+        return;
+      }
+      setReplyDraft(clip.slice(0, 20000));
+      setReplyError("");
+      toast.success(zh ? "已从剪贴板粘贴内容" : "Pasted from clipboard");
+    } catch {
+      toast.error(zh ? "请直接在下方输入框按 Ctrl+V 粘贴" : "Press Ctrl+V directly inside the box below");
+    }
+  }
+
+  async function stitchAndHandle(mode: "copy" | "download") {
+    if (!wish.images.length) return;
+    setIsStitching(true);
+    try {
+      const blob = await composeStitchedImagesBlob(wish.images);
+      if (mode === "copy" && typeof ClipboardItem !== "undefined" && navigator.clipboard?.write) {
+        try {
+          await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);
+          setCopiedImage(true);
+          toast.success(t("已将 {0} 张截图合成为 1 张长图并复制到剪贴板，直接 Ctrl+V 贴给 Web AI！", wish.images.length));
+          window.setTimeout(() => setCopiedImage(false), 2400);
+          return;
+        } catch {
+          // Fall back to direct PNG download if browser blocks clipboard image write
+        }
+      }
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `wish-${wish.id}-screenshots.png`;
+      a.click();
+      URL.revokeObjectURL(url);
+      toast.success(t("已下载合成长图（含 {0} 张截图），可直接拖进 Web AI 对话框", wish.images.length));
+    } catch (failure) {
+      toast.error(errorMessage(failure));
+    } finally {
+      setIsStitching(false);
+    }
+  }
+
+  async function handleApply(fn: (text: string) => Promise<boolean>) {
+    const cleaned = replyDraft.trim();
+    if (!cleaned) return;
+    setIsSavingReply(true);
+    setReplyError("");
+    try {
+      const ok = await fn(cleaned);
+      if (!ok) {
+        const msg = zh
+          ? "保存失败，请检查该反馈是否仍为待处理状态或稍后重试。"
+          : "Could not save reply — check if this feedback is still active and try again.";
+        setReplyError(msg);
+        toast.error(msg);
+      }
+    } catch (failure) {
+      const msg = errorMessage(failure);
+      setReplyError(msg);
+      toast.error(msg);
+    } finally {
+      setIsSavingReply(false);
+    }
+  }
+
+  const feedbackButtonLabel = wish.fromFeedbackComposer
+    ? t("回填到体验反馈框")
+    : wish.activeFeedbackId
+      ? t("一键更新最新体验反馈")
+      : zh
+        ? "回填到体验反馈框"
+        : "Fill into feedback box";
+
+  return (
+    <Modal title={t("问 Web AI · 梳理痛点与感受")} onClose={onClose}>
+      <div className="doc-webai-modal">
+        <p className="muted">
+          {t(
+            "只让 Web AI 帮你把「现象、痛点与真实感受」说清楚，不写任何技术方案——实现与验收全权交由后续 Agent 自动完成。",
+          )}
+        </p>
+        <div className="wishlist-prompt-question">
+          <input
+            className="field"
+            value={question}
+            maxLength={500}
+            onChange={(event) => setQuestion(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === "Enter") {
+                event.preventDefault();
+                void regeneratePrompt();
+              }
+            }}
+            placeholder={t("想重点表达哪种不舒服或期望感受？（可选）")}
+            aria-label={t("补充提问（可选）")}
+          />
+          <button
+            type="button"
+            className="button button-small"
+            disabled={isUpdating}
+            onClick={() => void regeneratePrompt()}
+          >
+            {isUpdating ? t("更新中…") : t("更新提示词")}
+          </button>
+        </div>
+        <div className="doc-webai-btn-row">
+          <button
+            type="button"
+            className="button button-primary"
+            onClick={() => void copyPrompt()}
+          >
+            {copied ? <Check size={15} /> : <Copy size={15} />}
+            {t(copied ? "已复制提示词" : "复制提示词")}
+          </button>
+          {wish.images.length > 0 && (
+            <>
+              <button
+                type="button"
+                className="button"
+                disabled={isStitching}
+                onClick={() => void stitchAndHandle("copy")}
+              >
+                {isStitching ? <Loader2 size={14} className="spin" /> : copiedImage ? <Check size={14} /> : <ImageIcon size={14} />}
+                {t(copiedImage ? "已复制合成长图" : "合成长图并复制（{0} 张）", wish.images.length)}
+              </button>
+              <button
+                type="button"
+                className="button button-small"
+                disabled={isStitching}
+                onClick={() => void stitchAndHandle("download")}
+                title={t("下载合成长图")}
+                aria-label={t("下载合成长图")}
+              >
+                <Download size={14} />
+              </button>
+            </>
+          )}
+        </div>
+        <details className="doc-webai-prompt-details" open>
+          <summary>{t("预览将发送给 Web AI 的完整提示词")}</summary>
+          <pre className="doc-webai-prompt-pre">{promptText}</pre>
+        </details>
+        {canEdit && (onApplyFeedback || onApplySpec) && (
+          <div className="wishlist-prompt-apply">
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+              <span className="form-label" style={{ margin: 0 }}>
+                {t("第 2 步：贴回 Web AI 整理好的内容，一键保存")}
+              </span>
+              <button
+                type="button"
+                className="text-button"
+                disabled={isSavingReply}
+                onClick={() => void pasteFromClipboard()}
+              >
+                <ClipboardPaste size={13} />
+                {zh ? "从剪贴板粘贴" : "Paste"}
+              </button>
+            </div>
+            <textarea
+              className="field wishlist-spec-input"
+              rows={5}
+              maxLength={20000}
+              value={replyDraft}
+              disabled={isSavingReply}
+              onChange={(event) => {
+                setReplyDraft(event.target.value);
+                if (replyError) setReplyError("");
+              }}
+              placeholder={t(
+                onApplyFeedback
+                  ? "把 Web AI 回复里整理好的体验反馈或需求说明粘贴到这里…"
+                  : "把 Web AI 回复里整理好的需求说明粘贴到这里…",
+              )}
+            />
+            {replyError && (
+              <p className="wishlist-error" role="alert">
+                {replyError}
+              </p>
+            )}
+            <div className="wishlist-feedback-actions">
+              {onApplyFeedback && (
+                <button
+                  type="button"
+                  className="button button-small button-primary"
+                  disabled={isSavingReply || !replyDraft.trim()}
+                  onClick={() => void handleApply(onApplyFeedback)}
+                >
+                  <Check size={13} />
+                  {feedbackButtonLabel}
+                </button>
+              )}
+              {onApplySpec && (
+                <button
+                  type="button"
+                  className={onApplyFeedback ? "button button-small" : "button button-small button-primary"}
+                  disabled={isSavingReply || !replyDraft.trim()}
+                  onClick={() => void handleApply(onApplySpec)}
+                >
+                  <Check size={13} />
+                  {t("一键写入需求说明")}
+                </button>
+              )}
+            </div>
+          </div>
+        )}
+      </div>
+    </Modal>
+  );
+}

@@ -138,7 +138,7 @@ export const UI_FONT_STACKS: Record<UiFontId, string> = {
   inter: 'var(--font-inter), Inter, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", system-ui, sans-serif',
   "plus-jakarta": '"Plus Jakarta Sans", var(--font-inter), "PingFang SC", "Microsoft YaHei", system-ui, sans-serif',
   "space-grotesk": '"Space Grotesk", var(--font-inter), "PingFang SC", "Microsoft YaHei", system-ui, sans-serif',
-  newsreader: '"Newsreader", "ZCOOL XiaoWei", Georgia, "Songti SC", "Noto Serif SC", serif',
+  newsreader: '"Newsreader", "Noto Serif SC", "Source Han Serif SC", "Songti SC", Georgia, serif',
   fredoka: '"Fredoka", "ZCOOL KuaiLe", "M PLUS Rounded 1c", "YouYuan", "PingFang SC", "Microsoft YaHei", sans-serif',
   "comic-neue": '"Comic Neue", "M PLUS Rounded 1c", "YouYuan", "PingFang SC", "Microsoft YaHei", "Noto Sans SC", cursive, sans-serif',
   caveat: '"Caveat", "Ma Shan Zheng", "KaiTi", "STKaiti", cursive, serif',
@@ -156,7 +156,7 @@ export const CODE_FONT_STACKS: Record<CodeFontId, string> = {
 };
 
 const EXPRESSIVE_CJK_FONTS_URL =
-  "https://fonts.googleapis.com/css2?family=DotGothic16&family=Long+Cang&family=M+PLUS+Rounded+1c:wght@400;500;700&family=Ma+Shan+Zheng&family=ZCOOL+KuaiLe&family=ZCOOL+XiaoWei&display=swap";
+  "https://fonts.googleapis.com/css2?family=DotGothic16&family=Long+Cang&family=M+PLUS+Rounded+1c:wght@400;500;700&family=Ma+Shan+Zheng&family=Noto+Serif+SC:wght@400;600&family=ZCOOL+KuaiLe&display=swap";
 
 const CJK_FONT_IDS = new Set<UiFontId | CodeFontId>([
   "newsreader",

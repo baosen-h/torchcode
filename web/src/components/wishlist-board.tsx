@@ -10,7 +10,6 @@ import {
   ChevronLeft,
   ChevronRight,
   CircleDashed,
-  Copy,
   Cpu,
   Download,
   FileText,
@@ -39,92 +38,34 @@ import { toast } from "sonner";
 import { api, errorMessage } from "@/lib/api";
 import { useLanguage } from "@/lib/i18n";
 import { triggerCelebration } from "@/lib/visual-assets";
+import {
+  attachmentSrc,
+  fileSize,
+  SCOPE_LABELS,
+  uploadAttachment,
+  type Attachment,
+  type Wish,
+  type WishlistSnapshot,
+  type WishStatus,
+} from "@/lib/wishlist-types";
 import { useLibraryIdentity } from "./library-provider";
 import { MarkdownContent as Markdown } from "./markdown-content";
 import { Modal } from "./ui";
+import { WishComposeView } from "./wish-compose-view";
 import { WishImageAnnotatorModal } from "./wish-image-annotator";
+import { WishPromptModal, type PromptWishTarget } from "./wish-prompt-modal";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
 } from "./primitives";
 
-type WishStatus =
-  "draft" | "ready" | "running" | "in_review" | "done" | "blocked";
-type WishScope = "ui" | "api" | "docs" | "course" | "ops";
-type NewWishScope = WishScope | "auto";
-const WISHLIST_PREFS_KEY = "torchcode_wishlist_prefs_v1";
-type Attachment = {
-  id: string;
-  filename: string;
-  mime_type: string;
-  size_bytes: number;
-  created_at?: string;
-  feedback_id?: string;
-  url: string;
-};
-type WishFeedbackItem = {
-  id: string;
-  feel: string;
-  status: "active" | "resolved" | "canceled";
-  created_at: string;
-  agent_reply?: string;
-  resolved_at?: string;
-  resolved_by_model?: string;
-  attachments?: Attachment[];
-};
-type Wish = {
-  id: string;
-  title: string;
-  spec_md: string;
-  scope: WishScope;
-  priority: number;
-  rank: number;
-  status: WishStatus;
-  claimed_by_model: string;
-  branch_name: string;
-  pr_url: string;
-  error_log: string;
-  notes: string;
-  started_at: string;
-  created_at: string;
-  updated_at: string;
-  attachments: Attachment[];
-  feedbacks?: WishFeedbackItem[];
-};
-export type WishlistSnapshot = {
-  created_wish_id?: string;
-  created_feedback_id?: string;
-  wishes: Wish[];
-  config: {
-    auto_consume: boolean;
-    consume_top_n: number;
-    target_wish_id: string;
-    max_concurrency: number;
-    max_in_review: number;
-    max_batch_size?: number;
-  };
-  telemetry: Record<WishStatus | "total", number>;
-  window_rank: number | null;
-  scopes_in_flight: string[];
-};
+export type { WishlistSnapshot };
 type Snapshot = WishlistSnapshot;
-const SCOPES: WishScope[] = ["ui", "api", "docs", "course", "ops"];
+const WISHLIST_PREFS_KEY = "torchcode_wishlist_prefs_v1";
 const WISHES_PER_PAGE = 12;
-const SCOPE_LABELS: Record<WishScope, string> = {
-  ui: "界面与体验",
-  api: "后端能力",
-  docs: "文档说明",
-  course: "题库与课程",
-  ops: "部署与运维",
-};
 const FEEDBACK_STATUS_LABELS: Record<"active" | "resolved" | "canceled", string> = {
   active: "待处理",
   resolved: "已解决",
@@ -137,13 +78,6 @@ const EXECUTION_SUMMARIES: Record<WishStatus, string> = {
   in_review: "Agent 已自动完成并上线",
   done: "Agent 已自动完成并上线",
   blocked: "需要你补充一点信息",
-};
-const PRIORITY_LABELS: Record<string, string> = {
-  "1": "P0 最高",
-  "2": "P1 高",
-  "3": "P2 中",
-  "4": "P3 低",
-  "5": "P4 最低",
 };
 const STATUS_LABELS: Record<WishStatus, string> = {
   draft: "草稿",
@@ -159,7 +93,6 @@ const FILTERS = [
   "running",
   "done",
 ] as const;
-const SPEC_TEMPLATE = `## 现象与痛点\n\n- 现在哪里不好用，或遇到了什么问题\n\n## 期望效果\n\n- 改完后希望怎样交互或展示\n\n## 补充细节（可选）\n\n- \n`;
 
 const PIPELINE_STAGES = [
   { id: "intake", label: "想法入池" },
@@ -199,9 +132,6 @@ function elapsed(startedAt: string, now: number) {
   if (!Number.isFinite(start)) return "—";
   const seconds = Math.max(0, Math.floor((now - start) / 1000));
   return `${String(Math.floor(seconds / 60)).padStart(2, "0")}:${String(seconds % 60).padStart(2, "0")}`;
-}
-function fileSize(bytes: number) {
-  return bytes < 1024 ? `${bytes} B` : `${Math.round(bytes / 1024)} KB`;
 }
 function formatWishTime(iso: string, hydrated: boolean) {
   if (!iso) return "";
@@ -261,19 +191,6 @@ function sortWishesLatestFirst(wishes: Wish[]) {
     return timeDiff !== 0 ? timeDiff : b.rank - a.rank;
   });
 }
-function attachmentSrc(item: Attachment) {
-  return item.created_at ? `${item.url}?v=${encodeURIComponent(item.created_at)}` : item.url;
-}
-async function uploadAttachment(wishId: string, file: File, feedbackId: string = ""): Promise<Snapshot> {
-  const qs = feedbackId
-    ? `filename=${encodeURIComponent(file.name)}&feedback_id=${encodeURIComponent(feedbackId)}`
-    : `filename=${encodeURIComponent(file.name)}`;
-  return api<Snapshot>(`/wishes/${wishId}/attachments?${qs}`, {
-    method: "POST",
-    body: await file.arrayBuffer(),
-    headers: { "Content-Type": file.type || "application/octet-stream" },
-  });
-}
 
 export function WishlistBoard({
   initialSnapshot,
@@ -324,15 +241,7 @@ export function WishlistBoard({
   const generation = useRef(0);
   const [viewMode, setViewMode] = useState<"list" | "detail" | "compose">("list");
   const [feedbackOpen, setFeedbackOpen] = useState(false);
-  const [promptWish, setPromptWish] = useState<{
-    id: string;
-    title: string;
-    prompt: string;
-    images: Attachment[];
-    draftFeedback?: string;
-    activeFeedbackId?: string;
-    fromFeedbackComposer?: boolean;
-  } | null>(null);
+  const [promptWish, setPromptWish] = useState<PromptWishTarget | null>(null);
   const [preview, setPreview] = useState<Attachment | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<{
     wishId: string;
@@ -644,8 +553,9 @@ export function WishlistBoard({
           : feedbackOpen && feedbackDraft.trim()
             ? feedbackDraft
             : "";
-      const qs = effectiveDraft.trim()
-        ? `?draft_feedback=${encodeURIComponent(effectiveDraft.trim())}`
+      const clippedDraft = effectiveDraft.trim().slice(0, 3500);
+      const qs = clippedDraft
+        ? `?draft_feedback=${encodeURIComponent(clippedDraft)}`
         : "";
       const data = await api<{ prompt: string }>(`/wishes/${wish.id}/prompt${qs}`);
       const seen = new Set<string>();
@@ -1607,7 +1517,7 @@ export function WishlistBoard({
                     <textarea
                       className="field wishlist-feedback-input"
                       rows={5}
-                      maxLength={4000}
+                      maxLength={20000}
                       value={feedbackDraft}
                       disabled={isBusy}
                       aria-label={t("体验反馈 · 让 Agent 继续改")}
@@ -1799,7 +1709,7 @@ export function WishlistBoard({
                                 <textarea
                                   className="field wishlist-feedback-input"
                                   rows={5}
-                                  maxLength={4000}
+                                  maxLength={20000}
                                   value={editingFeedbackDraft}
                                   disabled={isBusy}
                                   placeholder={t("支持直接 Ctrl+V 粘贴截图到本条反馈…")}
@@ -1981,31 +1891,33 @@ export function WishlistBoard({
           wish={promptWish}
           canEdit={canEdit}
           onClose={() => setPromptWish(null)}
-          onApplyFeedback={
-            promptWish.fromFeedbackComposer
-              ? async (refinedFeel) => {
-                  setFeedbackDraft(refinedFeel);
-                  setFeedbackOpen(true);
-                  toast.success(t("已回填到体验反馈框，可检查后直接提交"));
-                  setPromptWish(null);
-                  return true;
-                }
-              : promptWish.activeFeedbackId
-                ? async (refinedFeel) => {
-                    const saved = await apply(() =>
-                      api<Snapshot>(`/wishes/${promptWish.id}/feedback/${promptWish.activeFeedbackId}`, {
-                        method: "PATCH",
-                        body: JSON.stringify({ feel: refinedFeel }),
-                      }),
-                    );
-                    if (saved) {
-                      toast.success(t("已将 Web AI 整理的内容更新到最新体验反馈"));
-                      setPromptWish(null);
-                    }
-                    return saved;
-                  }
-                : undefined
-          }
+          onApplyFeedback={async (refinedFeel) => {
+            if (promptWish.fromFeedbackComposer || !promptWish.activeFeedbackId) {
+              setFeedbackDraft(refinedFeel);
+              setFeedbackOpen(true);
+              toast.success(t("已回填到体验反馈框，可检查后直接提交"));
+              setPromptWish(null);
+              return true;
+            }
+            const saved = await apply(() =>
+              api<Snapshot>(`/wishes/${promptWish.id}/feedback/${promptWish.activeFeedbackId}`, {
+                method: "PATCH",
+                body: JSON.stringify({ feel: refinedFeel }),
+              }),
+            );
+            if (saved) {
+              toast.success(t("已将 Web AI 整理的内容更新到最新体验反馈"));
+              setPromptWish(null);
+              return true;
+            }
+            // If the previous feedback round was already resolved/closed, fall back cleanly to the composer
+            setFeedbackDraft(refinedFeel);
+            setFeedbackOpen(true);
+            setError("");
+            toast.success(t("已回填到体验反馈框，可检查后直接提交"));
+            setPromptWish(null);
+            return true;
+          }}
           onApplySpec={async (refinedSpec) => {
             const saved = await apply(() =>
               api<Snapshot>(`/wishes/${promptWish.id}`, {
@@ -2032,601 +1944,5 @@ export function WishlistBoard({
       )}
       </div>
     </main>
-  );
-}
-
-function WishComposeView({
-  onCancel,
-  onCreated,
-}: {
-  onCancel: () => void;
-  onCreated: (data: Snapshot) => void;
-}) {
-  const { t } = useLanguage();
-  const [title, setTitle] = useState("");
-  const [scope, setScope] = useState<NewWishScope>("auto");
-  const [priority, setPriority] = useState("3");
-  const [spec, setSpec] = useState("");
-  const [pin, setPin] = useState(false);
-  const [files, setFiles] = useState<File[]>([]);
-  const [created, setCreated] = useState<Snapshot | null>(null);
-  const createdId = useRef("");
-  const publicationStatus = useRef<"draft" | "ready">("ready");
-  const attachmentInput = useRef<HTMLInputElement>(null);
-  const [target, setTarget] = useState(false);
-  const [isBusy, setIsBusy] = useState(false);
-  const [error, setError] = useState("");
-
-  function addFiles(incoming: File[]) {
-    if (
-      files.length + incoming.length > 12 ||
-      incoming.some((file) => file.size > 8 * 1024 * 1024)
-    ) {
-      setError(t("每个附件最多 8 MB，每条许愿最多 12 个附件。"));
-      return;
-    }
-    setFiles((current) => [...current, ...incoming]);
-    setError("");
-  }
-
-  async function submit(status: "draft" | "ready") {
-    if (!title.trim()) {
-      setError(t("请先填写标题。"));
-      return;
-    }
-    setIsBusy(true);
-    setError("");
-    const finalStatus = created ? publicationStatus.current : status;
-    publicationStatus.current = finalStatus;
-    try {
-      let data = created;
-      if (!data)
-        data = await api<Snapshot>("/wishes", {
-          method: "POST",
-          body: JSON.stringify({
-            title: title.trim(),
-            spec_md: spec,
-            scope,
-            priority: Number(priority),
-            status: "draft",
-            pin: pin || target,
-          }),
-        });
-      setCreated(data);
-      if (!createdId.current) {
-        createdId.current = data.created_wish_id ?? "";
-      }
-      if (!createdId.current) throw new Error(t("操作失败，请重试。"));
-      for (let index = 0; index < files.length; index += 1) {
-        data = await uploadAttachment(createdId.current, files[index]);
-        setFiles(files.slice(index + 1));
-        setCreated(data);
-      }
-      data = await api<Snapshot>(`/wishes/${createdId.current}`, {
-        method: "PATCH",
-        body: JSON.stringify({
-          status: finalStatus,
-          target_execution: target && finalStatus === "ready",
-        }),
-      });
-      toast.success(
-        finalStatus === "draft" ? t("已存为草稿") : t("已提交，等待 Agent 自动处理"),
-      );
-      onCreated({ ...data, created_wish_id: createdId.current });
-    } catch (failure) {
-      const message = errorMessage(failure);
-      setError(message);
-    } finally {
-      setIsBusy(false);
-    }
-  }
-
-  return (
-    <section className="wishlist-compose-view" aria-label={t("新建许愿")}>
-      <div className="wishlist-compose-topbar">
-        <button
-          type="button"
-          className="wishlist-compose-back"
-          disabled={isBusy}
-          onClick={() =>
-            created
-              ? onCreated({ ...created, created_wish_id: createdId.current })
-              : onCancel()
-          }
-        >
-          <ArrowLeft size={15} />
-          {t("返回许愿列表")}
-        </button>
-      </div>
-      <div
-        className="wishlist-compose-card wishlist-new"
-        onPaste={(event) => {
-          if (isBusy || created) return;
-          const pasted = Array.from(event.clipboardData.items)
-            .filter((item) => item.type.startsWith("image/"))
-            .map((item) => item.getAsFile())
-            .filter((file): file is File => Boolean(file));
-          if (pasted.length) {
-            event.preventDefault();
-            addFiles(pasted);
-          }
-        }}
-        onDragOver={(event) => {
-          if (event.dataTransfer.types.includes("Files"))
-            event.preventDefault();
-        }}
-        onDrop={(event) => {
-          if (!event.dataTransfer.files.length) return;
-          event.preventDefault();
-          if (!isBusy && !created)
-            addFiles(Array.from(event.dataTransfer.files));
-        }}
-      >
-        <div className="wishlist-compose-head">
-          <h1>{t("新建许愿")}</h1>
-          <p>{t("写清现状与期望体验，分类将由系统自动识别。")}</p>
-        </div>
-        <fieldset
-          className="wishlist-new-fields"
-          disabled={isBusy || Boolean(created)}
-        >
-          <label className="form-label">
-            {t("一句话想法或想要的感受")}
-            <input
-              className="field wishlist-compose-title-input"
-              value={title}
-              onChange={(event) => setTitle(event.target.value)}
-              placeholder={t("例如：题库页加一个「按模型筛选」下拉")}
-              maxLength={120}
-            />
-          </label>
-          <label className="form-label">
-            {t("补充细节 / 期望感觉（可选）")}
-            <textarea
-              className="field wishlist-spec-input wishlist-compose-textarea"
-              value={spec}
-              onChange={(event) => setSpec(event.target.value)}
-              placeholder={t("描述现在哪里不好用，或改完后你希望是什么体验…")}
-              rows={7}
-            />
-          </label>
-          <button
-            type="button"
-            className="wishlist-compose-dropzone"
-            onClick={() => attachmentInput.current?.click()}
-          >
-            <span className="wishlist-compose-dropzone-icon" aria-hidden="true">
-              <Upload size={17} />
-            </span>
-            <span className="wishlist-compose-dropzone-copy">
-              <strong>{t("点击上传，或直接 Ctrl+V 粘贴截图 / 拖拽文件")}</strong>
-              <small>{t("支持图片、日志与 JSON · 单文件最大 8 MB")}</small>
-            </span>
-          </button>
-          <input
-            ref={attachmentInput}
-            type="file"
-            multiple
-            hidden
-            onChange={(event) => {
-              addFiles(Array.from(event.target.files ?? []));
-              event.target.value = "";
-            }}
-          />
-          <details className="wishlist-compose-advanced">
-            <summary>
-              <ChevronRight size={14} className="wishlist-advanced-caret" aria-hidden="true" />
-              <span>{t("高级选项")}</span>
-              <small>{t("分类 · 优先级 · 置顶（默认自动识别）")}</small>
-            </summary>
-            <div className="wishlist-advanced-body">
-              <div className="wishlist-new-row">
-                <label className="form-label">
-                  {t("范围")}
-                  <Select
-                    value={scope}
-                    onValueChange={(value) => setScope(value as NewWishScope)}
-                  >
-                    <SelectTrigger className="wishlist-select">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="auto">
-                        {t("自动识别分类（推荐）")}
-                      </SelectItem>
-                      {SCOPES.map((item) => (
-                        <SelectItem key={item} value={item}>
-                          {t(SCOPE_LABELS[item])}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </label>
-                <label className="form-label">
-                  {t("优先级")}
-                  <Select value={priority} onValueChange={setPriority}>
-                    <SelectTrigger className="wishlist-select">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {["1", "2", "3", "4", "5"].map((item) => (
-                        <SelectItem key={item} value={item}>
-                          {t(PRIORITY_LABELS[item])}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </label>
-              </div>
-              <div className="wishlist-new-actions">
-                <button
-                  type="button"
-                  className="button button-small"
-                  onClick={() => setSpec(SPEC_TEMPLATE)}
-                >
-                  {t("填入模板")}
-                </button>
-                <label className="wishlist-checkbox">
-                  <input
-                    type="checkbox"
-                    checked={pin}
-                    onChange={(event) => setPin(event.target.checked)}
-                  />
-                  <span>{t("创建后置顶")}</span>
-                </label>
-                <label className="wishlist-checkbox">
-                  <input
-                    type="checkbox"
-                    checked={target}
-                    onChange={(event) => setTarget(event.target.checked)}
-                  />
-                  <span>{t("创建后置顶并指定执行")}</span>
-                </label>
-              </div>
-            </div>
-          </details>
-        </fieldset>
-        {files.length > 0 && (
-          <div aria-label={t("待上传附件")} className="wishlist-pending-files">
-            {files.map((file, index) => (
-              <div key={`${file.name}-${index}`}>
-                <Paperclip size={12} />
-                <span>
-                  {file.name} · {fileSize(file.size)}
-                </span>
-                <button
-                  type="button"
-                  className="text-button"
-                  disabled={isBusy}
-                  aria-label={t("移除附件")}
-                  onClick={() =>
-                    setFiles((current) =>
-                      current.filter((_, position) => position !== index),
-                    )
-                  }
-                >
-                  ×
-                </button>
-              </div>
-            ))}
-          </div>
-        )}
-        {error && (
-          <p className="wishlist-error" role="alert">
-            {error}
-          </p>
-        )}
-        <div className="wishlist-compose-actions">
-          <button
-            type="button"
-            className="button"
-            onClick={() =>
-              created
-                ? onCreated({ ...created, created_wish_id: createdId.current })
-                : onCancel()
-            }
-            disabled={isBusy}
-          >
-            {t("取消")}
-          </button>
-          <button
-            type="button"
-            className="button"
-            onClick={() => void submit("draft")}
-            disabled={isBusy || Boolean(created)}
-          >
-            {t("存为草稿")}
-          </button>
-          <button
-            type="button"
-            className="button button-primary"
-            onClick={() => void submit("ready")}
-            disabled={isBusy}
-          >
-            {t(created ? "继续发布" : "提交给 Agent")}
-          </button>
-        </div>
-      </div>
-    </section>
-  );
-}
-
-async function composeStitchedImagesBlob(images: Attachment[]): Promise<Blob> {
-  const loaded = await Promise.all(
-    images.map(
-      (att) =>
-        new Promise<{ img: HTMLImageElement; filename: string }>((resolve, reject) => {
-          const img = new Image();
-          img.crossOrigin = "anonymous";
-          img.onload = () => resolve({ img, filename: att.filename });
-          img.onerror = () => reject(new Error(`Failed to load ${att.filename}`));
-          img.src = attachmentSrc(att);
-        }),
-    ),
-  );
-  const padding = 20;
-  const headerH = 30;
-  const gap = 18;
-  const maxWidth = Math.min(
-    1800,
-    Math.max(480, ...loaded.map(({ img }) => img.naturalWidth || 800)),
-  );
-  const scaled = loaded.map(({ img, filename }) => {
-    const scale = img.naturalWidth > maxWidth ? maxWidth / img.naturalWidth : 1;
-    return {
-      img,
-      filename,
-      w: Math.round(img.naturalWidth * scale),
-      h: Math.round(img.naturalHeight * scale),
-    };
-  });
-  const totalHeight =
-    padding * 2 +
-    scaled.reduce((acc, item, idx) => acc + headerH + item.h + (idx > 0 ? gap : 0), 0);
-  const canvas = document.createElement("canvas");
-  canvas.width = maxWidth + padding * 2;
-  canvas.height = totalHeight;
-  const ctx = canvas.getContext("2d");
-  if (!ctx) throw new Error("Canvas unavailable");
-  ctx.fillStyle = "#0B0C0E";
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-  let y = padding;
-  for (let i = 0; i < scaled.length; i++) {
-    const item = scaled[i];
-    ctx.fillStyle = "#E06C38";
-    ctx.font = "600 14px ui-monospace, Consolas, sans-serif";
-    ctx.fillText(`#${i + 1}  ${item.filename}`, padding, y + 18);
-    y += headerH;
-    ctx.drawImage(item.img, padding, y, item.w, item.h);
-    y += item.h + gap;
-  }
-
-  return await new Promise<Blob>((resolve, reject) => {
-    canvas.toBlob((blob) => {
-      if (blob) resolve(blob);
-      else reject(new Error("Canvas toBlob returned null"));
-    }, "image/png");
-  });
-}
-
-function WishPromptModal({
-  wish,
-  canEdit,
-  onClose,
-  onApplyFeedback,
-  onApplySpec,
-}: {
-  wish: {
-    id: string;
-    title: string;
-    prompt: string;
-    images: Attachment[];
-    draftFeedback?: string;
-    activeFeedbackId?: string;
-    fromFeedbackComposer?: boolean;
-  };
-  canEdit: boolean;
-  onClose: () => void;
-  onApplyFeedback?: (feel: string) => Promise<boolean>;
-  onApplySpec?: (specMd: string) => Promise<boolean>;
-}) {
-  const { t } = useLanguage();
-  const [promptText, setPromptText] = useState(wish.prompt);
-  const [question, setQuestion] = useState("");
-  const [replyDraft, setReplyDraft] = useState("");
-  const [isUpdating, setIsUpdating] = useState(false);
-  const [isSavingReply, setIsSavingReply] = useState(false);
-  const [copied, setCopied] = useState(false);
-  const [isStitching, setIsStitching] = useState(false);
-  const [copiedImage, setCopiedImage] = useState(false);
-
-  async function regeneratePrompt() {
-    setIsUpdating(true);
-    try {
-      const params = new URLSearchParams();
-      if (question.trim()) params.set("question", question.trim());
-      if (wish.draftFeedback?.trim()) params.set("draft_feedback", wish.draftFeedback.trim());
-      const qs = params.toString() ? `?${params.toString()}` : "";
-      const data = await api<{ prompt: string }>(`/wishes/${wish.id}/prompt${qs}`);
-      setPromptText(data.prompt);
-      setCopied(false);
-    } catch (failure) {
-      toast.error(errorMessage(failure));
-    } finally {
-      setIsUpdating(false);
-    }
-  }
-
-  async function copyPrompt() {
-    try {
-      await navigator.clipboard.writeText(promptText);
-      setCopied(true);
-      toast.success(t("已复制提示词"));
-      window.setTimeout(() => setCopied(false), 2000);
-    } catch {
-      toast.error(t("复制失败，请手动复制下方提示词。"));
-    }
-  }
-
-  async function stitchAndHandle(mode: "copy" | "download") {
-    if (!wish.images.length) return;
-    setIsStitching(true);
-    try {
-      const blob = await composeStitchedImagesBlob(wish.images);
-      if (mode === "copy" && typeof ClipboardItem !== "undefined" && navigator.clipboard?.write) {
-        try {
-          await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);
-          setCopiedImage(true);
-          toast.success(t("已将 {0} 张截图合成为 1 张长图并复制到剪贴板，直接 Ctrl+V 贴给 Web AI！", wish.images.length));
-          window.setTimeout(() => setCopiedImage(false), 2400);
-          return;
-        } catch {
-          // Fall back to direct PNG download if browser blocks clipboard image write
-        }
-      }
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `wish-${wish.id}-screenshots.png`;
-      a.click();
-      URL.revokeObjectURL(url);
-      toast.success(t("已下载合成长图（含 {0} 张截图），可直接拖进 Web AI 对话框", wish.images.length));
-    } catch (failure) {
-      toast.error(errorMessage(failure));
-    } finally {
-      setIsStitching(false);
-    }
-  }
-
-  return (
-    <Modal title={t("问 Web AI · 梳理痛点与感受")} onClose={onClose}>
-      <div className="doc-webai-modal">
-        <p className="muted">
-          {t(
-            "只让 Web AI 帮你把「现象、痛点与真实感受」说清楚，不写任何技术方案——实现与验收全权交由后续 Agent 自动完成。",
-          )}
-        </p>
-        <div className="wishlist-prompt-question">
-          <input
-            className="field"
-            value={question}
-            maxLength={500}
-            onChange={(event) => setQuestion(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key === "Enter") {
-                event.preventDefault();
-                void regeneratePrompt();
-              }
-            }}
-            placeholder={t("想重点表达哪种不舒服或期望感受？（可选）")}
-            aria-label={t("补充提问（可选）")}
-          />
-          <button
-            type="button"
-            className="button button-small"
-            disabled={isUpdating}
-            onClick={() => void regeneratePrompt()}
-          >
-            {isUpdating ? t("更新中…") : t("更新提示词")}
-          </button>
-        </div>
-        <div className="doc-webai-btn-row">
-          <button
-            type="button"
-            className="button button-primary"
-            onClick={() => void copyPrompt()}
-          >
-            {copied ? <Check size={15} /> : <Copy size={15} />}
-            {t(copied ? "已复制提示词" : "复制提示词")}
-          </button>
-          {wish.images.length > 0 && (
-            <>
-              <button
-                type="button"
-                className="button"
-                disabled={isStitching}
-                onClick={() => void stitchAndHandle("copy")}
-              >
-                {isStitching ? <Loader2 size={14} className="spin" /> : copiedImage ? <Check size={14} /> : <ImageIcon size={14} />}
-                {t(copiedImage ? "已复制合成长图" : "合成长图并复制（{0} 张）", wish.images.length)}
-              </button>
-              <button
-                type="button"
-                className="button button-small"
-                disabled={isStitching}
-                onClick={() => void stitchAndHandle("download")}
-                title={t("下载合成长图")}
-                aria-label={t("下载合成长图")}
-              >
-                <Download size={14} />
-              </button>
-            </>
-          )}
-        </div>
-        <details className="doc-webai-prompt-details" open>
-          <summary>{t("预览将发送给 Web AI 的完整提示词")}</summary>
-          <pre className="doc-webai-prompt-pre">{promptText}</pre>
-        </details>
-        {canEdit && (onApplyFeedback || onApplySpec) && (
-          <div className="wishlist-prompt-apply">
-            <label className="form-label">
-              {t("第 2 步：贴回 Web AI 整理好的内容，一键保存")}
-              <textarea
-                className="field wishlist-spec-input"
-                rows={5}
-                maxLength={20000}
-                value={replyDraft}
-                disabled={isSavingReply}
-                onChange={(event) => setReplyDraft(event.target.value)}
-                placeholder={t(
-                  onApplyFeedback
-                    ? "把 Web AI 回复里整理好的体验反馈或需求说明粘贴到这里…"
-                    : "把 Web AI 回复里整理好的需求说明粘贴到这里…",
-                )}
-              />
-            </label>
-            <div className="wishlist-feedback-actions">
-              {onApplyFeedback && (
-                <button
-                  type="button"
-                  className="button button-small button-primary"
-                  disabled={isSavingReply || !replyDraft.trim()}
-                  onClick={async () => {
-                    setIsSavingReply(true);
-                    try {
-                      await onApplyFeedback(replyDraft.trim());
-                    } finally {
-                      setIsSavingReply(false);
-                    }
-                  }}
-                >
-                  <Check size={13} />
-                  {t(wish.fromFeedbackComposer ? "回填到体验反馈框" : "一键更新最新体验反馈")}
-                </button>
-              )}
-              {onApplySpec && (
-                <button
-                  type="button"
-                  className={onApplyFeedback ? "button button-small" : "button button-small button-primary"}
-                  disabled={isSavingReply || !replyDraft.trim()}
-                  onClick={async () => {
-                    setIsSavingReply(true);
-                    try {
-                      await onApplySpec(replyDraft.trim());
-                    } finally {
-                      setIsSavingReply(false);
-                    }
-                  }}
-                >
-                  <Check size={13} />
-                  {t("一键写入需求说明")}
-                </button>
-              )}
-            </div>
-          </div>
-        )}
-      </div>
-    </Modal>
   );
 }

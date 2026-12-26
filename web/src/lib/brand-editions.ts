@@ -241,7 +241,7 @@ export const BRAND_EDITIONS: readonly BrandEdition[] = [
       { roleZh: "柔和灰棕", roleEn: "Muted Stone", hex: "#B5AFA4" },
     ],
     typography: {
-      uiLabel: "Newsreader · Editorial",
+      uiLabel: "Inter UI · Newsreader Headings",
       codeLabel: "IBM Plex Mono",
       sampleHeadingZh: "静心推演每一行公式与反向传播细节",
       sampleHeadingEn: "Reason clearly through every derivation & kernel",
@@ -269,7 +269,7 @@ export const BRAND_EDITIONS: readonly BrandEdition[] = [
     wholeSitePatch: {
       brandEdition: "claude",
       accentPalette: "claude",
-      uiFont: "newsreader",
+      uiFont: "inter",
       codeFont: "ibm-plex",
       cardStyle: "editorial",
       inputStyle: "recessed",

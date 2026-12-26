@@ -4373,6 +4373,11 @@ html[data-brand-edition="claude"] .button-primary {
   color: #fffaf5;
   border-color: rgba(255, 250, 245, 0.14);
 }
+html[data-brand-edition="claude"] h1,
+html[data-brand-edition="claude"] .home-hero-title {
+  font-family: "Newsreader", "Noto Serif SC", "Source Han Serif SC", Georgia, serif;
+  letter-spacing: -0.02em;
+}
 html[data-brand-edition="claude"] .lucide {
   stroke-width: 1.6;
 }

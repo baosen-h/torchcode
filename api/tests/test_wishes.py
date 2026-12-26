@@ -617,6 +617,35 @@ class WishPoolTests(unittest.TestCase):
         self.assertIn("希望顺便区分核心要求和边界检查", prompt)
         self.assertIn("feedback_shot.png", prompt)
 
+    def test_long_webai_feedback_create_and_edit_succeeds(self):
+        wish = self.create_wish("长回复回填体验反馈测试")
+        self.client.post(f"/api/wishes/{wish['id']}/done", json={"merged": True, "note": "首版上线"})
+        long_reply = "Web AI 整理后的详细体验反馈：\n" + ("这是清晰的现象与感受描述。" * 420)
+        self.assertGreater(len(long_reply), 5000)
+
+        created = self.client.post(
+            f"/api/wishes/{wish['id']}/feedback",
+            json={"feel": long_reply, "reopen": True},
+        )
+        self.assertEqual(created.status_code, 200, created.text)
+        fb_id = created.json()["created_feedback_id"]
+        self.assertTrue(fb_id)
+
+        longer_reply = long_reply + "\n补充细节：" + ("更多观察。" * 300)
+        edited = self.client.patch(
+            f"/api/wishes/{wish['id']}/feedback/{fb_id}",
+            json={"feel": longer_reply},
+        )
+        self.assertEqual(edited.status_code, 200, edited.text)
+        updated_wish = next(w for w in edited.json()["wishes"] if w["id"] == wish["id"])
+        self.assertEqual(updated_wish["feedbacks"][-1]["feel"], longer_reply)
+
+        prompt_res = self.client.get(
+            f"/api/wishes/{wish['id']}/prompt",
+            params={"draft_feedback": "草稿" * 2000},
+        )
+        self.assertEqual(prompt_res.status_code, 200, prompt_res.text)
+
 
 if __name__ == "__main__":
     unittest.main()

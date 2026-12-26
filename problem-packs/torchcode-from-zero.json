@@ -176,7 +176,8 @@
           "torchcode-build.channel-counts-and-monogram-initials",
           "torchcode-build.chat-room-chronological-and-inline-code",
           "torchcode-build.multi-tab-visitor-presence-dedup",
-          "torchcode-build.whole-site-brand-edition-switch"
+          "torchcode-build.whole-site-brand-edition-switch",
+          "torchcode-build.wishlist-feedback-paste-routing"
         ]
       },
       {
@@ -6484,6 +6485,42 @@
           "name": "未知品牌 ID 安全回退默认配置",
           "enabled": true,
           "code": "cur = {'bg_visual': 'a.jpg', 'ui_font': 'newsreader', 'brand_edition': 'claude'}\npresets = {'default': {'ui_font': 'inter', 'button_style': 'pill'}}\nout = apply_brand_edition(cur, 'unknown_brand', presets)\nassert out == {'bg_visual': 'a.jpg', 'ui_font': 'inter', 'button_style': 'pill', 'brand_edition': 'default'}"
+        }
+      ]
+    },
+    {
+      "key": "torchcode-build.wishlist-feedback-paste-routing",
+      "title": "实现 Web AI 回复回填与反馈更新的安全路由",
+      "title_en": "Route Web AI Reply Paste-Back Safely Between Active Feedback and Draft Composer",
+      "difficulty": "Easy",
+      "categories": [
+        "Web 开发与数据工程/前端界面与交互设计"
+      ],
+      "description": "当用户在许愿池的「问 Web AI」弹窗贴回整理好的长回复并点击保存时，系统需要根据当前状态安全决定目标位置与长度裁剪，避免 422 超长报错或静默失败。请实现 `route_feedback_paste(reply: str, active_feedback_id: str | None, from_composer: bool, max_chars: int = 20000) -> dict`。\n\n### 函数签名\n```python\ndef route_feedback_paste(\n    reply: str,\n    active_feedback_id: str | None,\n    from_composer: bool,\n    max_chars: int = 20000,\n) -> dict:\n    pass\n```\n\n### 行为要求\n- 先对 `reply` 做首尾去空白；若结果为空字符串，返回 `{\"action\": \"reject\", \"reason\": \"empty\"}`。\n- 将去空白后的内容按 `max_chars` 截断为 `text`，并记录布尔字段 `truncated = len(cleaned) > max_chars`。\n- 若 `not from_composer` 且 `active_feedback_id` 非空字符串，返回 `{\"action\": \"patch_feedback\", \"feedback_id\": active_feedback_id, \"text\": text, \"truncated\": truncated}`。\n- 否则返回 `{\"action\": \"fill_composer\", \"text\": text, \"truncated\": truncated}`。",
+      "description_en": "When a user pastes a long Web AI reply back inside the Wish Pool prompt modal, safely normalize, cap its length, and route it either to update an active feedback round or pre-fill the feedback composer so paste-back never dead-ends. Implement `route_feedback_paste(reply: str, active_feedback_id: str | None, from_composer: bool, max_chars: int = 20000) -> dict`.\n\n### Signature\n```python\ndef route_feedback_paste(\n    reply: str,\n    active_feedback_id: str | None,\n    from_composer: bool,\n    max_chars: int = 20000,\n) -> dict:\n    pass\n```\n\n### Requirements\n- Strip leading/trailing whitespace from `reply`; if empty, return `{\"action\": \"reject\", \"reason\": \"empty\"}`.\n- Slice the stripped text to at most `max_chars` characters as `text`, with `truncated = len(cleaned) > max_chars`.\n- If `not from_composer` and `active_feedback_id` is a non-empty string, return `{\"action\": \"patch_feedback\", \"feedback_id\": active_feedback_id, \"text\": text, \"truncated\": truncated}`.\n- Otherwise return `{\"action\": \"fill_composer\", \"text\": text, \"truncated\": truncated}`.",
+      "examples": [
+        {
+          "input": "route_feedback_paste('  优化按钮间距  ', 'fb-12', False)",
+          "output": "{'action': 'patch_feedback', 'feedback_id': 'fb-12', 'text': '优化按钮间距', 'truncated': False}",
+          "explanation": "存在待处理反馈且非草稿箱触发，直接路由到 PATCH 更新该条反馈。",
+          "explanation_en": "Routes directly to updating the active feedback item when one exists."
+        }
+      ],
+      "initial_code": "# ✏️ YOUR IMPLEMENTATION HERE\n\ndef route_feedback_paste(\n    reply: str,\n    active_feedback_id: str | None,\n    from_composer: bool,\n    max_chars: int = 20000,\n) -> dict:\n    pass\n",
+      "solution": "### 背景与直觉\n贴回弹窗失败通常来自两个边界：后端拒绝超长文本（422）或没有活跃反馈 ID 时按钮直接不可用。通过统一的纯函数路由规则，保证任何非空回复都能找到落点。\n\n### 核心思路与手算推演\n先 `strip()` 校验非空，再计算是否超出 `max_chars` 并截断，最后根据 `from_composer` 与 `active_feedback_id` 决定返回 `patch_feedback` 或 `fill_composer`。\n\n### 完整代码\n```python\ndef route_feedback_paste(\n    reply: str,\n    active_feedback_id: str | None,\n    from_composer: bool,\n    max_chars: int = 20000,\n) -> dict:\n    cleaned = reply.strip()\n    if not cleaned:\n        return {'action': 'reject', 'reason': 'empty'}\n    truncated = len(cleaned) > max_chars\n    text = cleaned[:max_chars]\n    if not from_composer and active_feedback_id:\n        return {\n            'action': 'patch_feedback',\n            'feedback_id': active_feedback_id,\n            'text': text,\n            'truncated': truncated,\n        }\n    return {\n        'action': 'fill_composer',\n        'text': text,\n        'truncated': truncated,\n    }\n```\n\n### 复杂度分析\n时间与空间均为 `O(N)`（`N = len(reply)`）。\n\n### 常见误区\n- 在判断 `truncated` 之前先截断文本，导致 `truncated` 永远为 `False`。\n\n**一句话记住**：先清洗判空、再记截断并切片、最后在更新活跃反馈与回填草稿框之间二选一。",
+      "solution_en": "### Context & Intuition\nPaste-back failures stem from either exceeding backend length caps or missing an active feedback target. A pure routing helper guarantees every non-empty reply lands cleanly.\n\n### Core Idea & Hand-Worked Trace\nStrip whitespace, reject empty input, record truncation before slicing to `max_chars`, and branch between `patch_feedback` and `fill_composer`.\n\n### Complete Code\n```python\ndef route_feedback_paste(\n    reply: str,\n    active_feedback_id: str | None,\n    from_composer: bool,\n    max_chars: int = 20000,\n) -> dict:\n    cleaned = reply.strip()\n    if not cleaned:\n        return {'action': 'reject', 'reason': 'empty'}\n    truncated = len(cleaned) > max_chars\n    text = cleaned[:max_chars]\n    if not from_composer and active_feedback_id:\n        return {\n            'action': 'patch_feedback',\n            'feedback_id': active_feedback_id,\n            'text': text,\n            'truncated': truncated,\n        }\n    return {\n        'action': 'fill_composer',\n        'text': text,\n        'truncated': truncated,\n    }\n```\n\n### Complexity Analysis\n`O(N)` time and space.\n\n### Common Pitfalls\n- Slicing before checking `len(cleaned) > max_chars` makes `truncated` always `False`.\n\n**Key Takeaway**: Strip and reject empty input, record truncation before slicing, then route cleanly to active PATCH or composer fallback.",
+      "test_cases": [
+        {
+          "id": "routes_to_active_feedback_patch",
+          "name": "存在待处理反馈时直接路由至 PATCH 更新",
+          "enabled": true,
+          "code": "out = route_feedback_paste('  优化按钮对比度  ', 'fb-01', False)\nassert out == {'action': 'patch_feedback', 'feedback_id': 'fb-01', 'text': '优化按钮对比度', 'truncated': False}"
+        },
+        {
+          "id": "falls_back_to_composer_and_truncates",
+          "name": "无活跃反馈时回填草稿框并安全截断超长文本",
+          "enabled": true,
+          "code": "out = route_feedback_paste('abcdefghij', None, False, max_chars=5)\nassert out == {'action': 'fill_composer', 'text': 'abcde', 'truncated': True}\nassert route_feedback_paste('   ', 'fb-01', False) == {'action': 'reject', 'reason': 'empty'}"
         }
       ]
     }
