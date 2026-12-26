@@ -61,6 +61,7 @@ class DrawingStroke(BaseModel):
     size: float = Field(ge=0.5, le=48.0)
     opacity: float = Field(default=1.0, ge=0.05, le=1.0)
     points: list[list[float]] = Field(min_length=1, max_length=4000)
+    style: Literal["calligraphy", "mono"] | None = None
 
 
 class TextHighlight(BaseModel):

@@ -81,6 +81,7 @@ type Props = {
   brush: DrawingBrushState;
   onAddStroke: (pageKey: string, stroke: DrawingStroke) => void;
   onEraseStroke: (pageKey: string, strokeId: string) => void;
+  onStrokeRefined?: (label: string) => void;
 };
 
 async function resolveOutlineTree(
@@ -314,6 +315,7 @@ export function PdfReader({
   brush,
   onAddStroke,
   onEraseStroke,
+  onStrokeRefined,
 }: Props) {
   const container = useRef<HTMLDivElement>(null);
   const viewerHostRef = useRef<HTMLDivElement>(null);
@@ -836,6 +838,7 @@ export function PdfReader({
                     brush={brush}
                     onAddStroke={(stroke) => onAddStroke(String(pageNumber), stroke)}
                     onEraseStroke={(strokeId) => onEraseStroke(String(pageNumber), strokeId)}
+                    onStrokeRefined={onStrokeRefined}
                   />
                   {layout.gaps.map((gap) => (
                     <SplicedGapOverlay

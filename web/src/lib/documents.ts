@@ -117,6 +117,7 @@ export type DrawingStroke = {
   size: number;
   opacity: number;
   points: [number, number][];
+  style?: "calligraphy" | "mono";
 };
 
 export type HighlightColor = "yellow" | "green" | "blue" | "rose";

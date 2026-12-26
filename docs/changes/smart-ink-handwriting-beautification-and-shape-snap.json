@@ -1,0 +1,57 @@
+{
+  "change": {
+    "id": "smart-ink-handwriting-beautification-and-shape-snap",
+    "date": "2026-12-26",
+    "title": {
+      "zh-CN": "文档画笔接入 Smart Ink 智能字迹美化（perfect-freehand 笔锋 + 基线平衡 + 停顿图形规整）",
+      "en": "Add Smart Ink handwriting beautification (perfect-freehand calligraphy, baseline balancing, and hold-to-snap shapes)"
+    },
+    "summary": {
+      "zh-CN": "交付许愿 `6a4f7433b7d2`：1) 引入零依赖工业级自由手绘库 `perfect-freehand`（`web/src/lib/smart-ink.ts`），把原本等宽折线升级为带速度压力笔锋的矢量墨迹轮廓；2) 实现保尖角平滑与多谷底基线平衡算法，自动修整歪斜手写字母（如 `w`/`W`/`m`），并支持画完停顿 0.4s 自动规整直线、圆形、椭圆、矩形与三角形；3) 在 `document-drawing-panel.tsx` 新增「智能字迹美化」开关与即时美化提示，并将变宽笔锋同步到 PDF 导出（`pdf-export.ts`）与 Web AI 截图合成（`document-web-ai-modal.tsx`）。",
+      "en": "Delivered wish `6a4f7433b7d2`: 1) Integrated `perfect-freehand` (`web/src/lib/smart-ink.ts`) to upgrade raw uniform polylines into pressure-sensitive calligraphic ink outlines; 2) Added corner-preserving smoothing, multi-valley baseline balancing for crooked handwritten glyphs (e.g. `w`/`W`/`m`), and 0.4s hold-to-snap geometric recognition (line, circle, ellipse, rectangle, triangle); 3) Added a Smart Ink toggle and live refine status pill to `document-drawing-panel.tsx` with full PDF export (`pdf-export.ts`) and Web AI snapshot (`document-web-ai-modal.tsx`) parity."
+    }
+  },
+  "problem": {
+    "key": "torchcode-build.smart-ink-stroke-refiner",
+    "title": "实现保尖角的自由手写字迹基线平衡与直线规整器",
+    "title_en": "Implement a Corner-Preserving Handwriting Baseline Balancer and Line Snapper",
+    "difficulty": "Medium",
+    "categories": [
+      "算法与数据结构/计算几何与信号平滑",
+      "Web 开发与数据工程/前端界面与交互设计"
+    ],
+    "description": "在 TorchCode 文档画板中，鼠标或触控板直接绘出的字母（如 `w` / `W`）常伴随抖动与左右谷底高低不一。请实现 `refine_stroke_baseline(points)`：对二维折线点列先判断是否接近直线（最大垂直偏离 `<= 6.0` 且总长/弦长 `< 1.15` 时直接规整为起终点直线），否则先识别局部谷底（`y` 局部极大值），将多个谷底的纵坐标按 `0.5` 权重向均值温和拉齐，并对附近点施加高斯衰减偏移。\n\n### 函数签名\n```python\ndef refine_stroke_baseline(points: list[tuple[float, float]]) -> list[tuple[float, float]]:\n    pass\n```\n\n### 行为要求\n- 点数 `< 3` 时原样返回副本\n- 若总折线长度 `>= 20.0`、弦长 `>= 20.0`、`total_len / chord_len < 1.15` 且所有中间点到起终点线段的最大垂直距离 `<= 6.0`，则返回 `[points[0], points[-1]]`\n- 否则找出局部谷底下标 `i`（`1 <= i < n - 1` 且 `y[i] > y[i-1]` 且 `y[i] >= y[i+1]`），当谷底数 `>= 2` 时，计算谷底均值 `mean_y`，对每个谷底 `k` 计算目标增量 `delta_k = 0.5 * (mean_y - y[k])`，按高斯权重 `w = exp(-(i - k)^2 / 8.0)` 叠加调整各点 `y` 坐标（归一化分母为 `max(1.0, sum_w)`）\n- 不原地修改输入列表",
+    "description_en": "In TorchCode's document drawing canvas, mouse-drawn letters like `w` or `W` often suffer from uneven valleys and jitter. Implement `refine_stroke_baseline(points)`: snap near-straight strokes to `[points[0], points[-1]]`, otherwise detect local valleys (`y` local maxima) and gently level them 50% toward their mean `y` using Gaussian falloff.\n\n### Signature\n```python\ndef refine_stroke_baseline(points: list[tuple[float, float]]) -> list[tuple[float, float]]:\n    pass\n```\n\n### Requirements\n- Return a shallow copy unchanged when `len(points) < 3`\n- If total polyline length `>= 20.0`, chord length `>= 20.0`, `total_len / chord_len < 1.15`, and max perpendicular distance from intermediate points to segment `(points[0], points[-1])` is `<= 6.0`, return `[points[0], points[-1]]`\n- Otherwise find local valley indices `i` (`1 <= i < n - 1`, `y[i] > y[i-1]` and `y[i] >= y[i+1]`). If at least 2 valleys exist, compute `mean_y`, set `delta_k = 0.5 * (mean_y - y[k])`, and shift every point's `y` by `sum(delta_k * w_k) / max(1.0, sum(w_k))` where `w_k = exp(-(i - k)^2 / 8.0)`\n- Do not mutate the input list",
+    "examples": [
+      {
+        "input": "refine_stroke_baseline([(0.0, 0.0), (20.0, 2.0), (40.0, 0.0)])",
+        "output": "[(0.0, 0.0), (40.0, 0.0)]",
+        "explanation": "抖动幅度 <= 6.0 且总长/弦长 < 1.15，自动规整为起终点直线。",
+        "explanation_en": "Deviation <= 6.0 and length-to-chord ratio < 1.15 snaps cleanly to a straight line."
+      }
+    ],
+    "initial_code": "import math\n\n# ✏️ YOUR IMPLEMENTATION HERE\n\ndef refine_stroke_baseline(points: list[tuple[float, float]]) -> list[tuple[float, float]]:\n    pass\n",
+    "solution": "### 核心思路\n直线判定采用总长/弦长比与点到线段最大距离双重门槛；谷底平衡扫描 `y` 局部极大值并通过高斯核平滑传播修正量。\n\n### 完整代码\n```python\nimport math\n\ndef _point_to_seg_dist(p: tuple[float, float], a: tuple[float, float], b: tuple[float, float]) -> float:\n    vx, vy = b[0] - a[0], b[1] - a[1]\n    len_sq = vx * vx + vy * vy\n    if len_sq < 1e-12:\n        return math.hypot(p[0] - a[0], p[1] - a[1])\n    t = max(0.0, min(1.0, ((p[0] - a[0]) * vx + (p[1] - a[1]) * vy) / len_sq))\n    return math.hypot(p[0] - (a[0] + t * vx), p[1] - (a[1] + t * vy))\n\ndef refine_stroke_baseline(points: list[tuple[float, float]]) -> list[tuple[float, float]]:\n    n = len(points)\n    if n < 3:\n        return list(points)\n    total_len = sum(math.hypot(points[i][0] - points[i - 1][0], points[i][1] - points[i - 1][1]) for i in range(1, n))\n    chord_len = math.hypot(points[-1][0] - points[0][0], points[-1][1] - points[0][1])\n    if total_len >= 20.0 and chord_len >= 20.0 and total_len / chord_len < 1.15:\n        max_dev = max(_point_to_seg_dist(points[i], points[0], points[-1]) for i in range(1, n - 1))\n        if max_dev <= 6.0:\n            return [points[0], points[-1]]\n    valleys = [i for i in range(1, n - 1) if points[i][1] > points[i - 1][1] and points[i][1] >= points[i + 1][1]]\n    if len(valleys) < 2:\n        return list(points)\n    mean_y = sum(points[k][1] for k in valleys) / len(valleys)\n    deltas = [0.5 * (mean_y - points[k][1]) for k in valleys]\n    out: list[tuple[float, float]] = []\n    for i, (x, y) in enumerate(points):\n        shift = 0.0\n        w_sum = 0.0\n        for idx, k in enumerate(valleys):\n            w = math.exp(-((i - k) ** 2) / 8.0)\n            shift += deltas[idx] * w\n            w_sum += w\n        out.append((x, y + shift / max(1.0, w_sum)))\n    return out\n```\n\n### 复杂度分析\n时间 `O(n * v)`，空间 `O(n)`。",
+    "solution_en": "### Core Idea\nStraight-line snapping pairs length-to-chord ratio with max segment distance; valley leveling finds local downward extrema and distributes 50% baseline corrections smoothly via a Gaussian kernel.\n\n### Complete Code\n```python\nimport math\n\ndef _point_to_seg_dist(p: tuple[float, float], a: tuple[float, float], b: tuple[float, float]) -> float:\n    vx, vy = b[0] - a[0], b[1] - a[1]\n    len_sq = vx * vx + vy * vy\n    if len_sq < 1e-12:\n        return math.hypot(p[0] - a[0], p[1] - a[1])\n    t = max(0.0, min(1.0, ((p[0] - a[0]) * vx + (p[1] - a[1]) * vy) / len_sq))\n    return math.hypot(p[0] - (a[0] + t * vx), p[1] - (a[1] + t * vy))\n\ndef refine_stroke_baseline(points: list[tuple[float, float]]) -> list[tuple[float, float]]:\n    n = len(points)\n    if n < 3:\n        return list(points)\n    total_len = sum(math.hypot(points[i][0] - points[i - 1][0], points[i][1] - points[i - 1][1]) for i in range(1, n))\n    chord_len = math.hypot(points[-1][0] - points[0][0], points[-1][1] - points[0][1])\n    if total_len >= 20.0 and chord_len >= 20.0 and total_len / chord_len < 1.15:\n        max_dev = max(_point_to_seg_dist(points[i], points[0], points[-1]) for i in range(1, n - 1))\n        if max_dev <= 6.0:\n            return [points[0], points[-1]]\n    valleys = [i for i in range(1, n - 1) if points[i][1] > points[i - 1][1] and points[i][1] >= points[i + 1][1]]\n    if len(valleys) < 2:\n        return list(points)\n    mean_y = sum(points[k][1] for k in valleys) / len(valleys)\n    deltas = [0.5 * (mean_y - points[k][1]) for k in valleys]\n    out: list[tuple[float, float]] = []\n    for i, (x, y) in enumerate(points):\n        shift = 0.0\n        w_sum = 0.0\n        for idx, k in enumerate(valleys):\n            w = math.exp(-((i - k) ** 2) / 8.0)\n            shift += deltas[idx] * w\n            w_sum += w\n        out.append((x, y + shift / max(1.0, w_sum)))\n    return out\n```\n\n### Complexity Analysis\nTime `O(n * v)`, space `O(n)`.",
+    "test_cases": [
+      {
+        "id": "snaps_near_straight_line",
+        "name": "轻微抖动直线自动规整为两端点",
+        "enabled": true,
+        "code": "pts = [(0.0, 0.0), (15.0, 2.5), (30.0, -1.8), (45.0, 1.0), (60.0, 0.0)]\nassert refine_stroke_baseline(pts) == [(0.0, 0.0), (60.0, 0.0)]"
+      },
+      {
+        "id": "balances_crooked_w_valleys",
+        "name": "高低不齐的 W 字双谷底向均值靠拢",
+        "enabled": true,
+        "code": "w = [(0.0, 10.0), (10.0, 40.0), (20.0, 60.0), (30.0, 35.0), (40.0, 50.0), (50.0, 20.0)]\nres = refine_stroke_baseline(w)\nassert len(res) == len(w)\nassert abs(res[2][1] - res[4][1]) < abs(w[2][1] - w[4][1])\nassert w[2][1] == 60.0"
+      },
+      {
+        "id": "returns_copy_for_short_strokes",
+        "name": "极短折线原样返回副本",
+        "enabled": true,
+        "code": "short = [(1.0, 2.0), (3.0, 4.0)]\nres = refine_stroke_baseline(short)\nassert res == short and res is not short"
+      }
+    ]
+  }
+}

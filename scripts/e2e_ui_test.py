@@ -352,6 +352,28 @@ def test_pdf_answer_area_no_overlap_and_selectable(page: Page, base_url: str, ap
     assert ta_style["fontSize"] == "20px", f"Font size 20px not applied: {ta_style}"
     assert ta_style["color"] == "rgb(245, 158, 11)", f"Amber color not applied: {ta_style}"
 
+    # Verify Smart Ink calligraphy & stroke beautification in Drawing Tool Panel
+    page.locator("button.reader-tool-btn", has_text="涂鸦").first.click()
+    page.wait_for_selector(".drawing-smart-toggle.is-active", timeout=5000)
+    svg_box = page.locator("svg.page-drawing-overlay.is-interactive").first.bounding_box()
+    assert svg_box and svg_box["width"] > 100, f"Drawing overlay missing: {svg_box}"
+    # Draw a crooked hand-drawn 'w' across the page
+    w_pts = [
+        (0.28, 0.44), (0.31, 0.50), (0.34, 0.56), (0.37, 0.58),
+        (0.41, 0.51), (0.44, 0.47), (0.48, 0.53), (0.52, 0.55),
+        (0.56, 0.51), (0.61, 0.43), (0.65, 0.39),
+    ]
+    page.mouse.move(svg_box["x"] + svg_box["width"] * w_pts[0][0], svg_box["y"] + svg_box["height"] * w_pts[0][1])
+    page.mouse.down()
+    for nx, ny in w_pts[1:]:
+        page.mouse.move(svg_box["x"] + svg_box["width"] * nx, svg_box["y"] + svg_box["height"] * ny, steps=2)
+    page.mouse.up()
+    page.wait_for_timeout(300)
+    calligraphy_count = page.locator("svg.page-drawing-overlay path[stroke='none'][fill='#3b82f6']").count()
+    assert calligraphy_count >= 1, "Expected perfect-freehand filled calligraphic path after Smart Ink stroke"
+    assert page.locator(".drawing-refine-badge", has_text="已美化笔锋").is_visible(), "Expected Smart Ink refine badge"
+
+
 
 def test_lounge_and_architecture_pages(page: Page, base_url: str, _api_base: str) -> None:
     for route in ("/lounge", "/architecture", "/projects", "/study-plans"):

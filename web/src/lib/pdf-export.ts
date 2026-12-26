@@ -13,6 +13,7 @@ import {
   mapOriginalRectToExpanded,
   type SplicedPageLayout,
 } from "./pdf-splice";
+import { drawStrokesOnCanvas2d } from "./smart-ink";
 
 const HIGHLIGHT_FILL: Record<string, string> = {
   yellow: "rgba(250, 204, 21, 0.36)",
@@ -20,43 +21,6 @@ const HIGHLIGHT_FILL: Record<string, string> = {
   blue: "rgba(96, 165, 250, 0.32)",
   rose: "rgba(251, 113, 133, 0.34)",
 };
-
-function drawStrokes(
-  ctx: CanvasRenderingContext2D,
-  strokes: DrawingStroke[],
-  offsetX: number,
-  offsetY: number,
-  width: number,
-  height: number,
-  scaleFactor: number,
-) {
-  for (const stroke of strokes) {
-    if (!stroke.points.length) continue;
-    ctx.save();
-    ctx.strokeStyle = stroke.color;
-    ctx.lineCap = "round";
-    ctx.lineJoin = "round";
-    ctx.lineWidth = Math.max(1.2, stroke.size * scaleFactor);
-    ctx.globalAlpha = stroke.opacity;
-    ctx.beginPath();
-    const pts = stroke.points.map(([nx, ny]) => [offsetX + nx * width, offsetY + ny * height] as const);
-    if (pts.length === 1) {
-      ctx.moveTo(pts[0][0], pts[0][1]);
-      ctx.lineTo(pts[0][0] + 0.5, pts[0][1]);
-    } else {
-      ctx.moveTo(pts[0][0], pts[0][1]);
-      for (let i = 1; i < pts.length - 1; i++) {
-        const mx = (pts[i][0] + pts[i + 1][0]) / 2;
-        const my = (pts[i][1] + pts[i + 1][1]) / 2;
-        ctx.quadraticCurveTo(pts[i][0], pts[i][1], mx, my);
-      }
-      const last = pts[pts.length - 1];
-      ctx.lineTo(last[0], last[1]);
-    }
-    ctx.stroke();
-    ctx.restore();
-  }
-}
 
 function drawWrappedText(
   ctx: CanvasRenderingContext2D,
@@ -161,7 +125,7 @@ async function renderTransparentOverlayPng({
       ctx.restore();
     }
     if (gap.area.strokes.length) {
-      drawStrokes(ctx, gap.area.strokes, gx, gy, gw, gh, scaleFactor);
+      drawStrokesOnCanvas2d(ctx, gap.area.strokes, gx, gy, gw, gh, scaleFactor);
     }
   }
 
@@ -177,7 +141,7 @@ async function renderTransparentOverlayPng({
   }
 
   // 3. Page-level freehand strokes (drawn continuously across PDF + middle gaps)
-  drawStrokes(ctx, strokes, 0, 0, pxW, pxH, scaleFactor);
+  drawStrokesOnCanvas2d(ctx, strokes, 0, 0, pxW, pxH, scaleFactor);
 
   const blob = await new Promise<Blob>((resolve, reject) => {
     canvas.toBlob((res) => (res ? resolve(res) : reject(new Error("Overlay PNG export failed"))), "image/png");

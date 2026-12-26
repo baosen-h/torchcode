@@ -1,9 +1,16 @@
 "use client";
 
-import { useRef, useState } from "react";
-import { Eraser, Highlighter, Pen, Redo2, Trash2, Undo2, X } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { Eraser, Highlighter, Pen, Redo2, Sparkles, Trash2, Undo2, X } from "lucide-react";
 import { buildSmoothSvgPath, type DrawingStroke, type DrawingTool } from "@/lib/documents";
 import { useLanguage } from "@/lib/i18n";
+import {
+  buildCalligraphySvgPath,
+  detectGeometricShape,
+  refineHandwritingStroke,
+  snapShapeFeedbackLabel,
+  type SnapShapeKind,
+} from "@/lib/smart-ink";
 
 export const DRAWING_SIZES = [2, 4, 7, 11, 16] as const;
 
@@ -22,6 +29,7 @@ export type DrawingBrushState = {
   tool: DrawingTool;
   color: string;
   size: number;
+  smartInk: boolean;
 };
 
 export function DrawingToolPanel({
@@ -30,6 +38,7 @@ export function DrawingToolPanel({
   canUndo,
   canRedo,
   hasPageStrokes,
+  refineHint,
   onUndo,
   onRedo,
   onClearPage,
@@ -40,6 +49,7 @@ export function DrawingToolPanel({
   canUndo: boolean;
   canRedo: boolean;
   hasPageStrokes: boolean;
+  refineHint?: string;
   onUndo: () => void;
   onRedo: () => void;
   onClearPage: () => void;
@@ -88,6 +98,34 @@ export function DrawingToolPanel({
           <Eraser size={16} />
         </button>
       </div>
+
+      {brush.tool === "pen" && (
+        <div className="drawing-smart-card">
+          <button
+            type="button"
+            className={`drawing-smart-toggle ${brush.smartInk ? "is-active" : ""}`}
+            aria-pressed={brush.smartInk}
+            onClick={() => onChange({ ...brush, smartInk: !brush.smartInk })}
+          >
+            <span className="drawing-smart-title">
+              <Sparkles size={13} aria-hidden="true" />
+              <span>{t("智能字迹美化")}</span>
+            </span>
+            <span className="drawing-smart-state">{brush.smartInk ? t("已开启") : t("已关闭")}</span>
+          </button>
+          <p className="drawing-smart-hint">
+            {brush.smartInk
+              ? t("笔锋平滑与基线平衡已启用；画完停顿 0.4s 可自动规整直线、圆形与矩形")
+              : t("使用原始等宽折线，不做自动笔锋或图形规整")}
+          </p>
+          {refineHint && (
+            <span className="drawing-refine-badge" role="status">
+              <Sparkles size={11} aria-hidden="true" />
+              <span>{t(refineHint)}</span>
+            </span>
+          )}
+        </div>
+      )}
 
       {brush.tool !== "eraser" && (
         <>
@@ -174,6 +212,7 @@ export function PageDrawingLayer({
   brush,
   onAddStroke,
   onEraseStroke,
+  onStrokeRefined,
 }: {
   width: number;
   height: number;
@@ -182,10 +221,24 @@ export function PageDrawingLayer({
   brush: DrawingBrushState;
   onAddStroke: (stroke: DrawingStroke) => void;
   onEraseStroke: (strokeId: string) => void;
+  onStrokeRefined?: (label: string) => void;
 }) {
   const [draftPoints, setDraftPoints] = useState<[number, number][]>([]);
+  const [draftSnapped, setDraftSnapped] = useState(false);
+  const draftPointsRef = useRef<[number, number][]>([]);
+  const snappedShapeRef = useRef<SnapShapeKind | null>(null);
+  const holdTimerRef = useRef<number | null>(null);
   const isPointerDown = useRef(false);
   const erasedInDrag = useRef(new Set<string>());
+
+  function clearHoldTimer() {
+    if (holdTimerRef.current !== null) {
+      window.clearTimeout(holdTimerRef.current);
+      holdTimerRef.current = null;
+    }
+  }
+
+  useEffect(() => clearHoldTimer, []);
 
   if (width <= 0 || height <= 0) return null;
 
@@ -209,18 +262,44 @@ export function PageDrawingLayer({
     }
   }
 
+  function scheduleHoldToSnap() {
+    clearHoldTimer();
+    if (brush.tool !== "pen" || !brush.smartInk) return;
+    holdTimerRef.current = window.setTimeout(() => {
+      if (!isPointerDown.current) return;
+      const raw = draftPointsRef.current;
+      if (raw.length < 6) return;
+      const pixelPts: [number, number][] = raw.map(([nx, ny]) => [nx * width, ny * height]);
+      const snapped = detectGeometricShape(pixelPts);
+      if (!snapped) return;
+      const normSnapped: [number, number][] = snapped.points.map(([x, y]) => [
+        Math.max(0, Math.min(1, x / width)),
+        Math.max(0, Math.min(1, y / height)),
+      ]);
+      snappedShapeRef.current = snapped.kind;
+      draftPointsRef.current = normSnapped;
+      setDraftSnapped(true);
+      setDraftPoints(normSnapped);
+      onStrokeRefined?.(snapShapeFeedbackLabel(snapped.kind));
+    }, 420);
+  }
+
   function handlePointerDown(event: React.PointerEvent<SVGSVGElement>) {
     if (!isDrawingActive || event.button !== 0) return;
     event.preventDefault();
     event.stopPropagation();
     isPointerDown.current = true;
+    snappedShapeRef.current = null;
+    setDraftSnapped(false);
     erasedInDrag.current.clear();
+    clearHoldTimer();
     event.currentTarget.setPointerCapture(event.pointerId);
     const point = toNormalized(event);
     if (brush.tool === "eraser") {
       tryEraseAt(point[0], point[1]);
       return;
     }
+    draftPointsRef.current = [point];
     setDraftPoints([point]);
   }
 
@@ -232,21 +311,30 @@ export function PageDrawingLayer({
       tryEraseAt(point[0], point[1]);
       return;
     }
-    setDraftPoints((prev) => {
-      const last = prev[prev.length - 1];
-      if (last) {
-        const dx = (point[0] - last[0]) * width;
-        const dy = (point[1] - last[1]) * height;
-        if (dx * dx + dy * dy < 3.5) return prev;
-      }
-      if (prev.length >= 3500) return prev;
-      return [...prev, point];
-    });
+    const prev = draftPointsRef.current;
+    const last = prev[prev.length - 1];
+    if (last) {
+      const dx = (point[0] - last[0]) * width;
+      const dy = (point[1] - last[1]) * height;
+      // Ignore tiny micro-tremor once already snapped unless user deliberately moves away
+      const minSq = snappedShapeRef.current ? 49 : 3.5;
+      if (dx * dx + dy * dy < minSq) return;
+    }
+    if (prev.length >= 3500) return;
+    if (snappedShapeRef.current) {
+      snappedShapeRef.current = null;
+      setDraftSnapped(false);
+    }
+    const next = [...prev, point];
+    draftPointsRef.current = next;
+    setDraftPoints(next);
+    scheduleHoldToSnap();
   }
 
   function finishStroke(event: React.PointerEvent<SVGSVGElement>) {
     if (!isPointerDown.current) return;
     isPointerDown.current = false;
+    clearHoldTimer();
     if (event.currentTarget.hasPointerCapture(event.pointerId)) {
       event.currentTarget.releasePointerCapture(event.pointerId);
     }
@@ -254,18 +342,41 @@ export function PageDrawingLayer({
       erasedInDrag.current.clear();
       return;
     }
-    if (draftPoints.length > 0) {
+    const rawPoints = draftPointsRef.current;
+    if (rawPoints.length > 0) {
       const isHighlighter = brush.tool === "highlighter";
+      let finalPoints = rawPoints;
+      let strokeStyle: "calligraphy" | "mono" | undefined = isHighlighter ? "mono" : undefined;
+
+      if (!isHighlighter && brush.smartInk) {
+        strokeStyle = "calligraphy";
+        if (snappedShapeRef.current) {
+          onStrokeRefined?.(snapShapeFeedbackLabel(snappedShapeRef.current));
+        } else if (rawPoints.length >= 5) {
+          const result = refineHandwritingStroke(rawPoints, width, height, { allowShapeSnap: false });
+          finalPoints = result.points;
+          if (result.refined) {
+            onStrokeRefined?.(snapShapeFeedbackLabel(null));
+          }
+        }
+      } else if (!isHighlighter) {
+        strokeStyle = "mono";
+      }
+
       const stroke: DrawingStroke = {
         id: `s_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`,
         tool: isHighlighter ? "highlighter" : "pen",
         color: brush.color,
         size: isHighlighter ? brush.size * 2.8 : brush.size,
         opacity: isHighlighter ? 0.36 : 0.96,
-        points: draftPoints,
+        points: finalPoints,
+        style: strokeStyle,
       };
       onAddStroke(stroke);
     }
+    snappedShapeRef.current = null;
+    draftPointsRef.current = [];
+    setDraftSnapped(false);
     setDraftPoints([]);
   }
 
@@ -274,6 +385,8 @@ export function PageDrawingLayer({
     : brush.tool === "eraser"
       ? "is-eraser-cursor"
       : "is-draw-cursor";
+
+  const isDraftCalligraphy = brush.tool === "pen" && brush.smartInk && draftPoints.length >= 2;
 
   return (
     <svg
@@ -285,30 +398,52 @@ export function PageDrawingLayer({
       onPointerUp={finishStroke}
       onPointerCancel={finishStroke}
     >
-      {strokes.map((stroke) => (
-        <path
-          key={stroke.id}
-          d={buildSmoothSvgPath(stroke.points, width, height)}
-          fill="none"
-          stroke={stroke.color}
-          strokeWidth={stroke.size * scaleFactor}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          strokeOpacity={stroke.opacity}
-          style={stroke.tool === "highlighter" ? { mixBlendMode: "multiply" } : undefined}
-        />
-      ))}
+      {strokes.map((stroke) => {
+        if (stroke.tool === "pen" && stroke.style === "calligraphy" && stroke.points.length >= 2) {
+          return (
+            <path
+              key={stroke.id}
+              d={buildCalligraphySvgPath(stroke.points, width, height, stroke.size, scaleFactor, true)}
+              fill={stroke.color}
+              fillOpacity={stroke.opacity}
+              stroke="none"
+            />
+          );
+        }
+        return (
+          <path
+            key={stroke.id}
+            d={buildSmoothSvgPath(stroke.points, width, height)}
+            fill="none"
+            stroke={stroke.color}
+            strokeWidth={stroke.size * scaleFactor}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            strokeOpacity={stroke.opacity}
+            style={stroke.tool === "highlighter" ? { mixBlendMode: "multiply" } : undefined}
+          />
+        );
+      })}
       {draftPoints.length > 0 && brush.tool !== "eraser" && (
-        <path
-          d={buildSmoothSvgPath(draftPoints, width, height)}
-          fill="none"
-          stroke={brush.color}
-          strokeWidth={(brush.tool === "highlighter" ? brush.size * 2.8 : brush.size) * scaleFactor}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          strokeOpacity={brush.tool === "highlighter" ? 0.36 : 0.96}
-          style={brush.tool === "highlighter" ? { mixBlendMode: "multiply" } : undefined}
-        />
+        isDraftCalligraphy ? (
+          <path
+            d={buildCalligraphySvgPath(draftPoints, width, height, brush.size, scaleFactor, draftSnapped)}
+            fill={brush.color}
+            fillOpacity={0.96}
+            stroke="none"
+          />
+        ) : (
+          <path
+            d={buildSmoothSvgPath(draftPoints, width, height)}
+            fill="none"
+            stroke={brush.color}
+            strokeWidth={(brush.tool === "highlighter" ? brush.size * 2.8 : brush.size) * scaleFactor}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            strokeOpacity={brush.tool === "highlighter" ? 0.36 : 0.96}
+            style={brush.tool === "highlighter" ? { mixBlendMode: "multiply" } : undefined}
+          />
+        )
       )}
     </svg>
   );

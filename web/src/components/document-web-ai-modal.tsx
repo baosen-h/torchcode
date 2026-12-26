@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Check, Copy, Download, Image as ImageIcon, Loader2, Sparkles } from "lucide-react";
 import { api } from "@/lib/api";
 import { ANSWER_AREA_FONT_STACKS, type AnswerArea, type DrawingStroke, type TextHighlight } from "@/lib/documents";
+import { drawStrokesOnCanvas2d } from "@/lib/smart-ink";
 import { useLanguage } from "@/lib/i18n";
 import {
   computeSplicedLayout,
@@ -83,46 +84,6 @@ const HIGHLIGHT_FILL: Record<string, string> = {
   blue: "rgba(96, 165, 250, 0.34)",
   rose: "rgba(251, 113, 133, 0.36)",
 };
-
-function drawStrokesOnCanvas(
-  ctx: CanvasRenderingContext2D,
-  strokes: DrawingStroke[],
-  offsetX: number,
-  offsetY: number,
-  width: number,
-  height: number,
-  scaleFactor: number,
-) {
-  for (const stroke of strokes) {
-    if (!stroke.points.length) continue;
-    ctx.save();
-    ctx.strokeStyle = stroke.color;
-    ctx.lineCap = "round";
-    ctx.lineJoin = "round";
-    ctx.lineWidth = Math.max(1.2, stroke.size * scaleFactor);
-    ctx.globalAlpha = stroke.opacity;
-    if (stroke.tool === "highlighter") {
-      ctx.globalCompositeOperation = "multiply";
-    }
-    ctx.beginPath();
-    const pts = stroke.points.map(([nx, ny]) => [offsetX + nx * width, offsetY + ny * height] as const);
-    if (pts.length === 1) {
-      ctx.moveTo(pts[0][0], pts[0][1]);
-      ctx.lineTo(pts[0][0] + 0.5, pts[0][1]);
-    } else {
-      ctx.moveTo(pts[0][0], pts[0][1]);
-      for (let i = 1; i < pts.length - 1; i++) {
-        const mx = (pts[i][0] + pts[i + 1][0]) / 2;
-        const my = (pts[i][1] + pts[i + 1][1]) / 2;
-        ctx.quadraticCurveTo(pts[i][0], pts[i][1], mx, my);
-      }
-      const last = pts[pts.length - 1];
-      ctx.lineTo(last[0], last[1]);
-    }
-    ctx.stroke();
-    ctx.restore();
-  }
-}
 
 function drawWrappedText(
   ctx: CanvasRenderingContext2D,
@@ -251,12 +212,12 @@ function renderSingleAnnotatedPageCanvas({
       ctx.restore();
     }
     if (gap.area.strokes.length) {
-      drawStrokesOnCanvas(ctx, gap.area.strokes, ax, ay, aw, ah, scaleFactor);
+      drawStrokesOnCanvas2d(ctx, gap.area.strokes, ax, ay, aw, ah, scaleFactor);
     }
   }
 
   // 3. Page-level freehand drawing strokes (continuous across PDF + middle gaps)
-  drawStrokesOnCanvas(ctx, strokes, 0, 0, width, height, scaleFactor);
+  drawStrokesOnCanvas2d(ctx, strokes, 0, 0, width, height, scaleFactor);
   return out;
 }
 

@@ -255,7 +255,15 @@ export function DocumentReader({
     tool: "pen",
     color: "#3b82f6",
     size: 4,
+    smartInk: true,
   });
+  const [refineHint, setRefineHint] = useState("");
+  const refineHintTimerRef = useRef<number | undefined>(undefined);
+  const flashRefineHint = useCallback((label: string) => {
+    setRefineHint(label);
+    if (refineHintTimerRef.current) window.clearTimeout(refineHintTimerRef.current);
+    refineHintTimerRef.current = window.setTimeout(() => setRefineHint(""), 2400);
+  }, []);
   const [annotations, setAnnotations] = useState<Record<string, DrawingStroke[]>>({});
   const [highlights, setHighlights] = useState<TextHighlight[]>([]);
   const [answerAreas, setAnswerAreas] = useState<AnswerArea[]>([]);
@@ -1471,6 +1479,7 @@ export function DocumentReader({
                     brush={brush}
                     onAddStroke={handleAddStroke}
                     onEraseStroke={handleEraseStroke}
+                    onStrokeRefined={flashRefineHint}
                   />
                 </div>
               )}
@@ -1531,6 +1540,7 @@ export function DocumentReader({
                     brush={brush}
                     onAddStroke={(stroke) => handleAddStroke("text", stroke)}
                     onEraseStroke={(strokeId) => handleEraseStroke("text", strokeId)}
+                    onStrokeRefined={flashRefineHint}
                   />
                   {computeSplicedLayout(currentPageAnswerAreas).gaps.map((gap) => (
                     <SplicedGapOverlay
@@ -1557,6 +1567,7 @@ export function DocumentReader({
             canUndo={undoStack.length > 0}
             canRedo={redoStack.length > 0}
             hasPageStrokes={activePageStrokes.length > 0}
+            refineHint={refineHint}
             onUndo={handleUndo}
             onRedo={handleRedo}
             onClearPage={handleClearCurrentPage}

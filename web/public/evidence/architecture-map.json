@@ -218,6 +218,20 @@
   ],
   "changes": [
     {
+      "id": "smart-ink-handwriting-beautification-and-shape-snap",
+      "date": "2026-12-26",
+      "title": {
+        "zh-CN": "文档画笔接入 Smart Ink 智能字迹美化（perfect-freehand 笔锋 + 基线平衡 + 停顿图形规整）",
+        "en": "Add Smart Ink handwriting beautification (perfect-freehand calligraphy, baseline balancing, and hold-to-snap shapes)"
+      },
+      "summary": {
+        "zh-CN": "交付许愿 `6a4f7433b7d2`：1) 引入零依赖工业级自由手绘库 `perfect-freehand`（`web/src/lib/smart-ink.ts`），把原本等宽折线升级为带速度压力笔锋的矢量墨迹轮廓；2) 实现保尖角平滑与多谷底基线平衡算法，自动修整歪斜手写字母（如 `w`/`W`/`m`），并支持画完停顿 0.4s 自动规整直线、圆形、椭圆、矩形与三角形；3) 在 `document-drawing-panel.tsx` 新增「智能字迹美化」开关与即时美化提示，并将变宽笔锋同步到 PDF 导出（`pdf-export.ts`）与 Web AI 截图合成（`document-web-ai-modal.tsx`）。",
+        "en": "Delivered wish `6a4f7433b7d2`: 1) Integrated `perfect-freehand` (`web/src/lib/smart-ink.ts`) to upgrade raw uniform polylines into pressure-sensitive calligraphic ink outlines; 2) Added corner-preserving smoothing, multi-valley baseline balancing for crooked handwritten glyphs (e.g. `w`/`W`/`m`), and 0.4s hold-to-snap geometric recognition (line, circle, ellipse, rectangle, triangle); 3) Added a Smart Ink toggle and live refine status pill to `document-drawing-panel.tsx` with full PDF export (`pdf-export.ts`) and Web AI snapshot (`document-web-ai-modal.tsx`) parity."
+      },
+      "problemKey": "torchcode-build.smart-ink-stroke-refiner",
+      "problemId": "custom_222580951de15549879840b515925692"
+    },
+    {
       "id": "add-answer-area-font-size-color-controls",
       "date": "2026-12-26",
       "title": {
