@@ -217,6 +217,7 @@ export function VisualAssetsStudio() {
       inputStyle: "recessed",
       buttonStyle: "sharp",
       surfaceTexture: "clean",
+      suggestToolbar: "ember-pill",
       brandEdition: "default",
     });
     setPrefs(next);

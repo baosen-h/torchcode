@@ -127,6 +127,14 @@ export type SurfaceTextureId =
   | "spotlight"
   | "dot-grid";
 
+export type SuggestToolbarStyleId =
+  | "ember-pill"
+  | "liquid-glass"
+  | "linear-command"
+  | "editorial-paper"
+  | "goodnotes-dock"
+  | "cyber-hud";
+
 export type BrandEditionId =
   | "default"
   | "github"
@@ -198,6 +206,7 @@ export const VISUAL_STORAGE_KEYS = {
   inputStyle: "torchcode_input_style",
   buttonStyle: "torchcode_button_style",
   surfaceTexture: "torchcode_surface_texture",
+  suggestToolbar: "torchcode_suggest_toolbar",
   brandEdition: "torchcode_brand_edition",
 } as const;
 
@@ -228,6 +237,7 @@ export const SHOWCASE_VISUAL_DEFAULTS: VisualPreferences = {
   inputStyle: "recessed",
   buttonStyle: "pill",
   surfaceTexture: "clean",
+  suggestToolbar: "ember-pill",
   brandEdition: "default",
 };
 
@@ -250,6 +260,7 @@ export type VisualPreferences = {
   inputStyle: InputStyleId;
   buttonStyle: ButtonStyleId;
   surfaceTexture: SurfaceTextureId;
+  suggestToolbar: SuggestToolbarStyleId;
   brandEdition: BrandEditionId;
 };
 
@@ -265,6 +276,14 @@ const VALID_CARDS: readonly CardStyleId[] = ["crisp", "liquid-glass", "elevated"
 const VALID_INPUTS: readonly InputStyleId[] = ["recessed", "floating-glass", "underline", "luminous"];
 const VALID_BUTTONS: readonly ButtonStyleId[] = ["sharp", "pill", "specular", "ghost-glow"];
 const VALID_TEXTURES: readonly SurfaceTextureId[] = ["clean", "film-grain", "spotlight", "dot-grid"];
+const VALID_SUGGEST_TOOLBARS: readonly SuggestToolbarStyleId[] = [
+  "ember-pill",
+  "liquid-glass",
+  "linear-command",
+  "editorial-paper",
+  "goodnotes-dock",
+  "cyber-hud",
+];
 const VALID_BRANDS: readonly BrandEditionId[] = ["default", "github", "gemini", "claude", "chatgpt"];
 
 export function triggerCelebration(override?: CelebrationEffectId) {
@@ -367,6 +386,9 @@ export function readVisualPreferences(): VisualPreferences {
   const rawTexture = window.localStorage.getItem(VISUAL_STORAGE_KEYS.surfaceTexture) as SurfaceTextureId | null;
   const surfaceTexture: SurfaceTextureId = rawTexture && VALID_TEXTURES.includes(rawTexture) ? rawTexture : base.surfaceTexture;
 
+  const rawSuggest = window.localStorage.getItem(VISUAL_STORAGE_KEYS.suggestToolbar) as SuggestToolbarStyleId | null;
+  const suggestToolbar: SuggestToolbarStyleId = rawSuggest && VALID_SUGGEST_TOOLBARS.includes(rawSuggest) ? rawSuggest : base.suggestToolbar;
+
   const rawBrand = window.localStorage.getItem(VISUAL_STORAGE_KEYS.brandEdition) as BrandEditionId | null;
   const brandEdition: BrandEditionId = rawBrand && VALID_BRANDS.includes(rawBrand) ? rawBrand : base.brandEdition;
 
@@ -390,6 +412,7 @@ export function readVisualPreferences(): VisualPreferences {
     inputStyle,
     buttonStyle,
     surfaceTexture,
+    suggestToolbar,
     brandEdition,
   };
 }
@@ -462,6 +485,9 @@ export function applyVisualPreferencesToDocument(prefs: VisualPreferences) {
   if (prefs.surfaceTexture !== "clean") root.dataset.surfaceTexture = prefs.surfaceTexture;
   else delete root.dataset.surfaceTexture;
 
+  if (prefs.suggestToolbar && prefs.suggestToolbar !== "ember-pill") root.dataset.suggestToolbar = prefs.suggestToolbar;
+  else delete root.dataset.suggestToolbar;
+
   if (prefs.brandEdition && prefs.brandEdition !== "default") root.dataset.brandEdition = prefs.brandEdition;
   else delete root.dataset.brandEdition;
 
@@ -490,6 +516,7 @@ export function updateVisualPreference(partial: Partial<VisualPreferences>): Vis
     inputStyle: partial.inputStyle !== undefined ? partial.inputStyle : current.inputStyle,
     buttonStyle: partial.buttonStyle !== undefined ? partial.buttonStyle : current.buttonStyle,
     surfaceTexture: partial.surfaceTexture !== undefined ? partial.surfaceTexture : current.surfaceTexture,
+    suggestToolbar: partial.suggestToolbar !== undefined ? partial.suggestToolbar : current.suggestToolbar,
     brandEdition: partial.brandEdition !== undefined ? partial.brandEdition : current.brandEdition,
   };
   if (typeof window !== "undefined") {
@@ -512,6 +539,7 @@ export function updateVisualPreference(partial: Partial<VisualPreferences>): Vis
     window.localStorage.setItem(VISUAL_STORAGE_KEYS.inputStyle, next.inputStyle);
     window.localStorage.setItem(VISUAL_STORAGE_KEYS.buttonStyle, next.buttonStyle);
     window.localStorage.setItem(VISUAL_STORAGE_KEYS.surfaceTexture, next.surfaceTexture);
+    window.localStorage.setItem(VISUAL_STORAGE_KEYS.suggestToolbar, next.suggestToolbar);
     window.localStorage.setItem(VISUAL_STORAGE_KEYS.brandEdition, next.brandEdition);
     applyVisualPreferencesToDocument(next);
     window.dispatchEvent(new CustomEvent(VISUAL_EVENT, { detail: next }));

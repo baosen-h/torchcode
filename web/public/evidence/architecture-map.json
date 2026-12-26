@@ -218,6 +218,20 @@
   ],
   "changes": [
     {
+      "id": "inline-suggest-toolbar-visual-assets-skins",
+      "date": "2026-12-26",
+      "title": {
+        "zh-CN": "视觉资产库与涂鸦画板新增 6 款「手写候选浮条 · Inline Suggest Toolbar」外观皮肤",
+        "en": "Add 6 Inline Suggest Toolbar UI skins to Visual Assets Studio and the PDF Drawing Panel"
+      },
+      "summary": {
+        "zh-CN": "交付许愿 `f37e72fa7199`：参考 Apple iPadOS Smart Script、Linear、Claude/Notion、GoodNotes 与科技 HUD 浮动工具条规范，在 `visual-assets.ts`、`visual-ui-catalog.tsx`、`globals.css` 与 `document-drawing-panel.tsx` 新增 6 款可实时切换的手写候选浮条皮肤（`ember-pill` 火炬暗哑胶囊、`liquid-glass` Apple 液态玻璃、`linear-command` Linear 精密指令条、`editorial-paper` 暖纸书卷、`goodnotes-dock` GoodNotes 悬浮画板条、`cyber-hud` 赛博光沿终端），支持在 `/visual-assets` 组件质感页并排可视化预览与一键装配，亦可在 PDF 涂鸦画板中一键轮换。",
+        "en": "Delivered wish `f37e72fa7199`: Added 6 curated Inline Suggest Toolbar UI skins (`ember-pill`, `liquid-glass`, `linear-command`, `editorial-paper`, `goodnotes-dock`, `cyber-hud`) inspired by Apple Smart Script, Linear, Claude/Notion, GoodNotes, and Cyber HUD to `visual-assets.ts`, `visual-ui-catalog.tsx`, `globals.css`, and `document-drawing-panel.tsx`, with live side-by-side preview cards in Visual Assets Studio (`/visual-assets`) and a 1-click cycler inside the PDF Drawing Panel."
+      },
+      "problemKey": "torchcode-build.suggest-toolbar-skin-cycle",
+      "problemId": "custom_141d6e134c465d6c9e447074b99f1b0c"
+    },
+    {
       "id": "toggle-handwriting-inline-suggest-toolbar",
       "date": "2026-12-26",
       "title": {

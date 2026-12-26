@@ -6,8 +6,10 @@ import {
   ChevronDown,
   ChevronUp,
   Layers,
+  MessageSquareMore,
   MousePointerClick,
   Palette,
+  RotateCcw,
   Search,
   Sparkles,
   Square,
@@ -20,12 +22,13 @@ import type {
   ButtonStyleId,
   CardStyleId,
   InputStyleId,
+  SuggestToolbarStyleId,
   SurfaceTextureId,
   VisualPreferences,
 } from "@/lib/visual-assets";
 import { VisualAssetPager } from "./visual-asset-pager";
 
-type UiSectionId = "all" | "palette" | "card" | "input" | "button" | "texture";
+type UiSectionId = "all" | "palette" | "card" | "input" | "button" | "texture" | "suggest-toolbar";
 
 const ACCENT_PALETTES: {
   id: AccentPaletteId;
@@ -341,14 +344,81 @@ const SURFACE_TEXTURES: {
   },
 ];
 
+const SUGGEST_TOOLBAR_STYLES: {
+  id: SuggestToolbarStyleId;
+  nameZh: string;
+  nameEn: string;
+  tagZh: string;
+  tagEn: string;
+  descZh: string;
+  descEn: string;
+}[] = [
+  {
+    id: "ember-pill",
+    nameZh: "火炬暗哑胶囊 · Torch Ember Pill",
+    nameEn: "Torch Ember Pill (Default)",
+    tagZh: "默认样式",
+    tagEn: "Default",
+    descZh: "TorchCode 原生哑光深石墨悬浮胶囊配暖橙微光描边，沉浸深色阅读零刺眼。",
+    descEn: "Matte obsidian capsule with a crisp warm ember rim designed for dark PDF focus.",
+  },
+  {
+    id: "liquid-glass",
+    nameZh: "Apple 液态玻璃 · Liquid Glass",
+    nameEn: "Apple Liquid Glass",
+    tagZh: "iPadOS Smart Script",
+    tagEn: "iPadOS Smart Script",
+    descZh: "致敬 iPadOS Smart Script 的 22px 液态磨砂玻璃 + 镜面高光细边，悬浮于论文上方轻盈通透。",
+    descEn: "22px frosted glass with bright specular rim inspired by iPadOS Smart Script.",
+  },
+  {
+    id: "linear-command",
+    nameZh: "Linear 精密指令条 · Linear Command",
+    nameEn: "Linear Command Strip",
+    tagZh: "Linear / Raycast",
+    tagEn: "Linear / Raycast",
+    descZh: "10px 干脆工程圆角 + 顶部 1px 内高光 + 精密靛蓝选中态，紧凑高密度零冗余。",
+    descEn: "Tight 10px developer chrome with crisp top inner sheen and precision indigo selection.",
+  },
+  {
+    id: "editorial-paper",
+    nameZh: "Claude / Notion 暖纸书卷 · Editorial Paper",
+    nameEn: "Editorial Warm Paper",
+    tagZh: "论文阅读特调",
+    tagEn: "Paper Editorial",
+    descZh: "温润象牙纸面配细墨边框与陶土高亮胶囊，与白底或护眼暖黄 PDF 论文浑然一体。",
+    descEn: "Warm ivory parchment card with fine ink border and terracotta highlight — blends into PDFs.",
+  },
+  {
+    id: "goodnotes-dock",
+    nameZh: "GoodNotes 悬浮画板条 · GoodNotes Dock",
+    nameEn: "GoodNotes Floating Dock",
+    tagZh: "手写笔记风",
+    tagEn: "GoodNotes Style",
+    descZh: "柔和悬浮双层阴影 + 饱满立体选中胶囊 + 舒朗字距，专攻高频手写纠字切换。",
+    descEn: "Soft elevated tool dock with tactile active chip and generous tap targets.",
+  },
+  {
+    id: "cyber-hud",
+    nameZh: "赛博光沿终端 · Cyber HUD",
+    nameEn: "Cyber HUD Terminal",
+    tagZh: "科技光沿",
+    tagEn: "Tech HUD",
+    descZh: "6px 利落切角 + 极光青橙双色光沿 + 等宽候选字形，在暗色技术文档上辨识度拉满。",
+    descEn: "Crisp 6px angular terminal strip with cyan-amber luminous rim and mono candidate chips.",
+  },
+];
+
 export const TOTAL_UI_CRAFT_COUNT =
   ACCENT_PALETTES.length +
   CARD_STYLES.length +
   INPUT_STYLES.length +
   BUTTON_STYLES.length +
-  SURFACE_TEXTURES.length;
+  SURFACE_TEXTURES.length +
+  SUGGEST_TOOLBAR_STYLES.length;
 
 const ALL_SECTIONS: Exclude<UiSectionId, "all">[] = [
+  "suggest-toolbar",
   "palette",
   "card",
   "input",
@@ -389,6 +459,7 @@ export function VisualUiCatalog({
         <div className="visual-filter-bar" role="tablist" aria-label={t("组件资产分类")}>
           {[
             { id: "all" as const, zh: `全部 (${TOTAL_UI_CRAFT_COUNT})`, en: `All (${TOTAL_UI_CRAFT_COUNT})` },
+            { id: "suggest-toolbar" as const, zh: `手写候选浮条 (${SUGGEST_TOOLBAR_STYLES.length})`, en: `Inline Suggest Bar (${SUGGEST_TOOLBAR_STYLES.length})` },
             { id: "palette" as const, zh: `品牌色板 (${ACCENT_PALETTES.length})`, en: `Accent Palettes (${ACCENT_PALETTES.length})` },
             { id: "card" as const, zh: `卡片材质 (${CARD_STYLES.length})`, en: `Card Surfaces (${CARD_STYLES.length})` },
             { id: "input" as const, zh: `输入与搜索框 (${INPUT_STYLES.length})`, en: `Inputs & Search (${INPUT_STYLES.length})` },
@@ -451,6 +522,67 @@ export function VisualUiCatalog({
             </div>
           </div>
         </aside>
+      )}
+
+      {/* 0. Inline Suggest Toolbar Assets (Handwriting Candidate Bar) */}
+      {visibleSections.includes("suggest-toolbar") && (
+        <>
+          <div className="visual-subsection-head">
+            <h2>
+              <MessageSquareMore size={16} />
+              {zh
+                ? `手写候选浮条外观 · Inline Suggest Toolbar (${SUGGEST_TOOLBAR_STYLES.length})`
+                : `Inline Suggest Toolbar Styles (${SUGGEST_TOOLBAR_STYLES.length})`}
+            </h2>
+            <span>
+              {t("自定义 PDF 手写纠字时弹出的悬浮候选条样式，实时联动阅读器与涂鸦画板")}
+            </span>
+          </div>
+          <div className="visual-effect-grid">
+            {SUGGEST_TOOLBAR_STYLES.map((item) => {
+              const active = prefs.suggestToolbar === item.id;
+              return (
+                <article key={item.id} className={`visual-ui-card visual-effect-card${active ? " is-active" : ""}`}>
+                  <div className="visual-ui-preview visual-suggest-preview" aria-hidden="true">
+                    <div className="hwr-candidate-bar is-static-preview" data-suggest-style={item.id}>
+                      <Sparkles size={12} className="hwr-candidate-icon" />
+                      <span className="hwr-candidate-btn is-active">Hello</span>
+                      <span className="hwr-candidate-btn">hello</span>
+                      <span className="hwr-candidate-btn">Hell</span>
+                      <span className="hwr-candidate-sep" />
+                      <span className="hwr-candidate-restore">
+                        <RotateCcw size={10} />
+                        {zh ? "还原" : "Undo"}
+                      </span>
+                    </div>
+                  </div>
+                  <div className="visual-effect-body">
+                    <div className="visual-font-card-top">
+                      <strong>{zh ? item.nameZh : item.nameEn}</strong>
+                      <span className="visual-font-tag">{zh ? item.tagZh : item.tagEn}</span>
+                    </div>
+                    <p className="visual-font-desc">{zh ? item.descZh : item.descEn}</p>
+                    <div className="visual-font-foot">
+                      <button
+                        type="button"
+                        className={`visual-equip-btn${active ? " is-active" : ""}`}
+                        onClick={() =>
+                          onUpdate(
+                            { suggestToolbar: item.id },
+                            zh ? `候选浮条外观已切换：${item.nameZh}` : `Equipped suggest toolbar: ${item.nameEn}`,
+                          )
+                        }
+                      >
+                        {active && <Check size={13} />}
+                        {active ? t("当前浮条外观") : t("设为浮条外观")}
+                      </button>
+                    </div>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        </>
       )}
 
       {/* 1. Brand Accent Palettes */}

@@ -1,9 +1,15 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Eraser, Highlighter, MessageSquareMore, Pen, Redo2, RotateCcw, Sparkles, Trash2, Type, Undo2, X } from "lucide-react";
+import { Eraser, Highlighter, MessageSquareMore, Palette, Pen, Redo2, RotateCcw, Sparkles, Trash2, Type, Undo2, X } from "lucide-react";
 import { buildSmoothSvgPath, type DrawingStroke, type DrawingTool, type HandwritingFont } from "@/lib/documents";
 import { useLanguage } from "@/lib/i18n";
+import {
+  readVisualPreferences,
+  updateVisualPreference,
+  VISUAL_EVENT,
+  type SuggestToolbarStyleId,
+} from "@/lib/visual-assets";
 import {
   buildCalligraphySvgPath,
   computeStrokeBounds,
@@ -31,6 +37,15 @@ export const DRAWING_COLORS = [
   // Row 4: Deep tones
   "#b91c1c", "#d97706", "#15803d", "#1d4ed8", "#7c2d12",
 ] as const;
+
+const SUGGEST_STYLE_ORDER: { id: SuggestToolbarStyleId; label: string }[] = [
+  { id: "ember-pill", label: "火炬胶囊" },
+  { id: "liquid-glass", label: "液态玻璃" },
+  { id: "linear-command", label: "Linear" },
+  { id: "editorial-paper", label: "暖纸书卷" },
+  { id: "goodnotes-dock", label: "GoodNotes" },
+  { id: "cyber-hud", label: "赛博终端" },
+];
 
 export type DrawingBrushState = {
   tool: DrawingTool;
@@ -67,6 +82,25 @@ export function DrawingToolPanel({
   onClose: () => void;
 }) {
   const { t } = useLanguage();
+  const [suggestStyle, setSuggestStyle] = useState<SuggestToolbarStyleId>("ember-pill");
+
+  useEffect(() => {
+    const sync = () => setSuggestStyle(readVisualPreferences().suggestToolbar);
+    const frame = window.requestAnimationFrame(sync);
+    window.addEventListener(VISUAL_EVENT, sync);
+    return () => {
+      window.cancelAnimationFrame(frame);
+      window.removeEventListener(VISUAL_EVENT, sync);
+    };
+  }, []);
+
+  function cycleSuggestStyle() {
+    const idx = SUGGEST_STYLE_ORDER.findIndex((item) => item.id === suggestStyle);
+    const next = SUGGEST_STYLE_ORDER[(idx + 1) % SUGGEST_STYLE_ORDER.length];
+    setSuggestStyle(next.id);
+    updateVisualPreference({ suggestToolbar: next.id });
+  }
+  const activeSuggestLabel = SUGGEST_STYLE_ORDER.find((item) => item.id === suggestStyle)?.label ?? "火炬胶囊";
 
   return (
     <aside className="drawing-panel" aria-label={t("批注画板")}>
@@ -153,6 +187,20 @@ export function DrawingToolPanel({
                 </span>
                 <span className="drawing-smart-state">{brush.showCandidateBar ? t("已开启") : t("已关闭")}</span>
               </button>
+              {brush.showCandidateBar && (
+                <button
+                  type="button"
+                  className="drawing-smart-toggle is-active"
+                  title={t("点击切换候选浮条外观，也可前往视觉资产库预览全部 6 款")}
+                  onClick={cycleSuggestStyle}
+                >
+                  <span className="drawing-smart-title">
+                    <Palette size={13} aria-hidden="true" />
+                    <span>{t("浮条外观")}</span>
+                  </span>
+                  <span className="drawing-smart-state">{t(activeSuggestLabel)}</span>
+                </button>
+              )}
               <div className="drawing-smart-seg" role="group" aria-label={t("手写识别语言")}>
                 <button
                   type="button"

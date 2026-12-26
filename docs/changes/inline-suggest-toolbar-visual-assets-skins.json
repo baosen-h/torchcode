@@ -1,0 +1,56 @@
+{
+  "change": {
+    "id": "inline-suggest-toolbar-visual-assets-skins",
+    "date": "2026-12-26",
+    "title": {
+      "zh-CN": "视觉资产库与涂鸦画板新增 6 款「手写候选浮条 · Inline Suggest Toolbar」外观皮肤",
+      "en": "Add 6 Inline Suggest Toolbar UI skins to Visual Assets Studio and the PDF Drawing Panel"
+    },
+    "summary": {
+      "zh-CN": "交付许愿 `f37e72fa7199`：参考 Apple iPadOS Smart Script、Linear、Claude/Notion、GoodNotes 与科技 HUD 浮动工具条规范，在 `visual-assets.ts`、`visual-ui-catalog.tsx`、`globals.css` 与 `document-drawing-panel.tsx` 新增 6 款可实时切换的手写候选浮条皮肤（`ember-pill` 火炬暗哑胶囊、`liquid-glass` Apple 液态玻璃、`linear-command` Linear 精密指令条、`editorial-paper` 暖纸书卷、`goodnotes-dock` GoodNotes 悬浮画板条、`cyber-hud` 赛博光沿终端），支持在 `/visual-assets` 组件质感页并排可视化预览与一键装配，亦可在 PDF 涂鸦画板中一键轮换。",
+      "en": "Delivered wish `f37e72fa7199`: Added 6 curated Inline Suggest Toolbar UI skins (`ember-pill`, `liquid-glass`, `linear-command`, `editorial-paper`, `goodnotes-dock`, `cyber-hud`) inspired by Apple Smart Script, Linear, Claude/Notion, GoodNotes, and Cyber HUD to `visual-assets.ts`, `visual-ui-catalog.tsx`, `globals.css`, and `document-drawing-panel.tsx`, with live side-by-side preview cards in Visual Assets Studio (`/visual-assets`) and a 1-click cycler inside the PDF Drawing Panel."
+    }
+  },
+  "problem": {
+    "key": "torchcode-build.suggest-toolbar-skin-cycle",
+    "title": "实现视觉资产皮肤列表的环形轮换与合法性校验",
+    "title_en": "Implement Circular Visual Skin Cycling with Whitelist Validation",
+    "difficulty": "Easy",
+    "categories": [
+      "Web 开发与数据工程/前端界面与交互设计"
+    ],
+    "description": "当用户在视觉资产库或画板快捷开关中点击轮换皮肤（如 `['ember-pill', 'liquid-glass', 'linear-command', ...]`）时，请实现 `next_skin_id(skins, current, step=1)`：若 `current` 在 `skins` 中则按步长 `step` 环形前进/后退并返回目标皮肤 ID；若 `current` 不在白名单中则安全回退到 `skins[0]`。\n\n### 函数签名\n```python\ndef next_skin_id(skins: list[str], current: str | None, step: int = 1) -> str:\n    pass\n```\n\n### 行为要求\n- 若 `skins` 为空列表，抛出 `ValueError`。\n- 若 `current` 存在于 `skins`，返回 `skins[(skins.index(current) + step) % len(skins)]`。\n- 若 `current` 不在 `skins` 或为 `None`，返回 `skins[0]`。\n- 不修改输入列表。",
+    "description_en": "Implement `next_skin_id(skins, current, step=1)` for circular visual-asset skin cycling: advance/rewind by `step` modulo `len(skins)` when `current` is valid, or safely fall back to `skins[0]`.\n\n### Signature\n```python\ndef next_skin_id(skins: list[str], current: str | None, step: int = 1) -> str:\n    pass\n```\n\n### Requirements\n- Raise `ValueError` if `skins` is empty.\n- When `current` is in `skins`, return `skins[(skins.index(current) + step) % len(skins)]`.\n- Otherwise return `skins[0]`.\n- Do not mutate `skins`.",
+    "examples": [
+      {
+        "input": "next_skin_id(['ember-pill', 'liquid-glass', 'cyber-hud'], 'cyber-hud')",
+        "output": "'ember-pill'",
+        "explanation": "末尾皮肤继续前进自动环绕回首项。",
+        "explanation_en": "Advancing past the last skin wraps around to the first."
+      }
+    ],
+    "initial_code": "# ✏️ YOUR IMPLEMENTATION HERE\n\ndef next_skin_id(skins: list[str], current: str | None, step: int = 1) -> str:\n    pass\n",
+    "solution": "### 核心思路\n先校验非空列表，再检查 `current` 是否命中白名单并用取模实现正负步长环形索引。\n\n### 完整代码\n```python\ndef next_skin_id(skins: list[str], current: str | None, step: int = 1) -> str:\n    if not skins:\n        raise ValueError(\"skins must not be empty\")\n    if current not in skins:\n        return skins[0]\n    return skins[(skins.index(current) + step) % len(skins)]\n```\n\n### 复杂度分析\n时间 `O(n)`，空间 `O(1)`。",
+    "solution_en": "### Core Idea\nGuard empty lists, validate `current` membership, and index modulo `len(skins)` for circular forward/backward stepping.\n\n### Complete Code\n```python\ndef next_skin_id(skins: list[str], current: str | None, step: int = 1) -> str:\n    if not skins:\n        raise ValueError(\"skins must not be empty\")\n    if current not in skins:\n        return skins[0]\n    return skins[(skins.index(current) + step) % len(skins)]\n```\n\n### Complexity Analysis\nTime `O(n)`, space `O(1)`.",
+    "test_cases": [
+      {
+        "id": "wraps_forward_and_backward",
+        "name": "正向与负向步长正确环形轮换",
+        "enabled": true,
+        "code": "skins = ['ember-pill', 'liquid-glass', 'linear-command', 'cyber-hud']\nassert next_skin_id(skins, 'cyber-hud', 1) == 'ember-pill'\nassert next_skin_id(skins, 'ember-pill', -1) == 'cyber-hud'"
+      },
+      {
+        "id": "unknown_current_falls_back_to_default",
+        "name": "未知或空当前值安全回退默认项",
+        "enabled": true,
+        "code": "skins = ['ember-pill', 'liquid-glass']\nassert next_skin_id(skins, 'deleted-skin') == 'ember-pill'\nassert next_skin_id(skins, None) == 'ember-pill'"
+      },
+      {
+        "id": "empty_skins_raises",
+        "name": "空列表抛出 ValueError",
+        "enabled": true,
+        "code": "try:\n    next_skin_id([], 'a')\n    assert False\nexcept ValueError:\n    pass"
+      }
+    ]
+  }
+}
