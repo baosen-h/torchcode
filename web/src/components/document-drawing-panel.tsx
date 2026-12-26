@@ -1,15 +1,22 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Eraser, Highlighter, Pen, Redo2, Sparkles, Trash2, Undo2, X } from "lucide-react";
-import { buildSmoothSvgPath, type DrawingStroke, type DrawingTool } from "@/lib/documents";
+import { Eraser, Highlighter, Pen, Redo2, RotateCcw, Sparkles, Trash2, Type, Undo2, X } from "lucide-react";
+import { buildSmoothSvgPath, type DrawingStroke, type DrawingTool, type HandwritingFont } from "@/lib/documents";
 import { useLanguage } from "@/lib/i18n";
 import {
   buildCalligraphySvgPath,
+  computeStrokeBounds,
+  createLiveStrokeStabilizer,
   detectGeometricShape,
+  HANDWRITING_FONT_STACKS,
+  measureGlyphPlacement,
+  recognizeHandwritingStrokes,
   refineHandwritingStroke,
   snapShapeFeedbackLabel,
+  type HandwritingLang,
   type SnapShapeKind,
+  type TimedPt,
 } from "@/lib/smart-ink";
 
 export const DRAWING_SIZES = [2, 4, 7, 11, 16] as const;
@@ -30,6 +37,9 @@ export type DrawingBrushState = {
   color: string;
   size: number;
   smartInk: boolean;
+  autoText: boolean;
+  handwritingLang: HandwritingLang;
+  handwritingFont: HandwritingFont;
 };
 
 export function DrawingToolPanel({
@@ -113,10 +123,65 @@ export function DrawingToolPanel({
             </span>
             <span className="drawing-smart-state">{brush.smartInk ? t("已开启") : t("已关闭")}</span>
           </button>
+
+          <button
+            type="button"
+            className={`drawing-smart-toggle ${brush.autoText ? "is-active" : ""}`}
+            aria-pressed={brush.autoText}
+            onClick={() => onChange({ ...brush, autoText: !brush.autoText })}
+          >
+            <span className="drawing-smart-title">
+              <Type size={13} aria-hidden="true" />
+              <span>{t("手写自动纠字")}</span>
+            </span>
+            <span className="drawing-smart-state">{brush.autoText ? t("已开启") : t("已关闭")}</span>
+          </button>
+
+          {brush.autoText && (
+            <div className="drawing-smart-options">
+              <div className="drawing-smart-seg" role="group" aria-label={t("手写识别语言")}>
+                <button
+                  type="button"
+                  className={brush.handwritingLang === "zh-Hans" ? "is-active" : ""}
+                  onClick={() => onChange({ ...brush, handwritingLang: "zh-Hans" })}
+                >
+                  {t("中英")}
+                </button>
+                <button
+                  type="button"
+                  className={brush.handwritingLang === "en" ? "is-active" : ""}
+                  onClick={() => onChange({ ...brush, handwritingLang: "en" })}
+                >
+                  EN
+                </button>
+              </div>
+              <div className="drawing-smart-seg" role="group" aria-label={t("规整字体风格")}>
+                {(
+                  [
+                    { id: "handwriting", label: "手写" },
+                    { id: "serif", label: "衬线" },
+                    { id: "sans", label: "无衬线" },
+                  ] as const
+                ).map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    className={brush.handwritingFont === opt.id ? "is-active" : ""}
+                    onClick={() => onChange({ ...brush, handwritingFont: opt.id })}
+                  >
+                    {t(opt.label)}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
           <p className="drawing-smart-hint">
-            {brush.smartInk
-              ? t("笔锋平滑与基线平衡已启用；画完停顿 0.4s 可自动规整直线、圆形与矩形")
-              : t("使用原始等宽折线，不做自动笔锋或图形规整")}
+            {brush.autoText
+              ? t("1€ 稳笔 + 贝塞尔拟合 + 实时手写识别，写完停顿自动规整字形，点击候选可切换或还原笔迹")
+              : brush.smartInk
+                ? t("1€ 稳笔 + 贝塞尔笔锋已启用；画完停顿 0.4s 可自动规整直线、圆形与矩形")
+                : t("使用原始等宽折线，不做自动笔锋或字形规整")}
           </p>
           {refineHint && (
             <span className="drawing-refine-badge" role="status">
@@ -195,6 +260,14 @@ export function DrawingToolPanel({
 }
 
 function pointNearStroke(nx: number, ny: number, stroke: DrawingStroke, thresholdNorm: number): boolean {
+  if (stroke.tool === "text" && stroke.points.length >= 2) {
+    const [p0, p1] = [stroke.points[0], stroke.points[stroke.points.length - 1]];
+    const minX = Math.min(p0[0], p1[0]) - thresholdNorm;
+    const maxX = Math.max(p0[0], p1[0]) + thresholdNorm;
+    const minY = Math.min(p0[1], p1[1]) - thresholdNorm;
+    const maxY = Math.max(p0[1], p1[1]) + thresholdNorm;
+    return nx >= minX && nx <= maxX && ny >= minY && ny <= maxY;
+  }
   const threshSq = thresholdNorm * thresholdNorm;
   for (let i = 0; i < stroke.points.length; i++) {
     const dx = stroke.points[i][0] - nx;
@@ -204,6 +277,22 @@ function pointNearStroke(nx: number, ny: number, stroke: DrawingStroke, threshol
   return false;
 }
 
+type PendingClusterItem = {
+  stroke: DrawingStroke;
+  timedPoints: TimedPt[];
+};
+
+type CandidatePopoverState = {
+  textStrokeId: string;
+  activeText: string;
+  candidates: string[];
+  originalStrokes: DrawingStroke[];
+  bounds: [[number, number], [number, number]];
+  color: string;
+  size: number;
+  font: HandwritingFont;
+};
+
 export function PageDrawingLayer({
   width,
   height,
@@ -212,6 +301,7 @@ export function PageDrawingLayer({
   brush,
   onAddStroke,
   onEraseStroke,
+  onReplaceStrokes,
   onStrokeRefined,
 }: {
   width: number;
@@ -221,13 +311,20 @@ export function PageDrawingLayer({
   brush: DrawingBrushState;
   onAddStroke: (stroke: DrawingStroke) => void;
   onEraseStroke: (strokeId: string) => void;
+  onReplaceStrokes?: (removeIds: string[], replacements: DrawingStroke[]) => void;
   onStrokeRefined?: (label: string) => void;
 }) {
+  const { t } = useLanguage();
   const [draftPoints, setDraftPoints] = useState<[number, number][]>([]);
   const [draftSnapped, setDraftSnapped] = useState(false);
+  const [candidateBar, setCandidateBar] = useState<CandidatePopoverState | null>(null);
   const draftPointsRef = useRef<[number, number][]>([]);
+  const draftTimedRef = useRef<TimedPt[]>([]);
+  const stabilizerRef = useRef<ReturnType<typeof createLiveStrokeStabilizer> | null>(null);
   const snappedShapeRef = useRef<SnapShapeKind | null>(null);
   const holdTimerRef = useRef<number | null>(null);
+  const hwrTimerRef = useRef<number | null>(null);
+  const clusterRef = useRef<PendingClusterItem[]>([]);
   const isPointerDown = useRef(false);
   const erasedInDrag = useRef(new Set<string>());
 
@@ -238,7 +335,19 @@ export function PageDrawingLayer({
     }
   }
 
-  useEffect(() => clearHoldTimer, []);
+  function clearHwrTimer() {
+    if (hwrTimerRef.current !== null) {
+      window.clearTimeout(hwrTimerRef.current);
+      hwrTimerRef.current = null;
+    }
+  }
+
+  useEffect(() => {
+    return () => {
+      clearHoldTimer();
+      clearHwrTimer();
+    };
+  }, []);
 
   if (width <= 0 || height <= 0) return null;
 
@@ -284,6 +393,104 @@ export function PageDrawingLayer({
     }, 420);
   }
 
+  function scheduleHandwritingRecognition(item: PendingClusterItem) {
+    clearHwrTimer();
+    if (!brush.autoText || !onReplaceStrokes) return;
+
+    // Group adjacent strokes drawn quickly together (supports multi-stroke letters like H, t, F, 中)
+    const prevCluster = clusterRef.current;
+    let shouldGroup = false;
+    if (prevCluster.length > 0 && prevCluster.length < 16) {
+      const prevBounds = computeStrokeBounds(prevCluster.map((c) => c.stroke));
+      const currBounds = computeStrokeBounds([item.stroke]);
+      if (prevBounds && currBounds) {
+        const padX = Math.max(0.08, (prevBounds[1][0] - prevBounds[0][0]) * 0.9);
+        const padY = Math.max(0.06, (prevBounds[1][1] - prevBounds[0][1]) * 0.9);
+        const nearX = currBounds[0][0] <= prevBounds[1][0] + padX && currBounds[1][0] >= prevBounds[0][0] - padX;
+        const nearY = currBounds[0][1] <= prevBounds[1][1] + padY && currBounds[1][1] >= prevBounds[0][1] - padY;
+        shouldGroup = nearX && nearY;
+      }
+    }
+    clusterRef.current = shouldGroup ? [...prevCluster, item] : [item];
+    const snapshot = clusterRef.current.slice();
+    const lang = brush.handwritingLang;
+    const font = brush.handwritingFont;
+    const color = brush.color;
+    const size = brush.size;
+
+    hwrTimerRef.current = window.setTimeout(() => {
+      if (isPointerDown.current) return;
+      clusterRef.current = [];
+      const bounds = computeStrokeBounds(snapshot.map((c) => c.stroke));
+      if (!bounds) return;
+      const boxW = (bounds[1][0] - bounds[0][0]) * width;
+      const boxH = (bounds[1][1] - bounds[0][1]) * height;
+      // Skip tiny dots or giant page-wide underlines
+      if (Math.max(boxW, boxH) < 16 || (boxW > width * 0.72 && boxH < 28)) return;
+
+      void recognizeHandwritingStrokes({
+        width,
+        height,
+        language: lang,
+        strokes: snapshot.map((c) => c.timedPoints),
+      }).then((candidates) => {
+        if (!candidates.length || isPointerDown.current) return;
+        const preferred = candidates.find((c) => /[\p{L}\p{N}]/u.test(c)) ?? candidates[0];
+        const ordered = [preferred, ...candidates.filter((c) => c !== preferred)].slice(0, 5);
+        const textStrokeId = `t_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
+        const textStroke: DrawingStroke = {
+          id: textStrokeId,
+          tool: "text",
+          color,
+          size,
+          opacity: 0.98,
+          points: [bounds[0], bounds[1]],
+          text: ordered[0],
+          font,
+        };
+        onReplaceStrokes(
+          snapshot.map((c) => c.stroke.id),
+          [textStroke],
+        );
+        setCandidateBar({
+          textStrokeId,
+          activeText: ordered[0],
+          candidates: ordered,
+          originalStrokes: snapshot.map((c) => c.stroke),
+          bounds,
+          color,
+          size,
+          font,
+        });
+        onStrokeRefined?.(`已纠字为「${ordered[0]}」`);
+      });
+    }, 620);
+  }
+
+  function handleSelectCandidate(choice: string) {
+    if (!candidateBar || !onReplaceStrokes) return;
+    const updated: DrawingStroke = {
+      id: candidateBar.textStrokeId,
+      tool: "text",
+      color: candidateBar.color,
+      size: candidateBar.size,
+      opacity: 0.98,
+      points: [candidateBar.bounds[0], candidateBar.bounds[1]],
+      text: choice,
+      font: candidateBar.font,
+    };
+    onReplaceStrokes([candidateBar.textStrokeId], [updated]);
+    setCandidateBar({ ...candidateBar, activeText: choice });
+    onStrokeRefined?.(`已切换为「${choice}」`);
+  }
+
+  function handleRestoreRawInk() {
+    if (!candidateBar || !onReplaceStrokes) return;
+    onReplaceStrokes([candidateBar.textStrokeId], candidateBar.originalStrokes);
+    setCandidateBar(null);
+    onStrokeRefined?.("已还原手写笔迹");
+  }
+
   function handlePointerDown(event: React.PointerEvent<SVGSVGElement>) {
     if (!isDrawingActive || event.button !== 0) return;
     event.preventDefault();
@@ -291,33 +498,56 @@ export function PageDrawingLayer({
     isPointerDown.current = true;
     snappedShapeRef.current = null;
     setDraftSnapped(false);
+    setCandidateBar(null);
     erasedInDrag.current.clear();
     clearHoldTimer();
+    clearHwrTimer();
     event.currentTarget.setPointerCapture(event.pointerId);
     const point = toNormalized(event);
     if (brush.tool === "eraser") {
       tryEraseAt(point[0], point[1]);
       return;
     }
-    draftPointsRef.current = [point];
-    setDraftPoints([point]);
+    if (brush.tool === "pen" && brush.smartInk) {
+      if (!stabilizerRef.current) stabilizerRef.current = createLiveStrokeStabilizer();
+      stabilizerRef.current.reset();
+      const filteredPx = stabilizerRef.current.filter(point[0] * width, point[1] * height, event.timeStamp);
+      const startNorm: [number, number] = [
+        Math.max(0, Math.min(1, filteredPx[0] / width)),
+        Math.max(0, Math.min(1, filteredPx[1] / height)),
+      ];
+      draftPointsRef.current = [startNorm];
+      draftTimedRef.current = [[startNorm[0], startNorm[1], event.timeStamp]];
+      setDraftPoints([startNorm]);
+    } else {
+      draftPointsRef.current = [point];
+      draftTimedRef.current = [[point[0], point[1], event.timeStamp]];
+      setDraftPoints([point]);
+    }
   }
 
   function handlePointerMove(event: React.PointerEvent<SVGSVGElement>) {
     if (!isDrawingActive || !isPointerDown.current) return;
     event.preventDefault();
-    const point = toNormalized(event);
+    const rawPoint = toNormalized(event);
     if (brush.tool === "eraser") {
-      tryEraseAt(point[0], point[1]);
+      tryEraseAt(rawPoint[0], rawPoint[1]);
       return;
+    }
+    let point = rawPoint;
+    if (brush.tool === "pen" && brush.smartInk && stabilizerRef.current) {
+      const filteredPx = stabilizerRef.current.filter(rawPoint[0] * width, rawPoint[1] * height, event.timeStamp);
+      point = [
+        Math.max(0, Math.min(1, filteredPx[0] / width)),
+        Math.max(0, Math.min(1, filteredPx[1] / height)),
+      ];
     }
     const prev = draftPointsRef.current;
     const last = prev[prev.length - 1];
     if (last) {
       const dx = (point[0] - last[0]) * width;
       const dy = (point[1] - last[1]) * height;
-      // Ignore tiny micro-tremor once already snapped unless user deliberately moves away
-      const minSq = snappedShapeRef.current ? 49 : 3.5;
+      const minSq = snappedShapeRef.current ? 49 : 3.2;
       if (dx * dx + dy * dy < minSq) return;
     }
     if (prev.length >= 3500) return;
@@ -327,6 +557,7 @@ export function PageDrawingLayer({
     }
     const next = [...prev, point];
     draftPointsRef.current = next;
+    draftTimedRef.current = [...draftTimedRef.current, [rawPoint[0], rawPoint[1], event.timeStamp]];
     setDraftPoints(next);
     scheduleHoldToSnap();
   }
@@ -343,6 +574,8 @@ export function PageDrawingLayer({
       return;
     }
     const rawPoints = draftPointsRef.current;
+    const timedPoints = draftTimedRef.current;
+    const wasSnappedShape = snappedShapeRef.current;
     if (rawPoints.length > 0) {
       const isHighlighter = brush.tool === "highlighter";
       let finalPoints = rawPoints;
@@ -350,8 +583,8 @@ export function PageDrawingLayer({
 
       if (!isHighlighter && brush.smartInk) {
         strokeStyle = "calligraphy";
-        if (snappedShapeRef.current) {
-          onStrokeRefined?.(snapShapeFeedbackLabel(snappedShapeRef.current));
+        if (wasSnappedShape) {
+          onStrokeRefined?.(snapShapeFeedbackLabel(wasSnappedShape));
         } else if (rawPoints.length >= 5) {
           const result = refineHandwritingStroke(rawPoints, width, height, { allowShapeSnap: false });
           finalPoints = result.points;
@@ -373,9 +606,15 @@ export function PageDrawingLayer({
         style: strokeStyle,
       };
       onAddStroke(stroke);
+
+      // Trigger real handwriting recognition auto-correct for non-snapped pen strokes
+      if (!isHighlighter && !wasSnappedShape && brush.autoText && timedPoints.length >= 4) {
+        scheduleHandwritingRecognition({ stroke, timedPoints });
+      }
     }
     snappedShapeRef.current = null;
     draftPointsRef.current = [];
+    draftTimedRef.current = [];
     setDraftSnapped(false);
     setDraftPoints([]);
   }
@@ -389,62 +628,135 @@ export function PageDrawingLayer({
   const isDraftCalligraphy = brush.tool === "pen" && brush.smartInk && draftPoints.length >= 2;
 
   return (
-    <svg
-      className={`page-drawing-overlay ${isDrawingActive ? "is-interactive" : ""} ${cursorClass}`}
-      viewBox={`0 0 ${width} ${height}`}
-      preserveAspectRatio="none"
-      onPointerDown={handlePointerDown}
-      onPointerMove={handlePointerMove}
-      onPointerUp={finishStroke}
-      onPointerCancel={finishStroke}
-    >
-      {strokes.map((stroke) => {
-        if (stroke.tool === "pen" && stroke.style === "calligraphy" && stroke.points.length >= 2) {
+    <>
+      <svg
+        className={`page-drawing-overlay ${isDrawingActive ? "is-interactive" : ""} ${cursorClass}`}
+        viewBox={`0 0 ${width} ${height}`}
+        preserveAspectRatio="none"
+        onPointerDown={handlePointerDown}
+        onPointerMove={handlePointerMove}
+        onPointerUp={finishStroke}
+        onPointerCancel={finishStroke}
+      >
+        {strokes.map((stroke) => {
+          if (stroke.tool === "text" && stroke.text) {
+            const { cx, cy, fontSize } = measureGlyphPlacement(
+              stroke.points,
+              stroke.text,
+              width,
+              height,
+              stroke.size,
+              scaleFactor,
+            );
+            return (
+              <text
+                key={stroke.id}
+                x={cx}
+                y={cy}
+                fill={stroke.color}
+                fillOpacity={stroke.opacity}
+                fontSize={fontSize}
+                fontFamily={HANDWRITING_FONT_STACKS[stroke.font ?? "handwriting"]}
+                fontWeight={500}
+                textAnchor="middle"
+                dominantBaseline="central"
+                data-hwr-glyph={stroke.text}
+                style={{ userSelect: "none" }}
+              >
+                {stroke.text}
+              </text>
+            );
+          }
+          if (stroke.tool === "pen" && stroke.style === "calligraphy" && stroke.points.length >= 2) {
+            return (
+              <path
+                key={stroke.id}
+                d={buildCalligraphySvgPath(stroke.points, width, height, stroke.size, scaleFactor, true)}
+                fill={stroke.color}
+                fillOpacity={stroke.opacity}
+                stroke="none"
+              />
+            );
+          }
           return (
             <path
               key={stroke.id}
-              d={buildCalligraphySvgPath(stroke.points, width, height, stroke.size, scaleFactor, true)}
-              fill={stroke.color}
-              fillOpacity={stroke.opacity}
-              stroke="none"
+              d={buildSmoothSvgPath(stroke.points, width, height)}
+              fill="none"
+              stroke={stroke.color}
+              strokeWidth={stroke.size * scaleFactor}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              strokeOpacity={stroke.opacity}
+              style={stroke.tool === "highlighter" ? { mixBlendMode: "multiply" } : undefined}
             />
           );
-        }
-        return (
-          <path
-            key={stroke.id}
-            d={buildSmoothSvgPath(stroke.points, width, height)}
-            fill="none"
-            stroke={stroke.color}
-            strokeWidth={stroke.size * scaleFactor}
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            strokeOpacity={stroke.opacity}
-            style={stroke.tool === "highlighter" ? { mixBlendMode: "multiply" } : undefined}
-          />
-        );
-      })}
-      {draftPoints.length > 0 && brush.tool !== "eraser" && (
-        isDraftCalligraphy ? (
-          <path
-            d={buildCalligraphySvgPath(draftPoints, width, height, brush.size, scaleFactor, draftSnapped)}
-            fill={brush.color}
-            fillOpacity={0.96}
-            stroke="none"
-          />
-        ) : (
-          <path
-            d={buildSmoothSvgPath(draftPoints, width, height)}
-            fill="none"
-            stroke={brush.color}
-            strokeWidth={(brush.tool === "highlighter" ? brush.size * 2.8 : brush.size) * scaleFactor}
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            strokeOpacity={brush.tool === "highlighter" ? 0.36 : 0.96}
-            style={brush.tool === "highlighter" ? { mixBlendMode: "multiply" } : undefined}
-          />
-        )
+        })}
+        {draftPoints.length > 0 && brush.tool !== "eraser" && (
+          isDraftCalligraphy ? (
+            <path
+              d={buildCalligraphySvgPath(draftPoints, width, height, brush.size, scaleFactor, draftSnapped)}
+              fill={brush.color}
+              fillOpacity={0.96}
+              stroke="none"
+            />
+          ) : (
+            <path
+              d={buildSmoothSvgPath(draftPoints, width, height)}
+              fill="none"
+              stroke={brush.color}
+              strokeWidth={(brush.tool === "highlighter" ? brush.size * 2.8 : brush.size) * scaleFactor}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              strokeOpacity={brush.tool === "highlighter" ? 0.36 : 0.96}
+              style={brush.tool === "highlighter" ? { mixBlendMode: "multiply" } : undefined}
+            />
+          )
+        )}
+      </svg>
+
+      {candidateBar && isDrawingActive && (
+        <div
+          className="hwr-candidate-bar"
+          role="toolbar"
+          aria-label={t("手写纠字候选")}
+          style={{
+            left: `${Math.max(8, Math.min(84, ((candidateBar.bounds[0][0] + candidateBar.bounds[1][0]) / 2) * 100))}%`,
+            top: `${Math.max(2, candidateBar.bounds[0][1] * 100)}%`,
+          }}
+          onPointerDown={(e) => e.stopPropagation()}
+        >
+          <Sparkles size={12} className="hwr-candidate-icon" aria-hidden="true" />
+          {candidateBar.candidates.map((cand) => (
+            <button
+              key={cand}
+              type="button"
+              className={`hwr-candidate-btn ${candidateBar.activeText === cand ? "is-active" : ""}`}
+              onClick={() => handleSelectCandidate(cand)}
+            >
+              {cand}
+            </button>
+          ))}
+          <span className="hwr-candidate-sep" aria-hidden="true" />
+          <button
+            type="button"
+            className="hwr-candidate-restore"
+            title={t("还原手写笔迹")}
+            onClick={handleRestoreRawInk}
+          >
+            <RotateCcw size={11} aria-hidden="true" />
+            <span>{t("还原")}</span>
+          </button>
+          <button
+            type="button"
+            className="hwr-candidate-close"
+            aria-label={t("关闭")}
+            onClick={() => setCandidateBar(null)}
+          >
+            <X size={11} />
+          </button>
+        </div>
       )}
-    </svg>
+    </>
   );
 }

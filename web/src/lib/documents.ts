@@ -109,15 +109,18 @@ export async function loadDocumentPreview(id: string, format: StoredDocument["fo
 }
 
 export type DrawingTool = "pen" | "highlighter" | "eraser";
+export type HandwritingFont = "handwriting" | "sans" | "serif" | "mono";
 
 export type DrawingStroke = {
   id: string;
-  tool: "pen" | "highlighter";
+  tool: "pen" | "highlighter" | "text";
   color: string;
   size: number;
   opacity: number;
   points: [number, number][];
   style?: "calligraphy" | "mono";
+  text?: string;
+  font?: HandwritingFont;
 };
 
 export type HighlightColor = "yellow" | "green" | "blue" | "rose";

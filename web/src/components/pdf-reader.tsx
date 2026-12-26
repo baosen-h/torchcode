@@ -81,6 +81,7 @@ type Props = {
   brush: DrawingBrushState;
   onAddStroke: (pageKey: string, stroke: DrawingStroke) => void;
   onEraseStroke: (pageKey: string, strokeId: string) => void;
+  onReplaceStrokes?: (pageKey: string, removeIds: string[], replacements: DrawingStroke[]) => void;
   onStrokeRefined?: (label: string) => void;
 };
 
@@ -315,6 +316,7 @@ export function PdfReader({
   brush,
   onAddStroke,
   onEraseStroke,
+  onReplaceStrokes,
   onStrokeRefined,
 }: Props) {
   const container = useRef<HTMLDivElement>(null);
@@ -838,6 +840,7 @@ export function PdfReader({
                     brush={brush}
                     onAddStroke={(stroke) => onAddStroke(String(pageNumber), stroke)}
                     onEraseStroke={(strokeId) => onEraseStroke(String(pageNumber), strokeId)}
+                    onReplaceStrokes={(removeIds, replacements) => onReplaceStrokes?.(String(pageNumber), removeIds, replacements)}
                     onStrokeRefined={onStrokeRefined}
                   />
                   {layout.gaps.map((gap) => (

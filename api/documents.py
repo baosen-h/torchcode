@@ -10,6 +10,7 @@ import subprocess
 import tempfile
 from typing import Literal
 from urllib.parse import quote
+from urllib.request import Request as UrlRequest, urlopen
 from uuid import uuid4
 from zipfile import BadZipFile, ZipFile
 
@@ -56,12 +57,21 @@ class ReadingProgress(BaseModel):
 
 class DrawingStroke(BaseModel):
     id: str = Field(min_length=1, max_length=64)
-    tool: Literal["pen", "highlighter"] = "pen"
+    tool: Literal["pen", "highlighter", "text"] = "pen"
     color: str = Field(min_length=3, max_length=32)
     size: float = Field(ge=0.5, le=48.0)
     opacity: float = Field(default=1.0, ge=0.05, le=1.0)
     points: list[list[float]] = Field(min_length=1, max_length=4000)
     style: Literal["calligraphy", "mono"] | None = None
+    text: str | None = Field(default=None, max_length=240)
+    font: Literal["handwriting", "sans", "serif", "mono"] | None = None
+
+
+class HandwritingRecognizeRequest(BaseModel):
+    width: int = Field(ge=32, le=4096)
+    height: int = Field(ge=32, le=4096)
+    language: Literal["zh-Hans", "en"] = "zh-Hans"
+    ink: list[list[list[float]]] = Field(min_length=1, max_length=40)
 
 
 class TextHighlight(BaseModel):
@@ -398,14 +408,21 @@ def create_document_router(workspace):
                 ]
                 if not compact_points:
                     continue
-                result.append({
+                item = {
                     "id": stroke.id,
                     "tool": stroke.tool,
                     "color": stroke.color,
                     "size": round(stroke.size, 2),
                     "opacity": round(stroke.opacity, 2),
                     "points": compact_points,
-                })
+                }
+                if stroke.style:
+                    item["style"] = stroke.style
+                if stroke.text:
+                    item["text"] = stroke.text.strip()[:240]
+                if stroke.font:
+                    item["font"] = stroke.font
+                result.append(item)
             return result
 
         cleaned_pages: dict[str, list[dict]] = {}
@@ -454,6 +471,9 @@ def create_document_router(workspace):
                 "height": ah,
                 "paper": area.paper,
                 "text": area.text,
+                "font_family": area.font_family,
+                "font_size": int(area.font_size),
+                "text_color": area.text_color,
                 "strokes": compact_stroke_list(area.strokes),
                 "images": [
                     u.strip()[:512]
@@ -494,6 +514,63 @@ def create_document_router(workspace):
             values = [value if field == "category_id" else value or "" for field, value in fields.items()]
             database.execute(f"UPDATE documents SET {assignments} WHERE id = ?", (*values, identifier))
             return dict(find_document(database, identifier, METADATA_COLUMNS))
+
+    def _call_google_hwr(body: HandwritingRecognizeRequest) -> dict:
+        sanitized_ink = []
+        for stroke in body.ink[:40]:
+            if len(stroke) < 2:
+                continue
+            xs = [round(float(v), 1) for v in stroke[0][:1500]]
+            ys = [round(float(v), 1) for v in stroke[1][:1500]]
+            n = min(len(xs), len(ys))
+            if n < 2:
+                continue
+            if len(stroke) >= 3 and len(stroke[2]) >= n:
+                ts = [max(0, int(round(float(v)))) for v in stroke[2][:n]]
+            else:
+                ts = [idx * 16 for idx in range(n)]
+            sanitized_ink.append([xs[:n], ys[:n], ts])
+        if not sanitized_ink:
+            return {"candidates": [], "engine": "empty"}
+        payload = json.dumps({
+            "options": "enable_pre_space",
+            "requests": [{
+                "writing_guide": {
+                    "writing_area_width": body.width,
+                    "writing_area_height": body.height,
+                },
+                "ink": sanitized_ink,
+                "language": body.language,
+            }],
+        }).encode("utf-8")
+        req = UrlRequest(
+            "https://inputtools.google.com/request?ime=handwriting&app=mobilesearch&cs=1&oe=UTF-8",
+            data=payload,
+            headers={"Content-Type": "application/json", "User-Agent": "TorchCode/1.0"},
+        )
+        try:
+            with urlopen(req, timeout=4.5) as resp:
+                data = json.loads(resp.read().decode("utf-8"))
+        except Exception:
+            return {"candidates": [], "engine": "unavailable"}
+        raw_candidates: list[str] = []
+        if isinstance(data, list) and len(data) >= 2 and data[0] == "SUCCESS":
+            groups = data[1]
+            if isinstance(groups, list) and groups and isinstance(groups[0], list) and len(groups[0]) >= 2:
+                raw_candidates = [str(c).strip() for c in groups[0][1] if str(c).strip()]
+        seen: set[str] = set()
+        deduped: list[str] = []
+        for c in raw_candidates:
+            if c not in seen:
+                seen.add(c)
+                deduped.append(c)
+            if len(deduped) >= 6:
+                break
+        return {"candidates": deduped, "engine": "google-hwr"}
+
+    @router.post("/handwriting/recognize")
+    async def recognize_handwriting(body: HandwritingRecognizeRequest):
+        return await run_in_threadpool(_call_google_hwr, body)
 
     @router.delete("/{identifier}")
     def delete_document(identifier: str):

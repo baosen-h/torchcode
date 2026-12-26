@@ -14,6 +14,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -352,7 +353,15 @@ def test_pdf_answer_area_no_overlap_and_selectable(page: Page, base_url: str, ap
     assert ta_style["fontSize"] == "20px", f"Font size 20px not applied: {ta_style}"
     assert ta_style["color"] == "rgb(245, 158, 11)", f"Amber color not applied: {ta_style}"
 
-    # Verify Smart Ink calligraphy & stroke beautification in Drawing Tool Panel
+    # Verify Smart Ink (1eurofilter + fit-curve + perfect-freehand) AND Handwriting Auto-Correct
+    page.route(
+        "**/api/documents/handwriting/recognize",
+        lambda route: route.fulfill(
+            status=200,
+            content_type="application/json",
+            body='{"candidates":["W","w","M"],"engine":"mock-hwr"}',
+        ),
+    )
     page.locator("button.reader-tool-btn", has_text="涂鸦").first.click()
     page.wait_for_selector(".drawing-smart-toggle.is-active", timeout=5000)
     svg_box = page.locator("svg.page-drawing-overlay.is-interactive").first.bounding_box()
@@ -368,10 +377,19 @@ def test_pdf_answer_area_no_overlap_and_selectable(page: Page, base_url: str, ap
     for nx, ny in w_pts[1:]:
         page.mouse.move(svg_box["x"] + svg_box["width"] * nx, svg_box["y"] + svg_box["height"] * ny, steps=2)
     page.mouse.up()
-    page.wait_for_timeout(300)
+    page.wait_for_timeout(200)
     calligraphy_count = page.locator("svg.page-drawing-overlay path[stroke='none'][fill='#3b82f6']").count()
     assert calligraphy_count >= 1, "Expected perfect-freehand filled calligraphic path after Smart Ink stroke"
-    assert page.locator(".drawing-refine-badge", has_text="已美化笔锋").is_visible(), "Expected Smart Ink refine badge"
+    # Wait for HWR auto-correct to convert the messy 'w' into a crisp glyph + floating candidate bar
+    page.wait_for_selector("svg.page-drawing-overlay text[data-hwr-glyph='W']", timeout=5000)
+    page.wait_for_selector(".hwr-candidate-bar", timeout=3000)
+    # Switch candidate W -> w (case-sensitive exact match) and verify live update, then restore raw calligraphic ink
+    page.locator(".hwr-candidate-btn", has_text=re.compile(r"^w$")).first.click()
+    page.wait_for_selector("svg.page-drawing-overlay text[data-hwr-glyph='w']", timeout=3000)
+    page.locator(".hwr-candidate-restore").first.click()
+    page.wait_for_timeout(150)
+    assert page.locator("svg.page-drawing-overlay path[stroke='none'][fill='#3b82f6']").count() >= 1, "Restore should bring back calligraphic stroke"
+    page.unroute("**/api/documents/handwriting/recognize")
 
 
 

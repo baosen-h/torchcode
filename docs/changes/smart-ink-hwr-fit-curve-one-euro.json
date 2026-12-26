@@ -1,0 +1,57 @@
+{
+  "change": {
+    "id": "smart-ink-hwr-fit-curve-one-euro",
+    "date": "2026-12-26",
+    "title": {
+      "zh-CN": "画笔接入 1eurofilter 实时稳笔、fit-curve 贝塞尔拟合与手写自动纠字（含候选切换与一键还原）",
+      "en": "Upgrade Smart Ink with 1eurofilter stabilization, fit-curve Bézier fitting, and real handwriting auto-correction"
+    },
+    "summary": {
+      "zh-CN": "响应许愿 `6a4f7433b7d2` 体验反馈，全面引入成熟开源依赖而非从零手写：1) 接入 `1eurofilter`（实时自适应低通稳笔）+ `fit-curve`（Philip Schneider 经典三次贝塞尔拟合）+ `perfect-freehand` 变宽笔锋渲染；2) 接入真实手写识别（优先浏览器原生 W3C Handwriting Recognition API，通用走后端代理 `POST /api/documents/handwriting/recognize` 对接 Google HWR，支持中英与数学字母如 `W`/`w`），写完停顿 0.6s 自动规整为工整手写/衬线/无衬线字形，并在旁弹出候选切换与「还原原笔迹」浮条；3) 同步修复 `api/documents.py` 保存注解时持久化 `style`/`text`/`font` 与答题区 `font_family`/`font_size`/`text_color`，并补全 PDF 导出与 Web AI 截图渲染。",
+      "en": "Addressed feedback on wish `6a4f7433b7d2` by integrating battle-tested open-source libraries: 1) Added `1eurofilter` real-time pointer stabilization and `fit-curve` (Philip Schneider cubic Bézier fitting) alongside `perfect-freehand` calligraphic ink; 2) Added real handwriting recognition (native W3C Handwriting Recognition API fast path + FastAPI proxy `POST /api/documents/handwriting/recognize` to Google HWR) that auto-neatens painted letters/words (e.g. crooked `W`/`w`) into crisp script/serif/sans glyphs with an inline candidate switcher & instant ink restore; 3) Persisted stroke `style`/`text`/`font` and Answer Area typography fields in `api/documents.py` with full PDF export & Playwright E2E coverage."
+    }
+  },
+  "problem": {
+    "key": "torchcode-build.one-euro-adaptive-filter",
+    "title": "实现自适应速度低通滤波器（1€ Filter 核心步进）",
+    "title_en": "Implement the 1€ Adaptive Low-Pass Pointer Filter",
+    "difficulty": "Medium",
+    "categories": [
+      "算法与数据结构/计算几何与信号平滑",
+      "Web 开发与数据工程/前端界面与交互设计"
+    ],
+    "description": "在实时手写画板中，固定权重的平滑滤镜要么抖动去不干净、要么快写时严重滞后。Géry Casiez 提出的 **1€ Filter（One-Euro Filter）** 会根据当前运动速度动态提高截止频率：慢写稳如磐石、快写几乎零延迟。请实现 `one_euro_filter_series(values, dt, min_cutoff=1.0, beta=0.01, d_cutoff=1.0)` 对一维坐标序列进行滤波。\n\n### 核心公式\n- 平滑系数：$\\alpha(f_c) = \\frac{1}{1 + \\frac{1}{2 \\pi f_c \\Delta t}}$\n- 原始导数：$d_i = \\frac{x_i - \\hat{x}_{i-1}}{\\Delta t}$，滤波后导数：$\\hat{d}_i = \\alpha(d\\_cutoff) \\cdot d_i + (1 - \\alpha(d\\_cutoff)) \\cdot \\hat{d}_{i-1}$\n- 自适应截止频率：$f_c = min\\_cutoff + beta \\cdot |\\hat{d}_i|$，输出：$\\hat{x}_i = \\alpha(f_c) \\cdot x_i + (1 - \\alpha(f_c)) \\cdot \\hat{x}_{i-1}$\n\n### 函数签名\n```python\ndef one_euro_filter_series(\n    values: list[float],\n    dt: float,\n    min_cutoff: float = 1.0,\n    beta: float = 0.01,\n    d_cutoff: float = 1.0,\n) -> list[float]:\n    pass\n```\n\n### 行为要求\n- 空列表返回 `[]`；首元素直接输出 `float(values[0])`，初始滤波导数 $\\hat{d}_0 = 0.0$\n- `dt <= 0` 时抛出 `ValueError`\n- 返回与 `values` 等长的浮点列表，不修改输入列表",
+    "description_en": "Fixed low-pass filters trade off jitter removal against high-speed lag in digital ink apps. Implement Géry Casiez's **1€ Filter** (`one_euro_filter_series`) which raises its cutoff frequency proportionally to filtered velocity.\n\n### Formula\n- $\\alpha(f_c) = \\frac{1}{1 + 1 / (2 \\pi f_c \\Delta t)}$\n- $d_i = (x_i - \\hat{x}_{i-1}) / \\Delta t$, $\\hat{d}_i = \\alpha(d\\_cutoff) d_i + (1 - \\alpha(d\\_cutoff)) \\hat{d}_{i-1}$\n- $f_c = min\\_cutoff + beta \\cdot |\\hat{d}_i|$, $\\hat{x}_i = \\alpha(f_c) x_i + (1 - \\alpha(f_c)) \\hat{x}_{i-1}$\n\n### Signature\n```python\ndef one_euro_filter_series(\n    values: list[float],\n    dt: float,\n    min_cutoff: float = 1.0,\n    beta: float = 0.01,\n    d_cutoff: float = 1.0,\n) -> list[float]:\n    pass\n```\n\n### Requirements\n- Return `[]` for empty input; first output equals `float(values[0])` with initial filtered derivative `0.0`\n- Raise `ValueError` if `dt <= 0`\n- Return a new list of floats without mutating `values`",
+    "examples": [
+      {
+        "input": "one_euro_filter_series([10.0, 10.0, 10.0], dt=0.016)",
+        "output": "[10.0, 10.0, 10.0]",
+        "explanation": "静止信号无速度、无偏移，输出恒为 10.0。",
+        "explanation_en": "A constant signal remains invariant at 10.0."
+      }
+    ],
+    "initial_code": "import math\n\n# ✏️ YOUR IMPLEMENTATION HERE\n\ndef one_euro_filter_series(\n    values: list[float],\n    dt: float,\n    min_cutoff: float = 1.0,\n    beta: float = 0.01,\n    d_cutoff: float = 1.0,\n) -> list[float]:\n    pass\n",
+    "solution": "### 核心思路\n用一阶指数滑动平均先平滑速度估计 $\\hat{d}_i$，再按速度幅值线性抬高位置滤波器的截止频率 $f_c$，兼顾慢速消抖与快速低延迟。\n\n### 完整代码\n```python\nimport math\n\ndef _alpha(cutoff: float, dt: float) -> float:\n    tau = 1.0 / (2.0 * math.pi * cutoff)\n    return 1.0 / (1.0 + tau / dt)\n\ndef one_euro_filter_series(\n    values: list[float],\n    dt: float,\n    min_cutoff: float = 1.0,\n    beta: float = 0.01,\n    d_cutoff: float = 1.0,\n) -> list[float]:\n    if dt <= 0:\n        raise ValueError(\"dt must be positive\")\n    if not values:\n        return []\n    x_hat = float(values[0])\n    dx_hat = 0.0\n    out = [x_hat]\n    a_d = _alpha(d_cutoff, dt)\n    for raw in values[1:]:\n        x = float(raw)\n        dx = (x - x_hat) / dt\n        dx_hat = a_d * dx + (1.0 - a_d) * dx_hat\n        cutoff = min_cutoff + beta * abs(dx_hat)\n        a_x = _alpha(cutoff, dt)\n        x_hat = a_x * x + (1.0 - a_x) * x_hat\n        out.append(x_hat)\n    return out\n```\n\n### 复杂度分析\n时间 `O(n)`，空间 `O(n)`。",
+    "solution_en": "### Core Idea\nSmooth the velocity estimate via exponential smoothing, then scale the position cutoff linearly with `|dx_hat|` so slow jitter is suppressed while fast strokes track tightly.\n\n### Complete Code\n```python\nimport math\n\ndef _alpha(cutoff: float, dt: float) -> float:\n    tau = 1.0 / (2.0 * math.pi * cutoff)\n    return 1.0 / (1.0 + tau / dt)\n\ndef one_euro_filter_series(\n    values: list[float],\n    dt: float,\n    min_cutoff: float = 1.0,\n    beta: float = 0.01,\n    d_cutoff: float = 1.0,\n) -> list[float]:\n    if dt <= 0:\n        raise ValueError(\"dt must be positive\")\n    if not values:\n        return []\n    x_hat = float(values[0])\n    dx_hat = 0.0\n    out = [x_hat]\n    a_d = _alpha(d_cutoff, dt)\n    for raw in values[1:]:\n        x = float(raw)\n        dx = (x - x_hat) / dt\n        dx_hat = a_d * dx + (1.0 - a_d) * dx_hat\n        cutoff = min_cutoff + beta * abs(dx_hat)\n        a_x = _alpha(cutoff, dt)\n        x_hat = a_x * x + (1.0 - a_x) * x_hat\n        out.append(x_hat)\n    return out\n```\n\n### Complexity Analysis\nTime `O(n)`, space `O(n)`.",
+    "test_cases": [
+      {
+        "id": "constant_signal_invariant",
+        "name": "静止恒定信号保持不变",
+        "enabled": true,
+        "code": "assert one_euro_filter_series([5.0, 5.0, 5.0, 5.0], 0.016) == [5.0, 5.0, 5.0, 5.0]"
+      },
+      {
+        "id": "dampens_high_freq_jitter_and_tracks_fast_ramp",
+        "name": "抑制小幅高频抖动且快速阶跃时更高 beta 响应更快",
+        "enabled": true,
+        "code": "jitter = [0.0, 2.0, -2.0, 2.0, -2.0, 2.0]\nsmoothed = one_euro_filter_series(jitter, 0.016, min_cutoff=1.0, beta=0.0)\nassert max(abs(v) for v in smoothed[1:]) < 1.0\nslow = one_euro_filter_series([0.0, 100.0, 200.0], 0.016, min_cutoff=1.0, beta=0.0)\nfast = one_euro_filter_series([0.0, 100.0, 200.0], 0.016, min_cutoff=1.0, beta=0.2)\nassert fast[-1] > slow[-1]"
+      },
+      {
+        "id": "invalid_dt_raises",
+        "name": "非正时间步长抛出 ValueError",
+        "enabled": true,
+        "code": "try:\n    one_euro_filter_series([1.0], 0.0)\n    assert False\nexcept ValueError:\n    pass"
+      }
+    ]
+  }
+}

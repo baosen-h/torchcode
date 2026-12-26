@@ -256,6 +256,9 @@ export function DocumentReader({
     color: "#3b82f6",
     size: 4,
     smartInk: true,
+    autoText: true,
+    handwritingLang: "zh-Hans",
+    handwritingFont: "handwriting",
   });
   const [refineHint, setRefineHint] = useState("");
   const refineHintTimerRef = useRef<number | undefined>(undefined);
@@ -613,6 +616,18 @@ export function DocumentReader({
         const nextList = list.filter((s) => s.id !== strokeId);
         if (nextList.length === list.length) return prev;
         return { ...prev, [pageKey]: nextList };
+      });
+    },
+    [commitAnnotations],
+  );
+
+  const handleReplaceStrokes = useCallback(
+    (pageKey: string, removeIds: string[], replacements: DrawingStroke[]) => {
+      const removeSet = new Set(removeIds);
+      commitAnnotations((prev) => {
+        const list = prev[pageKey] || [];
+        const kept = list.filter((s) => !removeSet.has(s.id));
+        return { ...prev, [pageKey]: [...kept, ...replacements] };
       });
     },
     [commitAnnotations],
@@ -1479,6 +1494,7 @@ export function DocumentReader({
                     brush={brush}
                     onAddStroke={handleAddStroke}
                     onEraseStroke={handleEraseStroke}
+                    onReplaceStrokes={handleReplaceStrokes}
                     onStrokeRefined={flashRefineHint}
                   />
                 </div>
@@ -1540,6 +1556,7 @@ export function DocumentReader({
                     brush={brush}
                     onAddStroke={(stroke) => handleAddStroke("text", stroke)}
                     onEraseStroke={(strokeId) => handleEraseStroke("text", strokeId)}
+                    onReplaceStrokes={(removeIds, replacements) => handleReplaceStrokes("text", removeIds, replacements)}
                     onStrokeRefined={flashRefineHint}
                   />
                   {computeSplicedLayout(currentPageAnswerAreas).gaps.map((gap) => (

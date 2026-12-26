@@ -218,6 +218,20 @@
   ],
   "changes": [
     {
+      "id": "smart-ink-hwr-fit-curve-one-euro",
+      "date": "2026-12-26",
+      "title": {
+        "zh-CN": "画笔接入 1eurofilter 实时稳笔、fit-curve 贝塞尔拟合与手写自动纠字（含候选切换与一键还原）",
+        "en": "Upgrade Smart Ink with 1eurofilter stabilization, fit-curve Bézier fitting, and real handwriting auto-correction"
+      },
+      "summary": {
+        "zh-CN": "响应许愿 `6a4f7433b7d2` 体验反馈，全面引入成熟开源依赖而非从零手写：1) 接入 `1eurofilter`（实时自适应低通稳笔）+ `fit-curve`（Philip Schneider 经典三次贝塞尔拟合）+ `perfect-freehand` 变宽笔锋渲染；2) 接入真实手写识别（优先浏览器原生 W3C Handwriting Recognition API，通用走后端代理 `POST /api/documents/handwriting/recognize` 对接 Google HWR，支持中英与数学字母如 `W`/`w`），写完停顿 0.6s 自动规整为工整手写/衬线/无衬线字形，并在旁弹出候选切换与「还原原笔迹」浮条；3) 同步修复 `api/documents.py` 保存注解时持久化 `style`/`text`/`font` 与答题区 `font_family`/`font_size`/`text_color`，并补全 PDF 导出与 Web AI 截图渲染。",
+        "en": "Addressed feedback on wish `6a4f7433b7d2` by integrating battle-tested open-source libraries: 1) Added `1eurofilter` real-time pointer stabilization and `fit-curve` (Philip Schneider cubic Bézier fitting) alongside `perfect-freehand` calligraphic ink; 2) Added real handwriting recognition (native W3C Handwriting Recognition API fast path + FastAPI proxy `POST /api/documents/handwriting/recognize` to Google HWR) that auto-neatens painted letters/words (e.g. crooked `W`/`w`) into crisp script/serif/sans glyphs with an inline candidate switcher & instant ink restore; 3) Persisted stroke `style`/`text`/`font` and Answer Area typography fields in `api/documents.py` with full PDF export & Playwright E2E coverage."
+      },
+      "problemKey": "torchcode-build.one-euro-adaptive-filter",
+      "problemId": "custom_fee9fbeb2e265cacbc33a73059b05733"
+    },
+    {
       "id": "purge-dead-daily-modules-units-and-legacy-refs",
       "date": "2026-12-26",
       "title": {

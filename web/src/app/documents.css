@@ -1284,6 +1284,105 @@
   font-size: 11px;
   font-weight: 550;
 }
+.drawing-smart-options {
+  display: grid;
+  gap: 5px;
+  padding-top: 2px;
+}
+.drawing-smart-seg {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 4px;
+}
+.drawing-smart-seg button {
+  height: 24px;
+  padding: 0 5px;
+  border-radius: 6px;
+  border: 1px solid #32323d;
+  background: #1b1b20;
+  color: #a9a7b6;
+  font-size: 11px;
+  cursor: pointer;
+  transition: background-color 110ms ease, border-color 110ms ease, color 110ms ease;
+}
+.drawing-smart-seg button:hover {
+  border-color: #4a4a58;
+  color: #f4f2fa;
+}
+.drawing-smart-seg button.is-active {
+  border-color: rgba(237, 137, 57, 0.65);
+  background: rgba(237, 137, 57, 0.16);
+  color: #ffd3ad;
+  font-weight: 600;
+}
+
+/* Floating handwriting auto-correct candidate bar */
+.hwr-candidate-bar {
+  position: absolute;
+  z-index: 10;
+  transform: translate(-50%, calc(-100% - 8px));
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 7px;
+  border-radius: 999px;
+  border: 1px solid rgba(237, 137, 57, 0.45);
+  background: rgba(24, 24, 30, 0.94);
+  backdrop-filter: blur(8px);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.42);
+  pointer-events: auto;
+  white-space: nowrap;
+}
+.hwr-candidate-icon {
+  color: var(--accent-warm, #ed8939);
+  margin-right: 1px;
+}
+.hwr-candidate-btn {
+  min-width: 24px;
+  height: 24px;
+  padding: 0 7px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: #e4e2ee;
+  font-size: 12.5px;
+  font-weight: 560;
+  cursor: pointer;
+}
+.hwr-candidate-btn:hover {
+  background: rgba(255, 255, 255, 0.09);
+}
+.hwr-candidate-btn.is-active {
+  border-color: rgba(237, 137, 57, 0.7);
+  background: rgba(237, 137, 57, 0.22);
+  color: #fff;
+}
+.hwr-candidate-sep {
+  width: 1px;
+  height: 14px;
+  background: #3a3a46;
+  margin: 0 2px;
+}
+.hwr-candidate-restore,
+.hwr-candidate-close {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  height: 22px;
+  padding: 0 6px;
+  border-radius: 999px;
+  border: 0;
+  background: transparent;
+  color: #a9a7b6;
+  font-size: 11px;
+  cursor: pointer;
+}
+.hwr-candidate-restore:hover,
+.hwr-candidate-close:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: #fff;
+}
 
 .drawing-section {
   display: grid;
