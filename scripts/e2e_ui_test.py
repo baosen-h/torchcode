@@ -226,6 +226,82 @@ def test_brand_editions_fonts_and_i18n(page: Page, base_url: str, _api_base: str
         assert page.evaluate("document.documentElement.lang") in {"en", "zh-CN"}
 
 
+def build_two_page_sample_pdf() -> bytes:
+    """Build a minimal valid 2-page PDF with real selectable text above & below page 1 midpoint."""
+    streams = [
+        b"BT /F1 18 Tf 72 680 Td (Page 1 Top Paragraph About Triton Kernels) Tj 0 -460 Td (Page 1 Bottom Paragraph Below Answer Gap) Tj ET",
+        b"BT /F1 18 Tf 72 720 Td (Page 2 Header Content Must Never Be Blocked) Tj ET",
+    ]
+    objects: list[bytes] = [
+        b"<< /Type /Catalog /Pages 2 0 R >>",
+        b"<< /Type /Pages /Kids [3 0 R 4 0 R] /Count 2 >>",
+        b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 5 0 R >> >> /Contents 6 0 R >>",
+        b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 5 0 R >> >> /Contents 7 0 R >>",
+        b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+        f"<< /Length {len(streams[0])} >>\nstream\n".encode("ascii") + streams[0] + b"\nendstream",
+        f"<< /Length {len(streams[1])} >>\nstream\n".encode("ascii") + streams[1] + b"\nendstream",
+    ]
+    out = bytearray(b"%PDF-1.4\n")
+    offsets = [0]
+    for i, obj in enumerate(objects, start=1):
+        offsets.append(len(out))
+        out.extend(f"{i} 0 obj\n".encode("ascii"))
+        out.extend(obj)
+        out.extend(b"\nendobj\n")
+    xref_pos = len(out)
+    out.extend(f"xref\n0 {len(objects) + 1}\n".encode("ascii"))
+    out.extend(b"0000000000 65535 f \n")
+    for off in offsets[1:]:
+        out.extend(f"{off:010d} 00000 n \n".encode("ascii"))
+    out.extend(f"trailer\n<< /Size {len(objects) + 1} /Root 1 0 R >>\nstartxref\n{xref_pos}\n%%EOF\n".encode("ascii"))
+    return bytes(out)
+
+
+def test_pdf_answer_area_no_overlap_and_selectable(page: Page, base_url: str, api_base: str) -> None:
+    pdf_bytes = build_two_page_sample_pdf()
+    api_request(api_base, "POST", "/api/documents?name=e2e-splice-check.pdf", pdf_bytes, "application/pdf")
+
+    page.goto(f"{base_url}/documents", wait_until="networkidle")
+    page.locator("text=e2e-splice-check").first.click()
+    page.wait_for_selector(".pdfViewer .page[data-page-number='1'] .textLayer span", state="attached", timeout=20000)
+    page.wait_for_selector(".pdfViewer .page[data-page-number='2']", state="attached", timeout=15000)
+    page.wait_for_timeout(500)
+
+    # Insert an Answer Area in the middle of Page 1
+    page.locator("button.reader-tool-btn", has_text="答题区").first.click()
+    page.wait_for_timeout(200)
+    page.locator("button", has_text="页中立即切开").first.click()
+    page.wait_for_timeout(700)
+
+    metrics = page.evaluate("""() => {
+        const p1 = document.querySelector('.pdfViewer .page[data-page-number="1"]');
+        const p2 = document.querySelector('.pdfViewer .page[data-page-number="2"]');
+        const underlay = document.querySelector('.pdf-splice-underlay-box');
+        const spans = Array.from(p1.querySelectorAll('.textLayer span')).map(s => ({
+            text: s.textContent,
+            translate: s.style.translate,
+            top: s.getBoundingClientRect().top,
+        }));
+        const uRect = underlay.getBoundingClientRect();
+        const p2Rect = p2.getBoundingClientRect();
+        const p1Z = Number(getComputedStyle(document.querySelector('.pdfViewer')).zIndex || 0);
+        const uZ = Number(getComputedStyle(document.querySelector('.pdf-splice-underlay-stage')).zIndex || 0);
+        return {
+            underlayBottom: uRect.bottom,
+            page2Top: p2Rect.top,
+            gapBetweenPages: p2Rect.top - uRect.bottom,
+            isSplicedClass: p1.classList.contains('is-spliced-page'),
+            viewerAboveUnderlay: p1Z > uZ,
+            spans,
+        };
+    }""")
+    assert metrics["isSplicedClass"], f"Page 1 missing is-spliced-page class: {metrics}"
+    assert metrics["viewerAboveUnderlay"], f"TextLayer viewer should be above splice underlay: {metrics}"
+    assert metrics["gapBetweenPages"] >= 10, f"Spliced page 1 overlapped page 2! {metrics}"
+    bottom_span = next((s for s in metrics["spans"] if "Bottom Paragraph" in (s["text"] or "")), None)
+    assert bottom_span and bottom_span["translate"], f"Text span below answer gap was not shifted: {metrics['spans']}"
+
+
 def test_lounge_and_architecture_pages(page: Page, base_url: str, _api_base: str) -> None:
     for route in ("/lounge", "/architecture", "/projects", "/study-plans"):
         page.goto(f"{base_url}{route}", wait_until="networkidle")
@@ -236,6 +312,7 @@ TESTS = [
     ("overview_cockpit", test_overview_cockpit),
     ("problems_selection_toolbar", test_problems_bank_and_selection_toolbar),
     ("documents_focused_webai", test_documents_selection_and_focused_webai),
+    ("pdf_answer_area_splice_layout_and_selection", test_pdf_answer_area_no_overlap_and_selectable),
     ("wishlist_long_feedback_paste", test_wishlist_long_feedback_paste_back),
     ("brand_editions_and_i18n", test_brand_editions_fonts_and_i18n),
     ("lounge_and_core_routes", test_lounge_and_architecture_pages),

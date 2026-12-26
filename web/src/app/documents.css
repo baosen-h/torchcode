@@ -1107,12 +1107,46 @@
 }
 .pdf-reader .pdfViewer {
   position: relative;
+  z-index: 2;
   padding-block: 16px 36px;
 }
 .pdf-reader .pdfViewer .page {
-  margin: 10px auto 16px !important;
+  margin-top: 10px !important;
+  margin-inline: auto !important;
+  margin-bottom: var(--pdf-splice-margin-bottom, 16px) !important;
   border: 0 !important;
   box-shadow: 0 6px 26px rgba(0, 0, 0, 0.45);
+}
+.pdf-reader .pdfViewer .page.is-spliced-page {
+  background: transparent !important;
+  box-shadow: none !important;
+  overflow: visible !important;
+}
+.pdf-reader .pdfViewer .page.is-spliced-page .canvasWrapper {
+  opacity: 0;
+  pointer-events: none;
+}
+.pdf-reader .pdfViewer .page.is-spliced-page .textLayer {
+  overflow: visible !important;
+}
+.pdf-viewer-shell[data-reader-theme="night"] .textLayer,
+.pdf-viewer-shell[data-reader-theme="midnight"] .textLayer {
+  opacity: 0.55;
+}
+.pdf-viewer-shell[data-reader-theme="night"] .textLayer ::selection,
+.pdf-viewer-shell[data-reader-theme="midnight"] .textLayer ::selection {
+  background: rgba(96, 165, 250, 0.52);
+}
+.pdf-splice-underlay-stage {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+}
+.pdf-splice-underlay-box {
+  position: absolute;
+  pointer-events: none;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.42);
 }
 .pdf-drawing-stage {
   position: absolute;
@@ -2574,7 +2608,7 @@
 
 /* ==================== Spliced In-Page PDF Answer Gap ==================== */
 .pdf-drawing-page-box.is-spliced {
-  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.32);
+  box-shadow: none;
 }
 .pdf-spliced-canvas {
   position: absolute;

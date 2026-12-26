@@ -56,6 +56,7 @@ import { exportAnnotatedPdf } from "@/lib/pdf-export";
 import {
   columnBounds,
   computeSplicedLayout,
+  mapExpandedYToOriginal,
   remapPageStrokesBetweenLayouts,
 } from "@/lib/pdf-splice";
 import { SplicedGapOverlay, type AnswerAreaResizeMeta } from "./document-answer-area";
@@ -117,6 +118,7 @@ function captureSelectionRects(
   isNativePdf: boolean,
   fallbackPage: number,
   articleEl: HTMLElement | null,
+  answerAreas: AnswerArea[] = [],
 ): { page: number; rects: [number, number, number, number][] } {
   const sel = window.getSelection();
   if (!sel || sel.isCollapsed || sel.rangeCount === 0) return { page: fallbackPage, rects: [] };
@@ -142,12 +144,26 @@ function captureSelectionRects(
   const bounds = targetEl.getBoundingClientRect();
   if (bounds.width <= 0 || bounds.height <= 0) return { page, rects: [] };
 
+  const pageAreas = isNativePdf ? answerAreas.filter((a) => a.page === page) : [];
+  const spliceLayout = pageAreas.length ? computeSplicedLayout(pageAreas) : null;
+  const isSpliced = Boolean(spliceLayout && spliceLayout.gaps.length > 0 && spliceLayout.totalScale > 1.0001);
+  const expandedHeight = isSpliced && spliceLayout ? bounds.height * spliceLayout.totalScale : bounds.height;
+
   const normalized: [number, number, number, number][] = [];
   for (const r of rawRects) {
     const x = Math.max(0, Math.min(1, (r.left - bounds.left) / bounds.width));
-    const y = Math.max(0, Math.min(1, (r.top - bounds.top) / bounds.height));
     const w = Math.max(0, Math.min(1 - x, r.width / bounds.width));
-    const h = Math.max(0, Math.min(1 - y, r.height / bounds.height));
+    let y: number;
+    let h: number;
+    if (isSpliced && spliceLayout) {
+      const expY = Math.max(0, Math.min(1, (r.top - bounds.top) / expandedHeight));
+      const origY = mapExpandedYToOriginal(expY, x + w * 0.5, spliceLayout);
+      y = Math.max(0, Math.min(1, origY));
+      h = Math.max(0, Math.min(1 - y, r.height / bounds.height));
+    } else {
+      y = Math.max(0, Math.min(1, (r.top - bounds.top) / bounds.height));
+      h = Math.max(0, Math.min(1 - y, r.height / bounds.height));
+    }
     if (w < 0.002 || h < 0.002) continue;
     // Merge adjacent boxes on the same text line
     const prev = normalized[normalized.length - 1];
@@ -506,7 +522,7 @@ export function DocumentReader({
     if (isReadOnly) return;
     const quote = selectionText.current.trim();
     if (!quote) return;
-    const { page, rects } = captureSelectionRects(isNativePdf, pdfPage, articleRef.current);
+    const { page, rects } = captureSelectionRects(isNativePdf, pdfPage, articleRef.current, answerAreasRef.current);
     const id = createHighlightId();
     const entry: TextHighlight = {
       id,

@@ -218,6 +218,20 @@
   ],
   "changes": [
     {
+      "id": "fix-pdf-spliced-answer-area-overlap-and-text-selection",
+      "date": "2026-12-26",
+      "title": {
+        "zh-CN": "修复 PDF 答题区切开后遮挡下一页内容及无法正常选中/复制原文的问题",
+        "en": "Fix PDF spliced Answer Area overlapping the next page and blocking visible text selection/copying"
+      },
+      "summary": {
+        "zh-CN": "交付许愿 `7caf516be81c`，彻底解决 PDF 插入答题区后的两处核心体验缺陷：1) 修复下一页内容被遮挡——`documents.css` 中 `.pdf-reader .pdfViewer .page` 原先写死了 `margin: 10px auto 16px !important;`，覆盖了 `pdf-reader.tsx` 动态下推下一页的 `marginBottom`；现改为通过 `--pdf-splice-margin-bottom` CSS 变量协同控制，确保切开答题区后下一页始终严格顺延下移且留出完整页间距；2) 修复答题区页面无法正常选字与复制——将不透明的切开拼接画布 `SplicedPdfPageCanvas` 从覆盖层移至 `.pdfViewer` 下方的独立底图层 `.pdf-splice-underlay-stage`（`z-index: 1`），隐藏原页 `.canvasWrapper` 并保留 `.textLayer` 位于拼接画布之上，同时在 `syncPageBoxes` 与 `textlayerrendered` 中通过独立 CSS `translate` 将切开线下方的 `.textLayer` 文字节点精确同步下移，并在 `document-reader.tsx` 划词高亮时反向映射切开坐标，让答题区上下的原文均恢复原生清晰选区、一键复制与精准高亮。",
+        "en": "Delivered wish `7caf516be81c`, fixing both PDF spliced Answer Area bugs: 1) Eliminated next-page overlap caused by `.pdf-reader .pdfViewer .page { margin: 10px auto 16px !important; }` overriding JS `marginBottom` — replaced with `margin-bottom: var(--pdf-splice-margin-bottom, 16px) !important` driven by `pdf-reader.tsx` so subsequent PDF pages always shift cleanly below expanded answer gaps; 2) Restored visible, accurate text selection & copying above and below spliced answer areas by moving `SplicedPdfPageCanvas` into a dedicated underlay stage behind `.pdfViewer` (`z-index: 1`), hiding the raw `.canvasWrapper` while keeping `.textLayer` visible on top, translating `.textLayer` spans below cut lines via independent CSS `translate` on `syncPageBoxes` and `textlayerrendered`, and inverting spliced Y coordinates in `document-reader.tsx` `captureSelectionRects`."
+      },
+      "problemKey": "torchcode-build.pdf-splice-textlayer-shift-and-margin",
+      "problemId": "custom_9d34b7dad3915cd6b78ed4cdfe564ea4"
+    },
+    {
       "id": "add-ui-e2e-suite-and-optimize-build-pipeline",
       "date": "2026-12-26",
       "title": {

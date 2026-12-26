@@ -180,7 +180,8 @@
           "torchcode-build.wishlist-feedback-paste-routing",
           "torchcode-build.document-selection-toolbar-positioning",
           "torchcode-build.import-reachability-dead-code-audit",
-          "torchcode-build.e2e-suite-result-aggregator"
+          "torchcode-build.e2e-suite-result-aggregator",
+          "torchcode-build.pdf-splice-textlayer-shift-and-margin"
         ]
       },
       {
@@ -6632,6 +6633,42 @@
           "name": "全通过放行，空列表不放行",
           "enabled": true,
           "code": "ok = summarize_e2e_runs([{'name': 'overview', 'assertion_ok': True, 'page_errors': [], 'http_5xx': [], 'duration_ms': 123.44}])\nassert ok == {'passed': 1, 'failed': 0, 'total': 1, 'failed_names': [], 'total_duration_ms': 123.4, 'gate_ok': True}\nassert summarize_e2e_runs([])['gate_ok'] is False"
+        }
+      ]
+    },
+    {
+      "key": "torchcode-build.pdf-splice-textlayer-shift-and-margin",
+      "title": "计算 PDF 切开答题区后的页底顺延间距与文本层精确下移偏移量",
+      "title_en": "Compute PDF Spliced Page Bottom Margin and TextLayer Vertical Shift Offsets",
+      "difficulty": "Easy",
+      "categories": [
+        "Web 开发与数据工程/前端界面与交互设计"
+      ],
+      "description": "当 PDF 页面在 `cut_y`（归一化 `[0, 1]`）处切开并插入高度为 `gap_h`（相对于原始页高的比例）的全宽答题区时，必须同时完成两件事：一是把当前页的底部外边距增加 `round(base_height * gap_h) + gutter_px` 防止遮挡下一页；二是把 `.textLayer` 中所有位于切开线下方的文字节点精确下移，让用户仍能正常划选和复制文字。请实现 `compute_splice_shifts(base_height: float, cut_y: float, gap_h: float, span_top_ratios: list[float], gutter_px: int = 20) -> dict`。\n\n### 函数签名\n```python\ndef compute_splice_shifts(\n    base_height: float,\n    cut_y: float,\n    gap_h: float,\n    span_top_ratios: list[float],\n    gutter_px: int = 20,\n) -> dict:\n    pass\n```\n\n### 行为要求\n- 若 `gap_h <= 0` 或 `base_height <= 0`，返回 `{\"margin_bottom_px\": 16, \"expanded_height_px\": round(max(0.0, base_height)), \"span_shifts_px\": [0.0] * len(span_top_ratios)}`。\n- 否则：`extra_px = round(base_height * gap_h)`，`margin_bottom_px = extra_px + gutter_px`，`expanded_height_px = round(base_height * (1.0 + gap_h))`。\n- 对每个 `y` in `span_top_ratios`：若 `y >= cut_y`，其垂直平移偏移量为 `round(base_height * gap_h, 2)`；否则为 `0.0`。\n- 返回 `{\"margin_bottom_px\": int, \"expanded_height_px\": int, \"span_shifts_px\": list[float]}`。",
+      "description_en": "When a PDF page is spliced at normalized `cut_y` with a full-width Answer Area of height ratio `gap_h`, compute both the bottom margin push needed to avoid overlapping the next page and the per-span `.textLayer` vertical translation offsets so text selection and copying remain pixel-accurate. Implement `compute_splice_shifts(base_height, cut_y, gap_h, span_top_ratios, gutter_px=20) -> dict`.\n\n### Signature\n```python\ndef compute_splice_shifts(\n    base_height: float,\n    cut_y: float,\n    gap_h: float,\n    span_top_ratios: list[float],\n    gutter_px: int = 20,\n) -> dict:\n    pass\n```\n\n### Requirements\n- If `gap_h <= 0` or `base_height <= 0`, return `{\"margin_bottom_px\": 16, \"expanded_height_px\": round(max(0.0, base_height)), \"span_shifts_px\": [0.0] * len(span_top_ratios)}`.\n- Otherwise `extra_px = round(base_height * gap_h)`, `margin_bottom_px = extra_px + gutter_px`, `expanded_height_px = round(base_height * (1.0 + gap_h))`.\n- For each `y` in `span_top_ratios`: shift by `round(base_height * gap_h, 2)` if `y >= cut_y`, else `0.0`.\n- Return `{\"margin_bottom_px\": int, \"expanded_height_px\": int, \"span_shifts_px\": list[float]}`.",
+      "examples": [
+        {
+          "input": "compute_splice_shifts(1000.0, 0.5, 0.25, [0.2, 0.5, 0.8])",
+          "output": "{'margin_bottom_px': 270, 'expanded_height_px': 1250, 'span_shifts_px': [0.0, 250.0, 250.0]}",
+          "explanation": "切开线在 0.5 处插入 250px 答题区，页底顺延 250+20=270px，0.5 及以下文字下移 250px。",
+          "explanation_en": "Inserting a 250px gap at 0.5 pushes bottom margin to 270px and shifts spans at y >= 0.5 down by 250px."
+        }
+      ],
+      "initial_code": "# ✏️ YOUR IMPLEMENTATION HERE\n\ndef compute_splice_shifts(\n    base_height: float,\n    cut_y: float,\n    gap_h: float,\n    span_top_ratios: list[float],\n    gutter_px: int = 20,\n) -> dict:\n    pass\n",
+      "solution": "### 背景与直觉\n在 PDF 中间划开答题区时，如果只放大了上层拼接画布而没有用 `!important` 友好的变量顺延下一页外边距，下一页就会被挡住；如果不同步平移 `.textLayer` 文字节点，切开线下方就无法正常选中复制。\n\n### 核心思路与手算推演\n先处理 `gap_h <= 0` 或 `base_height <= 0` 的未切开情形；切开时按 `base_height * gap_h` 算出顺延像素与每个 `y >= cut_y` 节点的平移量。\n\n### 完整代码\n```python\ndef compute_splice_shifts(\n    base_height: float,\n    cut_y: float,\n    gap_h: float,\n    span_top_ratios: list[float],\n    gutter_px: int = 20,\n) -> dict:\n    if gap_h <= 0 or base_height <= 0:\n        return {\n            'margin_bottom_px': 16,\n            'expanded_height_px': round(max(0.0, base_height)),\n            'span_shifts_px': [0.0] * len(span_top_ratios),\n        }\n    shift = round(base_height * gap_h, 2)\n    extra_px = round(base_height * gap_h)\n    return {\n        'margin_bottom_px': extra_px + gutter_px,\n        'expanded_height_px': round(base_height * (1.0 + gap_h)),\n        'span_shifts_px': [shift if y >= cut_y else 0.0 for y in span_top_ratios],\n    }\n```\n\n### 复杂度分析\n时间与空间均为 `O(N)`（`N` 为当前页文本节点数）。\n\n### 常见误区\n- 用 `y > cut_y` 漏掉了恰好落在 `cut_y` 上的首行文字。\n\n**一句话记住**：页底外边距加满 `extra_px + gutter`，切开线及以下 `.textLayer` 节点统一 `translate` 下移 `shift`。",
+      "solution_en": "### Context & Intuition\nSplicing a PDF page requires both pushing the next page down cleanly and shifting lower `.textLayer` spans by the exact gap pixel height.\n\n### Core Idea & Hand-Worked Trace\nGuard non-positive heights/gaps, then compute `extra_px` and per-span vertical offsets for `y >= cut_y`.\n\n### Complete Code\n```python\ndef compute_splice_shifts(\n    base_height: float,\n    cut_y: float,\n    gap_h: float,\n    span_top_ratios: list[float],\n    gutter_px: int = 20,\n) -> dict:\n    if gap_h <= 0 or base_height <= 0:\n        return {\n            'margin_bottom_px': 16,\n            'expanded_height_px': round(max(0.0, base_height)),\n            'span_shifts_px': [0.0] * len(span_top_ratios),\n        }\n    shift = round(base_height * gap_h, 2)\n    extra_px = round(base_height * gap_h)\n    return {\n        'margin_bottom_px': extra_px + gutter_px,\n        'expanded_height_px': round(base_height * (1.0 + gap_h)),\n        'span_shifts_px': [shift if y >= cut_y else 0.0 for y in span_top_ratios],\n    }\n```\n\n### Complexity Analysis\n`O(N)` time and space.\n\n### Common Pitfalls\n- Using strict `>` instead of `>=` misses spans aligned right on `cut_y`.\n\n**Key Takeaway**: Push bottom margin by `extra_px + gutter_px` and shift every span with `y >= cut_y` down by `base_height * gap_h`.",
+      "test_cases": [
+        {
+          "id": "computes_margin_and_shifts_below_cut",
+          "name": "正确计算顺延外边距与切开线下方文字下移量",
+          "enabled": true,
+          "code": "res = compute_splice_shifts(1000.0, 0.5, 0.25, [0.2, 0.5, 0.8])\nassert res == {'margin_bottom_px': 270, 'expanded_height_px': 1250, 'span_shifts_px': [0.0, 250.0, 250.0]}"
+        },
+        {
+          "id": "no_gap_keeps_default_margin_and_zero_shifts",
+          "name": "无答题区时保持默认 16px 页间距且零偏移",
+          "enabled": true,
+          "code": "res = compute_splice_shifts(800.0, 0.4, 0.0, [0.1, 0.7])\nassert res == {'margin_bottom_px': 16, 'expanded_height_px': 800, 'span_shifts_px': [0.0, 0.0]}"
         }
       ]
     }

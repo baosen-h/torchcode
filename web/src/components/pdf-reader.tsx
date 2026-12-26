@@ -12,6 +12,7 @@ import {
   computeSplicedLayout,
   mapExpandedYToOriginal,
   mapOriginalRectToExpanded,
+  mapOriginalYToExpanded,
   renderSplicedPdfToCanvas,
   type SpliceColumn,
   type SplicedPageLayout,
@@ -347,6 +348,58 @@ export function PdfReader({
     layoutByPageRef.current = layoutByPage;
   }, [layoutByPage]);
 
+  const syncSplicedTextLayer = useCallback(
+    (pageEl: HTMLElement, layout: SplicedPageLayout | undefined, baseHeight: number, pageWidth: number) => {
+      const textLayer = pageEl.querySelector<HTMLElement>(".textLayer");
+      if (!textLayer) return;
+      const hasSplice = Boolean(layout && layout.gaps.length > 0 && layout.totalScale > 1.0001 && baseHeight > 20);
+      const items = textLayer.querySelectorAll<HTMLElement>("span, br");
+      if (!hasSplice || !layout) {
+        if (textLayer.dataset.spliced === "1") {
+          for (const node of items) {
+            if (node.style.translate) node.style.translate = "";
+          }
+          delete textLayer.dataset.spliced;
+        }
+        return;
+      }
+      textLayer.dataset.spliced = "1";
+      const expandedHeight = baseHeight * layout.totalScale;
+      for (const node of items) {
+        if (node.classList.contains("endOfContent")) continue;
+        const rawTop = node.style.top;
+        if (!rawTop) continue;
+        let origY = 0;
+        if (rawTop.endsWith("%")) {
+          origY = Number.parseFloat(rawTop) / 100;
+        } else if (rawTop.endsWith("px")) {
+          origY = Number.parseFloat(rawTop) / baseHeight;
+        } else {
+          continue;
+        }
+        if (!Number.isFinite(origY)) continue;
+
+        const rawLeft = node.style.left;
+        let origX = 0.25;
+        if (rawLeft?.endsWith("%")) {
+          origX = Number.parseFloat(rawLeft) / 100;
+        } else if (rawLeft?.endsWith("px") && pageWidth > 0) {
+          origX = Number.parseFloat(rawLeft) / pageWidth;
+        }
+        if (!Number.isFinite(origX)) origX = 0.25;
+
+        const origYPx = origY * baseHeight;
+        const newYPx = mapOriginalYToExpanded(origY, origX, layout) * expandedHeight;
+        const deltaPx = newYPx - origYPx;
+        const nextTranslate = Math.abs(deltaPx) > 0.4 ? `0px ${deltaPx.toFixed(2)}px` : "";
+        if (node.style.translate !== nextTranslate) {
+          node.style.translate = nextTranslate;
+        }
+      }
+    },
+    [],
+  );
+
   // Compute React-owned overlay boxes without portaling into PDF.js-managed DOM nodes (100% crash-free on unmount)
   const syncPageBoxes = useCallback(() => {
     const scrollRoot = container.current;
@@ -355,19 +408,25 @@ export function PdfReader({
     const nodes = Array.from(viewerHost.querySelectorAll<HTMLElement>(".page[data-page-number]"));
     const layouts = layoutByPageRef.current;
 
-    // First pass: apply bottom spacing so subsequent PDF.js pages shift smoothly below any spliced page
+    // First pass: apply bottom spacing via CSS variable so subsequent PDF.js pages NEVER overlap a spliced page,
+    // toggle spliced class so the underlay canvas sits cleanly behind .textLayer, and shift .textLayer spans to match.
     for (const el of nodes) {
       const pageNumber = Number(el.dataset.pageNumber);
       const baseHeight = el.clientHeight;
+      const pageWidth = el.clientWidth;
       const layout = layouts.get(pageNumber);
-      const extraPx =
-        layout && layout.totalScale > 1.0001 && baseHeight > 20
-          ? Math.round(baseHeight * (layout.totalScale - 1))
-          : 0;
-      const desiredMargin = extraPx > 0 ? `${extraPx + 14}px` : "";
-      if (el.style.marginBottom !== desiredMargin) {
-        el.style.marginBottom = desiredMargin;
+      const hasSplice = Boolean(layout && layout.gaps.length > 0 && layout.totalScale > 1.0001 && baseHeight > 20);
+      const extraPx = hasSplice && layout ? Math.round(baseHeight * (layout.totalScale - 1)) : 0;
+      const desiredMargin = extraPx > 0 ? `${extraPx + 20}px` : "";
+      if (el.style.getPropertyValue("--pdf-splice-margin-bottom") !== desiredMargin) {
+        if (desiredMargin) {
+          el.style.setProperty("--pdf-splice-margin-bottom", desiredMargin);
+        } else {
+          el.style.removeProperty("--pdf-splice-margin-bottom");
+        }
       }
+      el.classList.toggle("is-spliced-page", hasSplice);
+      syncSplicedTextLayer(el, layout, baseHeight, pageWidth);
     }
 
     // Second pass: read final offsetTop/Left after layout flow so every page overlay aligns pixel-perfectly
@@ -392,7 +451,7 @@ export function PdfReader({
       }
     }
     setPageBoxes(next);
-  }, []);
+  }, [syncSplicedTextLayer]);
 
   useEffect(() => {
     const frame = window.requestAnimationFrame(syncPageBoxes);
@@ -429,6 +488,7 @@ export function PdfReader({
       });
       const viewer = new PDFViewer({
         container: element,
+        viewer: viewerHostRef.current ?? undefined,
         eventBus: bus,
         linkService,
         maxCanvasPixels: 32_000_000,
@@ -550,6 +610,13 @@ export function PdfReader({
             "pagerendered",
             () => {
               setRenderTick((n) => n + 1);
+              syncPageBoxes();
+            },
+            { signal },
+          );
+          bus.on(
+            "textlayerrendered",
+            () => {
               syncPageBoxes();
             },
             { signal },
@@ -699,6 +766,27 @@ export function PdfReader({
           aria-label={t("PDF 页面")}
         >
           <div className="pdfViewer" ref={viewerHostRef} />
+          {/* Underlay stage (z-index: 1, BEHIND .pdfViewer at z-index: 2) holds opaque spliced PDF canvases so .textLayer stays visible & selectable above */}
+          <div className="pdf-splice-underlay-stage" aria-hidden="true">
+            {pageBoxes.map(({ pageNumber, top, left, width, height }) => {
+              const layout = layoutByPage.get(pageNumber);
+              if (!layout || layout.gaps.length === 0) return null;
+              return (
+                <div
+                  key={`splice-underlay-${pageNumber}`}
+                  className="pdf-splice-underlay-box"
+                  style={{ top, left, width, height }}
+                >
+                  <SplicedPdfPageCanvas
+                    pageNumber={pageNumber}
+                    viewerHostRef={viewerHostRef}
+                    layout={layout}
+                    renderTick={renderTick}
+                  />
+                </div>
+              );
+            })}
+          </div>
           {/* React-owned overlay stage (sibling of .pdfViewer) — never portals into PDF.js DOM */}
           <div className="pdf-drawing-stage">
             {pageBoxes.map(({ pageNumber, top, left, width, baseHeight, height }) => {
@@ -712,14 +800,6 @@ export function PdfReader({
                   className={`pdf-drawing-page-box ${hasSplice ? "is-spliced" : ""}`}
                   style={{ top, left, width, height }}
                 >
-                  {hasSplice && (
-                    <SplicedPdfPageCanvas
-                      pageNumber={pageNumber}
-                      viewerHostRef={viewerHostRef}
-                      layout={layout}
-                      renderTick={renderTick}
-                    />
-                  )}
                   {pageHighlights.length > 0 && (
                     <div className="pdf-highlight-layer" data-reader-theme={readerTheme}>
                       {pageHighlights.map((hl) =>
