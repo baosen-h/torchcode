@@ -1,0 +1,50 @@
+{
+  "change": {
+    "id": "codebase-cleanup-and-runtime-optimization",
+    "date": "2026-12-26",
+    "title": {
+      "zh-CN": "全仓清理冗余 CSS 与失效翻译键，并优化刷题与阅读首包及高亮渲染性能",
+      "en": "Prune dead CSS and unused translations, code-split heavy modals, and optimize Problem Studio highlight/Markdown rendering"
+    },
+    "summary": {
+      "zh-CN": "交付许愿 `dc1ec1ec6596`：系统梳理全仓前后端代码并落地 4 项实质减负与提速优化：1) 清理 `documents.css`、`library.css`、`wishlist.css`、`projects.css`、`visual-assets.css` 中 484 行已退役无引用的旧样式（旧浮动答题框 `.doc-answer-*`、旧 Agent 弹窗 `.agent-*`、旧许愿资产卡 `.wishlist-asset-*` 等）；2) 精准移除 `translations.ts` 中全仓零引用的 299 条失效翻译词条；3) 将刷题页与文档页的 `ProblemWebAiModal`（60 KB）、`IntuitionPlayPane`、`DocumentWebAiModal`（44 KB）及 `DocumentNotesPanel`（22 KB）转为按需 `next/dynamic` 懒加载，显著压缩首屏 JS 体积；4) 修复 `AnnotatedProblemContent` 随代码编辑器按键反复拆装 `MutationObserver` 重绘高亮的性能问题并记忆化 `MarkdownContent` 插件配置与代码分词结果。",
+      "en": "Delivered wish `dc1ec1ec6596`: Completed a full codebase cleanup and runtime optimization pass: (1) deleted 484 lines of verified dead CSS across `documents.css`, `library.css`, `wishlist.css`, `projects.css`, and `visual-assets.css`; (2) pruned 299 zero-reference obsolete keys from `translations.ts`; (3) converted `ProblemWebAiModal` (60 KB), `IntuitionPlayPane`, `DocumentWebAiModal` (44 KB), and `DocumentNotesPanel` (22 KB) to on-demand `next/dynamic` chunks; and (4) fixed per-keystroke `MutationObserver` teardown in `AnnotatedProblemContent` and hoisted/memoized `MarkdownContent` plugins and syntax tokenization."
+    }
+  },
+  "problem": {
+    "key": "torchcode-build.prune-unused-translation-keys",
+    "title": "实现基于源码语料的安全失效翻译键裁剪器",
+    "title_en": "Implement Corpus-Verified Unused Translation Key Pruner",
+    "difficulty": "Easy",
+    "categories": [
+      "Web 开发与数据工程/前端界面与交互设计"
+    ],
+    "description": "为了防止多语言词典不断膨胀，请实现 `prune_translations(translations, corpus)`：检查字典 `translations` 中每对 `(zh_key, en_val)`，只要 `zh_key`、`en_val` 或 `zh_key` 去掉 `{0}`/`{1}` 占位符后任一长度 `>= 4` 的非空片段出现在源码语料 `corpus` 中，就予以保留；否则判定为失效词条并移除。返回 `(kept_dict, removed_keys)`。\n\n### 函数签名\n```python\ndef prune_translations(\n    translations: dict[str, str],\n    corpus: str,\n) -> tuple[dict[str, str], list[str]]:\n    pass\n```\n\n### 行为要求\n- 按原顺序保留有效词条；`removed_keys` 按遍历顺序记录被移除的 `zh_key`。\n- 模板片段拆分规则：使用 `re.split(r'\\{\\d+\\}', zh_key)` 后对每段 `.strip()`，若存在长度 `>= 4` 且出现在 `corpus` 中的片段即视为仍在使用。\n- 不修改输入字典 `translations`。",
+    "description_en": "Keep localization dictionaries lean by implementing `prune_translations(translations, corpus)`. Retain each `(zh_key, en_val)` entry if `zh_key`, `en_val`, or any stripped segment of length `>= 4` obtained by splitting `zh_key` on `{\\d+}` appears in `corpus`; otherwise remove it. Return `(kept_dict, removed_keys)`.\n\n### Signature\n```python\ndef prune_translations(\n    translations: dict[str, str],\n    corpus: str,\n) -> tuple[dict[str, str], list[str]]:\n    pass\n```\n\n### Requirements\n- Preserve original key order in `kept_dict` and `removed_keys`.\n- Split placeholders with `re.split(r'\\{\\d+\\}', zh_key)`, strip segments, and keep if any segment of length `>= 4` occurs in `corpus`.\n- Do not mutate `translations`.",
+    "examples": [
+      {
+        "input": "prune_translations({'保存成功': 'Saved', '已删除旧功能': 'Legacy'}, 'toast.success(\"保存成功\")')",
+        "output": "({'保存成功': 'Saved'}, ['已删除旧功能'])",
+        "explanation": "'保存成功' 出现在源码语料中，'已删除旧功能' 未被引用因此被裁剪。",
+        "explanation_en": "'保存成功' appears in the source corpus while '已删除旧功能' has zero references."
+      }
+    ],
+    "initial_code": "# ✏️ YOUR IMPLEMENTATION HERE\nimport re\n\ndef prune_translations(\n    translations: dict[str, str],\n    corpus: str,\n) -> tuple[dict[str, str], list[str]]:\n    pass\n",
+    "solution": "### 核心思路\n逐条检查原文键、译文值以及去掉 `{0}` 占位符后的有效片段是否命中 `corpus`，分离保留字典与移除列表。\n\n### 完整代码\n```python\nimport re\n\ndef prune_translations(\n    translations: dict[str, str],\n    corpus: str,\n) -> tuple[dict[str, str], list[str]]:\n    kept: dict[str, str] = {}\n    removed: list[str] = []\n    for key, val in translations.items():\n        if key in corpus or val in corpus:\n            kept[key] = val\n            continue\n        segments = [seg.strip() for seg in re.split(r\"\\{\\d+\\}\", key) if len(seg.strip()) >= 4]\n        if any(seg in corpus for seg in segments):\n            kept[key] = val\n        else:\n            removed.append(key)\n    return kept, removed\n```\n\n### 复杂度分析\n时间 `O(K * |corpus|)`（`K` 为词条数），空间 `O(K)`。",
+    "solution_en": "### Core Idea\nCheck each entry's key, value, and non-placeholder segments (`len >= 4`) against `corpus`, partitioning into `kept` and `removed`.\n\n### Complete Code\n```python\nimport re\n\ndef prune_translations(\n    translations: dict[str, str],\n    corpus: str,\n) -> tuple[dict[str, str], list[str]]:\n    kept: dict[str, str] = {}\n    removed: list[str] = []\n    for key, val in translations.items():\n        if key in corpus or val in corpus:\n            kept[key] = val\n            continue\n        segments = [seg.strip() for seg in re.split(r\"\\{\\d+\\}\", key) if len(seg.strip()) >= 4]\n        if any(seg in corpus for seg in segments):\n            kept[key] = val\n        else:\n            removed.append(key)\n    return kept, removed\n```\n\n### Complexity Analysis\nTime `O(K * |corpus|)`, space `O(K)`.",
+    "test_cases": [
+      {
+        "id": "keeps_direct_and_template_hits",
+        "name": "保留直接命中与模板片段命中的词条并裁剪无用项",
+        "enabled": true,
+        "code": "tr = {\n    '保存成功': 'Saved',\n    '已导入 {0} 道题目': 'Imported {0} problems',\n    '废弃旧按钮': 'Obsolete Button',\n}\ncorpus = 't(\"保存成功\")\\nt(\"已导入 {0} 道题目\", n)'\nkept, removed = prune_translations(tr, corpus)\nassert kept == {'保存成功': 'Saved', '已导入 {0} 道题目': 'Imported {0} problems'}\nassert removed == ['废弃旧按钮']"
+      },
+      {
+        "id": "keeps_english_value_hit",
+        "name": "英文译文命中语料时同样保留",
+        "enabled": true,
+        "code": "kept, removed = prune_translations({'演示标签': 'DemoBadge'}, 'label = \"DemoBadge\"')\nassert kept == {'演示标签': 'DemoBadge'}\nassert removed == []"
+      }
+    ]
+  }
+}

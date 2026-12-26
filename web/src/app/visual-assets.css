@@ -1278,12 +1278,6 @@ button.visual-effect-preview {
   font-weight: 650;
 }
 
-.visual-pager-ellipsis {
-  padding: 0 4px;
-  color: var(--ink-2);
-  font-size: 13px;
-}
-
 /* ===== UI Craft & Brand Palette Mini Previews ===== */
 .visual-benchmark-panel {
   padding: 16px 18px;

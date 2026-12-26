@@ -23,13 +23,12 @@ import { CategoryPicker, DifficultyBadge, ErrorNotice, Modal } from "./ui";
 import { DialogLoading, LoadingState } from "./loading-state";
 import type { SubmissionResponse } from "./test-results";
 import type { EditorCodeSelection } from "./workspace-code-editor";
-import { ProblemWebAiModal, type FocusedSnippet, type ProblemWebAiMode } from "./problem-web-ai-modal";
+import type { FocusedSnippet, ProblemWebAiMode } from "./problem-web-ai-modal";
 import { AnnotatedProblemContent, ProblemAnnotationsPanel } from "./problem-annotations";
 import { DrawingToolPanel, PageDrawingLayer } from "./document-drawing-panel";
 import { useProblemAnnotations } from "@/lib/use-problem-annotations";
 import { useProblemDrawings } from "@/lib/use-problem-drawings";
 import { MarkdownContent as Markdown } from "./markdown-content";
-import { IntuitionPlayPane } from "./intuition-play-pane";
 
 const Editor = dynamic(() => import("./workspace-code-editor"), { ssr: false, loading: LoadingState });
 const EnvironmentPicker = dynamic(() => import("./environment-picker").then((module) => module.EnvironmentPicker), { ssr: false });
@@ -37,6 +36,8 @@ const TestResults = dynamic(() => import("./test-results").then((module) => modu
 const MarkdownEditor = dynamic(() => import("./markdown-editor").then((module) => module.MarkdownEditor), { loading: LoadingState });
 const TestCasesEditor = dynamic(() => import("./test-cases-editor").then((module) => module.TestCasesEditor), { loading: LoadingState });
 const TaskForm = dynamic(() => import("./task-form").then((module) => module.TaskForm), { loading: DialogLoading });
+const ProblemWebAiModal = dynamic(() => import("./problem-web-ai-modal").then((module) => module.ProblemWebAiModal), { loading: DialogLoading });
+const IntuitionPlayPane = dynamic(() => import("./intuition-play-pane").then((module) => module.IntuitionPlayPane), { loading: LoadingState });
 const COMPACT_WORKSPACE_QUERY = "(max-width: 760px)";
 
 type RunState = "idle" | "submitting" | "passed" | "failed" | "error";

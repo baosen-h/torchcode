@@ -61,11 +61,17 @@ export function AnnotatedProblemContent({
     left: number;
     top: number;
   } | null>(null);
+  const hasSelectionRef = useRef(false);
+  useEffect(() => {
+    hasSelectionRef.current = selection !== null;
+  }, [selection]);
 
   useEffect(() => {
     const element = root.current;
     if (!element || !CSS.highlights) return;
+    let rafId: number | null = null;
     function paintHighlights() {
+      rafId = null;
       const nodes = annotationTextNodes(element!);
       const text = nodes.map((node) => node.data).join("");
       const grouped = new Map(COLORS.map(({ id }) => [id, new Highlight()]));
@@ -83,8 +89,12 @@ export function AnnotatedProblemContent({
       for (const [color, highlight] of grouped)
         CSS.highlights.set(`problem-${color}`, highlight);
     }
+    function schedulePaint() {
+      if (rafId !== null) return;
+      rafId = window.requestAnimationFrame(paintHighlights);
+    }
     paintHighlights();
-    const observer = new MutationObserver(paintHighlights);
+    const observer = new MutationObserver(schedulePaint);
     observer.observe(element, {
       childList: true,
       subtree: true,
@@ -92,9 +102,10 @@ export function AnnotatedProblemContent({
     });
     return () => {
       observer.disconnect();
+      if (rafId !== null) window.cancelAnimationFrame(rafId);
       for (const { id } of COLORS) CSS.highlights.delete(`problem-${id}`);
     };
-  }, [annotations, section, locale, children]);
+  }, [annotations, section, locale]);
 
   useEffect(() => {
     const range = ranges.current.get(focusedId);
@@ -106,6 +117,7 @@ export function AnnotatedProblemContent({
 
   useEffect(() => {
     function dismissSelection(event: Event) {
+      if (!hasSelectionRef.current) return;
       if (
         event.type === "pointerdown" &&
         event.target instanceof Element &&
@@ -115,6 +127,7 @@ export function AnnotatedProblemContent({
       setSelection(null);
     }
     function checkSelection() {
+      if (!hasSelectionRef.current) return;
       const current = window.getSelection();
       if (
         !current ||
@@ -125,8 +138,8 @@ export function AnnotatedProblemContent({
     }
     document.addEventListener("pointerdown", dismissSelection);
     document.addEventListener("selectionchange", checkSelection);
-    window.addEventListener("scroll", dismissSelection, true);
-    window.addEventListener("resize", dismissSelection);
+    window.addEventListener("scroll", dismissSelection, { capture: true, passive: true });
+    window.addEventListener("resize", dismissSelection, { passive: true });
     return () => {
       document.removeEventListener("pointerdown", dismissSelection);
       document.removeEventListener("selectionchange", checkSelection);

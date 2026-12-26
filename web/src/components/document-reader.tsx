@@ -61,10 +61,10 @@ import {
 } from "@/lib/pdf-splice";
 import { SplicedGapOverlay, type AnswerAreaResizeMeta } from "./document-answer-area";
 import { DrawingToolPanel, PageDrawingLayer, type DrawingBrushState } from "./document-drawing-panel";
-import { DocumentNotesPanel } from "./document-notes-panel";
-import { DocumentWebAiModal, type DocumentFocusedSelection } from "./document-web-ai-modal";
+import type { DocumentFocusedSelection } from "./document-web-ai-modal";
 import { MarkdownContent } from "./markdown-content";
 import type { PdfReaderHandle } from "./pdf-reader";
+import { DialogLoading } from "./loading-state";
 import {
   computeSelectionToolbarCoords,
   SelectionFloatingToolbar,
@@ -182,6 +182,11 @@ function captureSelectionRects(
 type Heading = { id: string; label: string; level: number };
 type ExtractedText = { text: string; truncated: boolean };
 const PdfReader = dynamic(() => import("./pdf-reader").then((module) => module.PdfReader), { ssr: false });
+const DocumentNotesPanel = dynamic(() => import("./document-notes-panel").then((module) => module.DocumentNotesPanel));
+const DocumentWebAiModal = dynamic(
+  () => import("./document-web-ai-modal").then((module) => module.DocumentWebAiModal),
+  { loading: DialogLoading },
+);
 
 export function DocumentReader({
   document: item,

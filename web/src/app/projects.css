@@ -1402,77 +1402,7 @@
 }
 
 /* Visual 3-Part Architecture Strip (Runtime Env | Read-Only Copy Source | Outputs) */
-.project-three-pill-bar {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
-}
-.project-arch-slot {
-  display: grid;
-  gap: 3px;
-  padding: 8px 10px;
-  border-radius: 8px;
-  border: 1px solid #2b2b34;
-  border-left-width: 3px;
-  background: #141418;
-  min-width: 0;
-  text-align: left;
-}
-.project-arch-slot.is-runtime {
-  border-left-color: #4ade80;
-}
-.project-arch-slot.is-source {
-  border-left-color: #60a5fa;
-}
-.project-arch-slot.is-output {
-  border-left-color: #ed8939;
-}
-button.project-arch-slot {
-  cursor: pointer;
-  font: inherit;
-  transition: border-color 120ms ease, background 120ms ease;
-}
-button.project-arch-slot:hover {
-  background: #1a1b22;
-  border-color: #3e3e4d;
-}
-.project-arch-slot-label {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  font-size: 12px;
-  font-weight: 560;
-  color: #9f9db0;
-}
-.project-arch-slot.is-runtime .project-arch-slot-label {
-  color: #86efac;
-}
-.project-arch-slot.is-source .project-arch-slot-label {
-  color: #93c5fd;
-}
-.project-arch-slot.is-output .project-arch-slot-label {
-  color: #f6b57f;
-}
-.project-arch-slot-val {
-  font-family: var(--font-mono), ui-monospace, monospace;
-  font-size: 12px;
-  color: #e6e4ee;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.project-arch-slot-sub {
-  font-size: 12px;
-  color: #868496;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-@media (max-width: 780px) {
-  .project-three-pill-bar {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
+
 
 /* Separated Settings Sections inside Project Card & Modal */
 .project-sep-grid {

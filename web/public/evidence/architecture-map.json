@@ -218,6 +218,20 @@
   ],
   "changes": [
     {
+      "id": "codebase-cleanup-and-runtime-optimization",
+      "date": "2026-12-26",
+      "title": {
+        "zh-CN": "全仓清理冗余 CSS 与失效翻译键，并优化刷题与阅读首包及高亮渲染性能",
+        "en": "Prune dead CSS and unused translations, code-split heavy modals, and optimize Problem Studio highlight/Markdown rendering"
+      },
+      "summary": {
+        "zh-CN": "交付许愿 `dc1ec1ec6596`：系统梳理全仓前后端代码并落地 4 项实质减负与提速优化：1) 清理 `documents.css`、`library.css`、`wishlist.css`、`projects.css`、`visual-assets.css` 中 484 行已退役无引用的旧样式（旧浮动答题框 `.doc-answer-*`、旧 Agent 弹窗 `.agent-*`、旧许愿资产卡 `.wishlist-asset-*` 等）；2) 精准移除 `translations.ts` 中全仓零引用的 299 条失效翻译词条；3) 将刷题页与文档页的 `ProblemWebAiModal`（60 KB）、`IntuitionPlayPane`、`DocumentWebAiModal`（44 KB）及 `DocumentNotesPanel`（22 KB）转为按需 `next/dynamic` 懒加载，显著压缩首屏 JS 体积；4) 修复 `AnnotatedProblemContent` 随代码编辑器按键反复拆装 `MutationObserver` 重绘高亮的性能问题并记忆化 `MarkdownContent` 插件配置与代码分词结果。",
+        "en": "Delivered wish `dc1ec1ec6596`: Completed a full codebase cleanup and runtime optimization pass: (1) deleted 484 lines of verified dead CSS across `documents.css`, `library.css`, `wishlist.css`, `projects.css`, and `visual-assets.css`; (2) pruned 299 zero-reference obsolete keys from `translations.ts`; (3) converted `ProblemWebAiModal` (60 KB), `IntuitionPlayPane`, `DocumentWebAiModal` (44 KB), and `DocumentNotesPanel` (22 KB) to on-demand `next/dynamic` chunks; and (4) fixed per-keystroke `MutationObserver` teardown in `AnnotatedProblemContent` and hoisted/memoized `MarkdownContent` plugins and syntax tokenization."
+      },
+      "problemKey": "torchcode-build.prune-unused-translation-keys",
+      "problemId": "custom_92219659964e5b86b3095b8795b68589"
+    },
+    {
       "id": "problem-studio-painting-canvas",
       "date": "2026-12-26",
       "title": {

@@ -1,7 +1,7 @@
 "use client";
 
 import ReactMarkdown, { defaultUrlTransform } from "react-markdown";
-import { Children, cloneElement, isValidElement, memo, useState, type ReactElement, type ReactNode } from "react";
+import { Children, cloneElement, isValidElement, memo, useMemo, useState, type ReactElement, type ReactNode } from "react";
 import { Check, ChevronDown, Copy } from "lucide-react";
 import dynamic from "next/dynamic";
 import remarkGfm from "remark-gfm";
@@ -105,7 +105,7 @@ function stripHintLabelFromNodes(nodes: ReactNode): ReactNode {
 
 function CodeBlockView({ code, language }: { code: string; language: string }) {
   const [copied, setCopied] = useState(false);
-  const tokens = tokenizeCode(code);
+  const tokens = useMemo(() => tokenizeCode(code), [code]);
   async function copyCode() {
     try {
       await navigator.clipboard.writeText(code);
@@ -309,6 +309,24 @@ function preserveSoftLineBreaks(markdown: string): string {
   return output.join("\n");
 }
 
+const MARKDOWN_COMPONENTS = {
+  img: MarkdownImage,
+  blockquote: HintBlock,
+  pre: MarkdownPre,
+};
+const REMARK_PLUGINS = [remarkGfm];
+
+function markdownUrlTransform(
+  url: string,
+  key: string,
+  node: { tagName?: string },
+): string {
+  if (key === "src" && node.tagName === "img" && url.length <= MAX_IMAGE_URL_LENGTH && IMAGE_DATA_URL.test(url)) {
+    return url;
+  }
+  return defaultUrlTransform(url);
+}
+
 export const MarkdownContent = memo(function MarkdownContent({
   children,
   preserveHeading = false,
@@ -319,16 +337,25 @@ export const MarkdownContent = memo(function MarkdownContent({
   preserveLineBreaks?: boolean;
 }) {
   const { locale } = useLanguage();
-  const cleaned = children
-    .replace(/^<!-- \/?torchcode:(?:examples|images) -->\r?$/gm, "")
-    .replace(/\n*<!--\s*torchcode:intuition\s*\n[\s\S]*?\n-->\s*/g, "\n\n");
-  const normalized = normalizeCjkBoldDelimiters(normalizeLatexDelimiters(splitMergedHints(cleaned)));
-  const content = preserveLineBreaks ? preserveSoftLineBreaks(normalized) : normalized;
+  const content = useMemo(() => {
+    const cleaned = children
+      .replace(/^<!-- \/?torchcode:(?:examples|images) -->\r?$/gm, "")
+      .replace(/\n*<!--\s*torchcode:intuition\s*\n[\s\S]*?\n-->\s*/g, "\n\n");
+    const normalized = normalizeCjkBoldDelimiters(normalizeLatexDelimiters(splitMergedHints(cleaned)));
+    return preserveLineBreaks ? preserveSoftLineBreaks(normalized) : normalized;
+  }, [children, preserveLineBreaks]);
+  const rehypePlugins = useMemo(() => [[rehypeSectionCards, { locale }] as [typeof rehypeSectionCards, { locale: string }]], [locale]);
   const Renderer = /\$|\\\(|\\\[/.test(content) ? MathMarkdown : ReactMarkdown;
-  return <div className={`markdown-body ${preserveHeading ? "preserve-heading" : ""}`}>
-    <Renderer urlTransform={(url, key, node) => {
-      if (key === "src" && node.tagName === "img" && url.length <= MAX_IMAGE_URL_LENGTH && IMAGE_DATA_URL.test(url)) return url;
-      return defaultUrlTransform(url);
-    }} components={{ img: MarkdownImage, blockquote: HintBlock, pre: MarkdownPre }} remarkPlugins={[remarkGfm]} rehypePlugins={[[rehypeSectionCards, { locale }]]}>{content}</Renderer>
-  </div>;
+  return (
+    <div className={`markdown-body ${preserveHeading ? "preserve-heading" : ""}`}>
+      <Renderer
+        urlTransform={markdownUrlTransform}
+        components={MARKDOWN_COMPONENTS}
+        remarkPlugins={REMARK_PLUGINS}
+        rehypePlugins={rehypePlugins}
+      >
+        {content}
+      </Renderer>
+    </div>
+  );
 });
