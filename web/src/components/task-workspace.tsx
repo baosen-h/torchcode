@@ -8,7 +8,7 @@ import { type ComponentType, type ReactNode, useEffect, useRef, useState, useSyn
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ArrowLeft, BookOpen, Bot, Check, ChevronDown, Code2, ExternalLink, FolderTree, Pencil, Play, RotateCcw, Sparkles, StickyNote, Trash2 } from "lucide-react";
+import { ArrowLeft, BookOpen, Bot, Check, ChevronDown, Code2, ExternalLink, FolderTree, Pencil, PenTool, Play, RotateCcw, Sparkles, StickyNote, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { api, COMPLETION_LABELS, deleteCustomProblem, errorMessage, problemTitle, safeReturnPath, STATUS_LABELS, TaskDetails, TaskStatus, TestCase } from "@/lib/api";
 import { studyPlanPath, studyProblemPath } from "@/lib/study-plans";
@@ -25,7 +25,9 @@ import type { SubmissionResponse } from "./test-results";
 import type { EditorCodeSelection } from "./workspace-code-editor";
 import { ProblemWebAiModal, type FocusedSnippet, type ProblemWebAiMode } from "./problem-web-ai-modal";
 import { AnnotatedProblemContent, ProblemAnnotationsPanel } from "./problem-annotations";
+import { DrawingToolPanel, PageDrawingLayer } from "./document-drawing-panel";
 import { useProblemAnnotations } from "@/lib/use-problem-annotations";
+import { useProblemDrawings } from "@/lib/use-problem-drawings";
 import { MarkdownContent as Markdown } from "./markdown-content";
 import { IntuitionPlayPane } from "./intuition-play-pane";
 
@@ -196,8 +198,13 @@ function LoadedWorkspace({ task, onTaskChange }: { task: TaskDetails; onTaskChan
   const [webAiMode, setWebAiMode] = useState<ProblemWebAiMode | null>(null);
   const [webAiFocus, setWebAiFocus] = useState<FocusedSnippet | null>(null);
   const [isAnnotationPanelOpen, setIsAnnotationPanelOpen] = useState(false);
+  const [isDrawingOpen, setIsDrawingOpen] = useState(false);
   const [focusedAnnotationId, setFocusedAnnotationId] = useState("");
   const [codeSelection, setCodeSelection] = useState<EditorCodeSelection | null>(null);
+  const problemPaintRef = useRef<HTMLDivElement>(null);
+  const codePaintRef = useRef<HTMLDivElement>(null);
+  const [problemSurfaceSize, setProblemSurfaceSize] = useState({ width: 0, height: 0 });
+  const [codeSurfaceSize, setCodeSurfaceSize] = useState({ width: 0, height: 0 });
   const isCompact = useSyncExternalStore(subscribeToCompactWorkspace, isCompactWorkspace, isServerCompact);
   const [compactPanel, setCompactPanel] = useState<"details" | "editor">("details");
   const [hasOpenedEditor, setHasOpenedEditor] = useState(false);
@@ -211,9 +218,73 @@ function LoadedWorkspace({ task, onTaskChange }: { task: TaskDetails; onTaskChan
     return () => { cancelled = true; };
   }, [isCompact, SplitView]);
   const problemAnnotations = useProblemAnnotations(task.id, isGuest);
+  const problemDrawings = useProblemDrawings(task.id, isGuest);
+
+  useEffect(() => {
+    const el = problemPaintRef.current;
+    if (!el || (activeTab !== "problem" && activeTab !== "solution")) return;
+    const measure = () => {
+      const w = el.clientWidth;
+      const h = el.scrollHeight;
+      setProblemSurfaceSize((prev) => (prev.width === w && prev.height === h ? prev : { width: w, height: h }));
+    };
+    const raf = window.requestAnimationFrame(measure);
+    if (typeof ResizeObserver === "undefined") return () => window.cancelAnimationFrame(raf);
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => {
+      window.cancelAnimationFrame(raf);
+      ro.disconnect();
+    };
+  }, [activeTab, description, solution, locale, isDrawingOpen, isCompact, compactPanel, SplitView, problemDrawings.totalStrokeCount]);
+
+  useEffect(() => {
+    const el = codePaintRef.current;
+    if (!el || rightMode !== "code") return;
+    const measure = () => {
+      const w = el.clientWidth;
+      const h = el.clientHeight;
+      setCodeSurfaceSize((prev) => (prev.width === w && prev.height === h ? prev : { width: w, height: h }));
+    };
+    const raf = window.requestAnimationFrame(measure);
+    if (typeof ResizeObserver === "undefined") return () => window.cancelAnimationFrame(raf);
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => {
+      window.cancelAnimationFrame(raf);
+      ro.disconnect();
+    };
+  }, [rightMode, isCompact, compactPanel, SplitView, isDrawingOpen]);
+
+  useEffect(() => {
+    if (!isDrawingOpen) return;
+    function onDrawKeyDown(event: KeyboardEvent) {
+      const target = event.target as HTMLElement | null;
+      if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.tagName === "SELECT" || target.isContentEditable)) {
+        return;
+      }
+      if (event.key === "Escape") {
+        setIsDrawingOpen(false);
+        return;
+      }
+      if (event.ctrlKey || event.metaKey) {
+        const lower = event.key.toLowerCase();
+        if (lower === "z" && !event.shiftKey) {
+          event.preventDefault();
+          problemDrawings.undo();
+        } else if (lower === "y" || (lower === "z" && event.shiftKey)) {
+          event.preventDefault();
+          problemDrawings.redo();
+        }
+      }
+    }
+    window.addEventListener("keydown", onDrawKeyDown);
+    return () => window.removeEventListener("keydown", onDrawKeyDown);
+  }, [isDrawingOpen, problemDrawings]);
 
   function focusAnnotation(id: string) {
     setFocusedAnnotationId(id);
+    setIsDrawingOpen(false);
     setIsAnnotationPanelOpen(true);
   }
   const canRunCode = account?.role !== "member";
@@ -231,6 +302,7 @@ function LoadedWorkspace({ task, onTaskChange }: { task: TaskDetails; onTaskChan
     try {
       await flush();
       await problemAnnotations.flush();
+      await problemDrawings.flush();
       router.push(path, { scroll: false });
       if (draft.draft_updated_at !== task.progress.draft_updated_at) void refresh().catch(() => undefined);
     }
@@ -354,68 +426,111 @@ function LoadedWorkspace({ task, onTaskChange }: { task: TaskDetails; onTaskChan
 
   const categoryNames = sortCategoriesByLayer(categories.filter((category) => task.category_ids.includes(category.id))).map((category) => categoryLabel(category));
 
+  const activeDrawingLayerKey = activeTab === "solution" ? "solution" : "problem";
+  const hasVisibleTabStrokes =
+    (problemDrawings.pages[activeDrawingLayerKey]?.length ?? 0) > 0 ||
+    (problemDrawings.pages.code?.length ?? 0) > 0;
+
   const leftPane = (
     <div className="workspace-left"><div className="workspace-tabs-row"><div className="workspace-tabs"><button className={activeTab === "problem" ? "active" : ""} onClick={() => setActiveTab("problem")}>{t("问题描述")}</button>{task.solution?.trim() && <button className={activeTab === "solution" ? "active" : ""} onClick={() => setActiveTab("solution")}>{t("题解")}</button>}{!isGuest && <button className={activeTab === "notes" ? "active" : ""} onClick={() => setActiveTab("notes")}>{t("我的解法")}</button>}{isCustom && <button className={activeTab === "tests" ? "active" : ""} onClick={() => setActiveTab("tests")}>{t("测试用例")}{testSuite.isDirty && <span className="tests-unsaved" aria-hidden="true" title={t("有未保存的用例")}>●</span>}</button>}<button className={activeTab === "results" ? "active" : ""} onClick={() => setActiveTab("results")}>{t("测试结果")}{results && results.mode !== "run" && <span className={results.success ? "text-success" : "text-error"}>{results.passed}/{results.total}</span>}</button></div>{(activeTab === "problem" || activeTab === "solution") && (
         <div className="workspace-reading-actions">
-        {!isGuest && <button type="button" className="workspace-webai-btn" aria-pressed={isAnnotationPanelOpen} onClick={() => setIsAnnotationPanelOpen((open) => !open)}><StickyNote size={14} />{t("笔记")}{problemAnnotations.annotations.length > 0 && <span>{problemAnnotations.annotations.length}</span>}</button>}
+        <Tip content={t("在题目描述、题解或右侧代码区直接涂鸦草稿（支持智能笔锋与手写纠字）")}>
+          <button
+            type="button"
+            className={`workspace-webai-btn${isDrawingOpen ? " is-active" : ""}`}
+            data-problem-draw-toggle="true"
+            aria-pressed={isDrawingOpen}
+            onClick={() => {
+              setIsDrawingOpen((open) => {
+                if (!open) setIsAnnotationPanelOpen(false);
+                return !open;
+              });
+            }}
+          >
+            <PenTool size={14} />
+            {t("涂鸦")}
+            {problemDrawings.totalStrokeCount > 0 && <span>{problemDrawings.totalStrokeCount}</span>}
+          </button>
+        </Tip>
+        {!isGuest && <button type="button" className="workspace-webai-btn" aria-pressed={isAnnotationPanelOpen} onClick={() => setIsAnnotationPanelOpen((open) => { if (!open) setIsDrawingOpen(false); return !open; })}><StickyNote size={14} />{t("笔记")}{problemAnnotations.annotations.length > 0 && <span>{problemAnnotations.annotations.length}</span>}</button>}
         <Tip content={activeTab === "solution" ? t("复制题解与我的代码，生成 Web AI 讲解批改提示词") : t("复制题目描述、提示与我的代码，生成 Web AI 讲解引导提示词")}>
           <button type="button" className="workspace-webai-btn" onClick={() => setWebAiMode(activeTab === "solution" ? "solution" : "problem")}><Bot size={14} /><span>{t("问 Web AI")}</span></button>
         </Tip>
         </div>
       )}</div>
       <div className={`workspace-description ${activeTab === "notes" ? "notes-pane" : ""}`}>
-        {activeTab === "problem" && <>
-          <div className="task-title-row"><h1><span className="task-number">#{Number.isInteger(task.problem_number) ? String(task.problem_number).padStart(2, "0") : "—"}</span>{localizedTitle}</h1><div>{isCustom && <button className="icon-button" aria-label={t("编辑问题")} title={t("编辑问题")} disabled={isBusy || isSubmitting} onClick={() => setIsEditing(true)}><Pencil size={17} /></button>}{isCustom && <button className="text-button danger task-delete-button" type="button" disabled={isBusy || isSubmitting} onClick={() => { setError(""); setConfirmation("delete"); }}><Trash2 size={15} aria-hidden="true" />{t("删除问题")}</button>}</div></div>
-          <div className="task-header-meta">
-            <div className="task-metadata">
-              <DifficultyBadge difficulty={task.difficulty} />
-              <span className={`source-label ${isCustom ? "custom" : ""}`}>{isCustom ? t("自建问题") : t("内置练习")}</span>
-              {hasSolved && <span className="solved-label"><Check size={15} />{t("已解决 ·")} {task.progress.completion_source ? t(COMPLETION_LABELS[task.progress.completion_source]) : t("自行确认")}</span>}
-              {isCustom && !hasSolved && <select className="status-select" aria-label={t("问题状态")} value={task.progress.status} disabled={isBusy} onChange={(event) => void updateStatus(event.target.value as TaskStatus)}><option value="todo">{t("未开始")}</option><option value="attempted">{t("进行中")}</option></select>}
-              {task.source_url && <a className="source-link" href={task.source_url} target="_blank" rel="noopener noreferrer"><ExternalLink size={13} />{t("查看问题来源")}</a>}
-            </div>
-            <div className="task-categories">
-              {sortCategoriesByLayer(categories.filter((category) => task.category_ids.includes(category.id))).map((category) => <span className={categoryTagClass(category)} key={category.id}>{categoryLabel(category)}</span>)}
-              {!isGuest && <button className="text-button" onClick={() => { setSelectedCategories(task.category_ids); setError(""); setIsEditingCategories(true); }}><FolderTree size={14} />{t("调整分类")}</button>}
-            </div>
+        {(activeTab === "problem" || activeTab === "solution") ? (
+          <div ref={problemPaintRef} className={`problem-paint-surface${isDrawingOpen ? " is-drawing-mode" : ""}`}>
+            {activeTab === "problem" && <>
+              <div className="task-title-row"><h1><span className="task-number">#{Number.isInteger(task.problem_number) ? String(task.problem_number).padStart(2, "0") : "—"}</span>{localizedTitle}</h1><div>{isCustom && <button className="icon-button" aria-label={t("编辑问题")} title={t("编辑问题")} disabled={isBusy || isSubmitting} onClick={() => setIsEditing(true)}><Pencil size={17} /></button>}{isCustom && <button className="text-button danger task-delete-button" type="button" disabled={isBusy || isSubmitting} onClick={() => { setError(""); setConfirmation("delete"); }}><Trash2 size={15} aria-hidden="true" />{t("删除问题")}</button>}</div></div>
+              <div className="task-header-meta">
+                <div className="task-metadata">
+                  <DifficultyBadge difficulty={task.difficulty} />
+                  <span className={`source-label ${isCustom ? "custom" : ""}`}>{isCustom ? t("自建问题") : t("内置练习")}</span>
+                  {hasSolved && <span className="solved-label"><Check size={15} />{t("已解决 ·")} {task.progress.completion_source ? t(COMPLETION_LABELS[task.progress.completion_source]) : t("自行确认")}</span>}
+                  {isCustom && !hasSolved && <select className="status-select" aria-label={t("问题状态")} value={task.progress.status} disabled={isBusy} onChange={(event) => void updateStatus(event.target.value as TaskStatus)}><option value="todo">{t("未开始")}</option><option value="attempted">{t("进行中")}</option></select>}
+                  {task.source_url && <a className="source-link" href={task.source_url} target="_blank" rel="noopener noreferrer"><ExternalLink size={13} />{t("查看问题来源")}</a>}
+                </div>
+                <div className="task-categories">
+                  {sortCategoriesByLayer(categories.filter((category) => task.category_ids.includes(category.id))).map((category) => <span className={categoryTagClass(category)} key={category.id}>{categoryLabel(category)}</span>)}
+                  {!isGuest && <button className="text-button" onClick={() => { setSelectedCategories(task.category_ids); setError(""); setIsEditingCategories(true); }}><FolderTree size={14} />{t("调整分类")}</button>}
+                </div>
+              </div>
+              <AnnotatedProblemContent
+                section="problem"
+                locale={locale === "zh-CN" ? "zh-CN" : "en"}
+                annotations={problemAnnotations.annotations}
+                focusedId={focusedAnnotationId}
+                disabled={isGuest || isDrawingOpen || !problemAnnotations.isReady}
+                onSave={problemAnnotations.saveAnnotation}
+                onFocus={focusAnnotation}
+                onAskSelection={(snippet) => {
+                  setWebAiFocus(snippet);
+                  setWebAiMode("problem");
+                }}
+              >
+                {description ? <Markdown preserveHeading={isCustom}>{description}</Markdown> : <p className="muted">{t("还没有问题描述，点击编辑补充背景和细节。")}</p>}
+                {task.hint && <details className="task-hint"><summary><ChevronDown size={16} />{t("提示")}</summary><Markdown>{task.hint}</Markdown></details>}
+              </AnnotatedProblemContent>
+              {isCustom && <div className="personal-task-note">{enabledTestCount ? t("已启用 {0} 个自定义用例。点击“运行测试”检查代码，全部通过后自动标记完成。", enabledTestCount) : <>{t("可以直接运行右侧代码查看输出，或在")}<button className="text-button" onClick={() => setActiveTab("tests")}>{t("测试用例")}</button>{t("中添加断言来验证结果。")}</>}{t("你也可以手动标记“已解决”。")}</div>}
+              {task.progress.solved_at && <p className="solved-date">{t("解决于 {0}", new Date(task.progress.solved_at).toLocaleString(locale))}</p>}
+              {task.progress.last_opened_at && <p className="solved-date">{t("最近打开：{0}", new Date(task.progress.last_opened_at).toLocaleString(locale))}</p>}
+            </>}
+            {activeTab === "solution" && solution && (
+              <AnnotatedProblemContent
+                section="solution"
+                locale={locale === "zh-CN" ? "zh-CN" : "en"}
+                annotations={problemAnnotations.annotations}
+                focusedId={focusedAnnotationId}
+                disabled={isGuest || isDrawingOpen || !problemAnnotations.isReady}
+                onSave={problemAnnotations.saveAnnotation}
+                onFocus={focusAnnotation}
+                onAskSelection={(snippet) => {
+                  setWebAiFocus(snippet);
+                  setWebAiMode("solution");
+                }}
+              >
+                <Markdown preserveHeading>{solution}</Markdown>
+              </AnnotatedProblemContent>
+            )}
+            {(isDrawingOpen || (problemDrawings.pages[activeDrawingLayerKey]?.length ?? 0) > 0) && (
+              <PageDrawingLayer
+                width={problemSurfaceSize.width}
+                height={problemSurfaceSize.height}
+                highlighterBlendMode="normal"
+                strokes={problemDrawings.pages[activeDrawingLayerKey] || []}
+                isDrawingActive={isDrawingOpen}
+                brush={problemDrawings.brush}
+                onAddStroke={(stroke) => problemDrawings.addStroke(activeDrawingLayerKey, stroke)}
+                onEraseStroke={(strokeId) => problemDrawings.eraseStroke(activeDrawingLayerKey, strokeId)}
+                onReplaceStrokes={(removeIds, replacements) =>
+                  problemDrawings.replaceStrokes(activeDrawingLayerKey, removeIds, replacements)
+                }
+                onStrokeRefined={problemDrawings.flashRefineHint}
+              />
+            )}
           </div>
-          <AnnotatedProblemContent
-            section="problem"
-            locale={locale === "zh-CN" ? "zh-CN" : "en"}
-            annotations={problemAnnotations.annotations}
-            focusedId={focusedAnnotationId}
-            disabled={isGuest || !problemAnnotations.isReady}
-            onSave={problemAnnotations.saveAnnotation}
-            onFocus={focusAnnotation}
-            onAskSelection={(snippet) => {
-              setWebAiFocus(snippet);
-              setWebAiMode("problem");
-            }}
-          >
-            {description ? <Markdown preserveHeading={isCustom}>{description}</Markdown> : <p className="muted">{t("还没有问题描述，点击编辑补充背景和细节。")}</p>}
-            {task.hint && <details className="task-hint"><summary><ChevronDown size={16} />{t("提示")}</summary><Markdown>{task.hint}</Markdown></details>}
-          </AnnotatedProblemContent>
-          {isCustom && <div className="personal-task-note">{enabledTestCount ? t("已启用 {0} 个自定义用例。点击“运行测试”检查代码，全部通过后自动标记完成。", enabledTestCount) : <>{t("可以直接运行右侧代码查看输出，或在")}<button className="text-button" onClick={() => setActiveTab("tests")}>{t("测试用例")}</button>{t("中添加断言来验证结果。")}</>}{t("你也可以手动标记“已解决”。")}</div>}
-          {task.progress.solved_at && <p className="solved-date">{t("解决于 {0}", new Date(task.progress.solved_at).toLocaleString(locale))}</p>}
-          {task.progress.last_opened_at && <p className="solved-date">{t("最近打开：{0}", new Date(task.progress.last_opened_at).toLocaleString(locale))}</p>}
-        </>}
-        {activeTab === "solution" && solution && (
-          <AnnotatedProblemContent
-            section="solution"
-            locale={locale === "zh-CN" ? "zh-CN" : "en"}
-            annotations={problemAnnotations.annotations}
-            focusedId={focusedAnnotationId}
-            disabled={isGuest || !problemAnnotations.isReady}
-            onSave={problemAnnotations.saveAnnotation}
-            onFocus={focusAnnotation}
-            onAskSelection={(snippet) => {
-              setWebAiFocus(snippet);
-              setWebAiMode("solution");
-            }}
-          >
-            <Markdown preserveHeading>{solution}</Markdown>
-          </AnnotatedProblemContent>
-        )}
+        ) : null}
         {!isGuest && activeTab === "notes" && <div className="notes-workspace-card"><div className="notes-heading"><div><h2>{t("我的解法")}</h2><p className="muted">{t("记录思路、关键代码与踩过的坑，支持 Markdown。")}</p></div><div className="notes-heading-actions"><Tip content={t("把我的笔记与代码复制成提示词，发给任意 Web AI 解答")}><button type="button" className="button button-small" disabled={isBusy} onClick={() => setWebAiMode("problem")}><Bot size={14} />{t("问 Web AI")}</button></Tip><div className="tc-seg-switch" role="tablist" aria-label={t("编辑或预览")}><button type="button" role="tab" aria-selected={!notesPreview} className={!notesPreview ? "is-active" : ""} onClick={() => setNotesPreview(false)}>{t("编辑")}</button><button type="button" role="tab" aria-selected={notesPreview} className={notesPreview ? "is-active" : ""} onClick={() => setNotesPreview(true)}>{t("预览")}</button></div></div></div>{notesPreview ? draft.notes ? <div className="notes-preview-body"><Markdown>{draft.notes}</Markdown></div> : <div className="empty-state">{t("还没有解法记录。")}</div> : <MarkdownEditor className="notes-editor" rows={14} ariaLabel={t("我的解法")} value={draft.notes} onChange={(notes) => updateDraft({ notes })} placeholder={t("## 解决思路\n\n这次问题的原因是什么？\n\n## 关键实现\n\n## 下次遇到时要注意")} disabled={isBusy} />}
           </div>}
         {activeTab === "results" && <><TestResults results={results} isSubmitting={isSubmitting} code={draft.code} onRunTests={canRunCode ? () => void runTests() : undefined} />
@@ -429,6 +544,22 @@ function LoadedWorkspace({ task, onTaskChange }: { task: TaskDetails; onTaskChan
         </>}
         {activeTab === "tests" && isCustom && <TestCasesEditor cases={testSuite.cases} onChange={changeTestCases} onSave={() => void testSuite.save().catch(() => undefined)} onDiscard={() => { testSuite.discard(); setFailedResult(null); sendRun({ type: "RESET" }); }} isDirty={testSuite.isDirty} isSaving={testSuite.isSaving} disabled={isBusy || isSubmitting} error={testSuite.error} />}
       </div>
+      {isDrawingOpen && (
+        <div className="problem-drawing-drawer">
+          <DrawingToolPanel
+            brush={problemDrawings.brush}
+            onChange={problemDrawings.setBrush}
+            canUndo={problemDrawings.canUndo}
+            canRedo={problemDrawings.canRedo}
+            hasPageStrokes={hasVisibleTabStrokes}
+            refineHint={problemDrawings.refineHint}
+            onUndo={problemDrawings.undo}
+            onRedo={problemDrawings.redo}
+            onClearPage={() => problemDrawings.clearLayers([activeDrawingLayerKey, "code"])}
+            onClose={() => setIsDrawingOpen(false)}
+          />
+        </div>
+      )}
       {isAnnotationPanelOpen && <ProblemAnnotationsPanel
         annotations={problemAnnotations.annotations}
         focusedId={focusedAnnotationId}
@@ -489,7 +620,25 @@ function LoadedWorkspace({ task, onTaskChange }: { task: TaskDetails; onTaskChan
           }
         />
       ) : (
-        <div className="editor-container">{(!isCompact || hasOpenedEditor) && <Editor height="100%" language="python" value={draft.code} onChange={(value) => { if ((value ?? "") !== draft.code) updateDraft({ code: value ?? "" }); }} onSelectionChange={setCodeSelection} onAskCodeSelection={askCodeSelection} askActionLabel={t("问 Web AI：只问这行 / 选中代码")} loading={<LoadingState />} options={{ readOnly: isSubmitting, automaticLayout: true, minimap: { enabled: false }, fontSize: 14, fontFamily: "'JetBrains Mono', 'Consolas', monospace", lineHeight: 24, padding: { top: 16 }, scrollBeyondLastLine: false, wordWrap: "on", formatOnPaste: true }} />}</div>
+        <div ref={codePaintRef} className={`editor-container${isDrawingOpen ? " is-drawing-mode" : ""}`}>
+          {(!isCompact || hasOpenedEditor) && <Editor height="100%" language="python" value={draft.code} onChange={(value) => { if ((value ?? "") !== draft.code) updateDraft({ code: value ?? "" }); }} onSelectionChange={setCodeSelection} onAskCodeSelection={askCodeSelection} askActionLabel={t("问 Web AI：只问这行 / 选中代码")} loading={<LoadingState />} options={{ readOnly: isSubmitting, automaticLayout: true, minimap: { enabled: false }, fontSize: 14, fontFamily: "'JetBrains Mono', 'Consolas', monospace", lineHeight: 24, padding: { top: 16 }, scrollBeyondLastLine: false, wordWrap: "on", formatOnPaste: true }} />}
+          {(isDrawingOpen || (problemDrawings.pages.code?.length ?? 0) > 0) && (
+            <PageDrawingLayer
+              width={codeSurfaceSize.width}
+              height={codeSurfaceSize.height}
+              highlighterBlendMode="normal"
+              strokes={problemDrawings.pages.code || []}
+              isDrawingActive={isDrawingOpen}
+              brush={problemDrawings.brush}
+              onAddStroke={(stroke) => problemDrawings.addStroke("code", stroke)}
+              onEraseStroke={(strokeId) => problemDrawings.eraseStroke("code", strokeId)}
+              onReplaceStrokes={(removeIds, replacements) =>
+                problemDrawings.replaceStrokes("code", removeIds, replacements)
+              }
+              onStrokeRefined={problemDrawings.flashRefineHint}
+            />
+          )}
+        </div>
       )}
       <div className="editor-footer"><span>{t(STATUS_LABELS[task.progress.status])}</span><span>{isGuest ? t("公开体验模式 · 支持实时运行测试（本地暂存，不覆盖他人数据）") : rightMode === "learn" ? t("直觉探索模式 · 完整代码随时保留且可一键载入") : isCustom ? t("代码与解法自动保存 · 用例需保存") : t("代码与解法自动保存")}</span></div>
     </div>

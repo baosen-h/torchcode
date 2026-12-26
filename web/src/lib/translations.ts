@@ -2168,4 +2168,5 @@ export const ENGLISH: Record<string, string> = {
   "已导出当前范围内的分类与题目 JSON（{0} 道题）。": "Exported scoped category snapshot JSON ({0} tasks).",
   "涂鸦模式中（支持正文与左右空白边距书写，Ctrl+Z 撤销）": "Drawing mode (write on page or left/right margins, Ctrl+Z to undo)",
   "字体分类": "Font category",
+  "在题目描述、题解或右侧代码区直接涂鸦草稿（支持智能笔锋与手写纠字）": "Sketch directly on the problem statement, solution, or code editor (Smart Ink + Handwriting Auto-Correct)",
 };

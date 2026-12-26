@@ -1,0 +1,270 @@
+/* Shared Smart-Ink Drawing Tool Panel & Vector SVG Overlay (Documents + Problem Studio) */
+.drawing-panel {
+  flex: 0 0 228px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 14px 16px 20px;
+  border-left: 1px solid #303038;
+  background: #1b1b20;
+  overflow-y: auto;
+  z-index: 12;
+}
+.drawing-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 13px;
+  font-weight: 600;
+  color: #eceaf2;
+}
+.drawing-tools-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-around;
+  padding-bottom: 14px;
+  border-bottom: 1px solid #2c2c34;
+}
+.drawing-tool-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: #b7b5c2;
+  cursor: pointer;
+  transition: background 140ms ease, color 140ms ease, border-color 140ms ease;
+}
+.drawing-tool-btn:hover {
+  color: #fff;
+  background: #2c2c35;
+}
+.drawing-tool-btn.is-active {
+  color: #fff;
+  border-color: rgba(237, 137, 57, 0.65);
+  background: rgba(237, 137, 57, 0.22);
+}
+
+.drawing-smart-card {
+  display: grid;
+  gap: 7px;
+  padding: 10px 11px;
+  border-radius: 10px;
+  border: 1px solid #2d2d36;
+  background: #222229;
+}
+.drawing-smart-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #b7b5c2;
+  font-size: 12.5px;
+  font-weight: 560;
+  cursor: pointer;
+}
+.drawing-smart-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.drawing-smart-toggle.is-active {
+  color: #f4f2fa;
+}
+.drawing-smart-toggle.is-active svg {
+  color: var(--accent-warm, #ed8939);
+}
+.drawing-smart-state {
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 600;
+  border: 1px solid #383844;
+  background: #1b1b20;
+  color: #9e9ca9;
+}
+.drawing-smart-toggle.is-active .drawing-smart-state {
+  border-color: rgba(237, 137, 57, 0.55);
+  background: rgba(237, 137, 57, 0.16);
+  color: #ffc899;
+}
+.drawing-smart-hint {
+  margin: 0;
+  font-size: 11px;
+  line-height: 1.48;
+  color: #9b99a8;
+}
+.drawing-refine-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  width: fit-content;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid rgba(237, 137, 57, 0.45);
+  background: rgba(237, 137, 57, 0.14);
+  color: #ffd3ad;
+  font-size: 11px;
+  font-weight: 550;
+}
+.drawing-smart-options {
+  display: grid;
+  gap: 5px;
+  padding-top: 2px;
+}
+.drawing-smart-seg {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 4px;
+}
+.drawing-smart-seg button {
+  height: 24px;
+  padding: 0 5px;
+  border-radius: 6px;
+  border: 1px solid #32323d;
+  background: #1b1b20;
+  color: #a9a7b6;
+  font-size: 11px;
+  cursor: pointer;
+  transition: background-color 110ms ease, border-color 110ms ease, color 110ms ease;
+}
+.drawing-smart-seg button:hover {
+  border-color: #4a4a58;
+  color: #f4f2fa;
+}
+.drawing-smart-seg button.is-active {
+  border-color: rgba(237, 137, 57, 0.65);
+  background: rgba(237, 137, 57, 0.16);
+  color: #ffd3ad;
+  font-weight: 600;
+}
+
+.drawing-section {
+  display: grid;
+  gap: 10px;
+}
+.drawing-section-label {
+  font-size: 12.5px;
+  font-weight: 550;
+  color: #c8c6d2;
+}
+.drawing-size-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+}
+.drawing-size-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  background: transparent;
+  cursor: pointer;
+}
+.drawing-size-btn:hover {
+  background: #2a2a33;
+}
+.drawing-size-btn.is-active {
+  border-color: rgba(237, 137, 57, 0.65);
+  background: rgba(237, 137, 57, 0.22);
+}
+.drawing-size-line {
+  display: block;
+  width: 16px;
+  border-radius: 999px;
+  background: #e8e6f0;
+  transform: rotate(-42deg);
+}
+
+.drawing-color-grid {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 9px;
+  justify-items: center;
+}
+.drawing-color-swatch {
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  border: 2px solid rgba(255, 255, 255, 0.14);
+  cursor: pointer;
+  transition: transform 120ms ease, box-shadow 120ms ease;
+}
+.drawing-color-swatch:hover {
+  transform: scale(1.12);
+}
+.drawing-color-swatch.is-active {
+  border-color: #fff;
+  box-shadow: 0 0 0 2px var(--accent-warm, #ed8939);
+  transform: scale(1.14);
+}
+.drawing-eraser-hint {
+  margin: 0;
+  font-size: 12.5px;
+  color: #9e9ca9;
+  line-height: 1.55;
+}
+.drawing-actions-row {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+  margin-top: auto;
+  padding-top: 12px;
+  border-top: 1px solid #2c2c34;
+}
+.drawing-clear-btn {
+  width: 100%;
+  justify-content: center;
+}
+
+/* Vector SVG Drawing Overlay (shared by PDF Reader, Document Reader & Problem Studio) */
+.page-drawing-overlay {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 6;
+  pointer-events: none;
+  touch-action: auto;
+  overflow: visible;
+}
+.pdf-margin-zone {
+  fill: rgba(255, 255, 255, 0.025);
+}
+.pdf-margin-divider {
+  stroke: rgba(237, 137, 57, 0.32);
+  stroke-width: 1;
+  stroke-dasharray: 4 4;
+  vector-effect: non-scaling-stroke;
+}
+.reader-theme-day .pdf-margin-zone,
+.reader-theme-sepia .pdf-margin-zone {
+  fill: rgba(24, 24, 27, 0.028);
+}
+.reader-theme-day .pdf-margin-divider,
+.reader-theme-sepia .pdf-margin-divider {
+  stroke: rgba(195, 92, 60, 0.35);
+}
+.page-drawing-overlay.is-interactive {
+  pointer-events: auto;
+  touch-action: none;
+}
+.page-drawing-overlay.is-draw-cursor {
+  cursor: crosshair;
+}
+.page-drawing-overlay.is-eraser-cursor {
+  cursor: cell;
+}

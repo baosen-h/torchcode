@@ -1,5 +1,6 @@
 "use client";
 
+import "@/app/drawing-panel.css";
 import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { Eraser, Highlighter, MessageSquareMore, Palette, Pen, Redo2, RotateCcw, Sparkles, Trash2, Type, Undo2, X } from "lucide-react";
 import { buildSmoothSvgPath, type DrawingStroke, type DrawingTool, type HandwritingFont } from "@/lib/documents";
@@ -360,11 +361,13 @@ const CommittedStrokesLayer = memo(function CommittedStrokesLayer({
   width,
   height,
   scaleFactor,
+  highlighterBlendMode = "multiply",
 }: {
   strokes: DrawingStroke[];
   width: number;
   height: number;
   scaleFactor: number;
+  highlighterBlendMode?: "multiply" | "normal";
 }) {
   const rendered = useMemo(
     () =>
@@ -418,11 +421,11 @@ const CommittedStrokesLayer = memo(function CommittedStrokesLayer({
             strokeLinecap="round"
             strokeLinejoin="round"
             strokeOpacity={stroke.opacity}
-            style={stroke.tool === "highlighter" ? { mixBlendMode: "multiply" } : undefined}
+            style={stroke.tool === "highlighter" && highlighterBlendMode === "multiply" ? { mixBlendMode: "multiply" } : undefined}
           />
         );
       }),
-    [strokes, width, height, scaleFactor],
+    [strokes, width, height, scaleFactor, highlighterBlendMode],
   );
   return <>{rendered}</>;
 });
@@ -432,6 +435,7 @@ export function PageDrawingLayer({
   height,
   marginLeft = 0,
   marginRight = 0,
+  highlighterBlendMode = "multiply",
   strokes,
   isDrawingActive,
   brush,
@@ -444,6 +448,7 @@ export function PageDrawingLayer({
   height: number;
   marginLeft?: number;
   marginRight?: number;
+  highlighterBlendMode?: "multiply" | "normal";
   strokes: DrawingStroke[];
   isDrawingActive: boolean;
   brush: DrawingBrushState;
@@ -840,6 +845,7 @@ export function PageDrawingLayer({
           width={width}
           height={height}
           scaleFactor={scaleFactor}
+          highlighterBlendMode={highlighterBlendMode}
         />
         {draftPoints.length > 0 && brush.tool !== "eraser" && (
           isDraftCalligraphy ? (
@@ -858,7 +864,7 @@ export function PageDrawingLayer({
               strokeLinecap="round"
               strokeLinejoin="round"
               strokeOpacity={brush.tool === "highlighter" ? 0.36 : 0.96}
-              style={brush.tool === "highlighter" ? { mixBlendMode: "multiply" } : undefined}
+              style={brush.tool === "highlighter" && highlighterBlendMode === "multiply" ? { mixBlendMode: "multiply" } : undefined}
             />
           )
         )}

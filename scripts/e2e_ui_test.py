@@ -124,6 +124,45 @@ def test_problems_bank_and_selection_toolbar(page: Page, base_url: str, _api_bas
     assert dialog.is_visible(), "ProblemWebAiModal did not open from 只问这处"
     dialog.locator("button[aria-label='关闭'], button[aria-label='Close']").first.click()
 
+    # Verify Problem Studio painting (both problem statement & code editor) + SQLite persistence
+    page.locator("button[data-problem-draw-toggle='true']").first.click()
+    page.wait_for_selector(".problem-drawing-drawer .drawing-panel", timeout=5000)
+    page.locator(".problem-drawing-drawer .drawing-smart-toggle", has_text="手写自动纠字").first.click()
+    page.wait_for_timeout(150)
+    prob_svg = page.locator(".problem-paint-surface svg.page-drawing-overlay.is-interactive").first.bounding_box()
+    code_svg = page.locator(".editor-container svg.page-drawing-overlay.is-interactive").first.bounding_box()
+    assert prob_svg and prob_svg["width"] > 100, f"Problem painting overlay missing: {prob_svg}"
+    assert code_svg and code_svg["width"] > 100, f"Code editor painting overlay missing: {code_svg}"
+
+    # Draw on left problem statement
+    px0, py0 = prob_svg["x"] + 60, max(prob_svg["y"] + 160, 220)
+    page.mouse.move(px0, py0)
+    page.mouse.down()
+    for dx, dy in [(40, 12), (90, -8), (140, 14)]:
+        page.mouse.move(px0 + dx, py0 + dy, steps=2)
+    page.mouse.up()
+
+    # Draw on right code editor
+    cx0, cy0 = code_svg["x"] + 80, code_svg["y"] + 140
+    page.mouse.move(cx0, cy0)
+    page.mouse.down()
+    for dx, dy in [(45, 20), (95, 10), (145, 32)]:
+        page.mouse.move(cx0 + dx, cy0 + dy, steps=2)
+    page.mouse.up()
+    page.wait_for_timeout(900)  # allow debounced PUT /api/tasks/{id}/drawings
+
+    assert page.locator(".problem-paint-surface svg.page-drawing-overlay path").count() >= 1, "Problem stroke missing"
+    assert page.locator(".editor-container svg.page-drawing-overlay path").count() >= 1, "Code stroke missing"
+
+    # Re-enable autoText so shared localStorage prefs stay clean for subsequent journeys
+    page.locator(".problem-drawing-drawer .drawing-smart-toggle", has_text="手写自动纠字").first.click()
+    page.wait_for_timeout(150)
+
+    # Reload and verify both strokes persisted in SQLite
+    page.reload(wait_until="networkidle")
+    page.wait_for_selector(".problem-paint-surface svg.page-drawing-overlay path", timeout=10000)
+    page.wait_for_selector(".editor-container svg.page-drawing-overlay path", timeout=10000)
+
 
 def test_documents_selection_and_focused_webai(page: Page, base_url: str, api_base: str) -> None:
     md_bytes = (

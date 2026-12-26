@@ -254,6 +254,50 @@ class DocumentAndAgentTests(unittest.TestCase):
         self.assertEqual(pts[3], [-1.0, 0.5])
         self.assertEqual(pts[4], [2.0, 0.6])
 
+    def test_problem_drawings_persist_across_problem_solution_and_code_layers(self):
+        payload = {
+            "pages": {
+                "problem": [
+                    {
+                        "id": "ps_1",
+                        "tool": "pen",
+                        "color": "#f59e0b",
+                        "size": 4,
+                        "opacity": 0.96,
+                        "style": "calligraphy",
+                        "points": [[0.1, 0.2], [0.4, 0.25]],
+                    }
+                ],
+                "code": [
+                    {
+                        "id": "cs_1",
+                        "tool": "highlighter",
+                        "color": "#22c55e",
+                        "size": 10,
+                        "opacity": 0.36,
+                        "points": [[0.2, 0.3], [0.6, 0.3]],
+                    }
+                ],
+                "ignored_layer": [
+                    {
+                        "id": "bad_1",
+                        "tool": "pen",
+                        "color": "#ffffff",
+                        "size": 3,
+                        "opacity": 1.0,
+                        "points": [[0.5, 0.5]],
+                    }
+                ],
+            }
+        }
+        put = self.client.put("/api/tasks/relu/drawings", json=payload)
+        self.assertEqual(put.status_code, 200, put.text)
+        self.assertEqual(put.json()["stroke_count"], 2)
+        got = self.client.get("/api/tasks/relu/drawings").json()
+        self.assertEqual(set(got["pages"].keys()), {"problem", "code"})
+        self.assertEqual(got["pages"]["problem"][0]["id"], "ps_1")
+        self.assertEqual(got["pages"]["code"][0]["tool"], "highlighter")
+
     def test_generation_rejects_missing_examples_but_legacy_import_still_works(self):
         self.connect_model()
         pack = json.loads((Path(__file__).resolve().parents[2] / "web/public/problem-import/example.json").read_text(encoding="utf-8"))

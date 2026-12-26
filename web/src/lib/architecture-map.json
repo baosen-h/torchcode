@@ -218,6 +218,20 @@
   ],
   "changes": [
     {
+      "id": "problem-studio-painting-canvas",
+      "date": "2026-12-26",
+      "title": {
+        "zh-CN": "刷题工作台（题目描述、题解与右侧代码区）全面上线智能笔锋涂鸦与数据库持久化",
+        "en": "Add Smart-Ink painting canvas with SQLite persistence to Problem Studio (Problem, Solution & Code Editor)"
+      },
+      "summary": {
+        "zh-CN": "交付许愿 `9493918afb81`：在 `/problems/[id]` 刷题工作台集成与文档阅读器同源的智能涂鸦系统（1€ 稳笔、贝塞尔笔锋、0.4s 几何图形吸附、手写自动纠字与 6 款候选浮条皮肤、荧光笔与橡皮擦、Ctrl+Z/Y 撤销重做）。支持分别在「问题描述」、「题解」及「右侧代码编辑器」直接手绘推导与圈注，新增 `/api/tasks/{task_id}/drawings` 后端 SQLite 持久化接口与共享样式 `drawing-panel.css`，刷新页面笔迹自动还原，暗色模式下荧光笔清晰透亮不发黑。",
+        "en": "Delivered wish `9493918afb81`: Integrated the full Smart-Ink painting toolkit (1€ stabilizer, Bézier calligraphy, 0.4s shape snap, handwriting auto-correct + 6 Inline Suggest Toolbar skins, highlighter, eraser, Ctrl+Z/Y undo/redo) directly into Problem Studio (`/problems/[id]`). Users can sketch across the Problem Statement, Solution, and right-hand Code Editor with independent per-layer SQLite persistence via `GET/PUT /api/tasks/{task_id}/drawings` and shared `drawing-panel.css`."
+      },
+      "problemKey": "torchcode-build.problem-drawing-layer-store",
+      "problemId": "custom_8ca3d666c3a55a43a6efac95ab929597"
+    },
+    {
       "id": "visual-assets-bottom-category-pager",
       "date": "2026-12-26",
       "title": {

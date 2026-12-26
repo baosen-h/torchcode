@@ -555,3 +555,41 @@
 .editor-ask-line-btn svg {
   color: var(--accent-warm);
 }
+
+/* Problem Studio Painting Overlay & Docked Drawing Panel */
+.workspace-reading-actions .workspace-webai-btn.is-active {
+  border-color: color-mix(in srgb, var(--accent-warm) 55%, var(--border-strong));
+  background: color-mix(in srgb, var(--accent-warm) 16%, var(--surface-2));
+  color: var(--ink-0);
+}
+
+.problem-paint-surface {
+  position: relative;
+  min-height: 100%;
+}
+
+.problem-paint-surface.is-drawing-mode,
+.editor-container.is-drawing-mode {
+  user-select: none;
+}
+
+.editor-container {
+  position: relative;
+}
+
+.editor-container > .page-drawing-overlay {
+  z-index: 28;
+}
+
+.problem-drawing-drawer {
+  position: absolute;
+  z-index: 42;
+  inset: 40px 0 0 auto;
+  display: flex;
+  box-shadow: -10px 0 28px rgba(0, 0, 0, 0.45);
+}
+
+.problem-drawing-drawer .drawing-panel {
+  height: 100%;
+  flex: 0 0 236px;
+}

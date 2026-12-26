@@ -1,0 +1,50 @@
+{
+  "change": {
+    "id": "problem-studio-painting-canvas",
+    "date": "2026-12-26",
+    "title": {
+      "zh-CN": "刷题工作台（题目描述、题解与右侧代码区）全面上线智能笔锋涂鸦与数据库持久化",
+      "en": "Add Smart-Ink painting canvas with SQLite persistence to Problem Studio (Problem, Solution & Code Editor)"
+    },
+    "summary": {
+      "zh-CN": "交付许愿 `9493918afb81`：在 `/problems/[id]` 刷题工作台集成与文档阅读器同源的智能涂鸦系统（1€ 稳笔、贝塞尔笔锋、0.4s 几何图形吸附、手写自动纠字与 6 款候选浮条皮肤、荧光笔与橡皮擦、Ctrl+Z/Y 撤销重做）。支持分别在「问题描述」、「题解」及「右侧代码编辑器」直接手绘推导与圈注，新增 `/api/tasks/{task_id}/drawings` 后端 SQLite 持久化接口与共享样式 `drawing-panel.css`，刷新页面笔迹自动还原，暗色模式下荧光笔清晰透亮不发黑。",
+      "en": "Delivered wish `9493918afb81`: Integrated the full Smart-Ink painting toolkit (1€ stabilizer, Bézier calligraphy, 0.4s shape snap, handwriting auto-correct + 6 Inline Suggest Toolbar skins, highlighter, eraser, Ctrl+Z/Y undo/redo) directly into Problem Studio (`/problems/[id]`). Users can sketch across the Problem Statement, Solution, and right-hand Code Editor with independent per-layer SQLite persistence via `GET/PUT /api/tasks/{task_id}/drawings` and shared `drawing-panel.css`."
+    }
+  },
+  "problem": {
+    "key": "torchcode-build.problem-drawing-layer-store",
+    "title": "实现按图层白名单过滤并合并题目涂鸦笔迹的持久化清洗器",
+    "title_en": "Implement Whitelisted Multi-Layer Problem Drawing Sanitizer",
+    "difficulty": "Easy",
+    "categories": [
+      "Web 开发与数据工程/前端界面与交互设计"
+    ],
+    "description": "在刷题工作台中，涂鸦笔迹按图层键存储在字典 `pages` 中，仅允许白名单图层 `{'problem', 'solution', 'code'}`。请实现 `sanitize_drawing_layers(pages)`：过滤掉非法图层键与空笔迹列表，并将每条笔迹里的坐标 `[x, y]` 钳位到 `[0.0, 1.0]` 且保留 5 位小数，返回清洗后的字典与总笔迹数 `(cleaned_pages, total_strokes)`。\n\n### 函数签名\n```python\ndef sanitize_drawing_layers(\n    pages: dict[str, list[dict]],\n) -> tuple[dict[str, list[dict]], int]:\n    pass\n```\n\n### 行为要求\n- 仅保留键属于 `{'problem', 'solution', 'code'}` 的图层。\n- 跳过 `points` 为空的笔迹；对每个 `[x, y]` 裁剪到 `[0.0, 1.0]` 并 `round(..., 5)`。\n- 若清洗后某图层没有有效笔迹，则不出现在返回字典中。\n- 不原地修改传入的 `pages`。",
+    "description_en": "Problem Studio stores freehand strokes in a `pages` mapping restricted to layers `{'problem', 'solution', 'code'}`. Implement `sanitize_drawing_layers(pages)` to drop unknown layers and empty strokes, clamp `[x, y]` coordinates into `[0.0, 1.0]` rounded to 5 decimals, and return `(cleaned_pages, total_strokes)` without mutating the input.\n\n### Signature\n```python\ndef sanitize_drawing_layers(\n    pages: dict[str, list[dict]],\n) -> tuple[dict[str, list[dict]], int]:\n    pass\n```\n\n### Requirements\n- Keep only keys in `{'problem', 'solution', 'code'}`.\n- Drop strokes with empty `points`; clamp each `[x, y]` to `[0.0, 1.0]` and round to 5 decimals.\n- Omit layers that become empty after sanitization.\n- Do not mutate `pages` in place.",
+    "examples": [
+      {
+        "input": "sanitize_drawing_layers({'problem': [{'id': 's1', 'points': [[-0.2, 1.4], [0.5, 0.25]]}], 'other': [{'id': 's2', 'points': [[0.1, 0.1]]}]})",
+        "output": "({'problem': [{'id': 's1', 'points': [[0.0, 1.0], [0.5, 0.25]]}]}, 1)",
+        "explanation": "'other' 图层被过滤，'problem' 内越界坐标被钳位至 [0, 1]。",
+        "explanation_en": "'other' is dropped and out-of-range coordinates in 'problem' are clamped to [0, 1]."
+      }
+    ],
+    "initial_code": "# ✏️ YOUR IMPLEMENTATION HERE\n\ndef sanitize_drawing_layers(\n    pages: dict[str, list[dict]],\n) -> tuple[dict[str, list[dict]], int]:\n    pass\n",
+    "solution": "### 核心思路\n遍历白名单图层，对每条笔迹的坐标逐点裁剪并保留 5 位小数，过滤空笔迹与空图层并累计笔迹总数。\n\n### 完整代码\n```python\nALLOWED = {\"problem\", \"solution\", \"code\"}\n\ndef sanitize_drawing_layers(\n    pages: dict[str, list[dict]],\n) -> tuple[dict[str, list[dict]], int]:\n    cleaned: dict[str, list[dict]] = {}\n    total = 0\n    for key, strokes in pages.items():\n        if key not in ALLOWED or not strokes:\n            continue\n        valid = []\n        for stroke in strokes:\n            pts = [\n                [round(max(0.0, min(1.0, float(p[0]))), 5), round(max(0.0, min(1.0, float(p[1]))), 5)]\n                for p in stroke.get(\"points\", [])\n                if len(p) >= 2\n            ]\n            if pts:\n                valid.append({**stroke, \"points\": pts})\n        if valid:\n            cleaned[key] = valid\n            total += len(valid)\n    return cleaned, total\n```\n\n### 复杂度分析\n时间 `O(P)`（`P` 为全部笔迹总点数），空间 `O(P)`。",
+    "solution_en": "### Core Idea\nFilter to whitelisted layers, clamp and round each point to 5 decimal places, omit empty strokes/layers, and count valid strokes.\n\n### Complete Code\n```python\nALLOWED = {\"problem\", \"solution\", \"code\"}\n\ndef sanitize_drawing_layers(\n    pages: dict[str, list[dict]],\n) -> tuple[dict[str, list[dict]], int]:\n    cleaned: dict[str, list[dict]] = {}\n    total = 0\n    for key, strokes in pages.items():\n        if key not in ALLOWED or not strokes:\n            continue\n        valid = []\n        for stroke in strokes:\n            pts = [\n                [round(max(0.0, min(1.0, float(p[0]))), 5), round(max(0.0, min(1.0, float(p[1]))), 5)]\n                for p in stroke.get(\"points\", [])\n                if len(p) >= 2\n            ]\n            if pts:\n                valid.append({**stroke, \"points\": pts})\n        if valid:\n            cleaned[key] = valid\n            total += len(valid)\n    return cleaned, total\n```\n\n### Complexity Analysis\nTime `O(P)` across total points `P`, space `O(P)`.",
+    "test_cases": [
+      {
+        "id": "filters_layers_and_clamps",
+        "name": "过滤非法图层并钳位越界坐标",
+        "enabled": true,
+        "code": "data = {\n    'problem': [{'id': 'a', 'points': [[-0.5, 1.2], [0.25, 0.75]]}],\n    'code': [{'id': 'b', 'points': [[0.1, 0.2]]}],\n    'unknown': [{'id': 'c', 'points': [[0.5, 0.5]]}],\n}\ncleaned, count = sanitize_drawing_layers(data)\nassert count == 2\nassert set(cleaned.keys()) == {'problem', 'code'}\nassert cleaned['problem'][0]['points'] == [[0.0, 1.0], [0.25, 0.75]]"
+      },
+      {
+        "id": "omits_empty_strokes_and_layers",
+        "name": "忽略空笔迹与清洗后为空的图层",
+        "enabled": true,
+        "code": "cleaned, count = sanitize_drawing_layers({'solution': [{'id': 'e', 'points': []}]})\nassert cleaned == {}\nassert count == 0"
+      }
+    ]
+  }
+}

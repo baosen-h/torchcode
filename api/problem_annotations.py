@@ -4,7 +4,29 @@ import json
 from typing import Literal
 
 from fastapi import APIRouter, HTTPException
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field, model_validator
+
+MAX_PROBLEM_DRAWINGS_BYTES = 2 * 1024 * 1024
+ALLOWED_DRAWING_LAYERS = {"problem", "solution", "code"}
+
+
+class ProblemDrawingStroke(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    id: str = Field(min_length=1, max_length=80)
+    tool: Literal["pen", "highlighter", "text"] = "pen"
+    color: str = Field(pattern=r"^#[0-9a-fA-F]{6}$")
+    size: float = Field(ge=0.5, le=80.0)
+    opacity: float = Field(default=1.0, ge=0.05, le=1.0)
+    points: list[list[float]] = Field(min_length=1, max_length=4000)
+    style: Literal["calligraphy", "mono"] | None = None
+    text: str | None = Field(default=None, max_length=240)
+    font: Literal["handwriting", "serif", "sans", "mono"] | None = None
+
+
+class ProblemDrawingsPayload(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    pages: dict[str, list[ProblemDrawingStroke]] = Field(default_factory=dict)
 
 
 class ProblemAnnotation(BaseModel):
@@ -32,6 +54,10 @@ def initialize_problem_annotations(connection):
     connection.execute("""CREATE TABLE IF NOT EXISTS problem_annotations (
         task_id TEXT NOT NULL, id TEXT NOT NULL, payload TEXT NOT NULL,
         PRIMARY KEY (task_id, id)
+    )""")
+    connection.execute("""CREATE TABLE IF NOT EXISTS problem_drawings (
+        task_id TEXT PRIMARY KEY,
+        payload TEXT NOT NULL
     )""")
 
 
@@ -94,5 +120,71 @@ def create_problem_annotations_router(workspace, builtin_ids):
             require_task(connection, task_id)
             connection.execute("DELETE FROM problem_annotations WHERE task_id = ? AND id = ?", (task_id, annotation_id))
         return {"deleted": annotation_id}
+
+    @router.get("/{task_id}/drawings")
+    def get_drawings(task_id: str):
+        store = workspace()
+        with store.connection() as connection:
+            require_task(connection, task_id)
+            row = connection.execute(
+                "SELECT payload FROM problem_drawings WHERE task_id = ?", (task_id,)
+            ).fetchone()
+        raw = row[0] if row else "{}"
+        try:
+            parsed = json.loads(raw)
+        except json.JSONDecodeError:
+            parsed = {}
+        pages = parsed.get("pages") if isinstance(parsed, dict) and isinstance(parsed.get("pages"), dict) else {}
+        return JSONResponse({"pages": pages}, headers={"Cache-Control": "private, no-store"})
+
+    @router.put("/{task_id}/drawings")
+    def save_drawings(task_id: str, body: ProblemDrawingsPayload):
+        cleaned_pages: dict[str, list[dict]] = {}
+        stroke_count = 0
+        for layer_key, raw_strokes in body.pages.items():
+            key = str(layer_key).strip()
+            if key not in ALLOWED_DRAWING_LAYERS or not raw_strokes:
+                continue
+            compact_strokes = []
+            for stroke in raw_strokes[:500]:
+                compact_points = [
+                    [round(max(0.0, min(1.0, float(pt[0]))), 5), round(max(0.0, min(1.0, float(pt[1]))), 5)]
+                    for pt in stroke.points
+                    if len(pt) >= 2
+                ]
+                if not compact_points:
+                    continue
+                item: dict = {
+                    "id": stroke.id,
+                    "tool": stroke.tool,
+                    "color": stroke.color,
+                    "size": round(stroke.size, 2),
+                    "opacity": round(stroke.opacity, 2),
+                    "points": compact_points,
+                }
+                if stroke.style:
+                    item["style"] = stroke.style
+                if stroke.text:
+                    item["text"] = stroke.text.strip()[:240]
+                if stroke.font:
+                    item["font"] = stroke.font
+                compact_strokes.append(item)
+            if compact_strokes:
+                cleaned_pages[key] = compact_strokes
+                stroke_count += len(compact_strokes)
+
+        encoded = json.dumps({"pages": cleaned_pages}, ensure_ascii=False, separators=(",", ":"))
+        if len(encoded.encode("utf-8")) > MAX_PROBLEM_DRAWINGS_BYTES:
+            raise HTTPException(413, "题目涂鸦数据超过 2 MB 上限，请清理部分笔迹后重试。")
+        store = workspace()
+        with store.connection() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            require_task(connection, task_id)
+            connection.execute(
+                """INSERT INTO problem_drawings (task_id, payload) VALUES (?, ?)
+                   ON CONFLICT(task_id) DO UPDATE SET payload = excluded.payload""",
+                (task_id, encoded),
+            )
+        return {"saved": True, "stroke_count": stroke_count}
 
     return router
