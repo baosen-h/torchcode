@@ -1126,7 +1126,8 @@
   opacity: 0;
   pointer-events: none;
 }
-.pdf-reader .pdfViewer .page.is-spliced-page .textLayer {
+.pdf-reader .pdfViewer .page.is-spliced-page .textLayer,
+.pdf-reader .pdfViewer .page.is-spliced-page .annotationLayer {
   overflow: visible !important;
 }
 .pdf-viewer-shell[data-reader-theme="night"] .textLayer,

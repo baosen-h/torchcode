@@ -259,19 +259,20 @@ def test_brand_editions_fonts_and_i18n(page: Page, base_url: str, _api_base: str
 
 
 def build_two_page_sample_pdf() -> bytes:
-    """Build a minimal valid 2-page PDF with real selectable text above & below page 1 midpoint."""
+    """Build a minimal valid 2-page PDF with real selectable text AND a link/citation annotation below page 1 midpoint."""
     streams = [
-        b"BT /F1 18 Tf 72 680 Td (Page 1 Top Paragraph About Triton Kernels) Tj 0 -460 Td (Page 1 Bottom Paragraph Below Answer Gap) Tj ET",
+        b"BT /F1 18 Tf 72 680 Td (Page 1 Top Paragraph About Triton Kernels) Tj 0 -460 Td (Page 1 Bottom Paragraph Below Answer Gap [1]) Tj ET",
         b"BT /F1 18 Tf 72 720 Td (Page 2 Header Content Must Never Be Blocked) Tj ET",
     ]
     objects: list[bytes] = [
         b"<< /Type /Catalog /Pages 2 0 R >>",
         b"<< /Type /Pages /Kids [3 0 R 4 0 R] /Count 2 >>",
-        b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 5 0 R >> >> /Contents 6 0 R >>",
+        b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 5 0 R >> >> /Contents 6 0 R /Annots [8 0 R] >>",
         b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 5 0 R >> >> /Contents 7 0 R >>",
         b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
         f"<< /Length {len(streams[0])} >>\nstream\n".encode("ascii") + streams[0] + b"\nendstream",
         f"<< /Length {len(streams[1])} >>\nstream\n".encode("ascii") + streams[1] + b"\nendstream",
+        b"<< /Type /Annot /Subtype /Link /Rect [392 214 432 238] /Border [0 0 1] /C [0 1 0] /Dest [4 0 R /Fit] >>",
     ]
     out = bytearray(b"%PDF-1.4\n")
     offsets = [0]
@@ -314,6 +315,11 @@ def test_pdf_answer_area_no_overlap_and_selectable(page: Page, base_url: str, ap
             translate: s.style.translate,
             top: s.getBoundingClientRect().top,
         }));
+        const linkAnnot = p1.querySelector('.annotationLayer section.linkAnnotation');
+        const linkInfo = linkAnnot ? {
+            translate: linkAnnot.style.translate,
+            top: linkAnnot.getBoundingClientRect().top,
+        } : null;
         const uRect = underlay.getBoundingClientRect();
         const p2Rect = p2.getBoundingClientRect();
         const p1Z = Number(getComputedStyle(document.querySelector('.pdfViewer')).zIndex || 0);
@@ -325,6 +331,7 @@ def test_pdf_answer_area_no_overlap_and_selectable(page: Page, base_url: str, ap
             isSplicedClass: p1.classList.contains('is-spliced-page'),
             viewerAboveUnderlay: p1Z > uZ,
             spans,
+            linkInfo,
         };
     }""")
     assert metrics["isSplicedClass"], f"Page 1 missing is-spliced-page class: {metrics}"
@@ -332,6 +339,9 @@ def test_pdf_answer_area_no_overlap_and_selectable(page: Page, base_url: str, ap
     assert metrics["gapBetweenPages"] >= 10, f"Spliced page 1 overlapped page 2! {metrics}"
     bottom_span = next((s for s in metrics["spans"] if "Bottom Paragraph" in (s["text"] or "")), None)
     assert bottom_span and bottom_span["translate"], f"Text span below answer gap was not shifted: {metrics['spans']}"
+    link_info = metrics["linkInfo"]
+    assert link_info and link_info["translate"], f"PDF citation/link annotation below answer gap was not shifted: {link_info}"
+    assert abs(link_info["top"] - bottom_span["top"]) < 28, f"Citation box stayed misaligned from shifted text: link={link_info}, span={bottom_span}"
 
     # Verify Answer Area typography & color picker (font family, font size, text color)
     page.locator(".pdf-gap-empty-hint").first.click()

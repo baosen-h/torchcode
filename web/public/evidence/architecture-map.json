@@ -218,6 +218,20 @@
   ],
   "changes": [
     {
+      "id": "fix-pdf-spliced-citation-annotation-layer-shift",
+      "date": "2026-12-26",
+      "title": {
+        "zh-CN": "修复 PDF 插入答题区后论文引用框（.annotationLayer）留在原位漂浮的问题",
+        "en": "Fix PDF citation/link boxes (.annotationLayer) staying behind inside spliced Answer Areas"
+      },
+      "summary": {
+        "zh-CN": "交付许愿 `4e66d13e18f1`：当 PDF 页面切开插入答题区时，论文中的 LaTeX hyperref 绿/红引用框与超链接热区位于 PDF.js 的 `.annotationLayer` 中，此前只平移了 `.textLayer` 而漏掉了 `.annotationLayer`。本次在 `pdf-reader.tsx` 新增 `syncSplicedAnnotationLayer`（基于未平移前的 `offsetTop`/`offsetLeft` 坐标映射至切开后位置，通过 CSS `translate` 同步下移并支持左右分栏）、监听 `annotationlayerrendered` 事件实时对齐、并在 `documents.css` 为 `.page.is-spliced-page .annotationLayer` 放开 `overflow: visible`，同时在 `scripts/e2e_ui_test.py` 增加带真实 PDF `/Annots` 引用框的端到端回归测试。",
+        "en": "Delivered wish `4e66d13e18f1`: When splicing an Answer Area into a PDF page, hyperref citation boxes and clickable link targets in PDF.js `.annotationLayer` previously remained stuck inside the empty gap because only `.textLayer` was shifted. Added `syncSplicedAnnotationLayer` in `pdf-reader.tsx` (mapping un-translated `offsetTop`/`offsetLeft` coordinates through `mapOriginalYToExpanded` via CSS `translate`, including column-scoped gaps), subscribed to PDF.js `annotationlayerrendered`, enabled `overflow: visible` on spliced `.annotationLayer` in `documents.css`, and added a real PDF `/Annots` link regression check in `scripts/e2e_ui_test.py`."
+      },
+      "problemKey": "torchcode-build.pdf-annotation-splice-offset",
+      "problemId": "custom_64ba3f0a258d5a11be9de5475ebb8482"
+    },
+    {
       "id": "category-and-bookshelf-webai-edit-mode",
       "date": "2026-12-26",
       "title": {

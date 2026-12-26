@@ -404,6 +404,54 @@ export function PdfReader({
     [],
   );
 
+  const syncSplicedAnnotationLayer = useCallback(
+    (pageEl: HTMLElement, layout: SplicedPageLayout | undefined, baseHeight: number, pageWidth: number) => {
+      const annotationLayer = pageEl.querySelector<HTMLElement>(".annotationLayer");
+      if (!annotationLayer) return;
+      const hasSplice = Boolean(layout && layout.gaps.length > 0 && layout.totalScale > 1.0001 && baseHeight > 20);
+      const items = annotationLayer.querySelectorAll<HTMLElement>(":scope > section, :scope > .popupWrapper");
+      if (!hasSplice || !layout) {
+        if (annotationLayer.dataset.spliced === "1") {
+          for (const node of items) {
+            if (node.style.translate) node.style.translate = "";
+          }
+          delete annotationLayer.dataset.spliced;
+        }
+        return;
+      }
+      annotationLayer.dataset.spliced = "1";
+      const expandedHeight = baseHeight * layout.totalScale;
+      for (const node of items) {
+        // offsetTop/offsetLeft always reflect un-translated layout coordinates (immune to CSS translate & calc())
+        let origY = (node.offsetTop + node.offsetHeight * 0.5) / baseHeight;
+        if (!Number.isFinite(origY) || (node.offsetTop === 0 && node.offsetHeight === 0)) {
+          const rawTop = node.style.top;
+          if (rawTop?.endsWith("%")) origY = Number.parseFloat(rawTop) / 100;
+          else if (rawTop?.endsWith("px")) origY = Number.parseFloat(rawTop) / baseHeight;
+          else continue;
+        }
+        if (!Number.isFinite(origY)) continue;
+
+        let origX = pageWidth > 0 ? (node.offsetLeft + node.offsetWidth * 0.5) / pageWidth : 0.25;
+        if (!Number.isFinite(origX) || (node.offsetLeft === 0 && node.offsetWidth === 0)) {
+          const rawLeft = node.style.left;
+          if (rawLeft?.endsWith("%")) origX = Number.parseFloat(rawLeft) / 100;
+          else if (rawLeft?.endsWith("px") && pageWidth > 0) origX = Number.parseFloat(rawLeft) / pageWidth;
+          else origX = 0.25;
+        }
+
+        const origYPx = origY * baseHeight;
+        const newYPx = mapOriginalYToExpanded(origY, origX, layout) * expandedHeight;
+        const deltaPx = newYPx - origYPx;
+        const nextTranslate = Math.abs(deltaPx) > 0.4 ? `0px ${deltaPx.toFixed(2)}px` : "";
+        if (node.style.translate !== nextTranslate) {
+          node.style.translate = nextTranslate;
+        }
+      }
+    },
+    [],
+  );
+
   // Compute React-owned overlay boxes without portaling into PDF.js-managed DOM nodes (100% crash-free on unmount)
   const syncPageBoxes = useCallback(() => {
     const scrollRoot = container.current;
@@ -431,6 +479,7 @@ export function PdfReader({
       }
       el.classList.toggle("is-spliced-page", hasSplice);
       syncSplicedTextLayer(el, layout, baseHeight, pageWidth);
+      syncSplicedAnnotationLayer(el, layout, baseHeight, pageWidth);
     }
 
     // Second pass: read final offsetTop/Left after layout flow so every page overlay aligns pixel-perfectly
@@ -455,7 +504,7 @@ export function PdfReader({
       }
     }
     setPageBoxes(next);
-  }, [syncSplicedTextLayer]);
+  }, [syncSplicedAnnotationLayer, syncSplicedTextLayer]);
 
   useEffect(() => {
     const frame = window.requestAnimationFrame(syncPageBoxes);
@@ -620,6 +669,13 @@ export function PdfReader({
           );
           bus.on(
             "textlayerrendered",
+            () => {
+              syncPageBoxes();
+            },
+            { signal },
+          );
+          bus.on(
+            "annotationlayerrendered",
             () => {
               syncPageBoxes();
             },

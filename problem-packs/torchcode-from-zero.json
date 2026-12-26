@@ -188,7 +188,8 @@
           "torchcode-build.smart-ink-stroke-refiner",
           "torchcode-build.import-reachability-pruner",
           "torchcode-build.one-euro-adaptive-filter",
-          "torchcode-build.scoped-category-export-filter"
+          "torchcode-build.scoped-category-export-filter",
+          "torchcode-build.pdf-annotation-splice-offset"
         ]
       },
       {
@@ -6956,6 +6957,49 @@
           "name": "非法 scope 抛出 ValueError",
           "enabled": true,
           "code": "try:\n    filter_category_snapshot({'categories': [], 'tasks': []}, 'invalid')\n    assert False\nexcept ValueError:\n    pass"
+        }
+      ]
+    },
+    {
+      "key": "torchcode-build.pdf-annotation-splice-offset",
+      "title": "计算 PDF 切开插入空白答题区后引用链接框的垂直平移偏移量",
+      "title_en": "Compute Vertical Translate Offsets for PDF Link Annotations Across Spliced Gaps",
+      "difficulty": "Easy",
+      "categories": [
+        "Web 开发与数据工程/前端界面与交互设计",
+        "算法与数据结构/区间与前缀和"
+      ],
+      "description": "当 PDF 页面在若干切开位置 `gaps` 插入空白答题区后，位于切开线下方且水平落在对应分栏 `[col_x0, col_x1]` 内的引用链接框（如 `[1, 62, 63]`）必须同步向下平移累计插入高度，而切开线上方或不在该分栏内的引用框保持不动。请实现 `compute_annotation_deltas(annots, gaps, page_height)`。\n\n### 函数签名\n```python\ndef compute_annotation_deltas(\n    annots: list[dict[str, float]],\n    gaps: list[dict[str, float]],\n    page_height: float,\n) -> list[float]:\n    pass\n```\n\n### 行为要求\n- 每个 `annot` 含归一化坐标 `x`、`y`（位于 `[0, 1]`）；每个 `gap` 含归一化 `cut_y`、`height`（相对 `page_height`）以及分栏范围 `col_x0`、`col_x1`（默认 `0.0` 到 `1.0`）。\n- 对每个 `annot`，累加所有满足 `annot['y'] >= gap['cut_y']` 且 `gap.get('col_x0', 0.0) <= annot['x'] <= gap.get('col_x1', 1.0)` 的 `gap['height'] * page_height`。\n- 返回与 `annots` 等长的平移像素值列表（四舍五入保留 2 位小数），不修改输入。",
+      "description_en": "When blank Answer Area gaps are spliced into a PDF page, citation/link boxes below each cut line within the matching column `[col_x0, col_x1]` must shift down by the cumulative inserted pixel height. Implement `compute_annotation_deltas(annots, gaps, page_height)`.\n\n### Signature\n```python\ndef compute_annotation_deltas(\n    annots: list[dict[str, float]],\n    gaps: list[dict[str, float]],\n    page_height: float,\n) -> list[float]:\n    pass\n```\n\n### Requirements\n- Each `annot` has normalized `x`, `y` in `[0, 1]`; each `gap` has `cut_y`, `height` (fraction of `page_height`), and optional `col_x0`/`col_x1` (default `0.0`/`1.0`).\n- Sum `gap['height'] * page_height` for every gap where `annot['y'] >= gap['cut_y']` and `col_x0 <= annot['x'] <= col_x1`.\n- Return a list of pixel offsets rounded to 2 decimal places without mutating inputs.",
+      "examples": [
+        {
+          "input": "compute_annotation_deltas([{'x': 0.5, 'y': 0.3}, {'x': 0.5, 'y': 0.7}], [{'cut_y': 0.5, 'height': 0.25}], 1000.0)",
+          "output": "[0.0, 250.0]",
+          "explanation": "y=0.3 在切开线上方不动；y=0.7 在下方同步下移 250px。",
+          "explanation_en": "Annotation above cut_y stays at 0.0px; annotation below shifts down by 250.0px."
+        }
+      ],
+      "initial_code": "# ✏️ YOUR IMPLEMENTATION HERE\n\ndef compute_annotation_deltas(\n    annots: list[dict[str, float]],\n    gaps: list[dict[str, float]],\n    page_height: float,\n) -> list[float]:\n    pass\n",
+      "solution": "### 核心思路\n每个引用框的平移量独立等于落在其上方且覆盖其水平分栏的所有答题区像素高度之和。\n\n### 完整代码\n```python\ndef compute_annotation_deltas(\n    annots: list[dict[str, float]],\n    gaps: list[dict[str, float]],\n    page_height: float,\n) -> list[float]:\n    deltas: list[float] = []\n    for annot in annots:\n        ax, ay = annot[\"x\"], annot[\"y\"]\n        shift = 0.0\n        for gap in gaps:\n            c0 = gap.get(\"col_x0\", 0.0)\n            c1 = gap.get(\"col_x1\", 1.0)\n            if ay >= gap[\"cut_y\"] and c0 <= ax <= c1:\n                shift += gap[\"height\"] * page_height\n        deltas.append(round(shift, 2))\n    return deltas\n```\n\n### 复杂度分析\n时间 `O(A * G)`，空间 `O(A)`。",
+      "solution_en": "### Core Idea\nEach annotation shifts down by the sum of heights of all gaps cut at or above its `y` coordinate whose column span covers its `x` coordinate.\n\n### Complete Code\n```python\ndef compute_annotation_deltas(\n    annots: list[dict[str, float]],\n    gaps: list[dict[str, float]],\n    page_height: float,\n) -> list[float]:\n    deltas: list[float] = []\n    for annot in annots:\n        ax, ay = annot[\"x\"], annot[\"y\"]\n        shift = 0.0\n        for gap in gaps:\n            c0 = gap.get(\"col_x0\", 0.0)\n            c1 = gap.get(\"col_x1\", 1.0)\n            if ay >= gap[\"cut_y\"] and c0 <= ax <= c1:\n                shift += gap[\"height\"] * page_height\n        deltas.append(round(shift, 2))\n    return deltas\n```\n\n### Complexity Analysis\nTime `O(A * G)`, space `O(A)`.",
+      "test_cases": [
+        {
+          "id": "full_width_single_gap",
+          "name": "全宽切开仅下移切线下方引用框",
+          "enabled": true,
+          "code": "assert compute_annotation_deltas([{'x': 0.5, 'y': 0.2}, {'x': 0.5, 'y': 0.6}], [{'cut_y': 0.5, 'height': 0.25}], 1000.0) == [0.0, 250.0]"
+        },
+        {
+          "id": "column_scoped_multiple_gaps",
+          "name": "分栏答题区只影响同栏引用且多块累加",
+          "enabled": true,
+          "code": "gaps = [{'cut_y': 0.3, 'height': 0.2, 'col_x0': 0.0, 'col_x1': 0.5}, {'cut_y': 0.6, 'height': 0.1, 'col_x0': 0.0, 'col_x1': 1.0}]\nannots = [{'x': 0.25, 'y': 0.7}, {'x': 0.75, 'y': 0.7}]\nassert compute_annotation_deltas(annots, gaps, 800.0) == [240.0, 80.0]"
+        },
+        {
+          "id": "empty_gaps_returns_zeros",
+          "name": "无答题区时所有引用框偏移为 0",
+          "enabled": true,
+          "code": "assert compute_annotation_deltas([{'x': 0.4, 'y': 0.8}], [], 900.0) == [0.0]"
         }
       ]
     }
