@@ -168,6 +168,35 @@ def test_documents_selection_and_focused_webai(page: Page, base_url: str, api_ba
     prompt = page.locator(".doc-webai-prompt-pre").first.inner_text()
     assert "# 单段精准讲解" in prompt
     assert "紧邻上下文" in prompt
+    dialog.locator("button[aria-label='关闭'], button[aria-label='Close']").first.click()
+
+    # Verify switching to English switches generated Web AI .md prompt to 100% English
+    page.evaluate("window.localStorage.setItem('torchcode_language', 'en')")
+    page.reload(wait_until="networkidle")
+    page.locator("text=e2e-triton-notes").first.click()
+    page.wait_for_timeout(450)
+    page.evaluate("""() => {
+        const p = document.querySelector('.document-paper p');
+        if (!p || !p.firstChild) return;
+        const range = document.createRange();
+        range.setStart(p.firstChild, 0);
+        range.setEnd(p.firstChild, Math.min(54, p.firstChild.textContent.length));
+        const selection = window.getSelection();
+        selection.removeAllRanges();
+        selection.addRange(range);
+        const rect = range.getBoundingClientRect();
+        p.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, clientX: rect.right, clientY: rect.bottom }));
+    }""")
+    page.wait_for_timeout(250)
+    en_toolbar = page.locator(".selection-floating-toolbar").first
+    assert "Ask only this" in en_toolbar.inner_text()
+    en_toolbar.locator("button", has_text="Ask only this").click()
+    page.wait_for_timeout(350)
+    page.locator(".doc-webai-prompt-details summary").first.click()
+    en_prompt = page.locator(".doc-webai-prompt-pre").first.inner_text()
+    assert "# Focused Passage Explanation" in en_prompt, f"Expected EN focused prompt, got: {en_prompt[:120]}"
+    assert "回答原则" not in en_prompt and "单段精准" not in en_prompt, f"Chinese leaked into EN prompt: {en_prompt[:160]}"
+    page.evaluate("window.localStorage.setItem('torchcode_language', 'zh-CN')")
 
 
 def test_wishlist_long_feedback_paste_back(page: Page, base_url: str, api_base: str) -> None:

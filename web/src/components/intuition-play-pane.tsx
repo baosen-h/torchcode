@@ -204,7 +204,9 @@ export function IntuitionPlayPane({
 
   async function copyAnalogyPrompt() {
     try {
-      await navigator.clipboard.writeText(buildFunAnalogyPrompt(title, description));
+      await navigator.clipboard.writeText(
+        buildFunAnalogyPrompt(title, description, locale === "en" ? "en" : "zh-CN"),
+      );
       setCopiedAnalogy(true);
       playSfx("pop");
       toast.success(t("已复制「生活类比讲透」提示词，直接发给 Web AI 即可"));

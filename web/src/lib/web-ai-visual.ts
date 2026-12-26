@@ -125,14 +125,40 @@ export function buildVisualImageInstructions({
   customHint,
   subject,
   allowSpoiler = true,
+  locale = "zh-CN",
 }: {
   styleId: WebAiVisualStyleId;
   customHint?: string;
   subject: "problem" | "document";
   allowSpoiler?: boolean;
+  locale?: "zh-CN" | "en";
 }): string[] {
   const style = getVisualStyleById(styleId);
   const extra = (customHint || "").trim();
+
+  if (locale === "en") {
+    const focusEn =
+      subject === "document"
+        ? "turn the key concepts, formula intuition, dataflow, or derivation step from this passage into a **single, crystal-clear visual explainer illustration**"
+        : allowSpoiler
+          ? "turn the core algorithm, tensor/data flow, state transitions, and key edge cases of this problem into a **single, crystal-clear visual explainer illustration**"
+          : "turn the problem structure, input/output shapes, and intuition analogy into a **spoiler-free visual explainer illustration (no full code solution)**";
+    return [
+      "## 🎨 Visual Explanation Mode (Generate an Illustration + Concise Notes)",
+      `1. **Generate the image directly**: Use your image generation tool to ${focusEn} (do not settle for plain text or crude ASCII art; if this chat cannot generate images directly, output a clean renderable SVG diagram plus a ready-to-paste image generation prompt).`,
+      `2. **Visual Style (${style.labelEn})**: ${style.promptStyleEn}.${extra ? ` Extra visual cues: ${extra}.` : ""}`,
+      "3. **Text & Accuracy Rules**:",
+      "   - Keep the layout structured and scannable (16:9 landscape or clear step panels). **Use only ultra-short labels, key numbers/tensor shapes, and directional arrows** — never cram dense paragraphs inside the image.",
+      "   - Stay 100% faithful to the mathematical definitions, tensor dimensions, and logic below.",
+      "4. **Follow up with 3–4 concise bullet notes** (<= 2 sentences each, bold key takeaways):",
+      subject === "document"
+        ? "   - (1) Core intuition illustrated; (2) Corrections or validation against my highlights/notes; (3) 2 short guiding questions to continue thinking."
+        : allowSpoiler
+          ? "   - (1) What each visual element represents in the algorithm; (2) Walkthrough of key steps & edge cases; (3) 1–2 quick self-check questions."
+          : "   - (1) How the diagram captures inputs/outputs and constraints; (2) 1–2 common pitfalls (**without spoiling full code**); (3) 2 guiding hints to derive the solution myself.",
+    ];
+  }
+
   const focus =
     subject === "document"
       ? "把当前页的核心概念、公式直觉、关键流程或我卡住的推导步骤画成一张**一眼秒懂的教学图解插画**"

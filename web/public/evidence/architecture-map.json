@@ -218,6 +218,20 @@
   ],
   "changes": [
     {
+      "id": "localize-webai-markdown-prompts-to-english",
+      "date": "2026-12-26",
+      "title": {
+        "zh-CN": "英文模式下全面切换文档/题目/图解/轻松学 Web AI Markdown 提示词为纯英文输出",
+        "en": "Localize all Document, Problem, Visual Mode, and Intuition Web AI Markdown prompts to native English when EN locale is active"
+      },
+      "summary": {
+        "zh-CN": "交付许愿 `67ed7779c32e`：修复切换到英文界面后，复制出的 Web AI Markdown 提示词（`.md`）仍为中文的问题。1) 为 `web/src/lib/web-ai-visual.ts`（`buildVisualImageInstructions`）新增完整英文版图解指令（复用各画风的 `labelEn` 与 `promptStyleEn`）；2) 为 `document-web-ai-modal.tsx`（`buildMultiPageWebAiPrompt`）的单段精准讲解/图解与整页/跨页讲解模式补齐纯英文模板；3) 为 `problem-web-ai-modal.tsx`（`buildProblemWebAiPrompt`）的单段聚焦、整题引导、题解批改、图解与局部补丁模式补齐纯英文模板；4) 为 `intuition-mode.ts`（`buildFunAnalogyPrompt`）与 `intuition-play-pane.tsx` 透传 `locale`；5) 在 `scripts/e2e_ui_test.py` 新增英文模式划词「Ask only this」生成纯英文提示词零中文泄漏的自动化 E2E 断言。",
+        "en": "Delivered wish `67ed7779c32e`: fixed Web AI Markdown prompts remaining in Chinese when the user switches the interface to English. Added full native English templates across `buildVisualImageInstructions` (`web-ai-visual.ts`), `buildMultiPageWebAiPrompt` (`document-web-ai-modal.tsx` for both focused passage and multi-page/visual modes), `buildProblemWebAiPrompt` (`problem-web-ai-modal.tsx` for focused, full, visual, and patch modes), and `buildFunAnalogyPrompt` (`intuition-mode.ts`), plus an automated E2E regression check in `scripts/e2e_ui_test.py` asserting zero Chinese leakage in English focused prompts."
+      },
+      "problemKey": "torchcode-build.bilingual-webai-prompt-builder",
+      "problemId": "custom_2f12e6f849015a4889e6bc044cf9c9c4"
+    },
+    {
       "id": "fix-ci-e2e-locale-determinism",
       "date": "2026-12-26",
       "title": {

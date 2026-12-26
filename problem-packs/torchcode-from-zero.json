@@ -182,7 +182,8 @@
           "torchcode-build.import-reachability-dead-code-audit",
           "torchcode-build.e2e-suite-result-aggregator",
           "torchcode-build.pdf-splice-textlayer-shift-and-margin",
-          "torchcode-build.deterministic-e2e-locale-resolution"
+          "torchcode-build.deterministic-e2e-locale-resolution",
+          "torchcode-build.bilingual-webai-prompt-builder"
         ]
       },
       {
@@ -6706,6 +6707,42 @@
           "name": "非法或空存储值正确回退到 navigator 或默认语言",
           "enabled": true,
           "code": "assert resolve_initial_locale(None, 'en-GB') == 'en'\nassert resolve_initial_locale('fr', 'zh-TW') == 'zh-CN'\nassert resolve_initial_locale(None, 'de-DE') == 'zh-CN'"
+        }
+      ]
+    },
+    {
+      "key": "torchcode-build.bilingual-webai-prompt-builder",
+      "title": "实现中英文自适应的 Web AI 聚焦片段提示词生成器",
+      "title_en": "Build a Locale-Aware Focused Snippet Web AI Prompt Generator",
+      "difficulty": "Easy",
+      "categories": [
+        "Web 开发与数据工程/前端界面与交互设计"
+      ],
+      "description": "当用户在英文或中文模式下点击「只问这处 / Ask only this」时，前端需要根据当前语言 `locale`（`'zh-CN'` 或 `'en'`）输出对应语言的 Markdown 提示词，避免英文界面下复制出中文提示词。请实现 `format_focused_prompt(doc_title: str, quote: str, locale: str = 'zh-CN', visual_mode: bool = False) -> str`。\n\n### 函数签名\n```python\ndef format_focused_prompt(\n    doc_title: str,\n    quote: str,\n    locale: str = 'zh-CN',\n    visual_mode: bool = False,\n) -> str:\n    pass\n```\n\n### 行为要求\n- 对 `quote` 做首尾去空白。\n- 当 `locale == 'en'` 时：\n  - 首行标题为 `# Focused Passage Visual Guide ({doc_title})`（若 `visual_mode` 为真）或 `# Focused Passage Explanation ({doc_title})`。\n  - 片段小节标题为 `## Selected Excerpt`，后接三反引号 `text` 代码块包裹清洗后的 `quote`。\n- 否则（中文默认）：\n  - 首行标题为 `# 单段精准图解（{doc_title}）`（若 `visual_mode` 为真）或 `# 单段精准讲解（{doc_title}）`。\n  - 片段小节标题为 `## 选中片段`，后接三反引号 `text` 代码块包裹清洗后的 `quote`。\n- 标题与小节之间以一个空行分隔。",
+      "description_en": "Generate a locale-matched Markdown prompt for the focused 'Ask only this' Web AI modal so English mode emits zero Chinese prompt boilerplate. Implement `format_focused_prompt(doc_title, quote, locale='zh-CN', visual_mode=False) -> str`.\n\n### Signature\n```python\ndef format_focused_prompt(\n    doc_title: str,\n    quote: str,\n    locale: str = 'zh-CN',\n    visual_mode: bool = False,\n) -> str:\n    pass\n```\n\n### Requirements\n- Strip leading/trailing whitespace from `quote`.\n- When `locale == 'en'`: heading is `# Focused Passage Visual Guide ({doc_title})` if `visual_mode` else `# Focused Passage Explanation ({doc_title})`, followed by a blank line, `## Selected Excerpt`, and a fenced `text` code block containing the stripped quote.\n- Otherwise (Chinese default): heading is `# 单段精准图解（{doc_title}）` if `visual_mode` else `# 单段精准讲解（{doc_title}）`, followed by a blank line, `## 选中片段`, and the fenced `text` code block.",
+      "examples": [
+        {
+          "input": "format_focused_prompt('CS336', '  Triton kernel  ', locale='en', visual_mode=True)",
+          "output": "'# Focused Passage Visual Guide (CS336)\\n\\n## Selected Excerpt\\n```text\\nTriton kernel\\n```'",
+          "explanation": "英文图解模式输出英文标题与 Selected Excerpt 代码块，零中文混杂。",
+          "explanation_en": "English visual mode emits English heading and Selected Excerpt fence with zero Chinese."
+        }
+      ],
+      "initial_code": "# ✏️ YOUR IMPLEMENTATION HERE\n\ndef format_focused_prompt(\n    doc_title: str,\n    quote: str,\n    locale: str = 'zh-CN',\n    visual_mode: bool = False,\n) -> str:\n    pass\n",
+      "solution": "### 背景与直觉\nUI 文案切到英文后，若提示词模板仍写死中文，用户把提示词贴给 Web AI 时模型会用中文回答。把 `locale` 透传到所有 prompt builder 即可彻底一致。\n\n### 核心思路与手算推演\n先清洗 `quote`，按 `locale == 'en'` 与 `visual_mode` 选择对应语言的标题与小节名，再拼装标准 Markdown 代码块。\n\n### 完整代码\n```python\ndef format_focused_prompt(\n    doc_title: str,\n    quote: str,\n    locale: str = 'zh-CN',\n    visual_mode: bool = False,\n) -> str:\n    cleaned = quote.strip()\n    if locale == 'en':\n        heading = f'# Focused Passage Visual Guide ({doc_title})' if visual_mode else f'# Focused Passage Explanation ({doc_title})'\n        section = '## Selected Excerpt'\n    else:\n        heading = f'# 单段精准图解（{doc_title}）' if visual_mode else f'# 单段精准讲解（{doc_title}）'\n        section = '## 选中片段'\n    return '\\n'.join([heading, '', section, '```text', cleaned, '```'])\n```\n\n### 复杂度分析\n时间与空间均为 `O(N)`（`N = len(quote)`）。\n\n### 常见误区\n- 在视觉风格或规则段落里忘记传入 `locale`，导致英文标题下面混入中文规则正文。\n\n**一句话记住**：标题、指令与代码小节统一按 `locale` 分流，英文模式下做到零中文泄漏。",
+      "solution_en": "### Context & Intuition\nPrompt builders must respect the active UI `locale` so Web AI responds in the user's chosen language without Chinese boilerplate leaking in English mode.\n\n### Core Idea & Hand-Worked Trace\nStrip `quote`, branch heading and section labels on `locale == 'en'` and `visual_mode`, and format the Markdown fence.\n\n### Complete Code\n```python\ndef format_focused_prompt(\n    doc_title: str,\n    quote: str,\n    locale: str = 'zh-CN',\n    visual_mode: bool = False,\n) -> str:\n    cleaned = quote.strip()\n    if locale == 'en':\n        heading = f'# Focused Passage Visual Guide ({doc_title})' if visual_mode else f'# Focused Passage Explanation ({doc_title})'\n        section = '## Selected Excerpt'\n    else:\n        heading = f'# 单段精准图解（{doc_title}）' if visual_mode else f'# 单段精准讲解（{doc_title}）'\n        section = '## 选中片段'\n    return '\\n'.join([heading, '', section, '```text', cleaned, '```'])\n```\n\n### Complexity Analysis\n`O(N)` time and space.\n\n### Common Pitfalls\n- Passing `locale` to the heading while leaving nested visual instructions hardcoded in Chinese.\n\n**Key Takeaway**: Thread `locale` all the way through every prompt helper for clean zero-leak localization.",
+      "test_cases": [
+        {
+          "id": "english_visual_and_text_prompts",
+          "name": "英文模式输出纯英文标题与选段小节",
+          "enabled": true,
+          "code": "out = format_focused_prompt('CS336', '  Triton kernel  ', locale='en', visual_mode=True)\nassert out == '# Focused Passage Visual Guide (CS336)\\n\\n## Selected Excerpt\\n```text\\nTriton kernel\\n```'\nout2 = format_focused_prompt('CS336', 'FlashAttention', locale='en', visual_mode=False)\nassert out2.startswith('# Focused Passage Explanation (CS336)\\n\\n## Selected Excerpt')"
+        },
+        {
+          "id": "chinese_default_prompts",
+          "name": "中文模式保留中文标题与选中片段小节",
+          "enabled": true,
+          "code": "out = format_focused_prompt('CS336', 'Triton', locale='zh-CN', visual_mode=False)\nassert out == '# 单段精准讲解（CS336）\\n\\n## 选中片段\\n```text\\nTriton\\n```'\nout2 = format_focused_prompt('CS336', 'Triton', locale='zh-CN', visual_mode=True)\nassert out2.startswith('# 单段精准图解（CS336）\\n\\n## 选中片段')"
         }
       ]
     }

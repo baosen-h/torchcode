@@ -95,6 +95,7 @@ export type ProblemWebAiInput = {
   includeStatementInFocused?: boolean;
   focusedQuestion?: string;
   annotations?: ProblemAnnotation[];
+  locale?: "zh-CN" | "en";
 };
 
 type CodeFenceSpan = {
@@ -358,10 +359,13 @@ function extractCodeSurroundingContext(
   return formatted ? { text: formatted, lang: "python" } : null;
 }
 
-function clip(text: string, budget: number): string {
+function clip(text: string, budget: number, locale: "zh-CN" | "en" = "zh-CN"): string {
   const trimmed = (text || "").trim();
   if (!trimmed) return "";
-  return trimmed.length > budget ? `${trimmed.slice(0, budget)}\n…（已截断，原文共 ${trimmed.length} 字）` : trimmed;
+  if (trimmed.length <= budget) return trimmed;
+  return locale === "en"
+    ? `${trimmed.slice(0, budget)}\n…(truncated, ${trimmed.length} chars total)`
+    : `${trimmed.slice(0, budget)}\n…（已截断，原文共 ${trimmed.length} 字）`;
 }
 
 function section(heading: string, body: string, lang = "markdown", level = "##"): string[] {
@@ -388,29 +392,55 @@ function extractPatchJson(raw: string): string {
   return trimmed;
 }
 
-function resultsSection(results: SubmissionResponse): string[] {
+function resultsSection(results: SubmissionResponse, locale: "zh-CN" | "en" = "zh-CN"): string[] {
+  const isEn = locale === "en";
   const failed = results.tests.filter((test) => !test.passed);
-  const lines = ["", "## 最近一次测试结果", `- 通过 ${results.passed} / ${results.total}${results.error ? ` ｜ 运行错误：${oneLine(results.error, ERROR_BUDGET)}` : ""}`];
-  if (results.traceback) lines.push(...section("运行 traceback", clip(results.traceback, 1500), "text", "###"));
+  const lines = [
+    "",
+    isEn ? "## Latest Test Results" : "## 最近一次测试结果",
+    isEn
+      ? `- Passed ${results.passed} / ${results.total}${results.error ? ` | Runtime error: ${oneLine(results.error, ERROR_BUDGET)}` : ""}`
+      : `- 通过 ${results.passed} / ${results.total}${results.error ? ` ｜ 运行错误：${oneLine(results.error, ERROR_BUDGET)}` : ""}`,
+  ];
+  if (results.traceback) lines.push(...section(isEn ? "Runtime traceback" : "运行 traceback", clip(results.traceback, 1500, locale), "text", "###"));
   for (const test of failed.slice(0, 5)) {
-    lines.push(`- ✗ ${test.name}${test.error_msg ? `：${oneLine(test.error_msg, ERROR_BUDGET)}` : ""}`);
-    if (test.error_traceback) lines.push(...section(`失败用例「${test.name}」的 traceback`, clip(test.error_traceback, 1200), "text", "###"));
+    lines.push(`- ✗ ${test.name}${test.error_msg ? `${isEn ? ": " : "："}${oneLine(test.error_msg, ERROR_BUDGET)}` : ""}`);
+    if (test.error_traceback) {
+      lines.push(
+        ...section(
+          isEn ? `Traceback for failed test "${test.name}"` : `失败用例「${test.name}」的 traceback`,
+          clip(test.error_traceback, 1200, locale),
+          "text",
+          "###",
+        ),
+      );
+    }
   }
-  if (failed.length > 5) lines.push(`- …另有 ${failed.length - 5} 个失败用例未展开`);
+  if (failed.length > 5) {
+    lines.push(isEn ? `- …${failed.length - 5} more failed test(s) omitted` : `- …另有 ${failed.length - 5} 个失败用例未展开`);
+  }
   return lines;
 }
 
 export function buildProblemWebAiPrompt(input: ProblemWebAiInput): string {
+  const locale = input.locale === "en" ? "en" : "zh-CN";
+  const isEn = locale === "en";
   if (input.mode === "patch") {
-    const goal = (input.patchGoal || "").trim() || "请只修改下面指出的局部片段，其余部分保持完全不变。";
+    const goal = (input.patchGoal || "").trim() || (isEn
+      ? "Modify only the targeted snippet described below; keep all other fields unchanged."
+      : "请只修改下面指出的局部片段，其余部分保持完全不变。");
     const lines: string[] = [
-      `# 局部微调 TorchCode 题目（#${input.problemNumber ?? "?"} ${input.title}）`,
+      isEn
+        ? `# Targeted Problem Patch (#${input.problemNumber ?? "?"} ${input.title})`
+        : `# 局部微调 TorchCode 题目（#${input.problemNumber ?? "?"} ${input.title}）`,
       "",
-      "**⚠️ 极速局部补丁模式：请勿重写整道题！只输出一个最小合法 `torchcode-problem-patch` JSON 代码块（不要多余解释），未提及字段系统会自动 100% 保留。**",
+      isEn
+        ? "**⚠️ Minimal Patch Mode: Do NOT rewrite the whole problem! Output only one minimal valid `torchcode-problem-patch` JSON code block (no extra prose); untouched fields are automatically preserved 100%.**"
+        : "**⚠️ 极速局部补丁模式：请勿重写整道题！只输出一个最小合法 `torchcode-problem-patch` JSON 代码块（不要多余解释），未提及字段系统会自动 100% 保留。**",
       "",
-      `> **本次修改需求**：${goal}`,
+      isEn ? `> **Requested change**: ${goal}` : `> **本次修改需求**：${goal}`,
       "",
-      "## 输出格式（严格合法 RFC 8259 JSON）",
+      isEn ? "## Output Format (Strict RFC 8259 JSON)" : "## 输出格式（严格合法 RFC 8259 JSON）",
       "```json",
       JSON.stringify(
         {
@@ -423,8 +453,8 @@ export function buildProblemWebAiPrompt(input: ProblemWebAiInput): string {
               edits: [
                 {
                   field: "solution",
-                  find: "粘贴需要修改的唯一原文片段（带 1-2 行上下文）",
-                  replace: "修改后的新内容",
+                  find: isEn ? "Paste the unique original snippet (with 1-2 lines of context)" : "粘贴需要修改的唯一原文片段（带 1-2 行上下文）",
+                  replace: isEn ? "Updated replacement text" : "修改后的新内容",
                 },
               ],
             },
@@ -434,17 +464,21 @@ export function buildProblemWebAiPrompt(input: ProblemWebAiInput): string {
         2,
       ),
       "```",
-      "- `edits[].field` 可选：`title`、`title_en`、`description`、`description_en`、`initial_code`、`solution`、`solution_en`。",
-      "- 仅在需要替换整段字段或更新 `intuition`（轻松学卡片）时才写 `set`；增改单条测试用 `add_test_cases`，删测试用 `remove_test_case_ids`。",
+      isEn
+        ? "- Allowed `edits[].field` values: `title`, `title_en`, `description`, `description_en`, `initial_code`, `solution`, `solution_en`."
+        : "- `edits[].field` 可选：`title`、`title_en`、`description`、`description_en`、`initial_code`、`solution`、`solution_en`。",
+      isEn
+        ? "- Use `set` only when replacing an entire field or updating `intuition`; use `add_test_cases` / `remove_test_case_ids` for tests."
+        : "- 仅在需要替换整段字段或更新 `intuition`（轻松学卡片）时才写 `set`；增改单条测试用 `add_test_cases`，删测试用 `remove_test_case_ids`。",
     ];
-    if (input.includeDescription) lines.push(...section("当前题干 (description)", clip(input.description, STATEMENT_BUDGET)));
-    if (input.includeInitialCode && input.initialCode) lines.push(...section("当前初始代码 (initial_code)", clip(input.initialCode, CODE_BUDGET), "python"));
-    if (input.includeSolution && input.solution) lines.push(...section("当前题解 (solution)", clip(input.solution, SOLUTION_BUDGET)));
+    if (input.includeDescription) lines.push(...section(isEn ? "Current Statement (description)" : "当前题干 (description)", clip(input.description, STATEMENT_BUDGET, locale)));
+    if (input.includeInitialCode && input.initialCode) lines.push(...section(isEn ? "Current Starter Code (initial_code)" : "当前初始代码 (initial_code)", clip(input.initialCode, CODE_BUDGET, locale), "python"));
+    if (input.includeSolution && input.solution) lines.push(...section(isEn ? "Current Solution (solution)" : "当前题解 (solution)", clip(input.solution, SOLUTION_BUDGET, locale)));
     if (input.includeTestCases && input.testCases?.length) {
-      lines.push(...section("当前测试用例 (test_cases)", clip(JSON.stringify(input.testCases, null, 2), CODE_BUDGET), "json"));
+      lines.push(...section(isEn ? "Current Test Cases (test_cases)" : "当前测试用例 (test_cases)", clip(JSON.stringify(input.testCases, null, 2), CODE_BUDGET, locale), "json"));
     }
-    if (input.includeCode && input.code) lines.push(...section("我的当前编辑器草稿（参考用）", clip(input.code, CODE_BUDGET), "python"));
-    if (input.includeResults && input.results) lines.push(...resultsSection(input.results));
+    if (input.includeCode && input.code) lines.push(...section(isEn ? "My Current Draft Code (Reference)" : "我的当前编辑器草稿（参考用）", clip(input.code, CODE_BUDGET, locale), "python"));
+    if (input.includeResults && input.results) lines.push(...resultsSection(input.results, locale));
     return lines.join("\n");
   }
 
@@ -457,16 +491,16 @@ export function buildProblemWebAiPrompt(input: ProblemWebAiInput): string {
     const lineTag =
       isMyCode && snip.lineStart
         ? snip.lineEnd && snip.lineEnd > snip.lineStart
-          ? `第 ${snip.lineStart}–${snip.lineEnd} 行`
-          : `第 ${snip.lineStart} 行`
+          ? isEn ? `Lines ${snip.lineStart}–${snip.lineEnd}` : `第 ${snip.lineStart}–${snip.lineEnd} 行`
+          : isEn ? `Line ${snip.lineStart}` : `第 ${snip.lineStart} 行`
         : "";
     const sourceLabel = isMyCode
       ? lineTag
-        ? `我的代码 · ${lineTag}`
-        : "我的代码"
+        ? isEn ? `My Code · ${lineTag}` : `我的代码 · ${lineTag}`
+        : isEn ? "My Code" : "我的代码"
       : snip.section === "solution"
-        ? "题解"
-        : "题目描述";
+        ? isEn ? "Solution" : "题解"
+        : isEn ? "Problem Statement" : "题目描述";
     const sourceBody = isMyCode
       ? input.code
       : snip.section === "solution"
@@ -480,6 +514,58 @@ export function buildProblemWebAiPrompt(input: ProblemWebAiInput): string {
       : null;
     const question = (input.focusedQuestion || "").trim();
     const note = (snip.note || "").trim();
+
+    if (isEn) {
+      const lines: string[] = [
+        isVisual
+          ? `# Focused Snippet Visual Guide (${input.title} · ${sourceLabel} · ${visualStyle.labelEn})`
+          : `# Focused Snippet Explanation (${input.title} · ${sourceLabel})`,
+        "",
+        "**Response rules: Focus strictly on the selected code/text snippet below — do not re-explain the entire problem. Be concise, bullet-driven, <= 2–3 sentences per point, bold key formulas/conclusions.**",
+        "",
+        `**Problem**: ${input.title} (${input.difficulty || "—"}${input.categories.length ? ` | ${input.categories.join(" / ")}` : ""})`,
+      ];
+      if (question) lines.push("", `**My specific question**: ${question}`);
+      if (isVisual) {
+        lines.push(
+          "",
+          ...buildVisualImageInstructions({
+            styleId: visualStyle.id,
+            customHint: input.visualCustomHint,
+            subject: "problem",
+            allowSpoiler: snip.section === "solution" || input.includeSolution,
+            locale: "en",
+          }),
+        );
+      } else if (isMyCode) {
+        lines.push(
+          "",
+          "Please reply concisely about my selected code line(s) in 3 points:",
+          "1. **What this line actually does**: Explain its behavior, tensor shape/dtype change, or side effects in 1–2 plain sentences.",
+          "2. **Any bugs or subtle traps**: Point out logic bugs, shape mismatches, edge cases, or cleaner PyTorch idioms (with a minimal fix if needed).",
+          "3. **Tiny concrete trace**: Walk through 1 tiny numeric/tensor example before and after this line.",
+        );
+      } else {
+        lines.push(
+          "",
+          "Please reply concisely about the Selected Snippet below in 3 points:",
+          "1. **What this part does**: Explain its purpose, parameter/dimension meaning, or math intuition in 1–2 plain sentences.",
+          `2. **Why it is written this way**: Highlight key nuances and pitfalls${note ? ", and review whether my note below is accurate" : ""}.`,
+          "3. **Tiny concrete example**: Walk through 1 small number/tensor example so it clicks immediately.",
+        );
+      }
+      lines.push(...section(`Selected Snippet (from ${sourceLabel})`, snip.quote.trim(), isMyCode ? "python" : surrounding?.lang || "text"));
+      if (note) lines.push(...section("My Note on This Snippet", note, "text"));
+      if (surrounding && surrounding.text !== snip.quote.trim()) {
+        lines.push(...section("Nearby Context (Reference Only)", clip(surrounding.text, 2800, locale), surrounding.lang));
+      }
+      if (input.includeStatementInFocused) lines.push(...section("Full Problem Statement (Reference)", clip(input.description, STATEMENT_BUDGET, locale)));
+      if (input.includeCode && input.code.trim()) lines.push(...section("My Current Code", clip(input.code, CODE_BUDGET, locale), "python"));
+      if (input.includeResults && input.results) lines.push(...resultsSection(input.results, locale));
+      if (input.includeSolution && input.solution.trim()) lines.push(...section("Full Official Solution (Reference)", clip(input.solution, SOLUTION_BUDGET, locale)));
+      return lines.join("\n");
+    }
+
     const lines: string[] = [
       isVisual
         ? `# 单段精准图解（${input.title} · ${sourceLabel} · ${visualStyle.labelZh}风）`
@@ -498,6 +584,7 @@ export function buildProblemWebAiPrompt(input: ProblemWebAiInput): string {
           customHint: input.visualCustomHint,
           subject: "problem",
           allowSpoiler: snip.section === "solution" || input.includeSolution,
+          locale: "zh-CN",
         }),
       );
     } else if (isMyCode) {
@@ -520,18 +607,76 @@ export function buildProblemWebAiPrompt(input: ProblemWebAiInput): string {
     lines.push(...section(`选中片段（来自${sourceLabel}）`, snip.quote.trim(), isMyCode ? "python" : surrounding?.lang || "text"));
     if (note) lines.push(...section("我对这一处的笔记", note, "text"));
     if (surrounding && surrounding.text !== snip.quote.trim()) {
-      lines.push(...section("紧邻上下文（仅作参照）", clip(surrounding.text, 2800), surrounding.lang));
+      lines.push(...section("紧邻上下文（仅作参照）", clip(surrounding.text, 2800, locale), surrounding.lang));
     }
-    if (input.includeStatementInFocused) lines.push(...section("完整题目描述（参考）", clip(input.description, STATEMENT_BUDGET)));
-    if (input.includeCode && input.code.trim()) lines.push(...section("我的当前代码", clip(input.code, CODE_BUDGET), "python"));
-    if (input.includeResults && input.results) lines.push(...resultsSection(input.results));
-    if (input.includeSolution && input.solution.trim()) lines.push(...section("完整官方题解（参考）", clip(input.solution, SOLUTION_BUDGET)));
+    if (input.includeStatementInFocused) lines.push(...section("完整题目描述（参考）", clip(input.description, STATEMENT_BUDGET, locale)));
+    if (input.includeCode && input.code.trim()) lines.push(...section("我的当前代码", clip(input.code, CODE_BUDGET, locale), "python"));
+    if (input.includeResults && input.results) lines.push(...resultsSection(input.results, locale));
+    if (input.includeSolution && input.solution.trim()) lines.push(...section("完整官方题解（参考）", clip(input.solution, SOLUTION_BUDGET, locale)));
     return lines.join("\n");
   }
 
   const withSolution = input.mode === "solution" || input.includeSolution;
   const annotations = input.annotations || [];
   const hasOwnWork = input.includeCode || input.includeNotes || annotations.length > 0;
+
+  if (isEn) {
+    const lines: string[] = [
+      isVisual
+        ? `# Visual Problem Explanation (${input.title} · ${visualStyle.labelEn})`
+        : withSolution
+          ? `# Solution Walkthrough & Review (${input.title})`
+          : `# Problem Explanation & Guidance (${input.title})`,
+      "",
+      "**Response rules: Concise, bullet-driven, no filler; <= 2–3 sentences per point, bold key takeaways and formulas.**",
+      "",
+      `**Problem Info**: Difficulty ${input.difficulty || "—"}${input.categories.length ? ` | Categories ${input.categories.join(" / ")}` : ""}`,
+    ];
+    if (isVisual) {
+      lines.push(
+        "",
+        ...buildVisualImageInstructions({
+          styleId: visualStyle.id,
+          customHint: input.visualCustomHint,
+          subject: "problem",
+          allowSpoiler: withSolution,
+          locale: "en",
+        }),
+      );
+    } else {
+      lines.push("", "Please respond in 3 concise parts:");
+      if (withSolution) {
+        lines.push(
+          "1. **Core idea**: 2–4 bullets covering the key algorithm concepts, invariants, or formula intuition.",
+          "2. **Step-by-step walkthrough**: Explain why each step works and highlight the trickiest edge cases.",
+          `3. **Review & follow-up**: ${hasOwnWork ? "Compare with my code/notes, point out mistakes or gaps, and " : ""}give 2 progressive follow-up questions.`,
+        );
+      } else {
+        lines.push(
+          "1. **Problem breakdown**: 2–4 bullets clarifying what is asked, key constraints, and input/output semantics.",
+          `2. **Guided hints**: Give direction and key questions only — **do NOT give the full code solution**${hasOwnWork ? "; point out the most likely bug or gap in my current code/notes" : ""}.`,
+          "3. **Next-step prompts**: Give 2 progressive questions/hints so I can derive the next step myself.",
+        );
+      }
+    }
+    if (annotations.length) {
+      lines.push("", "## Highlights & Notes · Review Each", "Check each highlight and my note below for accuracy, missing assumptions, or edge cases.");
+      annotations.forEach((annotation, index) => {
+        const source = annotation.section === "solution" ? "Solution" : "Statement";
+        lines.push("", `### Note ${index + 1} · ${source} · ${annotation.locale}`);
+        lines.push(...section("Excerpt", annotation.quote, "text", "####"));
+        lines.push(...section("My Note", annotation.note.trim() || "Highlighted only — please explain its meaning and key edge cases.", "text", "####"));
+      });
+    }
+    lines.push(...section("Problem Statement", clip(input.description, STATEMENT_BUDGET, locale)));
+    lines.push(...section("Hint", clip(input.hint, NOTES_BUDGET, locale)));
+    if (input.includeNotes) lines.push(...section("My Solution Notes", clip(input.notes, NOTES_BUDGET, locale)));
+    if (input.includeCode) lines.push(...section("My Current Code", clip(input.code, CODE_BUDGET, locale), "python"));
+    if (input.includeResults && input.results) lines.push(...resultsSection(input.results, locale));
+    if (withSolution) lines.push(...section("Official Solution", clip(input.solution, SOLUTION_BUDGET, locale)));
+    return lines.join("\n");
+  }
+
   const lines: string[] = [
     isVisual
       ? `# 图解模式讲解（${input.title} · ${visualStyle.labelZh}风）`
@@ -775,6 +920,7 @@ export function ProblemWebAiModal({
         includeStatementInFocused,
         focusedQuestion,
         annotations: selectedAnnotations,
+        locale: locale === "en" ? "en" : "zh-CN",
       }),
     [
       mode,
@@ -807,6 +953,7 @@ export function ProblemWebAiModal({
       includeStatementInFocused,
       focusedQuestion,
       selectedAnnotations,
+      locale,
     ],
   );
 

@@ -650,8 +650,26 @@ export function extractIntuitionPlaybook(
   };
 }
 
-export function buildFunAnalogyPrompt(title: string, description: string): string {
+export function buildFunAnalogyPrompt(
+  title: string,
+  description: string,
+  locale: "zh-CN" | "en" = "zh-CN",
+): string {
   const shortDesc = cleanPlainText(description).slice(0, 1200);
+  if (locale === "en") {
+    return [
+      `# 1-Minute Intuitive Breakdown: ${title}`,
+      "",
+      "I want to grasp the core ML/systems intuition effortlessly first — **please skip boilerplate validation, error handling, and long code dumps**. Explain it in 3 crisp steps:",
+      "1. **One real-world analogy**: Map the core idea to an everyday scenario in one sentence.",
+      "2. **3-step dataflow intuition**: What goes in -> what key transformation happens -> why this design is faster, leaner, or more stable.",
+      "3. **The #1 counter-intuitive trap**: If an AI agent writes this for me later, which single line of logic should I scrutinize most carefully as a reviewer?",
+      "",
+      "---",
+      "Problem summary:",
+      shortDesc,
+    ].join("\n");
+  }
   return [
     `# 用轻松有趣的方式 1 分钟讲透：${title}`,
     "",

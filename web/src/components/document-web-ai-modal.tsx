@@ -355,6 +355,7 @@ export function buildMultiPageWebAiPrompt({
   scope = "page",
   focusedSelection = null,
   includePageContext = true,
+  locale = "zh-CN",
 }: {
   documentTitle: string;
   isPdf: boolean;
@@ -372,7 +373,9 @@ export function buildMultiPageWebAiPrompt({
   scope?: "page" | "focused";
   focusedSelection?: DocumentFocusedSelection | null;
   includePageContext?: boolean;
+  locale?: "zh-CN" | "en";
 }): string {
+  const isEn = locale === "en";
   const styleMeta = getVisualStyleById(visualStyle);
 
   if (scope === "focused" && focusedSelection?.quote.trim()) {
@@ -384,6 +387,47 @@ export function buildMultiPageWebAiPrompt({
     const surrounding = includePageContext
       ? extractDocSurroundingContext(rawPageText, quote, 480)
       : "";
+
+    if (isEn) {
+      const lines: string[] = [
+        visualMode
+          ? `# Focused Passage Visual Guide (${documentTitle}${pageTag} · ${styleMeta.labelEn})`
+          : `# Focused Passage Explanation (${documentTitle}${pageTag})`,
+        "",
+        "**Response rules: Focus strictly on the selected excerpt below — do not summarize the entire page or document. Be concise, bullet-driven, <= 2–3 sentences per point, and bold key takeaways/formulas.**",
+        ...(hasCompositeImage
+          ? [`- Attached page P.${targetPage} snapshot for formula/diagram layout reference.`]
+          : []),
+        ...(userQuestion.trim() ? ["", `**My specific question**: ${userQuestion.trim()}`] : []),
+        "",
+        ...(visualMode
+          ? buildVisualImageInstructions({
+              styleId: styleMeta.id,
+              customHint: visualCustomHint,
+              subject: "document",
+              allowSpoiler: true,
+              locale: "en",
+            })
+          : [
+              "Please answer strictly about the Selected Excerpt below in 3 concise points:",
+              "1. **What this passage says**: Explain the core meaning, terms, or formula symbols in 1–2 plain sentences.",
+              `2. **Core intuition & nuance**: Highlight the key mechanism, derivation detail, or common misconception${note ? ", and review whether my note below is accurate" : ""}.`,
+              "3. **Tiny concrete example**: Walk through one small numeric/tensor example so it clicks immediately.",
+            ]),
+        "",
+        `## Selected Excerpt (${isPdf ? `Page ${targetPage}` : "Document Body"})`,
+        "```text",
+        quote,
+        "```",
+      ];
+      if (note) {
+        lines.push("", "## My Note on This Excerpt", "```text", note, "```");
+      }
+      if (surrounding && surrounding !== quote) {
+        lines.push("", "## Nearby Context (Reference Only)", "```text", surrounding, "```");
+      }
+      return lines.join("\n");
+    }
 
     const lines: string[] = [
       visualMode
@@ -402,6 +446,7 @@ export function buildMultiPageWebAiPrompt({
             customHint: visualCustomHint,
             subject: "document",
             allowSpoiler: true,
+            locale: "zh-CN",
           })
         : [
             "请只针对下方「选中片段」按 3 点简洁回复：",
@@ -430,6 +475,82 @@ export function buildMultiPageWebAiPrompt({
     : pages.length === 1
       ? ` · P.${pages[0]}`
       : ` · P.${pages[0]}–P.${pages[pages.length - 1]}`;
+
+  if (isEn) {
+    const lines: string[] = [
+      visualMode
+        ? `# Visual Page Explanation (${documentTitle}${pageLabel} · ${styleMeta.labelEn})`
+        : `# Page Explanation & Review (${documentTitle}${pageLabel})`,
+      "",
+      "**Response rules: Concise, bullet-driven, no filler; <= 2–3 sentences per point, bold key conclusions and formulas.**",
+      ...(hasCompositeImage
+        ? [
+            `- Attached ${pages.length > 1 ? `multi-page (P.${pages[0]}–P.${pages[pages.length - 1]})` : "current page"} composite image (original text, highlights, ${strokeCount} stroke(s), and ${answerAreas.length} answer area(s)). Please review my handwritten work in the image as well.`,
+          ]
+        : []),
+      ...(userQuestion.trim() ? ["", `**My question**: ${userQuestion.trim()}`] : []),
+      "",
+      ...(visualMode
+        ? buildVisualImageInstructions({
+            styleId: styleMeta.id,
+            customHint: visualCustomHint,
+            subject: "document",
+            allowSpoiler: true,
+            locale: "en",
+          })
+        : [
+            "Please respond in 3 concise parts:",
+            "1. **Core explanation**: 2–4 bullets covering the key concepts, problem intent, or formula intuition.",
+            "2. **Review of my notes & answers**: Point out what is right, wrong, or missing in my notes/derivations and give direct fixes.",
+            "3. **Next-step prompts**: Give 2 progressive follow-up questions to guide my next step.",
+          ]),
+    ];
+
+    if (highlights.length) {
+      lines.push("", "## Highlights & Notes");
+      const sortedHl = [...highlights].sort((a, b) => a.page - b.page || a.created_at.localeCompare(b.created_at));
+      sortedHl.forEach((hl, idx) => {
+        const q = hl.quote.replace(/\n+/g, " ").trim();
+        const prefix = isPdf && pages.length > 1 ? `[P.${hl.page}] ` : "";
+        const quotePart = q ? `Excerpt: "${q}"` : "Page note";
+        lines.push(`${idx + 1}. ${prefix}${quotePart}${hl.note.trim() ? ` | Note: ${hl.note.trim()}` : ""}`);
+      });
+    }
+
+    const typedAreas = answerAreas.filter((a) => a.text.trim() || a.strokes.length > 0);
+    if (typedAreas.length) {
+      lines.push("", "## Answer Area Work");
+      typedAreas.forEach((area, idx) => {
+        const prefix = isPdf && pages.length > 1 ? `[P.${area.page}] ` : "";
+        const note = area.text.trim();
+        const strokeHint = area.strokes.length ? ` (${area.strokes.length} handwritten stroke(s) in image)` : "";
+        lines.push(`${idx + 1}. ${prefix}${note || "Handwritten derivation"}${strokeHint}`);
+      });
+    }
+
+    if (isPdf) {
+      const perPageBudget = Math.max(2500, Math.floor(12000 / Math.max(1, pages.length)));
+      const combinedBlocks: string[] = [];
+      for (const p of pages) {
+        const txt = (textByPage[p] || "").trim();
+        if (txt) {
+          combinedBlocks.push(pages.length > 1 ? `--- P.${p} ---\n${txt.slice(0, perPageBudget)}` : txt.slice(0, perPageBudget));
+        }
+      }
+      if (combinedBlocks.length) {
+        lines.push(
+          "",
+          pages.length > 1 ? `## Source Text (P.${pages[0]}–P.${pages[pages.length - 1]})` : `## Page Text (P.${pages[0]})`,
+          "```text",
+          combinedBlocks.join("\n\n"),
+          "```",
+        );
+      }
+    } else if (fallbackText?.trim()) {
+      lines.push("", "## Document Text", "```text", fallbackText.trim().slice(0, 10000), "```");
+    }
+    return lines.join("\n");
+  }
 
   const lines: string[] = [
     visualMode
@@ -677,6 +798,7 @@ export function DocumentWebAiModal({
         scope: isFocusedMode ? "focused" : "page",
         focusedSelection: initialSelection,
         includePageContext,
+        locale: locale === "en" ? "en" : "zh-CN",
       }),
     [
       documentTitle,
@@ -695,6 +817,7 @@ export function DocumentWebAiModal({
       isFocusedMode,
       initialSelection,
       includePageContext,
+      locale,
     ],
   );
 
