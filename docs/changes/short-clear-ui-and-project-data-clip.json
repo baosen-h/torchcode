@@ -20,7 +20,6 @@
     "web": [
       "web/src/components/projects-library.tsx",
       "web/src/components/problem-library.tsx",
-      "web/src/components/random-problem.tsx",
       "web/src/components/ui.tsx"
     ]
   },

@@ -1,7 +1,6 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useSyncExternalStore } from "react";
-import type { i18n as I18nInstance } from "i18next";
 import type { CategoryNames } from "./api";
 
 export type Locale = "zh-CN" | "en";
@@ -11,12 +10,9 @@ type Pattern = { regex: RegExp; indices: number[] };
 type TemplateEntry = { chinese: string; english: string; source: Pattern; target: Pattern };
 
 const STORAGE_KEY = "torchcode_language";
-const SUPPORTED_LOCALES: readonly Locale[] = ["zh-CN", "en"];
 const listeners = new Set<() => void>();
 
 let preference: Locale | undefined;
-let i18nEngine: I18nInstance | null = null;
-let i18nInitPromise: Promise<I18nInstance> | null = null;
 let englishDict: Record<string, string> | null = null;
 let englishPromise: Promise<Record<string, string>> | null = null;
 let reverseMap: Map<string, string> | null = null;
@@ -50,39 +46,14 @@ function subscribe(listener: () => void) {
   return () => { listeners.delete(listener); window.removeEventListener("storage", onStorage); };
 }
 
-function ensureI18nEngine(): Promise<I18nInstance> {
-  if (i18nEngine) return Promise.resolve(i18nEngine);
-  if (!i18nInitPromise) {
-    i18nInitPromise = import("i18next").then(async ({ createInstance }) => {
-      const inst = createInstance();
-      await inst.init({
-        lng: browserLocale(),
-        fallbackLng: "zh-CN",
-        supportedLngs: [...SUPPORTED_LOCALES],
-        resources: {
-          "zh-CN": { translation: {} },
-          en: { translation: {} },
-        },
-        nsSeparator: false,
-        keySeparator: false,
-        interpolation: { escapeValue: false },
-      });
-      i18nEngine = inst;
-      return inst;
-    });
-  }
-  return i18nInitPromise;
-}
-
 function loadEnglishDictionary() {
-  if (englishDict && i18nEngine) return Promise.resolve(englishDict);
+  if (englishDict) return Promise.resolve(englishDict);
   if (!englishPromise) {
-    englishPromise = Promise.all([ensureI18nEngine(), import("./translations")]).then(([inst, module]) => {
-      englishDict = module.ENGLISH;
-      inst.addResourceBundle("en", "translation", module.ENGLISH, true, true);
+    englishPromise = import("./translations").then((mod) => {
+      englishDict = mod.ENGLISH;
       dictVersion += 1;
       notify();
-      return module.ENGLISH;
+      return mod.ENGLISH;
     });
   }
   return englishPromise;
@@ -91,8 +62,7 @@ function loadEnglishDictionary() {
 function setLocale(locale: Locale) {
   preference = locale;
   try { localStorage.setItem(STORAGE_KEY, locale); } catch { /* The current session still remembers it. */ }
-  if (locale === "en" && (!englishDict || !i18nEngine)) void loadEnglishDictionary();
-  if (i18nEngine) void i18nEngine.changeLanguage(locale);
+  if (locale === "en" && !englishDict) void loadEnglishDictionary();
   notify();
 }
 
@@ -150,12 +120,12 @@ export function translateFor(locale: Locale, message: string, ...values: Value[]
   if (!message) return message;
   if (message.startsWith("Value error, ")) return translateFor(locale, message.slice(13));
   if (locale === "en") {
-    if (!englishDict || !i18nEngine) {
+    if (!englishDict) {
       void loadEnglishDictionary();
       return interpolate(message, values);
     }
-    if (i18nEngine.exists(message, { lng: "en" })) {
-      const resolved = i18nEngine.t(message, { lng: "en" });
+    if (Object.hasOwn(englishDict, message)) {
+      const resolved = englishDict[message];
       if (resolved && resolved !== message) return interpolate(resolved, values);
     }
   } else {
@@ -206,15 +176,12 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
   const loadedVersion = Number(snapshot.split(":")[1] || "0");
 
   useEffect(() => {
-    if (locale === "en" && (!englishDict || !i18nEngine)) void loadEnglishDictionary();
-    if (i18nEngine && i18nEngine.language !== locale) {
-      void i18nEngine.changeLanguage(locale);
-    }
+    if (locale === "en" && !englishDict) void loadEnglishDictionary();
   }, [locale]);
 
   const t = useCallback<Translator>(
     (message, ...values) => translateFor(locale, message, ...values),
-    // Re-create translator when async i18next resource bundle finishes loading.
+    // Re-create translator when async English dictionary finishes loading.
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [locale, loadedVersion],
   );

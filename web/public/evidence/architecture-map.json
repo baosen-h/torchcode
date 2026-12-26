@@ -47,7 +47,6 @@
         "web/src/components/projects-library.tsx",
         "web/src/components/compact-category-filter.tsx",
         "web/src/components/problem-library.tsx",
-        "web/src/components/random-problem.tsx",
         "web/src/components/ui.tsx",
         "web/src/app/globals.css",
         "web/src/components/category-manager.tsx",
@@ -101,8 +100,6 @@
         "web/src/lib/state-machine.ts",
         "web/src/lib/optimistic-sync.ts",
         "web/src/lib/search-worker.ts",
-        "web/src/components/ui/button.tsx",
-        "web/src/components/ui/card.tsx",
         "web/src/lib/theme.tsx",
         "web/src/components/themed-toaster.tsx",
         "web/src/components/ui/haulix-widgets.tsx",
@@ -220,6 +217,20 @@
     }
   ],
   "changes": [
+    {
+      "id": "repo-cleanup-remove-dead-code-and-lighten-bundle",
+      "date": "2026-12-26",
+      "title": {
+        "zh-CN": "全仓死代码与冗余依赖清理：移除 5 个多余前端包、惰性加载 SVG 渲染并清理 538 MB 过期构建残留",
+        "en": "Full-repo dead code & dependency cleanup: remove 5 unused npm packages, lazy-load SVG diagram renderer, and purge 538 MB of stale build caches"
+      },
+      "summary": {
+        "zh-CN": "交付许愿 `3d8a197cae62`（通过严格 TS/Python 导入可达性分析全仓审计）：1) 删除 100% 不可达的废弃文件（`web/src/components/random-problem.tsx`、`ui/button.tsx`、`ui/card.tsx`、`web/CLAUDE.md`、`web/README.md`、`scripts/publish_daily.py`）以及 `library.css`/`theme-harborline.css` 中残留的 `.random-problem` 死样式；2) 重构 `web/src/lib/i18n.tsx` 与 `web/src/lib/cn.ts` 为零依赖直查实现，卸载 `react-i18next`、`i18next`、`class-variance-authority`、`tailwind-merge`、`clsx` 共 5 个多余前端依赖包，显著减轻每个页面的首屏 JS 体积并消除切英文时的异步框架初始化开销；3) 将 `markdown-content.tsx` 中的 `AnimatedSvgDiagram`（含 `dompurify`）改为 `next/dynamic` 按需惰性加载，不再默认打入题库/文档/许愿池首包；4) 清理 `web/` 下残留的 6 个历史 `.next-local-*` 临时构建目录（释放 538 MB 磁盘空间）。",
+        "en": "Delivered wish `3d8a197cae62` via strict TypeScript & Python import-reachability auditing: 1) Removed 100% unreachable files (`web/src/components/random-problem.tsx`, `ui/button.tsx`, `ui/card.tsx`, `web/CLAUDE.md`, `web/README.md`, `scripts/publish_daily.py`) plus dead `.random-problem` CSS in `library.css` and `theme-harborline.css`; 2) Replaced heavy runtime wrappers in `web/src/lib/i18n.tsx` and `web/src/lib/cn.ts` with zero-dependency direct implementations and uninstalled 5 redundant npm packages (`react-i18next`, `i18next`, `class-variance-authority`, `tailwind-merge`, `clsx`), trimming global client JS on every route; 3) Converted `AnimatedSvgDiagram` (and `dompurify`) in `markdown-content.tsx` to lazy `next/dynamic` loading so it only downloads when an SVG block actually exists; 4) Purged 538 MB of stale local `.next-local-*` build caches under `web/`."
+      },
+      "problemKey": "torchcode-build.import-reachability-dead-code-audit",
+      "problemId": "custom_9fe07c20b0325057907c08eb17f7ea21"
+    },
     {
       "id": "unify-document-selection-toolbar-and-focused-webai",
       "date": "2026-12-26",

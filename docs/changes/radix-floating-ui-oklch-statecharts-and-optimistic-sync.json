@@ -21,8 +21,6 @@
       "web/src/lib/state-machine.ts",
       "web/src/lib/optimistic-sync.ts",
       "web/src/lib/search-worker.ts",
-      "web/src/components/ui/button.tsx",
-      "web/src/components/ui/card.tsx",
       "web/src/components/primitives.tsx",
       "web/src/app/layout.tsx",
       "web/src/app/globals.css",

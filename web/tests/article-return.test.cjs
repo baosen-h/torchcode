@@ -11,19 +11,18 @@ new Function('module', 'exports', 'require', compiled.outputText)(compiledModule
   (name) => { assert.equal(name, './i18n'); return { translate: (value) => value }; });
 const { safeReturnPath } = compiledModule.exports;
 
-test('article return preserves edition, source and practice anchor', () => {
-  for (const value of ['/daily/2026-11-28/resnet#practice', '/daily/2026-11-29/resnet--projection-shortcuts']) {
+test('return path preserves approved workspace routes and study plans', () => {
+  for (const value of ['/architecture#changes', '/projects', '/problems', '/problems?tab=custom']) {
     assert.equal(safeReturnPath(value), value);
   }
   const plan = '/study-plans/plan_' + 'a'.repeat(32);
   assert.equal(safeReturnPath(plan), plan);
-  assert.equal(safeReturnPath('/universe?star=resnet'), '/universe?star=resnet');
 });
 
-test('return rejects external origins, encoded traversal and arbitrary anchors', () => {
-  for (const value of [null, 'https://evil.example/daily/2026-11-28/resnet', '//evil.example',
-    '/daily/2026-11-28/../resnet', '/daily/2026-11-28/%2f%2fevil.example',
-    '/daily/2026-11-28/resnet?next=evil', '/daily/2026-11-28/resnet#unapproved']) {
+test('return rejects external origins, retired routes, traversal and arbitrary anchors', () => {
+  for (const value of [null, 'https://evil.example/problems', '//evil.example',
+    '/daily/2026-11-28/resnet#practice', '/universe?star=resnet',
+    '/study-plans/../problems', '/architecture#unapproved']) {
     assert.equal(safeReturnPath(value), '/problems');
   }
 });

@@ -178,7 +178,8 @@
           "torchcode-build.multi-tab-visitor-presence-dedup",
           "torchcode-build.whole-site-brand-edition-switch",
           "torchcode-build.wishlist-feedback-paste-routing",
-          "torchcode-build.document-selection-toolbar-positioning"
+          "torchcode-build.document-selection-toolbar-positioning",
+          "torchcode-build.import-reachability-dead-code-audit"
         ]
       },
       {
@@ -6558,6 +6559,42 @@
           "name": "贴近底边自动翻转至上方且左右不溢出",
           "enabled": true,
           "code": "assert compute_toolbar_position(20, 860, 120, 884, 1440, 900) == (10.0, 808.0)\nassert compute_toolbar_position(1350, 100, 1430, 120, 1440, 900) == (1090.0, 128.0)"
+        }
+      ]
+    },
+    {
+      "key": "torchcode-build.import-reachability-dead-code-audit",
+      "title": "基于入口集合的模块导入可达性与死代码检测",
+      "title_en": "Detect Unreachable Dead Modules via Entry-Point Import Graph Traversal",
+      "difficulty": "Easy",
+      "categories": [
+        "Web 开发与数据工程/前端界面与交互设计"
+      ],
+      "description": "在大型前后端仓库瘦身时，需要从所有路由入口文件出发沿导入边做图遍历，精准识别 100% 不可达的死模块，避免误删仍在运行的文件。请实现 `find_dead_modules(all_modules: list[str], entry_points: list[str], imports: dict[str, list[str]]) -> list[str]`。\n\n### 函数签名\n```python\ndef find_dead_modules(\n    all_modules: list[str],\n    entry_points: list[str],\n    imports: dict[str, list[str]],\n) -> list[str]:\n    pass\n```\n\n### 行为要求\n- 仅将同时属于 `all_modules` 的 `entry_points` 视为初始可达节点。\n- 从初始可达节点出发，沿 `imports.get(mod, [])` 做 BFS/DFS（自动处理循环导入，只追踪属于 `all_modules` 的目标）。\n- 返回所有属于 `all_modules` 但不可达的模块名，并按字典序升序排列且去重。",
+      "description_en": "When pruning dead code in a web repository, traverse the module import graph starting from route entry points to accurately identify unreachable files without deleting live code. Implement `find_dead_modules(all_modules, entry_points, imports) -> list[str]`.\n\n### Signature\n```python\ndef find_dead_modules(\n    all_modules: list[str],\n    entry_points: list[str],\n    imports: dict[str, list[str]],\n) -> list[str]:\n    pass\n```\n\n### Requirements\n- Start reachability from entries in `entry_points` that exist in `all_modules`.\n- Traverse `imports.get(mod, [])` via BFS/DFS (safely handling cycles and ignoring targets outside `all_modules`).\n- Return a sorted, deduplicated list of unreachable modules from `all_modules`.",
+      "examples": [
+        {
+          "input": "find_dead_modules(['app.tsx', 'ui.tsx', 'old.tsx', 'cycle.tsx'], ['app.tsx'], {'app.tsx': ['ui.tsx'], 'old.tsx': ['cycle.tsx'], 'cycle.tsx': ['old.tsx']})",
+          "output": "['cycle.tsx', 'old.tsx']",
+          "explanation": "即使 old.tsx 和 cycle.tsx 互相引用，由于从入口 app.tsx 不可达，两者都属于死模块。",
+          "explanation_en": "Even though old.tsx and cycle.tsx reference each other, neither is reachable from app.tsx."
+        }
+      ],
+      "initial_code": "# ✏️ YOUR IMPLEMENTATION HERE\n\ndef find_dead_modules(\n    all_modules: list[str],\n    entry_points: list[str],\n    imports: dict[str, list[str]],\n) -> list[str]:\n    pass\n",
+      "solution": "### 背景与直觉\n单纯统计“是否被其他文件引用”会漏掉互相引用的孤岛死代码（如 `A -> B -> A`）。正确的做法是从真实入口点做图可达性遍历。\n\n### 核心思路与手算推演\n将 `all_modules` 转为集合 `universe`，初始化 `visited` 与队列为 `entry_points` 中存在于 `universe` 的模块，循环弹出并访问其导入邻接节点，最后返回 `sorted(universe - visited)`。\n\n### 完整代码\n```python\ndef find_dead_modules(\n    all_modules: list[str],\n    entry_points: list[str],\n    imports: dict[str, list[str]],\n) -> list[str]:\n    universe = set(all_modules)\n    visited = set()\n    stack = [m for m in entry_points if m in universe]\n    while stack:\n        cur = stack.pop()\n        if cur in visited:\n            continue\n        visited.add(cur)\n        for nxt in imports.get(cur, []):\n            if nxt in universe and nxt not in visited:\n                stack.append(nxt)\n    return sorted(universe - visited)\n```\n\n### 复杂度分析\n时间与空间均为 `O(V + E)`（`V` 为模块数，`E` 为导入边数）。\n\n### 常见误区\n- 只查入度为 0 的文件，导致死循环子图（孤岛）被漏检。\n\n**一句话记住**：从入口点 DFS/BFS 求可达集，用全集减去可达集并排序即得全部死模块。",
+      "solution_en": "### Context & Intuition\nChecking in-degree == 0 misses mutually referencing dead islands (`A -> B -> A`). Graph reachability from true entry points catches all dead code cleanly.\n\n### Core Idea & Hand-Worked Trace\nTraverse from valid `entry_points` using a stack/queue + `visited` set, then return `sorted(set(all_modules) - visited)`.\n\n### Complete Code\n```python\ndef find_dead_modules(\n    all_modules: list[str],\n    entry_points: list[str],\n    imports: dict[str, list[str]],\n) -> list[str]:\n    universe = set(all_modules)\n    visited = set()\n    stack = [m for m in entry_points if m in universe]\n    while stack:\n        cur = stack.pop()\n        if cur in visited:\n            continue\n        visited.add(cur)\n        for nxt in imports.get(cur, []):\n            if nxt in universe and nxt not in visited:\n                stack.append(nxt)\n    return sorted(universe - visited)\n```\n\n### Complexity Analysis\n`O(V + E)` time and space.\n\n### Common Pitfalls\n- Checking in-degree only misses cyclic dead subgraphs.\n\n**Key Takeaway**: Traverse from true entry points and subtract the visited set from all modules.",
+      "test_cases": [
+        {
+          "id": "catches_cyclic_dead_island",
+          "name": "精准识别孤岛与循环死代码并按字典序返回",
+          "enabled": true,
+          "code": "out = find_dead_modules(['app.tsx', 'ui.tsx', 'old.tsx', 'cycle.tsx'], ['app.tsx'], {'app.tsx': ['ui.tsx'], 'old.tsx': ['cycle.tsx'], 'cycle.tsx': ['old.tsx']})\nassert out == ['cycle.tsx', 'old.tsx']"
+        },
+        {
+          "id": "handles_cycles_in_live_graph_and_external_deps",
+          "name": "安全处理活跃图循环引用与外部依赖",
+          "enabled": true,
+          "code": "out = find_dead_modules(['a.ts', 'b.ts', 'unused.ts'], ['a.ts', 'missing.ts'], {'a.ts': ['b.ts', 'react'], 'b.ts': ['a.ts']})\nassert out == ['unused.ts']"
         }
       ]
     }

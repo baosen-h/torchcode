@@ -8,7 +8,6 @@ import remarkGfm from "remark-gfm";
 import { formatCodeLanguage, tokenizeCode } from "@/lib/code-highlight";
 import { useLanguage } from "@/lib/i18n";
 import { rehypeSectionCards } from "@/lib/markdown-section-cards";
-import { AnimatedSvgDiagram } from "./animated-svg-diagram";
 
 const MAX_IMAGE_URL_LENGTH = 1_500_000;
 const IMAGE_DATA_URL = /^data:image\/(?:png|jpeg|webp|gif);base64,[A-Za-z0-9+/=]+$/;
@@ -18,6 +17,10 @@ const MathMarkdown = dynamic(() => import("./math-markdown"), { loading: () => <
 const CanvasVisualizer = dynamic(
   () => import("./canvas-visualizer").then((mod) => mod.CanvasVisualizer),
   { loading: () => <div className="canvas-viz-skeleton" role="status">…</div> },
+);
+const AnimatedSvgDiagram = dynamic(
+  () => import("./animated-svg-diagram").then((mod) => mod.AnimatedSvgDiagram),
+  { ssr: false, loading: () => <div className="canvas-viz-skeleton" role="status">…</div> },
 );
 
 function nodeText(children: ReactNode): string {

@@ -532,22 +532,6 @@ html[data-theme="light"] .quality-checks {
   backdrop-filter: blur(10px);
   border-color: rgba(23, 56, 122, 0.11);
 }
-html[data-theme="light"] .random-problem {
-  background: linear-gradient(135deg, rgba(25, 58, 138, 0.08), rgba(255, 255, 255, 0.92));
-  border-color: rgba(29, 70, 168, 0.18);
-}
-html[data-theme="light"] .random-problem h2 {
-  color: #0f172a;
-}
-html[data-theme="light"] .random-problem-pick > span,
-html[data-theme="light"] .random-problem-meta > span {
-  color: #1d46a8;
-}
-html[data-theme="light"] .discovery-topic-tag {
-  background: rgba(29, 70, 168, 0.1);
-  border-color: rgba(29, 70, 168, 0.2);
-  color: #163a91;
-}
 html[data-theme="light"] .discovery-fresh-tag {
   background: rgba(14, 116, 144, 0.12);
   border-color: rgba(14, 116, 144, 0.26);
