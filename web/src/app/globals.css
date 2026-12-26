@@ -4442,3 +4442,147 @@ html[data-theme="light"][data-brand-edition="chatgpt"] {
   --accent-warm: #10a37f;
   --accent: #10a37f;
 }
+
+/* ── Unified Floating Selection Toolbar (Problems + Documents) ──────────────── */
+.selection-floating-toolbar {
+  position: fixed;
+  z-index: 60;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 9px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
+  color: var(--ink-1);
+  background: var(--surface-2);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.36);
+  user-select: none;
+}
+.selection-toolbar-glyph {
+  color: var(--ink-2);
+  flex-shrink: 0;
+}
+.selection-highlight-dot {
+  width: 15px;
+  height: 15px;
+  padding: 0;
+  border: 2px solid transparent;
+  border-radius: 50%;
+  flex-shrink: 0;
+  cursor: pointer;
+  transition: transform 110ms ease;
+}
+.selection-highlight-dot:hover {
+  transform: scale(1.16);
+}
+.selection-highlight-dot.color-yellow {
+  background: #eab308;
+}
+.selection-highlight-dot.color-green {
+  background: #22c55e;
+}
+.selection-highlight-dot.color-blue {
+  background: #3b82f6;
+}
+.selection-highlight-dot.color-rose {
+  background: #f43f5e;
+}
+.selection-action-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 8px;
+  border: 0;
+  border-left: 1px solid var(--border-subtle);
+  font-size: 12px;
+  color: var(--ink-0);
+  background: transparent;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.selection-action-btn:hover {
+  color: var(--accent-warm);
+}
+.selection-ask-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 26px;
+  padding: 0 9px;
+  border: 1px solid color-mix(in srgb, var(--accent-warm) 42%, var(--border-subtle));
+  border-radius: 7px;
+  background: color-mix(in srgb, var(--accent-warm) 14%, var(--surface-2));
+  color: var(--accent-warm);
+  font-size: 12px;
+  font-weight: 560;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 120ms ease, border-color 120ms ease;
+}
+.selection-ask-btn:hover {
+  background: color-mix(in srgb, var(--accent-warm) 22%, var(--surface-2));
+  border-color: var(--accent-warm);
+}
+.selection-close-btn {
+  width: 24px;
+  height: 24px;
+}
+
+/* ── Shared Focused Web AI Passage Card (Problems + Documents) ──────────────── */
+.doc-ai-focus-card {
+  display: grid;
+  gap: 9px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  border: 1px solid color-mix(in srgb, var(--accent-warm) 38%, var(--border-subtle));
+  background: color-mix(in srgb, var(--accent-warm) 5%, var(--surface-2));
+}
+.doc-ai-focus-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.doc-ai-focus-head strong {
+  font-size: 12.5px;
+  color: var(--ink-0);
+}
+.doc-ai-focus-source {
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--border-subtle);
+  background: var(--surface-1);
+  color: var(--ink-2);
+  font-size: 11px;
+}
+.doc-ai-focus-quote {
+  margin: 0;
+  padding: 9px 11px;
+  border-radius: 8px;
+  border: 1px solid var(--border-subtle);
+  background: var(--surface-0);
+  color: var(--ink-0);
+  font-family: var(--font-sans), system-ui, sans-serif;
+  font-size: 13px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 140px;
+  overflow-y: auto;
+}
+.doc-ai-focus-note {
+  margin: 0;
+  font-size: 12px;
+  color: var(--ink-1);
+  line-height: 1.5;
+}
+.doc-webai-focused-stack {
+  display: grid;
+  gap: 12px;
+}
+.doc-webai-scope-controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}

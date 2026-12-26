@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowLeftRight,
+  Bot,
   Copy,
   Eye,
   EyeOff,
@@ -123,6 +124,7 @@ export function DocumentNotesPanel({
   onUpdateHighlight,
   onDeleteHighlight,
   onClearCurrentPageHighlights,
+  onAskHighlight,
   onClose,
 }: {
   documentTitle: string;
@@ -136,6 +138,7 @@ export function DocumentNotesPanel({
   onUpdateHighlight: (id: string, patch: Partial<Pick<TextHighlight, "note" | "color">>) => void;
   onDeleteHighlight: (id: string) => void;
   onClearCurrentPageHighlights: () => void;
+  onAskHighlight?: (hl: TextHighlight) => void;
   onClose: () => void;
 }) {
   const { t } = useLanguage();
@@ -427,6 +430,17 @@ export function DocumentNotesPanel({
                       </div>
 
                       <div className="doc-note-row-actions">
+                        {onAskHighlight && hl.quote.trim() && (
+                          <button
+                            type="button"
+                            className="doc-note-action-btn"
+                            aria-label={t("只问这处原文")}
+                            title={t("只问这处原文")}
+                            onClick={() => onAskHighlight(hl)}
+                          >
+                            <Bot size={13} />
+                          </button>
+                        )}
                         {!isReadOnly && (
                           <Popover>
                             <PopoverTrigger asChild>

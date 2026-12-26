@@ -1373,23 +1373,6 @@
   border-top: 1px solid #2d2d34;
   background: #1d1d21;
 }
-.reader-selection-bar {
-  position: absolute;
-  left: 50%;
-  bottom: 18px;
-  transform: translateX(-50%);
-  z-index: 20;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 7px 10px;
-  border: 1px solid var(--border-subtle, #3f3f48);
-  border-radius: 999px;
-  background: rgba(24, 24, 28, 0.95);
-  backdrop-filter: blur(8px);
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
-}
-
 /* AI Organization Preview Modal */
 .document-organization-preview {
   display: grid;

@@ -177,7 +177,8 @@
           "torchcode-build.chat-room-chronological-and-inline-code",
           "torchcode-build.multi-tab-visitor-presence-dedup",
           "torchcode-build.whole-site-brand-edition-switch",
-          "torchcode-build.wishlist-feedback-paste-routing"
+          "torchcode-build.wishlist-feedback-paste-routing",
+          "torchcode-build.document-selection-toolbar-positioning"
         ]
       },
       {
@@ -6521,6 +6522,42 @@
           "name": "无活跃反馈时回填草稿框并安全截断超长文本",
           "enabled": true,
           "code": "out = route_feedback_paste('abcdefghij', None, False, max_chars=5)\nassert out == {'action': 'fill_composer', 'text': 'abcde', 'truncated': True}\nassert route_feedback_paste('   ', 'fb-01', False) == {'action': 'reject', 'reason': 'empty'}"
+        }
+      ]
+    },
+    {
+      "key": "torchcode-build.document-selection-toolbar-positioning",
+      "title": "实现划词浮窗就近定位与视口防溢出翻转",
+      "title_en": "Compute Viewport-Clamped Near-Selection Floating Toolbar Coordinates",
+      "difficulty": "Easy",
+      "categories": [
+        "Web 开发与数据工程/前端界面与交互设计"
+      ],
+      "description": "当用户在文档阅读器或题目页划选一段文字时，快捷工具栏（高亮、复制、只问这处）需要紧贴选区弹出且绝不超出浏览器视口边界。请实现 `compute_toolbar_position(rect_left: float, rect_top: float, rect_right: float, rect_bottom: float, viewport_w: float, viewport_h: float, toolbar_w: float = 340.0, toolbar_h: float = 44.0, gap: float = 8.0, pad: float = 10.0) -> tuple[float, float]`。\n\n### 函数签名\n```python\ndef compute_toolbar_position(\n    rect_left: float,\n    rect_top: float,\n    rect_right: float,\n    rect_bottom: float,\n    viewport_w: float,\n    viewport_h: float,\n    toolbar_w: float = 340.0,\n    toolbar_h: float = 44.0,\n    gap: float = 8.0,\n    pad: float = 10.0,\n) -> tuple[float, float]:\n    pass\n```\n\n### 行为要求\n- 水平居中对齐选区：`preferred_left = (rect_left + rect_right) / 2 - toolbar_w / 2`，再夹紧到 `[pad, max(pad, viewport_w - toolbar_w - pad)]`。\n- 垂直优先放在选区下方：`below_top = rect_bottom + gap`；若 `below_top + toolbar_h + pad <= viewport_h`，取 `max(pad, below_top)`。\n- 否则自动翻转到选区上方：取 `max(pad, rect_top - toolbar_h - gap)`。\n- 返回 `(left, top)` 浮点元组。",
+      "description_en": "When a user highlights text in the Document Reader or Problem Workspace, position the floating action toolbar right beside the selection without overflowing viewport edges. Implement `compute_toolbar_position(rect_left, rect_top, rect_right, rect_bottom, viewport_w, viewport_h, toolbar_w=340.0, toolbar_h=44.0, gap=8.0, pad=10.0) -> tuple[float, float]`.\n\n### Signature\n```python\ndef compute_toolbar_position(\n    rect_left: float,\n    rect_top: float,\n    rect_right: float,\n    rect_bottom: float,\n    viewport_w: float,\n    viewport_h: float,\n    toolbar_w: float = 340.0,\n    toolbar_h: float = 44.0,\n    gap: float = 8.0,\n    pad: float = 10.0,\n) -> tuple[float, float]:\n    pass\n```\n\n### Requirements\n- Horizontally center on the selection: `preferred_left = (rect_left + rect_right) / 2 - toolbar_w / 2`, clamped to `[pad, max(pad, viewport_w - toolbar_w - pad)]`.\n- Vertically prefer below the selection (`below_top = rect_bottom + gap`); if `below_top + toolbar_h + pad <= viewport_h`, use `max(pad, below_top)`.\n- Otherwise flip above the selection: `max(pad, rect_top - toolbar_h - gap)`.\n- Return `(left, top)`.",
+      "examples": [
+        {
+          "input": "compute_toolbar_position(400, 200, 600, 224, 1440, 900)",
+          "output": "(330.0, 232.0)",
+          "explanation": "选区中心 x=500，工具栏宽 340 故 left=330；下方空间充足故 top=224+8=232。",
+          "explanation_en": "Centered at x=500 -> left=330.0; enough room below -> top=232.0."
+        }
+      ],
+      "initial_code": "# ✏️ YOUR IMPLEMENTATION HERE\n\ndef compute_toolbar_position(\n    rect_left: float,\n    rect_top: float,\n    rect_right: float,\n    rect_bottom: float,\n    viewport_w: float,\n    viewport_h: float,\n    toolbar_w: float = 340.0,\n    toolbar_h: float = 44.0,\n    gap: float = 8.0,\n    pad: float = 10.0,\n) -> tuple[float, float]:\n    pass\n",
+      "solution": "### 背景与直觉\n就近浮窗体验的关键在于：既要紧贴鼠标和文字选区，又不能在页面左右边缘或底部最后一行被裁切。\n\n### 核心思路与手算推演\n先算水平居中坐标并用 `max`/`min` 夹紧在左右安全边距内；再检查选区下方放不放得下工具栏，放得下放下方，放不下翻到选区上方并用 `max(pad, ...)` 防止顶出屏幕上沿。\n\n### 完整代码\n```python\ndef compute_toolbar_position(\n    rect_left: float,\n    rect_top: float,\n    rect_right: float,\n    rect_bottom: float,\n    viewport_w: float,\n    viewport_h: float,\n    toolbar_w: float = 340.0,\n    toolbar_h: float = 44.0,\n    gap: float = 8.0,\n    pad: float = 10.0,\n) -> tuple[float, float]:\n    preferred_left = (rect_left + rect_right) / 2.0 - toolbar_w / 2.0\n    max_left = max(pad, viewport_w - toolbar_w - pad)\n    left = max(pad, min(max_left, preferred_left))\n    below_top = rect_bottom + gap\n    if below_top + toolbar_h + pad <= viewport_h:\n        top = max(pad, below_top)\n    else:\n        top = max(pad, rect_top - toolbar_h - gap)\n    return (float(left), float(top))\n```\n\n### 复杂度分析\n时间与空间均为 `O(1)`。\n\n### 常见误区\n- 在窄视口下未用 `max(pad, viewport_w - toolbar_w - pad)` 保护上界，导致 `left` 变成负数。\n\n**一句话记住**：水平居中再夹紧，垂直优先放下方、放不下就翻到上方。",
+      "solution_en": "### Context & Intuition\nNear-selection toolbars should stay close to the user's cursor while never clipping off screen edges.\n\n### Core Idea & Hand-Worked Trace\nCenter horizontally and clamp within `[pad, max(pad, viewport_w - toolbar_w - pad)]`; place below when space permits, otherwise flip above the selection.\n\n### Complete Code\n```python\ndef compute_toolbar_position(\n    rect_left: float,\n    rect_top: float,\n    rect_right: float,\n    rect_bottom: float,\n    viewport_w: float,\n    viewport_h: float,\n    toolbar_w: float = 340.0,\n    toolbar_h: float = 44.0,\n    gap: float = 8.0,\n    pad: float = 10.0,\n) -> tuple[float, float]:\n    preferred_left = (rect_left + rect_right) / 2.0 - toolbar_w / 2.0\n    max_left = max(pad, viewport_w - toolbar_w - pad)\n    left = max(pad, min(max_left, preferred_left))\n    below_top = rect_bottom + gap\n    if below_top + toolbar_h + pad <= viewport_h:\n        top = max(pad, below_top)\n    else:\n        top = max(pad, rect_top - toolbar_h - gap)\n    return (float(left), float(top))\n```\n\n### Complexity Analysis\n`O(1)` time and space.\n\n### Common Pitfalls\n- Forgetting `max(pad, ...)` when `viewport_w` is smaller than `toolbar_w + 2 * pad`.\n\n**Key Takeaway**: Center and clamp horizontally; prefer below and flip above near the bottom edge.",
+      "test_cases": [
+        {
+          "id": "centered_below_selection",
+          "name": "常规选区居中紧贴下方弹出",
+          "enabled": true,
+          "code": "assert compute_toolbar_position(400, 200, 600, 224, 1440, 900) == (330.0, 232.0)"
+        },
+        {
+          "id": "flips_above_and_clamps_edges",
+          "name": "贴近底边自动翻转至上方且左右不溢出",
+          "enabled": true,
+          "code": "assert compute_toolbar_position(20, 860, 120, 884, 1440, 900) == (10.0, 808.0)\nassert compute_toolbar_position(1350, 100, 1430, 120, 1440, 900) == (1090.0, 128.0)"
         }
       ]
     }

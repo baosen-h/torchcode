@@ -23,6 +23,40 @@ import { WebAiVisualStylePicker } from "./web-ai-visual-picker";
 const MAX_MULTI_PAGES = 6;
 const DOC_WEBAI_MODE_KEY = "torchcode:webai_doc_mode_v1";
 
+export type DocumentFocusedSelection = {
+  quote: string;
+  page: number;
+  note?: string;
+};
+
+function extractDocSurroundingContext(
+  pageText: string,
+  quote: string,
+  radiusChars = 480,
+): string {
+  const src = (pageText || "").replace(/\r\n/g, "\n").trim();
+  const needle = (quote || "").replace(/\r\n/g, "\n").trim();
+  if (!src || !needle) return "";
+  const idx = src.indexOf(needle);
+  const matchLen = needle.length;
+  if (idx === -1) {
+    const compactProbe = needle.replace(/\s+/g, " ").slice(0, 48).trim();
+    if (compactProbe.length >= 4) {
+      const normalized = src.replace(/\s+/g, " ");
+      const nIdx = normalized.indexOf(compactProbe);
+      if (nIdx !== -1) {
+        const lo = Math.max(0, nIdx - radiusChars);
+        const hi = Math.min(normalized.length, nIdx + needle.length + radiusChars);
+        return normalized.slice(lo, hi).trim();
+      }
+    }
+    return src.slice(0, radiusChars * 2).trim();
+  }
+  const lo = Math.max(0, idx - radiusChars);
+  const hi = Math.min(src.length, idx + matchLen + radiusChars);
+  return src.slice(lo, hi).trim();
+}
+
 function loadSavedDocWebAiMode(): "text" | "visual" {
   if (typeof window === "undefined") return "text";
   try {
@@ -318,6 +352,9 @@ export function buildMultiPageWebAiPrompt({
   visualMode = false,
   visualStyle = "anime",
   visualCustomHint = "",
+  scope = "page",
+  focusedSelection = null,
+  includePageContext = true,
 }: {
   documentTitle: string;
   isPdf: boolean;
@@ -332,13 +369,67 @@ export function buildMultiPageWebAiPrompt({
   visualMode?: boolean;
   visualStyle?: WebAiVisualStyleId;
   visualCustomHint?: string;
+  scope?: "page" | "focused";
+  focusedSelection?: DocumentFocusedSelection | null;
+  includePageContext?: boolean;
 }): string {
+  const styleMeta = getVisualStyleById(visualStyle);
+
+  if (scope === "focused" && focusedSelection?.quote.trim()) {
+    const targetPage = focusedSelection.page || pages[0] || 1;
+    const pageTag = isPdf ? ` · P.${targetPage}` : "";
+    const quote = focusedSelection.quote.trim().slice(0, 4000);
+    const note = (focusedSelection.note || "").trim();
+    const rawPageText = isPdf ? (textByPage[targetPage] || "") : (fallbackText || "");
+    const surrounding = includePageContext
+      ? extractDocSurroundingContext(rawPageText, quote, 480)
+      : "";
+
+    const lines: string[] = [
+      visualMode
+        ? `# 单段精准图解（${documentTitle}${pageTag} · ${styleMeta.labelZh}风）`
+        : `# 单段精准讲解（${documentTitle}${pageTag}）`,
+      "",
+      "**回答原则：只聚焦下面选中的这一小段原文，禁止泛泛总结整页或整篇文档；简短清晰、分点直击本质，每条 ≤ 2–3 句，关键结论/公式加粗。**",
+      ...(hasCompositeImage
+        ? [`- 已附第 ${targetPage} 页页面截图，请结合公式/图表排布一起精准讲解。`]
+        : []),
+      ...(userQuestion.trim() ? ["", `**我的具体疑问**：${userQuestion.trim()}`] : []),
+      "",
+      ...(visualMode
+        ? buildVisualImageInstructions({
+            styleId: styleMeta.id,
+            customHint: visualCustomHint,
+            subject: "document",
+            allowSpoiler: true,
+          })
+        : [
+            "请只针对下方「选中片段」按 3 点简洁回复：",
+            "1. **这段在说什么**：用 1–2 句直白解释核心意思、术语或公式符号含义。",
+            `2. **核心直觉与细节**：点出背后的逻辑、推导关键或容易误解之处${note ? "，并顺带批改我的笔记理解哪里对/错" : ""}。`,
+            "3. **举个极小例子**：用 1 个具体的小数字/小场景走一遍，帮我瞬间看懂。",
+          ]),
+      "",
+      `## 选中片段（${isPdf ? `第 ${targetPage} 页` : "文档正文"}）`,
+      "```text",
+      quote,
+      "```",
+    ];
+
+    if (note) {
+      lines.push("", "## 我对这一处的笔记", "```text", note, "```");
+    }
+    if (surrounding && surrounding !== quote) {
+      lines.push("", "## 紧邻上下文（仅作参照）", "```text", surrounding, "```");
+    }
+    return lines.join("\n");
+  }
+
   const pageLabel = !isPdf
     ? ""
     : pages.length === 1
       ? ` · P.${pages[0]}`
       : ` · P.${pages[0]}–P.${pages[pages.length - 1]}`;
-  const styleMeta = getVisualStyleById(visualStyle);
 
   const lines: string[] = [
     visualMode
@@ -426,6 +517,7 @@ export function DocumentWebAiModal({
   allHighlights,
   allAnswerAreas,
   renderPageCanvas,
+  initialSelection = null,
   onClose,
 }: {
   documentId: string;
@@ -438,12 +530,18 @@ export function DocumentWebAiModal({
   allHighlights: TextHighlight[];
   allAnswerAreas: AnswerArea[];
   renderPageCanvas: (page: number) => Promise<HTMLCanvasElement | null>;
+  initialSelection?: DocumentFocusedSelection | null;
   onClose: () => void;
 }) {
   const { t, locale } = useLanguage();
+  const hasFocusedSelection = Boolean(initialSelection?.quote.trim());
   const safeTotal = Math.max(1, totalPages || currentPage || 1);
-  const [startPage, setStartPage] = useState(currentPage);
-  const [endPage, setEndPage] = useState(currentPage);
+  const initialPage = Math.max(1, Math.min(safeTotal, initialSelection?.page || currentPage || 1));
+  const [scope, setScope] = useState<"focused" | "page">(hasFocusedSelection ? "focused" : "page");
+  const [includePageContext, setIncludePageContext] = useState(true);
+  const [includePageImage, setIncludePageImage] = useState(false);
+  const [startPage, setStartPage] = useState(initialPage);
+  const [endPage, setEndPage] = useState(initialPage);
   const [explainMode, setExplainMode] = useState<"text" | "visual">(() => loadSavedDocWebAiMode());
   const [visualStyle, setVisualStyle] = useState<WebAiVisualStyleId>(() => loadSavedVisualStyle());
   const [visualCustomHint, setVisualCustomHint] = useState("");
@@ -460,19 +558,23 @@ export function DocumentWebAiModal({
   const [copiedImage, setCopiedImage] = useState(false);
   const [statusMessage, setStatusMessage] = useState("");
 
+  const isFocusedMode = scope === "focused" && hasFocusedSelection;
+  const shouldCompositeImage = !isFocusedMode || includePageImage;
+
   const selectedPages = useMemo(() => {
     if (!isPdf) return [1];
+    if (isFocusedMode) return [initialPage];
     const lo = Math.max(1, Math.min(safeTotal, startPage));
     const hi = Math.max(lo, Math.min(safeTotal, Math.min(lo + MAX_MULTI_PAGES - 1, endPage)));
     const arr: number[] = [];
     for (let p = lo; p <= hi; p++) arr.push(p);
     return arr;
-  }, [isPdf, safeTotal, startPage, endPage]);
+  }, [isPdf, isFocusedMode, initialPage, safeTotal, startPage, endPage]);
 
   const rangeKey = selectedPages.join(",");
   const isLoadingText = isPdf && textState.key !== rangeKey;
-  const isCapturing = captureState.key !== rangeKey;
-  const snapshot = captureState.key === rangeKey ? captureState.snapshot : null;
+  const isCapturing = shouldCompositeImage && captureState.key !== rangeKey;
+  const snapshot = shouldCompositeImage && captureState.key === rangeKey ? captureState.snapshot : null;
 
   const selectedHighlights = useMemo(() => {
     if (!isPdf) return allHighlights;
@@ -517,8 +619,9 @@ export function DocumentWebAiModal({
     return () => controller.abort();
   }, [documentId, isPdf, rangeKey, selectedPages]);
 
-  // Composite single or multi-page stitched PNG snapshot
+  // Composite single or multi-page stitched PNG snapshot only when needed
   useEffect(() => {
+    if (!shouldCompositeImage) return;
     let cancelled = false;
     void compositeMultiPageSnapshot({
       pages: selectedPages,
@@ -540,6 +643,7 @@ export function DocumentWebAiModal({
       cancelled = true;
     };
   }, [
+    shouldCompositeImage,
     allAnswerAreas,
     allHighlights,
     annotationsByPage,
@@ -570,6 +674,9 @@ export function DocumentWebAiModal({
         visualMode: explainMode === "visual",
         visualStyle,
         visualCustomHint,
+        scope: isFocusedMode ? "focused" : "page",
+        focusedSelection: initialSelection,
+        includePageContext,
       }),
     [
       documentTitle,
@@ -585,6 +692,9 @@ export function DocumentWebAiModal({
       explainMode,
       visualStyle,
       visualCustomHint,
+      isFocusedMode,
+      initialSelection,
+      includePageContext,
     ],
   );
 
@@ -636,7 +746,9 @@ export function DocumentWebAiModal({
       setStatusMessage(
         explainMode === "visual"
           ? t("已复制「{0}」图解提示词！发给支持生图的 Web AI（如 ChatGPT / Gemini）即可直接画图讲解。", activeStyleName)
-          : t("已复制讲解与批改提示词！发给任意 Web AI 即可获得纠偏与下一步思考引导。"),
+          : isFocusedMode
+            ? t("已复制单段精准提问提示词！发给任意 Web AI 即可直击这一处。")
+            : t("已复制讲解与批改提示词！发给任意 Web AI 即可获得纠偏与下一步思考引导。"),
       );
       window.setTimeout(() => setCopiedPrompt(false), 2500);
     } catch {
@@ -645,29 +757,63 @@ export function DocumentWebAiModal({
   }
 
   return (
-    <Modal title={t(explainMode === "visual" ? "问 Web AI · 图解模式" : "问 Web AI · 当前页讲解与批改")} onClose={onClose} wide>
+    <Modal
+      title={t(
+        explainMode === "visual"
+          ? "问 Web AI · 图解模式"
+          : isFocusedMode
+            ? "问 Web AI · 单段精准讲解"
+            : "问 Web AI · 当前页讲解与批改",
+      )}
+      onClose={onClose}
+      wide={shouldCompositeImage}
+    >
       <div className="doc-webai-modal">
         <div className="doc-webai-topbar">
-          <div className="tc-seg-switch" role="tablist" aria-label={t("选择讲解方式")}>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={explainMode === "text"}
-              className={explainMode === "text" ? "is-active" : ""}
-              onClick={() => { setExplainMode("text"); saveDocWebAiMode("text"); setStatusMessage(""); }}
-            >
-              {t("文字讲解与批改")}
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={explainMode === "visual"}
-              className={explainMode === "visual" ? "is-active" : ""}
-              onClick={() => { setExplainMode("visual"); saveDocWebAiMode("visual"); setStatusMessage(""); }}
-            >
-              <ImageIcon size={12} aria-hidden="true" />
-              {t("图解模式")}
-            </button>
+          <div className="doc-webai-scope-controls">
+            {hasFocusedSelection && (
+              <div className="tc-seg-switch" role="tablist" aria-label={t("选择提问范围")}>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={isFocusedMode}
+                  className={isFocusedMode ? "is-active" : ""}
+                  onClick={() => { setScope("focused"); setStatusMessage(""); }}
+                >
+                  {t("仅问这一处")}
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={!isFocusedMode}
+                  className={!isFocusedMode ? "is-active" : ""}
+                  onClick={() => { setScope("page"); setStatusMessage(""); }}
+                >
+                  {t("整页上下文")}
+                </button>
+              </div>
+            )}
+            <div className="tc-seg-switch" role="tablist" aria-label={t("选择讲解方式")}>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={explainMode === "text"}
+                className={explainMode === "text" ? "is-active" : ""}
+                onClick={() => { setExplainMode("text"); saveDocWebAiMode("text"); setStatusMessage(""); }}
+              >
+                {t("文字讲解与批改")}
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={explainMode === "visual"}
+                className={explainMode === "visual" ? "is-active" : ""}
+                onClick={() => { setExplainMode("visual"); saveDocWebAiMode("visual"); setStatusMessage(""); }}
+              >
+                <ImageIcon size={12} aria-hidden="true" />
+                {t("图解模式")}
+              </button>
+            </div>
           </div>
           <div className="doc-webai-meta-strip">
             <span>
@@ -677,13 +823,13 @@ export function DocumentWebAiModal({
                   ? t("第 {0}–{1} 页（共 {2} 页）", selectedPages[0], selectedPages[selectedPages.length - 1], selectedPages.length)
                   : t("第 {0} 页", selectedPages[0])}
             </span>
-            {totalStrokes > 0 && <span>{t("涂鸦 {0} 笔", totalStrokes)}</span>}
-            {selectedHighlights.length > 0 && <span>{t("高亮/笔记 {0} 条", selectedHighlights.length)}</span>}
-            {selectedAnswerAreas.length > 0 && <span>{t("答题区 {0} 个", selectedAnswerAreas.length)}</span>}
+            {!isFocusedMode && totalStrokes > 0 && <span>{t("涂鸦 {0} 笔", totalStrokes)}</span>}
+            {!isFocusedMode && selectedHighlights.length > 0 && <span>{t("高亮/笔记 {0} 条", selectedHighlights.length)}</span>}
+            {!isFocusedMode && selectedAnswerAreas.length > 0 && <span>{t("答题区 {0} 个", selectedAnswerAreas.length)}</span>}
             {isLoadingText && <span>{t("提取页面文字中…")}</span>}
           </div>
         </div>
-        {isPdf && safeTotal > 1 && (
+        {!isFocusedMode && isPdf && safeTotal > 1 && (
           <div className="doc-webai-range-bar" role="group" aria-label={t("选择跨页范围")}>
             <div className="doc-webai-range-presets">
               <button
@@ -761,63 +907,114 @@ export function DocumentWebAiModal({
           </div>
         )}
 
-        <div className="doc-webai-grid">
-          <div className="doc-webai-preview-box">
-            {isCapturing ? (
-              <div className="doc-webai-preview-loading">
-                <Loader2 size={18} className="spin" />
-                <span>{t("正在合成画面（含涂鸦、高亮与答题区）…")}</span>
-              </div>
-            ) : snapshot ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={snapshot.dataUrl} alt={t("当前页合成预览")} className="doc-webai-preview-img" />
-            ) : (
-              <p className="muted">{t("未能生成图像预览，仍可直接复制文字与笔记提示词。")}</p>
+        {isFocusedMode && initialSelection && (
+          <div className="doc-ai-focus-card">
+            <div className="doc-ai-focus-head">
+              <strong>{t("聚焦片段（不附带整页冗长内容）")}</strong>
+              <span className="doc-ai-focus-source">
+                {isPdf ? t("来自第 {0} 页", initialSelection.page) : t("来自文档")}
+              </span>
+            </div>
+            <blockquote className="doc-ai-focus-quote">{initialSelection.quote.trim()}</blockquote>
+            {initialSelection.note?.trim() && (
+              <p className="doc-ai-focus-note">{t("我的笔记：{0}", initialSelection.note.trim())}</p>
             )}
+            <div className="doc-webai-chip-grid" role="group" aria-label={t("选择补充内容")}>
+              <button
+                type="button"
+                role="checkbox"
+                aria-checked={includePageContext}
+                className={`doc-webai-chip${includePageContext ? " is-checked" : ""}`}
+                onClick={() => setIncludePageContext((v) => !v)}
+              >
+                <span className="doc-webai-chip-box" aria-hidden="true">
+                  {includePageContext && <Check size={11} strokeWidth={2.75} />}
+                </span>
+                <span className="doc-webai-chip-label">{t("附近上下文")}</span>
+              </button>
+              <button
+                type="button"
+                role="checkbox"
+                aria-checked={includePageImage}
+                className={`doc-webai-chip${includePageImage ? " is-checked" : ""}`}
+                onClick={() => setIncludePageImage((v) => !v)}
+              >
+                <span className="doc-webai-chip-box" aria-hidden="true">
+                  {includePageImage && <Check size={11} strokeWidth={2.75} />}
+                </span>
+                <span className="doc-webai-chip-label">{t("附带当前页图片")}</span>
+              </button>
+            </div>
           </div>
+        )}
+
+        <div className={shouldCompositeImage ? "doc-webai-grid" : "doc-webai-focused-stack"}>
+          {shouldCompositeImage && (
+            <div className="doc-webai-preview-box">
+              {isCapturing ? (
+                <div className="doc-webai-preview-loading">
+                  <Loader2 size={18} className="spin" />
+                  <span>{t("正在合成画面（含涂鸦、高亮与答题区）…")}</span>
+                </div>
+              ) : snapshot ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={snapshot.dataUrl} alt={t("当前页合成预览")} className="doc-webai-preview-img" />
+              ) : (
+                <p className="muted">{t("未能生成图像预览，仍可直接复制文字与笔记提示词。")}</p>
+              )}
+            </div>
+          )}
 
           <div className="doc-webai-controls">
             <label className="form-label">
               {t("补充你的问题或卡点（可选）")}
               <textarea
                 className="field"
-                rows={3}
+                rows={isFocusedMode ? 2 : 3}
                 value={userQuestion}
-                placeholder={t("例如：帮我看看答题区里的推导哪里有漏洞？下一步应该怎么证明？")}
+                placeholder={t(
+                  isFocusedMode
+                    ? "可选：直接写下对这一段的疑问（如：这个公式里的符号代表什么？）"
+                    : "例如：帮我看看答题区里的推导哪里有漏洞？下一步应该怎么证明？",
+                )}
                 onChange={(event) => setUserQuestion(event.target.value)}
               />
             </label>
 
-            <div className="doc-webai-step">
-              <span className="doc-webai-step-label">
-                {selectedPages.length > 1
-                  ? t("第 1 步：把跨页拼接的带批注长图贴给 Web AI")
-                  : t("第 1 步：把带涂鸦与答题区的当前页图片贴给 Web AI")}
-              </span>
-              <div className="doc-webai-btn-row">
-                <button
-                  type="button"
-                  className="button doc-webai-img-btn"
-                  disabled={!snapshot || isCapturing}
-                  onClick={() => void copyImage()}
-                >
-                  {copiedImage ? <Check size={15} /> : <ImageIcon size={15} />}
-                  {t(copiedImage ? "已复制图片" : selectedPages.length > 1 ? "复制跨页长图" : "复制当前页图片")}
-                </button>
-                <button
-                  type="button"
-                  className="button"
-                  disabled={!snapshot || isCapturing}
-                  onClick={downloadImage}
-                >
-                  <Download size={15} />
-                  {t("下载 PNG")}
-                </button>
+            {shouldCompositeImage && (
+              <div className="doc-webai-step">
+                <span className="doc-webai-step-label">
+                  {selectedPages.length > 1
+                    ? t("第 1 步：把跨页拼接的带批注长图贴给 Web AI")
+                    : t("第 1 步：把带涂鸦与答题区的当前页图片贴给 Web AI")}
+                </span>
+                <div className="doc-webai-btn-row">
+                  <button
+                    type="button"
+                    className="button doc-webai-img-btn"
+                    disabled={!snapshot || isCapturing}
+                    onClick={() => void copyImage()}
+                  >
+                    {copiedImage ? <Check size={15} /> : <ImageIcon size={15} />}
+                    {t(copiedImage ? "已复制图片" : selectedPages.length > 1 ? "复制跨页长图" : "复制当前页图片")}
+                  </button>
+                  <button
+                    type="button"
+                    className="button"
+                    disabled={!snapshot || isCapturing}
+                    onClick={downloadImage}
+                  >
+                    <Download size={15} />
+                    {t("下载 PNG")}
+                  </button>
+                </div>
               </div>
-            </div>
+            )}
 
             <div className="doc-webai-step">
-              <span className="doc-webai-step-label">{t("第 2 步：复制提示词（已附带所选页原文、高亮笔记与答题区文字）")}</span>
+              {shouldCompositeImage && (
+                <span className="doc-webai-step-label">{t("第 2 步：复制提示词（已附带所选页原文、高亮笔记与答题区文字）")}</span>
+              )}
               <div className="doc-webai-btn-row">
                 <button
                   type="button"
@@ -828,9 +1025,13 @@ export function DocumentWebAiModal({
                   {copiedPrompt ? <Check size={15} /> : <Copy size={15} />}
                   {copiedPrompt
                     ? t("已复制提示词")
-                    : explainMode === "visual"
-                      ? t("复制图解提示词（{0}）", activeStyleName)
-                      : t("复制讲解与批改提示词")}
+                    : isFocusedMode
+                      ? explainMode === "visual"
+                        ? t("复制单段图解提示词（{0}）", activeStyleName)
+                        : t("复制单段精准提问提示词")
+                      : explainMode === "visual"
+                        ? t("复制图解提示词（{0}）", activeStyleName)
+                        : t("复制讲解与批改提示词")}
                 </button>
               </div>
             </div>

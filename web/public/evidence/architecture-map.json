@@ -221,6 +221,20 @@
   ],
   "changes": [
     {
+      "id": "unify-document-selection-toolbar-and-focused-webai",
+      "date": "2026-12-26",
+      "title": {
+        "zh-CN": "统一文档与题库的鼠标就近划词浮窗，新增文档划词「只问这处」单段精准问 Web AI 并移除冗余选段建项目按钮",
+        "en": "Unify floating selection toolbar across Documents and Problems, add focused Ask Web AI for document passages, and remove redundant selection project button"
+      },
+      "summary": {
+        "zh-CN": "交付许愿 `1ec10aeb8b4f`：1) 抽离并统一 `web/src/components/selection-toolbar.tsx`（`SelectionFloatingToolbar` + `computeSelectionToolbarCoords`）供题目页（`problem-annotations.tsx`）与文档阅读器（`document-reader.tsx`）共用同一套就近弹出浮窗组件与样式（`globals.css`），不再沉在屏幕底端；2) 移除文档划词浮窗中低频冗余的「选段建项目 / 选段出题」（整篇出题与基于文档建项目仍保留在右上角更多菜单中），替换为与题库完全一致的「高亮色点 + 记笔记 + 复制 + 只问这处」交互；3) 为 `DocumentWebAiModal` 新增单段精准模式（`scope = focused`），点「只问这处」或侧边栏单条笔记的 AI 图标即可即时聚焦所选片段、按需附带紧邻上下文或当前页截图，并支持与「整页上下文 / 图解模式」一键切换。",
+        "en": "Delivered wish `1ec10aeb8b4f`: 1) Extracted a shared `SelectionFloatingToolbar` component (`web/src/components/selection-toolbar.tsx`) and unified CSS (`globals.css`) used by both Problem Workspace (`problem-annotations.tsx`) and Document Reader (`document-reader.tsx`), anchoring the toolbar right next to the user's selected text/mouse instead of docking at the bottom edge; 2) Removed the cluttered selection-level Create Project / Create Problems buttons from the document selection toolbar (keeping whole-document actions cleanly inside the top-right More menu) and added `Ask only this` (`只问这处`); 3) Upgraded `DocumentWebAiModal` with a focused passage mode (`scope = focused`) that extracts nearby surrounding context on demand, supports instant switching between Focused Snippet and Full Page modes, and also lets users trigger focused Web AI questions directly from individual highlight cards in `DocumentNotesPanel`."
+      },
+      "problemKey": "torchcode-build.document-selection-toolbar-positioning",
+      "problemId": "custom_efc8700c1102514da8d027e7e5317f12"
+    },
+    {
       "id": "fix-claude-font-feedback-paste-and-modularize-wishlist",
       "date": "2026-12-26",
       "title": {

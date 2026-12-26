@@ -7,10 +7,8 @@ import {
   ArrowDownToLine,
   ArrowLeft,
   Bot,
-  Check,
   ChevronLeft,
   ChevronRight,
-  Copy,
   Crosshair,
   FileDown,
   FileText,
@@ -28,9 +26,9 @@ import {
   ScanLine,
   Sparkles,
   SquarePen,
-  StickyNote,
   Trash2,
 } from "lucide-react";
+import { toast } from "sonner";
 import { api, errorMessage } from "@/lib/api";
 import {
   cacheReadingPosition,
@@ -62,10 +60,14 @@ import {
 } from "@/lib/pdf-splice";
 import { SplicedGapOverlay, type AnswerAreaResizeMeta } from "./document-answer-area";
 import { DrawingToolPanel, PageDrawingLayer, type DrawingBrushState } from "./document-drawing-panel";
-import { DocumentNotesPanel, HIGHLIGHT_COLORS } from "./document-notes-panel";
-import { DocumentWebAiModal } from "./document-web-ai-modal";
+import { DocumentNotesPanel } from "./document-notes-panel";
+import { DocumentWebAiModal, type DocumentFocusedSelection } from "./document-web-ai-modal";
 import { MarkdownContent } from "./markdown-content";
 import type { PdfReaderHandle } from "./pdf-reader";
+import {
+  computeSelectionToolbarCoords,
+  SelectionFloatingToolbar,
+} from "./selection-toolbar";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -199,9 +201,12 @@ export function DocumentReader({
   const [isTextView, setIsTextView] = useState(false);
   const [extracted, setExtracted] = useState<ExtractedText | null>(null);
   const [textError, setTextError] = useState("");
-  const [hasSelection, setHasSelection] = useState(false);
-  const [isCopied, setIsCopied] = useState(false);
-  const [copyError, setCopyError] = useState("");
+  const [selectionPopover, setSelectionPopover] = useState<{
+    quote: string;
+    page: number;
+    left: number;
+    top: number;
+  } | null>(null);
   const [zoom, setZoom] = useState(initialPosition.zoom);
   const pendingPosition = useRef<ReadingPosition | undefined>(undefined);
   const saveTimer = useRef<number | undefined>(undefined);
@@ -226,6 +231,7 @@ export function DocumentReader({
   const [answerInitHeight, setAnswerInitHeight] = useState(0.24);
   const [answerPaper, setAnswerPaper] = useState<AnswerAreaPaper>("blank");
   const [isWebAiOpen, setIsWebAiOpen] = useState(false);
+  const [webAiSelection, setWebAiSelection] = useState<DocumentFocusedSelection | null>(null);
   const [isExportingPdf, setIsExportingPdf] = useState(false);
   const [exportProgress, setExportProgress] = useState("");
   const [focusedHighlightId, setFocusedHighlightId] = useState("");
@@ -513,7 +519,8 @@ export function DocumentReader({
     };
     commitHighlights((prev) => [entry, ...prev]);
     window.getSelection()?.removeAllRanges();
-    setHasSelection(false);
+    selectionText.current = "";
+    setSelectionPopover(null);
     if (openNoteEditor) {
       setIsDrawingOpen(false);
       setIsNotesOpen(true);
@@ -662,20 +669,94 @@ export function DocumentReader({
     hasRestoredScroll.current = true;
   }, [isPdf, isLoading, initialPosition]);
 
+  const captureDocumentSelection = useCallback(() => {
+    if (isDrawingOpen || isPickingSplit) {
+      setSelectionPopover(null);
+      return;
+    }
+    const selected = window.getSelection();
+    if (
+      !selected ||
+      selected.isCollapsed ||
+      selected.rangeCount === 0 ||
+      !selected.anchorNode ||
+      !selected.focusNode ||
+      !viewport.current?.contains(selected.anchorNode) ||
+      !viewport.current?.contains(selected.focusNode)
+    ) {
+      selectionText.current = "";
+      setSelectionPopover(null);
+      return;
+    }
+    // Ignore selections inside inputs/textareas (e.g. inline answer area editors)
+    const anchorEl =
+      selected.anchorNode instanceof Element
+        ? selected.anchorNode
+        : selected.anchorNode.parentElement;
+    if (anchorEl?.closest("input, textarea, [contenteditable='true']")) {
+      setSelectionPopover(null);
+      return;
+    }
+    const quote = selected.toString().trim();
+    if (!quote) {
+      selectionText.current = "";
+      setSelectionPopover(null);
+      return;
+    }
+    const range = selected.getRangeAt(0);
+    const { page } = captureSelectionRects(isNativePdf, pdfPage, articleRef.current);
+    const coords = computeSelectionToolbarCoords(range, isReadOnly ? 230 : 395);
+    selectionText.current = quote;
+    setSelectionPopover({ quote, page, left: coords.left, top: coords.top });
+  }, [isDrawingOpen, isNativePdf, isPickingSplit, isReadOnly, pdfPage]);
+
   useEffect(() => {
-    const updateSelection = () => {
-      const selected = window.getSelection();
-      const belongsToDocument =
-        !!selected?.anchorNode &&
-        !!selected.focusNode &&
-        viewport.current?.contains(selected.anchorNode) &&
-        viewport.current?.contains(selected.focusNode);
-      selectionText.current = belongsToDocument ? selected?.toString() ?? "" : "";
-      setHasSelection(!!selectionText.current.trim());
+    const dismissSelection = (event: Event) => {
+      if (
+        event.type === "pointerdown" &&
+        event.target instanceof Element &&
+        event.target.closest(".selection-floating-toolbar")
+      ) {
+        return;
+      }
+      setSelectionPopover(null);
     };
-    document.addEventListener("selectionchange", updateSelection);
-    return () => document.removeEventListener("selectionchange", updateSelection);
-  }, []);
+    const onSelectionChange = () => {
+      const selected = window.getSelection();
+      const belongs =
+        !!selected &&
+        !selected.isCollapsed &&
+        !!selected.anchorNode &&
+        !!selected.focusNode &&
+        Boolean(viewport.current?.contains(selected.anchorNode)) &&
+        Boolean(viewport.current?.contains(selected.focusNode));
+      if (!belongs) {
+        selectionText.current = "";
+        setSelectionPopover(null);
+      }
+    };
+    const onWindowPointerUp = (event: PointerEvent) => {
+      if (
+        event.target instanceof Element &&
+        event.target.closest(".selection-floating-toolbar")
+      ) {
+        return;
+      }
+      window.requestAnimationFrame(() => captureDocumentSelection());
+    };
+    document.addEventListener("pointerdown", dismissSelection);
+    document.addEventListener("selectionchange", onSelectionChange);
+    window.addEventListener("pointerup", onWindowPointerUp);
+    window.addEventListener("scroll", dismissSelection, true);
+    window.addEventListener("resize", dismissSelection);
+    return () => {
+      document.removeEventListener("pointerdown", dismissSelection);
+      document.removeEventListener("selectionchange", onSelectionChange);
+      window.removeEventListener("pointerup", onWindowPointerUp);
+      window.removeEventListener("scroll", dismissSelection, true);
+      window.removeEventListener("resize", dismissSelection);
+    };
+  }, [captureDocumentSelection]);
 
   useEffect(() => {
     if (isPdf || preview) return;
@@ -811,11 +892,8 @@ export function DocumentReader({
   }
 
   async function copySelection() {
-    const selection = selectionText.current;
-    if (!selection.trim()) {
-      setCopyError(t("先选中一段要复制的文字。"));
-      return;
-    }
+    const selection = selectionPopover?.quote || selectionText.current;
+    if (!selection.trim()) return;
     try {
       await navigator.clipboard.writeText(selection);
     } catch {
@@ -829,13 +907,14 @@ export function DocumentReader({
       const copied = document.execCommand("copy");
       textarea.remove();
       if (!copied) {
-        setCopyError(t("复制失败，请使用键盘快捷键复制。"));
+        toast.error(t("复制失败"));
         return;
       }
     }
-    setIsCopied(true);
-    setCopyError("");
-    window.setTimeout(() => setIsCopied(false), 1600);
+    toast.success(t("已复制选中内容"));
+    window.getSelection()?.removeAllRanges();
+    selectionText.current = "";
+    setSelectionPopover(null);
   }
 
   async function toggleFullscreen() {
@@ -862,7 +941,7 @@ export function DocumentReader({
 
   function changeReadingView() {
     selectionText.current = "";
-    setHasSelection(false);
+    setSelectionPopover(null);
     setTextError("");
     setIsTextView(!isTextView);
   }
@@ -1156,6 +1235,7 @@ export function DocumentReader({
               disabled={isLoading || !!error || !!previewError}
               onClick={() => {
                 setIsAnswerMenuOpen(false);
+                setWebAiSelection(null);
                 setIsWebAiOpen(true);
               }}
             >
@@ -1337,7 +1417,15 @@ export function DocumentReader({
           </nav>
         )}
 
-        <div className="reader-viewport" ref={viewport} tabIndex={0} aria-label={t("文档内容")} onScroll={handleReaderScroll}>
+        <div
+          className="reader-viewport"
+          ref={viewport}
+          tabIndex={0}
+          aria-label={t("文档内容")}
+          onScroll={handleReaderScroll}
+          onPointerUp={captureDocumentSelection}
+          onKeyUp={captureDocumentSelection}
+        >
           {isLoading && <p className="reader-status" role="status">{t("正在加载文档…")}</p>}
           {!isLoading && !error && !previewError && (
             <div className={`reader-paper-container ${isNativePdf ? "" : "reader-text-container"}`} ref={paper}>
@@ -1473,6 +1561,10 @@ export function DocumentReader({
             onUpdateHighlight={handleUpdateHighlight}
             onDeleteHighlight={handleDeleteHighlight}
             onClearCurrentPageHighlights={handleClearCurrentPageHighlights}
+            onAskHighlight={(hl) => {
+              setWebAiSelection({ quote: hl.quote, page: hl.page, note: hl.note });
+              setIsWebAiOpen(true);
+            }}
             onClose={() => setIsNotesOpen(false)}
           />
         )}
@@ -1489,78 +1581,43 @@ export function DocumentReader({
             allHighlights={highlights}
             allAnswerAreas={answerAreas}
             renderPageCanvas={renderPageCanvasForAi}
-            onClose={() => setIsWebAiOpen(false)}
+            initialSelection={webAiSelection}
+            onClose={() => {
+              setIsWebAiOpen(false);
+              setWebAiSelection(null);
+            }}
           />
         )}
 
-        {hasSelection && !isDrawingOpen && (
-          <div className="reader-selection-bar" role="toolbar" aria-label={t("选区快捷操作")}>
-            {!isReadOnly && (
-              <div className="reader-hl-colors" role="group" aria-label={t("高亮颜色")}>
-                {HIGHLIGHT_COLORS.map((c) => (
-                  <button
-                    key={c.id}
-                    type="button"
-                    className="reader-hl-dot"
-                    style={{ backgroundColor: c.hex }}
-                    title={t("高亮（{0}）", t(c.label))}
-                    aria-label={t("高亮（{0}）", t(c.label))}
-                    onMouseDown={(event) => event.preventDefault()}
-                    onClick={() => addHighlightFromSelection(c.id, false)}
-                  />
-                ))}
-                <button
-                  type="button"
-                  className="button button-small"
-                  onMouseDown={(event) => event.preventDefault()}
-                  onClick={() => addHighlightFromSelection("yellow", true)}
-                >
-                  <StickyNote size={14} />
-                  {t("记笔记")}
-                </button>
-              </div>
-            )}
-            <span className="reader-selection-sep" aria-hidden="true" />
-            <button
-              type="button"
-              className="button button-small"
-              onMouseDown={(event) => event.preventDefault()}
-              onClick={() => void copySelection()}
-            >
-              {isCopied ? <Check size={14} /> : <Copy size={14} />}
-              {t(isCopied ? "已复制" : "复制")}
-            </button>
-            {onCreateProblems && (
-              <button
-                type="button"
-                className="button button-small"
-                disabled={isLoading || !!error || !!previewError}
-                onMouseDown={(event) => event.preventDefault()}
-                onClick={() => void startProblems("selection")}
-              >
-                <Sparkles size={14} aria-hidden="true" />
-                {t("选段出题")}
-              </button>
-            )}
-            {onCreateProject && (
-              <button
-                type="button"
-                className="button button-small button-primary"
-                disabled={isLoading || !!error || !!previewError}
-                onMouseDown={(event) => event.preventDefault()}
-                onClick={() => void startProject(true)}
-              >
-                <FolderKanban size={14} aria-hidden="true" />
-                {t("选段建项目")}
-              </button>
-            )}
-          </div>
+        {selectionPopover && !isDrawingOpen && (
+          <SelectionFloatingToolbar
+            left={selectionPopover.left}
+            top={selectionPopover.top}
+            canHighlight={!isReadOnly}
+            onHighlight={(color) => addHighlightFromSelection(color, false)}
+            onAddNote={() => addHighlightFromSelection("yellow", true)}
+            onCopy={() => void copySelection()}
+            onAskSelection={
+              !isLoading && !error && !previewError
+                ? () => {
+                    const target = selectionPopover;
+                    window.getSelection()?.removeAllRanges();
+                    selectionText.current = "";
+                    setSelectionPopover(null);
+                    setIsAnswerMenuOpen(false);
+                    setWebAiSelection({ quote: target.quote, page: target.page });
+                    setIsWebAiOpen(true);
+                  }
+                : undefined
+            }
+            onClose={() => setSelectionPopover(null)}
+          />
         )}
       </div>
 
       <footer className="reader-footer">
         <span role="status">
-          {copyError || (isDrawingOpen ? t("涂鸦模式中（支持画笔 / 荧光笔 / 橡皮擦，Ctrl+Z 撤销）") : t(isPdf ? "选中文字可高亮与记笔记 · 支持夜间护眼与涂鸦批注" : "选中文字可高亮与记笔记 · 支持护眼主题与排版调节"))}
+          {isDrawingOpen ? t("涂鸦模式中（支持画笔 / 荧光笔 / 橡皮擦，Ctrl+Z 撤销）") : t(isPdf ? "选中文字可高亮与记笔记 · 支持夜间护眼与涂鸦批注" : "选中文字可高亮与记笔记 · 支持护眼主题与排版调节")}
         </span>
         <span className="reader-footer-right" role="status">
           {!isReadOnly && activePageAnswerAreaCount > 0 && (

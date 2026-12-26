@@ -3,8 +3,6 @@
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import {
   Bot,
-  Copy,
-  Highlighter,
   StickyNote,
   Trash2,
   X,
@@ -19,13 +17,11 @@ import {
   type ProblemAnnotation,
 } from "@/lib/problem-annotations";
 import type { HighlightColor } from "@/lib/documents";
-
-const COLORS: { id: HighlightColor; label: string }[] = [
-  { id: "yellow", label: "暖黄" },
-  { id: "green", label: "薄荷绿" },
-  { id: "blue", label: "晴空蓝" },
-  { id: "rose", label: "柔粉" },
-];
+import {
+  computeSelectionToolbarCoords,
+  SELECTION_HIGHLIGHT_COLORS as COLORS,
+  SelectionFloatingToolbar,
+} from "./selection-toolbar";
 
 // Kept as a browser stylesheet because the current CSS bundler rejects ::highlight().
 const HIGHLIGHT_STYLES =
@@ -149,11 +145,11 @@ export function AnnotatedProblemContent({
     const range = current.getRangeAt(0);
     const anchor = captureProblemSelection(root.current, range);
     if (!anchor) return setSelection(null);
-    const rect = range.getBoundingClientRect();
+    const coords = computeSelectionToolbarCoords(range, onAskSelection ? 320 : 240);
     setSelection({
       anchor,
-      left: Math.max(8, Math.min(window.innerWidth - 256, rect.left)),
-      top: Math.max(8, Math.min(window.innerHeight - 52, rect.bottom + 8)),
+      left: coords.left,
+      top: coords.top,
     });
   }
 
@@ -202,65 +198,31 @@ export function AnnotatedProblemContent({
         {children}
       </div>
       {selection && (
-        <div
-          className="problem-selection-toolbar"
-          role="toolbar"
-          aria-label={t("选区快捷操作")}
-          style={{ left: selection.left, top: selection.top }}
-          onPointerDown={(event) => event.preventDefault()}
-        >
-          <Highlighter size={14} />
-          {COLORS.map((color) => (
-            <button
-              key={color.id}
-              type="button"
-              className={`problem-highlight-color color-${color.id}`}
-              aria-label={t(color.label)}
-              title={t(color.label)}
-              onClick={() => addAnnotation(color.id, false)}
-            />
-          ))}
-          <button
-            type="button"
-            className="problem-add-note"
-            onClick={() => {
-              const text = selection.anchor.quote;
-              setSelection(null);
-              window.getSelection()?.removeAllRanges();
-              void navigator.clipboard
-                .writeText(text)
-                .then(() => toast.success(t("已复制选中内容")))
-                .catch(() => toast.error(t("复制失败")));
-            }}
-          >
-            <Copy size={14} />
-            {t("复制")}
-          </button>
-          {onAskSelection && (
-            <button
-              type="button"
-              className="problem-ask-selection"
-              onClick={() => {
-                if (!selection) return;
-                const { quote, prefix, suffix } = selection.anchor;
-                setSelection(null);
-                window.getSelection()?.removeAllRanges();
-                onAskSelection({ quote, section, prefix, suffix });
-              }}
-            >
-              <Bot size={14} />
-              {t("只问这处")}
-            </button>
-          )}
-          <button
-            type="button"
-            className="icon-button"
-            aria-label={t("关闭")}
-            onClick={() => setSelection(null)}
-          >
-            <X size={14} />
-          </button>
-        </div>
+        <SelectionFloatingToolbar
+          left={selection.left}
+          top={selection.top}
+          onHighlight={(color) => addAnnotation(color, false)}
+          onCopy={() => {
+            const text = selection.anchor.quote;
+            setSelection(null);
+            window.getSelection()?.removeAllRanges();
+            void navigator.clipboard
+              .writeText(text)
+              .then(() => toast.success(t("已复制选中内容")))
+              .catch(() => toast.error(t("复制失败")));
+          }}
+          onAskSelection={
+            onAskSelection
+              ? () => {
+                  const { quote, prefix, suffix } = selection.anchor;
+                  setSelection(null);
+                  window.getSelection()?.removeAllRanges();
+                  onAskSelection({ quote, section, prefix, suffix });
+                }
+              : undefined
+          }
+          onClose={() => setSelection(null)}
+        />
       )}
     </>
   );
