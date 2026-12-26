@@ -82,6 +82,9 @@ class AnswerArea(BaseModel):
     height: float = Field(default=0.26, ge=0.06, le=2.0)
     paper: Literal["grid", "lined", "blank"] = "grid"
     text: str = Field(default="", max_length=12000)
+    font_family: Literal["sans", "serif", "mono"] = "sans"
+    font_size: int = Field(default=14, ge=11, le=28)
+    text_color: str = Field(default="auto", max_length=32)
     strokes: list[DrawingStroke] = Field(default_factory=list, max_length=400)
     images: list[str] = Field(default_factory=list, max_length=20)
     collapsed: bool = False

@@ -2912,6 +2912,132 @@
   color: rgba(100, 116, 139, 0.65);
 }
 
+/* Answer Area Typography & Color Popover */
+.pdf-gap-typo-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding-inline: 5px;
+  width: auto;
+}
+.pdf-gap-typo-aa {
+  font-size: 11px;
+  font-weight: 650;
+  line-height: 1;
+}
+.pdf-gap-typo-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  border: 1px solid rgba(148, 163, 184, 0.5);
+  flex-shrink: 0;
+}
+.pdf-gap-typo-popover {
+  display: grid;
+  gap: 11px;
+  width: 244px;
+  padding: 12px;
+}
+.pdf-gap-typo-section {
+  display: grid;
+  gap: 6px;
+}
+.pdf-gap-typo-row-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.pdf-gap-typo-label {
+  font-size: 11.5px;
+  font-weight: 560;
+  color: var(--ink-2);
+}
+.pdf-gap-typo-seg,
+.pdf-gap-size-pills {
+  display: grid;
+  gap: 4px;
+}
+.pdf-gap-typo-seg {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.pdf-gap-size-pills {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+.pdf-gap-typo-seg button,
+.pdf-gap-size-pills button {
+  height: 26px;
+  padding: 0 6px;
+  border-radius: 6px;
+  border: 1px solid var(--border-subtle);
+  background: var(--surface-1);
+  color: var(--ink-1);
+  font-size: 11.5px;
+  cursor: pointer;
+  transition: background-color 110ms ease, border-color 110ms ease, color 110ms ease;
+}
+.pdf-gap-typo-seg button:hover,
+.pdf-gap-size-pills button:hover {
+  border-color: var(--border-strong);
+  color: var(--ink-0);
+}
+.pdf-gap-typo-seg button.is-active,
+.pdf-gap-size-pills button.is-active {
+  border-color: var(--accent-warm);
+  background: color-mix(in srgb, var(--accent-warm) 16%, var(--surface-2));
+  color: var(--ink-0);
+  font-weight: 600;
+}
+.pdf-gap-size-stepper {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-0);
+}
+.pdf-gap-size-stepper button {
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 5px;
+  border: 1px solid var(--border-subtle);
+  background: var(--surface-1);
+  color: var(--ink-1);
+  cursor: pointer;
+}
+.pdf-gap-size-stepper button:hover:not(:disabled) {
+  border-color: var(--border-strong);
+  color: var(--ink-0);
+}
+.pdf-gap-size-stepper button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.pdf-gap-color-swatches {
+  display: grid;
+  grid-template-columns: repeat(8, 20px);
+  justify-content: space-between;
+  align-items: center;
+}
+.pdf-gap-color-swatch {
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border-radius: 999px;
+  border: 1.5px solid rgba(148, 163, 184, 0.45);
+  cursor: pointer;
+  transition: transform 110ms ease, box-shadow 110ms ease;
+}
+.pdf-gap-color-swatch:hover {
+  transform: scale(1.12);
+}
+.pdf-gap-color-swatch.is-active {
+  outline: 2px solid var(--accent-warm);
+  outline-offset: 2px;
+}
+
 /* Interactive split-line picker overlay */
 .reader-split-banner {
   display: flex;

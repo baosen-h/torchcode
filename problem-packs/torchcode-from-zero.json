@@ -183,7 +183,8 @@
           "torchcode-build.e2e-suite-result-aggregator",
           "torchcode-build.pdf-splice-textlayer-shift-and-margin",
           "torchcode-build.deterministic-e2e-locale-resolution",
-          "torchcode-build.bilingual-webai-prompt-builder"
+          "torchcode-build.bilingual-webai-prompt-builder",
+          "torchcode-build.answer-area-typography-normalization"
         ]
       },
       {
@@ -6743,6 +6744,42 @@
           "name": "中文模式保留中文标题与选中片段小节",
           "enabled": true,
           "code": "out = format_focused_prompt('CS336', 'Triton', locale='zh-CN', visual_mode=False)\nassert out == '# 单段精准讲解（CS336）\\n\\n## 选中片段\\n```text\\nTriton\\n```'\nout2 = format_focused_prompt('CS336', 'Triton', locale='zh-CN', visual_mode=True)\nassert out2.startswith('# 单段精准图解（CS336）\\n\\n## 选中片段')"
+        }
+      ]
+    },
+    {
+      "key": "torchcode-build.answer-area-typography-normalization",
+      "title": "实现答题区文字样式（字体、字号、主题适配字色）的规范化与导出安全映射",
+      "title_en": "Normalize Answer Area Typography Settings and Resolve Export-Safe Ink Colors",
+      "difficulty": "Easy",
+      "categories": [
+        "Web 开发与数据工程/前端界面与交互设计"
+      ],
+      "description": "当用户在文档答题区自由调整字体（`sans` / `serif` / `mono`）、字号（11–28）与文字颜色后，既需要在深色/浅色阅读器中保存合法值，又需要在导出白色底纸 PDF 时防止“纯白字在白纸上隐身”。请实现 `normalize_answer_style(font_family: str | None, font_size: int | float | None, text_color: str | None, for_white_paper: bool = False) -> dict`。\n\n### 函数签名\n```python\ndef normalize_answer_style(\n    font_family: str | None,\n    font_size: int | float | None,\n    text_color: str | None,\n    for_white_paper: bool = False,\n) -> dict:\n    pass\n```\n\n### 行为要求\n- `font_family` 仅接受 `'sans'`、`'serif'`、`'mono'`，其余值回退为 `'sans'`。\n- `font_size` 转为整数（四舍五入）并夹紧到 `[11, 28]`；为 `None` 时默认 `14`。\n- `text_color` 去除首尾空白并转小写；为空或为 `'auto'` 时保留 `'auto'`。\n- 当 `for_white_paper=True` 时，若归一化后的 `text_color` 为 `'auto'` 或 `'#f8fafc'` 或 `'#ffffff'`，将 `resolved_color` 映射为 `'#18181b'`；否则 `resolved_color = text_color`。\n- 返回 `{\"font_family\": str, \"font_size\": int, \"text_color\": str, \"resolved_color\": str}`。",
+      "description_en": "Normalize persisted Answer Area typography settings and resolve export-safe ink colors so white text chosen in dark mode never disappears on white PDF paper. Implement `normalize_answer_style(font_family, font_size, text_color, for_white_paper=False) -> dict`.\n\n### Signature\n```python\ndef normalize_answer_style(\n    font_family: str | None,\n    font_size: int | float | None,\n    text_color: str | None,\n    for_white_paper: bool = False,\n) -> dict:\n    pass\n```\n\n### Requirements\n- `font_family` must be one of `'sans'`, `'serif'`, `'mono'`; otherwise default to `'sans'`.\n- `font_size` rounds to an integer clamped to `[11, 28]` (default `14` when `None`).\n- `text_color` is stripped and lowercased (default `'auto'` when empty).\n- When `for_white_paper=True`, map `'auto'`, `'#f8fafc'`, and `'#ffffff'` to `'#18181b'` in `resolved_color`; otherwise `resolved_color = text_color`.\n- Return `{\"font_family\": str, \"font_size\": int, \"text_color\": str, \"resolved_color\": str}`.",
+      "examples": [
+        {
+          "input": "normalize_answer_style('mono', 20, '#F8FAFC', for_white_paper=True)",
+          "output": "{'font_family': 'mono', 'font_size': 20, 'text_color': '#f8fafc', 'resolved_color': '#18181b'}",
+          "explanation": "深色模式下选的纯白字在导出白色 PDF 时自动映射为深墨色 #18181b。",
+          "explanation_en": "White ink chosen in dark mode automatically resolves to dark charcoal #18181b on white PDF export."
+        }
+      ],
+      "initial_code": "# ✏️ YOUR IMPLEMENTATION HERE\n\ndef normalize_answer_style(\n    font_family: str | None,\n    font_size: int | float | None,\n    text_color: str | None,\n    for_white_paper: bool = False,\n) -> dict:\n    pass\n",
+      "solution": "### 背景与直觉\n在深色护眼 PDF 模式下用户可能选用纯白字，但导出 PDF 是白底纸张；通过分离存储色 `text_color` 与导出色 `resolved_color`，既保留用户选择又保证导出清晰可读。\n\n### 核心思路与手算推演\n校验 `font_family` 白名单，将 `font_size` 四舍五入并夹紧至 `[11, 28]`，标准化 `text_color` 后在 `for_white_paper=True` 时把浅白/自动映射为 `#18181b`。\n\n### 完整代码\n```python\ndef normalize_answer_style(\n    font_family: str | None,\n    font_size: int | float | None,\n    text_color: str | None,\n    for_white_paper: bool = False,\n) -> dict:\n    fam = font_family if font_family in ('sans', 'serif', 'mono') else 'sans'\n    size = 14 if font_size is None else max(11, min(28, int(round(font_size))))\n    color = (text_color or '').strip().lower() or 'auto'\n    if for_white_paper and color in ('auto', '#f8fafc', '#ffffff'):\n        resolved = '#18181b'\n    else:\n        resolved = color\n    return {\n        'font_family': fam,\n        'font_size': size,\n        'text_color': color,\n        'resolved_color': resolved,\n    }\n```\n\n### 复杂度分析\n时间与空间均为 `O(1)`。\n\n### 常见误区\n- 直接把 `text_color` 改写成 `#18181b`，导致深色模式原值被覆盖。\n\n**一句话记住**：白名单字体、夹紧字号、分离存储色与白纸导出安全色。",
+      "solution_en": "### Context & Intuition\nSeparating stored `text_color` from export-safe `resolved_color` keeps dark-mode white text intact in storage while ensuring readable dark ink on white PDF exports.\n\n### Core Idea & Hand-Worked Trace\nValidate `font_family`, clamp `round(font_size)` to `[11, 28]`, lowercase `text_color`, and remap `'auto'`/`'#f8fafc'`/`'#ffffff'` to `'#18181b'` when `for_white_paper=True`.\n\n### Complete Code\n```python\ndef normalize_answer_style(\n    font_family: str | None,\n    font_size: int | float | None,\n    text_color: str | None,\n    for_white_paper: bool = False,\n) -> dict:\n    fam = font_family if font_family in ('sans', 'serif', 'mono') else 'sans'\n    size = 14 if font_size is None else max(11, min(28, int(round(font_size))))\n    color = (text_color or '').strip().lower() or 'auto'\n    if for_white_paper and color in ('auto', '#f8fafc', '#ffffff'):\n        resolved = '#18181b'\n    else:\n        resolved = color\n    return {\n        'font_family': fam,\n        'font_size': size,\n        'text_color': color,\n        'resolved_color': resolved,\n    }\n```\n\n### Complexity Analysis\n`O(1)` time and space.\n\n### Common Pitfalls\n- Overwriting `text_color` directly instead of computing `resolved_color`.\n\n**Key Takeaway**: Whitelist font, clamp size, and remap white/auto ink on white paper exports.",
+      "test_cases": [
+        {
+          "id": "normalizes_and_protects_white_paper_export",
+          "name": "白纸导出自动保护纯白与自动色并保留其他彩色",
+          "enabled": true,
+          "code": "assert normalize_answer_style('mono', 20, '#F8FAFC', for_white_paper=True) == {'font_family': 'mono', 'font_size': 20, 'text_color': '#f8fafc', 'resolved_color': '#18181b'}\nassert normalize_answer_style('serif', 16, '#f59e0b', for_white_paper=True) == {'font_family': 'serif', 'font_size': 16, 'text_color': '#f59e0b', 'resolved_color': '#f59e0b'}"
+        },
+        {
+          "id": "clamps_bounds_and_handles_invalid_inputs",
+          "name": "非法字体与越界字号安全回退与夹紧",
+          "enabled": true,
+          "code": "assert normalize_answer_style('comic', 40, None, for_white_paper=False) == {'font_family': 'sans', 'font_size': 28, 'text_color': 'auto', 'resolved_color': 'auto'}\nassert normalize_answer_style(None, 6, '  ', for_white_paper=True) == {'font_family': 'sans', 'font_size': 11, 'text_color': 'auto', 'resolved_color': '#18181b'}"
         }
       ]
     }

@@ -1,5 +1,6 @@
 import { apiRequestHeaders } from "./api";
 import {
+  ANSWER_AREA_FONT_STACKS,
   documentContentUrl,
   type AnswerArea,
   type DrawingStroke,
@@ -139,17 +140,23 @@ async function renderTransparentOverlayPng({
     ctx.restore();
 
     if (gap.area.text.trim()) {
+      const fontStack = ANSWER_AREA_FONT_STACKS[gap.area.font_family ?? "sans"];
+      const fontSize = Math.max(11, Math.min(28, gap.area.font_size ?? 14));
+      const rawColor = gap.area.text_color;
+      const exportInk = !rawColor || rawColor === "auto" || rawColor.toLowerCase() === "#f8fafc"
+        ? "#18181b"
+        : rawColor;
       ctx.save();
-      ctx.fillStyle = "#18181b";
-      ctx.font = `${Math.round(14 * scaleFactor)}px Inter, 'Microsoft YaHei', 'PingFang SC', sans-serif`;
+      ctx.fillStyle = exportInk;
+      ctx.font = `${Math.round(fontSize * scaleFactor)}px ${fontStack}`;
       drawWrappedText(
         ctx,
         gap.area.text,
         gx + 16 * scaleFactor,
-        gy + 26 * scaleFactor,
+        gy + Math.round((fontSize + 12) * scaleFactor),
         gw - 32 * scaleFactor,
         gh - 20 * scaleFactor,
-        Math.round(22 * scaleFactor),
+        Math.round(fontSize * 1.58 * scaleFactor),
       );
       ctx.restore();
     }

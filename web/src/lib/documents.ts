@@ -133,6 +133,26 @@ export type TextHighlight = {
 };
 
 export type AnswerAreaPaper = "grid" | "lined" | "blank";
+export type AnswerAreaFont = "sans" | "serif" | "mono";
+
+export const ANSWER_AREA_FONT_STACKS: Record<AnswerAreaFont, string> = {
+  sans: "Inter, 'PingFang SC', 'Microsoft YaHei', system-ui, sans-serif",
+  serif: "'Newsreader', 'Noto Serif SC', 'Source Han Serif SC', Georgia, serif",
+  mono: "'JetBrains Mono', ui-monospace, 'Cascadia Code', Consolas, monospace",
+};
+
+export const ANSWER_AREA_FONT_SIZES = [12, 14, 16, 20, 24] as const;
+
+export const ANSWER_AREA_TEXT_COLORS: { id: string; label: string; preview: string }[] = [
+  { id: "auto", label: "自动", preview: "linear-gradient(135deg, #f4f4f5 50%, #18181b 50%)" },
+  { id: "#f59e0b", label: "暖橙", preview: "#f59e0b" },
+  { id: "#38bdf8", label: "晴空蓝", preview: "#38bdf8" },
+  { id: "#34d399", label: "薄荷绿", preview: "#34d399" },
+  { id: "#fb7185", label: "玫红", preview: "#fb7185" },
+  { id: "#a78bfa", label: "紫罗兰", preview: "#a78bfa" },
+  { id: "#f8fafc", label: "纯白", preview: "#f8fafc" },
+  { id: "#18181b", label: "深墨", preview: "#18181b" },
+];
 
 export type AnswerArea = {
   id: string;
@@ -143,6 +163,9 @@ export type AnswerArea = {
   height: number;
   paper: AnswerAreaPaper;
   text: string;
+  font_family?: AnswerAreaFont;
+  font_size?: number;
+  text_color?: string;
   strokes: DrawingStroke[];
   images?: string[];
   collapsed?: boolean;

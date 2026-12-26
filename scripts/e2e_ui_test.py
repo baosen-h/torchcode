@@ -87,8 +87,10 @@ def test_problems_bank_and_selection_toolbar(page: Page, base_url: str, _api_bas
     first_problem = page.locator("a[href^='/problems/']").first
     assert first_problem.is_visible(), "Problem bank did not render problem links"
     first_problem.click()
+    page.wait_for_url("**/problems/**", timeout=15000)
+    page.wait_for_selector(".annotated-problem-content p", timeout=15000)
     page.wait_for_load_state("networkidle")
-    page.wait_for_timeout(450)
+    page.wait_for_timeout(400)
 
     sel = page.evaluate("""() => {
         const p = document.querySelector('.annotated-problem-content p');
@@ -329,6 +331,26 @@ def test_pdf_answer_area_no_overlap_and_selectable(page: Page, base_url: str, ap
     assert metrics["gapBetweenPages"] >= 10, f"Spliced page 1 overlapped page 2! {metrics}"
     bottom_span = next((s for s in metrics["spans"] if "Bottom Paragraph" in (s["text"] or "")), None)
     assert bottom_span and bottom_span["translate"], f"Text span below answer gap was not shifted: {metrics['spans']}"
+
+    # Verify Answer Area typography & color picker (font family, font size, text color)
+    page.locator(".pdf-gap-empty-hint").first.click()
+    page.wait_for_timeout(150)
+    ta = page.locator(".pdf-gap-textarea").first
+    ta.fill("triton.cdiv(n_rows, BLOCK_SIZE)")
+    page.locator(".pdf-gap-typo-trigger").first.click()
+    page.wait_for_timeout(200)
+    page.locator(".pdf-gap-typo-seg button", has_text="等宽").first.click()
+    page.locator(".pdf-gap-size-pills button", has_text="20").first.click()
+    page.locator(".pdf-gap-color-swatch[title='暖橙']").first.click()
+    page.wait_for_timeout(200)
+    ta_style = page.evaluate("""() => {
+        const el = document.querySelector('.pdf-gap-textarea');
+        const cs = getComputedStyle(el);
+        return { fontFamily: cs.fontFamily, fontSize: cs.fontSize, color: cs.color };
+    }""")
+    assert "JetBrains Mono" in ta_style["fontFamily"] or "monospace" in ta_style["fontFamily"], f"Mono font not applied: {ta_style}"
+    assert ta_style["fontSize"] == "20px", f"Font size 20px not applied: {ta_style}"
+    assert ta_style["color"] == "rgb(245, 158, 11)", f"Amber color not applied: {ta_style}"
 
 
 def test_lounge_and_architecture_pages(page: Page, base_url: str, _api_base: str) -> None:

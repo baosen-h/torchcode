@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Check, Copy, Download, Image as ImageIcon, Loader2, Sparkles } from "lucide-react";
 import { api } from "@/lib/api";
-import type { AnswerArea, DrawingStroke, TextHighlight } from "@/lib/documents";
+import { ANSWER_AREA_FONT_STACKS, type AnswerArea, type DrawingStroke, type TextHighlight } from "@/lib/documents";
 import { useLanguage } from "@/lib/i18n";
 import {
   computeSplicedLayout,
@@ -230,17 +230,23 @@ function renderSingleAnnotatedPageCanvas({
     const ay = gap.outY0 * baseHeight;
     const ah = (gap.outY1 - gap.outY0) * baseHeight;
     if (gap.area.text.trim()) {
+      const fontStack = ANSWER_AREA_FONT_STACKS[gap.area.font_family ?? "sans"];
+      const fontSize = Math.max(11, Math.min(28, gap.area.font_size ?? 14));
+      const rawColor = gap.area.text_color;
+      const exportInk = !rawColor || rawColor === "auto" || rawColor.toLowerCase() === "#f8fafc"
+        ? "#18181b"
+        : rawColor;
       ctx.save();
-      ctx.fillStyle = "#18181b";
-      ctx.font = `${Math.round(14 * scaleFactor)}px Inter, 'Microsoft YaHei', sans-serif`;
+      ctx.fillStyle = exportInk;
+      ctx.font = `${Math.round(fontSize * scaleFactor)}px ${fontStack}`;
       drawWrappedText(
         ctx,
         gap.area.text,
         ax + 16 * scaleFactor,
-        ay + 24 * scaleFactor,
+        ay + Math.round((fontSize + 10) * scaleFactor),
         aw - 32 * scaleFactor,
         ah - 18 * scaleFactor,
-        Math.round(22 * scaleFactor),
+        Math.round(fontSize * 1.58 * scaleFactor),
       );
       ctx.restore();
     }

@@ -9,6 +9,8 @@ import {
   GripHorizontal,
   ImagePlus,
   LoaderCircle,
+  Minus,
+  Plus,
   Trash2,
   Type,
   X,
@@ -16,9 +18,18 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { api, errorMessage } from "@/lib/api";
-import type { AnswerArea, AnswerAreaPaper, ReaderTheme } from "@/lib/documents";
+import {
+  ANSWER_AREA_FONT_SIZES,
+  ANSWER_AREA_FONT_STACKS,
+  ANSWER_AREA_TEXT_COLORS,
+  type AnswerArea,
+  type AnswerAreaFont,
+  type AnswerAreaPaper,
+  type ReaderTheme,
+} from "@/lib/documents";
 import { useLanguage } from "@/lib/i18n";
 import { columnBounds, type SplicedGapBox } from "@/lib/pdf-splice";
+import { Popover, PopoverContent, PopoverTrigger } from "./primitives";
 
 const PAPER_CYCLE: AnswerAreaPaper[] = ["blank", "grid", "lined"];
 const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
@@ -206,6 +217,10 @@ export function SplicedGapOverlay({
   }
 
   const isEmpty = !area.text.trim() && !images.length && !isTyping;
+  const activeFont: AnswerAreaFont = area.font_family ?? "sans";
+  const activeFontSize = Math.max(11, Math.min(28, area.font_size ?? 14));
+  const activeColor = area.text_color || "auto";
+  const customInk = activeColor !== "auto" ? activeColor : undefined;
 
   return (
     <>
@@ -310,6 +325,107 @@ export function SplicedGapOverlay({
             >
               <Type size={13} />
             </button>
+            <Popover>
+              <PopoverTrigger asChild>
+                <button
+                  type="button"
+                  className="doc-answer-btn pdf-gap-typo-trigger"
+                  title={t("文字字体、字号与颜色")}
+                  aria-label={t("文字字体、字号与颜色")}
+                >
+                  <span className="pdf-gap-typo-aa">Aa</span>
+                  <span
+                    className="pdf-gap-typo-dot"
+                    style={{
+                      background:
+                        activeColor === "auto"
+                          ? readerTheme === "night" || readerTheme === "midnight"
+                            ? "#ececf2"
+                            : "#18181b"
+                          : activeColor,
+                    }}
+                    aria-hidden="true"
+                  />
+                </button>
+              </PopoverTrigger>
+              <PopoverContent align="end" className="pdf-gap-typo-popover">
+                <div className="pdf-gap-typo-section">
+                  <span className="pdf-gap-typo-label">{t("字体")}</span>
+                  <div className="pdf-gap-typo-seg" role="group" aria-label={t("答题区字体")}>
+                    {(
+                      [
+                        { id: "sans", label: "无衬线" },
+                        { id: "serif", label: "衬线" },
+                        { id: "mono", label: "等宽" },
+                      ] as const
+                    ).map((opt) => (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        className={activeFont === opt.id ? "is-active" : ""}
+                        style={{ fontFamily: ANSWER_AREA_FONT_STACKS[opt.id] }}
+                        onClick={() => onChange(area.id, { font_family: opt.id })}
+                      >
+                        {t(opt.label)}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <div className="pdf-gap-typo-section">
+                  <div className="pdf-gap-typo-row-head">
+                    <span className="pdf-gap-typo-label">{t("字号")}</span>
+                    <div className="pdf-gap-size-stepper">
+                      <button
+                        type="button"
+                        aria-label={t("减小字号")}
+                        disabled={activeFontSize <= 11}
+                        onClick={() => onChange(area.id, { font_size: Math.max(11, activeFontSize - 1) })}
+                      >
+                        <Minus size={11} />
+                      </button>
+                      <span>{activeFontSize}px</span>
+                      <button
+                        type="button"
+                        aria-label={t("增大字号")}
+                        disabled={activeFontSize >= 28}
+                        onClick={() => onChange(area.id, { font_size: Math.min(28, activeFontSize + 1) })}
+                      >
+                        <Plus size={11} />
+                      </button>
+                    </div>
+                  </div>
+                  <div className="pdf-gap-size-pills" role="group" aria-label={t("快捷字号")}>
+                    {ANSWER_AREA_FONT_SIZES.map((sz) => (
+                      <button
+                        key={sz}
+                        type="button"
+                        className={activeFontSize === sz ? "is-active" : ""}
+                        onClick={() => onChange(area.id, { font_size: sz })}
+                      >
+                        {sz}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <div className="pdf-gap-typo-section">
+                  <span className="pdf-gap-typo-label">{t("文字颜色")}</span>
+                  <div className="pdf-gap-color-swatches" role="group" aria-label={t("答题区文字颜色")}>
+                    {ANSWER_AREA_TEXT_COLORS.map((swatch) => (
+                      <button
+                        key={swatch.id}
+                        type="button"
+                        className={`pdf-gap-color-swatch ${activeColor === swatch.id ? "is-active" : ""}`}
+                        style={{ background: swatch.preview }}
+                        title={t(swatch.label)}
+                        aria-label={t(swatch.label)}
+                        aria-pressed={activeColor === swatch.id}
+                        onClick={() => onChange(area.id, { text_color: swatch.id })}
+                      />
+                    ))}
+                  </div>
+                </div>
+              </PopoverContent>
+            </Popover>
             <button
               type="button"
               className="doc-answer-btn"
@@ -366,6 +482,11 @@ export function SplicedGapOverlay({
               className={`pdf-gap-textarea ${isGlobalDrawing || !isTyping ? "is-passthrough" : ""}`}
               readOnly={isReadOnly || isGlobalDrawing || !isTyping}
               value={area.text}
+              style={{
+                fontFamily: ANSWER_AREA_FONT_STACKS[activeFont],
+                fontSize: `${activeFontSize}px`,
+                ...(customInk ? { color: customInk } : {}),
+              }}
               placeholder={t("输入文字推导，或直接 Ctrl+V 粘贴截图…")}
               onPaste={handlePaste}
               onChange={(event) => onChange(area.id, { text: event.target.value })}

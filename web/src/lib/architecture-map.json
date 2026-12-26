@@ -218,6 +218,20 @@
   ],
   "changes": [
     {
+      "id": "add-answer-area-font-size-color-controls",
+      "date": "2026-12-26",
+      "title": {
+        "zh-CN": "为文档答题区新增字体、字号与文字颜色自定义选择器，并同步持久化与导出渲染",
+        "en": "Add font family, font size, and text color controls to Document Answer Areas with persistence and export support"
+      },
+      "summary": {
+        "zh-CN": "交付许愿 `236c9c207407`：1) 在后端 `api/documents.py`（`AnswerArea` 模型）与前端 `web/src/lib/documents.ts` 新增向后兼容的可持久化字段 `font_family`（`sans` / `serif` / `mono`）、`font_size`（11–28px，默认 14px）与 `text_color`（`auto` 及 7 种高对比色板）；2) 在 `document-answer-area.tsx` 的答题区悬浮条内新增紧凑的「Aa 字体与颜色」弹出面板，支持一键切换无衬线/衬线/等宽字体、步进或快捷档位（12/14/16/20/24px）调字号与切换文字颜色，实时作用于答题输入框并自动保存至 SQLite；3) 同步让 `pdf-export.ts` 与 `document-web-ai-modal.tsx` 在导出带批注 PDF 与合成 Web AI 页面图时完整还原用户选择的字体、字号与颜色，并在 `scripts/e2e_ui_test.py` 增加端到端样式验证。",
+        "en": "Delivered wish `236c9c207407`: 1) Added backwards-compatible persisted typography fields (`font_family`: `sans`/`serif`/`mono`, `font_size`: 11–28px, `text_color`: `auto` + 7 curated ink swatches) to `api/documents.py` and `web/src/lib/documents.ts`; 2) Added a compact `Aa` Typography & Color popover inside `document-answer-area.tsx` with font switcher, size stepper + quick presets (12/14/16/20/24px), and color swatches that apply live to the answer textarea and auto-save; 3) Honored the chosen font, size, and color during annotated PDF export (`pdf-export.ts`) and Web AI page snapshot rendering (`document-web-ai-modal.tsx`), covered by Playwright E2E assertions in `scripts/e2e_ui_test.py`."
+      },
+      "problemKey": "torchcode-build.answer-area-typography-normalization",
+      "problemId": "custom_205c05a160c15112a90ca84994b53d8c"
+    },
+    {
       "id": "localize-webai-markdown-prompts-to-english",
       "date": "2026-12-26",
       "title": {
