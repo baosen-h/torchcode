@@ -1,4 +1,4 @@
-.PHONY: dev-api dev-web build lint test check docker-up docker-down
+.PHONY: dev-api dev-web build lint test test-web e2e check docker-up docker-down
 
 dev-api:
 	python -m uvicorn api.main:app --host 127.0.0.1 --port 8000 --reload
@@ -15,7 +15,13 @@ lint:
 test:
 	python -m unittest discover -s api/tests
 
-check: lint test
+test-web:
+	npm --prefix web run test
+
+e2e:
+	python scripts/e2e_ui_test.py
+
+check: lint test-web test
 	python scripts/check_architecture.py --base HEAD~1 --head HEAD
 
 docker-up:

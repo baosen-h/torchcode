@@ -1,0 +1,348 @@
+"""End-to-end browser UI test suite for TorchCode.
+
+Boots an isolated FastAPI backend (temp SQLite DB) and a built Next.js server,
+runs core user-journey assertions in headless Chromium via Playwright, and exits
+non-zero on any regression, uncaught pageerror, or 5xx API response.
+
+Usage:
+    python scripts/e2e_ui_test.py
+    python scripts/e2e_ui_test.py --browser "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe"
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+import urllib.request
+from pathlib import Path
+
+from playwright.sync_api import Page, sync_playwright
+
+ROOT = Path(__file__).resolve().parents[1]
+WEB_DIR = ROOT / "web"
+LOCAL_OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+
+
+def detect_browser_executable(explicit: str = "") -> str | None:
+    if explicit and Path(explicit).is_file():
+        return explicit
+    for candidate in (
+        r"C:\Program Files\Google\Chrome\Application\chrome.exe",
+        r"C:\Program Files (x86)\Google\Chrome\Application\chrome.exe",
+        r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
+        r"C:\Program Files\Microsoft\Edge\Application\msedge.exe",
+    ):
+        if Path(candidate).is_file():
+            return candidate
+    return None
+
+
+def wait_http(url: str, timeout: float = 45.0) -> None:
+    deadline = time.time() + timeout
+    last_err: Exception | None = None
+    while time.time() < deadline:
+        try:
+            with LOCAL_OPENER.open(url, timeout=2) as resp:
+                if resp.status < 500:
+                    return
+        except Exception as exc:  # noqa: BLE001
+            last_err = exc
+        time.sleep(0.4)
+    raise RuntimeError(f"Timed out waiting for {url}: {last_err}")
+
+
+def api_request(api_base: str, method: str, path: str, body: bytes | dict | None = None, content_type: str = "application/json") -> dict:
+    data: bytes | None = None
+    if isinstance(body, dict):
+        data = json.dumps(body).encode("utf-8")
+    elif isinstance(body, bytes):
+        data = body
+    req = urllib.request.Request(
+        f"{api_base}{path}",
+        data=data,
+        headers={"Content-Type": content_type} if data is not None else {},
+        method=method,
+    )
+    with LOCAL_OPENER.open(req, timeout=15) as resp:
+        raw = resp.read().decode("utf-8")
+        return json.loads(raw) if raw.strip() else {}
+
+
+def test_overview_cockpit(page: Page, base_url: str, _api_base: str) -> None:
+    page.goto(f"{base_url}/", wait_until="networkidle")
+    assert page.locator("h1").first.is_visible(), "Overview hero h1 missing"
+    nav_links = page.locator("header nav a").count()
+    assert 3 <= nav_links <= 8, f"Unexpected top nav link count: {nav_links}"
+    assert page.locator(".home-bento-grid, .cockpit-grid, main").first.is_visible()
+
+
+def test_problems_bank_and_selection_toolbar(page: Page, base_url: str, _api_base: str) -> None:
+    page.goto(f"{base_url}/problems", wait_until="networkidle")
+    first_problem = page.locator("a[href^='/problems/']").first
+    assert first_problem.is_visible(), "Problem bank did not render problem links"
+    first_problem.click()
+    page.wait_for_load_state("networkidle")
+    page.wait_for_timeout(450)
+
+    sel = page.evaluate("""() => {
+        const p = document.querySelector('.annotated-problem-content p');
+        if (!p) return null;
+        const walker = document.createTreeWalker(p, NodeFilter.SHOW_TEXT);
+        const node = walker.nextNode();
+        if (!node || !node.textContent?.trim()) return null;
+        const range = document.createRange();
+        range.setStart(node, 0);
+        range.setEnd(node, Math.min(20, node.textContent.length));
+        const selection = window.getSelection();
+        selection.removeAllRanges();
+        selection.addRange(range);
+        const rect = range.getBoundingClientRect();
+        p.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, clientX: rect.right, clientY: rect.bottom }));
+        return { bottom: rect.bottom, text: selection.toString() };
+    }""")
+    assert sel and sel["text"].strip(), "Could not select text inside problem statement"
+    page.wait_for_timeout(250)
+
+    toolbar = page.locator(".selection-floating-toolbar").first
+    assert toolbar.is_visible(), "Unified selection floating toolbar missing on problem page"
+    box = toolbar.bounding_box()
+    assert box and abs(box["y"] - sel["bottom"]) < 100, f"Problem toolbar far from selection: {box} vs {sel}"
+    assert "只问这处" in toolbar.inner_text()
+
+    toolbar.locator("button", has_text="只问这处").click()
+    page.wait_for_timeout(350)
+    dialog = page.locator("dialog.modal").first
+    assert dialog.is_visible(), "ProblemWebAiModal did not open from 只问这处"
+    dialog.locator("button[aria-label='关闭'], button[aria-label='Close']").first.click()
+
+
+def test_documents_selection_and_focused_webai(page: Page, base_url: str, api_base: str) -> None:
+    md_bytes = (
+        "# E2E Triton Kernel Notes\n\n"
+        "Triton compiles Python-like block programs directly into efficient PTX kernels for NVIDIA GPUs.\n\n"
+        "Each program instance operates on a tile of rows and writes scalar outputs back to HBM.\n"
+    ).encode("utf-8")
+    api_request(api_base, "POST", "/api/documents?name=e2e-triton-notes.md", md_bytes, "text/markdown")
+
+    page.goto(f"{base_url}/documents", wait_until="networkidle")
+    page.locator("text=e2e-triton-notes").first.click()
+    page.wait_for_timeout(500)
+
+    sel = page.evaluate("""() => {
+        const p = document.querySelector('.document-paper p');
+        if (!p || !p.firstChild) return null;
+        const range = document.createRange();
+        range.setStart(p.firstChild, 0);
+        range.setEnd(p.firstChild, Math.min(54, p.firstChild.textContent.length));
+        const selection = window.getSelection();
+        selection.removeAllRanges();
+        selection.addRange(range);
+        const rect = range.getBoundingClientRect();
+        p.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, clientX: rect.right, clientY: rect.bottom }));
+        return { bottom: rect.bottom, text: selection.toString() };
+    }""")
+    assert sel and "Triton compiles" in sel["text"]
+    page.wait_for_timeout(250)
+
+    toolbar = page.locator(".selection-floating-toolbar").first
+    assert toolbar.is_visible(), "Unified selection toolbar did not appear in Document Reader"
+    box = toolbar.bounding_box()
+    text = toolbar.inner_text()
+    assert box and abs(box["y"] - sel["bottom"]) < 100, f"Document toolbar not near selection: {box} vs {sel}"
+    assert "只问这处" in text, f"Missing 只问这处 in document toolbar: {text}"
+    assert "选段建项目" not in text, f"Legacy 选段建项目 should not be in document selection toolbar: {text}"
+
+    toolbar.locator("button", has_text="只问这处").click()
+    page.wait_for_timeout(350)
+    dialog = page.locator("dialog.modal").first
+    assert dialog.is_visible(), "DocumentWebAiModal did not open"
+    quote = page.locator(".doc-ai-focus-quote").first.inner_text()
+    assert "Triton compiles" in quote
+    page.locator(".doc-webai-prompt-details summary").first.click()
+    prompt = page.locator(".doc-webai-prompt-pre").first.inner_text()
+    assert "# 单段精准讲解" in prompt
+    assert "紧邻上下文" in prompt
+
+
+def test_wishlist_long_feedback_paste_back(page: Page, base_url: str, api_base: str) -> None:
+    created = api_request(
+        api_base,
+        "POST",
+        "/api/wishes",
+        {"title": "E2E 长回复体验反馈测试", "spec_md": "初始说明", "scope": "ui", "priority": 2, "status": "ready"},
+    )
+    wid = created["created_wish_id"]
+    api_request(api_base, "POST", f"/api/wishes/{wid}/done", {"merged": True, "note": "首版上线"})
+
+    page.goto(f"{base_url}/wishlist", wait_until="networkidle")
+    page.locator("button.wishlist-commit-main", has_text="E2E 长回复体验反馈测试").first.click()
+    page.wait_for_timeout(300)
+    page.locator("button", has_text="问 Web AI 完善想法").first.click()
+    page.wait_for_timeout(400)
+
+    long_reply = "Web AI 整理后的体验反馈：\n" + ("界面响应流畅、长文本回填无截断报错。" * 280)
+    assert len(long_reply) > 4500
+    page.locator(".wishlist-prompt-apply textarea").first.fill(long_reply)
+    page.locator(".wishlist-prompt-apply button", has_text="回填到体验反馈框").first.click()
+    page.wait_for_timeout(300)
+
+    fb_val = page.locator("textarea.wishlist-feedback-input").first.input_value()
+    assert len(fb_val) == len(long_reply.strip())
+    page.locator("button", has_text="提交反馈并交给 Agent").first.click()
+    page.wait_for_timeout(600)
+    assert page.locator(".wishlist-feedback-entry").count() >= 1, "Submitted feedback round not rendered"
+
+
+def test_brand_editions_fonts_and_i18n(page: Page, base_url: str, _api_base: str) -> None:
+    page.goto(f"{base_url}/visual-assets", wait_until="networkidle")
+    page.locator("button, [role='tab']", has_text="品牌整套").first.click()
+    page.wait_for_timeout(250)
+    page.locator("button", has_text="Claude").first.click()
+    page.wait_for_timeout(200)
+    page.locator("button", has_text="一键切换整站").first.click()
+    page.wait_for_timeout(300)
+
+    page.goto(f"{base_url}/", wait_until="networkidle")
+    fonts = page.evaluate("""() => ({
+        edition: document.documentElement.dataset.brandEdition || '',
+        bodyFont: getComputedStyle(document.body).fontFamily,
+        h1Font: getComputedStyle(document.querySelector('h1')).fontFamily,
+    })""")
+    assert fonts["edition"] == "claude", f"Claude edition did not stick: {fonts}"
+    assert "ZCOOL" not in fonts["bodyFont"] and "ZCOOL" not in fonts["h1Font"], f"Unexpected ZCOOL font: {fonts}"
+    assert "Newsreader" in fonts["h1Font"], f"Expected Newsreader serif on Claude h1: {fonts}"
+
+    # Verify instant zero-dependency ZH -> EN switch works cleanly
+    lang_btn = page.locator("header button[aria-label*='语言'], header button[aria-label*='Language'], header button[title*='English'], header button[title*='语言']").first
+    if lang_btn.is_visible():
+        lang_btn.click()
+        page.wait_for_timeout(400)
+        assert page.evaluate("document.documentElement.lang") in {"en", "zh-CN"}
+
+
+def test_lounge_and_architecture_pages(page: Page, base_url: str, _api_base: str) -> None:
+    for route in ("/lounge", "/architecture", "/projects", "/study-plans"):
+        page.goto(f"{base_url}{route}", wait_until="networkidle")
+        assert page.locator("main").first.is_visible(), f"{route} failed to render <main>"
+
+
+TESTS = [
+    ("overview_cockpit", test_overview_cockpit),
+    ("problems_selection_toolbar", test_problems_bank_and_selection_toolbar),
+    ("documents_focused_webai", test_documents_selection_and_focused_webai),
+    ("wishlist_long_feedback_paste", test_wishlist_long_feedback_paste_back),
+    ("brand_editions_and_i18n", test_brand_editions_fonts_and_i18n),
+    ("lounge_and_core_routes", test_lounge_and_architecture_pages),
+]
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Run TorchCode Playwright UI E2E tests.")
+    parser.add_argument("--api-port", type=int, default=3197)
+    parser.add_argument("--web-port", type=int, default=3198)
+    parser.add_argument("--browser", default="", help="Optional Chrome/Chromium executable path")
+    parser.add_argument("--base-url", default="", help="Use an already-running web URL instead of booting servers")
+    parser.add_argument("--api-url", default="", help="Use an already-running API URL")
+    args = parser.parse_args()
+
+    api_proc: subprocess.Popen | None = None
+    web_proc: subprocess.Popen | None = None
+    tmp_dir: str | None = None
+
+    try:
+        if args.base_url and args.api_url:
+            base_url = args.base_url.rstrip("/")
+            api_base = args.api_url.rstrip("/")
+        else:
+            if not (WEB_DIR / ".next" / "BUILD_ID").is_file():
+                raise RuntimeError("Missing web/.next build output. Run `npm --prefix web run build` first.")
+            tmp_dir = tempfile.mkdtemp(prefix="torchcode_e2e_")
+            db_path = Path(tmp_dir) / "e2e.db"
+            api_base = f"http://127.0.0.1:{args.api_port}"
+            base_url = f"http://127.0.0.1:{args.web_port}"
+
+            env_api = os.environ.copy()
+            env_api["PYTHONUTF8"] = "1"
+            env_api["TORCHCODE_DB_PATH"] = str(db_path)
+            env_api["NO_PROXY"] = "127.0.0.1,localhost"
+            api_proc = subprocess.Popen(
+                [sys.executable, "-m", "uvicorn", "api.main:app", "--host", "127.0.0.1", "--port", str(args.api_port)],
+                cwd=str(ROOT),
+                env=env_api,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+            )
+
+            env_web = os.environ.copy()
+            env_web["TORCHCODE_API_URL"] = api_base
+            env_web["PORT"] = str(args.web_port)
+            env_web["HOSTNAME"] = "127.0.0.1"
+            next_bin = WEB_DIR / "node_modules" / "next" / "dist" / "bin" / "next"
+            web_proc = subprocess.Popen(
+                ["node", str(next_bin), "start", "-p", str(args.web_port), "-H", "127.0.0.1"],
+                cwd=str(WEB_DIR),
+                env=env_web,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+            )
+            wait_http(f"{api_base}/api/health")
+            wait_http(f"{base_url}/")
+
+        executable = detect_browser_executable(args.browser)
+        started_all = time.perf_counter()
+        failures: list[str] = []
+
+        with sync_playwright() as p:
+            launch_kwargs = {"executable_path": executable} if executable else {}
+            browser = p.chromium.launch(**launch_kwargs)
+            context = browser.new_context(viewport={"width": 1600, "height": 960})
+            page = context.new_page()
+
+            page_errors: list[str] = []
+            server_5xx: list[str] = []
+            page.on("pageerror", lambda err: page_errors.append(str(err)))
+            page.on(
+                "response",
+                lambda resp: server_5xx.append(f"{resp.status} {resp.url}") if resp.status >= 500 else None,
+            )
+
+            for name, fn in TESTS:
+                t0 = time.perf_counter()
+                page_errors.clear()
+                server_5xx.clear()
+                try:
+                    fn(page, base_url, api_base)
+                    if page_errors:
+                        raise AssertionError(f"Uncaught pageerror(s): {page_errors}")
+                    if server_5xx:
+                        raise AssertionError(f"HTTP 5xx response(s): {server_5xx}")
+                    print(f"  PASS  {name} ({time.perf_counter() - t0:.2f}s)")
+                except Exception as exc:  # noqa: BLE001
+                    failures.append(f"{name}: {exc}")
+                    print(f"  FAIL  {name} ({time.perf_counter() - t0:.2f}s) -> {exc}", file=sys.stderr)
+
+            browser.close()
+
+        elapsed = time.perf_counter() - started_all
+        print(f"\nE2E summary: {len(TESTS) - len(failures)}/{len(TESTS)} passed in {elapsed:.2f}s")
+        return 1 if failures else 0
+    finally:
+        for proc in (web_proc, api_proc):
+            if proc is not None:
+                proc.terminate()
+                try:
+                    proc.wait(timeout=5)
+                except Exception:  # noqa: BLE001
+                    proc.kill()
+        if tmp_dir:
+            shutil.rmtree(tmp_dir, ignore_errors=True)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

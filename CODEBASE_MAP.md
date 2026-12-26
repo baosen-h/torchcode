@@ -22,6 +22,7 @@ FastAPI Backend                 ──► api/main.py   (REST API + Auth + Sandb
 | Start Frontend Web | `web/src/app/layout.tsx` | `cd web && npm run dev` (or `npm run build && npm start`) |
 | Docker (Full Stack) | `Dockerfile`, `docker/entrypoint.sh` | `docker compose up -d --build` |
 | Backend Tests | `api/tests/test_*.py` | `python -m unittest discover -s api/tests` |
+| Frontend Unit & UI E2E Tests | `web/tests/*.test.cjs`, `scripts/e2e_ui_test.py` | `npm --prefix web run test && python scripts/e2e_ui_test.py` |
 | Frontend Lint & Build | `web/package.json` | `npm --prefix web run lint && npm --prefix web run build` |
 | Architecture Gate | `scripts/check_architecture.py` | `python scripts/check_architecture.py --base HEAD~1 --head HEAD` |
 | Local GPU Companion | `scripts/torchcode_local.py` | `python scripts/torchcode_local.py` |

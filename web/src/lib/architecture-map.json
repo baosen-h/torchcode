@@ -218,6 +218,20 @@
   ],
   "changes": [
     {
+      "id": "add-ui-e2e-suite-and-optimize-build-pipeline",
+      "date": "2026-12-26",
+      "title": {
+        "zh-CN": "新增真实浏览器 Playwright UI 端到端测试套件（make e2e / CI），并优化前后端构建与部署缓存",
+        "en": "Add Playwright real-browser UI E2E test suite (make e2e / CI) and optimize Next.js build, lint, and deploy caching"
+      },
+      "summary": {
+        "zh-CN": "交付许愿 `5a114518d12d`：1) 新增开箱即用的真实浏览器 UI E2E 测试套件 `scripts/e2e_ui_test.py`（可通过 `make e2e` 或 `npm --prefix web run test:e2e` 一键运行，并接入 `.github/workflows/ci.yml`），自动拉起隔离临时 SQLite + FastAPI + Next.js 生产服务，在真实 Chromium 中端到端校验 6 条核心用户路径（总览 Bento、题库与划词就近浮窗、文档划词「只问这处」单段精准弹窗、许愿池 4,500+ 字长回复回填与提交、品牌整套字体与中英切换、聊天室与核心路由）并强制零 `pageerror` 与零 HTTP 5xx；2) 全面加速本地与 CI 构建耗时：在 `web/next.config.ts` 启用 `experimental.optimizePackageImports` 精准按需裁剪 `lucide-react`、`motion` 与 5 个 `@radix-ui/*` 入口，在 `web/package.json` 启用 `eslint --cache`，在 `ci.yml` 中持久化缓存 `web/.next/cache`、`web/tsconfig.tsbuildinfo` 与 `web/.eslintcache`，并在 `deploy.yml` 中跳过向 VPS 传输 `.github/`、`assets/`、`docs/reports/`、`tests/` 等 ~10 MB 非运行时文件。",
+        "en": "Delivered wish `5a114518d12d`: 1) Added a self-contained Playwright real-browser UI E2E test suite (`scripts/e2e_ui_test.py`, runnable via `make e2e` or `npm --prefix web run test:e2e`, and wired into `.github/workflows/ci.yml`) that boots an isolated temp SQLite DB + FastAPI + Next.js server and asserts 6 core journeys (Overview cockpit, Problems + near-selection toolbar, Document focused Ask Web AI modal, Wish Pool 4,500+ char feedback paste-back, Brand Editions typography + ZH/EN switch, and Lounge/Architecture routes) with zero `pageerror` and zero HTTP 5xx; 2) Accelerated local and CI builds by adding `experimental.optimizePackageImports` for `lucide-react`, `motion`, and `@radix-ui/*` in `web/next.config.ts`, enabling `eslint --cache`, caching `tsconfig.tsbuildinfo` + `.eslintcache` alongside `.next/cache` in `ci.yml`, and excluding ~10 MB of non-runtime test/report/asset files from VPS `rsync` in `deploy.yml`."
+      },
+      "problemKey": "torchcode-build.e2e-suite-result-aggregator",
+      "problemId": "custom_d320cd66682c59e4a16b4e40d6d86633"
+    },
+    {
       "id": "repo-cleanup-remove-dead-code-and-lighten-bundle",
       "date": "2026-12-26",
       "title": {

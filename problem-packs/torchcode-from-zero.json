@@ -179,7 +179,8 @@
           "torchcode-build.whole-site-brand-edition-switch",
           "torchcode-build.wishlist-feedback-paste-routing",
           "torchcode-build.document-selection-toolbar-positioning",
-          "torchcode-build.import-reachability-dead-code-audit"
+          "torchcode-build.import-reachability-dead-code-audit",
+          "torchcode-build.e2e-suite-result-aggregator"
         ]
       },
       {
@@ -6595,6 +6596,42 @@
           "name": "安全处理活跃图循环引用与外部依赖",
           "enabled": true,
           "code": "out = find_dead_modules(['a.ts', 'b.ts', 'unused.ts'], ['a.ts', 'missing.ts'], {'a.ts': ['b.ts', 'react'], 'b.ts': ['a.ts']})\nassert out == ['unused.ts']"
+        }
+      ]
+    },
+    {
+      "key": "torchcode-build.e2e-suite-result-aggregator",
+      "title": "实现 UI E2E 端到端测试结果聚合与零报错门禁判定",
+      "title_en": "Aggregate UI E2E Test Suite Outcomes and Enforce Zero-Error Release Gates",
+      "difficulty": "Easy",
+      "categories": [
+        "Web 开发与数据工程/前端界面与交互设计"
+      ],
+      "description": "当 Playwright UI E2E 测试套件跑完一组端到端用例时，每个用例除了断言结果外，还会收集该用例期间捕获到的未处理 `page_errors` 和 `http_5xx` 请求。请实现 `summarize_e2e_runs(runs: list[dict]) -> dict` 判定是否放行。\n\n### 函数签名\n```python\ndef summarize_e2e_runs(runs: list[dict]) -> dict:\n    pass\n```\n\n### 行为要求\n- 每条记录形如 `{\"name\": str, \"assertion_ok\": bool, \"page_errors\": list[str], \"http_5xx\": list[str], \"duration_ms\": float}`。\n- 仅当 `assertion_ok` 为真、且 `page_errors` 与 `http_5xx` 均为空时，该用例计为通过；否则归入 `failed_names`（保持原顺序）。\n- 返回字典包含：`passed`（通过数）、`failed`（失败数）、`total`（总数）、`failed_names`（失败用例名列表）、`total_duration_ms`（四舍五入到 1 位小数的总耗时）、`gate_ok`（当且仅当 `total > 0` 且 `failed == 0` 时为 `True`）。",
+      "description_en": "After running a Playwright UI E2E suite, evaluate each journey's assertion status together with captured uncaught `page_errors` and `http_5xx` responses to determine whether the release gate passes. Implement `summarize_e2e_runs(runs: list[dict]) -> dict`.\n\n### Signature\n```python\ndef summarize_e2e_runs(runs: list[dict]) -> dict:\n    pass\n```\n\n### Requirements\n- Each item has keys `name`, `assertion_ok`, `page_errors`, `http_5xx`, and `duration_ms`.\n- A run passes only when `assertion_ok` is True and both `page_errors` and `http_5xx` are empty; otherwise append its `name` to `failed_names` in original order.\n- Return `{\"passed\": int, \"failed\": int, \"total\": int, \"failed_names\": list[str], \"total_duration_ms\": float, \"gate_ok\": bool}` where `total_duration_ms` is rounded to 1 decimal place and `gate_ok` is `total > 0 and failed == 0`.",
+      "examples": [
+        {
+          "input": "summarize_e2e_runs([{'name': 'overview', 'assertion_ok': True, 'page_errors': [], 'http_5xx': [], 'duration_ms': 420.5}, {'name': 'wishlist', 'assertion_ok': True, 'page_errors': ['TypeError'], 'http_5xx': [], 'duration_ms': 610.2}])",
+          "output": "{'passed': 1, 'failed': 1, 'total': 2, 'failed_names': ['wishlist'], 'total_duration_ms': 1030.7, 'gate_ok': False}",
+          "explanation": "即使断言通过，只要存在未捕获的 page_error 就必须拦下发布门禁。",
+          "explanation_en": "Even when assertions pass, any uncaught page_error fails the release gate."
+        }
+      ],
+      "initial_code": "# ✏️ YOUR IMPLEMENTATION HERE\n\ndef summarize_e2e_runs(runs: list[dict]) -> dict:\n    pass\n",
+      "solution": "### 背景与直觉\nUI E2E 仅看元素是否存在远远不够，还必须将运行期间的控制台未捕获异常（`pageerror`）与后端 5xx 响应纳入硬门禁。\n\n### 核心思路与手算推演\n遍历 `runs` 累加耗时，逐条检查 `assertion_ok and not page_errors and not http_5xx`；未通过则记录到 `failed_names`，最后统一汇总计数与 `gate_ok = total > 0 and failed == 0`。\n\n### 完整代码\n```python\ndef summarize_e2e_runs(runs: list[dict]) -> dict:\n    failed_names = []\n    total_duration = 0.0\n    for item in runs:\n        total_duration += float(item.get('duration_ms', 0.0))\n        ok = bool(item.get('assertion_ok')) and not item.get('page_errors') and not item.get('http_5xx')\n        if not ok:\n            failed_names.append(item['name'])\n    total = len(runs)\n    failed = len(failed_names)\n    return {\n        'passed': total - failed,\n        'failed': failed,\n        'total': total,\n        'failed_names': failed_names,\n        'total_duration_ms': round(total_duration, 1),\n        'gate_ok': total > 0 and failed == 0,\n    }\n```\n\n### 复杂度分析\n时间 `O(N)`，空间 `O(N)`（`N` 为用例数）。\n\n### 常见误区\n- `runs` 为空列表时误返回 `gate_ok = True`，导致“0 个用例误报绿灯”。\n\n**一句话记住**：断言绿灯、零 `page_errors`、零 `http_5xx` 三者同时满足且至少跑了 1 个用例才放行。",
+      "solution_en": "### Context & Intuition\nUI E2E tests must gate not only on DOM assertions but also on zero uncaught `pageerror` exceptions and zero HTTP 5xx API failures.\n\n### Core Idea & Hand-Worked Trace\nIterate over `runs`, sum durations, mark any run failing assertion/pageerror/5xx checks into `failed_names`, and require `total > 0 and failed == 0` for `gate_ok`.\n\n### Complete Code\n```python\ndef summarize_e2e_runs(runs: list[dict]) -> dict:\n    failed_names = []\n    total_duration = 0.0\n    for item in runs:\n        total_duration += float(item.get('duration_ms', 0.0))\n        ok = bool(item.get('assertion_ok')) and not item.get('page_errors') and not item.get('http_5xx')\n        if not ok:\n            failed_names.append(item['name'])\n    total = len(runs)\n    failed = len(failed_names)\n    return {\n        'passed': total - failed,\n        'failed': failed,\n        'total': total,\n        'failed_names': failed_names,\n        'total_duration_ms': round(total_duration, 1),\n        'gate_ok': total > 0 and failed == 0,\n    }\n```\n\n### Complexity Analysis\n`O(N)` time and space.\n\n### Common Pitfalls\n- Returning `gate_ok = True` on an empty `runs` list.\n\n**Key Takeaway**: Require non-empty runs plus clean assertions, zero `page_errors`, and zero `http_5xx`.",
+      "test_cases": [
+        {
+          "id": "fails_gate_on_pageerror_or_5xx",
+          "name": "存在 pageerror 或 5xx 时拦下发布门禁",
+          "enabled": true,
+          "code": "res = summarize_e2e_runs([\n    {'name': 'overview', 'assertion_ok': True, 'page_errors': [], 'http_5xx': [], 'duration_ms': 420.5},\n    {'name': 'wishlist', 'assertion_ok': True, 'page_errors': ['TypeError'], 'http_5xx': [], 'duration_ms': 610.2},\n    {'name': 'docs', 'assertion_ok': True, 'page_errors': [], 'http_5xx': ['500 /api/docs'], 'duration_ms': 300.0},\n])\nassert res == {'passed': 1, 'failed': 2, 'total': 3, 'failed_names': ['wishlist', 'docs'], 'total_duration_ms': 1330.7, 'gate_ok': False}"
+        },
+        {
+          "id": "passes_clean_suite_and_rejects_empty",
+          "name": "全通过放行，空列表不放行",
+          "enabled": true,
+          "code": "ok = summarize_e2e_runs([{'name': 'overview', 'assertion_ok': True, 'page_errors': [], 'http_5xx': [], 'duration_ms': 123.44}])\nassert ok == {'passed': 1, 'failed': 0, 'total': 1, 'failed_names': [], 'total_duration_ms': 123.4, 'gate_ok': True}\nassert summarize_e2e_runs([])['gate_ok'] is False"
         }
       ]
     }

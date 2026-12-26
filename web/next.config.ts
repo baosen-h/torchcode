@@ -10,7 +10,19 @@ const typescriptConfig = {
 
 const nextConfig: NextConfig = {
   skipTrailingSlashRedirect: true,
-  experimental: { proxyTimeout: 600_000, proxyClientMaxBodySize: "32mb" },
+  experimental: {
+    proxyTimeout: 600_000,
+    proxyClientMaxBodySize: "32mb",
+    optimizePackageImports: [
+      "lucide-react",
+      "motion",
+      "@radix-ui/react-dropdown-menu",
+      "@radix-ui/react-popover",
+      "@radix-ui/react-select",
+      "@radix-ui/react-slider",
+      "@radix-ui/react-tooltip",
+    ],
+  },
   ...(localBuildDirectory ? { distDir: localBuildDirectory } : {}),
   ...(Object.keys(typescriptConfig).length ? { typescript: typescriptConfig } : {}),
   async rewrites() {

@@ -132,11 +132,19 @@ jobs:
           for attempt in 1 2 3; do
             if rsync -az --delete \
               --exclude='.git/' \
+              --exclude='.github/' \
               --exclude='.venv/' \
+              --exclude='assets/' \
+              --exclude='api/tests/' \
+              --exclude='tests/' \
+              --exclude='docs/reports/' \
               --exclude='data/' \
               --exclude='web/node_modules/' \
+              --exclude='web/tests/' \
               --exclude='web/.next/' \
               --exclude='web/.next.staging/' \
+              --exclude='web/.eslintcache' \
+              --exclude='web/tsconfig.tsbuildinfo' \
               --exclude='__pycache__/' \
               --exclude='*.pyc' \
               --exclude='quality-report.json' \
