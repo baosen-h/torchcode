@@ -1,4 +1,4 @@
-"""Calculate live operational, Daily Brief, AI, backup, and discovery standards from SQLite."""
+"""Calculate live operational, AI, backup, and discovery standards from SQLite."""
 
 from __future__ import annotations
 
@@ -14,12 +14,6 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from api.daily_classic_topics import DAILY_CLASSIC_QUOTA, classic_runway_summary
-
-RUNWAY_TARGET_DAYS = 30.0
-RUNWAY_CRITICAL_DAYS = 7.0
-REVIEW_REJECT_TARGET = 0.25
-CALLS_PER_ACCEPTED_TARGET = 3.0
 INTERACTIVE_SUCCESS_TARGET = 0.95
 CATEGORY_COVERAGE_TARGET = 0.95
 DISK_FREE_TARGET_PCT = 25.0
@@ -57,117 +51,6 @@ def table_exists(connection: sqlite3.Connection, table_name: str) -> bool:
         (table_name,),
     ).fetchone()
     return row is not None
-
-
-def measure_classic_runway(connection: sqlite3.Connection) -> dict:
-    classics = json.loads((ROOT / "api/daily_classics.json").read_text(encoding="utf-8"))
-    history: list[dict] = []
-    if table_exists(connection, "daily_issues"):
-        for (articles_json,) in connection.execute("SELECT articles_json FROM daily_issues ORDER BY issue_date"):
-            history.extend(json.loads(articles_json))
-    runway = classic_runway_summary(classics, history)
-    runway_days = runway["runway_days"]
-    status = "PASS"
-    severity = 0.1
-    if runway_days < RUNWAY_CRITICAL_DAYS:
-        status = "FAIL"
-        severity = 1.0
-    elif runway_days < RUNWAY_TARGET_DAYS:
-        status = "WARN"
-        severity = 0.6
-    score = priority_score(severity, 0.9, 0.9, 0.95)
-    return {
-        "standard_id": "daily-source-runway",
-        "status": status,
-        "target": f">= {RUNWAY_TARGET_DAYS:.0f} days (>= {int(RUNWAY_TARGET_DAYS * DAILY_CLASSIC_QUOTA)} unused slots)",
-        "measured": runway,
-        "priority_score": score if status != "PASS" else 0.0,
-        "priority_band": priority_band(score) if status != "PASS" else "PASS",
-    }
-
-
-def measure_daily_review_efficiency(connection: sqlite3.Connection, window_days: int, since: str | None = None) -> dict:
-    cutoff = since or (datetime.now(timezone.utc) - timedelta(days=window_days)).isoformat()
-    cutoff_date = cutoff[:10]
-    if not table_exists(connection, "model_usage"):
-        return {
-            "standard_id": "daily-review-efficiency",
-            "status": "UNMEASURED",
-            "target": "review_reject_rate <= 25%, calls_per_accepted <= 3.0",
-            "measured": {"window_days": window_days, "total_daily_calls": 0},
-            "priority_score": 0.0,
-            "priority_band": "UNMEASURED",
-        }
-    rows = connection.execute(
-        """
-        SELECT stage, status, validation, reasoning_tokens, output_tokens, error_type, reasoning_effort
-        FROM model_usage
-        WHERE workflow = 'daily' AND created_at >= ?
-        """,
-        (cutoff,),
-    ).fetchall()
-    total_calls = len(rows)
-    review_rows = [row for row in rows if row[0] == "review"]
-    review_calls = len(review_rows)
-    review_rejected = sum(1 for row in review_rows if row[2] == "rejected")
-    review_reasoning_tokens = sum(int(row[3] or 0) for row in review_rows)
-    review_output_tokens = sum(int(row[4] or 0) for row in review_rows)
-    reject_rate = round(review_rejected / review_calls, 4) if review_calls else 0.0
-
-    low_reviews = [row for row in review_rows if row[6] == "low"]
-    low_review_rejected = sum(1 for row in low_reviews if row[2] == "rejected")
-    low_reject_rate = round(low_review_rejected / len(low_reviews), 4) if low_reviews else None
-    rejection_breakdown: dict[str, int] = {}
-    for row in review_rows:
-        if row[2] == "rejected":
-            key = str(row[5] or "validation_review:legacy")
-            rejection_breakdown[key] = rejection_breakdown.get(key, 0) + 1
-
-    accepted_articles = 0
-    if table_exists(connection, "daily_issues"):
-        for (articles_json,) in connection.execute(
-            "SELECT articles_json FROM daily_issues WHERE issue_date >= ?",
-            (cutoff_date,),
-        ):
-            accepted_articles += len(json.loads(articles_json))
-    calls_per_accepted = round(total_calls / accepted_articles, 2) if accepted_articles else 0.0
-
-    effective_reject_rate = low_reject_rate if len(low_reviews) >= 4 else reject_rate
-    if review_calls == 0:
-        status = "UNMEASURED"
-        severity = 0.0
-    elif effective_reject_rate > REVIEW_REJECT_TARGET:
-        status = "FAIL" if effective_reject_rate > 0.40 else "WARN"
-        severity = 0.9 if status == "FAIL" else 0.6
-    elif accepted_articles and calls_per_accepted > CALLS_PER_ACCEPTED_TARGET and len(low_reviews) < 4:
-        status = "WARN"
-        severity = 0.5
-    else:
-        status = "PASS"
-        severity = 0.1
-    score = priority_score(severity, 0.85, 0.85, 0.9)
-    return {
-        "standard_id": "daily-review-efficiency",
-        "status": status,
-        "target": "review_reject_rate <= 25%, calls_per_accepted <= 3.0",
-        "measured": {
-            "window_days": window_days,
-            "since": cutoff,
-            "total_daily_calls": total_calls,
-            "accepted_articles": accepted_articles,
-            "calls_per_accepted": calls_per_accepted,
-            "review_calls": review_calls,
-            "review_rejected": review_rejected,
-            "review_reject_rate": reject_rate,
-            "low_effort_review_calls": len(low_reviews),
-            "low_effort_reject_rate": low_reject_rate,
-            "review_reasoning_tokens": review_reasoning_tokens,
-            "review_output_tokens": review_output_tokens,
-            "rejection_breakdown": rejection_breakdown,
-        },
-        "priority_score": score if status in {"FAIL", "WARN"} else 0.0,
-        "priority_band": priority_band(score) if status in {"FAIL", "WARN"} else status,
-    }
 
 
 def measure_interactive_ai_reliability(connection: sqlite3.Connection, window_days: int, since: str | None = None) -> dict:

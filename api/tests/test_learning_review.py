@@ -8,7 +8,6 @@ from fastapi.testclient import TestClient
 
 from api.library import LibraryStore
 from api.main import create_app
-from api.daily_lessons import Exercise, verify_discrimination, make_exercise
 
 
 class LearningReviewTests(unittest.TestCase):
@@ -63,30 +62,3 @@ class LearningReviewTests(unittest.TestCase):
             result = schedule_review("id", ReviewInput(rating=rating, reflection="Reason"), {"stage": 3}, now)
             self.assertEqual(result["stage"], stage)
             self.assertEqual(datetime.fromisoformat(result["due_at"]).date(), (now + timedelta(days=days)).date())
-
-
-class ExerciseQualityTests(unittest.TestCase):
-    def exercise(self, wrong):
-        return Exercise(title="Counterexample", title_en="Counterexample", description="x" * 30, description_en="x" * 30,
-                        approach="x" * 30, approach_en="x" * 30, complexity="O(1)", complexity_en="O(1)",
-                        reference="def solve(x):\n    return x + 1", wrong_reference=wrong, misconception="Forgets to add one",
-                        examples=[{"name": str(i), "args": [i], "expected": i + 1, "explanation": "Add one", "explanation_en": "Add one"} for i in range(4)])
-
-    def test_counterexample_rejects_wrong_logic_but_not_invalid_syntax(self):
-        verify_discrimination(self.exercise("def solve(x):\n    return x"))
-        short = self.exercise("def solve(x):\n    return x")
-        short.examples = short.examples[:3]
-        with self.assertRaisesRegex(ValueError, "four distinct cases"):
-            verify_discrimination(short)
-        for wrong in ("def solve(x):\n    return x + 1", "not valid python", "def solve(x, y):\n    return x"):
-            with self.assertRaises((ValueError, SyntaxError)):
-                verify_discrimination(self.exercise(wrong))
-
-    def test_independent_content_review_blocks_mechanically_correct_exercise(self):
-        from api.daily_lessons import ExerciseReview
-        exercise = self.exercise("def solve(x):\n    return x")
-        replies = [item for _ in range(2) for item in (exercise, ExerciseReview(approved=False, issues=["Unrelated learning objective"]))]
-        with patch("api.daily_lessons.request_json", side_effect=replies) as request:
-            with self.assertRaisesRegex(ValueError, "exercise did not pass reference verification"):
-                make_exercise(None, {"id": "uncurated-test"})
-        self.assertEqual(request.call_count, 4)

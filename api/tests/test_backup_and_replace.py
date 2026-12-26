@@ -195,26 +195,6 @@ class SelectiveBackupAndReplaceTests(unittest.TestCase):
         self.assertEqual(fuzzy_preview["problems"][0]["suggested_replace"]["id"], canvas_id)
         self.assertEqual(fuzzy_preview["problems"][0]["suggested_replace"]["reason"], "similar")
 
-    def test_daily_article_categories_assign_technical_category(self):
-        from api.daily import article_categories
-
-        swiglu_cats = article_categories({
-            "section": "classic",
-            "title": "SwiGLU FFN",
-            "exercise": {"title": "SwiGLU 参数匹配隐藏宽度", "description": "计算 SwiGLU 宽度", "categories": []},
-        })
-        self.assertIn("每日见闻", swiglu_cats)
-        self.assertIn("技术回顾", swiglu_cats)
-        self.assertIn("模型结构", swiglu_cats)
-
-        awq_cats = article_categories({
-            "section": "news",
-            "title": "AWQ quantization",
-            "exercise": {"title": "AWQ 通道保护：统计缩放改善数", "description": "激活感知量化", "categories": []},
-        })
-        self.assertIn("每日见闻", awq_cats)
-        self.assertIn("推理与分词", awq_cats)
-
     def test_category_export_and_web_ai_plan_preview_and_apply(self):
         cat_a = self.client.post("/api/categories", json={"name": "碎片分类A"}).json()["id"]
         cat_b = self.client.post("/api/categories", json={"name": "模型结构整合"}).json()["id"]

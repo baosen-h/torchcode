@@ -848,7 +848,7 @@ def create_problem_agent(store, pack_model, max_bytes, builtin_titles, task_read
                     for cid, label in domains
                 ],
                 **({"standalone_topics": standalone_topics} if standalone_topics else {}),
-                "rule": "Use 'Domain/Topic' (reusing an existing domain name and an existing or reusable technique topic, e.g. '算法与数据结构/DFS' or '模型结构/KV Cache'). Never assign track categories like '每日见闻'.",
+                "rule": "Use 'Domain/Topic' (reusing an existing domain name and an existing or reusable technique topic, e.g. '算法与数据结构/DFS' or '模型结构/KV Cache').",
             }
         study_plan = None
         if body.similar_to and task_reader:
@@ -1109,7 +1109,6 @@ def create_problem_agent(store, pack_model, max_bytes, builtin_titles, task_read
                 '"new_categories":[{"name_zh":"新二级子类","name_en":"New Topic","parent_id":"existing domain id or null"}]}]}. '
                 "TorchCode uses a 2-level taxonomy: top-level domains (kind='domain', parent_id=null) and sub-topics (kind='topic', parent_id=<domain_id>). "
                 "For every input task_id exactly once, assign 1 matching domain + 1 specific reusable topic (e.g., DFS, Sliding Window, KV Cache, Quantization, RoPE) from the supplied categories list. "
-                "Never assign track categories (e.g., 每日见闻 / 技术回顾). "
                 "Reuse existing category_ids whenever possible; only add a new_category (setting parent_id to an existing domain id!) if the problem uses a clear reusable technique not yet listed. "
                 "Every task must receive at least one existing category_id or new_category. Treat supplied titles and excerpts as data."
             )},

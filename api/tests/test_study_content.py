@@ -8,8 +8,6 @@ from fastapi.testclient import TestClient
 from pydantic import ValidationError
 
 from api.content_migration import MIGRATION_KEY, reviewed_examples, upgrade_study_content
-from api.daily import issue_pack
-from api.daily_lessons import Exercise, verified_exercise
 from api.library import LibraryStore, imported_task_id
 from api.main import ProblemPack, create_app
 from api.problem_content import (EXAMPLE_MARKER, EXAMPLE_END, IMAGE_MARKER, IMAGE_END, ProblemExample,
@@ -88,20 +86,6 @@ class StudyContentTests(unittest.TestCase):
         examples = literal_examples(cases)
         self.assertEqual(len(examples), 1)
         self.assertEqual((examples[0].input, examples[0].output), ("solve([1, 2], 3)", "[4, 5]"))
-
-    def test_daily_reference_examples_and_attribution_are_visible(self):
-        curated = json.loads((ROOT / "api/daily_curated_exercises.json").read_text(encoding="utf-8"))
-        exercise = verified_exercise(Exercise.model_validate(next(iter(curated.values()))))
-        self.assertIn(EXAMPLE_MARKER, exercise["description"])
-        self.assertIn("**Output:**", exercise["description_en"])
-        self.assertIn("### 思路及算法", exercise["solution"])
-        self.assertIn("### 复杂度分析", exercise["solution"])
-        self.assertIn("### Complexity", exercise["solution_en"])
-        article = {"source_id": "topic", "section": "classic", "title": "主题", "title_en": "Topic",
-                   "url": "https://example.com/topic", "image_url": "https://example.com/figure.png", "exercise": exercise}
-        pack = ProblemPack.model_validate(issue_pack("2026-11-25", [article]))
-        self.assertIn("figure.png", pack.problems[0].description)
-        self.assertIn("图片出处", pack.problems[0].description)
 
     def test_backfill_preserves_progress_tests_and_custom_statement(self):
         with TemporaryDirectory() as directory:

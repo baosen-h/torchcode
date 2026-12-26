@@ -1,0 +1,57 @@
+{
+  "change": {
+    "id": "purge-dead-daily-modules-units-and-legacy-refs",
+    "date": "2026-12-26",
+    "title": {
+      "zh-CN": "彻底清理已下线「每日见闻 / 技术回顾」遗留后端模块、systemd 定时任务、死翻译键与提示词规范",
+      "en": "Purge dead Daily Brief / Technology Revisited backend modules, systemd units, unused translations, and legacy prompt/skill references"
+    },
+    "summary": {
+      "zh-CN": "交付许愿 `e786c1fed6f8`：1) 删除全仓零入口可达的 9 个旧每日见闻后端与数据文件（`api/daily*.py` 及 `daily_classic_images.json` / `daily_classics.json` / `daily_curated_exercises.json`）与 5 个指向已删脚本的 `deploy/torchcode-daily*.{service,timer}` 单元；2) 移除 `scripts/audit_live_standards.py` 中不再调用的 `measure_classic_runway` 与 `measure_daily_review_efficiency`；3) 清理 `AGENTS.md`、`torchcode-ops/SKILL.md`、`api/problem_agent.py`、`api/problem_content.py`、`api/project_export.py`、`web/public/problem-import/*.md` 与 `backup-dialogs.tsx` 中残留的「每日见闻 / 技术回顾 / track」过时说明；4) 精简 `web/src/lib/workspace-translations.ts` 中 150+ 条零引用遗留翻译键。",
+      "en": "Delivered wish `e786c1fed6f8`: 1) Deleted 9 unreachable Daily Brief backend modules & data files (`api/daily*.py`, `daily_classic_images.json`, `daily_classics.json`, `daily_curated_exercises.json`) and 5 orphaned `deploy/torchcode-daily*.{service,timer}` systemd units; 2) Removed dead `measure_classic_runway` and `measure_daily_review_efficiency` from `scripts/audit_live_standards.py`; 3) Purged stale Daily Brief / Technology Revisited / track instructions from `AGENTS.md`, `torchcode-ops/SKILL.md`, `api/problem_agent.py`, `api/problem_content.py`, `api/project_export.py`, `web/public/problem-import/*.md`, and `backup-dialogs.tsx`; 4) Pruned 150+ verified zero-reference legacy translation keys from `web/src/lib/workspace-translations.ts`."
+    }
+  },
+  "problem": {
+    "key": "torchcode-build.import-reachability-pruner",
+    "title": "基于入口依赖图的死模块静态可达性分析与清理",
+    "title_en": "Static Import-Reachability Dead Module Analyzer",
+    "difficulty": "Easy",
+    "categories": [
+      "算法与数据结构/DFS / BFS 与回溯",
+      "Web 开发与数据工程/系统架构与工程化"
+    ],
+    "description": "当历史功能（如旧日更管线）下线后，往往会残留大量仅互相引用或仅被旧测试引用的孤岛模块。请实现 `find_unreachable_modules(graph, entrypoints)`：给定有向依赖图 `graph: dict[str, list[str]]`（节点为模块名，边指向其直接依赖的模块）和入口模块列表 `entrypoints`，返回从所有有效入口出发**不可达**的模块列表（按字典序升序排列）。\n\n### 函数签名\n```python\ndef find_unreachable_modules(\n    graph: dict[str, list[str]],\n    entrypoints: list[str],\n) -> list[str]:\n    pass\n```\n\n### 行为要求\n- 仅存在于 `graph` 键中的模块参与结果判定（若 `entrypoints` 含图中不存在的模块名则忽略；若依赖边指向图中不存在的外部包名也不纳入结果）。\n- 需正确处理模块间的循环依赖（例如 `A -> B -> A`），不可死循环。\n- 返回所有不可达模块名的升序列表，不修改输入字典与列表。",
+    "description_en": "After retiring legacy features, orphaned modules often remain reachable only from each other. Implement `find_unreachable_modules(graph, entrypoints)`: given a directed module dependency graph `graph: dict[str, list[str]]` and active `entrypoints`, return all modules in `graph` that are **unreachable** from any valid entrypoint, sorted lexicographically.\n\n### Signature\n```python\ndef find_unreachable_modules(\n    graph: dict[str, list[str]],\n    entrypoints: list[str],\n) -> list[str]:\n    pass\n```\n\n### Requirements\n- Only keys present in `graph` are candidates (ignore unknown entrypoints or external dependency names not in `graph`).\n- Handle dependency cycles (e.g. `A -> B -> A`) without infinite loops.\n- Return sorted unreachable module names without mutating inputs.",
+    "examples": [
+      {
+        "input": "find_unreachable_modules({'main': ['auth'], 'auth': [], 'daily': ['daily_img'], 'daily_img': ['daily']}, ['main'])",
+        "output": "['daily', 'daily_img']",
+        "explanation": "`daily` 与 `daily_img` 虽然互相引用，但从 `main` 不可达，因此均为死模块。",
+        "explanation_en": "`daily` and `daily_img` form an isolated cycle unreachable from `main`."
+      }
+    ],
+    "initial_code": "from collections import deque\n\n# ✏️ YOUR IMPLEMENTATION HERE\n\ndef find_unreachable_modules(\n    graph: dict[str, list[str]],\n    entrypoints: list[str],\n) -> list[str]:\n    pass\n",
+    "solution": "### 核心思路\n从所有位于 `graph` 中的入口模块启动 BFS/DFS 并维护 `visited` 集合防环，最后对 `graph.keys() - visited` 排序返回。\n\n### 完整代码\n```python\nfrom collections import deque\n\ndef find_unreachable_modules(\n    graph: dict[str, list[str]],\n    entrypoints: list[str],\n) -> list[str]:\n    visited: set[str] = set()\n    queue: deque[str] = deque()\n    for ep in entrypoints:\n        if ep in graph and ep not in visited:\n            visited.add(ep)\n            queue.append(ep)\n    while queue:\n        node = queue.popleft()\n        for dep in graph.get(node, ()):\n            if dep in graph and dep not in visited:\n                visited.add(dep)\n                queue.append(dep)\n    return sorted(mod for mod in graph if mod not in visited)\n```\n\n### 复杂度分析\n时间 `O(V + E + V log V)`，空间 `O(V)`。",
+    "solution_en": "### Core Idea\nRun BFS/DFS from every entrypoint present in `graph` while tracking `visited` to break cycles, then return sorted keys not in `visited`.\n\n### Complete Code\n```python\nfrom collections import deque\n\ndef find_unreachable_modules(\n    graph: dict[str, list[str]],\n    entrypoints: list[str],\n) -> list[str]:\n    visited: set[str] = set()\n    queue: deque[str] = deque()\n    for ep in entrypoints:\n        if ep in graph and ep not in visited:\n            visited.add(ep)\n            queue.append(ep)\n    while queue:\n        node = queue.popleft()\n        for dep in graph.get(node, ()):\n            if dep in graph and dep not in visited:\n                visited.add(dep)\n                queue.append(dep)\n    return sorted(mod for mod in graph if mod not in visited)\n```\n\n### Complexity Analysis\nTime `O(V + E + V log V)`, space `O(V)`.",
+    "test_cases": [
+      {
+        "id": "isolated_cycle_is_pruned",
+        "name": "孤岛循环依赖被准确识别为不可达",
+        "enabled": true,
+        "code": "g = {'main': ['auth'], 'auth': [], 'daily': ['daily_img'], 'daily_img': ['daily']}\nassert find_unreachable_modules(g, ['main']) == ['daily', 'daily_img']"
+      },
+      {
+        "id": "ignores_unknown_entrypoints_and_external_deps",
+        "name": "忽略未知入口与外部包名",
+        "enabled": true,
+        "code": "g = {'main': ['fastapi', 'db'], 'db': ['main'], 'orphan': []}\nassert find_unreachable_modules(g, ['missing', 'main']) == ['orphan']"
+      },
+      {
+        "id": "empty_entrypoints_marks_all_unreachable",
+        "name": "无入口时全部模块均不可达",
+        "enabled": true,
+        "code": "assert find_unreachable_modules({'b': ['a'], 'a': []}, []) == ['a', 'b']"
+      }
+    ]
+  }
+}

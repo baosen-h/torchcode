@@ -1530,7 +1530,7 @@ def build_content_project_prompt_bundle(
     data_lines = _render_data_strategy_section(request, all_clips)
 
     category_line = (
-        f"- 现有推荐分类（优先复用 `\"一级领域/二级子类\"` 格式，勿填 `每日见闻`/`技术回顾`）：{', '.join(category_hints[:36])}"
+        f"- 现有推荐分类（优先复用 `\"一级领域/二级子类\"` 格式）：{', '.join(category_hints[:36])}"
         if category_hints
         else '- 分类请使用 `"一级领域/二级子类"` 格式（如 `["推理、解码与量化/KV Cache"]`、`["算法与数据结构/DFS / BFS 与回溯"]`）。'
     )

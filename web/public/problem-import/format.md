@@ -63,7 +63,7 @@
 - **`initial_code`**：仅保留必要 `import`（不写 `from __future__ import annotations` 或冗长 `typing` 墙），紧接 `# ✏️ YOUR IMPLEMENTATION HERE` 与紧凑骨架（`pass  # 简短提示`，不用 `raise NotImplementedError`）。
 - **`examples`**：≥2 组具体可手算微样例（含 `input`、`output`、`explanation`、`explanation_en`；正文不写 `<!-- torchcode:examples -->`）。
 - **`test_cases`**：≥3 条确定性 `assert`（`{id, name, code, enabled: true}`）。
-- **`categories`**：`"一级领域/二级子类"` 格式（如 `["推理、解码与量化/KV Cache"]`、`["算法与数据结构/DFS / BFS 与回溯"]`），**优先严格复用文末「当前题库两级分类」中的现有名称**，仅在确有可复用细分技法时新增子类（`每日见闻` / `技术回顾` 为来源专栏，勿填）。
+- **`categories`**：`"一级领域/二级子类"` 格式（如 `["推理、解码与量化/KV Cache"]`、`["算法与数据结构/DFS / BFS 与回溯"]`），**优先严格复用文末「当前题库两级分类」中的现有名称**，仅在确有可复用细分技法时新增子类。
 
 ### 3.3 `solution` 与 `solution_en`（6 段式深透题解，禁止裸代码）
 1. `### 背景与直觉` / `### Context & Intuition`：为什么重要 + 最朴素写法为何会错。

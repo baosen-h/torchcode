@@ -218,6 +218,20 @@
   ],
   "changes": [
     {
+      "id": "purge-dead-daily-modules-units-and-legacy-refs",
+      "date": "2026-12-26",
+      "title": {
+        "zh-CN": "彻底清理已下线「每日见闻 / 技术回顾」遗留后端模块、systemd 定时任务、死翻译键与提示词规范",
+        "en": "Purge dead Daily Brief / Technology Revisited backend modules, systemd units, unused translations, and legacy prompt/skill references"
+      },
+      "summary": {
+        "zh-CN": "交付许愿 `e786c1fed6f8`：1) 删除全仓零入口可达的 9 个旧每日见闻后端与数据文件（`api/daily*.py` 及 `daily_classic_images.json` / `daily_classics.json` / `daily_curated_exercises.json`）与 5 个指向已删脚本的 `deploy/torchcode-daily*.{service,timer}` 单元；2) 移除 `scripts/audit_live_standards.py` 中不再调用的 `measure_classic_runway` 与 `measure_daily_review_efficiency`；3) 清理 `AGENTS.md`、`torchcode-ops/SKILL.md`、`api/problem_agent.py`、`api/problem_content.py`、`api/project_export.py`、`web/public/problem-import/*.md` 与 `backup-dialogs.tsx` 中残留的「每日见闻 / 技术回顾 / track」过时说明；4) 精简 `web/src/lib/workspace-translations.ts` 中 150+ 条零引用遗留翻译键。",
+        "en": "Delivered wish `e786c1fed6f8`: 1) Deleted 9 unreachable Daily Brief backend modules & data files (`api/daily*.py`, `daily_classic_images.json`, `daily_classics.json`, `daily_curated_exercises.json`) and 5 orphaned `deploy/torchcode-daily*.{service,timer}` systemd units; 2) Removed dead `measure_classic_runway` and `measure_daily_review_efficiency` from `scripts/audit_live_standards.py`; 3) Purged stale Daily Brief / Technology Revisited / track instructions from `AGENTS.md`, `torchcode-ops/SKILL.md`, `api/problem_agent.py`, `api/problem_content.py`, `api/project_export.py`, `web/public/problem-import/*.md`, and `backup-dialogs.tsx`; 4) Pruned 150+ verified zero-reference legacy translation keys from `web/src/lib/workspace-translations.ts`."
+      },
+      "problemKey": "torchcode-build.import-reachability-pruner",
+      "problemId": "custom_90db2890db8d5a50833af6fa3ab32fae"
+    },
+    {
       "id": "smart-ink-handwriting-beautification-and-shape-snap",
       "date": "2026-12-26",
       "title": {

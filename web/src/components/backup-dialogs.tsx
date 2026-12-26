@@ -45,7 +45,6 @@ type ExportTab = "projects" | "plans" | "categories" | "problems";
 const PLAN_CATEGORY_LABELS: Record<string, string> = {
   personal: "个人题集",
   course: "专题课程",
-  daily: "每日见闻",
 };
 
 function downloadBackupFile(data: unknown, fileName: string) {
