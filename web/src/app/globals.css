@@ -1226,15 +1226,6 @@ body {
   opacity: 0.5;
 }
 
-.header-audio-menu {
-  position: relative;
-}
-.header-audio-menu > summary {
-  list-style: none;
-}
-.header-audio-menu > summary::-webkit-details-marker {
-  display: none;
-}
 .header-audio-btn {
   position: relative;
   display: inline-flex;
@@ -1845,10 +1836,6 @@ body {
 .doc-webai-question { margin: 0; display: flex; align-items: flex-start; gap: 7px; padding: 9px 11px; border-radius: 8px; border: 1px solid var(--border-subtle); background: var(--surface-2); color: var(--ink-1); font-size: 12.5px; line-height: 1.5; }
 .doc-webai-question svg { flex: 0 0 auto; margin-top: 2px; color: var(--accent-warm); }
 .doc-webai-hint { margin: 0; font-size: 12.5px; line-height: 1.55; }
-.doc-webai-toggles { display: flex; flex-wrap: wrap; gap: 6px 18px; }
-.doc-webai-toggle { display: inline-flex; align-items: center; gap: 7px; font-size: 12.5px; color: #c8c6d6; cursor: pointer; user-select: none; }
-.doc-webai-toggle input { accent-color: #ed8939; width: 14px; height: 14px; margin: 0; cursor: inherit; }
-.doc-webai-toggle.is-disabled { color: #6f6d7a; cursor: not-allowed; }
 .doc-webai-context-section {
   display: grid;
   gap: 8px;
@@ -2081,19 +2068,6 @@ body {
 }
 .webai-visual-picker.is-wide .webai-visual-card small {
   -webkit-line-clamp: 1;
-}
-.doc-webai-badges {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-.doc-webai-badges span {
-  padding: 3px 9px;
-  border-radius: 999px;
-  border: 1px solid var(--border-subtle);
-  background: var(--surface-2);
-  color: var(--ink-1);
-  font-size: 12px;
 }
 .doc-webai-grid {
   display: grid;
@@ -2648,14 +2622,12 @@ html[data-has-wallpaper="true"] .home-metric-card,
 html[data-has-wallpaper="true"] .home-panel,
 html[data-has-wallpaper="true"] .home-heatmap-card,
 html[data-has-wallpaper="true"] .architecture-board,
-html[data-has-wallpaper="true"] .wishlist-queue,
 html[data-has-wallpaper="true"] .wishlist-detail,
 html[data-has-wallpaper="true"] .wishlist-detail-surface,
 html[data-has-wallpaper="true"] .wishlist-compose-card,
 html[data-has-wallpaper="true"] .wishlist-list-toolbar,
 html[data-has-wallpaper="true"] .wishlist-commit-group,
 html[data-has-wallpaper="true"] .wishlist-quota-stepper,
-html[data-has-wallpaper="true"] .wishlist-valve-trigger,
 html[data-has-wallpaper="true"] .project-card,
 html[data-has-wallpaper="true"] .bookshelf-table-wrap,
 html[data-has-wallpaper="true"] .book-card,

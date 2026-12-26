@@ -34,7 +34,11 @@ from api.problem_content import (
     summarize_pack_quality,
 )
 from api.learning_review import write_review
-from api.problem_annotations import initialize_problem_annotations
+from api.problem_annotations import (
+    MAX_PROBLEM_DRAWINGS_BYTES,
+    initialize_problem_annotations,
+    sanitize_problem_drawings_pages,
+)
 
 
 DEFAULT_CATEGORIES = {
@@ -1310,6 +1314,7 @@ class LibraryStore:
             connection.execute("DELETE FROM task_categories WHERE task_id = ?", (task_id,))
             connection.execute("DELETE FROM progress WHERE task_id = ?", (task_id,))
             connection.execute("DELETE FROM problem_annotations WHERE task_id = ?", (task_id,))
+            connection.execute("DELETE FROM problem_drawings WHERE task_id = ?", (task_id,))
             connection.execute("DELETE FROM learning_reviews WHERE task_id = ?", (task_id,))
             connection.execute("DELETE FROM task_titles WHERE task_id = ?", (task_id,))
             affected = connection.execute("""SELECT * FROM study_plans WHERE EXISTS (
@@ -2166,11 +2171,17 @@ class LibraryStore:
             for row in connection.execute("SELECT task_id, payload FROM problem_annotations"):
                 if task_ids is None or row["task_id"] in task_ids:
                     annotations.setdefault(row["task_id"], []).append(json.loads(row["payload"]))
+            drawings = {}
+            for row in connection.execute("SELECT task_id, payload FROM problem_drawings"):
+                if task_ids is None or row["task_id"] in task_ids:
+                    parsed = json.loads(row["payload"])
+                    if isinstance(parsed, dict) and parsed.get("pages"):
+                        drawings[row["task_id"]] = {"pages": parsed["pages"]}
         snapshot = self.snapshot()
         if task_ids is not None:
             snapshot, images = self._filter_backup_snapshot(snapshot, task_ids, images)
         return {"version": 1, "exported_at": timestamp(), "next_problem_number": next_number,
-                "problem_annotations": annotations, 'images': images, **snapshot}
+                "problem_annotations": annotations, "problem_drawings": drawings, 'images': images, **snapshot}
 
     def save_image(self, content):
         with self.connection() as connection:
@@ -2299,6 +2310,21 @@ class LibraryStore:
                     connection.executemany(
                         "INSERT INTO problem_annotations (task_id, id, payload) VALUES (?, ?, ?)",
                         [(task_id, item["id"], json.dumps(item, ensure_ascii=False)) for item in annotations],
+                    )
+                for task_id, drawing_doc in backup.get("problem_drawings", {}).items():
+                    if task_id in skipped_ids:
+                        continue
+                    if task_id not in known_ids:
+                        raise ValueError("备份中存在未知题目的涂鸦记录")
+                    raw_pages = drawing_doc.get("pages", {}) if isinstance(drawing_doc, dict) else {}
+                    cleaned_pages, _ = sanitize_problem_drawings_pages(raw_pages)
+                    encoded = json.dumps({"pages": cleaned_pages}, ensure_ascii=False, separators=(",", ":"))
+                    if len(encoded.encode("utf-8")) > MAX_PROBLEM_DRAWINGS_BYTES:
+                        raise ValueError("备份中的题目涂鸦超过大小上限")
+                    connection.execute(
+                        """INSERT INTO problem_drawings (task_id, payload) VALUES (?, ?)
+                           ON CONFLICT(task_id) DO UPDATE SET payload = excluded.payload""",
+                        (task_id, encoded),
                     )
                 for task_id, progress in backup["progress"].items():
                     if task_id in skipped_ids:

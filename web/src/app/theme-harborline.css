@@ -319,14 +319,12 @@ html[data-theme="light"] .modal .tc-select-trigger:hover {
   border-color: #94a3b8;
 }
 html[data-theme="light"] .problem-import-mode-tabs,
-html[data-theme="light"] .agent-tabs,
 html[data-theme="light"] .backup-segmented {
   background: #f1f5f9;
   border-color: #e2e8f0;
   box-shadow: none;
 }
 html[data-theme="light"] .problem-import-mode-tab.is-active,
-html[data-theme="light"] .agent-tabs [aria-pressed="true"],
 html[data-theme="light"] .backup-segmented-btn.is-active {
   background: #0f172a;
   border-color: #0f172a;
@@ -888,16 +886,6 @@ html[data-theme="light"] .project-inline-bar-fill {
 html[data-theme="light"] .project-inline-bar-fill.is-complete {
   background: #16a34a;
 }
-html[data-theme="light"] .project-arch-slot {
-  background: #f3f7fd;
-  border-color: rgba(23, 56, 122, 0.12);
-}
-html[data-theme="light"] .project-arch-slot-val {
-  color: #0f172a;
-}
-html[data-theme="light"] .project-arch-slot-sub {
-  color: #556680;
-}
 html[data-theme="light"] .projects-env-badge.is-ready {
   background: rgba(22, 133, 79, 0.1);
   color: #136c3e;
@@ -1289,17 +1277,10 @@ html[data-theme="light"] .wishlist-page {
 html[data-theme="light"][data-has-wallpaper="true"] .wishlist-page {
   background: transparent;
 }
-html[data-theme="light"] .wishlist-queue,
-html[data-theme="light"] .wishlist-detail,
-html[data-theme="light"] .wishlist-telemetry,
-html[data-theme="light"] .wishlist-valve-trigger {
+html[data-theme="light"] .wishlist-detail {
   background: #ffffff;
   border-color: #e2e8f0;
   color: #1e293b;
-}
-html[data-theme="light"] .wishlist-valve-trigger:hover:not(:disabled) {
-  background: #f8fafc;
-  border-color: #cbd5e1;
 }
 html[data-theme="light"] .wishlist-search,
 html[data-theme="light"] .wishlist-sort-toggle,
@@ -1694,11 +1675,7 @@ html[data-theme="light"] .bookshelf-empty-state p,
 html[data-theme="light"] .bookshelf-no-match p {
   color: #475569;
 }
-html[data-theme="light"] .document-welcome-icon {
-  background: #fff4ee;
-  border-color: rgba(181, 61, 18, 0.24);
-  color: #b53d12;
-}
+
 html[data-theme="light"] .format-pdf {
   color: #b91c1c;
   background: rgba(220, 38, 38, 0.1);

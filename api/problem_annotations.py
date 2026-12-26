@@ -50,6 +50,46 @@ class ProblemAnnotation(BaseModel):
         return self
 
 
+def sanitize_problem_drawings_pages(raw_pages: dict) -> tuple[dict[str, list[dict]], int]:
+    cleaned_pages: dict[str, list[dict]] = {}
+    stroke_count = 0
+    for layer_key, raw_strokes in (raw_pages or {}).items():
+        key = str(layer_key).strip()
+        if key not in ALLOWED_DRAWING_LAYERS or not isinstance(raw_strokes, list) or not raw_strokes:
+            continue
+        compact_strokes = []
+        for stroke in raw_strokes[:500]:
+            s = stroke.model_dump() if hasattr(stroke, "model_dump") else (stroke if isinstance(stroke, dict) else None)
+            if not s or not isinstance(s.get("points"), list):
+                continue
+            compact_points = [
+                [round(max(0.0, min(1.0, float(pt[0]))), 5), round(max(0.0, min(1.0, float(pt[1]))), 5)]
+                for pt in s["points"]
+                if isinstance(pt, (list, tuple)) and len(pt) >= 2
+            ]
+            if not compact_points:
+                continue
+            item: dict = {
+                "id": str(s.get("id", ""))[:80],
+                "tool": s.get("tool", "pen"),
+                "color": str(s.get("color", "#f59e0b")),
+                "size": round(float(s.get("size", 4.0)), 2),
+                "opacity": round(float(s.get("opacity", 1.0)), 2),
+                "points": compact_points,
+            }
+            if s.get("style"):
+                item["style"] = s["style"]
+            if s.get("text"):
+                item["text"] = str(s["text"]).strip()[:240]
+            if s.get("font"):
+                item["font"] = s["font"]
+            compact_strokes.append(item)
+        if compact_strokes:
+            cleaned_pages[key] = compact_strokes
+            stroke_count += len(compact_strokes)
+    return cleaned_pages, stroke_count
+
+
 def initialize_problem_annotations(connection):
     connection.execute("""CREATE TABLE IF NOT EXISTS problem_annotations (
         task_id TEXT NOT NULL, id TEXT NOT NULL, payload TEXT NOT NULL,
@@ -139,40 +179,7 @@ def create_problem_annotations_router(workspace, builtin_ids):
 
     @router.put("/{task_id}/drawings")
     def save_drawings(task_id: str, body: ProblemDrawingsPayload):
-        cleaned_pages: dict[str, list[dict]] = {}
-        stroke_count = 0
-        for layer_key, raw_strokes in body.pages.items():
-            key = str(layer_key).strip()
-            if key not in ALLOWED_DRAWING_LAYERS or not raw_strokes:
-                continue
-            compact_strokes = []
-            for stroke in raw_strokes[:500]:
-                compact_points = [
-                    [round(max(0.0, min(1.0, float(pt[0]))), 5), round(max(0.0, min(1.0, float(pt[1]))), 5)]
-                    for pt in stroke.points
-                    if len(pt) >= 2
-                ]
-                if not compact_points:
-                    continue
-                item: dict = {
-                    "id": stroke.id,
-                    "tool": stroke.tool,
-                    "color": stroke.color,
-                    "size": round(stroke.size, 2),
-                    "opacity": round(stroke.opacity, 2),
-                    "points": compact_points,
-                }
-                if stroke.style:
-                    item["style"] = stroke.style
-                if stroke.text:
-                    item["text"] = stroke.text.strip()[:240]
-                if stroke.font:
-                    item["font"] = stroke.font
-                compact_strokes.append(item)
-            if compact_strokes:
-                cleaned_pages[key] = compact_strokes
-                stroke_count += len(compact_strokes)
-
+        cleaned_pages, stroke_count = sanitize_problem_drawings_pages(body.pages)
         encoded = json.dumps({"pages": cleaned_pages}, ensure_ascii=False, separators=(",", ":"))
         if len(encoded.encode("utf-8")) > MAX_PROBLEM_DRAWINGS_BYTES:
             raise HTTPException(413, "题目涂鸦数据超过 2 MB 上限，请清理部分笔迹后重试。")

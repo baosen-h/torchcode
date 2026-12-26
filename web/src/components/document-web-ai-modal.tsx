@@ -7,8 +7,11 @@ import { ANSWER_AREA_FONT_STACKS, type AnswerArea, type DrawingStroke, type Text
 import { drawStrokesOnCanvas2d } from "@/lib/smart-ink";
 import { useLanguage } from "@/lib/i18n";
 import {
+  computeSideMarginRatios,
   computeSplicedLayout,
+  drawWrappedCanvasText,
   mapOriginalRectToExpanded,
+  PDF_HIGHLIGHT_FILL,
   renderSplicedPdfToCanvas,
 } from "@/lib/pdf-splice";
 import {
@@ -78,43 +81,6 @@ function saveDocWebAiMode(mode: "text" | "visual"): void {
   }
 }
 
-const HIGHLIGHT_FILL: Record<string, string> = {
-  yellow: "rgba(250, 204, 21, 0.38)",
-  green: "rgba(74, 222, 128, 0.34)",
-  blue: "rgba(96, 165, 250, 0.34)",
-  rose: "rgba(251, 113, 133, 0.36)",
-};
-
-function drawWrappedText(
-  ctx: CanvasRenderingContext2D,
-  text: string,
-  x: number,
-  y: number,
-  maxWidth: number,
-  maxHeight: number,
-  lineHeight: number,
-) {
-  const paragraphs = text.split("\n");
-  let cursorY = y;
-  for (const para of paragraphs) {
-    let line = "";
-    for (const ch of Array.from(para)) {
-      const test = line + ch;
-      if (ctx.measureText(test).width > maxWidth && line) {
-        ctx.fillText(line, x, cursorY);
-        cursorY += lineHeight;
-        if (cursorY > y + maxHeight) return;
-        line = ch;
-      } else {
-        line = test;
-      }
-    }
-    ctx.fillText(line, x, cursorY);
-    cursorY += lineHeight;
-    if (cursorY > y + maxHeight) return;
-  }
-}
-
 function renderSingleAnnotatedPageCanvas({
   baseCanvas,
   fallbackText,
@@ -139,16 +105,7 @@ function renderSingleAnnotatedPageCanvas({
   const layout = computeSplicedLayout(answerAreas);
   const hasSplice = layout.gaps.length > 0;
 
-  let minNx = 0;
-  let maxNx = 1;
-  for (const s of strokes) {
-    for (const pt of s.points) {
-      if (pt[0] < minNx) minNx = pt[0];
-      if (pt[0] > maxNx) maxNx = pt[0];
-    }
-  }
-  const leftRatio = minNx < -0.005 ? Math.min(1.0, Math.abs(minNx) + 0.04) : 0;
-  const rightRatio = maxNx > 1.005 ? Math.min(1.0, maxNx - 1 + 0.04) : 0;
+  const { leftRatio, rightRatio } = computeSideMarginRatios(strokes);
 
   let width = targetWidth;
   let height = Math.round(targetWidth * 1.28);
@@ -182,7 +139,7 @@ function renderSingleAnnotatedPageCanvas({
     ctx.fillText(documentTitle.slice(0, 60), leftPad + 56, 72);
     ctx.fillStyle = "#3f3f46";
     ctx.font = "18px Inter, 'Microsoft YaHei', sans-serif";
-    drawWrappedText(ctx, (fallbackText || "").slice(0, 3500), leftPad + 56, 120, width - 112, height - 180, 30);
+    drawWrappedCanvasText(ctx, (fallbackText || "").slice(0, 3500), leftPad + 56, 120, width - 112, height - 180, 30);
   }
 
   const scaleFactor = width / 820;
@@ -191,7 +148,7 @@ function renderSingleAnnotatedPageCanvas({
   for (const hl of highlights) {
     ctx.save();
     ctx.globalCompositeOperation = "multiply";
-    ctx.fillStyle = HIGHLIGHT_FILL[hl.color] || HIGHLIGHT_FILL.yellow;
+    ctx.fillStyle = PDF_HIGHLIGHT_FILL[hl.color] || PDF_HIGHLIGHT_FILL.yellow;
     for (const rawRect of hl.rects) {
       const [rx, ry, rw, rh] = hasSplice ? mapOriginalRectToExpanded(rawRect, layout) : rawRect;
       ctx.fillRect(leftPad + rx * width, ry * height, rw * width, rh * height);
@@ -215,7 +172,7 @@ function renderSingleAnnotatedPageCanvas({
       ctx.save();
       ctx.fillStyle = exportInk;
       ctx.font = `${Math.round(fontSize * scaleFactor)}px ${fontStack}`;
-      drawWrappedText(
+      drawWrappedCanvasText(
         ctx,
         gap.area.text,
         ax + 16 * scaleFactor,

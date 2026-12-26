@@ -8,63 +8,15 @@ import {
   type TextHighlight,
 } from "./documents";
 import {
+  computeSideMarginRatios,
   computeSplicedLayout,
   drawGapPaperPattern,
+  drawWrappedCanvasText,
   mapOriginalRectToExpanded,
+  PDF_HIGHLIGHT_FILL,
   type SplicedPageLayout,
 } from "./pdf-splice";
 import { drawStrokesOnCanvas2d } from "./smart-ink";
-
-const HIGHLIGHT_FILL: Record<string, string> = {
-  yellow: "rgba(250, 204, 21, 0.36)",
-  green: "rgba(74, 222, 128, 0.32)",
-  blue: "rgba(96, 165, 250, 0.32)",
-  rose: "rgba(251, 113, 133, 0.34)",
-};
-
-function drawWrappedText(
-  ctx: CanvasRenderingContext2D,
-  text: string,
-  x: number,
-  y: number,
-  maxWidth: number,
-  maxHeight: number,
-  lineHeight: number,
-) {
-  const paragraphs = text.split("\n");
-  let cursorY = y;
-  for (const para of paragraphs) {
-    let line = "";
-    for (const ch of Array.from(para)) {
-      const test = line + ch;
-      if (ctx.measureText(test).width > maxWidth && line) {
-        ctx.fillText(line, x, cursorY);
-        cursorY += lineHeight;
-        if (cursorY > y + maxHeight) return;
-        line = ch;
-      } else {
-        line = test;
-      }
-    }
-    ctx.fillText(line, x, cursorY);
-    cursorY += lineHeight;
-    if (cursorY > y + maxHeight) return;
-  }
-}
-
-function computeSideMarginRatios(strokes: DrawingStroke[]): { leftRatio: number; rightRatio: number } {
-  let minNx = 0;
-  let maxNx = 1;
-  for (const s of strokes) {
-    for (const pt of s.points) {
-      if (pt[0] < minNx) minNx = pt[0];
-      if (pt[0] > maxNx) maxNx = pt[0];
-    }
-  }
-  const leftRatio = minNx < -0.005 ? Math.min(1.0, Math.abs(minNx) + 0.04) : 0;
-  const rightRatio = maxNx > 1.005 ? Math.min(1.0, maxNx - 1 + 0.04) : 0;
-  return { leftRatio, rightRatio };
-}
 
 async function renderTransparentOverlayPng({
   pageW,
@@ -133,7 +85,7 @@ async function renderTransparentOverlayPng({
       ctx.save();
       ctx.fillStyle = exportInk;
       ctx.font = `${Math.round(fontSize * scaleFactor)}px ${fontStack}`;
-      drawWrappedText(
+      drawWrappedCanvasText(
         ctx,
         gap.area.text,
         gx + 16 * scaleFactor,
@@ -152,7 +104,7 @@ async function renderTransparentOverlayPng({
   // 2. Translucent text highlights mapped into spliced coordinates
   for (const hl of highlights) {
     ctx.save();
-    ctx.fillStyle = HIGHLIGHT_FILL[hl.color] || HIGHLIGHT_FILL.yellow;
+    ctx.fillStyle = PDF_HIGHLIGHT_FILL[hl.color] || PDF_HIGHLIGHT_FILL.yellow;
     for (const rawRect of hl.rects) {
       const [rx, ry, rw, rh] = mapOriginalRectToExpanded(rawRect, layout);
       ctx.fillRect(offsetPxX + rx * pagePxW, ry * pxH, rw * pagePxW, rh * pxH);

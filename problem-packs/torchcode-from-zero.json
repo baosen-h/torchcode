@@ -195,7 +195,8 @@
           "torchcode-build.pdf-margin-coord-bounds",
           "torchcode-build.bottom-category-pager-nav",
           "torchcode-build.problem-drawing-layer-store",
-          "torchcode-build.prune-unused-translation-keys"
+          "torchcode-build.prune-unused-translation-keys",
+          "torchcode-build.backup-task-drawings-filter"
         ]
       },
       {
@@ -7246,6 +7247,42 @@
           "name": "英文译文命中语料时同样保留",
           "enabled": true,
           "code": "kept, removed = prune_translations({'演示标签': 'DemoBadge'}, 'label = \"DemoBadge\"')\nassert kept == {'演示标签': 'DemoBadge'}\nassert removed == []"
+        }
+      ]
+    },
+    {
+      "key": "torchcode-build.backup-task-drawings-filter",
+      "title": "实现选择性题库备份中的题目涂鸦按题过滤与级联删除",
+      "title_en": "Implement Selective Backup Filtering and Cascade Cleanup for Task Drawings",
+      "difficulty": "Easy",
+      "categories": [
+        "Web 开发与数据工程/数据管线、备份与发布"
+      ],
+      "description": "当用户执行选择性备份或删除自建题目时，必须确保 `problem_drawings` 与题目集合保持严格一致。请实现 `filter_and_prune_drawings(drawings, selected_ids=None, deleted_ids=None)`：\n- 先移除所有在 `deleted_ids` 中的题目涂鸦；\n- 若 `selected_ids` 不为 `None`，仅保留在 `selected_ids` 中且 `pages` 非空的题目涂鸦；\n- 返回新字典，不修改输入。\n\n### 函数签名\n```python\ndef filter_and_prune_drawings(\n    drawings: dict[str, dict],\n    selected_ids: set[str] | None = None,\n    deleted_ids: set[str] | None = None,\n) -> dict[str, dict]:\n    pass\n```\n\n### 行为要求\n- 忽略 `pages` 为空字典或缺失的记录。\n- `deleted_ids` 优先级高于 `selected_ids`（即使同时出现也必须剔除）。\n- 不修改输入 `drawings`。",
+      "description_en": "Keep `problem_drawings` strictly consistent during selective backups and task deletions by implementing `filter_and_prune_drawings(drawings, selected_ids=None, deleted_ids=None)`:\n- Exclude any task in `deleted_ids`;\n- When `selected_ids` is not `None`, retain only tasks in `selected_ids` whose `pages` dict is non-empty;\n- Return a new dict without mutating `drawings`.\n\n### Signature\n```python\ndef filter_and_prune_drawings(\n    drawings: dict[str, dict],\n    selected_ids: set[str] | None = None,\n    deleted_ids: set[str] | None = None,\n) -> dict[str, dict]:\n    pass\n```\n\n### Requirements\n- Drop entries whose `pages` dict is missing or empty.\n- `deleted_ids` takes precedence over `selected_ids`.\n- Do not mutate `drawings`.",
+      "examples": [
+        {
+          "input": "filter_and_prune_drawings({'relu': {'pages': {'problem': [1]}}, 'custom_1': {'pages': {'code': [2]}}}, selected_ids={'relu', 'custom_1'}, deleted_ids={'custom_1'})",
+          "output": "{'relu': {'pages': {'problem': [1]}}}",
+          "explanation": "'custom_1' 在 deleted_ids 中被级联清理，仅保留 'relu'。",
+          "explanation_en": "'custom_1' is removed by cascade delete, leaving only 'relu'."
+        }
+      ],
+      "initial_code": "# ✏️ YOUR IMPLEMENTATION HERE\n\ndef filter_and_prune_drawings(\n    drawings: dict[str, dict],\n    selected_ids: set[str] | None = None,\n    deleted_ids: set[str] | None = None,\n) -> dict[str, dict]:\n    pass\n",
+      "solution": "### 核心思路\n按 `deleted_ids` 排除、按 `selected_ids` 过滤并检查 `pages` 非空，构造新字典返回。\n\n### 完整代码\n```python\ndef filter_and_prune_drawings(\n    drawings: dict[str, dict],\n    selected_ids: set[str] | None = None,\n    deleted_ids: set[str] | None = None,\n) -> dict[str, dict]:\n    removed = deleted_ids or set()\n    result: dict[str, dict] = {}\n    for task_id, doc in drawings.items():\n        if task_id in removed:\n            continue\n        if selected_ids is not None and task_id not in selected_ids:\n            continue\n        pages = doc.get(\"pages\") if isinstance(doc, dict) else None\n        if isinstance(pages, dict) and pages:\n            result[task_id] = {\"pages\": dict(pages)}\n    return result\n```\n\n### 复杂度分析\n时间 `O(N)`，空间 `O(N)`。",
+      "solution_en": "### Core Idea\nExclude deleted tasks, apply optional `selected_ids` filter, and retain entries with non-empty `pages` dicts.\n\n### Complete Code\n```python\ndef filter_and_prune_drawings(\n    drawings: dict[str, dict],\n    selected_ids: set[str] | None = None,\n    deleted_ids: set[str] | None = None,\n) -> dict[str, dict]:\n    removed = deleted_ids or set()\n    result: dict[str, dict] = {}\n    for task_id, doc in drawings.items():\n        if task_id in removed:\n            continue\n        if selected_ids is not None and task_id not in selected_ids:\n            continue\n        pages = doc.get(\"pages\") if isinstance(doc, dict) else None\n        if isinstance(pages, dict) and pages:\n            result[task_id] = {\"pages\": dict(pages)}\n    return result\n```\n\n### Complexity Analysis\nTime `O(N)`, space `O(N)`.",
+      "test_cases": [
+        {
+          "id": "selective_and_cascade_delete",
+          "name": "支持选择性过滤并优先剔除已删除题目",
+          "enabled": true,
+          "code": "src = {\n    'relu': {'pages': {'problem': ['s1']}},\n    'softmax': {'pages': {}},\n    'c1': {'pages': {'code': ['s2']}},\n}\nout = filter_and_prune_drawings(src, selected_ids={'relu', 'softmax', 'c1'}, deleted_ids={'c1'})\nassert out == {'relu': {'pages': {'problem': ['s1']}}}"
+        },
+        {
+          "id": "full_backup_keeps_all_non_empty",
+          "name": "全量备份保留全部非空涂鸦且不修改原字典",
+          "enabled": true,
+          "code": "src = {'relu': {'pages': {'problem': ['s1']}}, 'empty': {'pages': {}}}\nout = filter_and_prune_drawings(src)\nassert list(out.keys()) == ['relu']\nassert 'empty' in src"
         }
       ]
     }

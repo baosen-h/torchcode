@@ -298,6 +298,18 @@ class DocumentAndAgentTests(unittest.TestCase):
         self.assertEqual(got["pages"]["problem"][0]["id"], "ps_1")
         self.assertEqual(got["pages"]["code"][0]["tool"], "highlighter")
 
+        # Also verify custom-problem drawings survive backup/restore and are cleaned up on delete
+        custom = self.client.post("/api/tasks", json={"title": "Paintable custom task"}).json()
+        self.assertEqual(self.client.put(f"/api/tasks/{custom['id']}/drawings", json=payload).status_code, 200)
+        backup = self.client.get("/api/library/backup").json()
+        self.assertIn(custom["id"], backup["problem_drawings"])
+        self.assertEqual(self.client.delete(f"/api/tasks/{custom['id']}").status_code, 200)
+        after_delete = self.client.get("/api/library/backup").json()
+        self.assertNotIn(custom["id"], after_delete["problem_drawings"])
+        self.assertEqual(self.client.post("/api/library/restore", json=backup).status_code, 200)
+        restored = self.client.get(f"/api/tasks/{custom['id']}/drawings").json()
+        self.assertEqual(restored["pages"]["problem"][0]["id"], "ps_1")
+
     def test_generation_rejects_missing_examples_but_legacy_import_still_works(self):
         self.connect_model()
         pack = json.loads((Path(__file__).resolve().parents[2] / "web/public/problem-import/example.json").read_text(encoding="utf-8"))

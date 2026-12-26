@@ -24,7 +24,11 @@ from starlette.concurrency import run_in_threadpool
 sys.path.append(str(Path(__file__).resolve().parent.parent))
 
 from api.auth import AccountStore, add_authentication, configured_origin
-from api.problem_annotations import ProblemAnnotation, create_problem_annotations_router
+from api.problem_annotations import (
+    ProblemAnnotation,
+    ProblemDrawingsPayload,
+    create_problem_annotations_router,
+)
 from api.wishes import create_wish_router, load_visual_assets_payload, wish_agent_token, wish_store_for
 from api.custom_runner import run_custom_code, run_builtin_code as execute_code
 from api.demo_hub import DemoHub, create_demo_router
@@ -324,6 +328,7 @@ class Backup(BaseModel):
     task_categories: list[BackupAssignment] = Field(max_length=100000)
     progress: dict[str, BackupProgress] = Field(max_length=10000)
     problem_annotations: dict[str, Annotated[list[ProblemAnnotation], Field(max_length=300)]] = Field(default_factory=dict, max_length=10000)
+    problem_drawings: dict[str, ProblemDrawingsPayload] = Field(default_factory=dict, max_length=10000)
     task_titles: dict[str, BackupTaskTitles] = Field(default_factory=dict, max_length=10000)
     learning_reviews: list[LearningReview] = Field(default_factory=list, max_length=10000)
 

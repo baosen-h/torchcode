@@ -1,4 +1,5 @@
 import { api } from "./api";
+export { fileSize } from "./documents";
 
 export type WishStatus =
   | "draft"
@@ -88,10 +89,6 @@ export const PRIORITY_LABELS: Record<string, string> = {
 };
 
 export const SPEC_TEMPLATE = `## 现象与痛点\n\n- 现在哪里不好用，或遇到了什么问题\n\n## 期望效果\n\n- 改完后希望怎样交互或展示\n\n## 补充细节（可选）\n\n- \n`;
-
-export function fileSize(bytes: number) {
-  return bytes < 1024 ? `${bytes} B` : `${Math.round(bytes / 1024)} KB`;
-}
 
 export function attachmentSrc(item: Attachment) {
   return item.created_at ? `${item.url}?v=${encodeURIComponent(item.created_at)}` : item.url;

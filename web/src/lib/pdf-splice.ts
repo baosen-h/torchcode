@@ -372,3 +372,54 @@ export function renderSplicedPdfToCanvas(
     drawGapPaperPattern(ctx, gap.area.paper, gx, gy, gw, gh, scaleFactor);
   }
 }
+
+export const PDF_HIGHLIGHT_FILL: Record<string, string> = {
+  yellow: "rgba(250, 204, 21, 0.36)",
+  green: "rgba(74, 222, 128, 0.32)",
+  blue: "rgba(96, 165, 250, 0.32)",
+  rose: "rgba(251, 113, 133, 0.34)",
+};
+
+export function computeSideMarginRatios(strokes: DrawingStroke[]): { leftRatio: number; rightRatio: number } {
+  let minNx = 0;
+  let maxNx = 1;
+  for (const s of strokes) {
+    for (const pt of s.points) {
+      if (pt[0] < minNx) minNx = pt[0];
+      if (pt[0] > maxNx) maxNx = pt[0];
+    }
+  }
+  const leftRatio = minNx < -0.005 ? Math.min(1.0, Math.abs(minNx) + 0.04) : 0;
+  const rightRatio = maxNx > 1.005 ? Math.min(1.0, maxNx - 1 + 0.04) : 0;
+  return { leftRatio, rightRatio };
+}
+
+export function drawWrappedCanvasText(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  x: number,
+  y: number,
+  maxWidth: number,
+  maxHeight: number,
+  lineHeight: number,
+) {
+  const paragraphs = text.split("\n");
+  let cursorY = y;
+  for (const para of paragraphs) {
+    let line = "";
+    for (const ch of Array.from(para)) {
+      const test = line + ch;
+      if (ctx.measureText(test).width > maxWidth && line) {
+        ctx.fillText(line, x, cursorY);
+        cursorY += lineHeight;
+        if (cursorY > y + maxHeight) return;
+        line = ch;
+      } else {
+        line = test;
+      }
+    }
+    ctx.fillText(line, x, cursorY);
+    cursorY += lineHeight;
+    if (cursorY > y + maxHeight) return;
+  }
+}

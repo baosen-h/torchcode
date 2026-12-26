@@ -218,6 +218,20 @@
   ],
   "changes": [
     {
+      "id": "drawings-backup-integrity-and-code-dedup",
+      "date": "2026-12-26",
+      "title": {
+        "zh-CN": "修复题目涂鸦备份还原与删题孤儿清理缺陷，并消除前后端重复工具代码与死样式",
+        "en": "Fix problem-drawing backup/restore & delete cleanup integrity, and deduplicate canvas/CSS helpers"
+      },
+      "summary": {
+        "zh-CN": "响应许愿 `dc1ec1ec6596` 第 2 轮无偏见全栈代码审查：1) 修复 `api/library.py` 与 `api/main.py` 真实数据完整性缺陷——删题时级联清理 `problem_drawings` 防止孤儿数据残留，并在全量/选择性备份导出与还原中完整支持 `problem_drawings`（复用 `sanitize_problem_drawings_pages` 统一校验）；2) 将 `pdf-export.ts` 与 `document-web-ai-modal.tsx` 重复实现的 `PDF_HIGHLIGHT_FILL`、`drawWrappedCanvasText`、`computeSideMarginRatios` 收敛至 `pdf-splice.ts`，`wishlist-types.ts` 直接复用 `documents.ts` 的 `fileSize`；3) 清理 `globals.css` 与 `theme-harborline.css` 中残留的无引用旧选择器。",
+        "en": "Addressed Round 2 unbiased full-stack code review on wish `dc1ec1ec6596`: (1) fixed real data-integrity gaps in `api/library.py` and `api/main.py` so `delete_task` cleans up `problem_drawings` rows and `export_backup`/`import_backup` preserve `problem_drawings` via shared `sanitize_problem_drawings_pages`; (2) deduplicated `PDF_HIGHLIGHT_FILL`, `drawWrappedCanvasText`, and `computeSideMarginRatios` into `pdf-splice.ts` and re-exported `fileSize` from `documents.ts`; and (3) pruned leftover dead selectors in `globals.css` and `theme-harborline.css`."
+      },
+      "problemKey": "torchcode-build.backup-task-drawings-filter",
+      "problemId": "custom_aa78ffae50b95eb2a72bc807628ee8e2"
+    },
+    {
       "id": "codebase-cleanup-and-runtime-optimization",
       "date": "2026-12-26",
       "title": {
