@@ -5,6 +5,7 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import {
   ArrowLeft,
+  BookOpen,
   Calendar,
   Check,
   CheckCircle2,
@@ -54,7 +55,7 @@ import { WishlistEmptyIllustration } from "./empty-illustrations";
 import { DialogLoading } from "./loading-state";
 import { MarkdownContent as Markdown } from "./markdown-content";
 import { Modal } from "./ui";
-import type { PromptWishTarget } from "./wish-prompt-modal";
+import type { PromptWishTarget, WishPromptMode } from "./wish-prompt-modal";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -211,7 +212,7 @@ export function WishlistBoard({
 }: {
   initialSnapshot: Snapshot | null;
 }) {
-  const { t } = useLanguage();
+  const { t, locale } = useLanguage();
   const { account } = useLibraryIdentity();
   const canEdit = !account || account.role === "owner";
   const [snapshot, setSnapshot] = useState(initialSnapshot);
@@ -280,6 +281,14 @@ export function WishlistBoard({
   const [editingFeedbackId, setEditingFeedbackId] = useState("");
   const [editingFeedbackDraft, setEditingFeedbackDraft] = useState("");
   const [attachTargetFeedbackId, setAttachTargetFeedbackId] = useState("");
+  const [detailSelection, setDetailSelection] = useState<{
+    text: string;
+    x: number;
+    y: number;
+    feedbackId?: string;
+    roundNo?: number;
+  } | null>(null);
+  const detailBodyRef = useRef<HTMLDivElement>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const pageRef = useRef<HTMLElement>(null);
   const feedbackFileInput = useRef<HTMLInputElement>(null);
@@ -325,6 +334,62 @@ export function WishlistBoard({
   useEffect(() => {
     pageRef.current?.scrollTo({ top: 0, behavior: "instant" });
   }, [viewMode, selectedId]);
+
+  useEffect(() => {
+    if (viewMode !== "detail") return;
+    const clearSelection = () => setDetailSelection(null);
+    const onPointerDown = (event: PointerEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (target?.closest(".wishlist-selection-toolbar")) return;
+      setDetailSelection(null);
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setDetailSelection(null);
+    };
+    document.addEventListener("pointerdown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    window.addEventListener("resize", clearSelection);
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("resize", clearSelection);
+    };
+  }, [viewMode, selectedId]);
+
+  function handleDetailSelectionCapture() {
+    const root = detailBodyRef.current;
+    if (!root) return;
+    const sel = window.getSelection();
+    if (!sel || sel.isCollapsed || sel.rangeCount === 0) {
+      setDetailSelection(null);
+      return;
+    }
+    const text = sel.toString().replace(/\s+/g, " ").trim();
+    if (text.length < 2 || text.length > 2400) {
+      setDetailSelection(null);
+      return;
+    }
+    const range = sel.getRangeAt(0);
+    const anchorEl =
+      range.commonAncestorContainer.nodeType === Node.ELEMENT_NODE
+        ? (range.commonAncestorContainer as HTMLElement)
+        : range.commonAncestorContainer.parentElement;
+    if (!anchorEl || !root.contains(anchorEl) || anchorEl.closest("textarea, input, button")) {
+      setDetailSelection(null);
+      return;
+    }
+    const rect = range.getBoundingClientRect();
+    if (rect.width === 0 && rect.height === 0) {
+      setDetailSelection(null);
+      return;
+    }
+    const roundHost = anchorEl.closest<HTMLElement>("[data-feedback-id]");
+    const feedbackId = roundHost?.dataset.feedbackId || undefined;
+    const roundNo = roundHost?.dataset.roundNo ? Number(roundHost.dataset.roundNo) : undefined;
+    const x = Math.min(Math.max(rect.left + rect.width / 2, 110), window.innerWidth - 110);
+    const y = Math.min(rect.bottom + 8, window.innerHeight - 54);
+    setDetailSelection({ text, x, y, feedbackId, roundNo });
+  }
 
   function openWishDetail(id: string) {
     setSelectedId(id);
@@ -573,20 +638,38 @@ export function WishlistBoard({
   }
   async function openPrompt(
     wish: Wish,
-    options?: { draftFeedback?: string; fromFeedbackComposer?: boolean },
+    options?: {
+      mode?: WishPromptMode;
+      feedbackId?: string;
+      roundNo?: number;
+      selection?: string;
+      draftFeedback?: string;
+      fromFeedbackComposer?: boolean;
+    },
   ) {
     try {
+      const mode: WishPromptMode = options?.mode ?? "refine";
       const effectiveDraft =
-        options?.draftFeedback !== undefined
-          ? options.draftFeedback
-          : feedbackOpen && feedbackDraft.trim()
-            ? feedbackDraft
-            : "";
-      const clippedDraft = effectiveDraft.trim().slice(0, 3500);
-      const qs = clippedDraft
-        ? `?draft_feedback=${encodeURIComponent(clippedDraft)}`
-        : "";
-      const data = await api<{ prompt: string }>(`/wishes/${wish.id}/prompt${qs}`);
+        mode === "refine"
+          ? options?.draftFeedback !== undefined
+            ? options.draftFeedback
+            : feedbackOpen && feedbackDraft.trim()
+              ? feedbackDraft
+              : ""
+          : "";
+      const params = new URLSearchParams();
+      params.set("mode", mode);
+      params.set("locale", locale);
+      if (effectiveDraft.trim()) {
+        params.set("draft_feedback", effectiveDraft.trim().slice(0, 3500));
+      }
+      if (options?.feedbackId) {
+        params.set("feedback_id", options.feedbackId);
+      }
+      if (options?.selection?.trim()) {
+        params.set("selection", options.selection.trim().slice(0, 2800));
+      }
+      const data = await api<{ prompt: string }>(`/wishes/${wish.id}/prompt?${params.toString()}`);
       const seen = new Set<string>();
       const allImages: Attachment[] = [];
       for (const att of [
@@ -599,11 +682,16 @@ export function WishlistBoard({
         }
       }
       const activeFb = [...(wish.feedbacks ?? [])].reverse().find((fb) => fb.status === "active");
+      setDetailSelection(null);
       setPromptWish({
         id: wish.id,
         title: wish.title,
         prompt: data.prompt,
         images: allImages,
+        mode,
+        feedbackId: options?.feedbackId,
+        roundNo: options?.roundNo,
+        selection: options?.selection?.trim(),
         draftFeedback: effectiveDraft.trim(),
         activeFeedbackId: activeFb?.id,
         fromFeedbackComposer: Boolean(options?.fromFeedbackComposer),
@@ -1262,7 +1350,11 @@ export function WishlistBoard({
               </div>
             </header>
 
-            <div className="wishlist-detail-body">
+            <div
+              className="wishlist-detail-body"
+              ref={detailBodyRef}
+              onPointerUp={handleDetailSelectionCapture}
+            >
               {(() => {
                 const stageIdx = pipelineStageIndex(selected.status);
                 const isBlocked = selected.status === "blocked";
@@ -1349,9 +1441,19 @@ export function WishlistBoard({
                 if (notesDuplicatesFeedback) return null;
                 return (
                   <div className="wishlist-delivery-box">
-                    <span className="wishlist-label">
-                      {t(feedbackList.length > 0 ? "首轮交付说明" : "Agent 交付说明")}
-                    </span>
+                    <div className="wishlist-delivery-head">
+                      <span className="wishlist-label">
+                        {t(feedbackList.length > 0 ? "首轮交付说明" : "Agent 交付说明")}
+                      </span>
+                      <button
+                        type="button"
+                        className="text-button wishlist-reply-explain-btn"
+                        onClick={() => void openPrompt(selected, { mode: "explain" })}
+                      >
+                        <BookOpen size={12} aria-hidden="true" />
+                        <span>{t("问 Web AI 解读")}</span>
+                      </button>
+                    </div>
                     <p className="wishlist-delivery-note">{trimmedNotes}</p>
                   </div>
                 );
@@ -1696,6 +1798,8 @@ export function WishlistBoard({
                         return (
                           <li
                             key={fb.id}
+                            data-feedback-id={fb.id}
+                            data-round-no={roundNo}
                             className={`wishlist-feedback-entry is-${fb.status}`}
                             onPaste={(event) => {
                               if (!canEdit || isBusy || fb.status !== "active") return;
@@ -1889,6 +1993,20 @@ export function WishlistBoard({
                                         {formatWishTime(fb.resolved_at, now > 0)}
                                       </time>
                                     )}
+                                    <button
+                                      type="button"
+                                      className="text-button wishlist-reply-explain-btn"
+                                      onClick={() =>
+                                        void openPrompt(selected, {
+                                          mode: "explain",
+                                          feedbackId: fb.id,
+                                          roundNo,
+                                        })
+                                      }
+                                    >
+                                      <BookOpen size={12} aria-hidden="true" />
+                                      <span>{t("问 Web AI 解读本轮")}</span>
+                                    </button>
                                   </div>
                                   <p className="wishlist-feedback-reply-text">{replyText}</p>
                                 </div>
@@ -1989,6 +2107,36 @@ export function WishlistBoard({
             return saved;
           }}
         />
+      )}
+      {viewMode === "detail" && detailSelection && selected && (
+        <div
+          className="selection-floating-toolbar wishlist-selection-toolbar"
+          role="toolbar"
+          aria-label={t("选中文字快捷解读")}
+          style={{
+            position: "fixed",
+            left: `${detailSelection.x}px`,
+            top: `${detailSelection.y}px`,
+            transform: "translateX(-50%)",
+            zIndex: 60,
+          }}
+        >
+          <button
+            type="button"
+            className="selection-toolbar-btn is-primary"
+            onClick={() =>
+              void openPrompt(selected, {
+                mode: "explain",
+                feedbackId: detailSelection.feedbackId,
+                roundNo: detailSelection.roundNo,
+                selection: detailSelection.text,
+              })
+            }
+          >
+            <BookOpen size={13} aria-hidden="true" />
+            <span>{t("问 Web AI 解读这句")}</span>
+          </button>
+        </div>
       )}
       {preview && selected && (
         <WishImageAnnotatorModal

@@ -167,10 +167,17 @@ class FuzzResilienceTests(unittest.TestCase):
             self._assert_no_5xx("DELETE", f"/api/wishes/visual-assets/{bad_id}")
             self._assert_no_5xx("GET", f"/api/images/{bad_id}")
 
-        # Wish pool & Demo lounge extremes
+        # Wish pool & Demo lounge extremes (including explain prompt query fuzzing)
         self._assert_no_5xx("PATCH", "/api/wishes/config", json={"auto_consume": True, "consume_top_n": -5, "max_batch_size": 999999})
         self._assert_no_5xx("POST", f"/api/wishes/{wish_id}/feedback", json={"feel": ""})
         self._assert_no_5xx("POST", f"/api/wishes/{wish_id}/feedback", json={"feel": "\x00" + "x" * 10000})
+        for prompt_params in [
+            {"mode": "explain", "feedback_id": "../../bad", "selection": "\x00" + "A" * 2500, "locale": "en"},
+            {"mode": "explain", "selection": "B" * 4000, "question": "C" * 3000},
+            {"mode": "invalid_mode", "locale": "../../etc"},
+            {"mode": "refine", "draft_feedback": "D" * 9000},
+        ]:
+            self._assert_no_5xx("GET", f"/api/wishes/{wish_id}/prompt", params=prompt_params)
         self._assert_no_5xx("POST", "/api/demo/messages", json={"nickname": "\x00", "body": "<script>alert(1)</script>"})
         self._assert_no_5xx("PUT", "/api/demo/visual-defaults", json={"bgVisual": "javascript:alert(1)", "bgOpacity": -999})
 

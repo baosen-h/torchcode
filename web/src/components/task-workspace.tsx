@@ -25,7 +25,6 @@ import type { SubmissionResponse } from "./test-results";
 import type { EditorCodeSelection } from "./workspace-code-editor";
 import type { FocusedSnippet, ProblemWebAiMode } from "./problem-web-ai-modal";
 import { AnnotatedProblemContent, ProblemAnnotationsPanel } from "./problem-annotations";
-import { DrawingToolPanel, PageDrawingLayer } from "./document-drawing-panel";
 import { useProblemAnnotations } from "@/lib/use-problem-annotations";
 import { useProblemDrawings } from "@/lib/use-problem-drawings";
 import { MarkdownContent as Markdown } from "./markdown-content";
@@ -39,6 +38,8 @@ const TestCasesEditor = dynamic(() => import("./test-cases-editor").then((module
 const TaskForm = dynamic(() => import("./task-form").then((module) => module.TaskForm), { loading: DialogLoading });
 const ProblemWebAiModal = dynamic(() => import("./problem-web-ai-modal").then((module) => module.ProblemWebAiModal), { loading: DialogLoading });
 const IntuitionPlayPane = dynamic(() => import("./intuition-play-pane").then((module) => module.IntuitionPlayPane), { loading: LoadingState });
+const DrawingToolPanel = dynamic(() => import("./document-drawing-panel").then((module) => module.DrawingToolPanel), { ssr: false });
+const PageDrawingLayer = dynamic(() => import("./document-drawing-panel").then((module) => module.PageDrawingLayer), { ssr: false });
 const COMPACT_WORKSPACE_QUERY = "(max-width: 760px)";
 
 type RunState = "idle" | "submitting" | "passed" | "failed" | "error";

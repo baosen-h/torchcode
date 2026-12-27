@@ -224,6 +224,20 @@
   ],
   "changes": [
     {
+      "id": "wishlist-ask-webai-explain-and-lazy-drawing",
+      "date": "2026-12-28",
+      "title": {
+        "zh-CN": "许愿池新增「问 Web AI 解读 Agent 做了什么」与划选即问，并按需懒加载做题区涂鸦引擎",
+        "en": "Add Wishlist 'Ask Web AI: Understand What Agent Did' + selection-to-explain pill, and lazy-load coding studio drawing engine"
+      },
+      "summary": {
+        "zh-CN": "响应许愿 `21a6fc2021e2` 并完成 7 项工程清单增量复检：1) 后端 `GET /api/wishes/{id}/prompt` 新增 `mode=explain`、`feedback_id`、`selection` 与 `locale` 参数，打包完整未截断的交付说明与每轮 Agent 回复，生成大白话术语拆解、体验变化与自检清单提示词（中英双语）；2) 前端 `WishPromptModal` 新增「解读 Agent 做了什么 / 梳理痛点与感受」双模式切换、划选原文引用卡与 3 枚快捷追问胶囊；`WishlistBoard` 在首轮交付说明、每轮 `Agent 本轮交付回复` 旁提供一键解读入口，并支持在详情页划选任意看不懂的术语弹出悬浮「问 Web AI 解读这句」胶囊；3) 将 `/problems/[id]` 中原本静态引入的 `DrawingToolPanel` 与 `PageDrawingLayer`（含 `smart-ink` / `perfect-freehand` / `fit-curve` / `1eurofilter` 与 15.1 KB 涂鸦样式）改为 `next/dynamic` 按需懒加载，进一步压降做题页首屏 JS/CSS；4) 扩展 `test_fuzz_resilience.py`、`test_wishes.py` 与 `e2e_ui_test.py` 覆盖新模式、划选解读与极端参数模糊测试，并同步 `llms.txt`。",
+        "en": "Delivered wish `21a6fc2021e2` alongside a fresh 7-point engineering checklist pass: (1) extended `GET /api/wishes/{id}/prompt` with `mode=explain`, `feedback_id`, `selection`, and `locale` to build bilingual prompts with untruncated Agent delivery notes/round replies asking Web AI to decode jargon and explain how to verify changes; (2) upgraded `WishPromptModal` with a 2-mode toggle (`Understand what Agent did` / `Refine idea & feel`), highlighted excerpt quote card, and 3 quick-question chips, plus 1-click explain buttons on delivery notes & every round reply and a floating text-selection pill (`Explain this excerpt`) inside `/wishlist`; (3) switched `DrawingToolPanel` & `PageDrawingLayer` (`smart-ink`, `perfect-freehand`, `fit-curve`, `1eurofilter`) in `task-workspace.tsx` to `next/dynamic` lazy loading; (4) expanded unit, fuzz, and Playwright E2E coverage and synced `web/public/llms.txt`."
+      },
+      "problemKey": "torchcode-build.wish-explain-prompt-context-selector",
+      "problemId": "custom_7daf57819c4258e69fc2cbce39a764e2"
+    },
+    {
       "id": "round11-lounge-css-split-dead-probes-fuzz-sweep-evidence-gate",
       "date": "2026-12-28",
       "title": {

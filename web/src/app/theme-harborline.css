@@ -2561,3 +2561,60 @@ html[data-theme="light"] .quality-checks td:last-child {
 html[data-theme="light"] .quality-bar-row.current i {
   background: #d94e14;
 }
+html[data-theme="light"] .wishlist-reply-explain-btn {
+  color: #c2410c;
+}
+html[data-theme="light"] .wishlist-reply-explain-btn:hover {
+  background: #fff7ed;
+  color: #9a3412;
+}
+html[data-theme="light"] .wishlist-prompt-modes {
+  background: #f1f5f9;
+  border-color: #cbd5e1;
+}
+html[data-theme="light"] .wishlist-prompt-mode-btn {
+  color: #475569;
+}
+html[data-theme="light"] .wishlist-prompt-mode-btn.is-active {
+  background: #ffffff;
+  color: #0f172a;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.12);
+}
+html[data-theme="light"] .wishlist-explain-chip {
+  background: #f8fafc;
+  border-color: #cbd5e1;
+  color: #334155;
+}
+html[data-theme="light"] .wishlist-explain-chip.is-active {
+  background: #fff7ed;
+  border-color: #ea580c;
+  color: #9a3412;
+}
+html[data-theme="light"] .doc-webai-prompt-details {
+  background: #f8fafc;
+  border-color: #cbd5e1;
+}
+html[data-theme="light"] .doc-webai-prompt-details summary {
+  color: #334155;
+  font-weight: 560;
+}
+html[data-theme="light"] .doc-webai-prompt-pre {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  color: #0f172a;
+}
+html[data-theme="light"] .doc-webai-img-btn {
+  border-color: #93c5fd;
+  background: #eff6ff;
+  color: #1d4ed8;
+}
+html[data-theme="light"] .doc-webai-img-btn:hover:not(:disabled) {
+  border-color: #3b82f6;
+  background: #dbeafe;
+  color: #1e40af;
+}
+html[data-theme="light"] .doc-webai-status {
+  border-color: #fdba74;
+  background: #fff7ed;
+  color: #9a3412;
+}

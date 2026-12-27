@@ -1,0 +1,50 @@
+{
+  "change": {
+    "id": "wishlist-ask-webai-explain-and-lazy-drawing",
+    "date": "2026-12-28",
+    "title": {
+      "zh-CN": "许愿池新增「问 Web AI 解读 Agent 做了什么」与划选即问，并按需懒加载做题区涂鸦引擎",
+      "en": "Add Wishlist 'Ask Web AI: Understand What Agent Did' + selection-to-explain pill, and lazy-load coding studio drawing engine"
+    },
+    "summary": {
+      "zh-CN": "响应许愿 `21a6fc2021e2` 并完成 7 项工程清单增量复检：1) 后端 `GET /api/wishes/{id}/prompt` 新增 `mode=explain`、`feedback_id`、`selection` 与 `locale` 参数，打包完整未截断的交付说明与每轮 Agent 回复，生成大白话术语拆解、体验变化与自检清单提示词（中英双语）；2) 前端 `WishPromptModal` 新增「解读 Agent 做了什么 / 梳理痛点与感受」双模式切换、划选原文引用卡与 3 枚快捷追问胶囊；`WishlistBoard` 在首轮交付说明、每轮 `Agent 本轮交付回复` 旁提供一键解读入口，并支持在详情页划选任意看不懂的术语弹出悬浮「问 Web AI 解读这句」胶囊；3) 将 `/problems/[id]` 中原本静态引入的 `DrawingToolPanel` 与 `PageDrawingLayer`（含 `smart-ink` / `perfect-freehand` / `fit-curve` / `1eurofilter` 与 15.1 KB 涂鸦样式）改为 `next/dynamic` 按需懒加载，进一步压降做题页首屏 JS/CSS；4) 扩展 `test_fuzz_resilience.py`、`test_wishes.py` 与 `e2e_ui_test.py` 覆盖新模式、划选解读与极端参数模糊测试，并同步 `llms.txt`。",
+      "en": "Delivered wish `21a6fc2021e2` alongside a fresh 7-point engineering checklist pass: (1) extended `GET /api/wishes/{id}/prompt` with `mode=explain`, `feedback_id`, `selection`, and `locale` to build bilingual prompts with untruncated Agent delivery notes/round replies asking Web AI to decode jargon and explain how to verify changes; (2) upgraded `WishPromptModal` with a 2-mode toggle (`Understand what Agent did` / `Refine idea & feel`), highlighted excerpt quote card, and 3 quick-question chips, plus 1-click explain buttons on delivery notes & every round reply and a floating text-selection pill (`Explain this excerpt`) inside `/wishlist`; (3) switched `DrawingToolPanel` & `PageDrawingLayer` (`smart-ink`, `perfect-freehand`, `fit-curve`, `1eurofilter`) in `task-workspace.tsx` to `next/dynamic` lazy loading; (4) expanded unit, fuzz, and Playwright E2E coverage and synced `web/public/llms.txt`."
+    }
+  },
+  "problem": {
+    "key": "torchcode-build.wish-explain-prompt-context-selector",
+    "title": "实现许愿池多轮交付上下文裁剪与划选片段优先注入",
+    "title_en": "Implement Wish Delivery Context Selector & Highlighted Excerpt Injector",
+    "difficulty": "Easy",
+    "categories": [
+      "Web 开发与数据工程/AI 交互与提示词工程"
+    ],
+    "description": "当用户想让 Web AI 解释 Agent 在某条许愿中做了什么时，若指定了 `feedback_id`，应聚焦该轮反馈与 Agent 回复；未指定时则拼接首轮交付说明与多轮记录；若用户划选了特定片段 `selection`（去除首尾空白并截断至 `max_selection_chars`），需置于最上方优先解释。请实现 `select_explain_context(notes, feedbacks, feedback_id='', selection='', max_selection_chars=3000)`：\n- `feedbacks` 为按时间升序排列的字典列表，每项含 `id`、`feel`、`agent_reply`；\n- 若 `feedback_id` 匹配第 `k` 项（1-indexed），返回 `target_round = k`，`entries = [{\"round\": k, \"feel\": ..., \"reply\": ...}]`；\n- 否则返回 `target_round = None`，`entries` 包含所有非空反馈轮次；\n- 返回 `{\"target_round\": int | None, \"selection\": str, \"notes\": str, \"entries\": list[dict]}`。\n\n### 函数签名\n```python\ndef select_explain_context(\n    notes: str,\n    feedbacks: list[dict],\n    feedback_id: str = \"\",\n    selection: str = \"\",\n    max_selection_chars: int = 3000,\n) -> dict:\n    pass\n```\n\n### 行为要求\n- 所有文本字段均执行 `.strip()`；`selection` 超长时截断为前 `max_selection_chars` 个字符。\n- 未匹配到 `feedback_id` 时安全回退到全量轮次（不抛异常）。",
+    "description_en": "When asking Web AI to decode what an Agent did on a wish, specifying `feedback_id` should scope context to that exact round (1-indexed), whereas omitting it includes the full multi-round timeline. If a highlighted `selection` is provided, trim and cap it to `max_selection_chars`. Implement `select_explain_context(notes, feedbacks, feedback_id='', selection='', max_selection_chars=3000)`:\n- `feedbacks` is chronologically ordered dicts with `id`, `feel`, `agent_reply`;\n- If `feedback_id` matches item `k` (1-indexed), return `target_round = k` and `entries = [{\"round\": k, \"feel\": ..., \"reply\": ...}]`;\n- Otherwise return `target_round = None` and all non-empty rounds;\n- Return `{\"target_round\": int | None, \"selection\": str, \"notes\": str, \"entries\": list[dict]}`.\n\n### Signature\n```python\ndef select_explain_context(\n    notes: str,\n    feedbacks: list[dict],\n    feedback_id: str = \"\",\n    selection: str = \"\",\n    max_selection_chars: int = 3000,\n) -> dict:\n    pass\n```\n\n### Requirements\n- Strip whitespace on all strings; cap `selection` to `max_selection_chars`.\n- Gracefully fall back to all rounds if `feedback_id` is not found.",
+    "examples": [
+      {
+        "input": "select_explain_context('v1', [{'id': 'f1', 'feel': 'grey', 'agent_reply': 'fixed light'}, {'id': 'f2', 'feel': 'bundle', 'agent_reply': 'removed motion'}], feedback_id='f2', selection='  removed motion  ')",
+        "output": "{'target_round': 2, 'selection': 'removed motion', 'notes': 'v1', 'entries': [{'round': 2, 'feel': 'bundle', 'reply': 'removed motion'}]}",
+        "explanation": "命中第 2 轮反馈 f2，仅返回 Round #2 并保留去空白后的划选片段。",
+        "explanation_en": "Matches round 2 (`f2`), returning only Round #2 alongside the trimmed selection."
+      }
+    ],
+    "initial_code": "# ✏️ YOUR IMPLEMENTATION HERE\n\ndef select_explain_context(\n    notes: str,\n    feedbacks: list[dict],\n    feedback_id: str = \"\",\n    selection: str = \"\",\n    max_selection_chars: int = 3000,\n) -> dict:\n    pass\n",
+    "solution": "### 核心思路\n先清洗 `notes` 与 `selection`，再线性扫描 `feedbacks`：命中 `feedback_id` 立即聚焦该轮，否则收集全部含有效内容的轮次。\n\n### 完整代码\n```python\ndef select_explain_context(\n    notes: str,\n    feedbacks: list[dict],\n    feedback_id: str = \"\",\n    selection: str = \"\",\n    max_selection_chars: int = 3000,\n) -> dict:\n    clean_notes = (notes or \"\").strip()\n    clean_sel = (selection or \"\").strip()[:max_selection_chars]\n    target_id = (feedback_id or \"\").strip()\n    if target_id:\n        for idx, fb in enumerate(feedbacks or [], start=1):\n            if str(fb.get(\"id\") or \"\").strip() == target_id:\n                return {\n                    \"target_round\": idx,\n                    \"selection\": clean_sel,\n                    \"notes\": clean_notes,\n                    \"entries\": [{\n                        \"round\": idx,\n                        \"feel\": str(fb.get(\"feel\") or \"\").strip(),\n                        \"reply\": str(fb.get(\"agent_reply\") or \"\").strip(),\n                    }],\n                }\n    entries = []\n    for idx, fb in enumerate(feedbacks or [], start=1):\n        feel = str(fb.get(\"feel\") or \"\").strip()\n        reply = str(fb.get(\"agent_reply\") or \"\").strip()\n        if feel or reply:\n            entries.append({\"round\": idx, \"feel\": feel, \"reply\": reply})\n    return {\"target_round\": None, \"selection\": clean_sel, \"notes\": clean_notes, \"entries\": entries}\n```\n\n### 复杂度分析\n时间 `O(N)`，空间 `O(N)`（`N` 为反馈轮数）。",
+    "solution_en": "### Core Idea\nNormalize `notes` and `selection`, then scan `feedbacks`: scope to the matched `feedback_id` if present, otherwise emit all non-empty rounds.\n\n### Complete Code\n```python\ndef select_explain_context(\n    notes: str,\n    feedbacks: list[dict],\n    feedback_id: str = \"\",\n    selection: str = \"\",\n    max_selection_chars: int = 3000,\n) -> dict:\n    clean_notes = (notes or \"\").strip()\n    clean_sel = (selection or \"\").strip()[:max_selection_chars]\n    target_id = (feedback_id or \"\").strip()\n    if target_id:\n        for idx, fb in enumerate(feedbacks or [], start=1):\n            if str(fb.get(\"id\") or \"\").strip() == target_id:\n                return {\n                    \"target_round\": idx,\n                    \"selection\": clean_sel,\n                    \"notes\": clean_notes,\n                    \"entries\": [{\n                        \"round\": idx,\n                        \"feel\": str(fb.get(\"feel\") or \"\").strip(),\n                        \"reply\": str(fb.get(\"agent_reply\") or \"\").strip(),\n                    }],\n                }\n    entries = []\n    for idx, fb in enumerate(feedbacks or [], start=1):\n        feel = str(fb.get(\"feel\") or \"\").strip()\n        reply = str(fb.get(\"agent_reply\") or \"\").strip()\n        if feel or reply:\n            entries.append({\"round\": idx, \"feel\": feel, \"reply\": reply})\n    return {\"target_round\": None, \"selection\": clean_sel, \"notes\": clean_notes, \"entries\": entries}\n```\n\n### Complexity Analysis\nTime `O(N)`, space `O(N)` where `N` is the number of feedback rounds.",
+    "test_cases": [
+      {
+        "id": "scopes_to_specific_round_and_selection",
+        "name": "命中 feedback_id 时聚焦单轮并保留划选片段",
+        "enabled": true,
+        "code": "res = select_explain_context(' v1 ', [{'id': 'f1', 'feel': 'a', 'agent_reply': 'r1'}, {'id': 'f2', 'feel': 'b', 'agent_reply': 'r2'}], feedback_id='f2', selection='  Radix barrels  ')\nassert res == {'target_round': 2, 'selection': 'Radix barrels', 'notes': 'v1', 'entries': [{'round': 2, 'feel': 'b', 'reply': 'r2'}]}"
+      },
+      {
+        "id": "falls_back_on_missing_id_and_caps_selection",
+        "name": "未命中 feedback_id 时安全回退全量轮次并截断超长划选",
+        "enabled": true,
+        "code": "res = select_explain_context('v1', [{'id': 'f1', 'feel': 'a', 'agent_reply': 'r1'}], feedback_id='missing', selection='x' * 50, max_selection_chars=10)\nassert res['target_round'] is None and res['selection'] == 'x' * 10 and len(res['entries']) == 1"
+      }
+    ]
+  }
+}

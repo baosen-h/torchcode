@@ -1337,8 +1337,28 @@ html[data-theme="light"] .wishlist-pipeline {
   gap: 6px;
   margin-bottom: 18px;
 }
+.wishlist-delivery-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.wishlist-reply-explain-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  font-weight: 560;
+  color: var(--accent-warm);
+  padding: 2px 8px;
+  border-radius: 6px;
+}
+.wishlist-reply-explain-btn:hover {
+  background: color-mix(in srgb, var(--accent-warm) 12%, transparent);
+}
 .wishlist-delivery-box .wishlist-delivery-note {
   margin: 0;
+  white-space: pre-wrap;
 }
 .wishlist-feedback-card {
   display: grid;
@@ -1602,6 +1622,71 @@ html[data-theme="light"] .wishlist-pipeline {
   font-family: var(--font-mono), Consolas, monospace;
   font-weight: 400;
   color: var(--ink-2);
+}
+.wishlist-feedback-reply-head .wishlist-reply-explain-btn {
+  margin-left: 6px;
+}
+.wishlist-prompt-modes {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px;
+  border-radius: 10px;
+  border: 1px solid var(--border-subtle);
+  background: var(--surface-0);
+  width: fit-content;
+}
+.wishlist-prompt-mode-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--ink-2);
+  font-size: 12.5px;
+  font-weight: 560;
+  cursor: pointer;
+  transition: background 140ms ease, color 140ms ease;
+}
+.wishlist-prompt-mode-btn:hover {
+  color: var(--ink-0);
+}
+.wishlist-prompt-mode-btn.is-active {
+  background: var(--surface-2);
+  color: var(--ink-0);
+  box-shadow: var(--rim-top), 0 1px 4px rgba(0, 0, 0, 0.25);
+}
+.wishlist-explain-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.wishlist-explain-chip {
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border-subtle);
+  background: var(--surface-0);
+  color: var(--ink-1);
+  font-size: 12px;
+  cursor: pointer;
+  transition: border-color 140ms ease, background 140ms ease, color 140ms ease;
+}
+.wishlist-explain-chip:hover {
+  border-color: var(--accent-warm);
+  color: var(--ink-0);
+}
+.wishlist-explain-chip.is-active {
+  border-color: var(--accent-warm);
+  background: color-mix(in srgb, var(--accent-warm) 14%, var(--surface-1));
+  color: var(--accent-warm);
+  font-weight: 600;
+}
+.wishlist-explain-footer {
+  display: flex;
+  justify-content: flex-end;
+  padding-top: 2px;
 }
 .wishlist-feedback-reply-text {
   margin: 0;

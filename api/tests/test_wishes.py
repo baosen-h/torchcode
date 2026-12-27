@@ -648,6 +648,53 @@ class WishPoolTests(unittest.TestCase):
         )
         self.assertEqual(prompt_res.status_code, 200, prompt_res.text)
 
+    def test_wish_explain_prompt_decodes_agent_delivery_rounds_selection_and_locale(self):
+        created = self.client.post(
+            "/api/wishes",
+            json={"title": "拆离全局 CSS 并修复 500", "spec_md": "想看懂 Agent 具体改了啥", "scope": "ui", "priority": 2, "status": "ready"},
+        ).json()
+        wid = created["created_wish_id"]
+        long_delivery = "首轮交付说明：" + ("拆分了 Radix 桶文件并修复 PrivateInputRoute 500。" * 25)
+        self.client.post(f"/api/wishes/{wid}/done", json={"merged": True, "note": long_delivery})
+
+        fb_res = self.client.post(
+            f"/api/wishes/{wid}/feedback",
+            json={"feel": "第二轮想确认构建体积", "reopen": True},
+        ).json()
+        fb_id = fb_res["created_feedback_id"]
+        round_reply = "Round 1 已将 867 KB JSON 迁回 Server Components，客户端 JS 下降 657 KB。"
+        self.client.post(f"/api/wishes/{wid}/done", json={"merged": True, "note": round_reply})
+
+        # Full explain prompt (ZH) includes untruncated delivery + round reply
+        zh_res = self.client.get(f"/api/wishes/{wid}/prompt", params={"mode": "explain", "locale": "zh-CN"})
+        self.assertEqual(zh_res.status_code, 200, zh_res.text)
+        zh_prompt = zh_res.json()["prompt"]
+        self.assertIn("帮我解读 Agent 这次做了什么", zh_prompt)
+        self.assertIn(long_delivery, zh_prompt)
+        self.assertIn(round_reply, zh_prompt)
+
+        # Round-scoped + selection + English explain prompt
+        en_res = self.client.get(
+            f"/api/wishes/{wid}/prompt",
+            params={
+                "mode": "explain",
+                "feedback_id": fb_id,
+                "selection": "867 KB JSON 迁回 Server Components",
+                "question": "How do I verify this?",
+                "locale": "en",
+            },
+        )
+        self.assertEqual(en_res.status_code, 200, en_res.text)
+        en_prompt = en_res.json()["prompt"]
+        self.assertIn("# Understand What the Agent Did", en_prompt)
+        self.assertIn("Target Iteration: Round #1", en_prompt)
+        self.assertIn("867 KB JSON 迁回 Server Components", en_prompt)
+        self.assertIn("How do I verify this?", en_prompt)
+
+        # Invalid mode returns 422
+        bad = self.client.get(f"/api/wishes/{wid}/prompt", params={"mode": "bogus"})
+        self.assertEqual(bad.status_code, 422)
+
     def test_api_emits_owasp_baseline_security_headers(self):
         health = self.client.get("/api/health")
         self.assertEqual(health.status_code, 200)

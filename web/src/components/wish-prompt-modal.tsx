@@ -2,7 +2,7 @@
 
 import "@/app/webai-modals.css";
 import { useState } from "react";
-import { Check, ClipboardPaste, Copy, Download, Image as ImageIcon, Loader2 } from "lucide-react";
+import { BookOpen, Check, ClipboardPaste, Copy, Download, Image as ImageIcon, Loader2, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 import { api, errorMessage } from "@/lib/api";
 import { useLanguage } from "@/lib/i18n";
@@ -68,15 +68,27 @@ async function composeStitchedImagesBlob(images: Attachment[]): Promise<Blob> {
   });
 }
 
+export type WishPromptMode = "refine" | "explain";
+
 export type PromptWishTarget = {
   id: string;
   title: string;
   prompt: string;
   images: Attachment[];
+  mode?: WishPromptMode;
+  feedbackId?: string;
+  roundNo?: number;
+  selection?: string;
   draftFeedback?: string;
   activeFeedbackId?: string;
   fromFeedbackComposer?: boolean;
 };
+
+const EXPLAIN_QUICK_QUESTIONS: { zh: string; en: string }[] = [
+  { zh: "全部翻成人话，别讲黑话", en: "Explain everything in plain everyday terms" },
+  { zh: "我该怎么自己验收生效？", en: "How can I verify these changes myself?" },
+  { zh: "有没有潜在风险或遗漏？", en: "Are there any hidden risks or gaps?" },
+];
 
 export function WishPromptModal({
   wish,
@@ -93,6 +105,7 @@ export function WishPromptModal({
 }) {
   const { t, locale } = useLanguage();
   const zh = locale === "zh-CN";
+  const [mode, setMode] = useState<WishPromptMode>(wish.mode ?? "refine");
   const [promptText, setPromptText] = useState(wish.prompt);
   const [question, setQuestion] = useState("");
   const [replyDraft, setReplyDraft] = useState("");
@@ -103,16 +116,25 @@ export function WishPromptModal({
   const [isStitching, setIsStitching] = useState(false);
   const [copiedImage, setCopiedImage] = useState(false);
 
-  async function regeneratePrompt() {
+  async function regeneratePrompt(overrideMode?: WishPromptMode, overrideQuestion?: string) {
+    const nextMode = overrideMode ?? mode;
+    const nextQuestion = overrideQuestion !== undefined ? overrideQuestion : question;
     setIsUpdating(true);
     try {
       const params = new URLSearchParams();
-      if (question.trim()) params.set("question", question.trim());
-      if (wish.draftFeedback?.trim()) {
+      params.set("mode", nextMode);
+      params.set("locale", locale);
+      if (nextQuestion.trim()) params.set("question", nextQuestion.trim());
+      if (nextMode === "refine" && wish.draftFeedback?.trim()) {
         params.set("draft_feedback", wish.draftFeedback.trim().slice(0, 3500));
       }
-      const qs = params.toString() ? `?${params.toString()}` : "";
-      const data = await api<{ prompt: string }>(`/wishes/${wish.id}/prompt${qs}`);
+      if (nextMode === "explain" && wish.feedbackId) {
+        params.set("feedback_id", wish.feedbackId);
+      }
+      if (nextMode === "explain" && wish.selection?.trim()) {
+        params.set("selection", wish.selection.trim().slice(0, 2800));
+      }
+      const data = await api<{ prompt: string }>(`/wishes/${wish.id}/prompt?${params.toString()}`);
       setPromptText(data.prompt);
       setCopied(false);
     } catch (failure) {
@@ -120,6 +142,13 @@ export function WishPromptModal({
     } finally {
       setIsUpdating(false);
     }
+  }
+
+  function switchMode(nextMode: WishPromptMode) {
+    if (nextMode === mode) return;
+    setMode(nextMode);
+    setQuestion("");
+    void regeneratePrompt(nextMode, "");
   }
 
   async function copyPrompt() {
@@ -148,12 +177,12 @@ export function WishPromptModal({
     }
   }
 
-  async function stitchAndHandle(mode: "copy" | "download") {
+  async function stitchAndHandle(action: "copy" | "download") {
     if (!wish.images.length) return;
     setIsStitching(true);
     try {
       const blob = await composeStitchedImagesBlob(wish.images);
-      if (mode === "copy" && typeof ClipboardItem !== "undefined" && navigator.clipboard?.write) {
+      if (action === "copy" && typeof ClipboardItem !== "undefined" && navigator.clipboard?.write) {
         try {
           await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);
           setCopiedImage(true);
@@ -201,6 +230,13 @@ export function WishPromptModal({
     }
   }
 
+  const isExplain = mode === "explain";
+  const modalTitle = isExplain
+    ? wish.roundNo
+      ? t("问 Web AI · 解读 Round #{0} 做了什么", wish.roundNo)
+      : t("问 Web AI · 解读 Agent 做了什么")
+    : t("问 Web AI · 梳理痛点与感受");
+
   const feedbackButtonLabel = wish.fromFeedbackComposer
     ? t("回填到体验反馈框")
     : wish.activeFeedbackId
@@ -210,13 +246,72 @@ export function WishPromptModal({
         : "Fill into feedback box";
 
   return (
-    <Modal title={t("问 Web AI · 梳理痛点与感受")} onClose={onClose}>
+    <Modal title={modalTitle} onClose={onClose}>
       <div className="doc-webai-modal">
+        <div className="wishlist-prompt-modes" role="tablist" aria-label={t("问 Web AI 模式")}>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={isExplain}
+            className={`wishlist-prompt-mode-btn ${isExplain ? "is-active" : ""}`}
+            disabled={isUpdating}
+            onClick={() => switchMode("explain")}
+          >
+            <BookOpen size={13} aria-hidden="true" />
+            <span>{t("解读 Agent 做了什么")}</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={!isExplain}
+            className={`wishlist-prompt-mode-btn ${!isExplain ? "is-active" : ""}`}
+            disabled={isUpdating}
+            onClick={() => switchMode("refine")}
+          >
+            <Sparkles size={13} aria-hidden="true" />
+            <span>{t("梳理痛点与感受")}</span>
+          </button>
+        </div>
+
         <p className="muted">
-          {t(
-            "只让 Web AI 帮你把「现象、痛点与真实感受」说清楚，不写任何技术方案——实现与验收全权交由后续 Agent 自动完成。",
-          )}
+          {isExplain
+            ? t("把 Agent 的完整交付记录打包发给 Web AI，用大白话帮你拆解改了什么、术语什么意思以及怎么自己验收。")
+            : t(
+                "只让 Web AI 帮你把「现象、痛点与真实感受」说清楚，不写任何技术方案——实现与验收全权交由后续 Agent 自动完成。",
+              )}
         </p>
+
+        {isExplain && wish.selection && (
+          <blockquote className="doc-ai-focus-quote">
+            <strong>{t("重点解读划选片段")}</strong>
+            <p>{wish.selection}</p>
+          </blockquote>
+        )}
+
+        {isExplain && (
+          <div className="wishlist-explain-chips" aria-label={t("快捷追问")}>
+            {EXPLAIN_QUICK_QUESTIONS.map((chip) => {
+              const label = zh ? chip.zh : chip.en;
+              const active = question.trim() === label;
+              return (
+                <button
+                  key={chip.en}
+                  type="button"
+                  className={`wishlist-explain-chip ${active ? "is-active" : ""}`}
+                  disabled={isUpdating}
+                  onClick={() => {
+                    const nextQ = active ? "" : label;
+                    setQuestion(nextQ);
+                    void regeneratePrompt("explain", nextQ);
+                  }}
+                >
+                  {label}
+                </button>
+              );
+            })}
+          </div>
+        )}
+
         <div className="wishlist-prompt-question">
           <input
             className="field"
@@ -229,7 +324,11 @@ export function WishPromptModal({
                 void regeneratePrompt();
               }
             }}
-            placeholder={t("想重点表达哪种不舒服或期望感受？（可选）")}
+            placeholder={
+              isExplain
+                ? t("哪句改动或术语没看懂？输入追问（可选）")
+                : t("想重点表达哪种不舒服或期望感受？（可选）")
+            }
             aria-label={t("补充提问（可选）")}
           />
           <button
@@ -278,7 +377,21 @@ export function WishPromptModal({
           <summary>{t("预览将发送给 Web AI 的完整提示词")}</summary>
           <pre className="doc-webai-prompt-pre">{promptText}</pre>
         </details>
-        {canEdit && (onApplyFeedback || onApplySpec) && (
+
+        {isExplain && canEdit && (
+          <div className="wishlist-explain-footer">
+            <button
+              type="button"
+              className="text-button"
+              onClick={() => switchMode("refine")}
+            >
+              <Sparkles size={13} />
+              {t("看懂后想继续让 Agent 改？切到「梳理痛点与感受」→")}
+            </button>
+          </div>
+        )}
+
+        {!isExplain && canEdit && (onApplyFeedback || onApplySpec) && (
           <div className="wishlist-prompt-apply">
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
               <span className="form-label" style={{ margin: 0 }}>

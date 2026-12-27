@@ -820,13 +820,136 @@ class WishStore:
             raise HTTPException(404, "附件文件已丢失。") from error
 
 
+def _build_explain_prompt(
+    wish: dict,
+    all_attachments: list[dict],
+    image_attachments: list[dict],
+    question: str = "",
+    feedback_id: str = "",
+    selection: str = "",
+    locale: str = "zh-CN",
+) -> str:
+    """Copy-ready prompt asking Web AI to translate Agent work & technical changes into plain language."""
+    is_en = (locale or "").lower().startswith("en")
+    feedbacks = list(wish.get("feedbacks") or [])
+    target_round_no = 0
+    target_fb = None
+    if feedback_id.strip():
+        for idx, fb in enumerate(feedbacks, start=1):
+            if str(fb.get("id") or "") == feedback_id.strip():
+                target_fb = fb
+                target_round_no = idx
+                break
+
+    if is_en:
+        lines = [
+            f"# Understand What the Agent Did ({wish['title']})",
+            "",
+            "You are explaining a software engineering delivery inside TorchCode to the site owner.",
+            "Please explain **clearly in plain, jargon-free language** so I can immediately understand what changed and why it matters:",
+            "1. **One-Sentence Plain Summary**: What problem did the Agent actually solve and what changed?",
+            "2. **Decode Technical Terms & Changes**: Translate code/architecture/CSS/API jargon, file changes, and metrics into intuitive everyday concepts (if I highlighted a specific excerpt below, explain that excerpt first).",
+            "3. **Real User Impact & How to Verify**: What feels different when I use the site, and where should I click/look to verify it myself?",
+            "4. **Caveats or Follow-up Questions (Optional)**: Mention any hidden trade-offs, gaps, or smart follow-up questions worth asking the Agent; skip if none.",
+            "",
+            f"**Wish Metadata**: scope `{wish['scope']}` | status `{wish['status']}` | model `{wish.get('claimed_by_model') or '—'}`",
+        ]
+        if selection.strip():
+            lines += ["", "## Highlighted Excerpt (Explain This First)", f"> {selection.strip()[:3000]}"]
+        if question.strip():
+            lines += ["", f"**My Specific Question**: {question.strip()}"]
+        if wish.get("spec_md"):
+            lines += ["", "## Original Wish / Goal", "```markdown", wish["spec_md"][:MAX_SPEC_CHARS], "```"]
+        if target_fb is not None:
+            lines += ["", f"## Target Iteration: Round #{target_round_no}"]
+            feel_text = str(target_fb.get("feel") or "").strip()
+            if feel_text:
+                lines += ["### My Feedback", feel_text]
+            reply_text = str(target_fb.get("agent_reply") or "").strip()
+            if reply_text:
+                lines += [f"### Agent Delivery Reply ({target_fb.get('resolved_by_model') or wish.get('claimed_by_model') or 'Agent'})", reply_text]
+            if wish.get("notes", "").strip() and wish["notes"].strip() != reply_text:
+                lines += ["", "## Initial Delivery Summary (Context)", wish["notes"].strip()[:2500]]
+        else:
+            if wish.get("notes", "").strip():
+                lines += ["", "## Agent Delivery Summary", wish["notes"].strip()]
+            if feedbacks:
+                lines += ["", "## Multi-Round Feedback & Agent Replies"]
+                for idx, fb in enumerate(feedbacks, start=1):
+                    feel_text = str(fb.get("feel") or "").strip()
+                    reply_text = str(fb.get("agent_reply") or "").strip()
+                    if feel_text:
+                        lines += [f"### Round #{idx} · User Feedback", feel_text]
+                    if reply_text:
+                        lines += [f"### Round #{idx} · Agent Delivery Reply", reply_text]
+        if image_attachments:
+            lines += ["", f"## Screenshots ({len(image_attachments)} attached; pasted alongside if needed)"]
+            for item in image_attachments:
+                lines.append(f"- {item['filename']}")
+        return "\n".join(lines)
+
+    lines = [
+        f"# 帮我解读 Agent 这次做了什么（{wish['title']}）",
+        "",
+        "你是我的技术解说伙伴。下面是一条 TorchCode 许愿的原始需求和 Agent 交付记录，里面可能包含不少代码、架构或工程术语。",
+        "请用**通俗、直白、不绕弯的人话**帮我彻底看懂：",
+        "1. **一句话人话总结**：Agent 这次到底帮我改了什么、解决了什么痛点？",
+        "2. **专业名词与改动拆解**：把交付里提到的代码模块、工程术语、文件改动和数据变化翻成大白话（如果下方有「我划选的重点片段」，请最先重点解释那一段）。",
+        "3. **实际体验变化 & 怎么自己验收**：我打开网站哪个页面、点哪里、看什么现象，就能亲眼确认它生效了？",
+        "4. **潜在边界或值得追问的点（可选）**：有没有潜在副作用、没覆盖到的角落，或建议我下一轮追问 Agent 的问题？没有就略过。",
+        "",
+        f"**许愿信息**：范围 `{wish['scope']}` ｜ 状态 `{wish['status']}` ｜ 执行模型 `{wish.get('claimed_by_model') or '—'}`",
+    ]
+    if selection.strip():
+        lines += ["", "## 我划选的重点片段（请优先重点解释这段）", f"> {selection.strip()[:3000]}"]
+    if question.strip():
+        lines += ["", f"**我最想弄明白的问题**：{question.strip()}"]
+    if wish.get("spec_md"):
+        lines += ["", "## 原始许愿背景", "```markdown", wish["spec_md"][:MAX_SPEC_CHARS], "```"]
+    if target_fb is not None:
+        lines += ["", f"## 本次重点解读：Round #{target_round_no}"]
+        feel_text = str(target_fb.get("feel") or "").strip()
+        if feel_text:
+            lines += ["### 我当时提的体验反馈", feel_text]
+        reply_text = str(target_fb.get("agent_reply") or "").strip()
+        if reply_text:
+            lines += [f"### Agent 本轮交付说明（{target_fb.get('resolved_by_model') or wish.get('claimed_by_model') or 'Agent'}）", reply_text]
+        if wish.get("notes", "").strip() and wish["notes"].strip() != reply_text:
+            lines += ["", "## 首轮交付背景（参考）", wish["notes"].strip()[:2500]]
+    else:
+        if wish.get("notes", "").strip():
+            lines += ["", "## Agent 交付说明", wish["notes"].strip()]
+        if feedbacks:
+            lines += ["", "## 多轮反馈与 Agent 交付记录"]
+            for idx, fb in enumerate(feedbacks, start=1):
+                feel_text = str(fb.get("feel") or "").strip()
+                reply_text = str(fb.get("agent_reply") or "").strip()
+                if feel_text:
+                    lines += [f"### Round #{idx} · 我的反馈", feel_text]
+                if reply_text:
+                    lines += [f"### Round #{idx} · Agent 交付回复", reply_text]
+    if image_attachments:
+        lines += ["", f"## 相关截图（共 {len(image_attachments)} 张，如需对照画面我会贴在消息里）"]
+        for item in image_attachments:
+            lines.append(f"- {item['filename']}")
+    elif all_attachments:
+        lines += ["", "## 附件"]
+        for item in all_attachments:
+            lines.append(f"- {item['filename']}（{item['mime_type']}，{item['size_bytes']} 字节）")
+    return "\n".join(lines)
+
+
 def build_wish_prompt(
     wish: dict,
     attachments: list[dict],
     question: str = "",
     draft_feedback: str = "",
+    mode: Literal["refine", "explain"] = "refine",
+    feedback_id: str = "",
+    selection: str = "",
+    locale: str = "zh-CN",
 ) -> str:
-    """Copy-ready prompt that asks Web AI to clarify ONLY problem, feeling & expected UX (never solutions)."""
+    """Copy-ready prompt for Web AI: either clarify feeling/pain-points ('refine') or decode Agent work ('explain')."""
     feedbacks = list(wish.get("feedbacks") or [])
     seen_att_ids: set[str] = set()
     all_attachments: list[dict] = []
@@ -838,8 +961,55 @@ def build_wish_prompt(
             seen_att_ids.add(aid)
         all_attachments.append(item)
     image_attachments = [item for item in all_attachments if str(item.get("mime_type", "")).startswith("image/")]
+    if mode == "explain":
+        return _build_explain_prompt(
+            wish,
+            all_attachments,
+            image_attachments,
+            question=question,
+            feedback_id=feedback_id,
+            selection=selection,
+            locale=locale,
+        )
     active_feedback = next((fb for fb in reversed(feedbacks) if fb.get("status") == "active"), None)
     has_new_feedback = bool(draft_feedback.strip() or active_feedback)
+    if (locale or "").lower().startswith("en"):
+        lines = [
+            f"# Clarify Wish Pain Points & Feel ({wish['title']})",
+            "",
+            "**Strict Boundaries**:",
+            "1. **Focus ONLY on symptoms, pain points, and desired user feel — NO technical implementation plans**: do not write code, filenames, CSS/API designs, or step-by-step architecture; the Agent owns all implementation and verification.",
+            "2. **Short & crisp**: skip filler; keep each bullet <= 2–3 sentences with key pain points bolded.",
+            "",
+            f"**Wish Info**: scope `{wish['scope']}` | priority `{wish['priority']}` | status `{wish['status']}`",
+        ]
+        if question.strip():
+            lines += ["", f"**Specific feel I want to articulate**: {question.strip()}"]
+        lines += [
+            "",
+            "Please organize this into a crisp description of **pain points, feel, and expected experience** ready to paste back to the Agent:",
+            "1. **Current friction**: what feels awkward, slow, inconsistent, or confusing (call out visual issues directly if I pasted screenshots).",
+            "2. **Ideal experience**: what should feel right at first glance and during interaction (feel & outcome only).",
+            "3. **Ambiguities to clarify (optional)**: at most 1–2 short questions if anything is genuinely unclear; omit otherwise.",
+        ]
+        if wish.get("spec_md"):
+            lines += ["", "## Original Idea & Context", "```markdown", wish["spec_md"][:MAX_SPEC_CHARS], "```"]
+        if feedbacks or draft_feedback.strip():
+            lines += ["", "## Feedback & Iteration History"]
+            for idx, fb in enumerate(feedbacks, start=1):
+                feel_text = str(fb.get("feel") or "").strip()
+                if feel_text:
+                    lines += [f"### Round #{idx} ({fb.get('status') or 'active'})", feel_text]
+                reply_text = str(fb.get("agent_reply") or "").strip()
+                if reply_text:
+                    lines.append(f"> Agent delivery: {reply_text[:400]}")
+            if draft_feedback.strip():
+                lines += ["### Latest Draft Feedback", draft_feedback.strip()[:4000]]
+        if image_attachments:
+            lines += ["", f"## Screenshots ({len(image_attachments)} stitched via Copy Stitched Image)"]
+            for item in image_attachments:
+                lines.append(f"- {item['filename']}")
+        return "\n".join(lines)
     lines = [
         f"# 许愿体验梳理（{wish['title']}）",
         "",
@@ -1032,13 +1202,29 @@ def create_wish_router(store: WishStore, agent_token: str = "") -> APIRouter:
         request: Request,
         question: str = Query(default="", max_length=2000),
         draft_feedback: str = Query(default="", max_length=8000),
+        mode: Literal["refine", "explain"] = Query(default="refine"),
+        feedback_id: str = Query(default="", max_length=64),
+        selection: str = Query(default="", max_length=3000),
+        locale: str = Query(default="zh-CN", max_length=16),
     ):
         guard(request, False)
         snapshot = store.snapshot()
         wish = next((item for item in snapshot["wishes"] if item["id"] == wish_id), None)
         if wish is None:
             raise HTTPException(404, "许愿不存在，可能已被删除。")
-        return JSONResponse({"prompt": build_wish_prompt(wish, wish["attachments"], question, draft_feedback)})
+        return JSONResponse({
+            "mode": mode,
+            "prompt": build_wish_prompt(
+                wish,
+                wish["attachments"],
+                question=question,
+                draft_feedback=draft_feedback,
+                mode=mode,
+                feedback_id=feedback_id,
+                selection=selection,
+                locale=locale,
+            ),
+        })
 
     @router.patch("/{wish_id}")
     def update_wish(wish_id: str, body: WishUpdate, request: Request):
