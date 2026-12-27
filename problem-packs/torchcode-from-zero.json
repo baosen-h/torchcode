@@ -200,7 +200,8 @@
           "torchcode-build.wish-round-reply-merge",
           "torchcode-build.production-readiness-gate",
           "torchcode-build.studio-drawing-layer-visibility",
-          "torchcode-build.split-pane-ratio-clamp"
+          "torchcode-build.split-pane-ratio-clamp",
+          "torchcode-build.wcag-contrast-ratio-audit"
         ]
       },
       {
@@ -7431,6 +7432,42 @@
           "name": "极窄或非法宽度安全回退",
           "enabled": true,
           "code": "assert clamp_split_percent(10.0, 400.0, 280.0) == 40.0\nassert clamp_split_percent(90.0, 400.0, 280.0) == 60.0\nassert clamp_split_percent(12.0, 0.0, 280.0) == 50.0"
+        }
+      ]
+    },
+    {
+      "key": "torchcode-build.wcag-contrast-ratio-audit",
+      "title": "实现 WCAG 2.2 AA 文本对比度计算器与合规判定",
+      "title_en": "Implement WCAG 2.2 AA Relative Luminance & Contrast Ratio Auditor",
+      "difficulty": "Easy",
+      "categories": [
+        "Web 开发与数据工程/前端界面与交互设计"
+      ],
+      "description": "根据 W3C WCAG 2.2 AA 规范，普通文本与背景的对比度需达到 `>= 4.5`，大号文本（`>= 24px` 或加粗 `>= 18.66px`）需达到 `>= 3.0`。请实现 `wcag_contrast_check(fg_rgb, bg_rgb, is_large=False)`：\n- 将通道值 `c ∈ [0, 255]` 归一化为 `s = c / 255`，线性化为 `s / 12.92`（若 `s <= 0.03928`）否则 `((s + 0.055) / 1.055) ** 2.4`；\n- 计算相对亮度 `L = 0.2126 * R + 0.7152 * G + 0.0722 * B`；\n- 对比度 `ratio = (max(L1, L2) + 0.05) / (min(L1, L2) + 0.05)`（保留 2 位小数）；\n- 返回 `{\"ratio\": float, \"passes_aa\": bool}`。\n\n### 函数签名\n```python\ndef wcag_contrast_check(\n    fg_rgb: tuple[int, int, int],\n    bg_rgb: tuple[int, int, int],\n    is_large: bool = False,\n) -> dict:\n    pass\n```\n\n### 行为要求\n- 阈值：`is_large=True` 为 `3.0`，否则为 `4.5`。\n- 判定 `passes_aa` 使用未舍入的精确 `ratio >= threshold`。",
+      "description_en": "Per W3C WCAG 2.2 AA, normal text requires a contrast ratio >= 4.5 and large text (>= 24px or bold >= 18.66px) requires >= 3.0. Implement `wcag_contrast_check(fg_rgb, bg_rgb, is_large=False)`:\n- Normalize each channel `s = c / 255` and linearize to `s / 12.92` if `s <= 0.03928` else `((s + 0.055) / 1.055) ** 2.4`;\n- Compute relative luminance `L = 0.2126 * R + 0.7152 * G + 0.0722 * B`;\n- Compute `ratio = (max(L1, L2) + 0.05) / (min(L1, L2) + 0.05)` (rounded to 2 decimals in output);\n- Return `{\"ratio\": float, \"passes_aa\": bool}`.\n\n### Signature\n```python\ndef wcag_contrast_check(\n    fg_rgb: tuple[int, int, int],\n    bg_rgb: tuple[int, int, int],\n    is_large: bool = False,\n) -> dict:\n    pass\n```\n\n### Requirements\n- Threshold is `3.0` when `is_large=True`, otherwise `4.5`.\n- Evaluate `passes_aa` against the exact unrounded ratio.",
+      "examples": [
+        {
+          "input": "wcag_contrast_check((214, 214, 222), (253, 254, 254))",
+          "output": "{'ratio': 1.44, 'passes_aa': False}",
+          "explanation": "浅灰字配纯白底对比度仅 1.44:1，远低于 WCAG AA 4.5:1 标准。",
+          "explanation_en": "Pale gray on white yields 1.44:1, failing WCAG AA 4.5:1."
+        }
+      ],
+      "initial_code": "# ✏️ YOUR IMPLEMENTATION HERE\n\ndef wcag_contrast_check(\n    fg_rgb: tuple[int, int, int],\n    bg_rgb: tuple[int, int, int],\n    is_large: bool = False,\n) -> dict:\n    pass\n",
+      "solution": "### 核心思路\n按 sRGB 线性化公式求前景与背景相对亮度，套用 WCAG 对比度公式并按字号阈值判定。\n\n### 完整代码\n```python\ndef _relative_luminance(rgb: tuple[int, int, int]) -> float:\n    lin = []\n    for c in rgb:\n        s = c / 255.0\n        lin.append(s / 12.92 if s <= 0.03928 else ((s + 0.055) / 1.055) ** 2.4)\n    return 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2]\n\ndef wcag_contrast_check(\n    fg_rgb: tuple[int, int, int],\n    bg_rgb: tuple[int, int, int],\n    is_large: bool = False,\n) -> dict:\n    l1 = _relative_luminance(fg_rgb)\n    l2 = _relative_luminance(bg_rgb)\n    ratio = (max(l1, l2) + 0.05) / (min(l1, l2) + 0.05)\n    threshold = 3.0 if is_large else 4.5\n    return {\"ratio\": round(ratio, 2), \"passes_aa\": ratio >= threshold}\n```\n\n### 复杂度分析\n时间 `O(1)`，空间 `O(1)`。",
+      "solution_en": "### Core Idea\nLinearize sRGB channels to compute relative luminance for both colors, apply the WCAG contrast ratio formula, and check against the AA threshold.\n\n### Complete Code\n```python\ndef _relative_luminance(rgb: tuple[int, int, int]) -> float:\n    lin = []\n    for c in rgb:\n        s = c / 255.0\n        lin.append(s / 12.92 if s <= 0.03928 else ((s + 0.055) / 1.055) ** 2.4)\n    return 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2]\n\ndef wcag_contrast_check(\n    fg_rgb: tuple[int, int, int],\n    bg_rgb: tuple[int, int, int],\n    is_large: bool = False,\n) -> dict:\n    l1 = _relative_luminance(fg_rgb)\n    l2 = _relative_luminance(bg_rgb)\n    ratio = (max(l1, l2) + 0.05) / (min(l1, l2) + 0.05)\n    threshold = 3.0 if is_large else 4.5\n    return {\"ratio\": round(ratio, 2), \"passes_aa\": ratio >= threshold}\n```\n\n### Complexity Analysis\nTime `O(1)`, space `O(1)`.",
+      "test_cases": [
+        {
+          "id": "catches_pale_gray_on_white",
+          "name": "准确拦截浅灰配白底的不达标组合",
+          "enabled": true,
+          "code": "res = wcag_contrast_check((214, 214, 222), (253, 254, 254))\nassert res['passes_aa'] is False\nassert 1.4 <= res['ratio'] <= 1.5"
+        },
+        {
+          "id": "passes_slate_on_white",
+          "name": "修复后的深板岩色在浅色模式下通过 WCAG AA",
+          "enabled": true,
+          "code": "res = wcag_contrast_check((51, 65, 85), (253, 254, 254))\nassert res['passes_aa'] is True\nassert res['ratio'] >= 10.0"
         }
       ]
     }

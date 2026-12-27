@@ -218,6 +218,20 @@
   ],
   "changes": [
     {
+      "id": "light-mode-wcag-contrast-and-asset-cleanup",
+      "date": "2026-12-27",
+      "title": {
+        "zh-CN": "修复浅色模式 7 处 WCAG 2.2 AA 文本对比度缺陷、清理 1.13 MB 废弃图片与无用依赖并补齐 Manifest/Robots",
+        "en": "Fix 7 Light-Mode WCAG 2.2 AA contrast failures, prune 1.13 MB orphaned assets & unused allotment dep, and add manifest/robots"
+      },
+      "summary": {
+        "zh-CN": "响应许愿 `dc1ec1ec6596` 第 6 轮无偏见商业发布审计：1) 用真实 Chrome 逐元素计算暗/浅双主题 WCAG 2.2 AA 对比度，揪出并修复浅色模式 7 处严重可读性缺陷——题库侧栏「主题分类」（1.43:1→10.3:1）、做题页「环境选择」（1.91:1→10.3:1）、「加载中…」（2.07:1→7.6:1）、「提示」（2.08:1→7.3:1）、题号/保存状态（3.5:1→7.6:1）与项目库空态副文（2.78:1→7.6:1）；2) 清理已退役 `/daily` 功能遗留的 16 张零引用静态图片（`web/public/daily/`，-1.13 MB）并从 `web/package.json` 卸载第 5 轮已替换的无用依赖 `allotment`；3) 新增标准商用 Web 发现与安装端点 `web/src/app/manifest.ts`（`/manifest.webmanifest`）与 `web/src/app/robots.ts`（`/robots.txt`），并纳入 `scripts/e2e_ui_test.py` 自动化门禁。",
+        "en": "Addressed Round 6 production readiness audit on wish `dc1ec1ec6596`: (1) ran real Chrome computed WCAG 2.2 AA contrast checks in dark & light modes and fixed 7 Light-Mode readability failures (`.sidebar-heading` 1.43:1→10.3:1, `.runtime-picker` 1.91:1→10.3:1, `.loading-state` 2.07:1→7.6:1, `.task-hint summary` 2.08:1→7.3:1, `.number-column`/`.task-number`/`.save-indicator` 3.5:1→7.6:1, `.projects-empty-card p` 2.78:1→7.6:1); (2) deleted 16 zero-reference legacy images under `web/public/daily/` (-1.13 MB) and uninstalled unused `allotment` from `web/package.json`; (3) added `web/src/app/manifest.ts` (`/manifest.webmanifest`) and `web/src/app/robots.ts` (`/robots.txt`) with automated E2E verification."
+      },
+      "problemKey": "torchcode-build.wcag-contrast-ratio-audit",
+      "problemId": "custom_381a3405501e5ba1ac301fdb940c3554"
+    },
+    {
       "id": "cwv-cls-elimination-and-sqlite-hardening",
       "date": "2026-12-27",
       "title": {

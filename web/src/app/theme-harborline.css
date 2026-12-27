@@ -1798,3 +1798,36 @@ html[data-theme="light"] .architecture-change-body strong {
 html[data-theme="light"] .architecture-change-body p {
   color: #334155;
 }
+
+/* WCAG 2.2 AA Light-Mode Text Contrast Hardening (>= 4.5:1 on white/slate surfaces) */
+html[data-theme="light"] .sidebar-heading,
+html[data-theme="light"] .sidebar-heading span,
+html[data-theme="light"] .sidebar-heading a {
+  color: #334155;
+}
+html[data-theme="light"] .category-link > span:last-child {
+  color: #334155;
+}
+html[data-theme="light"] .number-column,
+html[data-theme="light"] .task-number,
+html[data-theme="light"] .save-indicator,
+html[data-theme="light"] .loading-state,
+html[data-theme="light"] .dialog-loading,
+html[data-theme="light"] .projects-empty-card p {
+  color: #475569;
+}
+html[data-theme="light"] .runtime-picker {
+  color: #334155;
+}
+html[data-theme="light"] .runtime-picker:hover {
+  color: #0f172a;
+}
+html[data-theme="light"] .task-hint {
+  border-top-color: #e2e8f0;
+}
+html[data-theme="light"] .task-hint summary {
+  color: #9a3412;
+}
+html[data-theme="light"] .task-hint summary:hover {
+  color: #7c2d12;
+}

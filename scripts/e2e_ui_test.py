@@ -526,11 +526,20 @@ def test_production_readiness_standards(page: Page, base_url: str, api_base: str
     ):
         assert api_headers.get(key) == expected, f"API header {key} mismatch: {api_headers.get(key)!r}"
 
-    # 2. Branded 404 resilience screen (not raw Next.js white 404)
+    # 2. Branded 404 resilience screen + PWA manifest & robots.txt discovery endpoints
     not_found_resp = page.goto(f"{base_url}/nonexistent-e2e-404-route", wait_until="networkidle")
     assert not_found_resp is not None and not_found_resp.status == 404
     assert page.locator("main.resilience-page").is_visible(), "Missing branded 404 resilience page"
     assert page.locator(".resilience-actions a[href='/']").is_visible(), "Missing home recovery CTA on 404 page"
+
+    with urllib.request.urlopen(f"{base_url}/manifest.webmanifest", timeout=5) as m_res:
+        assert m_res.status == 200
+        manifest_data = json.loads(m_res.read().decode("utf-8"))
+        assert manifest_data.get("name") == "TorchCode"
+    with urllib.request.urlopen(f"{base_url}/robots.txt", timeout=5) as r_res:
+        assert r_res.status == 200
+        robots_txt = r_res.read().decode("utf-8")
+        assert "Disallow: /api/" in robots_txt
 
     # 3. Unique route <title>, WCAG 2.2 AA skip link, target sizes >= 24px, DOM budget <= 1500, zero broken images
     checked_routes = [
