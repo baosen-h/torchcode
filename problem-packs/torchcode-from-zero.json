@@ -203,7 +203,8 @@
           "torchcode-build.split-pane-ratio-clamp",
           "torchcode-build.wcag-contrast-ratio-audit",
           "torchcode-build.css-bundle-route-partitioner",
-          "torchcode-build.responsive-header-wrap-budget"
+          "torchcode-build.responsive-header-wrap-budget",
+          "torchcode-build.light-mode-wallpaper-scrim-luminance"
         ]
       },
       {
@@ -7542,6 +7543,42 @@
           "name": "换行后第二行独占 362px 宽不再挤压",
           "enabled": true,
           "code": "res = check_header_layout(390, 96, 220, [64, 64, 64, 72, 64], gap=12, padding_x=14, wraps=True)\nassert res['is_crushed'] is False\nassert res['nav_avail'] == 362"
+        }
+      ]
+    },
+    {
+      "key": "torchcode-build.light-mode-wallpaper-scrim-luminance",
+      "title": "实现浅色模式壁纸叠层亮度安全校验与透明度自适配",
+      "title_en": "Implement Light-Mode Wallpaper Scrim Luminance & Opacity Clamp",
+      "difficulty": "Easy",
+      "categories": [
+        "Web 开发与数据工程/前端界面与交互设计"
+      ],
+      "description": "当深色壁纸以过高不透明度叠加在浅色画布上时，混合后的背景亮度会骤降导致整屏发灰。给定底色亮度 `canvas_rgb`、壁纸平均色 `wallpaper_rgb`、壁纸不透明度 `wp_alpha` 以及覆盖在壁纸之上的白色柔光纱罩不透明度 `veil_alpha`（纱罩颜色为纯白 `(255, 255, 255)`），按 Alpha 合成顺序先将壁纸叠在画布上：`mid = wp_alpha * wallpaper + (1 - wp_alpha) * canvas`，再将白色纱罩叠在最上方：`out = veil_alpha * 255 + (1 - veil_alpha) * mid`。请实现 `composite_daylight_canvas(canvas_rgb, wallpaper_rgb, wp_alpha, veil_alpha)`：\n- 返回合成后 RGB 三元组（四舍五入取整）及 sRGB 相对亮度 `luminance`（保留 4 位小数）；\n- 判定 `is_crisp_daylight = luminance >= 0.85`（避免浅色背景发灰）。\n\n### 函数签名\n```python\ndef composite_daylight_canvas(\n    canvas_rgb: tuple[int, int, int],\n    wallpaper_rgb: tuple[int, int, int],\n    wp_alpha: float,\n    veil_alpha: float,\n) -> dict:\n    pass\n```\n\n### 行为要求\n- 使用标准 W3C sRGB 线性化公式计算合成后 `out`（未取整浮点通道或取整后均可，按取整后 RGB 计算）的相对亮度。\n- 返回 `{\"rgb\": tuple[int, int, int], \"luminance\": float, \"is_crisp_daylight\": bool}`。",
+      "description_en": "Blending a dark wallpaper onto a light canvas at high opacity drags background luminance down into overcast grey. Given `canvas_rgb`, `wallpaper_rgb`, wallpaper opacity `wp_alpha`, and a white top veil `(255, 255, 255)` of opacity `veil_alpha`, composite in order: `mid = wp_alpha * wallpaper + (1 - wp_alpha) * canvas`, then `out = veil_alpha * 255 + (1 - veil_alpha) * mid`. Implement `composite_daylight_canvas(canvas_rgb, wallpaper_rgb, wp_alpha, veil_alpha)`:\n- Round each channel of `out` to an int tuple `rgb`;\n- Compute W3C sRGB relative luminance of `rgb` (rounded to 4 decimals in output);\n- Set `is_crisp_daylight = luminance >= 0.85` (unrounded).\n\n### Signature\n```python\ndef composite_daylight_canvas(\n    canvas_rgb: tuple[int, int, int],\n    wallpaper_rgb: tuple[int, int, int],\n    wp_alpha: float,\n    veil_alpha: float,\n) -> dict:\n    pass\n```\n\n### Requirements\n- Return `{\"rgb\": tuple[int, int, int], \"luminance\": float, \"is_crisp_daylight\": bool}`.",
+      "examples": [
+        {
+          "input": "composite_daylight_canvas((247, 248, 251), (18, 28, 42), 0.14, 0.80)",
+          "output": "{'rgb': (247, 248, 249), 'luminance': 0.9395, 'is_crisp_daylight': True}",
+          "explanation": "暗色壁纸在 14% 透明度 + 80% 白色柔光纱罩下，合成画布亮度保持 0.94，清透不发灰。",
+          "explanation_en": "A dark wallpaper at 14% opacity under an 80% white veil preserves 0.94 luminance for a crisp daylight canvas."
+        }
+      ],
+      "initial_code": "# ✏️ YOUR IMPLEMENTATION HERE\n\ndef composite_daylight_canvas(\n    canvas_rgb: tuple[int, int, int],\n    wallpaper_rgb: tuple[int, int, int],\n    wp_alpha: float,\n    veil_alpha: float,\n) -> dict:\n    pass\n",
+      "solution": "### 核心思路\n按两层 Alpha 合成公式先算壁纸叠加结果再叠纯白纱罩，四舍五入后套用 WCAG sRGB 线性化公式求相对亮度并校验是否 >= 0.85。\n\n### 完整代码\n```python\ndef composite_daylight_canvas(\n    canvas_rgb: tuple[int, int, int],\n    wallpaper_rgb: tuple[int, int, int],\n    wp_alpha: float,\n    veil_alpha: float,\n) -> dict:\n    out = []\n    for c, w in zip(canvas_rgb, wallpaper_rgb):\n        mid = wp_alpha * w + (1.0 - wp_alpha) * c\n        final = veil_alpha * 255.0 + (1.0 - veil_alpha) * mid\n        out.append(int(round(final)))\n    rgb = (out[0], out[1], out[2])\n    lin = []\n    for ch in rgb:\n        s = ch / 255.0\n        lin.append(s / 12.92 if s <= 0.03928 else ((s + 0.055) / 1.055) ** 2.4)\n    lum = 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2]\n    return {\"rgb\": rgb, \"luminance\": round(lum, 4), \"is_crisp_daylight\": lum >= 0.85}\n```\n\n### 复杂度分析\n时间 `O(1)`，空间 `O(1)`。",
+      "solution_en": "### Core Idea\nComposite the wallpaper over the base canvas, then composite the white sunlit veil on top, round channels, and compute WCAG relative luminance.\n\n### Complete Code\n```python\ndef composite_daylight_canvas(\n    canvas_rgb: tuple[int, int, int],\n    wallpaper_rgb: tuple[int, int, int],\n    wp_alpha: float,\n    veil_alpha: float,\n) -> dict:\n    out = []\n    for c, w in zip(canvas_rgb, wallpaper_rgb):\n        mid = wp_alpha * w + (1.0 - wp_alpha) * c\n        final = veil_alpha * 255.0 + (1.0 - veil_alpha) * mid\n        out.append(int(round(final)))\n    rgb = (out[0], out[1], out[2])\n    lin = []\n    for ch in rgb:\n        s = ch / 255.0\n        lin.append(s / 12.92 if s <= 0.03928 else ((s + 0.055) / 1.055) ** 2.4)\n    lum = 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2]\n    return {\"rgb\": rgb, \"luminance\": round(lum, 4), \"is_crisp_daylight\": lum >= 0.85}\n```\n\n### Complexity Analysis\nTime `O(1)`, space `O(1)`.",
+      "test_cases": [
+        {
+          "id": "catches_muddy_grey_wallpaper_bleed",
+          "name": "准确拦截高透明度暗壁纸导致的浅色模式发灰",
+          "enabled": true,
+          "code": "res = composite_daylight_canvas((245, 247, 250), (18, 28, 42), 0.45, 0.30)\nassert res['is_crisp_daylight'] is False\nassert res['luminance'] < 0.65"
+        },
+        {
+          "id": "passes_sunlit_daylight_veil",
+          "name": "收敛壁纸透明度并叠日光纱罩后保持明快画布亮度",
+          "enabled": true,
+          "code": "res = composite_daylight_canvas((247, 248, 251), (18, 28, 42), 0.14, 0.80)\nassert res['is_crisp_daylight'] is True\nassert res['luminance'] >= 0.90"
         }
       ]
     }

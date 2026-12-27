@@ -2185,13 +2185,13 @@ dialog.modal[open]::backdrop {
     linear-gradient(180deg, rgba(11, 12, 14, 0.48) 0%, rgba(11, 12, 14, 0.22) 38%, rgba(11, 12, 14, 0.62) 100%);
 }
 html[data-theme="light"] .tc-ambient-wallpaper {
-  opacity: clamp(0.28, var(--tc-wallpaper-opacity, 0.42), 0.72);
-  filter: saturate(1.06) contrast(1.02);
+  opacity: clamp(0.06, calc(var(--tc-wallpaper-opacity, 0.36) * 0.28), 0.18);
+  filter: brightness(1.3) saturate(1.2) contrast(0.9);
 }
 html[data-theme="light"] .tc-ambient-wallpaper::after {
   background:
-    radial-gradient(ellipse at 50% 24%, rgba(255, 255, 255, 0.22) 0%, rgba(244, 246, 249, 0.56) 100%),
-    linear-gradient(180deg, rgba(248, 250, 252, 0.46) 0%, rgba(248, 250, 252, 0.26) 44%, rgba(244, 246, 249, 0.58) 100%);
+    radial-gradient(ellipse 75% 42% at 15% 0%, rgba(255, 255, 255, 0.84) 0%, rgba(248, 250, 252, 0.7) 100%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.86) 0%, rgba(250, 251, 253, 0.74) 45%, rgba(247, 248, 251, 0.88) 100%);
 }
 html[data-has-wallpaper="true"] .site-header,
 html[data-has-wallpaper="true"] main {
@@ -2209,8 +2209,9 @@ html[data-has-wallpaper="true"] .library-scroll {
   background: transparent;
 }
 html[data-theme="light"][data-has-wallpaper="true"] .site-header {
-  background: rgba(255, 255, 255, 0.8);
-  border-bottom-color: rgba(15, 23, 42, 0.1);
+  background: rgba(255, 255, 255, 0.96);
+  border-bottom-color: rgba(15, 23, 42, 0.08);
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.03);
 }
 html[data-theme="light"][data-has-wallpaper="true"] .home-metric-card,
 html[data-theme="light"][data-has-wallpaper="true"] .home-panel,
@@ -2229,26 +2230,29 @@ html[data-theme="light"][data-has-wallpaper="true"] .study-card,
 html[data-theme="light"][data-has-wallpaper="true"] .study-focus-hero,
 html[data-theme="light"][data-has-wallpaper="true"] .problem-panel,
 html[data-theme="light"][data-has-wallpaper="true"] .category-sidebar,
+html[data-theme="light"][data-has-wallpaper="true"] .category-management-panel,
+html[data-theme="light"][data-has-wallpaper="true"] .env-v2-card,
 html[data-theme="light"][data-has-wallpaper="true"] .visual-card {
-  background: rgba(255, 255, 255, 0.84);
-  backdrop-filter: blur(14px);
-  border-color: rgba(15, 23, 42, 0.12);
+  background: rgba(255, 255, 255, 0.97);
+  backdrop-filter: blur(12px);
+  border-color: rgba(15, 23, 42, 0.09);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 8px 24px -12px rgba(15, 23, 42, 0.1);
 }
-html[data-has-wallpaper="true"] .home-metric-card,
-html[data-has-wallpaper="true"] .home-panel,
-html[data-has-wallpaper="true"] .home-heatmap-card,
-html[data-has-wallpaper="true"] .architecture-board,
-html[data-has-wallpaper="true"] .wishlist-detail,
-html[data-has-wallpaper="true"] .wishlist-detail-surface,
-html[data-has-wallpaper="true"] .wishlist-compose-card,
-html[data-has-wallpaper="true"] .wishlist-list-toolbar,
-html[data-has-wallpaper="true"] .wishlist-commit-group,
-html[data-has-wallpaper="true"] .wishlist-quota-stepper,
-html[data-has-wallpaper="true"] .project-card,
-html[data-has-wallpaper="true"] .bookshelf-table-wrap,
-html[data-has-wallpaper="true"] .book-card,
-html[data-has-wallpaper="true"] .bookshelf-quota-pill,
-html[data-has-wallpaper="true"] .visual-card {
+html[data-theme="dark"][data-has-wallpaper="true"] .home-metric-card,
+html[data-theme="dark"][data-has-wallpaper="true"] .home-panel,
+html[data-theme="dark"][data-has-wallpaper="true"] .home-heatmap-card,
+html[data-theme="dark"][data-has-wallpaper="true"] .architecture-board,
+html[data-theme="dark"][data-has-wallpaper="true"] .wishlist-detail,
+html[data-theme="dark"][data-has-wallpaper="true"] .wishlist-detail-surface,
+html[data-theme="dark"][data-has-wallpaper="true"] .wishlist-compose-card,
+html[data-theme="dark"][data-has-wallpaper="true"] .wishlist-list-toolbar,
+html[data-theme="dark"][data-has-wallpaper="true"] .wishlist-commit-group,
+html[data-theme="dark"][data-has-wallpaper="true"] .wishlist-quota-stepper,
+html[data-theme="dark"][data-has-wallpaper="true"] .project-card,
+html[data-theme="dark"][data-has-wallpaper="true"] .bookshelf-table-wrap,
+html[data-theme="dark"][data-has-wallpaper="true"] .book-card,
+html[data-theme="dark"][data-has-wallpaper="true"] .bookshelf-quota-pill,
+html[data-theme="dark"][data-has-wallpaper="true"] .visual-card {
   background: color-mix(in srgb, var(--surface-1) 82%, transparent);
   backdrop-filter: blur(12px);
 }
@@ -2709,7 +2713,7 @@ html[data-style-effect="gradient-title"] .home-hero-copy h1 {
 }
 html[data-theme="light"][data-style-effect="gradient-title"] main:not(.workspace) h1,
 html[data-theme="light"][data-style-effect="gradient-title"] .home-hero-copy h1 {
-  background: linear-gradient(90deg, #9a2c0c, #c84b1c, #1d4ed8, #0f766e, #9a2c0c);
+  background: linear-gradient(90deg, #0f172a 0%, #c2410c 36%, #1d4ed8 68%, #0f172a 100%);
   background-size: 200% auto;
   -webkit-background-clip: text;
   background-clip: text;

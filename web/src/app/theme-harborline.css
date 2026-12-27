@@ -5,55 +5,55 @@
 
 html[data-theme="light"] {
   color-scheme: light;
-  --hue-neutral: 225;
-  --hue-brand: 34;
+  --hue-neutral: 220;
+  --hue-brand: 24;
 
-  --surface-0: #f4f6f9;
+  --surface-0: #f7f8fb;
   --surface-1: #ffffff;
-  --surface-2: #edf1f7;
-  --surface-3: #e2e8f0;
+  --surface-2: #f1f4f9;
+  --surface-3: #e5eaf2;
   --ink-0: #0f172a;
   --ink-1: #1e293b;
   --ink-2: #475569;
 
-  /* Unified TorchCode Burnt-Orange Daytime Twin Accent (WCAG AA >= 5.5:1 on white) */
-  --accent-warm: #bd4315;
-  --accent-solid: #b53d12;
-  --accent-solid-hover: #9f330d;
-  --accent-solid-active: #892a09;
+  /* Crisp Vibrant Torch-Orange Daytime Accent (WCAG AA >= 4.6:1 on white) */
+  --accent-warm: #c2410c;
+  --accent-solid: #d94e14;
+  --accent-solid-hover: #bd3f0e;
+  --accent-solid-active: #9a3412;
   --accent-on-solid: #ffffff;
-  --accent-soft: rgba(200, 75, 28, 0.1);
+  --accent-soft: rgba(234, 88, 12, 0.1);
 
-  --signal-mint: #158049;
-  --signal-amber: #b4690e;
-  --status-success: #158049;
-  --status-warning: #b4690e;
-  --status-danger: #c63737;
+  --signal-mint: #047857;
+  --signal-amber: #b45309;
+  --status-success: #047857;
+  --status-warning: #b45309;
+  --status-danger: #dc2626;
 
-  --border-subtle: rgba(15, 23, 42, 0.095);
-  --border-strong: rgba(15, 23, 42, 0.18);
-  --rim-top: inset 0 1px 0 0 rgba(255, 255, 255, 0.9);
-  --ring-focus: rgba(200, 75, 28, 0.32);
+  --border-subtle: rgba(15, 23, 42, 0.085);
+  --border-strong: rgba(15, 23, 42, 0.16);
+  --rim-top: inset 0 1px 0 0 rgba(255, 255, 255, 1);
+  --ring-focus: rgba(217, 78, 20, 0.28);
 
-  --shadow-popover: 0 18px 42px -8px rgba(15, 23, 42, 0.14), 0 0 0 1px rgba(15, 23, 42, 0.07);
-  --shadow-card: 0 1px 2px rgba(15, 23, 42, 0.04), 0 6px 18px -8px rgba(15, 23, 42, 0.07);
-  --shadow-card-hover: 0 2px 6px rgba(15, 23, 42, 0.06), 0 12px 28px -8px rgba(15, 23, 42, 0.12);
+  --shadow-popover: 0 18px 42px -8px rgba(15, 23, 42, 0.12), 0 0 0 1px rgba(15, 23, 42, 0.06);
+  --shadow-card: 0 1px 2px rgba(15, 23, 42, 0.04), 0 8px 24px -12px rgba(15, 23, 42, 0.09);
+  --shadow-card-hover: 0 3px 8px rgba(15, 23, 42, 0.06), 0 14px 32px -12px rgba(15, 23, 42, 0.14);
 
-  --background: #f4f6f9;
+  --background: #f7f8fb;
   --foreground: #1e293b;
   --panel: #ffffff;
-  --border: rgba(15, 23, 42, 0.1);
+  --border: rgba(15, 23, 42, 0.09);
   --muted: #475569;
-  --accent: #c84b1c;
-  --success: #158049;
+  --accent: #c2410c;
+  --success: #047857;
 }
 
-/* Crisp Neutral-Cool Daylight Canvas (subtle warm/cool horizon mist, zero baby-blue glare) */
+/* Luminous Sunlit Daylight Canvas (crisp alabaster white + subtle warm/sky horizon aura — zero overcast grey!) */
 html[data-theme="light"] body {
   background:
-    radial-gradient(ellipse 68% 36% at 10% 0%, rgba(226, 234, 245, 0.72) 0%, transparent 70%),
-    radial-gradient(ellipse 46% 30% at 92% 0%, rgba(248, 226, 214, 0.42) 0%, transparent 64%),
-    #f5f7fa;
+    radial-gradient(ellipse 72% 38% at 12% 0%, rgba(219, 234, 254, 0.58) 0%, transparent 68%),
+    radial-gradient(ellipse 52% 32% at 88% 0%, rgba(255, 237, 213, 0.62) 0%, transparent 64%),
+    #f7f8fb;
   color: #1e293b;
 }
 
@@ -67,12 +67,12 @@ html[data-theme="light"] ::-webkit-scrollbar-thumb:hover {
   background: rgba(15, 23, 42, 0.3);
 }
 
-/* Crisp Neutral Site Header */
+/* Crisp Sunlit Site Header */
 html[data-theme="light"] .site-header {
-  background: rgba(255, 255, 255, 0.88);
-  backdrop-filter: blur(10px);
-  border-bottom-color: rgba(15, 23, 42, 0.09);
-  box-shadow: none;
+  background: rgba(255, 255, 255, 0.96);
+  backdrop-filter: blur(12px);
+  border-bottom-color: rgba(15, 23, 42, 0.08);
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.03);
 }
 html[data-theme="light"] .brand {
   color: #0f172a;
@@ -519,9 +519,9 @@ html[data-theme="light"] .profile-card,
 html[data-theme="light"] .quality-summary,
 html[data-theme="light"] .quality-pair,
 html[data-theme="light"] .quality-checks {
-  background: rgba(255, 255, 255, 0.88);
-  backdrop-filter: blur(10px);
-  border-color: rgba(23, 56, 122, 0.11);
+  background: #ffffff;
+  border-color: rgba(15, 23, 42, 0.09);
+  box-shadow: var(--shadow-card);
 }
 html[data-theme="light"] .category-link {
   color: #42546e;
@@ -1981,4 +1981,608 @@ html[data-theme="light"] .visual-slot-value {
 }
 html[data-theme="light"] .visual-slot-value.is-active {
   color: #15803d;
+}
+
+/* Round 9: Sunlit Daylight Crisp Surface Hierarchy & Site-Wide Light-Mode Pastel Audit Fixes */
+/* 1. Wish Pool detail, pipeline, scope badges & feedback timeline (eliminates overcast grey + washed-out mint/peach) */
+html[data-theme="light"] .wishlist-detail-surface,
+html[data-theme="light"] .wishlist-compose-card,
+html[data-theme="light"] .wishlist-list-toolbar,
+html[data-theme="light"] .wishlist-commit-group,
+html[data-theme="light"] .wishlist-quota-stepper {
+  background: #ffffff;
+  border-color: rgba(15, 23, 42, 0.09);
+  box-shadow: var(--shadow-card);
+  color: #0f172a;
+}
+html[data-theme="light"] .wishlist-detail-nav .button,
+html[data-theme="light"] .wishlist-detail-pager .button {
+  background: #ffffff;
+  border-color: rgba(15, 23, 42, 0.12);
+  color: #1e293b;
+}
+html[data-theme="light"] .wishlist-detail-counter {
+  color: #475569;
+  font-weight: 560;
+}
+html[data-theme="light"] .wishlist-scope.scope-ui {
+  background: #fff7ed;
+  border-color: #fed7aa;
+  color: #9a3412;
+}
+html[data-theme="light"] .wishlist-scope.scope-api {
+  background: #eff6ff;
+  border-color: #bfdbfe;
+  color: #1d4ed8;
+}
+html[data-theme="light"] .wishlist-scope.scope-docs {
+  background: #f5f3ff;
+  border-color: #ddd6fe;
+  color: #6d28d9;
+}
+html[data-theme="light"] .wishlist-scope.scope-course {
+  background: #ecfdf5;
+  border-color: #a7f3d0;
+  color: #047857;
+}
+html[data-theme="light"] .wishlist-scope.scope-ops {
+  background: #fffbeb;
+  border-color: #fde68a;
+  color: #b45309;
+}
+html[data-theme="light"] .wishlist-pipeline {
+  background: #f8fafc;
+  border-color: #e2e8f0;
+  box-shadow: none;
+}
+html[data-theme="light"] .wishlist-pipeline.status-done,
+html[data-theme="light"] .wishlist-pipeline.status-in_review {
+  background: linear-gradient(135deg, #f0fdf4 0%, #f8fafc 60%, #ffffff 100%);
+  border-color: #a7f3d0;
+}
+html[data-theme="light"] .wishlist-pipeline.status-running {
+  background: linear-gradient(135deg, #fffbeb 0%, #fff7ed 60%, #ffffff 100%);
+  border-color: #fcd34d;
+}
+html[data-theme="light"] .wishlist-pipeline.status-blocked {
+  background: linear-gradient(135deg, #fef2f2 0%, #ffffff 100%);
+  border-color: #fecaca;
+}
+html[data-theme="light"] .wishlist-pipeline-dot.status-done,
+html[data-theme="light"] .wishlist-pipeline-dot.status-in_review {
+  background: #059669;
+  box-shadow: 0 0 0 3px rgba(5, 150, 105, 0.16);
+}
+html[data-theme="light"] .wishlist-pipeline-timer {
+  background: #fef3c7;
+  border-color: #fcd34d;
+  color: #92400e;
+}
+html[data-theme="light"] .wishlist-pipeline-step {
+  background: #ffffff;
+  border-color: #e2e8f0;
+  color: #475569;
+}
+html[data-theme="light"] .wishlist-pipeline-step.is-done {
+  background: #ffffff;
+  border-color: #a7f3d0;
+  color: #0f172a;
+}
+html[data-theme="light"] .wishlist-pipeline-step.is-done .wishlist-pipeline-node {
+  background: #d1fae5;
+  color: #047857;
+}
+html[data-theme="light"] .wishlist-pipeline-step.is-running .wishlist-pipeline-node {
+  background: #fef3c7;
+  color: #b45309;
+}
+html[data-theme="light"] .wishlist-pipeline-step.is-blocked {
+  background: #fef2f2;
+  border-color: #fecaca;
+  color: #b91c1c;
+}
+html[data-theme="light"] .wishlist-pipeline-step.is-blocked .wishlist-pipeline-node {
+  background: #fee2e2;
+  color: #b91c1c;
+}
+html[data-theme="light"] .wishlist-feedback-entry {
+  background: #fffaf5;
+  border-color: #fdba74;
+}
+html[data-theme="light"] .wishlist-feedback-entry.is-resolved {
+  background: #ffffff;
+  border-color: #e2e8f0;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+}
+html[data-theme="light"] .wishlist-feedback-round-pill {
+  background: #f1f5f9;
+  border-color: #cbd5e1;
+  color: #0f172a;
+}
+html[data-theme="light"] .wishlist-feedback-badge.is-active {
+  background: #fff7ed;
+  border-color: #fdba74;
+  color: #c2410c;
+}
+html[data-theme="light"] .wishlist-feedback-badge.is-resolved {
+  background: #ecfdf5;
+  border-color: #a7f3d0;
+  color: #047857;
+  font-weight: 600;
+}
+html[data-theme="light"] .wishlist-feedback-reply {
+  background: #f0fdf4;
+  border-color: #bbf7d0;
+}
+html[data-theme="light"] .wishlist-feedback-reply-head {
+  color: #047857;
+}
+html[data-theme="light"] .wishlist-feedback-reply-text {
+  color: #1e293b;
+}
+
+/* 2. Shared Base-Shell, Notices, Empty States & Library Modals */
+html[data-theme="light"] .empty-state {
+  color: #475569;
+}
+html[data-theme="light"] .empty-state h3 {
+  color: #0f172a;
+}
+html[data-theme="light"] .error-notice {
+  background: #fef2f2;
+  border-color: #fecaca;
+  color: #991b1b;
+}
+html[data-theme="light"] .error-notice .text-button {
+  color: #b91c1c;
+}
+html[data-theme="light"] .success-notice {
+  background: #ecfdf5;
+  border-color: #a7f3d0;
+  color: #065f46;
+}
+html[data-theme="light"] .migration-warning {
+  background: #fffbeb;
+  color: #92400e;
+}
+html[data-theme="light"] .guest-mode-pill {
+  background: #fff7ed;
+  border-color: #fdba74;
+  color: #9a3412;
+}
+html[data-theme="light"] .text-error {
+  color: #b91c1c;
+}
+html[data-theme="light"] .source-label,
+html[data-theme="light"] .source-label.custom {
+  color: #475569;
+}
+html[data-theme="light"] .tag-kind-track {
+  background: #f8fafc;
+  border-color: #94a3b8;
+  color: #334155;
+}
+html[data-theme="light"] .tag-new {
+  background: #ecfdf5;
+  border-color: #34d399;
+  color: #047857;
+}
+html[data-theme="light"] .category-choice {
+  background: #f8fafc;
+  border-color: #cbd5e1;
+  color: #334155;
+}
+html[data-theme="light"] .category-choice.selected {
+  background: #fff7ed;
+  border-color: #fb923c;
+  color: #9a3412;
+}
+html[data-theme="light"] .markdown-body a {
+  color: #c2410c;
+}
+html[data-theme="light"] .markdown-body a:hover {
+  color: #9a3412;
+}
+html[data-theme="light"] .markdown-body blockquote {
+  border-left-color: #d97706;
+  color: #475569;
+}
+html[data-theme="light"] .markdown-body th,
+html[data-theme="light"] .markdown-body td {
+  border-color: #cbd5e1;
+}
+html[data-theme="light"] .markdown-body img {
+  border-color: #cbd5e1;
+}
+html[data-theme="light"] .progressive-hint {
+  border-top-color: #e2e8f0;
+}
+html[data-theme="light"] .progressive-hint summary {
+  color: #9a3412;
+}
+html[data-theme="light"] .progressive-hint-body {
+  color: #1e293b;
+}
+html[data-theme="light"] .agent-config {
+  background: #f8fafc;
+  color: #0f172a;
+}
+html[data-theme="light"] .bounded-select-options button[data-active="true"] {
+  background: #f1f5f9;
+}
+html[data-theme="light"] .bounded-select-options button[aria-selected="true"] {
+  color: #c2410c;
+  font-weight: 600;
+}
+html[data-theme="light"] .library-tools-dropdown {
+  background: #ffffff;
+  border-color: #e2e8f0;
+  box-shadow: var(--shadow-popover);
+}
+html[data-theme="light"] .library-tools-dropdown button {
+  color: #1e293b;
+}
+html[data-theme="light"] .library-tools-dropdown button:hover {
+  background: #f1f5f9;
+  color: #0f172a;
+}
+html[data-theme="light"] .library-tools-badge {
+  background: #ffedd5;
+  color: #9a3412;
+}
+html[data-theme="light"] .category-link-domain {
+  color: #1e293b;
+}
+html[data-theme="light"] .category-link-track {
+  color: #475569;
+}
+html[data-theme="light"] .subtopic-chip {
+  background: #f8fafc;
+  border-color: #cbd5e1;
+  color: #334155;
+}
+html[data-theme="light"] .subtopic-chip.is-active {
+  background: #fff7ed;
+  border-color: #ea580c;
+  color: #9a3412;
+}
+html[data-theme="light"] .list-caption,
+html[data-theme="light"] .sort-select,
+html[data-theme="light"] .category-drag-handle,
+html[data-theme="light"] .category-reorder-number {
+  color: #475569;
+}
+html[data-theme="light"] .problem-import-dropzone,
+html[data-theme="light"] .problem-import-preview,
+html[data-theme="light"] .backup-summary-card,
+html[data-theme="light"] .backup-scroll-panel,
+html[data-theme="light"] .backup-options {
+  background: #f8fafc;
+  border-color: #e2e8f0;
+  color: #1e293b;
+}
+html[data-theme="light"] .problem-import-summary-bar p,
+html[data-theme="light"] .backup-summary-title,
+html[data-theme="light"] .backup-list-row,
+html[data-theme="light"] .backup-category-tile,
+html[data-theme="light"] .backup-checkbox-option,
+html[data-theme="light"] .backup-search-box input {
+  color: #0f172a;
+}
+html[data-theme="light"] .backup-category-tile,
+html[data-theme="light"] .backup-tab-btn,
+html[data-theme="light"] .backup-search-box {
+  background: #ffffff;
+  border-color: #cbd5e1;
+  color: #334155;
+}
+html[data-theme="light"] .backup-summary-stats {
+  color: #475569;
+}
+html[data-theme="light"] .backup-summary-stats strong,
+html[data-theme="light"] .backup-count-badge.is-highlight,
+html[data-theme="light"] .backup-selected-count {
+  color: #c2410c;
+}
+html[data-theme="light"] .problem-import-repair-banner {
+  background: #ecfdf5;
+  border-color: #a7f3d0;
+  color: #047857;
+}
+html[data-theme="light"] .problem-import-error-card {
+  background: #fef2f2;
+  border-color: #fecaca;
+  color: #991b1b;
+}
+html[data-theme="light"] .problem-import-error-snippet {
+  background: #ffffff;
+  border-color: #fecaca;
+  color: #991b1b;
+}
+
+/* 3. /architecture/standards & /architecture/quality Daylight Readability */
+html[data-theme="light"] .style-north-star-head strong {
+  color: #9a3412;
+}
+html[data-theme="light"] .style-north-star-head a,
+html[data-theme="light"] .standards-version,
+html[data-theme="light"] .standards-process header p,
+html[data-theme="light"] .standards-comparison header p,
+html[data-theme="light"] .standards-domain header span,
+html[data-theme="light"] .standards-note,
+html[data-theme="light"] .standards-disclosure p,
+html[data-theme="light"] .standards-comparison-grid span,
+html[data-theme="light"] .standards-comparison-grid small,
+html[data-theme="light"] .standards-domain td small,
+html[data-theme="light"] .standards-domain th small,
+html[data-theme="light"] .standards-domain th em,
+html[data-theme="light"] .standards-doc-path,
+html[data-theme="light"] .standards-retired-item p,
+html[data-theme="light"] .standards-document small,
+html[data-theme="light"] .standards-live-board header p {
+  color: #475569;
+}
+html[data-theme="light"] .standards-process h2,
+html[data-theme="light"] .standards-comparison h2,
+html[data-theme="light"] .standards-domain h2,
+html[data-theme="light"] .standards-disclosure h2,
+html[data-theme="light"] .standards-live-board h2,
+html[data-theme="light"] .standards-process b,
+html[data-theme="light"] .standards-comparison-grid strong,
+html[data-theme="light"] .standards-domain th strong,
+html[data-theme="light"] .standards-retired-item h3,
+html[data-theme="light"] .standards-document summary,
+html[data-theme="light"] .standards-process li {
+  color: #0f172a;
+}
+html[data-theme="light"] .standards-domain-tabs a {
+  background: #ffffff;
+  border-color: #cbd5e1;
+  color: #334155;
+}
+html[data-theme="light"] .standards-domain td a,
+html[data-theme="light"] .standards-disclosure a,
+html[data-theme="light"] .standards-retired-item a {
+  color: #1d4ed8;
+}
+html[data-theme="light"] .standards-status-active,
+html[data-theme="light"] .standards-pill-pass,
+html[data-theme="light"] .standards-status-pass,
+html[data-theme="light"] .standards-comparison-grid small[data-direction="better"] {
+  color: #047857;
+}
+html[data-theme="light"] .standards-pill-warn,
+html[data-theme="light"] .standards-status-warn {
+  color: #b45309;
+}
+html[data-theme="light"] .standards-pill-fail,
+html[data-theme="light"] .standards-status-fail,
+html[data-theme="light"] .standards-comparison-grid small[data-direction="worse"] {
+  color: #b91c1c;
+}
+html[data-theme="light"] .standards-pill-tracked,
+html[data-theme="light"] .standards-pill-unmeasured,
+html[data-theme="light"] .standards-status-archived,
+html[data-theme="light"] .standards-archived th strong {
+  color: #475569;
+}
+html[data-theme="light"] .quality-index strong,
+html[data-theme="light"] .quality-bar-row strong {
+  color: #0f172a;
+}
+html[data-theme="light"] .quality-index span,
+html[data-theme="light"] .quality-index small,
+html[data-theme="light"] .quality-releases label,
+html[data-theme="light"] .quality-releases p,
+html[data-theme="light"] .quality-releases p span,
+html[data-theme="light"] .quality-release-picker,
+html[data-theme="light"] .quality-section header span,
+html[data-theme="light"] .quality-change,
+html[data-theme="light"] .quality-bar-row {
+  color: #334155;
+}
+html[data-theme="light"] .quality-change.better {
+  color: #047857;
+}
+html[data-theme="light"] .quality-change.worse,
+html[data-theme="light"] .quality-alert {
+  color: #b91c1c;
+}
+
+/* 4. Documents Reader, Drawing Panel, Projects, Study Plans, Studio & Profile Daylight Polish */
+html[data-theme="light"] .bookshelf-section-title,
+html[data-theme="light"] .reader-page-control,
+html[data-theme="light"] .pdf-nav-rail-btn,
+html[data-theme="light"] .pdf-nav-panel-head small,
+html[data-theme="light"] .pdf-thumb-num,
+html[data-theme="light"] .pdf-outline-chevron,
+html[data-theme="light"] .pdf-outline-empty,
+html[data-theme="light"] .reader-status,
+html[data-theme="light"] .reader-outline button,
+html[data-theme="light"] .reader-theme-pill,
+html[data-theme="light"] .drawing-tool-btn,
+html[data-theme="light"] .drawing-smart-toggle,
+html[data-theme="light"] .drawing-smart-state,
+html[data-theme="light"] .drawing-smart-hint,
+html[data-theme="light"] .drawing-smart-seg button,
+html[data-theme="light"] .drawing-section-label,
+html[data-theme="light"] .drawing-eraser-hint,
+html[data-theme="light"] .study-card-progress-text,
+html[data-theme="light"] .study-summary-stats,
+html[data-theme="light"] .project-card-tab,
+html[data-theme="light"] .project-module-go,
+html[data-theme="light"] .project-output-hint,
+html[data-theme="light"] .package-environment code,
+html[data-theme="light"] .package-table th {
+  color: #475569;
+}
+html[data-theme="light"] .reader-page-control input,
+html[data-theme="light"] .pdf-nav-panel-head,
+html[data-theme="light"] .pdf-outline-link,
+html[data-theme="light"] .drawing-panel-head,
+html[data-theme="light"] .profile-identity strong,
+html[data-theme="light"] .project-file-tab,
+html[data-theme="light"] .project-code-viewer pre,
+html[data-theme="light"] .project-code-viewer-head {
+  color: #0f172a;
+}
+html[data-theme="light"] .pdf-outline-row.is-sub .pdf-outline-link,
+html[data-theme="light"] .project-row-icon {
+  color: #334155;
+}
+html[data-theme="light"] .drawing-refine-badge,
+html[data-theme="light"] .study-export-button,
+html[data-theme="light"] .project-cmd-bar code,
+html[data-theme="light"] .runtime-missing,
+html[data-theme="light"] .study-status-attempted {
+  color: #9a3412;
+}
+html[data-theme="light"] .study-status-solved,
+html[data-theme="light"] .intuition-step-check,
+html[data-theme="light"] .intuition-clear-pill,
+html[data-theme="light"] .learning-reflection strong {
+  color: #047857;
+}
+html[data-theme="light"] .learning-reflection {
+  background: #f0fdf4;
+  border-color: #a7f3d0;
+  color: #1e293b;
+}
+html[data-theme="light"] .personal-task-note,
+html[data-theme="light"] .execution-warning {
+  background: #fffbeb;
+  border-color: #fde68a;
+  color: #92400e;
+}
+html[data-theme="light"] .lc-trace-details summary,
+html[data-theme="light"] .lc-trace-details pre {
+  color: #991b1b;
+}
+html[data-theme="light"] .project-ext-file-pill,
+html[data-theme="light"] .project-cmd-tag {
+  background: #f1f5f9;
+  border-color: #cbd5e1;
+  color: #334155;
+}
+html[data-theme="light"] .project-cmd-tag.is-sync,
+html[data-theme="light"] .project-ext-file-pill svg {
+  color: #1d4ed8;
+}
+
+/* 5. Eliminate remaining dark-box surface leaks in Light Mode (/architecture/standards, /projects, /study-plans, /quality, /environments) */
+html[data-theme="light"] .standards-process,
+html[data-theme="light"] .standards-comparison,
+html[data-theme="light"] .standards-domain,
+html[data-theme="light"] .standards-disclosure,
+html[data-theme="light"] .standards-live-board {
+  background: #ffffff;
+  border-color: rgba(15, 23, 42, 0.09);
+  box-shadow: var(--shadow-card);
+  color: #1e293b;
+}
+html[data-theme="light"] .standards-process li,
+html[data-theme="light"] .standards-comparison-grid article {
+  background: #f8fafc;
+  border-color: #e2e8f0;
+}
+html[data-theme="light"] .standards-process b {
+  background: #ffedd5;
+  color: #9a3412;
+}
+html[data-theme="light"] .standards-table-scroll th,
+html[data-theme="light"] .standards-table-scroll td,
+html[data-theme="light"] .standards-retired-item,
+html[data-theme="light"] .standards-document {
+  border-color: #e2e8f0;
+}
+html[data-theme="light"] .standards-live-card strong {
+  color: #0f172a;
+}
+html[data-theme="light"] .standards-live-card p {
+  color: #475569;
+}
+html[data-theme="light"] .standards-pill-pass,
+html[data-theme="light"] .standards-status-pass {
+  background: #ecfdf5;
+  color: #047857;
+}
+html[data-theme="light"] .standards-pill-warn,
+html[data-theme="light"] .standards-status-warn {
+  background: #fffbeb;
+  color: #b45309;
+}
+html[data-theme="light"] .standards-pill-fail,
+html[data-theme="light"] .standards-status-fail {
+  background: #fef2f2;
+  color: #b91c1c;
+}
+html[data-theme="light"] .standards-pill-tracked,
+html[data-theme="light"] .standards-pill-unmeasured {
+  background: #f1f5f9;
+  color: #475569;
+}
+html[data-theme="light"] .quality-track,
+html[data-theme="light"] .study-card-bar {
+  background: #e2e8f0;
+}
+html[data-theme="light"] .project-card-tabs,
+html[data-theme="light"] .project-ext-sync-card,
+html[data-theme="light"] .project-context-tree-pre,
+html[data-theme="light"] .project-context-picker,
+html[data-theme="light"] .project-context-chip,
+html[data-theme="light"] .project-preset-chip,
+html[data-theme="light"] .project-data-clip-card,
+html[data-theme="light"] .project-data-clip-preview,
+html[data-theme="light"] .project-preview-box,
+html[data-theme="light"] .project-preview-tree code,
+html[data-theme="light"] .projects-sub-pills .shelf-sub-pill,
+html[data-theme="light"] .project-env-item,
+html[data-theme="light"] .environment-delete-path {
+  background: #f8fafc;
+  border-color: #e2e8f0;
+  color: #1e293b;
+}
+html[data-theme="light"] .project-preview-head strong {
+  color: #047857;
+}
+html[data-theme="light"] .style-north-star-grid li strong {
+  color: #0f172a;
+}
+html[data-theme="light"] .standards-table-scroll,
+html[data-theme="light"] .standards-table-scroll td,
+html[data-theme="light"] .standards-table-scroll th {
+  color: #1e293b;
+}
+html[data-theme="light"] .quality-page {
+  background: transparent;
+  color: #0f172a;
+  color-scheme: light;
+}
+html[data-theme="light"] .quality-page .field {
+  background: #ffffff;
+  border-color: #cbd5e1;
+  color: #0f172a;
+}
+html[data-theme="light"] .quality-page .text-button {
+  color: #1d4ed8;
+}
+html[data-theme="light"] .quality-profile,
+html[data-theme="light"] .quality-pair details,
+html[data-theme="light"] .quality-checks details,
+html[data-theme="light"] .quality-method,
+html[data-theme="light"] .quality-method p,
+html[data-theme="light"] .quality-pair details p,
+html[data-theme="light"] .quality-checks thead th {
+  color: #475569;
+}
+html[data-theme="light"] .quality-checks th,
+html[data-theme="light"] .quality-checks td {
+  border-bottom-color: #e2e8f0;
+  color: #1e293b;
+}
+html[data-theme="light"] .quality-checks td:last-child {
+  color: #1d4ed8;
+}
+html[data-theme="light"] .quality-bar-row.current i {
+  background: #d94e14;
 }

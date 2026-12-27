@@ -1,0 +1,50 @@
+{
+  "change": {
+    "id": "light-mode-sunlit-daylight-and-pastel-audit",
+    "date": "2026-12-27",
+    "title": {
+      "zh-CN": "重构浅色模式明快日光画布与层级对比，消除暗色壁纸发灰雾感及全站浅色暗盒/粉彩泄漏",
+      "en": "Overhaul Light Mode into crisp sunlit daylight canvas, fix dark-wallpaper grey haze, and close site-wide pastel & dark-box leaks"
+    },
+    "summary": {
+      "zh-CN": "响应许愿 `dc1ec1ec6596` 第 9 轮实图反馈（浅色模式整体发灰、缺乏层次感）：1) 定位发灰根因——暗色夜空壁纸在浅色模式下以 28%–72% 透明度叠灰雾，同时所有卡片被强制降至 `0.80–0.84` 半透明导致灰底穿透每张白卡；现将浅色模式壁纸收敛为轻盈柔和的水彩氛围（`6%–18%` 透明度 + `brightness(1.3)` 明亮日光纱罩），顶栏与全部主卡片升级为纯正 `#ffffff`（`0.96–0.97`）配分层日光投影与清晰描边，基础画布提亮至 `#f7f8fb` 搭配淡晴蓝/暖日出微光；2) 彻底重做 `/wishlist` 详情页与流水线的浅色视觉——修复 `界面与体验`（1.90:1）、`已解决`（2.01:1）、`Agent 本轮交付回复`（2.01:1）等浅色暗绿/浅桃低对比度粉彩泄漏，统一升级为高对比度翠绿（`#047857` / `#f0fdf4`）与明快火炬橙（`#d94e14`）；3) 基于全站 15 份 CSS 静态扫描，一并修复 `/architecture/standards`（原 `#141417`/`#222125` 暗盒泄漏）、`/architecture/quality`、`/projects` 内部卡片、`/study-plans`、导入备份弹窗与全局提示条在浅色模式下的暗盒与粉彩文字缺陷。",
+      "en": "Addressed Round 9 screenshot feedback on wish `dc1ec1ec6596` (Light Mode looked overcast grey and flat): (1) traced the grey haze to dark night-sky wallpapers rendering at 28–72% opacity under a grey veil while cards were forced to 0.80–0.84 opacity, bleeding sludge grey through every white surface; rebalanced Light-Mode wallpaper to a bright airy tint (6–18% opacity + brightness(1.3) sunlit veil), elevated cards & header to crisp pure `#ffffff` (`0.96–0.97`) with layered daylight shadows on a luminous `#f7f8fb` canvas, and sharpened Light-Mode H1 gradient contrast; (2) rebuilt `/wishlist` detail, pipeline, scope pills, and agent reply cards for daylight readability (fixing `#54cc95` 2.01:1 & `#f0ad89` 1.90:1 leaks to `>= 5.1:1` emerald/amber/orange); (3) closed site-wide Light-Mode dark-box and pastel text leaks across `/architecture/standards`, `/architecture/quality`, `/projects`, `/study-plans`, modals, and notice bars."
+    }
+  },
+  "problem": {
+    "key": "torchcode-build.light-mode-wallpaper-scrim-luminance",
+    "title": "实现浅色模式壁纸叠层亮度安全校验与透明度自适配",
+    "title_en": "Implement Light-Mode Wallpaper Scrim Luminance & Opacity Clamp",
+    "difficulty": "Easy",
+    "categories": [
+      "Web 开发与数据工程/前端界面与交互设计"
+    ],
+    "description": "当深色壁纸以过高不透明度叠加在浅色画布上时，混合后的背景亮度会骤降导致整屏发灰。给定底色亮度 `canvas_rgb`、壁纸平均色 `wallpaper_rgb`、壁纸不透明度 `wp_alpha` 以及覆盖在壁纸之上的白色柔光纱罩不透明度 `veil_alpha`（纱罩颜色为纯白 `(255, 255, 255)`），按 Alpha 合成顺序先将壁纸叠在画布上：`mid = wp_alpha * wallpaper + (1 - wp_alpha) * canvas`，再将白色纱罩叠在最上方：`out = veil_alpha * 255 + (1 - veil_alpha) * mid`。请实现 `composite_daylight_canvas(canvas_rgb, wallpaper_rgb, wp_alpha, veil_alpha)`：\n- 返回合成后 RGB 三元组（四舍五入取整）及 sRGB 相对亮度 `luminance`（保留 4 位小数）；\n- 判定 `is_crisp_daylight = luminance >= 0.85`（避免浅色背景发灰）。\n\n### 函数签名\n```python\ndef composite_daylight_canvas(\n    canvas_rgb: tuple[int, int, int],\n    wallpaper_rgb: tuple[int, int, int],\n    wp_alpha: float,\n    veil_alpha: float,\n) -> dict:\n    pass\n```\n\n### 行为要求\n- 使用标准 W3C sRGB 线性化公式计算合成后 `out`（未取整浮点通道或取整后均可，按取整后 RGB 计算）的相对亮度。\n- 返回 `{\"rgb\": tuple[int, int, int], \"luminance\": float, \"is_crisp_daylight\": bool}`。",
+    "description_en": "Blending a dark wallpaper onto a light canvas at high opacity drags background luminance down into overcast grey. Given `canvas_rgb`, `wallpaper_rgb`, wallpaper opacity `wp_alpha`, and a white top veil `(255, 255, 255)` of opacity `veil_alpha`, composite in order: `mid = wp_alpha * wallpaper + (1 - wp_alpha) * canvas`, then `out = veil_alpha * 255 + (1 - veil_alpha) * mid`. Implement `composite_daylight_canvas(canvas_rgb, wallpaper_rgb, wp_alpha, veil_alpha)`:\n- Round each channel of `out` to an int tuple `rgb`;\n- Compute W3C sRGB relative luminance of `rgb` (rounded to 4 decimals in output);\n- Set `is_crisp_daylight = luminance >= 0.85` (unrounded).\n\n### Signature\n```python\ndef composite_daylight_canvas(\n    canvas_rgb: tuple[int, int, int],\n    wallpaper_rgb: tuple[int, int, int],\n    wp_alpha: float,\n    veil_alpha: float,\n) -> dict:\n    pass\n```\n\n### Requirements\n- Return `{\"rgb\": tuple[int, int, int], \"luminance\": float, \"is_crisp_daylight\": bool}`.",
+    "examples": [
+      {
+        "input": "composite_daylight_canvas((247, 248, 251), (18, 28, 42), 0.14, 0.80)",
+        "output": "{'rgb': (247, 248, 249), 'luminance': 0.9395, 'is_crisp_daylight': True}",
+        "explanation": "暗色壁纸在 14% 透明度 + 80% 白色柔光纱罩下，合成画布亮度保持 0.94，清透不发灰。",
+        "explanation_en": "A dark wallpaper at 14% opacity under an 80% white veil preserves 0.94 luminance for a crisp daylight canvas."
+      }
+    ],
+    "initial_code": "# ✏️ YOUR IMPLEMENTATION HERE\n\ndef composite_daylight_canvas(\n    canvas_rgb: tuple[int, int, int],\n    wallpaper_rgb: tuple[int, int, int],\n    wp_alpha: float,\n    veil_alpha: float,\n) -> dict:\n    pass\n",
+    "solution": "### 核心思路\n按两层 Alpha 合成公式先算壁纸叠加结果再叠纯白纱罩，四舍五入后套用 WCAG sRGB 线性化公式求相对亮度并校验是否 >= 0.85。\n\n### 完整代码\n```python\ndef composite_daylight_canvas(\n    canvas_rgb: tuple[int, int, int],\n    wallpaper_rgb: tuple[int, int, int],\n    wp_alpha: float,\n    veil_alpha: float,\n) -> dict:\n    out = []\n    for c, w in zip(canvas_rgb, wallpaper_rgb):\n        mid = wp_alpha * w + (1.0 - wp_alpha) * c\n        final = veil_alpha * 255.0 + (1.0 - veil_alpha) * mid\n        out.append(int(round(final)))\n    rgb = (out[0], out[1], out[2])\n    lin = []\n    for ch in rgb:\n        s = ch / 255.0\n        lin.append(s / 12.92 if s <= 0.03928 else ((s + 0.055) / 1.055) ** 2.4)\n    lum = 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2]\n    return {\"rgb\": rgb, \"luminance\": round(lum, 4), \"is_crisp_daylight\": lum >= 0.85}\n```\n\n### 复杂度分析\n时间 `O(1)`，空间 `O(1)`。",
+    "solution_en": "### Core Idea\nComposite the wallpaper over the base canvas, then composite the white sunlit veil on top, round channels, and compute WCAG relative luminance.\n\n### Complete Code\n```python\ndef composite_daylight_canvas(\n    canvas_rgb: tuple[int, int, int],\n    wallpaper_rgb: tuple[int, int, int],\n    wp_alpha: float,\n    veil_alpha: float,\n) -> dict:\n    out = []\n    for c, w in zip(canvas_rgb, wallpaper_rgb):\n        mid = wp_alpha * w + (1.0 - wp_alpha) * c\n        final = veil_alpha * 255.0 + (1.0 - veil_alpha) * mid\n        out.append(int(round(final)))\n    rgb = (out[0], out[1], out[2])\n    lin = []\n    for ch in rgb:\n        s = ch / 255.0\n        lin.append(s / 12.92 if s <= 0.03928 else ((s + 0.055) / 1.055) ** 2.4)\n    lum = 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2]\n    return {\"rgb\": rgb, \"luminance\": round(lum, 4), \"is_crisp_daylight\": lum >= 0.85}\n```\n\n### Complexity Analysis\nTime `O(1)`, space `O(1)`.",
+    "test_cases": [
+      {
+        "id": "catches_muddy_grey_wallpaper_bleed",
+        "name": "准确拦截高透明度暗壁纸导致的浅色模式发灰",
+        "enabled": true,
+        "code": "res = composite_daylight_canvas((245, 247, 250), (18, 28, 42), 0.45, 0.30)\nassert res['is_crisp_daylight'] is False\nassert res['luminance'] < 0.65"
+      },
+      {
+        "id": "passes_sunlit_daylight_veil",
+        "name": "收敛壁纸透明度并叠日光纱罩后保持明快画布亮度",
+        "enabled": true,
+        "code": "res = composite_daylight_canvas((247, 248, 251), (18, 28, 42), 0.14, 0.80)\nassert res['is_crisp_daylight'] is True\nassert res['luminance'] >= 0.90"
+      }
+    ]
+  }
+}
