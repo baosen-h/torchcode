@@ -21,15 +21,24 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 0
+          fetch-depth: 1
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
+      - name: Fetch the comparison revision when needed
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before || '' }}
+        run: |
+          if [ -n "$BASE_SHA" ] && [[ "$BASE_SHA" =~ [1-9a-fA-F] ]]; then
+            git cat-file -e "$BASE_SHA^{commit}" 2>/dev/null || git fetch --no-tags --depth=1 origin "$BASE_SHA"
+          fi
       - name: Verify the shared architecture and course notes
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before || '' }}
           HEAD_SHA: ${{ github.sha }}
         run: python scripts/check_architecture.py --base "$BASE_SHA" --head "$HEAD_SHA"
+      - name: Verify the latest release has comparable before/after evidence
+        run: python scripts/check_release_evidence.py
 
   backend:
     name: Python API tests

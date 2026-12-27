@@ -268,7 +268,6 @@ def measure_disk_headroom(disk_path: Path) -> dict:
 VALID_VIZ_TYPES = {"tree", "linked_list", "array", "bars", "matrix", "graph", "steps"}
 MIN_SOLUTION_CHARS = 300
 MIN_VIZ_FRAMES = 3
-CANVAS_QUALITY_TARGET = 0.90
 NON_DATA_FRAME_KEYS = {"caption", "note", "description"}
 VISUAL_FOCUS_KEYS = (
     "highlights", "active", "queued", "visited", "found", "masked", "pointers",
@@ -567,69 +566,6 @@ def measure_prompt_learnability(connection: sqlite3.Connection) -> dict:
         "priority_band": priority_band(score) if not passed else "PASS",
     }
 
-
-def measure_canvas_animation_quality(connection: sqlite3.Connection) -> dict:
-    if not table_exists(connection, "custom_tasks"):
-        return {
-            "standard_id": "canvas-animation-quality",
-            "status": "UNMEASURED",
-            "target": "all 5 Canvas animation gates pass on >= 90% of viz blocks (progression, focus, caption-data alignment, context)",
-            "measured": {"viz_problems": 0},
-            "priority_score": 0.0,
-            "priority_band": "UNMEASURED",
-        }
-    rows = connection.execute("SELECT id, description FROM custom_tasks").fetchall()
-    viz_count = 0
-    progression_ok = 0
-    focus_ok = 0
-    alignment_ok = 0
-    context_ok = 0
-    all_passed = 0
-    for _task_id, desc in rows:
-        result = evaluate_canvas_viz_quality(str(desc or ""))
-        if not result.get("valid_structure"):
-            continue
-        viz_count += 1
-        if result["frame_progression"]:
-            progression_ok += 1
-        if result["visual_focus"]:
-            focus_ok += 1
-        if result["caption_data_alignment"]:
-            alignment_ok += 1
-        if result["context_richness"]:
-            context_ok += 1
-        if result["passed"]:
-            all_passed += 1
-    if viz_count == 0:
-        return {
-            "standard_id": "canvas-animation-quality",
-            "status": "UNMEASURED",
-            "target": "all 5 Canvas animation gates pass on >= 90% of viz blocks (progression, focus, caption-data alignment, context)",
-            "measured": {"viz_problems": 0},
-            "priority_score": 0.0,
-            "priority_band": "UNMEASURED",
-        }
-    pass_ratio = round(all_passed / viz_count, 4)
-    passed = pass_ratio >= CANVAS_QUALITY_TARGET
-    status = "PASS" if passed else ("FAIL" if pass_ratio < 0.70 else "WARN")
-    severity = 0.75 if status == "FAIL" else 0.45
-    score = priority_score(severity, 0.85, 0.90, 0.95)
-    return {
-        "standard_id": "canvas-animation-quality",
-        "status": status,
-        "target": "all 5 Canvas animation gates pass on >= 90% of viz blocks (progression, focus, caption-data alignment, context)",
-        "measured": {
-            "viz_problems": viz_count,
-            "all_gates_passed": all_passed,
-            "pass_ratio": pass_ratio,
-            "frame_progression_ratio": round(progression_ok / viz_count, 4),
-            "visual_focus_ratio": round(focus_ok / viz_count, 4),
-            "caption_data_alignment_ratio": round(alignment_ok / viz_count, 4),
-            "context_richness_ratio": round(context_ok / viz_count, 4),
-        },
-        "priority_score": score if not passed else 0.0,
-        "priority_band": priority_band(score) if not passed else "PASS",
-    }
 
 
 def measure_discovery_flow(connection: sqlite3.Connection) -> dict:

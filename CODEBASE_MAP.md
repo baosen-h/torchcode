@@ -39,7 +39,7 @@ FastAPI Backend                 ──► api/main.py   (REST API + Auth + Sandb
 | **Projects & local WSL2 export (`/projects`)** | `web/src/components/projects-library.tsx`, `web/src/components/project-assembler-modal.tsx`, `api/project_export.py`, `api/project_templates.py` |
 | **Documents & PDF reader (`/documents`)** | `web/src/components/document-library.tsx`, `web/src/components/document-reader.tsx`, `api/documents.py` |
 | **Visual Assets & Brand Editions (`/visual-assets`)** | `web/src/components/visual-assets-studio.tsx`, `web/src/components/visual-brand-catalog.tsx`, `web/src/lib/brand-editions.ts`, `web/src/lib/visual-assets.ts`, `web/src/app/visual-assets.css` |
-| **Public Demo & Live Chat Room (`/lounge`)** | `api/demo_hub.py`, `web/src/components/demo-experience.tsx`, `web/src/components/public-lounge-room.tsx`, `problem-packs/demo-cs336-assignment1.json` |
+| **Public Demo & Live Chat Room (`/lounge`)** | `api/demo_hub.py`, `web/src/components/demo-experience.tsx`, `web/src/components/public-lounge-room.tsx`, `web/src/app/lounge.css`, `problem-packs/demo-cs336-assignment1.json` |
 | **Auth, Guest Isolation & Sessions** | `api/auth.py`, `web/src/lib/auth-server.ts`, `web/src/lib/api.ts` |
 | **Wish Pool (`/wishlist`)** | `api/wishes.py`, `web/src/components/wishlist-board.tsx`, `web/src/components/wish-compose-view.tsx`, `web/src/components/wish-prompt-modal.tsx`, `web/src/lib/wishlist-types.ts`, `scripts/wish.py` |
 | **Chinese ↔ English Translations** | `web/src/lib/translations.ts`, `web/src/lib/i18n.tsx` |

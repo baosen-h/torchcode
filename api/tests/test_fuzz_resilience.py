@@ -19,6 +19,7 @@ from fastapi.testclient import TestClient
 
 from api.document_organization import extract_json_payload
 from api.main import create_app
+from torch_judge.tasks import TASKS
 from api.problem_content import (
     extract_examples,
     extract_intuition,
@@ -244,6 +245,64 @@ class FuzzResilienceTests(unittest.TestCase):
                 os.environ.pop("TORCHCODE_AUTH_ORIGIN", None)
             else:
                 os.environ["TORCHCODE_AUTH_ORIGIN"] = old_origin
+
+    def test_malformed_bodies_across_additional_routers_never_500(self) -> None:
+        task_id = next(iter(TASKS))
+        endpoints = [
+            ("PUT", "/api/environments/current"),
+            ("POST", "/api/environments/delete"),
+            ("POST", "/api/environments/packages/uninstall"),
+            ("POST", "/api/environments/packages"),
+            ("POST", "/api/environments/python"),
+            ("POST", "/api/study-plans"),
+            ("PUT", "/api/study-plans/missing"),
+            ("POST", "/api/categories/plan"),
+            ("PUT", "/api/categories/order"),
+            ("POST", "/api/categories/missing/merge"),
+            ("POST", "/api/tasks"),
+            ("PUT", f"/api/tasks/{task_id}/categories"),
+            ("PUT", f"/api/tasks/{task_id}/tests"),
+            ("POST", "/api/projects/plan"),
+            ("POST", "/api/projects/missing/export"),
+            ("POST", "/api/library/backup"),
+            ("POST", "/api/library/migrate"),
+            ("POST", "/api/library/restore"),
+            ("POST", f"/api/tasks/{task_id}/review"),
+            ("POST", f"/api/submit/{task_id}"),
+            ("PUT", f"/api/tasks/{task_id}/annotations/fuzz"),
+            ("PUT", f"/api/tasks/{task_id}/drawings"),
+            ("PUT", "/api/demo/visual-defaults"),
+        ]
+        payloads = [
+            "null", "[]", '\"\"', "1", "true", "{",
+            '{"environment_id": [], "packages": {}, "name": []}',
+        ]
+        for method, path in endpoints:
+            for payload in payloads:
+                with self.subTest(method=method, path=path, payload=payload):
+                    response = self._assert_no_5xx(
+                        method, path, content=payload,
+                        headers={"Content-Type": "application/json"},
+                    )
+                    self.assertNotEqual(response.status_code, 405, "Incorrect route method in fuzz corpus")
+
+    def test_corrupt_uploads_and_encoded_identifiers_never_500(self) -> None:
+        for blob in [b"\x00\x01\x02", b"PK\x03\x04" + b"\xff" * 100, b"%PDF-1.4 garbage", b""]:
+            for path in ["/api/documents", "/api/library/restore", "/api/images", "/api/wishes/visual-assets"]:
+                with self.subTest(path=path, blob=blob[:16]):
+                    self._assert_no_5xx(
+                        "POST", path, content=blob,
+                        headers={"Content-Type": "application/octet-stream"},
+                    )
+        for identifier in ["%00", "%2e%2e", "a" * 5000, "%E9%9B%AA", "missing"]:
+            for method, path in [
+                ("GET", f"/api/tasks/{identifier}"),
+                ("DELETE", f"/api/study-plans/{identifier}"),
+                ("DELETE", f"/api/projects/{identifier}"),
+                ("GET", f"/api/documents/{identifier}/text"),
+            ]:
+                with self.subTest(method=method, path=path):
+                    self._assert_no_5xx(method, path)
 
 
 if __name__ == "__main__":

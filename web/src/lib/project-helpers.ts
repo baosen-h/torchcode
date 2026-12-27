@@ -34,7 +34,6 @@ export function rememberExternalDir(dirPath: string): string[] {
 
 export type DataMode = "none" | "synthetic" | "real";
 export type CreationMode = "from_content" | "existing_tasks";
-export type ProjectCardTab = "modules" | "scripts" | "settings";
 
 export type DataClipDraft = {
   filename: string;

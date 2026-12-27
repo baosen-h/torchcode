@@ -85,10 +85,6 @@ function liveMetricSummary(live: LiveCheck, zh: boolean) {
       return zh
         ? `实测：文字墙 ${Math.round(Number(m.wall_of_text_ratio || 0) * 1000) / 10}% · 结构化 ${Math.round(Number(m.structured_ratio || 0) * 1000) / 10}% · 3级提示 ${Math.round(Number(m.complete_three_hints_ratio || 0) * 1000) / 10}% · Canvas图解 ${Math.round(Number(m.canvas_viz_ratio || 0) * 1000) / 10}%`
         : `Live: wall ${Math.round(Number(m.wall_of_text_ratio || 0) * 1000) / 10}% · structured ${Math.round(Number(m.structured_ratio || 0) * 1000) / 10}% · 3-hints ${Math.round(Number(m.complete_three_hints_ratio || 0) * 1000) / 10}% · canvas-viz ${Math.round(Number(m.canvas_viz_ratio || 0) * 1000) / 10}%`;
-    case "canvas-animation-quality":
-      return zh
-        ? `实测：${m.all_gates_passed ?? 0}/${m.viz_problems ?? 0} 通过全门禁（${Math.round(Number(m.pass_ratio || 0) * 1000) / 10}%）· 焦点 ${Math.round(Number(m.visual_focus_ratio || 0) * 1000) / 10}% · 字幕对齐 ${Math.round(Number(m.caption_data_alignment_ratio || 0) * 1000) / 10}%`
-        : `Live: ${m.all_gates_passed ?? 0}/${m.viz_problems ?? 0} pass all gates (${Math.round(Number(m.pass_ratio || 0) * 1000) / 10}%) · focus ${Math.round(Number(m.visual_focus_ratio || 0) * 1000) / 10}% · caption-sync ${Math.round(Number(m.caption_data_alignment_ratio || 0) * 1000) / 10}%`;
     case "ops-disk-headroom":
       return zh
         ? `实测：可用 ${m.free_percent}%（剩余 ${m.free_gb} GB / 共 ${m.total_gb} GB）`

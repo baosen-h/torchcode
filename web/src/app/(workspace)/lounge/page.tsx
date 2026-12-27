@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import "@/app/lounge.css";
 import { PublicLoungeRoom } from "@/components/public-lounge-room";
 
 export const metadata: Metadata = {

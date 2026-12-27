@@ -1,0 +1,68 @@
+{
+  "change": {
+    "id": "round11-lounge-css-split-dead-probes-fuzz-sweep-evidence-gate",
+    "date": "2026-12-28",
+    "title": {
+      "zh-CN": "Round 11 清单复检：拆离 /lounge 页面级样式、清除退役探针死代码、全路由模糊测试扩面、补齐发布证据门禁并同步文档",
+      "en": "Round 11 checklist pass: split page-scoped lounge CSS out of global sheets, remove retired probe dead code, widen fuzz coverage to every router, enforce the release-evidence gate in CI, and sync docs"
+    },
+    "summary": {
+      "zh-CN": "完成工程清单复检。删除 3 个退役页面探针、未注册的 Canvas 审计与对应不可达 UI 分支、ProjectCardTab 零引用类型。增加 197 个请求变异用例，覆盖额外路由的真实 HTTP 方法、畸形 JSON、损坏上传与编码标识符。分支与开关审计均无待清理项。修正分页变更日志的课程跳转测量与手机端草稿检查的就绪等待。将聊天室完整样式段和浅色覆盖按原序迁到页面加载的 lounge.css。CI 架构任务改用浅克隆并补齐发布证据检查。同步质量评估文档，公开本次测量与既有课程内容检查缺口。 本次 7 项交互检查全部通过。174 道课程题的既有审计缺口仍公开保留，64 道示例不完整、12 道断言不足、3 道参考解未通过。",
+      "en": "Completed the engineering checklist review. Removed 3 retired-page probes, an unregistered Canvas audit and unreachable UI branch, and the unused ProjectCardTab type. Added 197 request mutations covering real HTTP methods, malformed JSON, corrupt uploads, and encoded identifiers. Branch and feature-flag audits found no cleanup candidates. Repaired course-link measurement through the paginated changelog and mobile draft-check readiness. Moved the complete lounge stylesheet section and light-theme overrides in original order into page-loaded lounge.css. Switched the architecture CI job to shallow checkout and added release-evidence validation. Synced quality-evaluation documentation and published measurements with existing course-content audit gaps. All 7 measured workflows pass. Existing audit gaps remain visible across 174 course exercises, with incomplete examples in 64, insufficient assertions in 12, and failing references in 3."
+    }
+  },
+  "paths": {
+    "web": [
+      "web/src/app/lounge.css",
+      ".github/workflows/ci.yml"
+    ]
+  },
+  "problem": {
+    "key": "torchcode-build.page-scoped-css-block-partitioner",
+    "title": "判断一组 CSS 类名是否全部属于页面作用域",
+    "title_en": "Detect Page-Scoped CSS Class Groups",
+    "difficulty": "Easy",
+    "categories": [
+      "Web 开发与数据工程/前端界面与交互设计"
+    ],
+    "description": "实现 `page_scoped(classes, roots)`，判断选择器中的类名是否适合迁入页面样式表。\n\n### 行为要求\n- 页面类名等于某个根，或以 `root + \"-\"` 开头。\n- `is-` 开头的状态类可以与页面类一起出现。\n- 至少包含一个页面类，并且没有其他类时返回 `True`，否则返回 `False`。\n- `classes` 中的类名不带点号，`roots` 只包含非空字符串。",
+    "description_en": "Implement `page_scoped(classes, roots)` to decide whether selector classes can move into a page stylesheet.\n\n### Requirements\n- A page class equals a root or starts with `root + \"-\"`.\n- State classes starting with `is-` may accompany page classes.\n- Return `True` when at least one page class occurs and every other class is a page or state class. Otherwise return `False`.\n- Class names omit the leading dot. Roots contain nonempty strings.",
+    "examples": [
+      {
+        "input": "page_scoped(['lounge-row', 'is-own'], {'lounge'})",
+        "output": "True",
+        "explanation": "页面类与状态类可以一起迁移。",
+        "explanation_en": "Page and state classes can move together."
+      },
+      {
+        "input": "page_scoped(['lounge-row', 'button'], {'lounge'})",
+        "output": "False",
+        "explanation": "button 属于共享类，整组保留。",
+        "explanation_en": "The shared button class keeps the group global."
+      }
+    ],
+    "initial_code": "# ✏️ YOUR IMPLEMENTATION HERE\n\ndef page_scoped(classes: list[str], roots: set[str]) -> bool:\n    pass\n",
+    "solution": "### 思路\n跳过状态类，验证其他类所属的页面根，并记录是否出现页面类。\n\n```python\ndef page_scoped(classes: list[str], roots: set[str]) -> bool:\n    found_page_class = False\n    for name in classes:\n        if name.startswith(\"is-\"):\n            continue\n        if not any(name == root or name.startswith(root + \"-\") for root in roots):\n            return False\n        found_page_class = True\n    return found_page_class\n```\n\n时间 `O(n r)`，额外空间 `O(1)`，其中 `n` 是类名数，`r` 是根数。",
+    "solution_en": "### Approach\nSkip state classes, validate the root of every remaining class, and track whether a page class occurs.\n\n```python\ndef page_scoped(classes: list[str], roots: set[str]) -> bool:\n    found_page_class = False\n    for name in classes:\n        if name.startswith(\"is-\"):\n            continue\n        if not any(name == root or name.startswith(root + \"-\") for root in roots):\n            return False\n        found_page_class = True\n    return found_page_class\n```\n\nTime `O(n r)`, extra space `O(1)` for `n` class names and `r` roots.",
+    "test_cases": [
+      {
+        "id": "page_and_state",
+        "name": "页面类与状态类",
+        "enabled": true,
+        "code": "assert page_scoped(['lounge-row', 'is-own'], {'lounge'})\nassert page_scoped(['lounge'], {'lounge'})"
+      },
+      {
+        "id": "shared_and_prefix",
+        "name": "共享类与相似前缀",
+        "enabled": true,
+        "code": "assert not page_scoped(['lounge-row', 'button'], {'lounge'})\nassert not page_scoped(['loungex-row'], {'lounge'})"
+      },
+      {
+        "id": "empty_and_state_only",
+        "name": "空输入与纯状态组",
+        "enabled": true,
+        "code": "assert not page_scoped([], {'lounge'})\nassert not page_scoped(['is-active'], {'lounge'})\nassert not page_scoped(['lounge-row'], set())"
+      }
+    ]
+  }
+}

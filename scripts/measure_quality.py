@@ -142,16 +142,6 @@ def measure_page(browser, base, path, selector, device):
         context.close()
 
 
-def random_draw(page, base):
-    open_page(page, base, "/problems", ".random-problem h2")
-    choice = page.locator(".random-problem a")
-    before = choice.get_attribute("href")
-    started = time.perf_counter()
-    page.locator(".random-problem button").click()
-    page.wait_for_function("(before) => document.querySelector('.random-problem a')?.getAttribute('href') !== before", arg=before)
-    return elapsed_ms(started)
-
-
 def architecture_link(page, base, source, destination, expected):
     open_page(page, base, "/architecture", source)
     started = time.perf_counter()
@@ -161,14 +151,19 @@ def architecture_link(page, base, source, destination, expected):
     return elapsed_ms(started)
 
 
-def universe_return(page, base, problem):
-    open_page(page, base, "/universe?star=" + problem, ".universe-sidebar a.button-primary")
+def course_link(page, base):
+    changes = read_json(LIBRARY / "architecture-map.json")["changes"]
+    fixture_keys = {item["key"] for item in read_json(FIXTURE)["problems"]}
+    change = next(item for item in changes if item["problemKey"] in fixture_keys)
+    problem = change["problemId"]
+    open_page(page, base, "/architecture", ".architecture-change-search input")
+    page.locator(".architecture-change-search input").fill(change["problemKey"])
+    link = page.locator(f'.architecture-change-link[href*="{problem}"]')
+    link.wait_for(state="visible")
     started = time.perf_counter()
-    page.locator(".universe-sidebar a.button-primary").click()
-    page.wait_for_url(re.compile("/problems/"))
-    page.get_by_role("button", name="返回宇宙").click()
-    page.wait_for_url(re.compile("/universe\\?star="))
-    page.locator(".universe-sidebar a.button-primary").wait_for(state="visible")
+    link.click()
+    page.wait_for_url(re.compile("/problems/" + problem))
+    page.locator(".task-title-row h1").wait_for(state="visible")
     return elapsed_ms(started)
 
 
@@ -183,20 +178,14 @@ def search_library(page, base):
     return elapsed_ms(started)
 
 
-def topic_focus(page, base):
-    open_page(page, base, "/universe", ".universe-region")
-    started = time.perf_counter()
-    page.get_by_role("button", name="张量与数值", exact=True).first.click()
-    page.locator(".universe-star").first.wait_for(state="visible")
-    return elapsed_ms(started)
-
-
 def elapsed_ms(started):
     return round((time.perf_counter() - started) * 1000)
 
 
 def draft_save(page, base, problem):
     open_page(page, base, "/problems/" + problem, ".task-title-row h1")
+    if page.viewport_size["width"] <= 900:
+        page.locator(".workspace-switch").wait_for(state="visible")
     page.get_by_role("button", name="我的解法", exact=True).click()
     notes = "Quality measurement draft " + uuid4().hex
     started = time.perf_counter()
@@ -248,7 +237,7 @@ def mobile_width(page, base):
 def workflow_results(browser, base, problem):
     checks = {
         "database-link": lambda page: architecture_link(page, base, 'a[href="/architecture/database"]', "/architecture/database", ".database-domains"),
-        "course-link": lambda page: architecture_link(page, base, '.architecture-change-link[href*="custom_fd69389368ad550182b6eb86bcc9a8bd"]', "/problems/", ".task-title-row h1"),
+        "course-link": lambda page: course_link(page, base),
         "library-search": lambda page: search_library(page, base),
         "mobile-width": lambda page: mobile_width(page, base),
         "draft-save": lambda page: draft_save(page, base, problem),

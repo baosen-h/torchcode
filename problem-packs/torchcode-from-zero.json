@@ -205,7 +205,8 @@
           "torchcode-build.css-bundle-route-partitioner",
           "torchcode-build.responsive-header-wrap-budget",
           "torchcode-build.light-mode-wallpaper-scrim-luminance",
-          "torchcode-build.hwr-finite-stroke-sanitizer"
+          "torchcode-build.hwr-finite-stroke-sanitizer",
+          "torchcode-build.page-scoped-css-block-partitioner"
         ]
       },
       {
@@ -7616,6 +7617,54 @@
           "name": "丢弃清洗后不足 2 点的笔画并钳制越界时间戳",
           "enabled": true,
           "code": "out = sanitize_hwr_strokes([[[float('nan'), 1.0], [2.0, 3.0]], [[0.0, 5.0], [1.0, 6.0], [-50, 999999999]]])\nassert out == [[[0.0, 5.0], [1.0, 6.0], [0, 86400000]]]"
+        }
+      ]
+    },
+    {
+      "key": "torchcode-build.page-scoped-css-block-partitioner",
+      "title": "判断一组 CSS 类名是否全部属于页面作用域",
+      "title_en": "Detect Page-Scoped CSS Class Groups",
+      "difficulty": "Easy",
+      "categories": [
+        "Web 开发与数据工程/前端界面与交互设计"
+      ],
+      "description": "实现 `page_scoped(classes, roots)`，判断选择器中的类名是否适合迁入页面样式表。\n\n### 行为要求\n- 页面类名等于某个根，或以 `root + \"-\"` 开头。\n- `is-` 开头的状态类可以与页面类一起出现。\n- 至少包含一个页面类，并且没有其他类时返回 `True`，否则返回 `False`。\n- `classes` 中的类名不带点号，`roots` 只包含非空字符串。",
+      "description_en": "Implement `page_scoped(classes, roots)` to decide whether selector classes can move into a page stylesheet.\n\n### Requirements\n- A page class equals a root or starts with `root + \"-\"`.\n- State classes starting with `is-` may accompany page classes.\n- Return `True` when at least one page class occurs and every other class is a page or state class. Otherwise return `False`.\n- Class names omit the leading dot. Roots contain nonempty strings.",
+      "examples": [
+        {
+          "input": "page_scoped(['lounge-row', 'is-own'], {'lounge'})",
+          "output": "True",
+          "explanation": "页面类与状态类可以一起迁移。",
+          "explanation_en": "Page and state classes can move together."
+        },
+        {
+          "input": "page_scoped(['lounge-row', 'button'], {'lounge'})",
+          "output": "False",
+          "explanation": "button 属于共享类，整组保留。",
+          "explanation_en": "The shared button class keeps the group global."
+        }
+      ],
+      "initial_code": "# ✏️ YOUR IMPLEMENTATION HERE\n\ndef page_scoped(classes: list[str], roots: set[str]) -> bool:\n    pass\n",
+      "solution": "### 思路\n跳过状态类，验证其他类所属的页面根，并记录是否出现页面类。\n\n```python\ndef page_scoped(classes: list[str], roots: set[str]) -> bool:\n    found_page_class = False\n    for name in classes:\n        if name.startswith(\"is-\"):\n            continue\n        if not any(name == root or name.startswith(root + \"-\") for root in roots):\n            return False\n        found_page_class = True\n    return found_page_class\n```\n\n时间 `O(n r)`，额外空间 `O(1)`，其中 `n` 是类名数，`r` 是根数。",
+      "solution_en": "### Approach\nSkip state classes, validate the root of every remaining class, and track whether a page class occurs.\n\n```python\ndef page_scoped(classes: list[str], roots: set[str]) -> bool:\n    found_page_class = False\n    for name in classes:\n        if name.startswith(\"is-\"):\n            continue\n        if not any(name == root or name.startswith(root + \"-\") for root in roots):\n            return False\n        found_page_class = True\n    return found_page_class\n```\n\nTime `O(n r)`, extra space `O(1)` for `n` class names and `r` roots.",
+      "test_cases": [
+        {
+          "id": "page_and_state",
+          "name": "页面类与状态类",
+          "enabled": true,
+          "code": "assert page_scoped(['lounge-row', 'is-own'], {'lounge'})\nassert page_scoped(['lounge'], {'lounge'})"
+        },
+        {
+          "id": "shared_and_prefix",
+          "name": "共享类与相似前缀",
+          "enabled": true,
+          "code": "assert not page_scoped(['lounge-row', 'button'], {'lounge'})\nassert not page_scoped(['loungex-row'], {'lounge'})"
+        },
+        {
+          "id": "empty_and_state_only",
+          "name": "空输入与纯状态组",
+          "enabled": true,
+          "code": "assert not page_scoped([], {'lounge'})\nassert not page_scoped(['is-active'], {'lounge'})\nassert not page_scoped(['lounge-row'], set())"
         }
       ]
     }
