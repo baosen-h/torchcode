@@ -279,20 +279,18 @@ html[data-theme="light"] textarea::placeholder {
   color: #8494ad;
 }
 html[data-theme="light"] .modal {
-  background:
-    radial-gradient(ellipse 75% 32% at 15% 0%, rgba(190, 219, 255, 0.55), transparent 72%),
-    #f9fbff;
+  background: #ffffff;
   color: #1e293b;
-  border-color: rgba(23, 56, 122, 0.14);
-  box-shadow: 0 28px 84px rgba(15, 36, 84, 0.22);
+  border-color: rgba(15, 23, 42, 0.12);
+  box-shadow: 0 28px 84px rgba(15, 23, 42, 0.22);
 }
 html[data-theme="light"] .modal::backdrop,
 html[data-theme="light"] .command-palette-backdrop {
-  background: rgba(15, 28, 56, 0.36);
+  background: rgba(15, 23, 42, 0.42);
 }
 html[data-theme="light"] .modal-heading {
-  background: rgba(246, 250, 255, 0.88);
-  border-bottom-color: rgba(23, 56, 122, 0.1);
+  background: #ffffff;
+  border-bottom-color: #e2e8f0;
 }
 html[data-theme="light"] .modal-heading h2 {
   color: #0f172a;
@@ -2616,5 +2614,28 @@ html[data-theme="light"] .doc-webai-img-btn:hover:not(:disabled) {
 html[data-theme="light"] .doc-webai-status {
   border-color: #fdba74;
   background: #fff7ed;
+  color: #9a3412;
+}
+html[data-theme="light"] .webai-visual-card {
+  background: #f8fafc;
+  border-color: #cbd5e1;
+  color: #334155;
+}
+html[data-theme="light"] .webai-visual-card strong {
+  color: #0f172a;
+}
+html[data-theme="light"] .webai-visual-card small {
+  color: #475569;
+}
+html[data-theme="light"] .webai-visual-card:hover {
+  background: #ffffff;
+  border-color: #94a3b8;
+}
+html[data-theme="light"] .webai-visual-card.is-active {
+  background: #fff7ed;
+  border-color: #ea580c;
+  color: #9a3412;
+}
+html[data-theme="light"] .webai-visual-card.is-active strong {
   color: #9a3412;
 }

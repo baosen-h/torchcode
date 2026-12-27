@@ -207,7 +207,8 @@
           "torchcode-build.light-mode-wallpaper-scrim-luminance",
           "torchcode-build.hwr-finite-stroke-sanitizer",
           "torchcode-build.page-scoped-css-block-partitioner",
-          "torchcode-build.wish-explain-prompt-context-selector"
+          "torchcode-build.wish-explain-prompt-context-selector",
+          "torchcode-build.light-wallpaper-effective-visibility-balance"
         ]
       },
       {
@@ -7702,6 +7703,42 @@
           "name": "未命中 feedback_id 时安全回退全量轮次并截断超长划选",
           "enabled": true,
           "code": "res = select_explain_context('v1', [{'id': 'f1', 'feel': 'a', 'agent_reply': 'r1'}], feedback_id='missing', selection='x' * 50, max_selection_chars=10)\nassert res['target_round'] is None and res['selection'] == 'x' * 10 and len(res['entries']) == 1"
+        }
+      ]
+    },
+    {
+      "key": "torchcode-build.light-wallpaper-effective-visibility-balance",
+      "title": "计算浅色模式壁纸有效可见度与前景卡片对比度平衡参数",
+      "title_en": "Compute Light-Mode Wallpaper Effective Visibility & Frosted Card Balance",
+      "difficulty": "Easy",
+      "categories": [
+        "Web 开发与数据工程/前端界面与交互设计"
+      ],
+      "description": "在浅色模式叠加背景壁纸时，若壁纸不透明度 `wp_alpha` 过低且上方白色遮罩 `veil_alpha` 过高，壁纸有效可见度 `effective_visibility = wp_alpha * (1 - veil_alpha)` 会趋近 0（看不清背景）；若前景卡片不透明度 `card_alpha` 过低，深色壁纸又会透进卡片造成灰雾。请实现 `evaluate_light_wallpaper_balance(slider_opacity, veil_alpha, card_alpha)`：\n- 将用户滑块 `slider_opacity` 映射为 `wp_alpha = max(0.24, min(0.94, slider_opacity * 2.0))`；\n- 计算 `effective_visibility = wp_alpha * (1.0 - veil_alpha)`；\n- 判定 `background_clear = effective_visibility >= 0.45` 与 `card_crisp = card_alpha >= 0.88`；\n- 返回保留 4 位小数的 `wp_alpha`、`effective_visibility` 及两个布尔判定。\n\n### 函数签名\n```python\ndef evaluate_light_wallpaper_balance(\n    slider_opacity: float,\n    veil_alpha: float,\n    card_alpha: float,\n) -> dict:\n    pass\n```\n\n### 行为要求\n- 返回 `{\"wp_alpha\": float, \"effective_visibility\": float, \"background_clear\": bool, \"card_crisp\": bool}`。",
+      "description_en": "In Light Mode with an ambient wallpaper, too low a wallpaper opacity `wp_alpha` combined with a heavy top white veil `veil_alpha` drives `effective_visibility = wp_alpha * (1 - veil_alpha)` near zero (invisible background), while low `card_alpha` bleeds dark wallpaper into white cards. Implement `evaluate_light_wallpaper_balance(slider_opacity, veil_alpha, card_alpha)`:\n- Map `slider_opacity` to `wp_alpha = max(0.24, min(0.94, slider_opacity * 2.0))`;\n- Compute `effective_visibility = wp_alpha * (1.0 - veil_alpha)`;\n- Set `background_clear = effective_visibility >= 0.45` and `card_crisp = card_alpha >= 0.88`;\n- Return rounded (4 decimals) `wp_alpha`, `effective_visibility`, and both booleans.\n\n### Signature\n```python\ndef evaluate_light_wallpaper_balance(\n    slider_opacity: float,\n    veil_alpha: float,\n    card_alpha: float,\n) -> dict:\n    pass\n```\n\n### Requirements\n- Return `{\"wp_alpha\": float, \"effective_visibility\": float, \"background_clear\": bool, \"card_crisp\": bool}`.",
+      "examples": [
+        {
+          "input": "evaluate_light_wallpaper_balance(0.36, 0.10, 0.91)",
+          "output": "{'wp_alpha': 0.72, 'effective_visibility': 0.648, 'background_clear': True, 'card_crisp': True}",
+          "explanation": "默认滑块 0.36 映射为 0.72 不透明度与 10% 柔光层，背景有效可见度 64.8% 清晰鲜活，同时 91% 纯白卡片保持清爽不发灰。",
+          "explanation_en": "Default slider 0.36 maps to 0.72 opacity under a 10% glaze, giving 64.8% clear vivid wallpaper visibility while 91% frosted white cards stay crisp."
+        }
+      ],
+      "initial_code": "# ✏️ YOUR IMPLEMENTATION HERE\n\ndef evaluate_light_wallpaper_balance(\n    slider_opacity: float,\n    veil_alpha: float,\n    card_alpha: float,\n) -> dict:\n    pass\n",
+      "solution": "### 核心思路\n按公式对滑块值线性放大并钳制到 `[0.24, 0.94]`，再计算穿透顶部柔光层后的壁纸有效可见度并分别判定背景清晰度与卡片通透度。\n\n### 完整代码\n```python\ndef evaluate_light_wallpaper_balance(\n    slider_opacity: float,\n    veil_alpha: float,\n    card_alpha: float,\n) -> dict:\n    wp_alpha = max(0.24, min(0.94, slider_opacity * 2.0))\n    eff = wp_alpha * (1.0 - veil_alpha)\n    return {\n        \"wp_alpha\": round(wp_alpha, 4),\n        \"effective_visibility\": round(eff, 4),\n        \"background_clear\": eff >= 0.45,\n        \"card_crisp\": card_alpha >= 0.88,\n    }\n```\n\n### 复杂度分析\n时间 `O(1)`，空间 `O(1)`。",
+      "solution_en": "### Core Idea\nScale and clamp `slider_opacity` to `[0.24, 0.94]`, compute effective visibility through `veil_alpha`, and check both visibility and card crispness thresholds.\n\n### Complete Code\n```python\ndef evaluate_light_wallpaper_balance(\n    slider_opacity: float,\n    veil_alpha: float,\n    card_alpha: float,\n) -> dict:\n    wp_alpha = max(0.24, min(0.94, slider_opacity * 2.0))\n    eff = wp_alpha * (1.0 - veil_alpha)\n    return {\n        \"wp_alpha\": round(wp_alpha, 4),\n        \"effective_visibility\": round(eff, 4),\n        \"background_clear\": eff >= 0.45,\n        \"card_crisp\": card_alpha >= 0.88,\n    }\n```\n\n### Complexity Analysis\nTime `O(1)`, space `O(1)`.",
+      "test_cases": [
+        {
+          "id": "balanced_vivid_daylight_wallpaper",
+          "name": "默认参数同时满足壁纸清晰可见与白卡不发灰",
+          "enabled": true,
+          "code": "res = evaluate_light_wallpaper_balance(0.36, 0.10, 0.91)\nassert res['background_clear'] is True and res['card_crisp'] is True\nassert res['effective_visibility'] > 0.60"
+        },
+        {
+          "id": "detects_over_veiled_invisible_wallpaper",
+          "name": "识别过度白纱遮罩导致的背景看不清问题",
+          "enabled": true,
+          "code": "res = evaluate_light_wallpaper_balance(0.36, 0.85, 0.96)\nassert res['background_clear'] is False and res['card_crisp'] is True"
         }
       ]
     }

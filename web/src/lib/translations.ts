@@ -1905,4 +1905,10 @@ export const ENGLISH: Record<string, string> = {
   "问 Web AI 解读本轮": "Explain this round",
   "选中文字快捷解读": "Quick explain selection",
   "问 Web AI 解读这句": "Explain this excerpt",
+  "图解这句": "Diagram this",
+  "图解解读": "Diagram explain",
+  "问 Web AI · 图解 Agent 做了什么": "Ask Web AI · Diagram What Changed",
+  "问 Web AI · 图解 Round #{0} 做了什么": "Ask Web AI · Diagram Round #{0}",
+  "让支持生图的 Web AI 把 Agent 的改前/改后流程与技术改动画成一张秒懂图解，附带简短大白话要点。": "Have an image-capable Web AI illustrate the before/after flow and technical changes as a single clear diagram plus concise plain-language notes.",
+  "复制图解提示词": "Copy diagram prompt",
 };

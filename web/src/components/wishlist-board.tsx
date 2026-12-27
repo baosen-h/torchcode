@@ -20,6 +20,7 @@ import {
   Loader2,
   MessageSquarePlus,
   MoreHorizontal,
+  Palette,
   Paperclip,
   PenTool,
   Pencil,
@@ -649,8 +650,9 @@ export function WishlistBoard({
   ) {
     try {
       const mode: WishPromptMode = options?.mode ?? "refine";
+      const apiMode = mode === "refine" ? "refine" : "explain";
       const effectiveDraft =
-        mode === "refine"
+        apiMode === "refine"
           ? options?.draftFeedback !== undefined
             ? options.draftFeedback
             : feedbackOpen && feedbackDraft.trim()
@@ -658,7 +660,7 @@ export function WishlistBoard({
               : ""
           : "";
       const params = new URLSearchParams();
-      params.set("mode", mode);
+      params.set("mode", apiMode);
       params.set("locale", locale);
       if (effectiveDraft.trim()) {
         params.set("draft_feedback", effectiveDraft.trim().slice(0, 3500));
@@ -1445,14 +1447,24 @@ export function WishlistBoard({
                       <span className="wishlist-label">
                         {t(feedbackList.length > 0 ? "首轮交付说明" : "Agent 交付说明")}
                       </span>
-                      <button
-                        type="button"
-                        className="text-button wishlist-reply-explain-btn"
-                        onClick={() => void openPrompt(selected, { mode: "explain" })}
-                      >
-                        <BookOpen size={12} aria-hidden="true" />
-                        <span>{t("问 Web AI 解读")}</span>
-                      </button>
+                      <span className="wishlist-explain-inline-actions">
+                        <button
+                          type="button"
+                          className="text-button wishlist-reply-explain-btn"
+                          onClick={() => void openPrompt(selected, { mode: "explain" })}
+                        >
+                          <BookOpen size={12} aria-hidden="true" />
+                          <span>{t("问 Web AI 解读")}</span>
+                        </button>
+                        <button
+                          type="button"
+                          className="text-button wishlist-reply-explain-btn"
+                          onClick={() => void openPrompt(selected, { mode: "diagram" })}
+                        >
+                          <Palette size={12} aria-hidden="true" />
+                          <span>{t("图解解读")}</span>
+                        </button>
+                      </span>
                     </div>
                     <p className="wishlist-delivery-note">{trimmedNotes}</p>
                   </div>
@@ -2007,6 +2019,20 @@ export function WishlistBoard({
                                       <BookOpen size={12} aria-hidden="true" />
                                       <span>{t("问 Web AI 解读本轮")}</span>
                                     </button>
+                                    <button
+                                      type="button"
+                                      className="text-button wishlist-reply-explain-btn"
+                                      onClick={() =>
+                                        void openPrompt(selected, {
+                                          mode: "diagram",
+                                          feedbackId: fb.id,
+                                          roundNo,
+                                        })
+                                      }
+                                    >
+                                      <Palette size={12} aria-hidden="true" />
+                                      <span>{t("图解解读")}</span>
+                                    </button>
                                   </div>
                                   <p className="wishlist-feedback-reply-text">{replyText}</p>
                                 </div>
@@ -2135,6 +2161,21 @@ export function WishlistBoard({
           >
             <BookOpen size={13} aria-hidden="true" />
             <span>{t("问 Web AI 解读这句")}</span>
+          </button>
+          <button
+            type="button"
+            className="selection-toolbar-btn"
+            onClick={() =>
+              void openPrompt(selected, {
+                mode: "diagram",
+                feedbackId: detailSelection.feedbackId,
+                roundNo: detailSelection.roundNo,
+                selection: detailSelection.text,
+              })
+            }
+          >
+            <Palette size={13} aria-hidden="true" />
+            <span>{t("图解这句")}</span>
           </button>
         </div>
       )}

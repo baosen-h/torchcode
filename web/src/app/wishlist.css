@@ -1343,6 +1343,11 @@ html[data-theme="light"] .wishlist-pipeline {
   justify-content: space-between;
   gap: 10px;
 }
+.wishlist-explain-inline-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
 .wishlist-reply-explain-btn {
   display: inline-flex;
   align-items: center;

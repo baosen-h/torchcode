@@ -279,6 +279,14 @@ def test_wishlist_long_feedback_paste_back(page: Page, base_url: str, api_base: 
     explain_pre.wait_for(state="visible", timeout=5000)
     explain_prompt = explain_pre.inner_text()
     assert "帮我解读 Agent 这次做了什么" in explain_prompt and "首版上线" in explain_prompt, f"Unexpected explain prompt: {explain_prompt[:180]}"
+    # Switch to Diagram-Explain mode inside WishPromptModal and verify visual style picker + live diagram prompt
+    page.locator(".wishlist-prompt-mode-btn", has_text="图解解读").first.click()
+    page.locator(".webai-visual-card", has_text="极简信息图").first.wait_for(state="visible", timeout=5000)
+    page.locator(".webai-visual-card", has_text="极简信息图").first.click()
+    page.wait_for_function(
+        "() => (document.querySelector('.doc-webai-prompt-pre')?.textContent || '').includes('图解模式要求') && (document.querySelector('.doc-webai-prompt-pre')?.textContent || '').includes('极简现代科技信息图风')",
+        timeout=5000,
+    )
     page.locator("dialog.modal button[aria-label='关闭'], dialog.modal button[aria-label='Close']").first.click()
     page.locator("dialog.modal").first.wait_for(state="hidden", timeout=5000)
 

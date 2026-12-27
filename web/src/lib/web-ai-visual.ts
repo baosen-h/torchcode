@@ -129,7 +129,7 @@ export function buildVisualImageInstructions({
 }: {
   styleId: WebAiVisualStyleId;
   customHint?: string;
-  subject: "problem" | "document";
+  subject: "problem" | "document" | "wish";
   allowSpoiler?: boolean;
   locale?: "zh-CN" | "en";
 }): string[] {
@@ -138,46 +138,54 @@ export function buildVisualImageInstructions({
 
   if (locale === "en") {
     const focusEn =
-      subject === "document"
-        ? "turn the key concepts, formula intuition, dataflow, or derivation step from this passage into a **single, crystal-clear visual explainer illustration**"
-        : allowSpoiler
-          ? "turn the core algorithm, tensor/data flow, state transitions, and key edge cases of this problem into a **single, crystal-clear visual explainer illustration**"
-          : "turn the problem structure, input/output shapes, and intuition analogy into a **spoiler-free visual explainer illustration (no full code solution)**";
+      subject === "wish"
+        ? "turn what the Agent actually changed (before vs. after architecture, UI/data flow, and user-visible difference) into a **single, crystal-clear visual explainer illustration**"
+        : subject === "document"
+          ? "turn the key concepts, formula intuition, dataflow, or derivation step from this passage into a **single, crystal-clear visual explainer illustration**"
+          : allowSpoiler
+            ? "turn the core algorithm, tensor/data flow, state transitions, and key edge cases of this problem into a **single, crystal-clear visual explainer illustration**"
+            : "turn the problem structure, input/output shapes, and intuition analogy into a **spoiler-free visual explainer illustration (no full code solution)**";
     return [
       "## 🎨 Visual Explanation Mode (Generate an Illustration + Concise Notes)",
       `1. **Generate the image directly**: Use your image generation tool to ${focusEn} (do not settle for plain text or crude ASCII art; if this chat cannot generate images directly, output a clean renderable SVG diagram plus a ready-to-paste image generation prompt).`,
       `2. **Visual Style (${style.labelEn})**: ${style.promptStyleEn}.${extra ? ` Extra visual cues: ${extra}.` : ""}`,
       "3. **Text & Accuracy Rules**:",
       "   - Keep the layout structured and scannable (16:9 landscape or clear step panels). **Use only ultra-short labels, key numbers/tensor shapes, and directional arrows** — never cram dense paragraphs inside the image.",
-      "   - Stay 100% faithful to the mathematical definitions, tensor dimensions, and logic below.",
+      "   - Stay 100% faithful to the actual changes, definitions, and logic below.",
       "4. **Follow up with 3–4 concise bullet notes** (<= 2 sentences each, bold key takeaways):",
-      subject === "document"
-        ? "   - (1) Core intuition illustrated; (2) Corrections or validation against my highlights/notes; (3) 2 short guiding questions to continue thinking."
-        : allowSpoiler
-          ? "   - (1) What each visual element represents in the algorithm; (2) Walkthrough of key steps & edge cases; (3) 1–2 quick self-check questions."
-          : "   - (1) How the diagram captures inputs/outputs and constraints; (2) 1–2 common pitfalls (**without spoiling full code**); (3) 2 guiding hints to derive the solution myself.",
+      subject === "wish"
+        ? "   - (1) Plain-English summary of what changed; (2) Decode the key technical terms shown in the diagram; (3) How I can click/verify it myself right now."
+        : subject === "document"
+          ? "   - (1) Core intuition illustrated; (2) Corrections or validation against my highlights/notes; (3) 2 short guiding questions to continue thinking."
+          : allowSpoiler
+            ? "   - (1) What each visual element represents in the algorithm; (2) Walkthrough of key steps & edge cases; (3) 1–2 quick self-check questions."
+            : "   - (1) How the diagram captures inputs/outputs and constraints; (2) 1–2 common pitfalls (**without spoiling full code**); (3) 2 guiding hints to derive the solution myself.",
     ];
   }
 
   const focus =
-    subject === "document"
-      ? "把当前页的核心概念、公式直觉、关键流程或我卡住的推导步骤画成一张**一眼秒懂的教学图解插画**"
-      : allowSpoiler
-        ? "把本题的核心算法思想、数据/张量流向、关键状态变化与易错边界画成一张**一眼秒懂的教学图解插画**"
-        : "把本题的题意结构、输入输出变化与直觉类比画成一张**不剧透完整代码的教学图解插画**";
+    subject === "wish"
+      ? "把 Agent 这次实际做的改动（改前 vs 改后架构、页面/数据流向、关键模块与用户可感知变化）画成一张**一眼秒懂的可视化图解插画**"
+      : subject === "document"
+        ? "把当前页的核心概念、公式直觉、关键流程或我卡住的推导步骤画成一张**一眼秒懂的教学图解插画**"
+        : allowSpoiler
+          ? "把本题的核心算法思想、数据/张量流向、关键状态变化与易错边界画成一张**一眼秒懂的教学图解插画**"
+          : "把本题的题意结构、输入输出变化与直觉类比画成一张**不剧透完整代码的教学图解插画**";
 
   return [
     "## 🎨 图解模式要求（请直接调用绘图工具生成配图 + 简短配文）",
     `1. **优先直接生成图片**：请直接调用你的图像生成能力，${focus}（不要只用纯文字或粗糙 ASCII 字符画敷衍；若当前对话窗口不支持直接生图，请输出可直接渲染的高清 SVG 图解 + 一段可直接复制去生图的英文绘图提示词）。`,
     `2. **指定画风（${style.labelZh} / ${style.labelEn}）**：${style.promptStyleZh}。${extra ? `额外画面要求：${extra}。` : ""}`,
     "3. **图中文字与准确度硬标准**：",
-    "   - 画面布局清晰有层次（建议 16:9 横版或清晰步骤分镜），**图中仅放极简短词标签、关键数字/张量维度与流向箭头**，严禁堆砌大段密密麻麻的小字以免乱码；",
-    "   - 严格忠实于下方原题/原文的数学与逻辑关系，不可编造错误公式或错误维度。",
+    "   - 画面布局清晰有层次（建议 16:9 横版或清晰步骤分镜），**图中仅放极简短词标签、关键数字/流向箭头与模块名**，严禁堆砌大段密密麻麻的小字以免乱码；",
+    "   - 严格忠实于下方真实改动/原题/原文逻辑，不可编造不存在的模块或错误关系。",
     "4. **配图后用 3–4 条简短清晰的要点补充讲解**（每条 ≤ 2 句，重点加粗）：",
-    subject === "document"
-      ? "   - ① 这张图对应本页的哪条核心直觉；② 对照我的高亮/手写笔记指出对错与修正；③ 给我 2 个顺着图继续往下想的引导问题。"
-      : allowSpoiler
-        ? "   - ① 图中每个视觉元素分别对应算法里的什么概念；② 顺着图走一遍核心步骤与边界坑；③ 给我 1–2 个自测追问巩固记忆。"
-        : "   - ① 图中如何直观表达题意与输入输出关系；② 指出最容易想错的 1–2 个坑（**不泄露完整代码答案**）；③ 给 2 个顺着图自己推导的提示问题。",
+    subject === "wish"
+      ? "   - ① 用大白话总结这张图表达的改动核心；② 把图里涉及的技术名词翻成人话；③ 告诉我打开哪个页面、点哪里可以亲眼验收生效。"
+      : subject === "document"
+        ? "   - ① 这张图对应本页的哪条核心直觉；② 对照我的高亮/手写笔记指出对错与修正；③ 给我 2 个顺着图继续往下想的引导问题。"
+        : allowSpoiler
+          ? "   - ① 图中每个视觉元素分别对应算法里的什么概念；② 顺着图走一遍核心步骤与边界坑；③ 给我 1–2 个自测追问巩固记忆。"
+          : "   - ① 图中如何直观表达题意与输入输出关系；② 指出最容易想错的 1–2 个坑（**不泄露完整代码答案**）；③ 给 2 个顺着图自己推导的提示问题。",
   ];
 }

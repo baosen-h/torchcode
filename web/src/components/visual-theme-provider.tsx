@@ -530,7 +530,6 @@ export function VisualThemeProvider() {
           style={
             {
               backgroundImage: `url("${prefs.bgVisual}")`,
-              opacity: prefs.bgOpacity,
               "--tc-wallpaper-opacity": String(prefs.bgOpacity),
             } as React.CSSProperties
           }
