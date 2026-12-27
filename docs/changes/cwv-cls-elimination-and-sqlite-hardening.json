@@ -1,0 +1,50 @@
+{
+  "change": {
+    "id": "cwv-cls-elimination-and-sqlite-hardening",
+    "date": "2026-12-27",
+    "title": {
+      "zh-CN": "消除核心页面 CLS 严重布局抖动（0.73→0.00）、补齐视觉资产 SSR 与 SQLite 并发加固",
+      "en": "Eliminate severe Core Web Vitals CLS (0.73→0.00), add Visual Assets SSR & lazy catalogs, and harden SQLite"
+    },
+    "summary": {
+      "zh-CN": "响应许愿 `dc1ec1ec6596` 第 5 轮基于 Chrome PerformanceObserver 的 Core Web Vitals 与全栈深审：1) 根治 `/problems/[id]` 高达 `0.7348` 的严重布局抖动——用零抖动纯 CSS Grid + 指针拖拽 + 键盘无障碍分栏器替换异步挂载的 `Allotment`（消除首屏二次重挂 Monaco 编辑器）；2) 消除 `/environments`（`0.6821`）加载前先渲染空下层卡片再插入上层卡片的 153px 顶跳；3) 为 `/visual-assets` 接入服务端首屏直出并按需懒加载 5 个非激活子目录（消除 `0.1442` 底部翻页跳动并削减首屏 >120 KB JS）；4) 修复 Chrome 英文模式实测抓出的 3 处中文文案漏译（`/wishlist`「还没有许愿」、`/environments`「后端 Python（默认）」与「系统默认」）；5) 为 `api/auth.py`、`api/demo_hub.py`、`api/library.py`、`api/wishes.py` 统一补齐 SQLite `busy_timeout = 10000`、`synchronous = NORMAL`、WAL 与热点索引；6) 在 `scripts/e2e_ui_test.py` 固化 `CLS < 0.10` 自动化门禁。",
+      "en": "Addressed Round 5 Chrome PerformanceObserver Core Web Vitals & backend audit on wish `dc1ec1ec6596`: (1) eliminated severe `0.7348` CLS on `/problems/[id]` by replacing async-mounted `Allotment` with a zero-CLS CSS Grid + pointer/keyboard accessible resizer (also eliminating double-mount of Monaco Editor); (2) eliminated `0.6821` CLS on `/environments` by reserving a single loading panel until runtime state arrives; (3) added SSR manifest preload + `next/dynamic` lazy sub-tab catalogs on `/visual-assets` (eliminating `0.1442` CLS and cutting >120 KB initial JS); (4) fixed remaining EN i18n leaks on `/wishlist` and `/environments`; (5) standardized SQLite `busy_timeout`, `synchronous=NORMAL`, WAL, and session/message indexes across `auth.py`/`demo_hub.py`/`library.py`/`wishes.py`; (6) codified `CLS < 0.10` inside `scripts/e2e_ui_test.py`."
+    }
+  },
+  "problem": {
+    "key": "torchcode-build.split-pane-ratio-clamp",
+    "title": "实现零布局抖动分栏拖拽器的安全比例钳制与键盘步进",
+    "title_en": "Implement Safe Split-Pane Ratio Clamping and Keyboard Stepping",
+    "difficulty": "Easy",
+    "categories": [
+      "Web 开发与数据工程/前端界面与交互设计"
+    ],
+    "description": "在替换第三方分栏组件、使用纯 CSS Grid 实现零 CLS 分栏拖拽器时，需要确保拖拽或键盘方向键调整后，左右两栏宽度均不低于最小像素 `min_pane_px`。请实现 `clamp_split_percent(raw_pct, container_width, min_pane_px=280.0)`：\n- 当 `container_width <= 0` 时返回 `50.0`；\n- 计算最小百分比 `min_pct = min(40.0, (min_pane_px / max(container_width, min_pane_px * 2.0)) * 100.0)`；\n- 将 `raw_pct` 钳制在 `[min_pct, 100.0 - min_pct]` 区间并保留 2 位小数返回。\n\n### 函数签名\n```python\ndef clamp_split_percent(\n    raw_pct: float,\n    container_width: float,\n    min_pane_px: float = 280.0,\n) -> float:\n    pass\n```\n\n### 行为要求\n- 始终保证返回值在 `[min_pct, 100.0 - min_pct]` 内。\n- 当 `container_width` 极小（小于 `2 * min_pane_px`）时，安全回退到对称上下限 `[40.0, 60.0]`。",
+    "description_en": "When building a zero-CLS CSS Grid split pane resizer, both panes must stay at least `min_pane_px` wide during drag or keyboard stepping. Implement `clamp_split_percent(raw_pct, container_width, min_pane_px=280.0)`:\n- Return `50.0` if `container_width <= 0`;\n- Compute `min_pct = min(40.0, (min_pane_px / max(container_width, min_pane_px * 2.0)) * 100.0)`;\n- Clamp `raw_pct` into `[min_pct, 100.0 - min_pct]` rounded to 2 decimal places.\n\n### Signature\n```python\ndef clamp_split_percent(\n    raw_pct: float,\n    container_width: float,\n    min_pane_px: float = 280.0,\n) -> float:\n    pass\n```\n\n### Requirements\n- Output always lies within `[min_pct, 100.0 - min_pct]`.\n- Gracefully falls back to `[40.0, 60.0]` when `container_width < 2 * min_pane_px`.",
+    "examples": [
+      {
+        "input": "clamp_split_percent(10.0, 1400.0, 280.0)",
+        "output": "20.0",
+        "explanation": "1400px 容器中 280px 占 20%，左栏最小限制为 20.0%。",
+        "explanation_en": "280px is 20% of a 1400px container, clamping the left pane to 20.0%."
+      }
+    ],
+    "initial_code": "# ✏️ YOUR IMPLEMENTATION HERE\n\ndef clamp_split_percent(\n    raw_pct: float,\n    container_width: float,\n    min_pane_px: float = 280.0,\n) -> float:\n    pass\n",
+    "solution": "### 核心思路\n先处理非正宽度边界，再用 `max(container_width, min_pane_px * 2.0)` 计算安全的最小占比并对称钳制。\n\n### 完整代码\n```python\ndef clamp_split_percent(\n    raw_pct: float,\n    container_width: float,\n    min_pane_px: float = 280.0,\n) -> float:\n    if container_width <= 0:\n        return 50.0\n    min_pct = min(40.0, (min_pane_px / max(container_width, min_pane_px * 2.0)) * 100.0)\n    clamped = min(100.0 - min_pct, max(min_pct, float(raw_pct)))\n    return round(clamped, 2)\n```\n\n### 复杂度分析\n时间 `O(1)`，空间 `O(1)`。",
+    "solution_en": "### Core Idea\nHandle non-positive widths first, compute a bounded `min_pct`, and clamp symmetrically.\n\n### Complete Code\n```python\ndef clamp_split_percent(\n    raw_pct: float,\n    container_width: float,\n    min_pane_px: float = 280.0,\n) -> float:\n    if container_width <= 0:\n        return 50.0\n    min_pct = min(40.0, (min_pane_px / max(container_width, min_pane_px * 2.0)) * 100.0)\n    clamped = min(100.0 - min_pct, max(min_pct, float(raw_pct)))\n    return round(clamped, 2)\n```\n\n### Complexity Analysis\nTime `O(1)`, space `O(1)`.",
+    "test_cases": [
+      {
+        "id": "clamps_both_ends_for_desktop_width",
+        "name": "桌面宽屏下对称钳制左右最小宽度",
+        "enabled": true,
+        "code": "assert clamp_split_percent(5.0, 1400.0, 280.0) == 20.0\nassert clamp_split_percent(95.0, 1400.0, 280.0) == 80.0\nassert clamp_split_percent(47.25, 1400.0, 280.0) == 47.25"
+      },
+      {
+        "id": "handles_narrow_and_zero_width",
+        "name": "极窄或非法宽度安全回退",
+        "enabled": true,
+        "code": "assert clamp_split_percent(10.0, 400.0, 280.0) == 40.0\nassert clamp_split_percent(90.0, 400.0, 280.0) == 60.0\nassert clamp_split_percent(12.0, 0.0, 280.0) == 50.0"
+      }
+    ]
+  }
+}

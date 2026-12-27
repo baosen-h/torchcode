@@ -273,10 +273,12 @@ def test_wishlist_long_feedback_paste_back(page: Page, base_url: str, api_base: 
 def test_brand_editions_fonts_and_i18n(page: Page, base_url: str, _api_base: str) -> None:
     page.goto(f"{base_url}/visual-assets", wait_until="networkidle")
     page.locator("button, [role='tab']", has_text="品牌整套").first.click()
-    page.wait_for_timeout(250)
-    page.locator("button", has_text="Claude").first.click()
-    page.wait_for_timeout(200)
-    page.locator("button", has_text="一键切换整站").first.click()
+    claude_btn = page.locator("button", has_text="Claude").first
+    claude_btn.wait_for(state="visible", timeout=5000)
+    claude_btn.click()
+    apply_btn = page.locator("button", has_text="一键切换整站").first
+    apply_btn.wait_for(state="visible", timeout=5000)
+    apply_btn.click()
     page.wait_for_timeout(300)
 
     page.goto(f"{base_url}/", wait_until="networkidle")
@@ -292,7 +294,7 @@ def test_brand_editions_fonts_and_i18n(page: Page, base_url: str, _api_base: str
     # Verify Visual Assets Studio uses direct category tabs (no "全部" dump) + convenient bottom category pager
     page.goto(f"{base_url}/visual-assets", wait_until="networkidle")
     page.locator("button.visual-studio-tab", has_text="组件与色板").first.click()
-    page.wait_for_timeout(200)
+    page.wait_for_selector(".visual-ui-card", timeout=5000)
     assert page.locator(".visual-filter-pill", has_text=re.compile(r"^全部")).count() == 0, "UI Craft tab should not render '全部' pill"
     assert page.locator(".visual-pager").count() == 1, "UI Craft tab should render bottom category switcher"
     page.locator(".visual-pager button.visual-pager-btn", has_text="下一页").first.click()
@@ -300,7 +302,7 @@ def test_brand_editions_fonts_and_i18n(page: Page, base_url: str, _api_base: str
     assert page.locator(".visual-ui-card").count() == 6, "Bottom '下一页' should advance cleanly to Brand Accent Palettes (6 cards)"
 
     page.locator("button.visual-studio-tab", has_text="字体资产").first.click()
-    page.wait_for_timeout(200)
+    page.wait_for_selector(".visual-font-card", timeout=5000)
     assert page.locator(".visual-font-card").count() == 9, "Expected all 9 UI fonts visible at once"
     assert page.locator(".visual-pager").count() == 1, "Fonts tab should render bottom category switcher"
     page.locator(".visual-pager button.visual-pager-btn", has_text="下一页").first.click()
@@ -577,7 +579,27 @@ def test_production_readiness_standards(page: Page, base_url: str, api_base: str
         if route == "/architecture":
             assert audit["domNodes"] <= 1500, f"/architecture exceeded Lighthouse 1500 DOM budget: {audit['domNodes']}"
 
-    # 4. Mobile 390px viewport overflow check (restore 1600x960 afterwards)
+    # 4. Google Core Web Vitals CLS (< 0.10) gate on interactive workspace routes
+    cls_ctx = page.context.browser.new_context(viewport={"width": 1440, "height": 900}, locale="zh-CN")
+    cls_ctx.add_init_script("""
+        window.__tcCls = 0;
+        new PerformanceObserver((list) => {
+            for (const entry of list.getEntries()) {
+                if (!entry.hadRecentInput) window.__tcCls += entry.value;
+            }
+        }).observe({ type: 'layout-shift', buffered: true });
+    """)
+    try:
+        cls_page = cls_ctx.new_page()
+        for cls_route in ("/", "/problems", "/problems/relu", "/visual-assets", "/environments"):
+            cls_page.goto(f"{base_url}{cls_route}", wait_until="networkidle")
+            cls_page.wait_for_timeout(350)
+            cls_val = cls_page.evaluate("() => Number((window.__tcCls || 0).toFixed(4))")
+            assert cls_val < 0.10, f"Core Web Vitals CLS regression on {cls_route}: {cls_val} (threshold < 0.10)"
+    finally:
+        cls_ctx.close()
+
+    # 5. Mobile 390px viewport overflow check (restore 1600x960 afterwards)
     try:
         page.set_viewport_size({"width": 390, "height": 844})
         for route in ("/", "/problems", "/projects", "/wishlist"):

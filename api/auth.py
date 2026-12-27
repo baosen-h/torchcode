@@ -167,6 +167,8 @@ class AccountStore(LibraryStore):
                     digest TEXT PRIMARY KEY, account_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
                     expires_at INTEGER NOT NULL
                 );
+                CREATE INDEX IF NOT EXISTS sessions_by_account ON sessions(account_id);
+                CREATE INDEX IF NOT EXISTS sessions_by_expiry ON sessions(expires_at);
                 CREATE TABLE IF NOT EXISTS invitations (
                     digest TEXT PRIMARY KEY, role TEXT NOT NULL CHECK(role IN ('owner', 'member')),
                     email TEXT, expires_at INTEGER NOT NULL

@@ -199,7 +199,8 @@
           "torchcode-build.backup-task-drawings-filter",
           "torchcode-build.wish-round-reply-merge",
           "torchcode-build.production-readiness-gate",
-          "torchcode-build.studio-drawing-layer-visibility"
+          "torchcode-build.studio-drawing-layer-visibility",
+          "torchcode-build.split-pane-ratio-clamp"
         ]
       },
       {
@@ -7394,6 +7395,42 @@
           "name": "开启涂鸦模式强制显示对应图层与代码层",
           "enabled": true,
           "code": "pages = {'notes': ['n1'], 'code': ['c1']}\nres = resolve_visible_layers(pages, 'notes', True, False)\nassert res == {'total_strokes': 2, 'left': ['n1'], 'code': ['c1']}"
+        }
+      ]
+    },
+    {
+      "key": "torchcode-build.split-pane-ratio-clamp",
+      "title": "实现零布局抖动分栏拖拽器的安全比例钳制与键盘步进",
+      "title_en": "Implement Safe Split-Pane Ratio Clamping and Keyboard Stepping",
+      "difficulty": "Easy",
+      "categories": [
+        "Web 开发与数据工程/前端界面与交互设计"
+      ],
+      "description": "在替换第三方分栏组件、使用纯 CSS Grid 实现零 CLS 分栏拖拽器时，需要确保拖拽或键盘方向键调整后，左右两栏宽度均不低于最小像素 `min_pane_px`。请实现 `clamp_split_percent(raw_pct, container_width, min_pane_px=280.0)`：\n- 当 `container_width <= 0` 时返回 `50.0`；\n- 计算最小百分比 `min_pct = min(40.0, (min_pane_px / max(container_width, min_pane_px * 2.0)) * 100.0)`；\n- 将 `raw_pct` 钳制在 `[min_pct, 100.0 - min_pct]` 区间并保留 2 位小数返回。\n\n### 函数签名\n```python\ndef clamp_split_percent(\n    raw_pct: float,\n    container_width: float,\n    min_pane_px: float = 280.0,\n) -> float:\n    pass\n```\n\n### 行为要求\n- 始终保证返回值在 `[min_pct, 100.0 - min_pct]` 内。\n- 当 `container_width` 极小（小于 `2 * min_pane_px`）时，安全回退到对称上下限 `[40.0, 60.0]`。",
+      "description_en": "When building a zero-CLS CSS Grid split pane resizer, both panes must stay at least `min_pane_px` wide during drag or keyboard stepping. Implement `clamp_split_percent(raw_pct, container_width, min_pane_px=280.0)`:\n- Return `50.0` if `container_width <= 0`;\n- Compute `min_pct = min(40.0, (min_pane_px / max(container_width, min_pane_px * 2.0)) * 100.0)`;\n- Clamp `raw_pct` into `[min_pct, 100.0 - min_pct]` rounded to 2 decimal places.\n\n### Signature\n```python\ndef clamp_split_percent(\n    raw_pct: float,\n    container_width: float,\n    min_pane_px: float = 280.0,\n) -> float:\n    pass\n```\n\n### Requirements\n- Output always lies within `[min_pct, 100.0 - min_pct]`.\n- Gracefully falls back to `[40.0, 60.0]` when `container_width < 2 * min_pane_px`.",
+      "examples": [
+        {
+          "input": "clamp_split_percent(10.0, 1400.0, 280.0)",
+          "output": "20.0",
+          "explanation": "1400px 容器中 280px 占 20%，左栏最小限制为 20.0%。",
+          "explanation_en": "280px is 20% of a 1400px container, clamping the left pane to 20.0%."
+        }
+      ],
+      "initial_code": "# ✏️ YOUR IMPLEMENTATION HERE\n\ndef clamp_split_percent(\n    raw_pct: float,\n    container_width: float,\n    min_pane_px: float = 280.0,\n) -> float:\n    pass\n",
+      "solution": "### 核心思路\n先处理非正宽度边界，再用 `max(container_width, min_pane_px * 2.0)` 计算安全的最小占比并对称钳制。\n\n### 完整代码\n```python\ndef clamp_split_percent(\n    raw_pct: float,\n    container_width: float,\n    min_pane_px: float = 280.0,\n) -> float:\n    if container_width <= 0:\n        return 50.0\n    min_pct = min(40.0, (min_pane_px / max(container_width, min_pane_px * 2.0)) * 100.0)\n    clamped = min(100.0 - min_pct, max(min_pct, float(raw_pct)))\n    return round(clamped, 2)\n```\n\n### 复杂度分析\n时间 `O(1)`，空间 `O(1)`。",
+      "solution_en": "### Core Idea\nHandle non-positive widths first, compute a bounded `min_pct`, and clamp symmetrically.\n\n### Complete Code\n```python\ndef clamp_split_percent(\n    raw_pct: float,\n    container_width: float,\n    min_pane_px: float = 280.0,\n) -> float:\n    if container_width <= 0:\n        return 50.0\n    min_pct = min(40.0, (min_pane_px / max(container_width, min_pane_px * 2.0)) * 100.0)\n    clamped = min(100.0 - min_pct, max(min_pct, float(raw_pct)))\n    return round(clamped, 2)\n```\n\n### Complexity Analysis\nTime `O(1)`, space `O(1)`.",
+      "test_cases": [
+        {
+          "id": "clamps_both_ends_for_desktop_width",
+          "name": "桌面宽屏下对称钳制左右最小宽度",
+          "enabled": true,
+          "code": "assert clamp_split_percent(5.0, 1400.0, 280.0) == 20.0\nassert clamp_split_percent(95.0, 1400.0, 280.0) == 80.0\nassert clamp_split_percent(47.25, 1400.0, 280.0) == 47.25"
+        },
+        {
+          "id": "handles_narrow_and_zero_width",
+          "name": "极窄或非法宽度安全回退",
+          "enabled": true,
+          "code": "assert clamp_split_percent(10.0, 400.0, 280.0) == 40.0\nassert clamp_split_percent(90.0, 400.0, 280.0) == 60.0\nassert clamp_split_percent(12.0, 0.0, 280.0) == 50.0"
         }
       ]
     }

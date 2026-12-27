@@ -1884,4 +1884,7 @@ export const ENGLISH: Record<string, string> = {
   "按主题或课程章节把相关练习题串成清晰路线，系统追踪进度并一键组装本地项目。": "Group related problems by topic or course chapter to track progress systematically and assemble local projects in one click.",
   "写下你的想法、贴上截图或记录体验反馈，交给 Agent 自动实现并验证。": "Capture an idea, attach screenshots, or leave feel feedback — the Agent implements, verifies, and ships it automatically.",
   "新建第一条许愿": "Create your first wish",
+  "还没有许愿": "No wishes yet",
+  "系统默认": "System default",
+  "调整左右分栏宽度（双击重置为 50/50）": "Resize split panes (double-click to reset 50/50)",
 };

@@ -172,6 +172,8 @@ class DemoHub:
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
         conn = sqlite3.connect(self.db_path, timeout=10)
         conn.row_factory = sqlite3.Row
+        conn.execute("PRAGMA busy_timeout = 10000")
+        conn.execute("PRAGMA synchronous = NORMAL")
         try:
             with conn:
                 yield conn
@@ -180,6 +182,7 @@ class DemoHub:
 
     def initialize(self) -> None:
         with self._connect() as conn:
+            conn.execute("PRAGMA journal_mode = WAL")
             conn.execute(
                 """
                 CREATE TABLE IF NOT EXISTS demo_messages (
@@ -190,6 +193,9 @@ class DemoHub:
                     created_at TEXT NOT NULL
                 )
                 """
+            )
+            conn.execute(
+                "CREATE INDEX IF NOT EXISTS demo_messages_by_created ON demo_messages(created_at DESC)"
             )
             conn.execute(
                 """

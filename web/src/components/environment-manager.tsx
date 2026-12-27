@@ -523,7 +523,7 @@ export function EnvironmentManager() {
                 <Server size={13} aria-hidden="true" />
                 {zh
                   ? `当前判题：${state?.selected?.name ? t(state.selected.name) : "读取中…"} · 自动记住选择`
-                  : `Active judge: ${state?.selected?.name ?? "Loading…"}`}
+                  : `Active judge: ${state?.selected?.name ? t(state.selected.name) : "Loading…"}`}
               </>
             ) : (
               <>
@@ -540,6 +540,13 @@ export function EnvironmentManager() {
         {message && <div className="success-notice" role="status"><Check size={16} />{t(message)}</div>}
 
         {scopeTab === "server" ? (
+          isLoading && !state ? (
+            <div className="env-v2-stack">
+              <section className="env-v2-card" style={{ minHeight: "calc(100dvh - 220px)" }}>
+                <LoadingState />
+              </section>
+            </div>
+          ) : (
           <div className="env-v2-stack">
             {(state?.vps_languages?.length ?? 0) > 0 && (
               <section className="env-v2-card" aria-label={zh ? "VPS 已安装语言运行时" : "Installed VPS Language Runtimes"}>
@@ -874,6 +881,7 @@ export function EnvironmentManager() {
               </section>
             </div>
           </div>
+          )
         ) : (
           /* Tab 2: Local PC / WSL2 Project Environments (Clean, deduplicated, aligned) */
           <div className="env-v2-stack">

@@ -4,7 +4,7 @@ import "@/app/problem-annotations.css";
 
 import { useLanguage } from "@/lib/i18n";
 
-import { type ComponentType, type ReactNode, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -29,6 +29,7 @@ import { DrawingToolPanel, PageDrawingLayer } from "./document-drawing-panel";
 import { useProblemAnnotations } from "@/lib/use-problem-annotations";
 import { useProblemDrawings } from "@/lib/use-problem-drawings";
 import { MarkdownContent as Markdown } from "./markdown-content";
+import { WorkspaceSplit } from "./workspace-split";
 
 const Editor = dynamic(() => import("./workspace-code-editor"), { ssr: false, loading: LoadingState });
 const EnvironmentPicker = dynamic(() => import("./environment-picker").then((module) => module.EnvironmentPicker), { ssr: false });
@@ -210,15 +211,6 @@ function LoadedWorkspace({ task, onTaskChange }: { task: TaskDetails; onTaskChan
   const isCompact = useSyncExternalStore(subscribeToCompactWorkspace, isCompactWorkspace, isServerCompact);
   const [compactPanel, setCompactPanel] = useState<"details" | "editor">("details");
   const [hasOpenedEditor, setHasOpenedEditor] = useState(false);
-  const [SplitView, setSplitView] = useState<ComponentType<{ left: ReactNode; right: ReactNode }> | null>(null);
-  useEffect(() => {
-    if (isCompact || SplitView) return;
-    let cancelled = false;
-    void import("./workspace-split").then((module) => {
-      if (!cancelled) setSplitView(() => module.WorkspaceSplit);
-    });
-    return () => { cancelled = true; };
-  }, [isCompact, SplitView]);
   const problemAnnotations = useProblemAnnotations(task.id, isGuest);
   const problemDrawings = useProblemDrawings(task.id, isGuest);
 
@@ -238,7 +230,7 @@ function LoadedWorkspace({ task, onTaskChange }: { task: TaskDetails; onTaskChan
       window.cancelAnimationFrame(raf);
       ro.disconnect();
     };
-  }, [activeTab, description, solution, locale, isDrawingOpen, showDrawings, notesPreview, results, isCompact, compactPanel, SplitView, problemDrawings.totalStrokeCount]);
+  }, [activeTab, description, solution, locale, isDrawingOpen, showDrawings, notesPreview, results, isCompact, compactPanel, problemDrawings.totalStrokeCount]);
 
   useEffect(() => {
     const el = codePaintRef.current;
@@ -256,7 +248,7 @@ function LoadedWorkspace({ task, onTaskChange }: { task: TaskDetails; onTaskChan
       window.cancelAnimationFrame(raf);
       ro.disconnect();
     };
-  }, [rightMode, isCompact, compactPanel, SplitView, isDrawingOpen]);
+  }, [rightMode, isCompact, compactPanel, isDrawingOpen]);
 
   useEffect(() => {
     if (!isDrawingOpen) return;
@@ -688,9 +680,7 @@ function LoadedWorkspace({ task, onTaskChange }: { task: TaskDetails; onTaskChan
     <div className="workspace-panes">
       {isCompact
         ? (compactPanel === "details" ? leftPane : rightPane)
-        : SplitView
-          ? <SplitView left={leftPane} right={rightPane} />
-          : <div className="workspace-split-fallback">{leftPane}{rightPane}</div>}
+        : <WorkspaceSplit left={leftPane} right={rightPane} />}
       {isDrawingOpen && (
         <div className="problem-drawing-drawer">
           <DrawingToolPanel

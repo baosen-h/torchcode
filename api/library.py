@@ -152,6 +152,8 @@ class LibraryStore:
         connection = sqlite3.connect(self.path, timeout=20)
         connection.row_factory = sqlite3.Row
         connection.execute("PRAGMA foreign_keys = ON")
+        connection.execute("PRAGMA busy_timeout = 10000")
+        connection.execute("PRAGMA synchronous = NORMAL")
         try:
             with connection:
                 yield connection

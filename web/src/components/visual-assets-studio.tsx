@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import {
   ArrowLeft,
@@ -38,16 +39,37 @@ import {
   type VisualAssetItem,
   type VisualPreferences,
 } from "@/lib/visual-assets";
+import { LoadingState } from "./loading-state";
 import { Slider } from "./primitives";
-import { VisualBrandCatalog } from "./visual-brand-catalog";
 import { VisualCategoryPager } from "./visual-category-pager";
 import { TOTAL_BRAND_EDITION_COUNT } from "@/lib/brand-editions";
-import { TOTAL_EFFECT_COUNT, VisualEffectsCatalog } from "./visual-effects-catalog";
-import { TOTAL_FONT_COUNT, VisualFontsCatalog } from "./visual-fonts-catalog";
-import { TOTAL_ICON_COUNT, VisualIconCatalog } from "./visual-icon-catalog";
-import { TOTAL_UI_CRAFT_COUNT, VisualUiCatalog } from "./visual-ui-catalog";
+import { TOTAL_EFFECT_COUNT } from "./visual-effects-catalog";
+import { TOTAL_FONT_COUNT } from "./visual-fonts-catalog";
+import { TOTAL_ICON_COUNT } from "./visual-icon-catalog";
+import { TOTAL_UI_CRAFT_COUNT } from "./visual-ui-catalog";
 
-type VisualManifest = {
+const VisualBrandCatalog = dynamic(
+  () => import("./visual-brand-catalog").then((m) => m.VisualBrandCatalog),
+  { loading: LoadingState },
+);
+const VisualEffectsCatalog = dynamic(
+  () => import("./visual-effects-catalog").then((m) => m.VisualEffectsCatalog),
+  { loading: LoadingState },
+);
+const VisualFontsCatalog = dynamic(
+  () => import("./visual-fonts-catalog").then((m) => m.VisualFontsCatalog),
+  { loading: LoadingState },
+);
+const VisualIconCatalog = dynamic(
+  () => import("./visual-icon-catalog").then((m) => m.VisualIconCatalog),
+  { loading: LoadingState },
+);
+const VisualUiCatalog = dynamic(
+  () => import("./visual-ui-catalog").then((m) => m.VisualUiCatalog),
+  { loading: LoadingState },
+);
+
+export type VisualManifest = {
   anchor?: {
     name?: string;
     palette?: Record<string, string>;
@@ -59,13 +81,17 @@ type VisualManifest = {
 
 type CategoryFilter = "anime" | "ai-persona" | "3d" | "custom";
 
-export function VisualAssetsStudio() {
+export function VisualAssetsStudio({
+  initialManifest = null,
+}: {
+  initialManifest?: VisualManifest | null;
+} = {}) {
   const { t, locale } = useLanguage();
   const { account } = useLibraryIdentity();
   const isGuest = account?.role === "guest";
   const zh = locale === "zh-CN";
-  const [manifest, setManifest] = useState<VisualManifest | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [manifest, setManifest] = useState<VisualManifest | null>(() => initialManifest);
+  const [loading, setLoading] = useState(() => !initialManifest);
   const [studioTab, setStudioTab] = useState<"brands" | "wallpapers" | "components" | "icons" | "fonts" | "effects">("wallpapers");
   const [category, setCategory] = useState<CategoryFilter>("anime");
   const studioPrefsReady = useRef(false);
@@ -115,6 +141,7 @@ export function VisualAssetsStudio() {
   useEffect(() => {
     setPrefs(readVisualPreferences());
     setCustoms(readCustomVisuals());
+    if (initialManifest) return;
     let active = true;
     api<VisualManifest>("/visual-assets")
       .then((res) => {
@@ -129,7 +156,7 @@ export function VisualAssetsStudio() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [initialManifest]);
 
   const builtInAssets: VisualAssetItem[] = manifest?.assets ?? [];
   const customAsItems: VisualAssetItem[] = customs.map((item) => ({
