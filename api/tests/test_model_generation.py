@@ -81,3 +81,40 @@ class ModelStreamTests(unittest.TestCase):
         self.assertEqual(raised.exception.status_code, 504)
         self.assertEqual(raised.exception.detail["raw_response"], '{"answer":')
 
+    def test_thinking_mode_and_reasoning_effort_are_recorded(self):
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        from api.library import LibraryStore
+        from api.model_usage import reserve_request, usage_scope
+
+        with TemporaryDirectory() as directory:
+            store = LibraryStore(Path(directory) / "thinking.db")
+            store.initialize(set())
+            with usage_scope(store, workflow="problem-agent/generate", stage="generation"):
+                ticket = reserve_request({
+                    "model": "deepseek-flash",
+                    "thinking": {"type": "enabled"},
+                    "reasoning_effort": "low",
+                    "messages": [{"role": "user", "content": "fixture"}],
+                    "max_tokens": 12288,
+                })
+            self.assertIsNotNone(ticket)
+            with store.connection() as database:
+                row = database.execute("SELECT thinking_mode, reasoning_effort FROM model_usage").fetchone()
+            self.assertEqual(tuple(row), ("enabled", "low"))
+
+    def test_retired_universe_agent_endpoints_return_404(self):
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        from fastapi.testclient import TestClient
+        from api.main import create_app
+
+        with TemporaryDirectory() as directory:
+            with TestClient(create_app(Path(directory) / "retired.db")) as client:
+                self.assertEqual(client.get("/api/problem-agent/universe/assessment").status_code, 404)
+                self.assertEqual(client.post("/api/problem-agent/universe/coach", json={}).status_code, 404)
+                self.assertEqual(client.post("/api/problem-agent/universe/organize-preview", json={}).status_code, 404)
+                self.assertEqual(client.post("/api/problem-agent/universe/organize-apply", json={}).status_code, 404)
+                self.assertEqual(client.post("/api/problem-agent/universe/generate-path", json={}).status_code, 404)
+
+

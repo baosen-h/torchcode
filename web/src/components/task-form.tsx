@@ -1,5 +1,6 @@
 "use client";
 
+import "@/app/library-modals.css";
 import { useLanguage } from "@/lib/i18n";
 
 import { FormEvent, useState } from "react";

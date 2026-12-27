@@ -128,8 +128,12 @@ export function LocalCompanionModal({
   }
 
   useEffect(() => {
-    void probeHealth();
+    let active = true;
+    queueMicrotask(() => {
+      if (active) void probeHealth();
+    });
     return () => {
+      active = false;
       if (pollRef.current !== null) window.clearInterval(pollRef.current);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps

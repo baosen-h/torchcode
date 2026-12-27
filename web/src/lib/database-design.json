@@ -235,39 +235,6 @@
       "relations": []
     },
     {
-      "id": "topic-graph",
-      "label": {
-        "zh-CN": "知识图谱",
-        "en": "Knowledge graph"
-      },
-      "database": "graph",
-      "summary": {
-        "zh-CN": "主题和边在 LadybugDB 中查询。能力边界 Agent 可以更新已验证的候选主题优先级。",
-        "en": "LadybugDB queries topics and edges. The assessment agent can update the ranking of validated frontier candidates."
-      },
-      "tables": [
-        [
-          "Topic",
-          "id · rank"
-        ],
-        [
-          "Adjacent",
-          "from · to · planned"
-        ]
-      ],
-      "relations": [
-        {
-          "from": "Adjacent",
-          "to": "Topic",
-          "kind": "graph",
-          "label": {
-            "zh-CN": "每条边连接两个主题，planned 标识未来主题连线。",
-            "en": "Each relationship links two topics. The planned flag marks a future connection."
-          }
-        }
-      ]
-    },
-    {
       "id": "generation",
       "label": {
         "zh-CN": "每日发布与生成记账",

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import "@/app/library.css";
 import { CategoryManager } from "@/components/category-manager";
 
 export const metadata: Metadata = {

@@ -31,7 +31,6 @@ from api.document_organization import (
 from api.documents import MAX_DOCUMENT_TEXT, read_document_text
 from api.model_generation import DEEPSEEK_OUTPUT_TOKENS, FIRST_TEXT_SECONDS, GenerationDeadline, read_generation_stream
 from api.problem_content import EXAMPLE_MARKER, QUALITY_RULES
-from api.universe_coach import CoachRequest, assessment_messages, parse_assessment
 
 
 RESOURCES = Path(__file__).resolve().parents[1] / "web/public/problem-import"
@@ -513,7 +512,7 @@ def initialize_problem_agent(store):
             database.execute("ALTER TABLE model_connections ADD COLUMN wire_api TEXT NOT NULL DEFAULT 'chat_completions'")
 
 
-def create_problem_agent(store, pack_model, max_bytes, builtin_titles, task_reader=None, environment_manager=None, topic_graph=None):
+def create_problem_agent(store, pack_model, max_bytes, builtin_titles, task_reader=None, environment_manager=None):
     router = APIRouter(prefix="/api/problem-agent", route_class=PrivateInputRoute)
     public_origin = os.environ.get("TORCHCODE_ENVIRONMENT_PUBLIC_ORIGIN", "").rstrip("/")
     proxy_token = os.environ.get("TORCHCODE_ENVIRONMENT_PROXY_TOKEN", "").encode()
@@ -680,135 +679,6 @@ def create_problem_agent(store, pack_model, max_bytes, builtin_titles, task_read
         complete(base, key, body.model, [{"role": "user", "content": "Reply with the word OK."}],
                  None, wire_api, timeout=MODEL_PROBE_TIMEOUT)
         return {"elapsed_ms": round((time.monotonic() - started) * 1000), "wire_api": wire_api}
-
-    @router.post("/universe/coach")
-    def assess_universe(body: CoachRequest, request: Request, update_graph: bool = False):
-        require_owner(request)
-        from api.capability_evidence import current_profile, save_assessment
-        envelope = current_profile(store)
-        base, key, wire_api = saved_model_settings(body)
-        from api.universe_coach import assess_with_repair
-        answer = assess_with_repair(store, body, envelope, (base, key, body.model, wire_api), complete)
-        if update_graph:
-            return save_assessment(store, answer, body, envelope)
-        return {"protocol": 2, "profile": envelope, "advice": answer.model_dump()}
-
-    @router.get("/universe/assessment")
-    def get_universe_assessment(request: Request):
-        require_owner(request)
-        from api.capability_evidence import current_profile, saved_assessment
-        from api.universe_coach import assessment_attempt
-        profile = current_profile(store)
-        report = saved_assessment(store)
-        return {"profile": profile, "report": report, "last_attempt": assessment_attempt(store),
-                "is_outdated": bool(report and report["evidence_hash"] != profile["evidence_hash"])}
-
-    @router.post("/universe/organize-preview")
-    def preview_universe_organization(body: dict, request: Request):
-        require_owner(request)
-        from api.universe_paths import (
-            OrganizePreviewRequest,
-            build_organize_messages,
-            compute_topological_category_order,
-            parse_organized_layout,
-        )
-        try:
-            parsed = OrganizePreviewRequest.model_validate(body)
-        except ValueError as error:
-            raise HTTPException(status_code=422, detail=str(error)) from error
-        with store.connection() as database:
-            revision, categories = store.category_cleanup_snapshot(database)
-        if not categories:
-            raise HTTPException(status_code=400, detail="当前工作区还没有可整理的分类，请先在分类管理中添加分类。")
-        base, key, wire_api = saved_model_settings(parsed)
-        messages = build_organize_messages(categories, parsed.locale, parsed.instruction)
-        output = complete(base, key, parsed.model, messages, None, wire_api, json_mode=True)
-        try:
-            layout = parse_organized_layout(output, categories)
-        except ValueError as error:
-            raise response_error("模型返回了无效的星图组织方案，请重试或更换模型。", output, key) from error
-        current_ids = [
-            cat_id for cat_id, _ in sorted(categories.items(), key=lambda pair: pair[1]["position"])
-        ]
-        suggested_order = compute_topological_category_order(layout, current_ids)
-        return {
-            "revision": revision,
-            "layout": layout.model_dump(),
-            "suggested_category_order": suggested_order,
-            "categories": categories,
-        }
-
-    @router.post("/universe/organize-apply")
-    def apply_universe_organization(body: dict, request: Request):
-        require_owner(request)
-        from api.universe_paths import (
-            OrganizeApplyRequest,
-            compute_topological_category_order,
-            save_universe_layout,
-        )
-        try:
-            parsed = OrganizeApplyRequest.model_validate(body)
-        except ValueError as error:
-            raise HTTPException(status_code=422, detail=str(error)) from error
-        with store.connection() as database:
-            current_revision, categories = store.category_cleanup_snapshot(database)
-        if parsed.revision != current_revision:
-            raise HTTPException(status_code=409, detail="分类列表已发生变化，请重新预览星图整理方案。")
-        saved = save_universe_layout(store, parsed.layout)
-        synced_order = None
-        if parsed.sync_category_order and categories:
-            current_ids = [
-                cat_id for cat_id, _ in sorted(categories.items(), key=lambda pair: pair[1]["position"])
-            ]
-            synced_order = compute_topological_category_order(parsed.layout, current_ids)
-            store.apply_category_cleanup(parsed.revision, [], validate_category_changes, synced_order)
-        return {"layout": saved, "synced_category_order": synced_order}
-
-    @router.post("/universe/generate-path")
-    def generate_universe_path(body: dict, request: Request):
-        require_owner(request)
-        from api.universe_coach import CATALOG_DATA
-        from api.universe_paths import (
-            GeneratePathRequest,
-            append_saved_path,
-            build_generate_path_messages,
-            list_saved_paths,
-            parse_generated_path,
-            saved_universe_layout,
-        )
-        try:
-            parsed = GeneratePathRequest.model_validate(body)
-        except ValueError as error:
-            raise HTTPException(status_code=422, detail=str(error)) from error
-        layout = saved_universe_layout(store)
-        if layout:
-            available_nodes = [
-                {"id": node["id"], "zh": node["zh"], "en": node["en"], "track": node["track_id"], "kind": node["kind"]}
-                for node in layout["nodes"]
-            ]
-            existing_edges = [
-                {"source": edge["source"], "target": edge["target"], "kind": edge["kind"]}
-                for edge in layout.get("edges", [])
-            ]
-        else:
-            available_nodes = [
-                {"id": row[0], "zh": row[1], "en": row[2], "kind": "catalog"}
-                for row in CATALOG_DATA["regions"] if row[0] != "unmapped"
-            ]
-            existing_edges = [
-                {"source": source, "target": target, "kind": "progression"}
-                for source, target in [*CATALOG_DATA["edges"], *CATALOG_DATA["frontier_edges"]]
-            ]
-        known_ids = {node["id"] for node in available_nodes}
-        base, key, wire_api = saved_model_settings(parsed)
-        messages = build_generate_path_messages(available_nodes, existing_edges, parsed)
-        output = complete(base, key, parsed.model, messages, None, wire_api, json_mode=True)
-        try:
-            generated = parse_generated_path(output, parsed, known_ids)
-        except ValueError as error:
-            raise response_error("模型返回了无效的学习路线，请重试或更换模型。", output, key) from error
-        saved_paths = append_saved_path(store, generated) if parsed.save else list_saved_paths(store)
-        return {"path": generated.model_dump(), "saved_paths": saved_paths}
 
     def generate_pack(body, on_text=None):
         guide, _ = problem_resources()

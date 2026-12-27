@@ -1,0 +1,50 @@
+{
+  "change": {
+    "id": "library-css-split-npm-audit-and-universe-retirement",
+    "date": "2026-12-27",
+    "title": {
+      "zh-CN": "拆离根布局 114 KB library.css、npm audit 50→0 漏洞清零并退役零调用 universe/LadybugDB 模块",
+      "en": "Split 114 KB library.css out of root layout, clear npm audit 50→0 vulnerabilities, and retire dead universe/LadybugDB modules"
+    },
+    "summary": {
+      "zh-CN": "响应许愿 `dc1ec1ec6596` 第 7 轮核准整改（遵照用户要求不做严格 Nonce CSP）：1) 拆离根布局 `layout.tsx` 全局引入的 114.3 KB `library.css`：抽离 25.6 KB 共享基础壳 `base-shell.css`（-77.6% 全局 CSS），并按路由/弹窗拆为 `library.css`（19.0 KB，仅 `/problems` 与 `/categories`）、`workspace-studio.css`（22.4 KB，仅 `/problems/[id]`）、`intuition.css`（15.8 KB，仅点击「轻松学」懒加载）、`library-modals.css`（14.0 KB，仅按需弹窗懒加载）、`environments.css`（12.8 KB，仅 `/environments`）与 `profile.css`（1.1 KB，仅 `/me`），同时清理 13 个死样式类，全站 12 条路由 Chrome 实测 CLS 全部 `<= 0.0055`；2) 治理前端供应链安全：升级 `next`/`eslint-config-next` `16.2.3→16.5.3`、`tailwindcss`/`@tailwindcss/postcss` `^4.3.5`、`dompurify` `^3.5.2`、`katex` `^0.19.3` 并配置 `overrides`（`dompurify`/`katex`/`postcss`/`nanoid`），`npm audit` 从 50 项（3 严重 / 19 高危 / 24 中危 / 4 低危）清零至 0，同时修复升级后 React Compiler 暴露的 18 处 Hooks/Ref 诊断；3) 彻底退役前端零调用的 `api/universe_coach.py`、`api/universe_paths.py`、`api/capability_evidence.py`、`api/topic_graph.py` 与 `real-ladybug` 依赖（共删减 ~1,200 行死代码并移除 5 个废弃 `/universe/*` 端点），同步更新架构图与数据库设计页为纯 SQLite。",
+      "en": "Delivered Round 7 approved optimizations for wish `dc1ec1ec6596` (explicitly excluding strict Nonce CSP per user instruction): (1) split the 114.3 KB global `library.css` out of `layout.tsx` into a 25.6 KB `base-shell.css` (-77.6% global CSS) plus 6 route/lazy-scoped stylesheets (`library.css` 19.0 KB, `workspace-studio.css` 22.4 KB, lazy `intuition.css` 15.8 KB, lazy `library-modals.css` 14.0 KB, `environments.css` 12.8 KB, `profile.css` 1.1 KB) and pruned 13 dead CSS classes, verified in Chrome with CLS <= 0.0055 across all 12 routes; (2) remediated `npm audit` from 50 vulnerabilities (3 critical, 19 high, 24 moderate, 4 low) down to 0 by upgrading `next`/`eslint-config-next` to `16.5.3`, Tailwind to `^4.3.5`, `dompurify` to `^3.5.2`, `katex` to `^0.19.3`, adding `overrides` (`dompurify`, `katex`, `postcss`, `nanoid`), and fixing all 18 newly surfaced React Compiler Hooks/Ref lint errors; (3) retired zero-caller `api/universe_coach.py`, `api/universe_paths.py`, `api/capability_evidence.py`, `api/topic_graph.py`, 5 dead `/universe/*` endpoints, and `real-ladybug` (~1,200 dead backend lines removed), updating the architecture map and database overview to SQLite."
+    }
+  },
+  "problem": {
+    "key": "torchcode-build.css-bundle-route-partitioner",
+    "title": "实现路由级 CSS 按需拆包与共享壳归类器",
+    "title_en": "Implement Route-Scoped CSS Partitioner & Shared Shell Classifier",
+    "difficulty": "Easy",
+    "categories": [
+      "Web 开发与数据工程/前端界面与交互设计"
+    ],
+    "description": "当多个前端路由共享一份巨型全局样式表时，非目标路由会承担不必要的 CSS 解析开销。给定每个 CSS 规则的字节大小与引用它的路由集合，请实现 `partition_css_rules(rules)`：\n- 若某条规则被 `0` 个路由引用，归入 `\"dead\"`；\n- 若被 `>= 2` 个路由引用，归入 `\"shared\"`（进入根布局 `base-shell.css`）；\n- 若仅被 `1` 个路由 `r` 引用，归入该路由专属桶 `routes[r]`。\n\n返回包含 `shared_bytes`、`dead_bytes`、`route_bytes`（字典，仅含非零字节路由）与 `saved_bytes_by_route`（每个出现在输入中的路由相较于全局全量加载所省下的字节数，即 `total_bytes - shared_bytes - route_bytes.get(r, 0)`）的统计字典。\n\n### 函数签名\n```python\ndef partition_css_rules(rules: list[dict]) -> dict:\n    pass\n```\n\n### 行为要求\n- 每条规则格式为 `{\"selector\": str, \"bytes\": int, \"routes\": list[str]}`，`routes` 中可能含重复路由名，需先去重。\n- `total_bytes` 为所有规则（含死代码）的字节总和。\n- 若 `rules` 为空，返回 `{\"shared_bytes\": 0, \"dead_bytes\": 0, \"route_bytes\": {}, \"saved_bytes_by_route\": {}}`。",
+    "description_en": "When a monolithic stylesheet is imported in a root layout, every route pays to download and parse unused rules. Given each CSS rule's byte size and the routes that reference it, implement `partition_css_rules(rules)`:\n- Rules referenced by `0` routes go to `dead_bytes`;\n- Rules referenced by `>= 2` unique routes go to `shared_bytes` (root `base-shell.css`);\n- Rules referenced by exactly `1` route `r` go to `route_bytes[r]`.\n\nReturn a dict with `shared_bytes`, `dead_bytes`, `route_bytes` (mapping route -> bytes for routes with >0 exclusive bytes), and `saved_bytes_by_route` (for every distinct route appearing in `rules`, how many bytes it saves vs. loading the full monolith: `total_bytes - shared_bytes - route_bytes.get(r, 0)`).\n\n### Signature\n```python\ndef partition_css_rules(rules: list[dict]) -> dict:\n    pass\n```\n\n### Requirements\n- Each rule has `{\"selector\": str, \"bytes\": int, \"routes\": list[str]}`; deduplicate `routes` per rule.\n- `total_bytes` is the sum of `bytes` across all rules (including dead rules).\n- Empty `rules` returns `{\"shared_bytes\": 0, \"dead_bytes\": 0, \"route_bytes\": {}, \"saved_bytes_by_route\": {}}`.",
+    "examples": [
+      {
+        "input": "partition_css_rules([{'selector': '.site-header', 'bytes': 100, 'routes': ['/', '/problems']}, {'selector': '.problem-table', 'bytes': 300, 'routes': ['/problems']}, {'selector': '.old-dead', 'bytes': 50, 'routes': []}])",
+        "output": "{'shared_bytes': 100, 'dead_bytes': 50, 'route_bytes': {'/problems': 300}, 'saved_bytes_by_route': {'/': 350, '/problems': 50}}",
+        "explanation": "首页仅加载 100B 共享壳，省下 300B 题库表样式与 50B 死样式，共省 350B。",
+        "explanation_en": "Home loads only 100B shared CSS, saving 300B problem-table rules + 50B dead rules = 350B."
+      }
+    ],
+    "initial_code": "# ✏️ YOUR IMPLEMENTATION HERE\n\ndef partition_css_rules(rules: list[dict]) -> dict:\n    pass\n",
+    "solution": "### 核心思路\n遍历规则并对每条规则的 `routes` 去重，按引用路由数（0 / 1 / >=2）分别累加至死代码、路由独享桶与共享壳，最后计算每个路由相对全量加载的节省字节数。\n\n### 完整代码\n```python\ndef partition_css_rules(rules: list[dict]) -> dict:\n    shared_bytes = 0\n    dead_bytes = 0\n    route_bytes: dict[str, int] = {}\n    all_routes: set[str] = set()\n    total_bytes = 0\n    for rule in rules:\n        size = int(rule[\"bytes\"])\n        total_bytes += size\n        uniq = set(rule.get(\"routes\", []))\n        all_routes.update(uniq)\n        if len(uniq) == 0:\n            dead_bytes += size\n        elif len(uniq) == 1:\n            only = next(iter(uniq))\n            if size > 0:\n                route_bytes[only] = route_bytes.get(only, 0) + size\n        else:\n            shared_bytes += size\n    saved = {\n        route: total_bytes - shared_bytes - route_bytes.get(route, 0)\n        for route in sorted(all_routes)\n    }\n    return {\n        \"shared_bytes\": shared_bytes,\n        \"dead_bytes\": dead_bytes,\n        \"route_bytes\": route_bytes,\n        \"saved_bytes_by_route\": saved,\n    }\n```\n\n### 复杂度分析\n时间 `O(N + R log R)`，空间 `O(R)`（`N` 为规则引用总数，`R` 为路由数）。",
+    "solution_en": "### Core Idea\nDeduplicate each rule's route list, bucket bytes by unique route count (0 = dead, 1 = route-exclusive, >=2 = shared), and compute per-route savings against the monolith total.\n\n### Complete Code\n```python\ndef partition_css_rules(rules: list[dict]) -> dict:\n    shared_bytes = 0\n    dead_bytes = 0\n    route_bytes: dict[str, int] = {}\n    all_routes: set[str] = set()\n    total_bytes = 0\n    for rule in rules:\n        size = int(rule[\"bytes\"])\n        total_bytes += size\n        uniq = set(rule.get(\"routes\", []))\n        all_routes.update(uniq)\n        if len(uniq) == 0:\n            dead_bytes += size\n        elif len(uniq) == 1:\n            only = next(iter(uniq))\n            if size > 0:\n                route_bytes[only] = route_bytes.get(only, 0) + size\n        else:\n            shared_bytes += size\n    saved = {\n        route: total_bytes - shared_bytes - route_bytes.get(route, 0)\n        for route in sorted(all_routes)\n    }\n    return {\n        \"shared_bytes\": shared_bytes,\n        \"dead_bytes\": dead_bytes,\n        \"route_bytes\": route_bytes,\n        \"saved_bytes_by_route\": saved,\n    }\n```\n\n### Complexity Analysis\nTime `O(N + R log R)`, space `O(R)`.",
+    "test_cases": [
+      {
+        "id": "splits_shared_route_and_dead_bytes",
+        "name": "准确区分共享壳、单路由独享与死样式并计算节省字节",
+        "enabled": true,
+        "code": "res = partition_css_rules([\n    {'selector': '.site-header', 'bytes': 100, 'routes': ['/', '/problems', '/problems']},\n    {'selector': '.problem-table', 'bytes': 300, 'routes': ['/problems']},\n    {'selector': '.env-v2', 'bytes': 200, 'routes': ['/environments', '/environments']},\n    {'selector': '.dead-rule', 'bytes': 50, 'routes': []},\n])\nassert res['shared_bytes'] == 100\nassert res['dead_bytes'] == 50\nassert res['route_bytes'] == {'/problems': 300, '/environments': 200}\nassert res['saved_bytes_by_route'] == {'/': 550, '/environments': 350, '/problems': 250}"
+      },
+      {
+        "id": "handles_empty_rules",
+        "name": "空规则列表返回全零统计",
+        "enabled": true,
+        "code": "assert partition_css_rules([]) == {'shared_bytes': 0, 'dead_bytes': 0, 'route_bytes': {}, 'saved_bytes_by_route': {}}"
+      }
+    ]
+  }
+}

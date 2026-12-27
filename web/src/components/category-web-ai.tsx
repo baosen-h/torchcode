@@ -1,5 +1,6 @@
 "use client";
 
+import "@/app/library-modals.css";
 import { type ChangeEvent, useMemo, useRef, useState } from "react";
 import { ArrowLeft, ArrowRight, Check, Copy, Download, FileUp, Layers, PencilLine, Sparkles } from "lucide-react";
 import { api, errorMessage } from "@/lib/api";

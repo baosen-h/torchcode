@@ -1,5 +1,7 @@
 "use client";
 
+import Link from "next/link";
+
 export default function GlobalError({
   error,
   reset,
@@ -58,9 +60,8 @@ export default function GlobalError({
             >
               重新加载
             </button>
-            <button
-              type="button"
-              onClick={() => window.location.assign("/")}
+            <Link
+              href="/"
               style={{
                 padding: "9px 16px",
                 borderRadius: "8px",
@@ -68,11 +69,13 @@ export default function GlobalError({
                 background: "transparent",
                 color: "#e4e4e7",
                 fontSize: "14px",
-                cursor: "pointer",
+                textDecoration: "none",
+                display: "inline-flex",
+                alignItems: "center",
               }}
             >
               返回首页
-            </button>
+            </Link>
           </div>
         </main>
       </body>

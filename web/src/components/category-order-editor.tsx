@@ -1,6 +1,6 @@
 "use client";
 
-import { type DragEvent, type FormEvent, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { type DragEvent, type FormEvent, type RefObject, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { GripVertical } from "lucide-react";
 import { type Category, errorMessage } from "@/lib/api";
 import { hasSameCategoryOrder } from "@/lib/categories";
@@ -11,8 +11,7 @@ type DropTarget = { id: string; edge: "before" | "after" };
 const SCROLL_EDGE = 44;
 const MAX_SCROLL_SPEED = 12;
 
-function useDragScrolling() {
-  const list = useRef<HTMLOListElement>(null);
+function useDragScrolling(list: RefObject<HTMLOListElement | null>) {
   const speed = useRef(0);
   const frame = useRef<number>(0);
 
@@ -40,7 +39,7 @@ function useDragScrolling() {
 
   useEffect(() => () => cancelAnimationFrame(frame.current), []);
 
-  return { list, update, stop };
+  return { update, stop };
 }
 
 function PositionField({ name, position, total, onMove }: {
@@ -83,7 +82,8 @@ export function CategoryOrderEditor({ categories, onClose, onSave }: {
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState("");
   const movedField = useRef<HTMLInputElement | null>(null);
-  const dragScroll = useDragScrolling();
+  const listRef = useRef<HTMLOListElement>(null);
+  const dragScroll = useDragScrolling(listRef);
   const hasChanges = !hasSameCategoryOrder(draft, categories);
 
   useLayoutEffect(() => {
@@ -152,7 +152,7 @@ export function CategoryOrderEditor({ categories, onClose, onSave }: {
     <Modal title={t("调整分类顺序")} onClose={onClose} isBusy={isSaving} wide>
       <p className="muted category-order-help">{t("拖动手柄排序，或输入目标位置后点「移至」。保存后，题库和分类选择框会使用这个顺序。")}</p>
       <fieldset disabled={isSaving}>
-        <ol className="category-reorder-list" ref={dragScroll.list}
+        <ol className="category-reorder-list" ref={listRef}
           onDragOver={(event) => { if (draggedId) dragScroll.update(event.clientY); }}
           onDragLeave={(event) => {
             if (!(event.relatedTarget instanceof Node) || !event.currentTarget.contains(event.relatedTarget)) dragScroll.stop();

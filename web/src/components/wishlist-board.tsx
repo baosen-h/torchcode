@@ -224,19 +224,24 @@ export function WishlistBoard({
   const prefsHydrated = useRef(false);
 
   useEffect(() => {
-    try {
-      const raw = localStorage.getItem(WISHLIST_PREFS_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw) as { sortMode?: string; filter?: string };
-        if (parsed.sortMode === "latest" || parsed.sortMode === "queue") {
-          setSortMode(parsed.sortMode);
+    let active = true;
+    queueMicrotask(() => {
+      if (!active) return;
+      try {
+        const raw = localStorage.getItem(WISHLIST_PREFS_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw) as { sortMode?: string; filter?: string };
+          if (parsed.sortMode === "latest" || parsed.sortMode === "queue") {
+            setSortMode(parsed.sortMode);
+          }
+          if (parsed.filter && (FILTERS as readonly string[]).includes(parsed.filter)) {
+            setFilter(parsed.filter as (typeof FILTERS)[number]);
+          }
         }
-        if (parsed.filter && (FILTERS as readonly string[]).includes(parsed.filter)) {
-          setFilter(parsed.filter as (typeof FILTERS)[number]);
-        }
-      }
-    } catch { /* ignore storage errors */ }
-    prefsHydrated.current = true;
+      } catch { /* ignore storage errors */ }
+      prefsHydrated.current = true;
+    });
+    return () => { active = false; };
   }, []);
 
   useEffect(() => {
@@ -360,26 +365,36 @@ export function WishlistBoard({
   }, []);
 
   useEffect(() => {
-    void load();
+    let active = true;
+    queueMicrotask(() => {
+      if (active) void load();
+    });
     const onVisible = () => {
       if (!document.hidden) void load();
     };
     const refresh = window.setInterval(onVisible, 15000);
     document.addEventListener("visibilitychange", onVisible);
     return () => {
+      active = false;
       window.clearInterval(refresh);
       document.removeEventListener("visibilitychange", onVisible);
     };
   }, [load]);
   const hasRunningWishes = Boolean(snapshot?.wishes.some((wish) => wish.status === "running"));
   useEffect(() => {
-    setNow(Date.now());
-    if (!hasRunningWishes) return;
+    let active = true;
+    queueMicrotask(() => {
+      if (active) setNow(Date.now());
+    });
+    if (!hasRunningWishes) return () => { active = false; };
     const tick = () => {
       if (!document.hidden) setNow(Date.now());
     };
     const timer = window.setInterval(tick, 1000);
-    return () => window.clearInterval(timer);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+    };
   }, [hasRunningWishes]);
 
   async function apply(operation: () => Promise<Snapshot>) {

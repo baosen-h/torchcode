@@ -59,7 +59,6 @@ from api.project_export import (
     validate_project_plan,
 )
 from api.study_plans import StudyPlanBackup, StudyPlanInput, StudyPlanPack
-from api.topic_graph import TopicGraph
 from api.images import IMAGE_ID, MAX_IMAGE_BYTES
 from api.problem_content import ProblemExample, ProblemImage, ProblemIntuition, ProblemPatchPack, append_examples, append_images, append_intuition
 from api.version import API_VERSION, backend_revision
@@ -452,10 +451,9 @@ def create_app(database_path=None, environment_manager=None):
 
     templates = get_all_templates()
     environments = environment_manager or EnvironmentManager(store.path.with_suffix(".runtime.json"))
-    topic_graph = TopicGraph(store.path.with_suffix(".topic-graph.lbug"))
     agent_router = create_problem_agent(
         store, ProblemPack, MAX_IMPORT_BYTES, {task_id: task["title"] for task_id, task in TASKS.items()},
-        task_reader=lambda task_id: task_details(task_id), environment_manager=environments, topic_graph=topic_graph,
+        task_reader=lambda task_id: task_details(task_id), environment_manager=environments,
     )
 
     @lru_cache(maxsize=128)
@@ -548,7 +546,6 @@ def create_app(database_path=None, environment_manager=None):
         try:
             yield
         finally:
-            topic_graph.close()
             environments.close()
 
     application = FastAPI(title="TorchCode UI Backend", lifespan=lifespan,

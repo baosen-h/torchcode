@@ -78,7 +78,7 @@ export function LibraryProvider({ account, children }: { account: Account | null
     } finally {
       if (current === generation.current) setIsLoading(false);
     }
-  }, [account?.role]);
+  }, [account]);
 
   const seedLibrary = useCallback((initial: Library) => {
     if (!initial || !initial.tasks.length) return;

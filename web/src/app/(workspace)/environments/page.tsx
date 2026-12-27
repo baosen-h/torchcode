@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import "@/app/environments.css";
 import { LoadingState } from "@/components/loading-state";
 import { redirect } from "next/navigation";
 import { requireAccount } from "@/lib/auth-server";

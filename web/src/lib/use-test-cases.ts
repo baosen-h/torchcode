@@ -17,13 +17,14 @@ function readLocalSuite(task: TaskDetails): TestCase[] {
 
 export function useTestCases(task: TaskDetails, onSaved: (task: TaskDetails) => void) {
   const [cases, setCases] = useState(() => readLocalSuite(task));
+  const [savedSnapshot, setSavedSnapshot] = useState<TestCase[]>(() => task.test_cases || []);
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState("");
   const latest = useRef(cases);
   const savedCases = useRef(task.test_cases || []);
   const revision = useRef(task.tests_revision || 0);
   const operation = useRef<Promise<TaskDetails> | null>(null);
-  const isDirty = JSON.stringify(cases) !== JSON.stringify(savedCases.current);
+  const isDirty = JSON.stringify(cases) !== JSON.stringify(savedSnapshot);
 
   function cache(nextCases: TestCase[]) {
     try {
@@ -59,6 +60,7 @@ export function useTestCases(task: TaskDetails, onSaved: (task: TaskDetails) => 
       const saved = await request;
       revision.current = saved.tests_revision;
       savedCases.current = saved.test_cases;
+      setSavedSnapshot(saved.test_cases);
       if (latest.current === snapshot) {
         latest.current = saved.test_cases;
         setCases(saved.test_cases);

@@ -225,7 +225,11 @@ export function ProjectsLibrary({
   }, []);
 
   useEffect(() => {
-    void loadProjects(Boolean(initialData));
+    let active = true;
+    queueMicrotask(() => {
+      if (active) void loadProjects(Boolean(initialData));
+    });
+    return () => { active = false; };
   }, [loadProjects, initialData]);
 
   async function createProjectCategoryInline() {

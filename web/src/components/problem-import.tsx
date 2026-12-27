@@ -1,5 +1,6 @@
 "use client";
 
+import "@/app/library-modals.css";
 import { type ChangeEvent, type ReactNode, useMemo, useRef, useState } from "react";
 import { ClipboardPaste, Copy, Download, FileUp, Sparkles, Upload } from "lucide-react";
 import { API_BASE, api, errorMessage, problemTitle, type Task } from "@/lib/api";

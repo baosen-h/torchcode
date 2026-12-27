@@ -139,9 +139,14 @@ export function EnvironmentManager() {
   const [localAsDefault, setLocalAsDefault] = useState(false);
 
   useEffect(() => {
-    const normalized = loadSavedLocalEnvs(readLocalPref(LOCAL_PYTHON_KEY));
-    setLocalEnvs(normalized);
-    persistSavedLocalEnvs(normalized);
+    let active = true;
+    queueMicrotask(() => {
+      if (!active) return;
+      const normalized = loadSavedLocalEnvs(readLocalPref(LOCAL_PYTHON_KEY));
+      setLocalEnvs(normalized);
+      persistSavedLocalEnvs(normalized);
+    });
+    return () => { active = false; };
   }, []);
 
   const concreteLocalEnvs = useMemo(
@@ -251,7 +256,9 @@ export function EnvironmentManager() {
 
   useEffect(() => {
     isMounted.current = true;
-    void load();
+    queueMicrotask(() => {
+      if (isMounted.current) void load();
+    });
     return () => { isMounted.current = false; };
   }, [load]);
 

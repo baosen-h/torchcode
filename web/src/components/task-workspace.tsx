@@ -404,7 +404,9 @@ function LoadedWorkspace({ task, onTaskChange }: { task: TaskDetails; onTaskChan
   }
 
   const runShortcutRef = useRef({ canRun: false, run: runTests });
-  runShortcutRef.current = { canRun: !isSubmitting && !isBusy && !testSuite.isSaving, run: runTests };
+  useEffect(() => {
+    runShortcutRef.current = { canRun: !isSubmitting && !isBusy && !testSuite.isSaving, run: runTests };
+  });
 
   useEffect(() => {
     if (!canRunCode) return;

@@ -212,11 +212,17 @@ export function PublicLoungeRoom() {
   }, []);
 
   useEffect(() => {
-    void loadRoom();
+    let active = true;
+    queueMicrotask(() => {
+      if (active) void loadRoom();
+    });
     const poll = window.setInterval(() => {
       if (!document.hidden) void loadRoom();
     }, 8_000);
-    return () => window.clearInterval(poll);
+    return () => {
+      active = false;
+      window.clearInterval(poll);
+    };
   }, [loadRoom]);
 
   // Chronological order (oldest -> newest) like a real chat room

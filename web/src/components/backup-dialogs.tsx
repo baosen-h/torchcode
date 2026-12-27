@@ -1,5 +1,6 @@
 "use client";
 
+import "@/app/library-modals.css";
 import { useEffect, useMemo, useState } from "react";
 import { ChevronDown, ChevronRight, FolderKanban, FolderOpen, Layers, ListChecks, Newspaper, Search } from "lucide-react";
 import { api, errorMessage, problemTitle, type Category, type StudyPlan, type Task } from "@/lib/api";

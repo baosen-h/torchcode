@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import "@/app/library.css";
 import { ProblemLibrary } from "@/components/problem-library";
 import type { Library } from "@/lib/api";
 import { serverApi } from "@/lib/auth-server";

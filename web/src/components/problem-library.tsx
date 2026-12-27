@@ -368,10 +368,7 @@ export function ProblemLibrary({ initialLibrary = null }: { initialLibrary?: Lib
     ? (selectedCategory.parent_id && categoryById.has(selectedCategory.parent_id) ? selectedCategory.parent_id : selectedCategory.id)
     : "";
   const groupedCategories = useMemo(() => groupCategoriesByLayer(categories), [categories]);
-  const activeDomainGroup = useMemo(
-    () => groupedCategories.domains.find(({ category }) => category.id === activeDomainId) ?? null,
-    [groupedCategories, activeDomainId],
-  );
+  const activeDomainGroup = groupedCategories.domains.find(({ category }) => category.id === activeDomainId) ?? null;
   const matchingCategories = useMemo(
     () => (categoryQuery.trim() ? findCategories(categories, categoryQuery, categoryLabel) : []),
     [categories, categoryQuery, categoryLabel],

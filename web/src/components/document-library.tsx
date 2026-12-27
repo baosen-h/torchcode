@@ -74,25 +74,30 @@ export function DocumentLibrary({ initialLibrary = null }: { initialLibrary?: Li
   const prefsHydrated = useRef(false);
 
   useEffect(() => {
-    try {
-      const raw = window.localStorage.getItem(DOCS_PREFS_KEY);
-      if (raw) {
-        const saved = JSON.parse(raw) as Partial<{
-          shelfLayout: ShelfLayout;
-          sortBy: ShelfSort;
-          format: string;
-          categoryFilter: string;
-        }>;
-        if (saved.shelfLayout === "shelf" || saved.shelfLayout === "list") setShelfLayout(saved.shelfLayout);
-        if (saved.sortBy === "recent" || saved.sortBy === "newest" || saved.sortBy === "name") setSortBy(saved.sortBy);
-        if (typeof saved.format === "string") setFormat(saved.format);
-        if (typeof saved.categoryFilter === "string") setCategoryFilter(saved.categoryFilter);
+    let active = true;
+    queueMicrotask(() => {
+      if (!active) return;
+      try {
+        const raw = window.localStorage.getItem(DOCS_PREFS_KEY);
+        if (raw) {
+          const saved = JSON.parse(raw) as Partial<{
+            shelfLayout: ShelfLayout;
+            sortBy: ShelfSort;
+            format: string;
+            categoryFilter: string;
+          }>;
+          if (saved.shelfLayout === "shelf" || saved.shelfLayout === "list") setShelfLayout(saved.shelfLayout);
+          if (saved.sortBy === "recent" || saved.sortBy === "newest" || saved.sortBy === "name") setSortBy(saved.sortBy);
+          if (typeof saved.format === "string") setFormat(saved.format);
+          if (typeof saved.categoryFilter === "string") setCategoryFilter(saved.categoryFilter);
+        }
+      } catch {
+        // ignore storage errors
+      } finally {
+        prefsHydrated.current = true;
       }
-    } catch {
-      // ignore storage errors
-    } finally {
-      prefsHydrated.current = true;
-    }
+    });
+    return () => { active = false; };
   }, []);
 
   useEffect(() => {
@@ -126,7 +131,7 @@ export function DocumentLibrary({ initialLibrary = null }: { initialLibrary?: Li
   const [projectSource, setProjectSource] = useState<DocumentProjectSource | null>(null);
   const [createdProjectNotice, setCreatedProjectNotice] = useState<{ project: SavedProject; addedProblems: number } | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
-  const previewCache = useRef(new Map<string, DocumentPreview>());
+  const [previewCache] = useState(() => new Map<string, DocumentPreview>());
   const pendingProgressRef = useRef<Map<string, { page: number; zoom: number; scrollTop: number; openedAt: string }>>(new Map());
 
   const documents = useMemo(() => library?.documents ?? [], [library]);
@@ -242,7 +247,11 @@ export function DocumentLibrary({ initialLibrary = null }: { initialLibrary?: Li
   useEffect(() => {
     const controller = new AbortController();
     const requested = new URLSearchParams(window.location.search).get("id");
-    if (requested) setSelectedId(requested);
+    if (requested) {
+      queueMicrotask(() => {
+        if (!controller.signal.aborted) setSelectedId(requested);
+      });
+    }
     // Always revalidate fresh server state on mount so Next.js Router Cache never resurrects stale categories/titles.
     void api<Library>("/documents", { signal: controller.signal, cache: "no-store" })
       .then((result) => {
@@ -326,7 +335,7 @@ export function DocumentLibrary({ initialLibrary = null }: { initialLibrary?: Li
     setModalError("");
     try {
       const result = await api<{ used_bytes: number }>(`/documents/${pendingDelete.id}`, { method: "DELETE" });
-      previewCache.current.delete(pendingDelete.id);
+      previewCache.delete(pendingDelete.id);
       setLibrary(
         (current) =>
           current && {
@@ -440,7 +449,7 @@ export function DocumentLibrary({ initialLibrary = null }: { initialLibrary?: Li
         <DocumentReader
           key={selected.id}
           document={selected}
-          previews={previewCache.current}
+          previews={previewCache}
           isReadOnly={isReadOnly}
           onBackToShelf={backToShelf}
           onProgress={rememberProgress}

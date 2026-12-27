@@ -1,5 +1,6 @@
 "use client";
 
+import "@/app/intuition.css";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import {

@@ -1,0 +1,12 @@
+.profile-content { display: grid; gap: 16px; width: min(calc(100% - 32px), 704px); margin: 0 auto; padding: 36px 0 64px; }
+.profile-content .page-heading { margin: 0 0 3px; }
+.profile-card { display: grid; justify-items: start; gap: 13px; padding: clamp(16px, 4vw, 25px); border: 1px solid var(--border); border-radius: 13px; background: #232325; }
+.profile-card h2 { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 16px; font-weight: 650; color: #f0eff1; }
+.profile-card h2 svg { color: #ffb582; }
+.profile-card p, .profile-card .muted { margin: 0; color: #afb0b9; font-size: 13px; line-height: 1.55; }
+.profile-identity { display: flex; align-items: center; gap: 14px; min-width: 0; width: 100%; }
+.profile-identity strong { display: block; color: #f0eff1; overflow-wrap: anywhere; font-size: 15px; }
+.profile-upload { display: flex; align-items: center; flex-wrap: wrap; gap: 9px 12px; }
+.profile-invite-row { display: flex; flex-wrap: wrap; gap: 8px; width: 100%; }
+.profile-invite-row input { flex: 1 1 205px; min-width: 0; font-family: ui-monospace, Consolas, monospace; }
+.profile-invite-row button { flex: 0 0 auto; }

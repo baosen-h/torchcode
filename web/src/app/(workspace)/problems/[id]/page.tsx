@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import "@/app/workspace-studio.css";
 import { TaskWorkspace } from "@/components/task-workspace";
 import type { TaskDetails } from "@/lib/api";
 import { serverApi } from "@/lib/auth-server";

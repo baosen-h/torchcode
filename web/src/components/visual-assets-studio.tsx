@@ -97,27 +97,32 @@ export function VisualAssetsStudio({
   const studioPrefsReady = useRef(false);
 
   useEffect(() => {
-    try {
-      const savedTab = window.localStorage.getItem("torchcode_visual_studio_tab");
-      if (
-        savedTab === "brands" ||
-        savedTab === "wallpapers" ||
-        savedTab === "components" ||
-        savedTab === "icons" ||
-        savedTab === "fonts" ||
-        savedTab === "effects"
-      ) {
-        setStudioTab(savedTab);
+    let active = true;
+    queueMicrotask(() => {
+      if (!active) return;
+      try {
+        const savedTab = window.localStorage.getItem("torchcode_visual_studio_tab");
+        if (
+          savedTab === "brands" ||
+          savedTab === "wallpapers" ||
+          savedTab === "components" ||
+          savedTab === "icons" ||
+          savedTab === "fonts" ||
+          savedTab === "effects"
+        ) {
+          setStudioTab(savedTab);
+        }
+        const savedCat = window.localStorage.getItem("torchcode_visual_studio_cat");
+        if (savedCat === "ai-persona" || savedCat === "anime" || savedCat === "3d" || savedCat === "custom") {
+          setCategory(savedCat);
+        }
+      } catch {
+        // ignore
+      } finally {
+        studioPrefsReady.current = true;
       }
-      const savedCat = window.localStorage.getItem("torchcode_visual_studio_cat");
-      if (savedCat === "ai-persona" || savedCat === "anime" || savedCat === "3d" || savedCat === "custom") {
-        setCategory(savedCat);
-      }
-    } catch {
-      // ignore
-    } finally {
-      studioPrefsReady.current = true;
-    }
+    });
+    return () => { active = false; };
   }, []);
 
   useEffect(() => {
@@ -139,10 +144,13 @@ export function VisualAssetsStudio({
   const fileRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    setPrefs(readVisualPreferences());
-    setCustoms(readCustomVisuals());
-    if (initialManifest) return;
     let active = true;
+    queueMicrotask(() => {
+      if (!active) return;
+      setPrefs(readVisualPreferences());
+      setCustoms(readCustomVisuals());
+    });
+    if (initialManifest) return () => { active = false; };
     api<VisualManifest>("/visual-assets")
       .then((res) => {
         if (active) setManifest(res);

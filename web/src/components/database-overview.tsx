@@ -7,7 +7,7 @@ import schema from "@/lib/database-design.json";
 import benchmark from "@/lib/database-benchmark.json";
 import { useLanguage } from "@/lib/i18n";
 
-const databaseNames: Record<string, string> = { workspace: "学习工作区", accounts: "账户数据库", primary: "主工作区", graph: "LadybugDB" };
+const databaseNames: Record<string, string> = { workspace: "学习工作区", accounts: "账户数据库", primary: "主工作区" };
 const benchmarkNames: Record<string, [string, string]> = {
   "problem-point": ["单题查询", "Problem lookup"], "session-point": ["会话查询", "Session lookup"],
   "category-list": ["分类题目", "Category list"], "document-list": ["文档列表", "Document list"],
@@ -32,8 +32,8 @@ export function DatabaseOverview() {
       <header className="architecture-heading">
         <div><Link className="architecture-back" href="/architecture?node=database"><ArrowLeft size={15} />{t("网站架构")}</Link>
           <h1>{t("数据库设计")}</h1>
-          <p>{locale === "zh-CN" ? "SQLite 存储账户、练习和文档，LadybugDB 存储主题关系和探索路线。" :
-            "SQLite stores accounts, exercises, and documents. LadybugDB stores topic relationships and exploration routes."}</p></div>
+          <p>{locale === "zh-CN" ? "独立 SQLite 工作区存储账户、题库、进度、项目、文档与涂鸦批注（已退役废弃的 LadybugDB 主题图谱）。" :
+            "Isolated SQLite databases store accounts, problems, progress, projects, documents, and drawing annotations (legacy LadybugDB topic graph retired)."}</p></div>
         <a className="button" href="https://dbxio.com/cn" target="_blank" rel="noreferrer">DBX<ExternalLink size={15} /></a>
       </header>
       <section className="database-evaluation" id="standards" aria-labelledby="database-standards-heading">

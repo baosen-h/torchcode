@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import "@/app/profile.css";
 import { redirect } from "next/navigation";
 import { AccountProfile } from "@/components/account-profile";
 import { requireAccount } from "@/lib/auth-server";
