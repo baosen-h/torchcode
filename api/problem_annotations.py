@@ -8,7 +8,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 MAX_PROBLEM_DRAWINGS_BYTES = 2 * 1024 * 1024
-ALLOWED_DRAWING_LAYERS = {"problem", "solution", "code"}
+ALLOWED_DRAWING_LAYERS = {"problem", "solution", "notes", "tests", "results", "code"}
 
 
 class ProblemDrawingStroke(BaseModel):

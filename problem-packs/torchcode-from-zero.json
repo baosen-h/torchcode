@@ -198,7 +198,8 @@
           "torchcode-build.prune-unused-translation-keys",
           "torchcode-build.backup-task-drawings-filter",
           "torchcode-build.wish-round-reply-merge",
-          "torchcode-build.production-readiness-gate"
+          "torchcode-build.production-readiness-gate",
+          "torchcode-build.studio-drawing-layer-visibility"
         ]
       },
       {
@@ -7357,6 +7358,42 @@
           "name": "准确捕获泄露头、缺失安全头、DOM 超标与无障碍违规",
           "enabled": true,
           "code": "res = evaluate_readiness({'X-Powered-By': 'Next.js'}, 2511, 30, False)\nassert res['passed'] is False\nassert res['violations'] == [\n    'leaked_powered_by',\n    'missing_header:x-content-type-options',\n    'missing_header:x-frame-options',\n    'missing_header:referrer-policy',\n    'dom_budget',\n    'tiny_targets',\n    'missing_skip_link',\n]"
+        }
+      ]
+    },
+    {
+      "key": "torchcode-build.studio-drawing-layer-visibility",
+      "title": "实现做题工作台多图层涂鸦的显示切换与按层统计",
+      "title_en": "Implement Multi-Layer Studio Drawing Visibility Toggle and Layer Counters",
+      "difficulty": "Easy",
+      "categories": [
+        "Web 开发与数据工程/前端界面与交互设计"
+      ],
+      "description": "做题工作台支持在多个图层（`problem`、`solution`、`notes`、`tests`、`results`、`code`）分别涂鸦，并允许用户在关闭画笔时临时隐藏笔迹而不删除数据。请实现 `resolve_visible_layers(pages, active_tab, is_drawing_open, show_drawings)`：\n- 合法图层集合为 `ALLOWED = {'problem', 'solution', 'notes', 'tests', 'results', 'code'}`；\n- 计算 `total_strokes` 为所有合法图层中笔迹总数；\n- 若 `is_drawing_open` 为真，强制返回当前左栏 `active_tab` 与 `'code'` 的可见笔迹列表（即便 `show_drawings` 为假）；\n- 若 `is_drawing_open` 为假且 `show_drawings` 为假，则左右两栏可见笔迹均为空列表 `[]`；\n- 返回 `{\"total_strokes\": int, \"left\": list, \"code\": list}`。\n\n### 函数签名\n```python\ndef resolve_visible_layers(\n    pages: dict[str, list],\n    active_tab: str,\n    is_drawing_open: bool,\n    show_drawings: bool,\n) -> dict:\n    pass\n```\n\n### 行为要求\n- 忽略不在合法图层集合中的键。\n- 当 `active_tab` 不在合法集合中时，`left` 返回空列表。\n- 返回新的列表副本，不修改输入 `pages`。",
+      "description_en": "Problem Studio supports per-layer sketching (`problem`, `solution`, `notes`, `tests`, `results`, `code`) plus a non-destructive hide/show toggle. Implement `resolve_visible_layers(pages, active_tab, is_drawing_open, show_drawings)`:\n- Valid layers are `ALLOWED = {'problem', 'solution', 'notes', 'tests', 'results', 'code'}`;\n- `total_strokes` sums stroke counts across all valid layers;\n- When `is_drawing_open` is `True`, always show strokes for `active_tab` and `'code'` (even if `show_drawings` is `False`);\n- When both `is_drawing_open` and `show_drawings` are `False`, both `left` and `code` return `[]`;\n- Return `{\"total_strokes\": int, \"left\": list, \"code\": list}`.\n\n### Signature\n```python\ndef resolve_visible_layers(\n    pages: dict[str, list],\n    active_tab: str,\n    is_drawing_open: bool,\n    show_drawings: bool,\n) -> dict:\n    pass\n```\n\n### Requirements\n- Ignore keys outside the allowed layer set.\n- Return `[]` for `left` if `active_tab` is invalid.\n- Return shallow list copies without mutating `pages`.",
+      "examples": [
+        {
+          "input": "resolve_visible_layers({'problem': ['s1'], 'code': ['s2', 's3']}, 'problem', False, False)",
+          "output": "{'total_strokes': 3, 'left': [], 'code': []}",
+          "explanation": "隐藏涂鸦时总笔迹数仍为 3，但左右图层临时隐藏不渲染。",
+          "explanation_en": "Hiding sketches preserves total_strokes=3 while returning empty visible lists."
+        }
+      ],
+      "initial_code": "# ✏️ YOUR IMPLEMENTATION HERE\n\ndef resolve_visible_layers(\n    pages: dict[str, list],\n    active_tab: str,\n    is_drawing_open: bool,\n    show_drawings: bool,\n) -> dict:\n    pass\n",
+      "solution": "### 核心思路\n先过滤合法图层统计 `total_strokes`，再根据 `is_drawing_open or show_drawings` 决定返回当前左栏与代码层的笔迹浅拷贝或空列表。\n\n### 完整代码\n```python\nALLOWED = {\"problem\", \"solution\", \"notes\", \"tests\", \"results\", \"code\"}\n\ndef resolve_visible_layers(\n    pages: dict[str, list],\n    active_tab: str,\n    is_drawing_open: bool,\n    show_drawings: bool,\n) -> dict:\n    valid = {k: list(v) for k, v in pages.items() if k in ALLOWED}\n    total = sum(len(v) for v in valid.values())\n    visible = is_drawing_open or show_drawings\n    left = list(valid.get(active_tab, [])) if (visible and active_tab in ALLOWED) else []\n    code = list(valid.get(\"code\", [])) if visible else []\n    return {\"total_strokes\": total, \"left\": left, \"code\": code}\n```\n\n### 复杂度分析\n时间 `O(S)`（`S` 为合法图层总笔迹数），空间 `O(S)`。",
+      "solution_en": "### Core Idea\nFilter to valid layers to compute `total_strokes`, then return shallow copies for `active_tab` and `code` only when `is_drawing_open or show_drawings`.\n\n### Complete Code\n```python\nALLOWED = {\"problem\", \"solution\", \"notes\", \"tests\", \"results\", \"code\"}\n\ndef resolve_visible_layers(\n    pages: dict[str, list],\n    active_tab: str,\n    is_drawing_open: bool,\n    show_drawings: bool,\n) -> dict:\n    valid = {k: list(v) for k, v in pages.items() if k in ALLOWED}\n    total = sum(len(v) for v in valid.values())\n    visible = is_drawing_open or show_drawings\n    left = list(valid.get(active_tab, [])) if (visible and active_tab in ALLOWED) else []\n    code = list(valid.get(\"code\", [])) if visible else []\n    return {\"total_strokes\": total, \"left\": left, \"code\": code}\n```\n\n### Complexity Analysis\nTime `O(S)` and space `O(S)` where `S` is total strokes across valid layers.",
+      "test_cases": [
+        {
+          "id": "hide_preserves_counts",
+          "name": "隐藏态保留总数且不渲染图层",
+          "enabled": true,
+          "code": "pages = {'problem': ['a'], 'code': ['b', 'c'], 'unknown': ['x']}\nres = resolve_visible_layers(pages, 'problem', False, False)\nassert res == {'total_strokes': 3, 'left': [], 'code': []}"
+        },
+        {
+          "id": "drawing_open_overrides_hide",
+          "name": "开启涂鸦模式强制显示对应图层与代码层",
+          "enabled": true,
+          "code": "pages = {'notes': ['n1'], 'code': ['c1']}\nres = resolve_visible_layers(pages, 'notes', True, False)\nassert res == {'total_strokes': 2, 'left': ['n1'], 'code': ['c1']}"
         }
       ]
     }

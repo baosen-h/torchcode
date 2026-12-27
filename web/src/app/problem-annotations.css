@@ -557,10 +557,30 @@
 }
 
 /* Problem Studio Painting Overlay & Docked Drawing Panel */
-.workspace-reading-actions .workspace-webai-btn.is-active {
+.workspace-reading-actions .workspace-webai-btn.is-active,
+.toolbar-actions .button.is-draw-active {
   border-color: color-mix(in srgb, var(--accent-warm) 55%, var(--border-strong));
   background: color-mix(in srgb, var(--accent-warm) 16%, var(--surface-2));
   color: var(--ink-0);
+}
+
+.toolbar-actions .button.is-draw-active svg {
+  color: var(--accent-warm);
+}
+
+.problem-draw-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--accent-warm) 20%, var(--surface-2));
+  color: var(--accent-warm);
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }
 
 .problem-paint-surface {
@@ -586,6 +606,7 @@
   z-index: 42;
   inset: 40px 0 0 auto;
   display: flex;
+  border-top: 1px solid var(--border-subtle);
   box-shadow: -10px 0 28px rgba(0, 0, 0, 0.45);
 }
 

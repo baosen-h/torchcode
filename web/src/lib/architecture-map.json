@@ -218,6 +218,20 @@
   ],
   "changes": [
     {
+      "id": "problem-studio-paint-toolbar-and-visibility",
+      "date": "2026-12-27",
+      "title": {
+        "zh-CN": "升级做题工作台全页涂鸦体验：顶部常驻画笔入口、全 Tab 分层涂鸦、一键隐藏笔迹与 E2E 固化",
+        "en": "Upgrade Problem Studio painting: global toolbar toggle, all-tab layers, show/hide ink toggle, and E2E coverage"
+      },
+      "summary": {
+        "zh-CN": "响应许愿 `fc94fa6ac658` 深度体验升级：1) 将做题页「涂鸦」按钮上移至顶部工作台工具栏并释放左侧标签栏空间（同时收紧 Tab 内边距），彻底消除长标题/多标签下「问题描述」左缘裁切，且在任意标签页（问题描述/题解/我的解法/测试用例/测试结果）与右侧代码区均可一键涂鸦；2) 后端 `ALLOWED_DRAWING_LAYERS` 扩展覆盖全部 6 个图层（`problem`/`solution`/`notes`/`tests`/`results`/`code`），画笔抽屉挂靠至 `.workspace-panes` 右缘支持双栏与窄屏切换；3) 新增「隐藏 / 显示涂鸦」按钮，可在不清除笔迹的前提下随时一键隐去画布看清代码；4) 在 `scripts/e2e_ui_test.py` 固化第 9 项 `problem_studio_painting_persistence` E2E 实测（覆盖左右双区作画、SQLite 刷新持久化、隐藏/显示与清空）。",
+        "en": "Upgraded Problem Studio painting for wish `fc94fa6ac658`: (1) promoted the Drawing toggle into the top workspace toolbar and tightened left tab padding so 'Problem' never clips and sketching stays one click away across every tab; (2) expanded `ALLOWED_DRAWING_LAYERS` to all 6 studio layers (`problem`/`solution`/`notes`/`tests`/`results`/`code`) and anchored the Smart-Ink drawer to `.workspace-panes` so it works across split & compact layouts; (3) added a Show/Hide ink toggle without deleting strokes; (4) added Journey #9 `problem_studio_painting_persistence` to `scripts/e2e_ui_test.py`."
+      },
+      "problemKey": "torchcode-build.studio-drawing-layer-visibility",
+      "problemId": "custom_92ec6372ae225a42a7c9501511bbaca8"
+    },
+    {
       "id": "production-readiness-standards-hardening",
       "date": "2026-12-26",
       "title": {

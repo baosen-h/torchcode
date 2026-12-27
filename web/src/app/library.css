@@ -764,13 +764,13 @@ fieldset.form-stack { border: 0; min-width: 0; margin: 0; padding: 0; }
 .toolbar-divider { height: 17px; width: 1px; background: var(--border-subtle); flex-shrink: 0; }
 .toolbar-actions { display: flex; align-items: center; gap: 10px; }
 .workspace > .error-notice { border-radius: 0; margin: 0; flex-shrink: 0; }
-.workspace-panes { flex: 1; min-height: 0; }
+.workspace-panes { flex: 1; min-height: 0; position: relative; }
 .workspace-split-fallback { display: grid; grid-template-columns: 1fr 1fr; height: 100%; min-height: 0; }
 @media (max-width: 760px) { .workspace-split-fallback { grid-template-columns: 1fr; } .workspace-split-fallback .workspace-right { display: none; } }
 .workspace-left, .workspace-right { height: 100%; min-height: 0; min-width: 0; display: flex; flex-direction: column; background: var(--surface-0); }
 .workspace-left { border-right: 1px solid var(--border-subtle); }
 .workspace-tabs, .editor-heading { display: flex; min-height: 40px; background: var(--surface-1); border-bottom: 1px solid var(--border-subtle); }
-.workspace-tabs > button { padding: 0 18px; font-size: 12.5px; color: var(--muted); background: transparent; border-bottom: 2px solid transparent; }
+.workspace-tabs > button { padding: 0 14px; font-size: 12.5px; color: var(--muted); background: transparent; border-bottom: 2px solid transparent; }
 .workspace-tabs { overflow-x: auto; flex-shrink: 0; }
 .workspace-tabs > button { flex-shrink: 0; white-space: nowrap; }
 .workspace-tabs > button.active { color: #f0ece4; border-color: var(--accent-warm); background: var(--surface-0); font-weight: 550; }

@@ -119,8 +119,8 @@ def test_problems_bank_and_selection_toolbar(page: Page, base_url: str, _api_bas
     assert "只问这处" in toolbar.inner_text()
 
     toolbar.locator("button", has_text="只问这处").click()
-    page.wait_for_timeout(350)
     dialog = page.locator("dialog.modal").first
+    dialog.wait_for(state="visible", timeout=5000)
     assert dialog.is_visible(), "ProblemWebAiModal did not open from 只问这处"
     dialog.locator("button[aria-label='关闭'], button[aria-label='Close']").first.click()
 
@@ -588,9 +588,89 @@ def test_production_readiness_standards(page: Page, base_url: str, api_base: str
         page.set_viewport_size({"width": 1600, "height": 960})
 
 
+def test_problem_studio_painting_persistence(page: Page, base_url: str, _api_base: str) -> None:
+    page.goto(f"{base_url}/problems/relu", wait_until="networkidle")
+    page.wait_for_selector("[data-problem-draw-toggle='true']", timeout=10000)
+
+    # Verify left tabs are NOT clipped horizontally on desktop split pane
+    first_tab_box = page.locator(".workspace-tabs > button").first.bounding_box()
+    assert first_tab_box and first_tab_box["x"] >= 0, f"First problem tab clipped off-screen: {first_tab_box}"
+
+    # Open Smart-Ink drawing drawer from top workspace toolbar
+    draw_toggle = page.locator("[data-problem-draw-toggle='true']")
+    draw_toggle.click()
+    page.wait_for_selector(".problem-drawing-drawer .drawing-panel", timeout=5000)
+
+    # Temporarily disable HWR auto-text so freehand strokes stay deterministic vectors
+    auto_text_btn = page.locator(".problem-drawing-drawer .drawing-panel button").filter(has_text="自动纠字").first
+    toggled_auto_text = False
+    if auto_text_btn.is_visible() and auto_text_btn.get_attribute("aria-pressed") == "true":
+        auto_text_btn.click()
+        toggled_auto_text = True
+
+    try:
+        # Paint a stroke on the left problem statement surface
+        left_box = page.locator(".problem-paint-surface svg.page-drawing-overlay").bounding_box()
+        assert left_box and left_box["width"] > 200 and left_box["height"] > 200, f"Invalid left paint box: {left_box}"
+        lx, ly = left_box["x"] + 90, left_box["y"] + 130
+        page.mouse.move(lx, ly)
+        page.mouse.down()
+        for dx in (28, 60, 95, 130):
+            page.mouse.move(lx + dx, ly + (dx % 18), steps=2)
+        page.mouse.up()
+
+        # Paint a stroke on the right-side Code Editor overlay
+        code_box = page.locator(".editor-container svg.page-drawing-overlay").bounding_box()
+        assert code_box and code_box["width"] > 200 and code_box["height"] > 200, f"Invalid code paint box: {code_box}"
+        cx, cy = code_box["x"] + 80, code_box["y"] + 120
+        page.mouse.move(cx, cy)
+        page.mouse.down()
+        for dx in (26, 56, 88, 120):
+            page.mouse.move(cx + dx, cy + (dx % 14), steps=2)
+        page.mouse.up()
+
+        # Wait for debounced PUT /api/tasks/relu/drawings persistence
+        page.wait_for_selector(".problem-draw-badge", timeout=5000)
+        badge_count = int(page.locator(".problem-draw-badge").inner_text().strip())
+        assert badge_count >= 2, f"Expected >= 2 strokes across problem + code, got {badge_count}"
+        page.wait_for_timeout(900)
+
+        # Reload page and verify strokes persist from SQLite
+        page.reload(wait_until="networkidle")
+        page.wait_for_selector(".problem-draw-badge", timeout=8000)
+        persisted_count = int(page.locator(".problem-draw-badge").inner_text().strip())
+        assert persisted_count >= 2, f"Expected >= 2 persisted strokes after reload, got {persisted_count}"
+        assert page.locator(".problem-paint-surface svg.page-drawing-overlay path").count() >= 1
+        assert page.locator(".editor-container svg.page-drawing-overlay path").count() >= 1
+
+        # Verify Show / Hide toggle hides overlays without deleting strokes
+        vis_btn = page.locator("[data-problem-draw-visibility='true']")
+        assert vis_btn.is_visible(), "Expected Show/Hide sketch toggle when strokes exist"
+        vis_btn.click()
+        assert page.locator(".problem-paint-surface svg.page-drawing-overlay").count() == 0
+        assert page.locator(".editor-container svg.page-drawing-overlay").count() == 0
+        vis_btn.click()
+        assert page.locator(".problem-paint-surface svg.page-drawing-overlay path").count() >= 1
+        assert page.locator(".editor-container svg.page-drawing-overlay path").count() >= 1
+
+        # Clean up via Clear button so workspace returns clean
+        page.locator("[data-problem-draw-toggle='true']").click()
+        page.wait_for_selector(".problem-drawing-drawer .drawing-clear-btn", timeout=5000)
+        page.locator(".problem-drawing-drawer .drawing-clear-btn").click()
+        page.wait_for_timeout(800)
+    finally:
+        if toggled_auto_text:
+            if not page.locator(".problem-drawing-drawer .drawing-panel").is_visible():
+                page.locator("[data-problem-draw-toggle='true']").click()
+            btn = page.locator(".problem-drawing-drawer .drawing-panel button").filter(has_text="自动纠字").first
+            if btn.is_visible() and btn.get_attribute("aria-pressed") == "false":
+                btn.click()
+
+
 TESTS = [
     ("overview_cockpit", test_overview_cockpit),
     ("problems_selection_toolbar", test_problems_bank_and_selection_toolbar),
+    ("problem_studio_painting_persistence", test_problem_studio_painting_persistence),
     ("documents_focused_webai", test_documents_selection_and_focused_webai),
     ("pdf_answer_area_splice_layout_and_selection", test_pdf_answer_area_no_overlap_and_selectable),
     ("wishlist_long_feedback_paste", test_wishlist_long_feedback_paste_back),

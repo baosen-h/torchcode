@@ -1,0 +1,50 @@
+{
+  "change": {
+    "id": "problem-studio-paint-toolbar-and-visibility",
+    "date": "2026-12-27",
+    "title": {
+      "zh-CN": "升级做题工作台全页涂鸦体验：顶部常驻画笔入口、全 Tab 分层涂鸦、一键隐藏笔迹与 E2E 固化",
+      "en": "Upgrade Problem Studio painting: global toolbar toggle, all-tab layers, show/hide ink toggle, and E2E coverage"
+    },
+    "summary": {
+      "zh-CN": "响应许愿 `fc94fa6ac658` 深度体验升级：1) 将做题页「涂鸦」按钮上移至顶部工作台工具栏并释放左侧标签栏空间（同时收紧 Tab 内边距），彻底消除长标题/多标签下「问题描述」左缘裁切，且在任意标签页（问题描述/题解/我的解法/测试用例/测试结果）与右侧代码区均可一键涂鸦；2) 后端 `ALLOWED_DRAWING_LAYERS` 扩展覆盖全部 6 个图层（`problem`/`solution`/`notes`/`tests`/`results`/`code`），画笔抽屉挂靠至 `.workspace-panes` 右缘支持双栏与窄屏切换；3) 新增「隐藏 / 显示涂鸦」按钮，可在不清除笔迹的前提下随时一键隐去画布看清代码；4) 在 `scripts/e2e_ui_test.py` 固化第 9 项 `problem_studio_painting_persistence` E2E 实测（覆盖左右双区作画、SQLite 刷新持久化、隐藏/显示与清空）。",
+      "en": "Upgraded Problem Studio painting for wish `fc94fa6ac658`: (1) promoted the Drawing toggle into the top workspace toolbar and tightened left tab padding so 'Problem' never clips and sketching stays one click away across every tab; (2) expanded `ALLOWED_DRAWING_LAYERS` to all 6 studio layers (`problem`/`solution`/`notes`/`tests`/`results`/`code`) and anchored the Smart-Ink drawer to `.workspace-panes` so it works across split & compact layouts; (3) added a Show/Hide ink toggle without deleting strokes; (4) added Journey #9 `problem_studio_painting_persistence` to `scripts/e2e_ui_test.py`."
+    }
+  },
+  "problem": {
+    "key": "torchcode-build.studio-drawing-layer-visibility",
+    "title": "实现做题工作台多图层涂鸦的显示切换与按层统计",
+    "title_en": "Implement Multi-Layer Studio Drawing Visibility Toggle and Layer Counters",
+    "difficulty": "Easy",
+    "categories": [
+      "Web 开发与数据工程/前端界面与交互设计"
+    ],
+    "description": "做题工作台支持在多个图层（`problem`、`solution`、`notes`、`tests`、`results`、`code`）分别涂鸦，并允许用户在关闭画笔时临时隐藏笔迹而不删除数据。请实现 `resolve_visible_layers(pages, active_tab, is_drawing_open, show_drawings)`：\n- 合法图层集合为 `ALLOWED = {'problem', 'solution', 'notes', 'tests', 'results', 'code'}`；\n- 计算 `total_strokes` 为所有合法图层中笔迹总数；\n- 若 `is_drawing_open` 为真，强制返回当前左栏 `active_tab` 与 `'code'` 的可见笔迹列表（即便 `show_drawings` 为假）；\n- 若 `is_drawing_open` 为假且 `show_drawings` 为假，则左右两栏可见笔迹均为空列表 `[]`；\n- 返回 `{\"total_strokes\": int, \"left\": list, \"code\": list}`。\n\n### 函数签名\n```python\ndef resolve_visible_layers(\n    pages: dict[str, list],\n    active_tab: str,\n    is_drawing_open: bool,\n    show_drawings: bool,\n) -> dict:\n    pass\n```\n\n### 行为要求\n- 忽略不在合法图层集合中的键。\n- 当 `active_tab` 不在合法集合中时，`left` 返回空列表。\n- 返回新的列表副本，不修改输入 `pages`。",
+    "description_en": "Problem Studio supports per-layer sketching (`problem`, `solution`, `notes`, `tests`, `results`, `code`) plus a non-destructive hide/show toggle. Implement `resolve_visible_layers(pages, active_tab, is_drawing_open, show_drawings)`:\n- Valid layers are `ALLOWED = {'problem', 'solution', 'notes', 'tests', 'results', 'code'}`;\n- `total_strokes` sums stroke counts across all valid layers;\n- When `is_drawing_open` is `True`, always show strokes for `active_tab` and `'code'` (even if `show_drawings` is `False`);\n- When both `is_drawing_open` and `show_drawings` are `False`, both `left` and `code` return `[]`;\n- Return `{\"total_strokes\": int, \"left\": list, \"code\": list}`.\n\n### Signature\n```python\ndef resolve_visible_layers(\n    pages: dict[str, list],\n    active_tab: str,\n    is_drawing_open: bool,\n    show_drawings: bool,\n) -> dict:\n    pass\n```\n\n### Requirements\n- Ignore keys outside the allowed layer set.\n- Return `[]` for `left` if `active_tab` is invalid.\n- Return shallow list copies without mutating `pages`.",
+    "examples": [
+      {
+        "input": "resolve_visible_layers({'problem': ['s1'], 'code': ['s2', 's3']}, 'problem', False, False)",
+        "output": "{'total_strokes': 3, 'left': [], 'code': []}",
+        "explanation": "隐藏涂鸦时总笔迹数仍为 3，但左右图层临时隐藏不渲染。",
+        "explanation_en": "Hiding sketches preserves total_strokes=3 while returning empty visible lists."
+      }
+    ],
+    "initial_code": "# ✏️ YOUR IMPLEMENTATION HERE\n\ndef resolve_visible_layers(\n    pages: dict[str, list],\n    active_tab: str,\n    is_drawing_open: bool,\n    show_drawings: bool,\n) -> dict:\n    pass\n",
+    "solution": "### 核心思路\n先过滤合法图层统计 `total_strokes`，再根据 `is_drawing_open or show_drawings` 决定返回当前左栏与代码层的笔迹浅拷贝或空列表。\n\n### 完整代码\n```python\nALLOWED = {\"problem\", \"solution\", \"notes\", \"tests\", \"results\", \"code\"}\n\ndef resolve_visible_layers(\n    pages: dict[str, list],\n    active_tab: str,\n    is_drawing_open: bool,\n    show_drawings: bool,\n) -> dict:\n    valid = {k: list(v) for k, v in pages.items() if k in ALLOWED}\n    total = sum(len(v) for v in valid.values())\n    visible = is_drawing_open or show_drawings\n    left = list(valid.get(active_tab, [])) if (visible and active_tab in ALLOWED) else []\n    code = list(valid.get(\"code\", [])) if visible else []\n    return {\"total_strokes\": total, \"left\": left, \"code\": code}\n```\n\n### 复杂度分析\n时间 `O(S)`（`S` 为合法图层总笔迹数），空间 `O(S)`。",
+    "solution_en": "### Core Idea\nFilter to valid layers to compute `total_strokes`, then return shallow copies for `active_tab` and `code` only when `is_drawing_open or show_drawings`.\n\n### Complete Code\n```python\nALLOWED = {\"problem\", \"solution\", \"notes\", \"tests\", \"results\", \"code\"}\n\ndef resolve_visible_layers(\n    pages: dict[str, list],\n    active_tab: str,\n    is_drawing_open: bool,\n    show_drawings: bool,\n) -> dict:\n    valid = {k: list(v) for k, v in pages.items() if k in ALLOWED}\n    total = sum(len(v) for v in valid.values())\n    visible = is_drawing_open or show_drawings\n    left = list(valid.get(active_tab, [])) if (visible and active_tab in ALLOWED) else []\n    code = list(valid.get(\"code\", [])) if visible else []\n    return {\"total_strokes\": total, \"left\": left, \"code\": code}\n```\n\n### Complexity Analysis\nTime `O(S)` and space `O(S)` where `S` is total strokes across valid layers.",
+    "test_cases": [
+      {
+        "id": "hide_preserves_counts",
+        "name": "隐藏态保留总数且不渲染图层",
+        "enabled": true,
+        "code": "pages = {'problem': ['a'], 'code': ['b', 'c'], 'unknown': ['x']}\nres = resolve_visible_layers(pages, 'problem', False, False)\nassert res == {'total_strokes': 3, 'left': [], 'code': []}"
+      },
+      {
+        "id": "drawing_open_overrides_hide",
+        "name": "开启涂鸦模式强制显示对应图层与代码层",
+        "enabled": true,
+        "code": "pages = {'notes': ['n1'], 'code': ['c1']}\nres = resolve_visible_layers(pages, 'notes', True, False)\nassert res == {'total_strokes': 2, 'left': ['n1'], 'code': ['c1']}"
+      }
+    ]
+  }
+}

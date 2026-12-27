@@ -8,7 +8,7 @@ import { type ComponentType, type ReactNode, useEffect, useRef, useState, useSyn
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ArrowLeft, BookOpen, Bot, Check, ChevronDown, Code2, ExternalLink, FolderTree, Pencil, PenTool, Play, RotateCcw, Sparkles, StickyNote, Trash2 } from "lucide-react";
+import { ArrowLeft, BookOpen, Bot, Check, ChevronDown, Code2, ExternalLink, Eye, EyeOff, FolderTree, Pencil, PenTool, Play, RotateCcw, Sparkles, StickyNote, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { api, COMPLETION_LABELS, deleteCustomProblem, errorMessage, problemTitle, safeReturnPath, STATUS_LABELS, TaskDetails, TaskStatus, TestCase } from "@/lib/api";
 import { studyPlanPath, studyProblemPath } from "@/lib/study-plans";
@@ -200,6 +200,7 @@ function LoadedWorkspace({ task, onTaskChange }: { task: TaskDetails; onTaskChan
   const [webAiFocus, setWebAiFocus] = useState<FocusedSnippet | null>(null);
   const [isAnnotationPanelOpen, setIsAnnotationPanelOpen] = useState(false);
   const [isDrawingOpen, setIsDrawingOpen] = useState(false);
+  const [showDrawings, setShowDrawings] = useState(true);
   const [focusedAnnotationId, setFocusedAnnotationId] = useState("");
   const [codeSelection, setCodeSelection] = useState<EditorCodeSelection | null>(null);
   const problemPaintRef = useRef<HTMLDivElement>(null);
@@ -223,10 +224,10 @@ function LoadedWorkspace({ task, onTaskChange }: { task: TaskDetails; onTaskChan
 
   useEffect(() => {
     const el = problemPaintRef.current;
-    if (!el || (activeTab !== "problem" && activeTab !== "solution")) return;
+    if (!el) return;
     const measure = () => {
       const w = el.clientWidth;
-      const h = el.scrollHeight;
+      const h = Math.max(el.clientHeight, el.scrollHeight);
       setProblemSurfaceSize((prev) => (prev.width === w && prev.height === h ? prev : { width: w, height: h }));
     };
     const raf = window.requestAnimationFrame(measure);
@@ -237,7 +238,7 @@ function LoadedWorkspace({ task, onTaskChange }: { task: TaskDetails; onTaskChan
       window.cancelAnimationFrame(raf);
       ro.disconnect();
     };
-  }, [activeTab, description, solution, locale, isDrawingOpen, isCompact, compactPanel, SplitView, problemDrawings.totalStrokeCount]);
+  }, [activeTab, description, solution, locale, isDrawingOpen, showDrawings, notesPreview, results, isCompact, compactPanel, SplitView, problemDrawings.totalStrokeCount]);
 
   useEffect(() => {
     const el = codePaintRef.current;
@@ -427,32 +428,18 @@ function LoadedWorkspace({ task, onTaskChange }: { task: TaskDetails; onTaskChan
 
   const categoryNames = sortCategoriesByLayer(categories.filter((category) => task.category_ids.includes(category.id))).map((category) => categoryLabel(category));
 
-  const activeDrawingLayerKey = activeTab === "solution" ? "solution" : "problem";
+  const activeDrawingLayerKey = activeTab;
   const hasVisibleTabStrokes =
     (problemDrawings.pages[activeDrawingLayerKey]?.length ?? 0) > 0 ||
     (problemDrawings.pages.code?.length ?? 0) > 0;
+  const showLeftInkLayer =
+    isDrawingOpen || (showDrawings && (problemDrawings.pages[activeDrawingLayerKey]?.length ?? 0) > 0);
+  const showCodeInkLayer =
+    isDrawingOpen || (showDrawings && (problemDrawings.pages.code?.length ?? 0) > 0);
 
   const leftPane = (
     <div className="workspace-left"><div className="workspace-tabs-row"><div className="workspace-tabs"><button className={activeTab === "problem" ? "active" : ""} onClick={() => setActiveTab("problem")}>{t("问题描述")}</button>{task.solution?.trim() && <button className={activeTab === "solution" ? "active" : ""} onClick={() => setActiveTab("solution")}>{t("题解")}</button>}{!isGuest && <button className={activeTab === "notes" ? "active" : ""} onClick={() => setActiveTab("notes")}>{t("我的解法")}</button>}{isCustom && <button className={activeTab === "tests" ? "active" : ""} onClick={() => setActiveTab("tests")}>{t("测试用例")}{testSuite.isDirty && <span className="tests-unsaved" aria-hidden="true" title={t("有未保存的用例")}>●</span>}</button>}<button className={activeTab === "results" ? "active" : ""} onClick={() => setActiveTab("results")}>{t("测试结果")}{results && results.mode !== "run" && <span className={results.success ? "text-success" : "text-error"}>{results.passed}/{results.total}</span>}</button></div>{(activeTab === "problem" || activeTab === "solution") && (
         <div className="workspace-reading-actions">
-        <Tip content={t("在题目描述、题解或右侧代码区直接涂鸦草稿（支持智能笔锋与手写纠字）")}>
-          <button
-            type="button"
-            className={`workspace-webai-btn${isDrawingOpen ? " is-active" : ""}`}
-            data-problem-draw-toggle="true"
-            aria-pressed={isDrawingOpen}
-            onClick={() => {
-              setIsDrawingOpen((open) => {
-                if (!open) setIsAnnotationPanelOpen(false);
-                return !open;
-              });
-            }}
-          >
-            <PenTool size={14} />
-            {t("涂鸦")}
-            {problemDrawings.totalStrokeCount > 0 && <span>{problemDrawings.totalStrokeCount}</span>}
-          </button>
-        </Tip>
         {!isGuest && <button type="button" className="workspace-webai-btn" aria-pressed={isAnnotationPanelOpen} onClick={() => setIsAnnotationPanelOpen((open) => { if (!open) setIsDrawingOpen(false); return !open; })}><StickyNote size={14} />{t("笔记")}{problemAnnotations.annotations.length > 0 && <span>{problemAnnotations.annotations.length}</span>}</button>}
         <Tip content={activeTab === "solution" ? t("复制题解与我的代码，生成 Web AI 讲解批改提示词") : t("复制题目描述、提示与我的代码，生成 Web AI 讲解引导提示词")}>
           <button type="button" className="workspace-webai-btn" onClick={() => setWebAiMode(activeTab === "solution" ? "solution" : "problem")}><Bot size={14} /><span>{t("问 Web AI")}</span></button>
@@ -460,8 +447,7 @@ function LoadedWorkspace({ task, onTaskChange }: { task: TaskDetails; onTaskChan
         </div>
       )}</div>
       <div className={`workspace-description ${activeTab === "notes" ? "notes-pane" : ""}`}>
-        {(activeTab === "problem" || activeTab === "solution") ? (
-          <div ref={problemPaintRef} className={`problem-paint-surface${isDrawingOpen ? " is-drawing-mode" : ""}`}>
+        <div ref={problemPaintRef} className={`problem-paint-surface${isDrawingOpen ? " is-drawing-mode" : ""}`}>
             {activeTab === "problem" && <>
               <div className="task-title-row"><h1><span className="task-number">#{Number.isInteger(task.problem_number) ? String(task.problem_number).padStart(2, "0") : "—"}</span>{localizedTitle}</h1><div>{isCustom && <button className="icon-button" aria-label={t("编辑问题")} title={t("编辑问题")} disabled={isBusy || isSubmitting} onClick={() => setIsEditing(true)}><Pencil size={17} /></button>}{isCustom && <button className="text-button danger task-delete-button" type="button" disabled={isBusy || isSubmitting} onClick={() => { setError(""); setConfirmation("delete"); }}><Trash2 size={15} aria-hidden="true" />{t("删除问题")}</button>}</div></div>
               <div className="task-header-meta">
@@ -514,7 +500,19 @@ function LoadedWorkspace({ task, onTaskChange }: { task: TaskDetails; onTaskChan
                 <Markdown preserveHeading>{solution}</Markdown>
               </AnnotatedProblemContent>
             )}
-            {(isDrawingOpen || (problemDrawings.pages[activeDrawingLayerKey]?.length ?? 0) > 0) && (
+            {!isGuest && activeTab === "notes" && <div className="notes-workspace-card"><div className="notes-heading"><div><h2>{t("我的解法")}</h2><p className="muted">{t("记录思路、关键代码与踩过的坑，支持 Markdown。")}</p></div><div className="notes-heading-actions"><Tip content={t("把我的笔记与代码复制成提示词，发给任意 Web AI 解答")}><button type="button" className="button button-small" disabled={isBusy} onClick={() => setWebAiMode("problem")}><Bot size={14} />{t("问 Web AI")}</button></Tip><div className="tc-seg-switch" role="tablist" aria-label={t("编辑或预览")}><button type="button" role="tab" aria-selected={!notesPreview} className={!notesPreview ? "is-active" : ""} onClick={() => setNotesPreview(false)}>{t("编辑")}</button><button type="button" role="tab" aria-selected={notesPreview} className={notesPreview ? "is-active" : ""} onClick={() => setNotesPreview(true)}>{t("预览")}</button></div></div></div>{notesPreview ? draft.notes ? <div className="notes-preview-body"><Markdown>{draft.notes}</Markdown></div> : <div className="empty-state">{t("还没有解法记录。")}</div> : <MarkdownEditor className="notes-editor" rows={14} ariaLabel={t("我的解法")} value={draft.notes} onChange={(notes) => updateDraft({ notes })} placeholder={t("## 解决思路\n\n这次问题的原因是什么？\n\n## 关键实现\n\n## 下次遇到时要注意")} disabled={isBusy} />}
+              </div>}
+            {activeTab === "results" && <><TestResults results={results} isSubmitting={isSubmitting} code={draft.code} onRunTests={canRunCode ? () => void runTests() : undefined} />
+              {results?.success && results.mode !== "run" && results.total > 0 && <aside className="learning-reflection">
+                <strong>{t("这一步完成了")}</strong><p>{t("试着用自己的话写下：关键思路是什么，哪个边界最容易出错？")}</p>
+                <div className="toolbar-actions"><button type="button" className="button button-small" onClick={() => setActiveTab("notes")}>{t("记录两句思路")}</button>
+                  {nextProblem && <button type="button" className="button button-small" disabled={isBusy || isSubmitting}
+                    onClick={() => void navigateAfterSave(studyProblemPath(nextProblem.task_id, returnPath))}>{t("继续下一题")}</button>}
+                </div>
+              </aside>}
+            </>}
+            {activeTab === "tests" && isCustom && <TestCasesEditor cases={testSuite.cases} onChange={changeTestCases} onSave={() => void testSuite.save().catch(() => undefined)} onDiscard={() => { testSuite.discard(); setFailedResult(null); sendRun({ type: "RESET" }); }} isDirty={testSuite.isDirty} isSaving={testSuite.isSaving} disabled={isBusy || isSubmitting} error={testSuite.error} />}
+            {showLeftInkLayer && (
               <PageDrawingLayer
                 width={problemSurfaceSize.width}
                 height={problemSurfaceSize.height}
@@ -530,37 +528,8 @@ function LoadedWorkspace({ task, onTaskChange }: { task: TaskDetails; onTaskChan
                 onStrokeRefined={problemDrawings.flashRefineHint}
               />
             )}
-          </div>
-        ) : null}
-        {!isGuest && activeTab === "notes" && <div className="notes-workspace-card"><div className="notes-heading"><div><h2>{t("我的解法")}</h2><p className="muted">{t("记录思路、关键代码与踩过的坑，支持 Markdown。")}</p></div><div className="notes-heading-actions"><Tip content={t("把我的笔记与代码复制成提示词，发给任意 Web AI 解答")}><button type="button" className="button button-small" disabled={isBusy} onClick={() => setWebAiMode("problem")}><Bot size={14} />{t("问 Web AI")}</button></Tip><div className="tc-seg-switch" role="tablist" aria-label={t("编辑或预览")}><button type="button" role="tab" aria-selected={!notesPreview} className={!notesPreview ? "is-active" : ""} onClick={() => setNotesPreview(false)}>{t("编辑")}</button><button type="button" role="tab" aria-selected={notesPreview} className={notesPreview ? "is-active" : ""} onClick={() => setNotesPreview(true)}>{t("预览")}</button></div></div></div>{notesPreview ? draft.notes ? <div className="notes-preview-body"><Markdown>{draft.notes}</Markdown></div> : <div className="empty-state">{t("还没有解法记录。")}</div> : <MarkdownEditor className="notes-editor" rows={14} ariaLabel={t("我的解法")} value={draft.notes} onChange={(notes) => updateDraft({ notes })} placeholder={t("## 解决思路\n\n这次问题的原因是什么？\n\n## 关键实现\n\n## 下次遇到时要注意")} disabled={isBusy} />}
-          </div>}
-        {activeTab === "results" && <><TestResults results={results} isSubmitting={isSubmitting} code={draft.code} onRunTests={canRunCode ? () => void runTests() : undefined} />
-          {results?.success && results.mode !== "run" && results.total > 0 && <aside className="learning-reflection">
-            <strong>{t("这一步完成了")}</strong><p>{t("试着用自己的话写下：关键思路是什么，哪个边界最容易出错？")}</p>
-            <div className="toolbar-actions"><button type="button" className="button button-small" onClick={() => setActiveTab("notes")}>{t("记录两句思路")}</button>
-              {nextProblem && <button type="button" className="button button-small" disabled={isBusy || isSubmitting}
-                onClick={() => void navigateAfterSave(studyProblemPath(nextProblem.task_id, returnPath))}>{t("继续下一题")}</button>}
-            </div>
-          </aside>}
-        </>}
-        {activeTab === "tests" && isCustom && <TestCasesEditor cases={testSuite.cases} onChange={changeTestCases} onSave={() => void testSuite.save().catch(() => undefined)} onDiscard={() => { testSuite.discard(); setFailedResult(null); sendRun({ type: "RESET" }); }} isDirty={testSuite.isDirty} isSaving={testSuite.isSaving} disabled={isBusy || isSubmitting} error={testSuite.error} />}
-      </div>
-      {isDrawingOpen && (
-        <div className="problem-drawing-drawer">
-          <DrawingToolPanel
-            brush={problemDrawings.brush}
-            onChange={problemDrawings.setBrush}
-            canUndo={problemDrawings.canUndo}
-            canRedo={problemDrawings.canRedo}
-            hasPageStrokes={hasVisibleTabStrokes}
-            refineHint={problemDrawings.refineHint}
-            onUndo={problemDrawings.undo}
-            onRedo={problemDrawings.redo}
-            onClearPage={() => problemDrawings.clearLayers([activeDrawingLayerKey, "code"])}
-            onClose={() => setIsDrawingOpen(false)}
-          />
         </div>
-      )}
+      </div>
       {isAnnotationPanelOpen && <ProblemAnnotationsPanel
         annotations={problemAnnotations.annotations}
         focusedId={focusedAnnotationId}
@@ -623,7 +592,7 @@ function LoadedWorkspace({ task, onTaskChange }: { task: TaskDetails; onTaskChan
       ) : (
         <div ref={codePaintRef} className={`editor-container${isDrawingOpen ? " is-drawing-mode" : ""}`}>
           {(!isCompact || hasOpenedEditor) && <Editor height="100%" language="python" value={draft.code} onChange={(value) => { if ((value ?? "") !== draft.code) updateDraft({ code: value ?? "" }); }} onSelectionChange={setCodeSelection} onAskCodeSelection={askCodeSelection} askActionLabel={t("问 Web AI：只问这行 / 选中代码")} loading={<LoadingState />} options={{ readOnly: isSubmitting, automaticLayout: true, minimap: { enabled: false }, fontSize: 14, fontFamily: "'JetBrains Mono', 'Consolas', monospace", lineHeight: 24, padding: { top: 16 }, scrollBeyondLastLine: false, wordWrap: "on", formatOnPaste: true }} />}
-          {(isDrawingOpen || (problemDrawings.pages.code?.length ?? 0) > 0) && (
+          {showCodeInkLayer && (
             <PageDrawingLayer
               width={codeSurfaceSize.width}
               height={codeSurfaceSize.height}
@@ -648,6 +617,45 @@ function LoadedWorkspace({ task, onTaskChange }: { task: TaskDetails; onTaskChan
   return <main className="workspace">
     <div className="workspace-toolbar"><div className="workspace-breadcrumb"><button className="text-button" disabled={isBusy || isSubmitting} onClick={() => void navigateAfterSave(returnPath)}><ArrowLeft size={16} />{isReturningToProjects ? t("返回项目库") : t(currentPlan ? "返回题集" : returnPath === "/architecture#changes" ? "返回架构变更" : "返回题库")}</button><span className="toolbar-divider" /><span className="truncate">{localizedTitle}</span></div>
       <div className="toolbar-actions">
+        <Tip content={t("在题目描述、题解、笔记或右侧代码区直接涂鸦草稿（支持智能笔锋与手写纠字，Esc 退出）")}>
+          <button
+            type="button"
+            className={`button button-small${isDrawingOpen ? " is-draw-active" : ""}`}
+            data-problem-draw-toggle="true"
+            aria-pressed={isDrawingOpen}
+            onClick={() => {
+              setIsDrawingOpen((open) => {
+                const next = !open;
+                if (next) {
+                  setIsAnnotationPanelOpen(false);
+                  setShowDrawings(true);
+                }
+                return next;
+              });
+            }}
+          >
+            <PenTool size={15} />
+            {t(isDrawingOpen ? "结束涂鸦" : "涂鸦")}
+            {problemDrawings.totalStrokeCount > 0 && (
+              <span className="problem-draw-badge">{problemDrawings.totalStrokeCount}</span>
+            )}
+          </button>
+        </Tip>
+        {!isDrawingOpen && problemDrawings.totalStrokeCount > 0 && (
+          <Tip content={t(showDrawings ? "暂时隐藏涂鸦（不删除笔迹）" : "显示已画涂鸦")}>
+            <button
+              type="button"
+              className="button button-small"
+              data-problem-draw-visibility="true"
+              aria-label={t(showDrawings ? "隐藏涂鸦" : "显示涂鸦")}
+              aria-pressed={!showDrawings}
+              onClick={() => setShowDrawings((visible) => !visible)}
+            >
+              {showDrawings ? <EyeOff size={14} /> : <Eye size={14} />}
+              {t(showDrawings ? "隐藏" : "显示")}
+            </button>
+          </Tip>
+        )}
         <Tip content={t("恢复为题目初始代码")}>
           <button className="button button-small" disabled={isBusy || isSubmitting} onClick={() => { setError(""); setConfirmation("reset"); }}><RotateCcw size={15} />{t("重置代码")}</button>
         </Tip>
@@ -683,6 +691,22 @@ function LoadedWorkspace({ task, onTaskChange }: { task: TaskDetails; onTaskChan
         : SplitView
           ? <SplitView left={leftPane} right={rightPane} />
           : <div className="workspace-split-fallback">{leftPane}{rightPane}</div>}
+      {isDrawingOpen && (
+        <div className="problem-drawing-drawer">
+          <DrawingToolPanel
+            brush={problemDrawings.brush}
+            onChange={problemDrawings.setBrush}
+            canUndo={problemDrawings.canUndo}
+            canRedo={problemDrawings.canRedo}
+            hasPageStrokes={hasVisibleTabStrokes}
+            refineHint={problemDrawings.refineHint}
+            onUndo={problemDrawings.undo}
+            onRedo={problemDrawings.redo}
+            onClearPage={() => problemDrawings.clearLayers([activeDrawingLayerKey, "code"])}
+            onClose={() => setIsDrawingOpen(false)}
+          />
+        </div>
+      )}
     </div>
     {webAiMode && <ProblemWebAiModal
       initialMode={webAiMode}
