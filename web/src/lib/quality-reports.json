@@ -1,5 +1,454 @@
 [
   {
+    "release": "wishlist-diagram-explain-and-clear-light-wallpaper",
+    "rubric": 2,
+    "profile": "windows-local-v2",
+    "date": "2026-12-27T22:01:12+00:00",
+    "chromium": "159.0.8154.113",
+    "course_sha256": "2d331de70dae38dd4bdca62126e0a75be961600268382a7b13f10170d597b35a",
+    "runs": 9,
+    "dataset_sha256": "9940cfac68f8d6a88e25541e015c3f5cf57e9b065a60d71c32993d025c10918e",
+    "environment": {
+      "platform": "Windows-10-10.0.26300-SP0",
+      "machine": "AMD64",
+      "cpu": "Intel64 Family 6 Model 154 Stepping 3, GenuineIntel",
+      "logical_cpus": 20,
+      "python": "3.11.7",
+      "node": "v24.11.1"
+    },
+    "cache": "cold browser; warmed server routes",
+    "load_only": false,
+    "comparison_id": "round11-20261228-ad946c9",
+    "workflow_dataset": "quality-course-v2",
+    "results": {
+      "library-desktop": {
+        "value": 368,
+        "samples": [
+          317,
+          327,
+          328,
+          339,
+          357,
+          358,
+          368,
+          374,
+          386
+        ],
+        "trials": [
+          {
+            "duration_ms": 386
+          },
+          {
+            "duration_ms": 368
+          },
+          {
+            "duration_ms": 357
+          },
+          {
+            "duration_ms": 328
+          },
+          {
+            "duration_ms": 339
+          },
+          {
+            "duration_ms": 358
+          },
+          {
+            "duration_ms": 317
+          },
+          {
+            "duration_ms": 327
+          },
+          {
+            "duration_ms": 374
+          }
+        ],
+        "count": 9,
+        "successes": 9,
+        "failed": []
+      },
+      "problem-desktop": {
+        "value": 356,
+        "samples": [
+          291,
+          298,
+          314,
+          323,
+          343,
+          352,
+          356,
+          369,
+          385
+        ],
+        "trials": [
+          {
+            "duration_ms": 356
+          },
+          {
+            "duration_ms": 385
+          },
+          {
+            "duration_ms": 352
+          },
+          {
+            "duration_ms": 291
+          },
+          {
+            "duration_ms": 369
+          },
+          {
+            "duration_ms": 323
+          },
+          {
+            "duration_ms": 298
+          },
+          {
+            "duration_ms": 343
+          },
+          {
+            "duration_ms": 314
+          }
+        ],
+        "count": 9,
+        "successes": 9,
+        "failed": []
+      },
+      "library-mobile": {
+        "value": 1615,
+        "samples": [
+          931,
+          982,
+          997,
+          1006,
+          1125,
+          1597,
+          1615,
+          1655,
+          2101
+        ],
+        "trials": [
+          {
+            "duration_ms": 982
+          },
+          {
+            "duration_ms": 1006
+          },
+          {
+            "duration_ms": 931
+          },
+          {
+            "duration_ms": 997
+          },
+          {
+            "duration_ms": 2101
+          },
+          {
+            "duration_ms": 1597
+          },
+          {
+            "duration_ms": 1615
+          },
+          {
+            "duration_ms": 1125
+          },
+          {
+            "duration_ms": 1655
+          }
+        ],
+        "count": 9,
+        "successes": 9,
+        "failed": []
+      },
+      "problem-mobile": {
+        "value": 1599,
+        "samples": [
+          952,
+          1036,
+          1071,
+          1128,
+          1236,
+          1237,
+          1599,
+          1954,
+          1997
+        ],
+        "trials": [
+          {
+            "duration_ms": 1997
+          },
+          {
+            "duration_ms": 1954
+          },
+          {
+            "duration_ms": 1128
+          },
+          {
+            "duration_ms": 1071
+          },
+          {
+            "duration_ms": 1237
+          },
+          {
+            "duration_ms": 1599
+          },
+          {
+            "duration_ms": 952
+          },
+          {
+            "duration_ms": 1236
+          },
+          {
+            "duration_ms": 1036
+          }
+        ],
+        "count": 9,
+        "successes": 9,
+        "failed": []
+      },
+      "database-link": {
+        "value": 1,
+        "count": 5,
+        "successes": 5
+      },
+      "database-link-time": {
+        "value": 662,
+        "samples": [
+          572,
+          588,
+          619,
+          662,
+          1318
+        ],
+        "count": 5
+      },
+      "course-link": {
+        "value": 1,
+        "count": 5,
+        "successes": 5
+      },
+      "course-link-time": {
+        "value": 659,
+        "samples": [
+          565,
+          585,
+          614,
+          659,
+          1080
+        ],
+        "count": 5
+      },
+      "library-search": {
+        "value": 1,
+        "count": 5,
+        "successes": 5
+      },
+      "library-search-time": {
+        "value": 324,
+        "samples": [
+          313,
+          323,
+          323,
+          324,
+          325
+        ],
+        "count": 5
+      },
+      "mobile-width": {
+        "value": 1,
+        "count": 1,
+        "successes": 1
+      },
+      "draft-save": {
+        "value": 1,
+        "count": 5,
+        "successes": 5
+      },
+      "draft-save-time": {
+        "value": 1120,
+        "samples": [
+          1088,
+          1088,
+          1102,
+          1120,
+          1120
+        ],
+        "count": 5
+      },
+      "run-tests": {
+        "value": 1,
+        "count": 5,
+        "successes": 5
+      },
+      "run-tests-time": {
+        "value": 1260,
+        "samples": [
+          1092,
+          1190,
+          1231,
+          1260,
+          1320
+        ],
+        "count": 5
+      },
+      "read-document": {
+        "value": 1,
+        "count": 5,
+        "successes": 5
+      },
+      "read-document-time": {
+        "value": 544,
+        "samples": [
+          491,
+          520,
+          524,
+          544,
+          559
+        ],
+        "count": 5
+      },
+      "auto-preview": {
+        "value": 1.0,
+        "count": 5,
+        "successes": 5
+      },
+      "auto-apply": {
+        "value": 1.0,
+        "count": 5,
+        "successes": 5
+      },
+      "auto-retry": {
+        "value": 1.0,
+        "count": 5,
+        "successes": 5
+      },
+      "auto-reject": {
+        "value": 1.0,
+        "count": 5,
+        "successes": 5
+      },
+      "auto-end-to-end": {
+        "value": 1.0,
+        "count": 5,
+        "successes": 5
+      },
+      "auto-time": {
+        "value": 92,
+        "samples": [
+          87,
+          89,
+          90,
+          92,
+          110
+        ]
+      },
+      "statement": {
+        "value": 1.0,
+        "count": 176,
+        "failed": []
+      },
+      "examples": {
+        "value": 0.625,
+        "count": 176,
+        "failed": [
+          "torchcode-build.group-wishes-by-date-key",
+          "torchcode-build.normalize-local-environments",
+          "torchcode-build.select-passed-draft-or-reference",
+          "torchcode-build.paginate-with-clamped-page",
+          "torchcode-build.collapse-recipe-scaffold-sections",
+          "torchcode-build.partition-core-and-boundary-requirements",
+          "torchcode-build.resolve-group-checkbox-state",
+          "torchcode-build.select-adaptive-intuition-checkpoints",
+          "torchcode-build.find-next-unsolved-checkpoint",
+          "torchcode-build.map-intuition-hotkey-action",
+          "torchcode-build.apply-surgical-text-patch",
+          "torchcode-build.dedent-code-window-lines",
+          "torchcode-build.filter-early-exit-guard-returns",
+          "torchcode-build.dedupe-overlapping-taxonomy-topics",
+          "torchcode-build.resolve-valid-python-candidate",
+          "torchcode-build.compute-module-status-badge",
+          "torchcode-build.sanitize-python-raw-docstring",
+          "torchcode-build.discover-subpackage-pythonpaths",
+          "torchcode-build.repair-latex-json-escapes",
+          "torchcode-build.balanced-two-column-module-grid",
+          "torchcode-build.apply-surgical-file-edits",
+          "torchcode-build.visual-explanation-prompt-composer",
+          "torchcode-build.disambiguate-repo-path-chips",
+          "torchcode-build.extract-surrounding-code-window",
+          "torchcode-build.disambiguate-fenced-code-context",
+          "torchcode-build.compact-ellipsis-pagination",
+          "torchcode-build.editor-line-context-window",
+          "torchcode-build.sliding-window-visitor-gate",
+          "torchcode-build.visual-defaults-merge-precedence",
+          "torchcode-build.idempotent-caddy-site-block-rewrite",
+          "torchcode-build.i18n-fallback-category-label",
+          "torchcode-build.channel-counts-and-monogram-initials",
+          "torchcode-build.chat-room-chronological-and-inline-code",
+          "torchcode-build.multi-tab-visitor-presence-dedup",
+          "torchcode-build.whole-site-brand-edition-switch",
+          "torchcode-build.wishlist-feedback-paste-routing",
+          "torchcode-build.document-selection-toolbar-positioning",
+          "torchcode-build.import-reachability-dead-code-audit",
+          "torchcode-build.e2e-suite-result-aggregator",
+          "torchcode-build.pdf-splice-textlayer-shift-and-margin",
+          "torchcode-build.deterministic-e2e-locale-resolution",
+          "torchcode-build.bilingual-webai-prompt-builder",
+          "torchcode-build.answer-area-typography-normalization",
+          "torchcode-build.smart-ink-stroke-refiner",
+          "torchcode-build.import-reachability-pruner",
+          "torchcode-build.one-euro-adaptive-filter",
+          "torchcode-build.scoped-category-export-filter",
+          "torchcode-build.pdf-annotation-splice-offset",
+          "torchcode-build.drawing-prefs-sanitizer",
+          "torchcode-build.suggest-toolbar-skin-cycle",
+          "torchcode-build.pdf-margin-coord-bounds",
+          "torchcode-build.bottom-category-pager-nav",
+          "torchcode-build.problem-drawing-layer-store",
+          "torchcode-build.prune-unused-translation-keys",
+          "torchcode-build.backup-task-drawings-filter",
+          "torchcode-build.wish-round-reply-merge",
+          "torchcode-build.production-readiness-gate",
+          "torchcode-build.studio-drawing-layer-visibility",
+          "torchcode-build.split-pane-ratio-clamp",
+          "torchcode-build.wcag-contrast-ratio-audit",
+          "torchcode-build.css-bundle-route-partitioner",
+          "torchcode-build.responsive-header-wrap-budget",
+          "torchcode-build.light-mode-wallpaper-scrim-luminance",
+          "torchcode-build.hwr-finite-stroke-sanitizer",
+          "torchcode-build.wish-explain-prompt-context-selector",
+          "torchcode-build.light-wallpaper-effective-visibility-balance"
+        ]
+      },
+      "assertions": {
+        "value": 0.9261363636363636,
+        "count": 176,
+        "failed": [
+          "torchcode-build.dedent-code-window-lines",
+          "torchcode-build.dedupe-overlapping-taxonomy-topics",
+          "torchcode-build.resolve-valid-python-candidate",
+          "torchcode-build.sanitize-python-raw-docstring",
+          "torchcode-build.discover-subpackage-pythonpaths",
+          "torchcode-build.repair-latex-json-escapes",
+          "torchcode-build.disambiguate-repo-path-chips",
+          "torchcode-build.disambiguate-fenced-code-context",
+          "torchcode-build.import-reachability-dead-code-audit",
+          "torchcode-build.pdf-splice-textlayer-shift-and-margin",
+          "torchcode-build.studio-drawing-layer-visibility",
+          "torchcode-build.hwr-finite-stroke-sanitizer",
+          "torchcode-build.wish-explain-prompt-context-selector"
+        ]
+      },
+      "reference": {
+        "value": 0.9829545454545454,
+        "count": 176,
+        "failed": [
+          "torchcode-build.env-label-sanitizer-for-compact-modal",
+          "torchcode-build.disambiguate-fenced-code-context",
+          "torchcode-build.bilingual-webai-prompt-builder"
+        ]
+      }
+    }
+  },
+  {
     "release": "round11-lounge-css-split-dead-probes-fuzz-sweep-evidence-gate",
     "rubric": 2,
     "profile": "windows-local-v2",
