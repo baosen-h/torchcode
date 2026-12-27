@@ -222,6 +222,20 @@
   ],
   "changes": [
     {
+      "id": "calibration-light-contrast-mobile-header-and-en-titles",
+      "date": "2026-12-27",
+      "title": {
+        "zh-CN": "收尾校准：补全 4 页浅色模式 WCAG AA 对比度、修复 390px 移动端顶栏导航截断与英文动态标签标题",
+        "en": "Final calibration: fix Light-Mode WCAG AA contrast on 4 secondary pages, 390px mobile header wrap, EN dynamic titles & HSTS"
+      },
+      "summary": {
+        "zh-CN": "响应许愿 `dc1ec1ec6596` 第 8 轮商业级六维实测校准审计（14 条路由 × 暗/浅双主题 × 390px 移动端 × 全站英文模式 × 生产响应头与后端 15 项畸形输入健壮性测试），定位并修复 5 项高置信度真实用户体验缺口：1) 修复此前未覆盖的 4 个次级页面浅色模式 WCAG 2.2 AA 文本对比度缺陷——`/categories`（35 处 1.31:1 不可读浅灰字）、`/architecture/database`（21 处 1.55:1 浅桃/浅灰字）、`/lounge`（昵称头像 1.29:1 与切换胶囊 1.35:1）、`/visual-assets`（1.87:1 已启用状态）与做题页 `.solved-date`（4.42:1），全部提升至 `>= 5.1:1–15:1`；2) 修复 390px 移动端顶部导航栏因 `.site-header-inner` 未参与 `@media (max-width: 680px)` 换行导致「题库/题集/项目库/文档」被裁成 50px 残片的问题，并修复 `/environments` 移动端 Grid 水平撑破；3) 修复英文模式下浏览器 `<title>` 始终停留在中文及 `/not-found` 404 页硬编码中文的问题；4) 在 `next.config.ts` 补齐标准 HTTPS `Strict-Transport-Security` 响应头（5/5 OWASP 基线头，不含严格 Nonce CSP）。",
+        "en": "Executed Round 8 six-pillar commercial-grade calibration audit for wish `dc1ec1ec6596` across 14 routes (Dark/Light, 390px mobile, EN locale, live headers, 15 backend fuzz probes) and fixed 5 verified real-user gaps: (1) resolved Light-Mode WCAG 2.2 AA contrast failures on `/categories` (35 elements at 1.31:1), `/architecture/database` (21 elements at 1.55:1), `/lounge` (1.29:1–1.35:1), `/visual-assets` (1.87:1), and `.solved-date` (4.42:1) up to 5.1:1–15:1; (2) fixed broken 390px mobile header navigation where `.site-header-inner` prevented nav wrapping and clipped core tabs to a 50px stub, plus fixed `/environments` mobile grid min-width clipping; (3) synced browser `<title>` to active locale in `LanguageProvider` and localized `/not-found`; (4) added `Strict-Transport-Security` header in `web/next.config.ts` (5/5 OWASP baseline headers without strict Nonce CSP)."
+      },
+      "problemKey": "torchcode-build.responsive-header-wrap-budget",
+      "problemId": "custom_325caea0e3b95c7a84fe7f10e2707bad"
+    },
+    {
       "id": "library-css-split-npm-audit-and-universe-retirement",
       "date": "2026-12-27",
       "title": {

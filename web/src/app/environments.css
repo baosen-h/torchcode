@@ -1,13 +1,18 @@
-.library-content.environment-content { max-width: 1560px; }
+.library-content.environment-content { max-width: 1560px; min-width: 0; }
 .environment-panel { background: var(--surface-1); border: 1px solid var(--border-subtle); border-radius: 12px; }
-.env-v2-shell { display: grid; gap: 20px; }
-.env-v2-heading { margin-bottom: 0; align-items: flex-end; }
+.env-v2-shell { display: grid; gap: 20px; min-width: 0; }
+.env-v2-shell > * { min-width: 0; }
+.env-v2-heading { margin-bottom: 0; align-items: flex-end; min-width: 0; }
+.env-v2-heading > div { min-width: 0; max-width: 100%; }
 .env-v2-heading h1 { margin-bottom: 6px; }
-.env-v2-heading p { margin: 0; font-size: 13.5px; color: var(--ink-2); }
-.env-v2-scope-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px; }
-.env-v2-scope-hint { display: inline-flex; align-items: center; gap: 7px; font-size: 12.5px; color: var(--ink-2); padding: 6px 12px; border-radius: 999px; border: 1px solid var(--border-subtle); background: var(--surface-1); }
+.env-v2-heading p { margin: 0; font-size: 13.5px; color: var(--ink-2); overflow-wrap: anywhere; }
+.env-v2-scope-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px; min-width: 0; }
+.env-v2-scope-bar .haulix-capsule-tabs { max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+.env-v2-scope-bar .haulix-capsule-tabs::-webkit-scrollbar { display: none; }
+.env-v2-scope-hint { display: inline-flex; align-items: center; gap: 7px; font-size: 12.5px; color: var(--ink-2); padding: 6px 12px; border-radius: 999px; border: 1px solid var(--border-subtle); background: var(--surface-1); max-width: 100%; }
 .env-v2-scope-hint svg { color: var(--accent-warm); flex-shrink: 0; }
-.env-v2-stack { display: grid; gap: 20px; }
+.env-v2-stack { display: grid; gap: 20px; min-width: 0; }
+.env-v2-stack > * { min-width: 0; }
 .env-v2-card { display: grid; gap: 16px; padding: 20px 22px; border: 1px solid var(--border-subtle); border-radius: 14px; background: var(--surface-1); box-shadow: var(--rim-top); min-width: 0; }
 .env-v2-card-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 16px; }
 .env-v2-card-title { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; min-width: 0; }

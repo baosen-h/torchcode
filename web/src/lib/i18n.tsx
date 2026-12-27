@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useSyncExternalStore } from "react";
+import { usePathname } from "next/navigation";
 import type { CategoryNames } from "./api";
 
 export type Locale = "zh-CN" | "en";
@@ -169,7 +170,27 @@ function getServerSnapshot() {
   return "zh-CN:0";
 }
 
+const ROUTE_TITLES: Record<string, [string, string]> = {
+  "/": ["总览", "Overview"],
+  "/problems": ["题库", "Problems"],
+  "/study-plans": ["题集", "Study Plans"],
+  "/projects": ["项目库", "Projects"],
+  "/documents": ["文档书架", "Document Bookshelf"],
+  "/wishlist": ["许愿池", "Wish Pool"],
+  "/environments": ["运行环境", "Environments"],
+  "/categories": ["分类管理", "Categories"],
+  "/lounge": ["Torch Café 聊天室", "Torch Café Lounge"],
+  "/visual-assets": ["视觉资产", "Visual Assets"],
+  "/architecture": ["网站架构", "Architecture"],
+  "/architecture/database": ["数据库设计", "Database Design"],
+  "/architecture/quality": ["质量实测", "Quality Report"],
+  "/architecture/standards": ["标准与透明流程", "Standards"],
+  "/me": ["我的账号", "Account"],
+  "/login": ["登录", "Sign in"],
+};
+
 export function LanguageProvider({ children }: { children: React.ReactNode }) {
+  const pathname = usePathname();
   const snapshot = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
   const rawLocale = snapshot.split(":")[0];
   const locale: Locale = isLocale(rawLocale) ? rawLocale : "zh-CN";
@@ -188,8 +209,28 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     document.documentElement.lang = locale;
-    document.title = locale === "en" ? "TorchCode · ML Code Practice" : "TorchCode · 机器学习代码练习";
-  }, [locale]);
+    const syncTitle = () => {
+      const mapped = pathname ? ROUTE_TITLES[pathname] : undefined;
+      if (mapped) {
+        const expected = `${locale === "en" ? mapped[1] : mapped[0]} · TorchCode`;
+        if (document.title !== expected) document.title = expected;
+        return;
+      }
+      const suffix = " · TorchCode";
+      if (document.title.endsWith(suffix)) {
+        const prefix = document.title.slice(0, -suffix.length);
+        const translated = translateFor(locale, prefix);
+        if (translated && translated !== prefix) {
+          const expected = `${translated}${suffix}`;
+          if (document.title !== expected) document.title = expected;
+        }
+      }
+    };
+    syncTitle();
+    const observer = new MutationObserver(syncTitle);
+    observer.observe(document.head, { childList: true, subtree: true, characterData: true });
+    return () => observer.disconnect();
+  }, [locale, loadedVersion, pathname]);
 
   const categoryLabel = useCallback(({ name, name_zh, name_en }: CategoryNames) => {
     if (locale === "zh-CN") return name_zh || name;

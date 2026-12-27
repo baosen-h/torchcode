@@ -1887,4 +1887,8 @@ export const ENGLISH: Record<string, string> = {
   "还没有许愿": "No wishes yet",
   "系统默认": "System default",
   "调整左右分栏宽度（双击重置为 50/50）": "Resize split panes (double-click to reset 50/50)",
+  "页面未找到": "Page Not Found",
+  "你访问的链接可能已移动、删除，或者拼写有误。你可以直接回到 TorchCode 工作台继续练习。": "The link you followed may have moved, been deleted, or contain a typo. Return to your TorchCode workspace to continue practicing.",
+  "浏览题库": "Browse Problems",
+  "Torch Café 聊天室": "Torch Café Lounge",
 };

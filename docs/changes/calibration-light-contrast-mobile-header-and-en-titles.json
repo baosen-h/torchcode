@@ -1,0 +1,50 @@
+{
+  "change": {
+    "id": "calibration-light-contrast-mobile-header-and-en-titles",
+    "date": "2026-12-27",
+    "title": {
+      "zh-CN": "收尾校准：补全 4 页浅色模式 WCAG AA 对比度、修复 390px 移动端顶栏导航截断与英文动态标签标题",
+      "en": "Final calibration: fix Light-Mode WCAG AA contrast on 4 secondary pages, 390px mobile header wrap, EN dynamic titles & HSTS"
+    },
+    "summary": {
+      "zh-CN": "响应许愿 `dc1ec1ec6596` 第 8 轮商业级六维实测校准审计（14 条路由 × 暗/浅双主题 × 390px 移动端 × 全站英文模式 × 生产响应头与后端 15 项畸形输入健壮性测试），定位并修复 5 项高置信度真实用户体验缺口：1) 修复此前未覆盖的 4 个次级页面浅色模式 WCAG 2.2 AA 文本对比度缺陷——`/categories`（35 处 1.31:1 不可读浅灰字）、`/architecture/database`（21 处 1.55:1 浅桃/浅灰字）、`/lounge`（昵称头像 1.29:1 与切换胶囊 1.35:1）、`/visual-assets`（1.87:1 已启用状态）与做题页 `.solved-date`（4.42:1），全部提升至 `>= 5.1:1–15:1`；2) 修复 390px 移动端顶部导航栏因 `.site-header-inner` 未参与 `@media (max-width: 680px)` 换行导致「题库/题集/项目库/文档」被裁成 50px 残片的问题，并修复 `/environments` 移动端 Grid 水平撑破；3) 修复英文模式下浏览器 `<title>` 始终停留在中文及 `/not-found` 404 页硬编码中文的问题；4) 在 `next.config.ts` 补齐标准 HTTPS `Strict-Transport-Security` 响应头（5/5 OWASP 基线头，不含严格 Nonce CSP）。",
+      "en": "Executed Round 8 six-pillar commercial-grade calibration audit for wish `dc1ec1ec6596` across 14 routes (Dark/Light, 390px mobile, EN locale, live headers, 15 backend fuzz probes) and fixed 5 verified real-user gaps: (1) resolved Light-Mode WCAG 2.2 AA contrast failures on `/categories` (35 elements at 1.31:1), `/architecture/database` (21 elements at 1.55:1), `/lounge` (1.29:1–1.35:1), `/visual-assets` (1.87:1), and `.solved-date` (4.42:1) up to 5.1:1–15:1; (2) fixed broken 390px mobile header navigation where `.site-header-inner` prevented nav wrapping and clipped core tabs to a 50px stub, plus fixed `/environments` mobile grid min-width clipping; (3) synced browser `<title>` to active locale in `LanguageProvider` and localized `/not-found`; (4) added `Strict-Transport-Security` header in `web/next.config.ts` (5/5 OWASP baseline headers without strict Nonce CSP)."
+    }
+  },
+  "problem": {
+    "key": "torchcode-build.responsive-header-wrap-budget",
+    "title": "实现响应式顶栏导航换行与触控目标最小尺寸校验",
+    "title_en": "Implement Responsive Header Wrap & Touch-Target Layout Checker",
+    "difficulty": "Easy",
+    "categories": [
+      "Web 开发与数据工程/前端界面与交互设计"
+    ],
+    "description": "在 390px 移动端视口下，如果顶栏容器未开启 `flex-wrap`，品牌标识、工具按钮与主导航会在单行互相挤压导致导航项被裁切。请实现 `check_header_layout(viewport_width, brand_width, controls_width, nav_item_widths, gap, padding_x, wraps)`：\n- 计算可用行宽 `avail = viewport_width - 2 * padding_x`；\n- 若 `wraps=False`（单行不换行），主导航区域剩余宽度 `nav_avail = avail - brand_width - controls_width - 2 * gap`；\n- 若 `wraps=True`（移动端拆成两行，主导航独占第二行），主导航可用宽度 `nav_avail = avail`；\n- 计算主导航完整所需宽度 `nav_needed = sum(nav_item_widths) + gap * max(0, len(nav_item_widths) - 1)`；\n- 若单行无法容纳全部导航项且未开启滚动（这里判断是否发生单行挤压截断：`is_crushed = (not wraps) and (nav_avail < min_visible)`，其中 `min_visible = nav_item_widths[0]` 若非空否则 `0`），同时返回 `needs_scroll = nav_needed > nav_avail` 与 `nav_avail`。\n\n### 函数签名\n```python\ndef check_header_layout(\n    viewport_width: int,\n    brand_width: int,\n    controls_width: int,\n    nav_item_widths: list[int],\n    gap: int = 12,\n    padding_x: int = 14,\n    wraps: bool = True,\n) -> dict:\n    pass\n```\n\n### 行为要求\n- 返回 `{\"nav_avail\": int, \"nav_needed\": int, \"is_crushed\": bool, \"needs_scroll\": bool}`。\n- 若 `nav_avail < 0`，钳位到 `0`。",
+    "description_en": "On a 390px mobile viewport, forgetting `flex-wrap` on a header inner flex container crushes the primary `<nav>` into a tiny clipped stub. Implement `check_header_layout(viewport_width, brand_width, controls_width, nav_item_widths, gap=12, padding_x=14, wraps=True)`:\n- Available inner width: `avail = viewport_width - 2 * padding_x`.\n- If `wraps=False`, remaining nav width is `max(0, avail - brand_width - controls_width - 2 * gap)`; if `wraps=True`, the nav wraps onto row 2 with `max(0, avail)`.\n- `nav_needed = sum(nav_item_widths) + gap * max(0, len(nav_item_widths) - 1)`.\n- `is_crushed = (not wraps) and bool(nav_item_widths) and (nav_avail < nav_item_widths[0])`.\n- `needs_scroll = nav_needed > nav_avail`.\n\n### Signature\n```python\ndef check_header_layout(\n    viewport_width: int,\n    brand_width: int,\n    controls_width: int,\n    nav_item_widths: list[int],\n    gap: int = 12,\n    padding_x: int = 14,\n    wraps: bool = True,\n) -> dict:\n    pass\n```\n\n### Requirements\n- Return `{\"nav_avail\": int, \"nav_needed\": int, \"is_crushed\": bool, \"needs_scroll\": bool}`.\n- Clamp `nav_avail` to `>= 0`.",
+    "examples": [
+      {
+        "input": "check_header_layout(390, 96, 220, [64, 64, 64, 72, 64], gap=12, padding_x=14, wraps=False)",
+        "output": "{'nav_avail': 22, 'nav_needed': 376, 'is_crushed': True, 'needs_scroll': True}",
+        "explanation": "未换行时主导航仅剩 22px，连首个导航项 64px 都被裁断。",
+        "explanation_en": "Without wrapping, the nav gets only 22px, crushing even the first 64px tab."
+      }
+    ],
+    "initial_code": "# ✏️ YOUR IMPLEMENTATION HERE\n\ndef check_header_layout(\n    viewport_width: int,\n    brand_width: int,\n    controls_width: int,\n    nav_item_widths: list[int],\n    gap: int = 12,\n    padding_x: int = 14,\n    wraps: bool = True,\n) -> dict:\n    pass\n",
+    "solution": "### 核心思路\n按是否换行分别计算主导航行可用宽度 `nav_avail`（下界为 0），与全部导航项及间距总宽 `nav_needed` 对比即可判断是否挤压或需横向滚动。\n\n### 完整代码\n```python\ndef check_header_layout(\n    viewport_width: int,\n    brand_width: int,\n    controls_width: int,\n    nav_item_widths: list[int],\n    gap: int = 12,\n    padding_x: int = 14,\n    wraps: bool = True,\n) -> dict:\n    avail = viewport_width - 2 * padding_x\n    raw_nav = avail if wraps else avail - brand_width - controls_width - 2 * gap\n    nav_avail = max(0, raw_nav)\n    nav_needed = sum(nav_item_widths) + gap * max(0, len(nav_item_widths) - 1)\n    is_crushed = (not wraps) and bool(nav_item_widths) and (nav_avail < nav_item_widths[0])\n    return {\n        \"nav_avail\": nav_avail,\n        \"nav_needed\": nav_needed,\n        \"is_crushed\": is_crushed,\n        \"needs_scroll\": nav_needed > nav_avail,\n    }\n```\n\n### 复杂度分析\n时间 `O(N)`，空间 `O(1)`。",
+    "solution_en": "### Core Idea\nCompute available nav row width based on `wraps` (clamped at 0), sum nav item widths plus gaps, and compare against the first item and total needed width.\n\n### Complete Code\n```python\ndef check_header_layout(\n    viewport_width: int,\n    brand_width: int,\n    controls_width: int,\n    nav_item_widths: list[int],\n    gap: int = 12,\n    padding_x: int = 14,\n    wraps: bool = True,\n) -> dict:\n    avail = viewport_width - 2 * padding_x\n    raw_nav = avail if wraps else avail - brand_width - controls_width - 2 * gap\n    nav_avail = max(0, raw_nav)\n    nav_needed = sum(nav_item_widths) + gap * max(0, len(nav_item_widths) - 1)\n    is_crushed = (not wraps) and bool(nav_item_widths) and (nav_avail < nav_item_widths[0])\n    return {\n        \"nav_avail\": nav_avail,\n        \"nav_needed\": nav_needed,\n        \"is_crushed\": is_crushed,\n        \"needs_scroll\": nav_needed > nav_avail,\n    }\n```\n\n### Complexity Analysis\nTime `O(N)`, space `O(1)`.",
+    "test_cases": [
+      {
+        "id": "detects_crushed_mobile_header",
+        "name": "准确检出 390px 未换行顶栏导致的导航挤压",
+        "enabled": true,
+        "code": "res = check_header_layout(390, 96, 220, [64, 64, 64, 72, 64], gap=12, padding_x=14, wraps=False)\nassert res['is_crushed'] is True\nassert res['nav_avail'] == 22"
+      },
+      {
+        "id": "wrapped_mobile_header_not_crushed",
+        "name": "换行后第二行独占 362px 宽不再挤压",
+        "enabled": true,
+        "code": "res = check_header_layout(390, 96, 220, [64, 64, 64, 72, 64], gap=12, padding_x=14, wraps=True)\nassert res['is_crushed'] is False\nassert res['nav_avail'] == 362"
+      }
+    ]
+  }
+}

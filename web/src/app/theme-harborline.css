@@ -1831,3 +1831,154 @@ html[data-theme="light"] .task-hint summary {
 html[data-theme="light"] .task-hint summary:hover {
   color: #7c2d12;
 }
+
+/* Round 8 Calibration: WCAG 2.2 AA Light-Mode fixes for /categories, /architecture/database, /lounge, /visual-assets & .solved-date */
+html[data-theme="light"] .solved-date {
+  color: #475569;
+}
+html[data-theme="light"] .category-table-heading {
+  background: #f1f5f9;
+  border-block-color: #e2e8f0;
+  color: #475569;
+}
+html[data-theme="light"] .category-management-row {
+  border-bottom-color: #e2e8f0;
+}
+html[data-theme="light"] .category-management-row:hover {
+  background: #f8fafc;
+}
+html[data-theme="light"] .category-management-row.is-child {
+  background: rgba(15, 23, 42, 0.02);
+}
+html[data-theme="light"] .category-management-row.is-child::before {
+  background: #cbd5e1;
+}
+html[data-theme="light"] .category-name,
+html[data-theme="light"] .category-name a {
+  color: #0f172a;
+}
+html[data-theme="light"] .category-name a:hover {
+  color: #c2410c;
+}
+html[data-theme="light"] .category-layer-badge-domain {
+  background: #fff7ed;
+  border-color: rgba(194, 65, 12, 0.34);
+  color: #9a3412;
+}
+html[data-theme="light"] .category-layer-badge-topic {
+  background: #f1f5f9;
+  border-color: #cbd5e1;
+  color: #334155;
+}
+html[data-theme="light"] .category-layer-badge-track {
+  background: #f8fafc;
+  border-color: #94a3b8;
+  color: #475569;
+}
+html[data-theme="light"] .backup-pill {
+  background: #f1f5f9;
+  color: #334155;
+}
+html[data-theme="light"] .category-help,
+html[data-theme="light"] .category-date,
+html[data-theme="light"] .category-parent-crumb {
+  color: #475569;
+}
+html[data-theme="light"] .category-management-row .text-button.danger {
+  color: #64748b;
+}
+html[data-theme="light"] .category-management-row:hover .text-button.danger {
+  color: #b91c1c;
+}
+
+html[data-theme="light"] .architecture-back,
+html[data-theme="light"] .architecture-node-link {
+  color: #c2410c;
+}
+html[data-theme="light"] .architecture-back:hover,
+html[data-theme="light"] .architecture-node-link:hover {
+  color: #9a3412;
+}
+html[data-theme="light"] .architecture-section-heading h2 {
+  color: #0f172a;
+}
+html[data-theme="light"] .database-domains a {
+  border-color: #cbd5e1;
+  background: #ffffff;
+  color: #334155;
+}
+html[data-theme="light"] .database-domains a:hover,
+html[data-theme="light"] .database-domains a[aria-current] {
+  border-color: #c2410c;
+  background: #fff7ed;
+  color: #9a3412;
+}
+html[data-theme="light"] .database-flow > p,
+html[data-theme="light"] .database-relations small,
+html[data-theme="light"] .database-boundary-arrow {
+  color: #475569;
+}
+html[data-theme="light"] .database-tables a:hover,
+html[data-theme="light"] .database-tables a[aria-current] {
+  border-color: #c2410c;
+  background: #fff7ed;
+}
+html[data-theme="light"] .database-tables strong {
+  color: #0f172a;
+}
+html[data-theme="light"] .database-relations a {
+  color: #9a3412;
+}
+html[data-theme="light"] .database-standard-sources a {
+  color: #1d4ed8;
+}
+html[data-theme="light"] .database-evaluation th,
+html[data-theme="light"] .database-evaluation td {
+  border-bottom-color: #e2e8f0;
+  color: #1e293b;
+}
+html[data-theme="light"] .database-stage {
+  color: #475569;
+}
+html[data-theme="light"] .database-stage[data-stage="live"] {
+  color: #15803d;
+}
+html[data-theme="light"] .database-stage[data-stage="next"] {
+  color: #9a3412;
+}
+html[data-theme="light"] .database-relation-detail {
+  border-top-color: #e2e8f0;
+}
+
+html[data-theme="light"] .lounge-nick-avatar {
+  background: #ffedd5;
+  color: #9a3412;
+}
+html[data-theme="light"] .lounge-kind-toggle {
+  border-color: rgba(194, 65, 12, 0.32);
+  background: #fff7ed;
+  color: #9a3412;
+}
+html[data-theme="light"] .lounge-kind-toggle.is-checkin {
+  border-color: rgba(21, 128, 61, 0.3);
+  background: #f0fdf4;
+  color: #15803d;
+}
+html[data-theme="light"] .lounge-kind-toggle.is-chat {
+  border-color: #cbd5e1;
+  background: #f1f5f9;
+  color: #334155;
+}
+html[data-theme="light"] .lounge-msg-channel.is-checkin {
+  color: #166534;
+}
+html[data-theme="light"] .lounge-channel-item.is-active {
+  color: #9a3412;
+}
+
+html[data-theme="light"] .visual-slot-value {
+  color: #475569;
+}
+html[data-theme="light"] .visual-slot-value.is-active {
+  color: #15803d;
+}
