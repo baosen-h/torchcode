@@ -158,21 +158,6 @@ export function readLocalPref(key: string): string {
   }
 }
 
-export function extractPythonExecutable(raw: string): string {
-  const text = (raw || "").trim().replace(/\r?\n/g, " ");
-  if (!text) return "";
-  const winAct = text.match(/([A-Za-z]:[\\/][^"';)>\r\n]+?)[\\/]Scripts[\\/](?:Activate\.ps1|activate(?:\.bat)?)/i);
-  if (winAct) return `${winAct[1].trim().replace(/^["']|["']$/g, "").replace(/\//g, "\\").replace(/\\+$/, "")}\\Scripts\\python.exe`;
-  const posixAct = text.match(/(\/[^\s"';)>\r\n]+?)\/bin\/activate\b/);
-  if (posixAct) return `${posixAct[1].replace(/\/+$/, "")}/bin/python`;
-  const winPy = text.match(/([A-Za-z]:[\\/][^"';)>\r\n]+?python(?:\d+(?:\.\d+)?)?\.exe)/i);
-  if (winPy) return winPy[1].trim().replace(/^["']|["']$/g, "").replace(/\//g, "\\");
-  const posixPy = text.match(/(\/[^\s"';)>\r\n]+?\/python(?:\d+(?:\.\d+)?)?)\b/);
-  if (posixPy) return posixPy[1].trim();
-  if (/[;>()&]/.test(text)) return "";
-  return text.replace(/^["']|["']$/g, "");
-}
-
 export function inferExternalSourceDir(localPython: string, externalSourceDir = ""): string {
   const explicit = (externalSourceDir || "").trim();
   if (explicit) return explicit;

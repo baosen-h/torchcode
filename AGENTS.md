@@ -25,7 +25,7 @@
 
 | Area | Hard Rule |
 | --- | --- |
-| **Stack & UI** | Next.js App Router + FastAPI + SQLite/LadybugDB; enforce **§0 Style North Star** & [docs/ui-and-speed-standard.md](docs/ui-and-speed-standard.md). |
+| **Stack & UI** | Next.js App Router + FastAPI + SQLite; enforce **§0 Style North Star** & [docs/ui-and-speed-standard.md](docs/ui-and-speed-standard.md). |
 | **i18n** | Mirror every new Chinese UI string in `web/src/lib/translations.ts` with zero duplicate keys (`TS1117`). |
 | **Categories** | 2-level taxonomy (`domain` / `#topic`); ProblemPack `categories` use `"Domain/Topic"`. |
 | **Problem Style** | Follow [docs/prompt-and-learnability-standard.md](docs/prompt-and-learnability-standard.md), [web/public/problem-import/format.md](web/public/problem-import/format.md), and [web/public/problem-import/example.json](web/public/problem-import/example.json) — native concise style, `# ✏️ YOUR IMPLEMENTATION HERE` + `pass`, stable `key`, zero `viz` animations or Toolbox blocks. |

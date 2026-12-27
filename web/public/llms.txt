@@ -17,6 +17,10 @@
 - `/study-plans` — Curated courses & personal study plans
 - `/projects` — Hands-on local WSL2/GPU project library & `.zip` exporter
 - `/documents` — Document bookshelf & PDF/Markdown reader with drawing, highlights, inline answer areas, and Web AI prompts
+- `/categories` — 2-level taxonomy manager (domains & sub-topics) with Web AI organization
+- `/environments` — Local & server Python/PyTorch/WSL2 runtime manager
+- `/visual-assets` — Visual Studio (wallpapers, UI/code fonts, brand editions, palettes, effects)
+- `/lounge` — Public demo community lounge & feedback room
 - `/architecture` — Interactive system architecture, database boundary, live quality reports, and standards scorecard
 - `/wishlist` — Shared Wish Pool (account menu) for agent batch claiming & direct-merge delivery
 
@@ -29,4 +33,4 @@
 
 ## Engineering Invariants
 - Style North Star: short & clear, 1 primary CTA per screen, >= 12px controls, unified dark/light tokens, aligned 1640px shell.
-- Release Gates: `docs/changes/<id>.json` -> `apply_change_drops.py --write` -> `measure_quality.py` -> `publish_transparency.py --write` -> `check_architecture.py` + `check_release_evidence.py`.
+- Release Gates: `docs/changes/<id>.json` -> `apply_change_drops.py --write` -> `publish_transparency.py` -> `run_backend_tests.py` + `npm --prefix web run lint/test/build` + `e2e_ui_test.py` + `check_architecture.py`.

@@ -414,7 +414,3 @@ export const BRAND_EDITIONS: readonly BrandEdition[] = [
 ];
 
 export const TOTAL_BRAND_EDITION_COUNT = BRAND_EDITIONS.length;
-
-export function getBrandEdition(id: BrandEditionId): BrandEdition {
-  return BRAND_EDITIONS.find((b) => b.id === id) || BRAND_EDITIONS[BRAND_EDITIONS.length - 1];
-}

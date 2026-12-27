@@ -2,6 +2,7 @@
 
 from io import BytesIO
 import json
+import math
 import os
 from pathlib import Path
 import re
@@ -528,16 +529,32 @@ def create_document_router(workspace):
         for stroke in body.ink[:40]:
             if len(stroke) < 2:
                 continue
-            xs = [round(float(v), 1) for v in stroke[0][:1500]]
-            ys = [round(float(v), 1) for v in stroke[1][:1500]]
-            n = min(len(xs), len(ys))
-            if n < 2:
+            raw_xs = stroke[0][:1500]
+            raw_ys = stroke[1][:1500]
+            raw_ts = stroke[2] if len(stroke) >= 3 else None
+            n = min(len(raw_xs), len(raw_ys))
+            xs: list[float] = []
+            ys: list[float] = []
+            ts: list[int] = []
+            for idx in range(n):
+                x_val = float(raw_xs[idx])
+                y_val = float(raw_ys[idx])
+                if not (math.isfinite(x_val) and math.isfinite(y_val)):
+                    continue
+                if raw_ts is not None and idx < len(raw_ts):
+                    t_val = float(raw_ts[idx])
+                    if not math.isfinite(t_val):
+                        t_int = idx * 16
+                    else:
+                        t_int = max(0, min(86_400_000, int(round(t_val))))
+                else:
+                    t_int = idx * 16
+                xs.append(round(x_val, 1))
+                ys.append(round(y_val, 1))
+                ts.append(t_int)
+            if len(xs) < 2:
                 continue
-            if len(stroke) >= 3 and len(stroke[2]) >= n:
-                ts = [max(0, int(round(float(v)))) for v in stroke[2][:n]]
-            else:
-                ts = [idx * 16 for idx in range(n)]
-            sanitized_ink.append([xs[:n], ys[:n], ts])
+            sanitized_ink.append([xs, ys, ts])
         if not sanitized_ink:
             return {"candidates": [], "engine": "empty"}
         payload = json.dumps({

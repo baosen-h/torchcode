@@ -29,11 +29,6 @@ function writePendingQueue(items: PendingMutation[]) {
   }
 }
 
-export function pendingSyncCount(): number {
-  if (typeof window === "undefined") return 0;
-  return readPendingQueue().length;
-}
-
 /**
  * Local-first optimistic mutation runner:
  * 1) Applies local UI update immediately (0ms perceived latency)

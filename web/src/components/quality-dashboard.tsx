@@ -4,29 +4,22 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowDown, ArrowLeft, ArrowUp, Minus } from "lucide-react";
 import { useLanguage } from "@/lib/i18n";
-import architecture from "@/lib/architecture-map.json";
-import data from "@/lib/quality-reports.json";
-import rubric from "@/lib/quality-rubric.json";
 import { BoundedSelect } from "@/components/bounded-select";
-import registry from "@/lib/standards-registry.json";
 
 type Observation = { value: number; count?: number; successes?: number; samples?: number[]; failed?: string[]; detail?: string; round_p75?: number[] };
-type Report = { release: string; rubric: number; profile: string; date: string; chromium: string; runs: number;
+export type QualityReport = { release: string; rubric: number; profile: string; date: string; chromium: string; runs: number;
   dataset_sha256?: string; environment?: Record<string, string | number>; comparison_id?: string; workflow_dataset?: string;
   results: Record<string, Observation | undefined> };
-const reports: Report[] = data;
-const releases = architecture.changes;
-const archived = new Set(registry.items.filter((item) => item.status === "archived").map((item) => item.id));
-const metrics = rubric.metrics.filter(([id]) => !archived.has(String(id))).map(([id, zh, en, unit]) => ({ id: String(id), zh: String(zh), en: String(en), unit: String(unit) }));
-const speedMetrics = metrics.filter((metric) => metric.unit === "ms");
+export type QualityReleaseSummary = { id: string; date: string; title: { "zh-CN": string; en: string } };
+export type QualityMetricDef = { id: string; zh: string; en: string; unit: string };
 
-function latencyIndex(report: Report, baseline: Report) {
+function latencyIndex(report: QualityReport, baseline: QualityReport, speedMetrics: QualityMetricDef[]) {
   const ratios = speedMetrics.map(({ id }) => (baseline.results[id]?.value ?? NaN) / (report.results[id]?.value ?? NaN));
   if (ratios.some((ratio) => !Number.isFinite(ratio) || ratio <= 0)) return null;
   return 100 * Math.exp(ratios.reduce((total, ratio) => total + Math.log(ratio), 0) / ratios.length);
 }
 
-function comparable(left: Report, right: Report) {
+function comparable(left: QualityReport, right: QualityReport) {
   const hasConditions = Boolean(left.comparison_id && left.dataset_sha256 && left.environment && Object.keys(left.environment).length
     && left.profile && left.chromium && left.runs > 0 && left.workflow_dataset);
   return hasConditions && left.workflow_dataset === right.workflow_dataset && left.rubric === right.rubric && left.profile === right.profile && left.chromium === right.chromium && left.runs === right.runs
@@ -69,11 +62,22 @@ function SpeedPair({ title, previous, current, scale, zh }: {
   </article>;
 }
 
-export function QualityDashboard() {
+export function QualityDashboard({
+  releases,
+  reports,
+  metrics,
+  archivedCount,
+}: {
+  releases: QualityReleaseSummary[];
+  reports: QualityReport[];
+  metrics: QualityMetricDef[];
+  archivedCount: number;
+}) {
   const { locale } = useLanguage();
   const zh = locale === "zh-CN";
   const search = useSearchParams();
   const router = useRouter();
+  const speedMetrics = metrics.filter((metric) => metric.unit === "ms");
   const position = releases.findIndex((entry) => entry.id === search.get("release"));
   const releaseIndex = Math.max(0, position);
   const release = releases[releaseIndex];
@@ -86,7 +90,7 @@ export function QualityDashboard() {
   const previousRelease = releases.find((entry) => entry.id === previous?.release);
   const baseline = earlier.at(-1);
   const hasLoadFailure = report && speedMetrics.some(({ id }) => report.results[id]?.failed?.length);
-  const index = report && baseline && previous && !hasLoadFailure ? latencyIndex(report, baseline) : null;
+  const index = report && baseline && previous && !hasLoadFailure ? latencyIndex(report, baseline, speedMetrics) : null;
   const scale = Math.max(100, ...speedMetrics.flatMap(({ id }) => [previous?.results[id]?.value ?? 0, report?.results[id]?.value ?? 0]));
   const actionMetrics = metrics.filter(({ unit }) => unit === "action");
   const automationTime = report?.results["auto-time"];
@@ -121,7 +125,7 @@ export function QualityDashboard() {
       {report ? <p className="quality-profile">{report.profile} · Chromium {report.chromium} · {zh ? "测量协议" : "Measurement protocol"} v{report.rubric}</p> :
         <p className="quality-profile" role="status">{zh ? "这个版本还没有记录实测。" : "No measurement has been recorded for this release yet."}</p>}
       {hasFailure && <p className="quality-alert">{zh ? "发现失败项。可在下方展开记录查看。" : "Some checks failed. Expand the entries below for details."}</p>}
-      <p className="quality-profile">{zh ? `${archived.size} 项固定样本满分检查已封存，不再作为本次优化分。` : `${archived.size} saturated fixed-sample checks are archived and excluded from active optimization.`} <Link href="/architecture/standards#documents">{zh ? "查看原文与证据" : "View original standards and evidence"}</Link></p>
+      <p className="quality-profile">{zh ? `${archivedCount} 项固定样本满分检查已封存，不再作为本次优化分。` : `${archivedCount} saturated fixed-sample checks are archived and excluded from active optimization.`} <Link href="/architecture/standards#documents">{zh ? "查看原文与证据" : "View original standards and evidence"}</Link></p>
       <section className="quality-section">
         <header><h2>{zh ? "打开速度" : "Load speed"}</h2><span>{zh ? "浏览器冷缓存 P75 · 越短越快" : "Cold browser cache P75 · Shorter is faster"}</span></header>
         <div className="quality-grid">{speedMetrics.map((metric) =>

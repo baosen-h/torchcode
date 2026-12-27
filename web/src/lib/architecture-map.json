@@ -222,6 +222,20 @@
   ],
   "changes": [
     {
+      "id": "round10-engineering-hygiene-fuzz-ci-bundle",
+      "date": "2026-12-27",
+      "title": {
+        "zh-CN": "全仓死代码清理、接口模糊测试排雷、E2E 去脆弱等待、CI 提速与前端体积大幅瘦身",
+        "en": "Clean dead code & branches, fuzz-test & fix 500 crashes, deflake E2E, speed up CI, slash bundle size, and sync docs"
+      },
+      "summary": {
+        "zh-CN": "围绕 7 项工程质量基线完成 Round 10 深度治理：1) 清理全仓零引用死代码与已合入分支——删除一次性历史脚本 `scripts/repair_exercise_contracts.py`、`api/model_usage.py` 与 `api/project_export.py` 死符号、`web/src/lib/` 6 处零引用导出，并清理已合入的 `wish/4fc39ff6fbc9` 本地/远端追踪分支；2) 编写可复现模糊测试套件 `api/tests/test_fuzz_resilience.py`（6 组对抗/随机变异/非有限浮点/Range 头/路径穿越用例），实测暴露并根治 3 类真实崩溃：`api/problem_agent.py` 缺少 `JSONResponse` 导入导致全路由校验报错返回 500、`api/documents.py` 手写识别未过滤 `Infinity`/`NaN` 引发 `OverflowError` 500、`api/project_export.py` 遇 `None` 模块/文件列表抛出 `TypeError`；3) 消除 `scripts/e2e_ui_test.py` 全部 32 处固定毫秒 `wait_for_timeout`（改为确定性响应监听与 DOM 状态等待）；4) 新增 `scripts/run_backend_tests.py` 多进程并行单测 runner，并在 `.github/workflows/ci.yml` 增加 `.venv-ci`/`.venv-e2e` 虚拟环境缓存加速 CI；5) 前端体积瘦身——移除 `motion` 依赖改用零依赖 GPU 滑动胶囊与 CSS 动效、拆分 Radix 桶文件使 `layout.tsx`/`ui.tsx` 脱离 `@radix-ui/react-select`、将 867 KB 架构/实测/标准 JSON 从客户端 JS 迁回 Server Components；6) 同步更新 `AGENTS.md`、`CODEBASE_MAP.md`、`docs/database-evaluation.md` 与 `web/public/llms.txt` 清除过期 LadybugDB 与旧命令描述。",
+        "en": "Completed a 7-pillar engineering hygiene pass for Round 10: (1) dead-code & branch cleanup — deleted obsolete `scripts/repair_exercise_contracts.py`, unused symbols in `api/model_usage.py`, `api/project_export.py`, and 5 `web/src/lib/` modules, and removed the merged `wish/4fc39ff6fbc9` branch; (2) fuzz testing — added `api/tests/test_fuzz_resilience.py` and fixed 3 real crash bugs uncovered by fuzzing: missing `JSONResponse` import causing HTTP 500 on every validation error across all 17 `/api/problem-agent/*` routes, `OverflowError` HTTP 500 on non-finite floats in `/api/documents/handwriting/recognize`, and `TypeError`/`KeyError` on null/malformed modules/files in `api/project_export.py`; (3) deflaked E2E — replaced all 32 fixed `wait_for_timeout` sleeps in `scripts/e2e_ui_test.py` with deterministic response/DOM waits; (4) CI speedup — added parallel `scripts/run_backend_tests.py` and `.venv-ci`/`.venv-e2e` caching in `.github/workflows/ci.yml`; (5) bundle reduction — removed `motion` package in favor of zero-dep CSS/ref transitions, split Radix primitive barrels, and moved 867 KB of static architecture/quality/standards JSON out of client JS chunks into Server Components; (6) synced `AGENTS.md`, `CODEBASE_MAP.md`, `docs/database-evaluation.md`, and `web/public/llms.txt`."
+      },
+      "problemKey": "torchcode-build.hwr-finite-stroke-sanitizer",
+      "problemId": "custom_d915daab66bb58dab9f786352411c89c"
+    },
+    {
       "id": "light-mode-sunlit-daylight-and-pastel-audit",
       "date": "2026-12-27",
       "title": {

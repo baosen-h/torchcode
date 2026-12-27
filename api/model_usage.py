@@ -182,42 +182,6 @@ def validation_category(error):
     return "validation_other"
 
 
-def mark_validation(state, error=None):
-    context = USAGE_CONTEXT.get() or {}
-    if not context.get("last_request_id"):
-        return
-    with context["store"].connection() as database:
-        database.execute("UPDATE model_usage SET validation=? WHERE id=?", (state, context["last_request_id"]))
-        if error is not None:
-            category = validation_category(error)
-            database.execute("UPDATE model_usage SET error_type=? WHERE id=? AND status='response'", (category, context["last_request_id"]))
-
-
-def current_usage_summary():
-    context = USAGE_CONTEXT.get() or {}
-    if not context.get("last_request_id"):
-        return {"status": "unknown"}
-    fields = "model,status,latency_ms,input_tokens,output_tokens,reasoning_tokens,total_tokens,thinking_mode,reasoning_effort"
-    with context["store"].connection() as database:
-        row = database.execute("SELECT " + fields + " FROM model_usage WHERE id=?", (context["last_request_id"],)).fetchone()
-    return dict(row) if row else {"status": "unknown"}
-
-
-def article_has_budget(store, day, source_id):
-    with store.connection() as database:
-        rows = database.execute("SELECT stage,reserved_tokens,max_output_tokens,output_tokens,validation FROM model_usage WHERE workflow='daily' AND issue_date=? AND source_id=?",
-                                (day, source_id)).fetchall()
-        completed = {row[0] for row in database.execute("SELECT stage FROM daily_stage_drafts WHERE issue_date=? AND source_id=?",
-                                                      (day, source_id))}
-    if sum(row["reserved_tokens"] for row in rows) >= ARTICLE_TOKEN_BUDGET:
-        return False
-    if "tutorial" not in completed and "exercise" not in completed:
-        if sum(row["stage"] == "lesson" for row in rows) >= STAGE_CALL_LIMITS["lesson"] and not has_legacy_truncation_recovery(rows, "lesson"):
-            return False
-    return all(stage in completed or sum(row["stage"] == stage for row in rows) < limit or has_legacy_truncation_recovery(rows, stage)
-               for stage, limit in STAGE_CALL_LIMITS.items() if stage not in {"editorial", "lesson"})
-
-
 def usage_report(store, issue_date=""):
     query = "SELECT * FROM model_usage"
     parameters = ()

@@ -3,7 +3,7 @@ import { Inter, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
 import "./base-shell.css";
 import "./theme-harborline.css";
-import { TooltipProvider } from "@/components/primitives";
+import { TooltipProvider } from "@/components/primitives-tooltip";
 import { ThemedToaster } from "@/components/themed-toaster";
 import { LanguageProvider } from "@/lib/i18n";
 import { THEME_INIT_SCRIPT, ThemeProvider } from "@/lib/theme";

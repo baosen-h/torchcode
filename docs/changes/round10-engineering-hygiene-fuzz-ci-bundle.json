@@ -1,0 +1,50 @@
+{
+  "change": {
+    "id": "round10-engineering-hygiene-fuzz-ci-bundle",
+    "date": "2026-12-27",
+    "title": {
+      "zh-CN": "全仓死代码清理、接口模糊测试排雷、E2E 去脆弱等待、CI 提速与前端体积大幅瘦身",
+      "en": "Clean dead code & branches, fuzz-test & fix 500 crashes, deflake E2E, speed up CI, slash bundle size, and sync docs"
+    },
+    "summary": {
+      "zh-CN": "围绕 7 项工程质量基线完成 Round 10 深度治理：1) 清理全仓零引用死代码与已合入分支——删除一次性历史脚本 `scripts/repair_exercise_contracts.py`、`api/model_usage.py` 与 `api/project_export.py` 死符号、`web/src/lib/` 6 处零引用导出，并清理已合入的 `wish/4fc39ff6fbc9` 本地/远端追踪分支；2) 编写可复现模糊测试套件 `api/tests/test_fuzz_resilience.py`（6 组对抗/随机变异/非有限浮点/Range 头/路径穿越用例），实测暴露并根治 3 类真实崩溃：`api/problem_agent.py` 缺少 `JSONResponse` 导入导致全路由校验报错返回 500、`api/documents.py` 手写识别未过滤 `Infinity`/`NaN` 引发 `OverflowError` 500、`api/project_export.py` 遇 `None` 模块/文件列表抛出 `TypeError`；3) 消除 `scripts/e2e_ui_test.py` 全部 32 处固定毫秒 `wait_for_timeout`（改为确定性响应监听与 DOM 状态等待）；4) 新增 `scripts/run_backend_tests.py` 多进程并行单测 runner，并在 `.github/workflows/ci.yml` 增加 `.venv-ci`/`.venv-e2e` 虚拟环境缓存加速 CI；5) 前端体积瘦身——移除 `motion` 依赖改用零依赖 GPU 滑动胶囊与 CSS 动效、拆分 Radix 桶文件使 `layout.tsx`/`ui.tsx` 脱离 `@radix-ui/react-select`、将 867 KB 架构/实测/标准 JSON 从客户端 JS 迁回 Server Components；6) 同步更新 `AGENTS.md`、`CODEBASE_MAP.md`、`docs/database-evaluation.md` 与 `web/public/llms.txt` 清除过期 LadybugDB 与旧命令描述。",
+      "en": "Completed a 7-pillar engineering hygiene pass for Round 10: (1) dead-code & branch cleanup — deleted obsolete `scripts/repair_exercise_contracts.py`, unused symbols in `api/model_usage.py`, `api/project_export.py`, and 5 `web/src/lib/` modules, and removed the merged `wish/4fc39ff6fbc9` branch; (2) fuzz testing — added `api/tests/test_fuzz_resilience.py` and fixed 3 real crash bugs uncovered by fuzzing: missing `JSONResponse` import causing HTTP 500 on every validation error across all 17 `/api/problem-agent/*` routes, `OverflowError` HTTP 500 on non-finite floats in `/api/documents/handwriting/recognize`, and `TypeError`/`KeyError` on null/malformed modules/files in `api/project_export.py`; (3) deflaked E2E — replaced all 32 fixed `wait_for_timeout` sleeps in `scripts/e2e_ui_test.py` with deterministic response/DOM waits; (4) CI speedup — added parallel `scripts/run_backend_tests.py` and `.venv-ci`/`.venv-e2e` caching in `.github/workflows/ci.yml`; (5) bundle reduction — removed `motion` package in favor of zero-dep CSS/ref transitions, split Radix primitive barrels, and moved 867 KB of static architecture/quality/standards JSON out of client JS chunks into Server Components; (6) synced `AGENTS.md`, `CODEBASE_MAP.md`, `docs/database-evaluation.md`, and `web/public/llms.txt`."
+    }
+  },
+  "problem": {
+    "key": "torchcode-build.hwr-finite-stroke-sanitizer",
+    "title": "实现手写识别墨迹坐标的非有限浮点过滤与时间轴归一化",
+    "title_en": "Implement Non-Finite Float Sanitizer for Handwriting Ink Strokes",
+    "difficulty": "Easy",
+    "categories": [
+      "Web 开发与数据工程/数据管线、备份与发布"
+    ],
+    "description": "在对外转发手写识别（HWR）坐标前，若客户端或恶意请求传入 `NaN`、`Infinity` 或超大时间戳，直接 `int(round(t))` 会触发 `OverflowError` 导致服务 500 崩溃。请实现 `sanitize_hwr_strokes(strokes, max_strokes=40, max_points=1500, max_ts_ms=86_400_000)`：\n- 每条笔画形如 `[xs, ys]` 或 `[xs, ys, ts]`；\n- 仅保留 `x` 与 `y` 均为有限浮点（`math.isfinite`）的点，并将 `x, y` 四舍五入保留 1 位小数；\n- 若提供时间戳 `ts` 且对应位置有限，则四舍五入并截断到 `[0, max_ts_ms]`；否则按点索引回退为 `idx * 16`；\n- 过滤后点数 `< 2` 的笔画丢弃，最多保留 `max_strokes` 条、每条最多取前 `max_points` 个原始点。\n\n### 函数签名\n```python\ndef sanitize_hwr_strokes(\n    strokes: list,\n    max_strokes: int = 40,\n    max_points: int = 1500,\n    max_ts_ms: int = 86_400_000,\n) -> list[list[list]]:\n    pass\n```\n\n### 行为要求\n- 面对 `NaN`、`float('inf')`、`float('-inf')`、负时间戳或长度不等的 `xs`/`ys` 绝不抛出 `OverflowError` 或 `ValueError`。\n- 返回清洗后的 `[[xs, ys, ts], ...]` 列表。",
+    "description_en": "Before forwarding handwriting ink strokes to a recognition backend, adversarial or corrupted payloads containing `NaN`, `Infinity`, or huge timestamps can crash `int(round(t))` with `OverflowError` (HTTP 500). Implement `sanitize_hwr_strokes(strokes, max_strokes=40, max_points=1500, max_ts_ms=86_400_000)`:\n- Each stroke is `[xs, ys]` or `[xs, ys, ts]`;\n- Keep only points where both `x` and `y` satisfy `math.isfinite`, rounding each to 1 decimal place;\n- If `ts` is present and finite at the point index, round to int and clamp to `[0, max_ts_ms]`; otherwise fall back to `idx * 16`;\n- Drop strokes with fewer than 2 surviving points; cap at `max_strokes` strokes and `max_points` raw points per stroke.\n\n### Signature\n```python\ndef sanitize_hwr_strokes(\n    strokes: list,\n    max_strokes: int = 40,\n    max_points: int = 1500,\n    max_ts_ms: int = 86_400_000,\n) -> list[list[list]]:\n    pass\n```\n\n### Requirements\n- Never raise `OverflowError` or `ValueError` on `NaN`, `inf`, `-inf`, negative timestamps, or mismatched `xs`/`ys` lengths.\n- Return sanitized `[[xs, ys, ts], ...]`.",
+    "examples": [
+      {
+        "input": "sanitize_hwr_strokes([[[1.24, float('inf'), 3.66], [2.0, 4.0, 5.1], [10, 20, float('inf')]]])",
+        "output": "[[[1.2, 3.7], [2.0, 5.1], [10, 32]]]",
+        "explanation": "含 inf 的坐标点被跳过，第三个点时间戳为 inf 时回退为索引 idx*16 = 32。",
+        "explanation_en": "The infinite coordinate point is skipped, and the infinite timestamp at index 2 falls back to idx*16 = 32."
+      }
+    ],
+    "initial_code": "# ✏️ YOUR IMPLEMENTATION HERE\n\nimport math\n\ndef sanitize_hwr_strokes(\n    strokes: list,\n    max_strokes: int = 40,\n    max_points: int = 1500,\n    max_ts_ms: int = 86_400_000,\n) -> list[list[list]]:\n    pass\n",
+    "solution": "### 核心思路\n逐条遍历笔画并先用 `math.isfinite` 校验坐标，再对有限时间戳做四舍五入与 `[0, max_ts_ms]` 钳制，非有限时间戳按原始索引回退为 `idx * 16`。\n\n### 完整代码\n```python\nimport math\n\ndef sanitize_hwr_strokes(\n    strokes: list,\n    max_strokes: int = 40,\n    max_points: int = 1500,\n    max_ts_ms: int = 86_400_000,\n) -> list[list[list]]:\n    sanitized = []\n    for stroke in strokes[:max_strokes]:\n        if not isinstance(stroke, (list, tuple)) or len(stroke) < 2:\n            continue\n        raw_xs = stroke[0][:max_points]\n        raw_ys = stroke[1][:max_points]\n        raw_ts = stroke[2] if len(stroke) >= 3 else None\n        n = min(len(raw_xs), len(raw_ys))\n        xs, ys, ts = [], [], []\n        for idx in range(n):\n            x_val, y_val = float(raw_xs[idx]), float(raw_ys[idx])\n            if not (math.isfinite(x_val) and math.isfinite(y_val)):\n                continue\n            if raw_ts is not None and idx < len(raw_ts):\n                t_val = float(raw_ts[idx])\n                t_int = idx * 16 if not math.isfinite(t_val) else max(0, min(max_ts_ms, int(round(t_val))))\n            else:\n                t_int = idx * 16\n            xs.append(round(x_val, 1))\n            ys.append(round(y_val, 1))\n            ts.append(t_int)\n        if len(xs) >= 2:\n            sanitized.append([xs, ys, ts])\n    return sanitized\n```\n\n### 复杂度分析\n时间 `O(S * P)`，空间 `O(S * P)`（`S <= max_strokes`，`P <= max_points`）。",
+    "solution_en": "### Core Idea\nFilter out non-finite coordinates with `math.isfinite`, clamp finite timestamps to `[0, max_ts_ms]`, and fall back non-finite timestamps to `idx * 16`.\n\n### Complete Code\n```python\nimport math\n\ndef sanitize_hwr_strokes(\n    strokes: list,\n    max_strokes: int = 40,\n    max_points: int = 1500,\n    max_ts_ms: int = 86_400_000,\n) -> list[list[list]]:\n    sanitized = []\n    for stroke in strokes[:max_strokes]:\n        if not isinstance(stroke, (list, tuple)) or len(stroke) < 2:\n            continue\n        raw_xs = stroke[0][:max_points]\n        raw_ys = stroke[1][:max_points]\n        raw_ts = stroke[2] if len(stroke) >= 3 else None\n        n = min(len(raw_xs), len(raw_ys))\n        xs, ys, ts = [], [], []\n        for idx in range(n):\n            x_val, y_val = float(raw_xs[idx]), float(raw_ys[idx])\n            if not (math.isfinite(x_val) and math.isfinite(y_val)):\n                continue\n            if raw_ts is not None and idx < len(raw_ts):\n                t_val = float(raw_ts[idx])\n                t_int = idx * 16 if not math.isfinite(t_val) else max(0, min(max_ts_ms, int(round(t_val))))\n            else:\n                t_int = idx * 16\n            xs.append(round(x_val, 1))\n            ys.append(round(y_val, 1))\n            ts.append(t_int)\n        if len(xs) >= 2:\n            sanitized.append([xs, ys, ts])\n    return sanitized\n```\n\n### Complexity Analysis\nTime `O(S * P)`, space `O(S * P)` (`S <= max_strokes`, `P <= max_points`).",
+    "test_cases": [
+      {
+        "id": "filters_non_finite_coords_and_timestamps",
+        "name": "过滤 NaN/Infinity 坐标并安全回退非有限时间戳",
+        "enabled": true,
+        "code": "out = sanitize_hwr_strokes([[[1.24, float('inf'), 3.66], [2.0, 4.0, 5.1], [10, 20, float('inf')]]])\nassert out == [[[1.2, 3.7], [2.0, 5.1], [10, 32]]]"
+      },
+      {
+        "id": "drops_degenerate_strokes_and_clamps_ts",
+        "name": "丢弃清洗后不足 2 点的笔画并钳制越界时间戳",
+        "enabled": true,
+        "code": "out = sanitize_hwr_strokes([[[float('nan'), 1.0], [2.0, 3.0]], [[0.0, 5.0], [1.0, 6.0], [-50, 999999999]]])\nassert out == [[[0.0, 5.0], [1.0, 6.0], [0, 86400000]]]"
+      }
+    ]
+  }
+}

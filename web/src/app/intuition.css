@@ -383,3 +383,12 @@
 .intuition-action-dock.is-cleared .intuition-dock-status { color: #86efac; }
 .intuition-dock-kbd { font-size: 12px; color: var(--ink-2); font-family: var(--font-mono), monospace; }
 .intuition-footer-actions { display: inline-flex; flex-wrap: wrap; gap: 10px; }
+@keyframes intuitionFadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes intuitionSlotPop { from { opacity: 0.72; transform: scale(0.985); } to { opacity: 1; transform: scale(1); } }
+@keyframes intuitionFeedbackEnter { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: translateY(0); } }
+.intuition-fade-in { animation: intuitionFadeIn 200ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+.intuition-slot-pop { animation: intuitionSlotPop 180ms ease both; }
+.intuition-feedback-enter { animation: intuitionFeedbackEnter 180ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+@media (prefers-reduced-motion: reduce) {
+  .intuition-fade-in, .intuition-slot-pop, .intuition-feedback-enter { animation: none; }
+}

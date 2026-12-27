@@ -91,7 +91,6 @@ def test_problems_bank_and_selection_toolbar(page: Page, base_url: str, _api_bas
     page.wait_for_url("**/problems/**", timeout=15000)
     page.wait_for_selector(".annotated-problem-content p", timeout=15000)
     page.wait_for_load_state("networkidle")
-    page.wait_for_timeout(400)
 
     sel = page.evaluate("""() => {
         const p = document.querySelector('.annotated-problem-content p');
@@ -110,9 +109,9 @@ def test_problems_bank_and_selection_toolbar(page: Page, base_url: str, _api_bas
         return { bottom: rect.bottom, text: selection.toString() };
     }""")
     assert sel and sel["text"].strip(), "Could not select text inside problem statement"
-    page.wait_for_timeout(250)
 
     toolbar = page.locator(".selection-floating-toolbar").first
+    toolbar.wait_for(state="visible", timeout=5000)
     assert toolbar.is_visible(), "Unified selection floating toolbar missing on problem page"
     box = toolbar.bounding_box()
     assert box and abs(box["y"] - sel["bottom"]) < 100, f"Problem toolbar far from selection: {box} vs {sel}"
@@ -123,40 +122,56 @@ def test_problems_bank_and_selection_toolbar(page: Page, base_url: str, _api_bas
     dialog.wait_for(state="visible", timeout=5000)
     assert dialog.is_visible(), "ProblemWebAiModal did not open from 只问这处"
     dialog.locator("button[aria-label='关闭'], button[aria-label='Close']").first.click()
+    dialog.wait_for(state="hidden", timeout=5000)
 
     # Verify Problem Studio painting (both problem statement & code editor) + SQLite persistence
     page.locator("button[data-problem-draw-toggle='true']").first.click()
     page.wait_for_selector(".problem-drawing-drawer .drawing-panel", timeout=5000)
-    page.locator(".problem-drawing-drawer .drawing-smart-toggle", has_text="手写自动纠字").first.click()
-    page.wait_for_timeout(150)
-    prob_svg = page.locator(".problem-paint-surface svg.page-drawing-overlay.is-interactive").first.bounding_box()
-    code_svg = page.locator(".editor-container svg.page-drawing-overlay.is-interactive").first.bounding_box()
-    assert prob_svg and prob_svg["width"] > 100, f"Problem painting overlay missing: {prob_svg}"
-    assert code_svg and code_svg["width"] > 100, f"Code editor painting overlay missing: {code_svg}"
+    auto_text_toggle = page.locator(".problem-drawing-drawer .drawing-smart-toggle", has_text="手写自动纠字").first
+    toggled_auto_text = False
+    if auto_text_toggle.is_visible() and auto_text_toggle.get_attribute("aria-pressed") == "true":
+        auto_text_toggle.click()
+        toggled_auto_text = True
+        page.wait_for_function(
+            "() => Array.from(document.querySelectorAll('.problem-drawing-drawer .drawing-smart-toggle')).find(b => b.textContent?.includes('手写自动纠字'))?.getAttribute('aria-pressed') === 'false'",
+            timeout=5000,
+        )
+    try:
+        prob_svg = page.locator(".problem-paint-surface svg.page-drawing-overlay.is-interactive").first.bounding_box()
+        code_svg = page.locator(".editor-container svg.page-drawing-overlay.is-interactive").first.bounding_box()
+        assert prob_svg and prob_svg["width"] > 100, f"Problem painting overlay missing: {prob_svg}"
+        assert code_svg and code_svg["width"] > 100, f"Code editor painting overlay missing: {code_svg}"
 
-    # Draw on left problem statement
-    px0, py0 = prob_svg["x"] + 60, max(prob_svg["y"] + 160, 220)
-    page.mouse.move(px0, py0)
-    page.mouse.down()
-    for dx, dy in [(40, 12), (90, -8), (140, 14)]:
-        page.mouse.move(px0 + dx, py0 + dy, steps=2)
-    page.mouse.up()
+        # Draw on left problem statement & right code editor and wait deterministically for PUT /drawings
+        with page.expect_response(
+            lambda r: "/drawings" in r.url and r.request.method == "PUT" and r.status < 300,
+            timeout=10000,
+        ):
+            px0, py0 = prob_svg["x"] + 60, max(prob_svg["y"] + 160, 220)
+            page.mouse.move(px0, py0)
+            page.mouse.down()
+            for dx, dy in [(40, 12), (90, -8), (140, 14)]:
+                page.mouse.move(px0 + dx, py0 + dy, steps=2)
+            page.mouse.up()
 
-    # Draw on right code editor
-    cx0, cy0 = code_svg["x"] + 80, code_svg["y"] + 140
-    page.mouse.move(cx0, cy0)
-    page.mouse.down()
-    for dx, dy in [(45, 20), (95, 10), (145, 32)]:
-        page.mouse.move(cx0 + dx, cy0 + dy, steps=2)
-    page.mouse.up()
-    page.wait_for_timeout(900)  # allow debounced PUT /api/tasks/{id}/drawings
+            cx0, cy0 = code_svg["x"] + 80, code_svg["y"] + 140
+            page.mouse.move(cx0, cy0)
+            page.mouse.down()
+            for dx, dy in [(45, 20), (95, 10), (145, 32)]:
+                page.mouse.move(cx0 + dx, cy0 + dy, steps=2)
+            page.mouse.up()
 
-    assert page.locator(".problem-paint-surface svg.page-drawing-overlay path").count() >= 1, "Problem stroke missing"
-    assert page.locator(".editor-container svg.page-drawing-overlay path").count() >= 1, "Code stroke missing"
-
-    # Re-enable autoText so shared localStorage prefs stay clean for subsequent journeys
-    page.locator(".problem-drawing-drawer .drawing-smart-toggle", has_text="手写自动纠字").first.click()
-    page.wait_for_timeout(150)
+        assert page.locator(".problem-paint-surface svg.page-drawing-overlay path").count() >= 1, "Problem stroke missing"
+        assert page.locator(".editor-container svg.page-drawing-overlay path").count() >= 1, "Code stroke missing"
+    finally:
+        if toggled_auto_text:
+            btn = page.locator(".problem-drawing-drawer .drawing-smart-toggle", has_text="手写自动纠字").first
+            if btn.is_visible() and btn.get_attribute("aria-pressed") == "false":
+                btn.click()
+                page.wait_for_function(
+                    "() => Array.from(document.querySelectorAll('.problem-drawing-drawer .drawing-smart-toggle')).find(b => b.textContent?.includes('手写自动纠字'))?.getAttribute('aria-pressed') === 'true'",
+                    timeout=5000,
+                )
 
     # Reload and verify both strokes persisted in SQLite
     page.reload(wait_until="networkidle")
@@ -174,7 +189,7 @@ def test_documents_selection_and_focused_webai(page: Page, base_url: str, api_ba
 
     page.goto(f"{base_url}/documents", wait_until="networkidle")
     page.locator("text=e2e-triton-notes").first.click()
-    page.wait_for_timeout(500)
+    page.wait_for_selector(".document-paper p", timeout=10000)
 
     sel = page.evaluate("""() => {
         const p = document.querySelector('.document-paper p');
@@ -190,9 +205,9 @@ def test_documents_selection_and_focused_webai(page: Page, base_url: str, api_ba
         return { bottom: rect.bottom, text: selection.toString() };
     }""")
     assert sel and "Triton compiles" in sel["text"]
-    page.wait_for_timeout(250)
 
     toolbar = page.locator(".selection-floating-toolbar").first
+    toolbar.wait_for(state="visible", timeout=5000)
     assert toolbar.is_visible(), "Unified selection toolbar did not appear in Document Reader"
     box = toolbar.bounding_box()
     text = toolbar.inner_text()
@@ -201,8 +216,8 @@ def test_documents_selection_and_focused_webai(page: Page, base_url: str, api_ba
     assert "选段建项目" not in text, f"Legacy 选段建项目 should not be in document selection toolbar: {text}"
 
     toolbar.locator("button", has_text="只问这处").click()
-    page.wait_for_timeout(350)
     dialog = page.locator("dialog.modal").first
+    dialog.wait_for(state="visible", timeout=5000)
     assert dialog.is_visible(), "DocumentWebAiModal did not open"
     quote = page.locator(".doc-ai-focus-quote").first.inner_text()
     assert "Triton compiles" in quote
@@ -211,12 +226,13 @@ def test_documents_selection_and_focused_webai(page: Page, base_url: str, api_ba
     assert "# 单段精准讲解" in prompt
     assert "紧邻上下文" in prompt
     dialog.locator("button[aria-label='关闭'], button[aria-label='Close']").first.click()
+    dialog.wait_for(state="hidden", timeout=5000)
 
     # Verify switching to English switches generated Web AI .md prompt to 100% English
     page.evaluate("window.localStorage.setItem('torchcode_language', 'en')")
     page.reload(wait_until="networkidle")
     page.locator("text=e2e-triton-notes").first.click()
-    page.wait_for_timeout(450)
+    page.wait_for_selector(".document-paper p", timeout=10000)
     page.evaluate("""() => {
         const p = document.querySelector('.document-paper p');
         if (!p || !p.firstChild) return;
@@ -229,12 +245,13 @@ def test_documents_selection_and_focused_webai(page: Page, base_url: str, api_ba
         const rect = range.getBoundingClientRect();
         p.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, clientX: rect.right, clientY: rect.bottom }));
     }""")
-    page.wait_for_timeout(250)
     en_toolbar = page.locator(".selection-floating-toolbar").first
+    en_toolbar.wait_for(state="visible", timeout=5000)
     assert "Ask only this" in en_toolbar.inner_text()
     en_toolbar.locator("button", has_text="Ask only this").click()
-    page.wait_for_timeout(350)
-    page.locator(".doc-webai-prompt-details summary").first.click()
+    summary = page.locator(".doc-webai-prompt-details summary").first
+    summary.wait_for(state="visible", timeout=5000)
+    summary.click()
     en_prompt = page.locator(".doc-webai-prompt-pre").first.inner_text()
     assert "# Focused Passage Explanation" in en_prompt, f"Expected EN focused prompt, got: {en_prompt[:120]}"
     assert "回答原则" not in en_prompt and "单段精准" not in en_prompt, f"Chinese leaked into EN prompt: {en_prompt[:160]}"
@@ -253,20 +270,30 @@ def test_wishlist_long_feedback_paste_back(page: Page, base_url: str, api_base: 
 
     page.goto(f"{base_url}/wishlist", wait_until="networkidle")
     page.locator("button.wishlist-commit-main", has_text="E2E 长回复体验反馈测试").first.click()
-    page.wait_for_timeout(300)
-    page.locator("button", has_text="问 Web AI 完善想法").first.click()
-    page.wait_for_timeout(400)
+    ask_btn = page.locator("button", has_text="问 Web AI 完善想法").first
+    ask_btn.wait_for(state="visible", timeout=5000)
+    ask_btn.click()
+    apply_ta = page.locator(".wishlist-prompt-apply textarea").first
+    apply_ta.wait_for(state="visible", timeout=5000)
 
     long_reply = "Web AI 整理后的体验反馈：\n" + ("界面响应流畅、长文本回填无截断报错。" * 280)
     assert len(long_reply) > 4500
-    page.locator(".wishlist-prompt-apply textarea").first.fill(long_reply)
+    apply_ta.fill(long_reply)
     page.locator(".wishlist-prompt-apply button", has_text="回填到体验反馈框").first.click()
-    page.wait_for_timeout(300)
+    page.wait_for_function(
+        "(expectedLen) => (document.querySelector('textarea.wishlist-feedback-input')?.value || '').length === expectedLen",
+        arg=len(long_reply.strip()),
+        timeout=5000,
+    )
 
     fb_val = page.locator("textarea.wishlist-feedback-input").first.input_value()
     assert len(fb_val) == len(long_reply.strip())
-    page.locator("button", has_text="提交反馈并交给 Agent").first.click()
-    page.wait_for_timeout(600)
+    with page.expect_response(
+        lambda r: f"/api/wishes/{wid}/feedback" in r.url and r.request.method == "POST" and r.status < 300,
+        timeout=10000,
+    ):
+        page.locator("button", has_text="提交反馈并交给 Agent").first.click()
+    page.locator(".wishlist-feedback-entry").first.wait_for(state="visible", timeout=5000)
     assert page.locator(".wishlist-feedback-entry").count() >= 1, "Submitted feedback round not rendered"
 
 
@@ -279,7 +306,7 @@ def test_brand_editions_fonts_and_i18n(page: Page, base_url: str, _api_base: str
     apply_btn = page.locator("button", has_text="一键切换整站").first
     apply_btn.wait_for(state="visible", timeout=5000)
     apply_btn.click()
-    page.wait_for_timeout(300)
+    page.wait_for_function("() => document.documentElement.dataset.brandEdition === 'claude'", timeout=5000)
 
     page.goto(f"{base_url}/", wait_until="networkidle")
     fonts = page.evaluate("""() => ({
@@ -298,7 +325,7 @@ def test_brand_editions_fonts_and_i18n(page: Page, base_url: str, _api_base: str
     assert page.locator(".visual-filter-pill", has_text=re.compile(r"^全部")).count() == 0, "UI Craft tab should not render '全部' pill"
     assert page.locator(".visual-pager").count() == 1, "UI Craft tab should render bottom category switcher"
     page.locator(".visual-pager button.visual-pager-btn", has_text="下一页").first.click()
-    page.wait_for_timeout(200)
+    page.wait_for_function("() => document.querySelectorAll('.visual-ui-card').length === 6", timeout=5000)
     assert page.locator(".visual-ui-card").count() == 6, "Bottom '下一页' should advance cleanly to Brand Accent Palettes (6 cards)"
 
     page.locator("button.visual-studio-tab", has_text="字体资产").first.click()
@@ -306,15 +333,26 @@ def test_brand_editions_fonts_and_i18n(page: Page, base_url: str, _api_base: str
     assert page.locator(".visual-font-card").count() == 9, "Expected all 9 UI fonts visible at once"
     assert page.locator(".visual-pager").count() == 1, "Fonts tab should render bottom category switcher"
     page.locator(".visual-pager button.visual-pager-btn", has_text="下一页").first.click()
-    page.wait_for_timeout(200)
+    page.wait_for_function("() => document.querySelectorAll('.visual-font-card').length === 6", timeout=5000)
     assert page.locator(".visual-font-card").count() == 6, "Bottom '下一页' should switch directly to Code Monospace fonts (6 cards)"
 
-    # Verify instant zero-dependency ZH -> EN switch works cleanly
-    lang_btn = page.locator("header button[aria-label*='语言'], header button[aria-label*='Language'], header button[title*='English'], header button[title*='语言']").first
+    # Verify instant zero-dependency ZH -> EN -> ZH switch via language menu
+    lang_btn = page.locator("header button:has(.header-lang-icon)").first
     if lang_btn.is_visible():
-        lang_btn.click()
-        page.wait_for_timeout(400)
-        assert page.evaluate("document.documentElement.lang") in {"en", "zh-CN"}
+        try:
+            lang_btn.click()
+            en_item = page.locator("[role='menuitem']", has_text="English").first
+            en_item.wait_for(state="visible", timeout=5000)
+            en_item.click()
+            en_item.wait_for(state="detached", timeout=5000)
+            page.wait_for_function("() => document.documentElement.lang === 'en'", timeout=5000)
+            assert page.evaluate("document.documentElement.lang") == "en"
+        finally:
+            lang_btn.click()
+            zh_item = page.locator("[role='menuitem']", has_text="中文").first
+            zh_item.wait_for(state="visible", timeout=5000)
+            zh_item.click()
+            page.wait_for_function("() => document.documentElement.lang === 'zh-CN'", timeout=5000)
 
 
 def build_two_page_sample_pdf() -> bytes:
@@ -357,13 +395,22 @@ def test_pdf_answer_area_no_overlap_and_selectable(page: Page, base_url: str, ap
     page.locator("text=e2e-splice-check").first.click()
     page.wait_for_selector(".pdfViewer .page[data-page-number='1'] .textLayer span", state="attached", timeout=20000)
     page.wait_for_selector(".pdfViewer .page[data-page-number='2']", state="attached", timeout=15000)
-    page.wait_for_timeout(500)
+    page.wait_for_selector(".pdfViewer .page[data-page-number='1'] .annotationLayer section.linkAnnotation", state="attached", timeout=10000)
 
     # Insert an Answer Area in the middle of Page 1
     page.locator("button.reader-tool-btn", has_text="答题区").first.click()
-    page.wait_for_timeout(200)
-    page.locator("button", has_text="页中立即切开").first.click()
-    page.wait_for_timeout(700)
+    split_btn = page.locator("button", has_text="页中立即切开").first
+    split_btn.wait_for(state="visible", timeout=5000)
+    split_btn.click()
+    page.wait_for_function(
+        """() => {
+            const p1 = document.querySelector('.pdfViewer .page[data-page-number="1"]');
+            const underlay = document.querySelector('.pdf-splice-underlay-box');
+            const link = p1?.querySelector('.annotationLayer section.linkAnnotation');
+            return Boolean(p1?.classList.contains('is-spliced-page') && underlay && link && link.style.translate);
+        }""",
+        timeout=10000,
+    )
 
     metrics = page.evaluate("""() => {
         const p1 = document.querySelector('.pdfViewer .page[data-page-number="1"]');
@@ -404,15 +451,19 @@ def test_pdf_answer_area_no_overlap_and_selectable(page: Page, base_url: str, ap
 
     # Verify Answer Area typography & color picker (font family, font size, text color)
     page.locator(".pdf-gap-empty-hint").first.click()
-    page.wait_for_timeout(150)
     ta = page.locator(".pdf-gap-textarea").first
+    ta.wait_for(state="visible", timeout=5000)
     ta.fill("triton.cdiv(n_rows, BLOCK_SIZE)")
     page.locator(".pdf-gap-typo-trigger").first.click()
-    page.wait_for_timeout(200)
-    page.locator(".pdf-gap-typo-seg button", has_text="等宽").first.click()
+    mono_btn = page.locator(".pdf-gap-typo-seg button", has_text="等宽").first
+    mono_btn.wait_for(state="visible", timeout=5000)
+    mono_btn.click()
     page.locator(".pdf-gap-size-pills button", has_text="20").first.click()
     page.locator(".pdf-gap-color-swatch[title='暖橙']").first.click()
-    page.wait_for_timeout(200)
+    page.wait_for_function(
+        "() => { const el = document.querySelector('.pdf-gap-textarea'); return el && getComputedStyle(el).fontSize === '20px' && getComputedStyle(el).color === 'rgb(245, 158, 11)'; }",
+        timeout=5000,
+    )
     ta_style = page.evaluate("""() => {
         const el = document.querySelector('.pdf-gap-textarea');
         const cs = getComputedStyle(el);
@@ -446,7 +497,7 @@ def test_pdf_answer_area_no_overlap_and_selectable(page: Page, base_url: str, ap
     for nx, ny in w_pts[1:]:
         page.mouse.move(svg_box["x"] + svg_box["width"] * nx, svg_box["y"] + svg_box["height"] * ny, steps=2)
     page.mouse.up()
-    page.wait_for_timeout(200)
+    page.wait_for_selector("svg.page-drawing-overlay path[stroke='none'][fill='#3b82f6']", timeout=5000)
     calligraphy_count = page.locator("svg.page-drawing-overlay path[stroke='none'][fill='#3b82f6']").count()
     assert calligraphy_count >= 1, "Expected perfect-freehand filled calligraphic path after Smart Ink stroke"
     # Wait for HWR auto-correct to convert the messy 'w' into a crisp glyph + floating candidate bar
@@ -454,7 +505,7 @@ def test_pdf_answer_area_no_overlap_and_selectable(page: Page, base_url: str, ap
     page.wait_for_selector(".hwr-candidate-bar", timeout=3000)
     # Toggle Inline Suggest Toolbar OFF and back ON to verify instant hide/show
     page.locator("button[data-toggle-candidate-bar='true']").first.click()
-    page.wait_for_timeout(150)
+    page.locator(".hwr-candidate-bar").wait_for(state="detached", timeout=5000)
     assert page.locator(".hwr-candidate-bar").count() == 0, "Inline suggest toolbar should hide when toggled OFF"
     page.locator("button[data-toggle-candidate-bar='true']").first.click()
     page.wait_for_selector(".hwr-candidate-bar", timeout=3000)
@@ -462,7 +513,7 @@ def test_pdf_answer_area_no_overlap_and_selectable(page: Page, base_url: str, ap
     page.locator(".hwr-candidate-btn", has_text=re.compile(r"^w$")).first.click()
     page.wait_for_selector("svg.page-drawing-overlay text[data-hwr-glyph='w']", timeout=3000)
     page.locator(".hwr-candidate-restore").first.click()
-    page.wait_for_timeout(150)
+    page.wait_for_selector("svg.page-drawing-overlay path[stroke='none'][fill='#3b82f6']", timeout=5000)
     assert page.locator("svg.page-drawing-overlay path[stroke='none'][fill='#3b82f6']").count() >= 1, "Restore should bring back calligraphic stroke"
     page.unroute("**/api/documents/handwriting/recognize")
 
@@ -487,12 +538,14 @@ def test_pdf_answer_area_no_overlap_and_selectable(page: Page, base_url: str, ap
     for dy in (18, 36, 54, 72, 90):
         page.mouse.move(right_x + (dy % 12), top_y + dy, steps=2)
     page.mouse.up()
-    page.wait_for_timeout(250)
-    has_margin_path = page.evaluate("""(pageRight) => {
-        const paths = Array.from(document.querySelectorAll('svg.page-drawing-overlay path[fill="#3b82f6"]'));
-        return paths.some(p => p.getBoundingClientRect().right > pageRight + 8);
-    }""", margin_info["pageRect"]["right"])
-    assert has_margin_path, "Expected painted stroke to render inside the right side margin outside the PDF page"
+    page.wait_for_function(
+        """(pageRight) => {
+            const paths = Array.from(document.querySelectorAll('svg.page-drawing-overlay path[fill="#3b82f6"]'));
+            return paths.some(p => p.getBoundingClientRect().right > pageRight + 8);
+        }""",
+        arg=margin_info["pageRect"]["right"],
+        timeout=5000,
+    )
 
 
 
@@ -602,7 +655,9 @@ def test_production_readiness_standards(page: Page, base_url: str, api_base: str
         cls_page = cls_ctx.new_page()
         for cls_route in ("/", "/problems", "/problems/relu", "/visual-assets", "/environments"):
             cls_page.goto(f"{base_url}{cls_route}", wait_until="networkidle")
-            cls_page.wait_for_timeout(350)
+            cls_page.evaluate(
+                "() => (document.fonts ? document.fonts.ready : Promise.resolve()).then(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))))"
+            )
             cls_val = cls_page.evaluate("() => Number((window.__tcCls || 0).toFixed(4))")
             assert cls_val < 0.10, f"Core Web Vitals CLS regression on {cls_route}: {cls_val} (threshold < 0.10)"
     finally:
@@ -640,31 +695,32 @@ def test_problem_studio_painting_persistence(page: Page, base_url: str, _api_bas
         toggled_auto_text = True
 
     try:
-        # Paint a stroke on the left problem statement surface
-        left_box = page.locator(".problem-paint-surface svg.page-drawing-overlay").bounding_box()
-        assert left_box and left_box["width"] > 200 and left_box["height"] > 200, f"Invalid left paint box: {left_box}"
-        lx, ly = left_box["x"] + 90, left_box["y"] + 130
-        page.mouse.move(lx, ly)
-        page.mouse.down()
-        for dx in (28, 60, 95, 130):
-            page.mouse.move(lx + dx, ly + (dx % 18), steps=2)
-        page.mouse.up()
+        # Paint strokes on problem statement & code editor, waiting deterministically for debounced PUT /drawings
+        with page.expect_response(
+            lambda r: "/api/tasks/relu/drawings" in r.url and r.request.method == "PUT" and r.status < 300,
+            timeout=10000,
+        ):
+            left_box = page.locator(".problem-paint-surface svg.page-drawing-overlay").bounding_box()
+            assert left_box and left_box["width"] > 200 and left_box["height"] > 200, f"Invalid left paint box: {left_box}"
+            lx, ly = left_box["x"] + 90, left_box["y"] + 130
+            page.mouse.move(lx, ly)
+            page.mouse.down()
+            for dx in (28, 60, 95, 130):
+                page.mouse.move(lx + dx, ly + (dx % 18), steps=2)
+            page.mouse.up()
 
-        # Paint a stroke on the right-side Code Editor overlay
-        code_box = page.locator(".editor-container svg.page-drawing-overlay").bounding_box()
-        assert code_box and code_box["width"] > 200 and code_box["height"] > 200, f"Invalid code paint box: {code_box}"
-        cx, cy = code_box["x"] + 80, code_box["y"] + 120
-        page.mouse.move(cx, cy)
-        page.mouse.down()
-        for dx in (26, 56, 88, 120):
-            page.mouse.move(cx + dx, cy + (dx % 14), steps=2)
-        page.mouse.up()
+            code_box = page.locator(".editor-container svg.page-drawing-overlay").bounding_box()
+            assert code_box and code_box["width"] > 200 and code_box["height"] > 200, f"Invalid code paint box: {code_box}"
+            cx, cy = code_box["x"] + 80, code_box["y"] + 120
+            page.mouse.move(cx, cy)
+            page.mouse.down()
+            for dx in (26, 56, 88, 120):
+                page.mouse.move(cx + dx, cy + (dx % 14), steps=2)
+            page.mouse.up()
 
-        # Wait for debounced PUT /api/tasks/relu/drawings persistence
         page.wait_for_selector(".problem-draw-badge", timeout=5000)
         badge_count = int(page.locator(".problem-draw-badge").inner_text().strip())
         assert badge_count >= 2, f"Expected >= 2 strokes across problem + code, got {badge_count}"
-        page.wait_for_timeout(900)
 
         # Reload page and verify strokes persist from SQLite
         page.reload(wait_until="networkidle")
@@ -684,11 +740,14 @@ def test_problem_studio_painting_persistence(page: Page, base_url: str, _api_bas
         assert page.locator(".problem-paint-surface svg.page-drawing-overlay path").count() >= 1
         assert page.locator(".editor-container svg.page-drawing-overlay path").count() >= 1
 
-        # Clean up via Clear button so workspace returns clean
+        # Clean up via Clear button and wait deterministically for cleared PUT /drawings
         page.locator("[data-problem-draw-toggle='true']").click()
         page.wait_for_selector(".problem-drawing-drawer .drawing-clear-btn", timeout=5000)
-        page.locator(".problem-drawing-drawer .drawing-clear-btn").click()
-        page.wait_for_timeout(800)
+        with page.expect_response(
+            lambda r: "/api/tasks/relu/drawings" in r.url and r.request.method == "PUT" and r.status < 300,
+            timeout=10000,
+        ):
+            page.locator(".problem-drawing-drawer .drawing-clear-btn").click()
     finally:
         if toggled_auto_text:
             if not page.locator(".problem-drawing-drawer .drawing-panel").is_visible():

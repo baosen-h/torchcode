@@ -1,7 +1,6 @@
 "use client";
 
 import * as React from "react";
-import { motion } from "motion/react";
 import { cn } from "@/lib/cn";
 
 export interface CapsuleTabOption<T extends string> {
@@ -20,7 +19,7 @@ interface CapsuleTabsProps<T extends string> {
 }
 
 /**
- * Haulix-inspired floating capsule segmented filter powered by motion/react layoutId spring physics.
+ * Haulix-inspired floating capsule segmented filter with zero-dependency GPU-composited sliding pill.
  */
 export function CapsuleTabs<T extends string>({
   layoutId,
@@ -30,30 +29,79 @@ export function CapsuleTabs<T extends string>({
   ariaLabel,
   className,
 }: CapsuleTabsProps<T>) {
+  const containerRef = React.useRef<HTMLDivElement | null>(null);
+  const indicatorRef = React.useRef<HTMLSpanElement | null>(null);
+  const tabRefs = React.useRef<Map<string, HTMLButtonElement>>(new Map());
+  const initializedRef = React.useRef(false);
+
+  const syncIndicator = React.useCallback(() => {
+    const container = containerRef.current;
+    const indicator = indicatorRef.current;
+    const activeBtn = tabRefs.current.get(value);
+    if (!container || !indicator || !activeBtn) return;
+    const left = activeBtn.offsetLeft;
+    const width = activeBtn.offsetWidth;
+    if (width <= 0) return;
+    if (!initializedRef.current) {
+      indicator.style.transition = "none";
+      indicator.style.transform = `translate3d(${left}px, 0, 0)`;
+      indicator.style.width = `${width}px`;
+      indicator.style.opacity = "1";
+      container.dataset.indicatorReady = "true";
+      // Force style commit before enabling animated transitions on subsequent changes
+      void indicator.offsetWidth;
+      indicator.style.transition = "";
+      initializedRef.current = true;
+    } else {
+      indicator.style.transform = `translate3d(${left}px, 0, 0)`;
+      indicator.style.width = `${width}px`;
+      indicator.style.opacity = "1";
+    }
+  }, [value]);
+
+  React.useLayoutEffect(() => {
+    syncIndicator();
+  }, [syncIndicator, options]);
+
+  React.useEffect(() => {
+    const container = containerRef.current;
+    if (!container || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(() => syncIndicator());
+    observer.observe(container);
+    return () => observer.disconnect();
+  }, [syncIndicator]);
+
   return (
     <div
+      ref={containerRef}
+      data-capsule-id={layoutId}
       className={cn("haulix-capsule-tabs", className)}
       role="tablist"
       aria-label={ariaLabel}
     >
+      <span
+        ref={indicatorRef}
+        className="haulix-capsule-indicator haulix-capsule-slider"
+        aria-hidden="true"
+      />
       {options.map((opt) => {
         const active = opt.value === value;
         return (
           <button
             key={opt.value}
+            ref={(el) => {
+              if (el) {
+                tabRefs.current.set(opt.value, el);
+              } else {
+                tabRefs.current.delete(opt.value);
+              }
+            }}
             type="button"
             role="tab"
             aria-selected={active}
             className={cn("haulix-capsule-tab", active && "active is-active")}
             onClick={() => onChange(opt.value)}
           >
-            {active ? (
-              <motion.span
-                layoutId={layoutId}
-                className="haulix-capsule-indicator"
-                transition={{ type: "spring", stiffness: 460, damping: 36 }}
-              />
-            ) : null}
             <span className="haulix-capsule-tab-text">{opt.label}</span>
             {typeof opt.count === "number" ? (
               <span className="haulix-capsule-count">{opt.count}</span>

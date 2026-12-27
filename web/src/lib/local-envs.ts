@@ -32,11 +32,6 @@ export function detectLocalEnvKind(command: string): LocalEnvKind {
   return "windows";
 }
 
-export function isWslCommand(command: string): boolean {
-  const kind = detectLocalEnvKind(command);
-  return kind === "wsl-uv" || kind === "wsl-venv" || kind === "wsl-auto";
-}
-
 export function cleanEnvLabelText(raw: string): string {
   return (raw || "")
     .replace(/\s*[（(][^）)]*(?:NVIDIA|GeForce|Laptop GPU)[^）)]*[）)]/gi, "")
@@ -175,40 +170,4 @@ export function envKindLabel(kind: LocalEnvKind, locale: string): string {
   if (kind === "wsl-uv") return "WSL2 · uv";
   if (kind === "wsl-venv") return "WSL2 · .venv";
   return "Windows";
-}
-
-export function summarizeRuntimeEnv(
-  command: string,
-  savedEnvs: SavedLocalEnv[],
-  locale: string,
-): { title: string; detail: string; kind: LocalEnvKind } {
-  const cleaned = (command || "").trim();
-  if (!cleaned) {
-    return {
-      title: locale === "en" ? "Default local Python" : "系统默认 Python",
-      detail: locale === "en" ? "Select a saved env in Iterate & Env" : "可在「迭代与环境」选择本机环境",
-      kind: "windows",
-    };
-  }
-  const matched = savedEnvs.find((item) => item.command.trim() === cleaned);
-  if (matched) {
-    return {
-      title: matched.name,
-      detail: matched.kind === "wsl-auto" ? "~/.local/share/torchcode-venvs/<slug>" : matched.command,
-      kind: matched.kind,
-    };
-  }
-  const kind = detectLocalEnvKind(cleaned);
-  if (kind === "wsl-auto") {
-    return {
-      title: locale === "en" ? "WSL2 Auto Isolated Env (ext4)" : "WSL2 自动独立环境（原生盘）",
-      detail: "~/.local/share/torchcode-venvs/<slug>",
-      kind,
-    };
-  }
-  return {
-    title: envKindLabel(kind, locale),
-    detail: cleaned,
-    kind,
-  };
 }

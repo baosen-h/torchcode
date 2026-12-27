@@ -44,12 +44,21 @@ jobs:
           cache-dependency-path: |
             api/requirements.txt
             api/requirements-dev.txt
+      - name: Restore backend virtualenv cache (CPU PyTorch + API deps)
+        id: cache-backend-venv
+        uses: actions/cache@v4
+        with:
+          path: .venv-ci
+          key: ${{ runner.os }}-py311-backend-venv-${{ hashFiles('api/requirements.txt', 'api/requirements-dev.txt') }}
       - name: Install CPU PyTorch and API test dependencies
+        if: steps.cache-backend-venv.outputs.cache-hit != 'true'
         run: |
-          python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
-          python -m pip install -r api/requirements-dev.txt
-      - name: Run API, execution, and environment tests
-        run: python -B -m unittest discover -s api/tests -v
+          python -m venv .venv-ci
+          .venv-ci/bin/python -m pip install --upgrade pip
+          .venv-ci/bin/python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+          .venv-ci/bin/python -m pip install -r api/requirements-dev.txt
+      - name: Run API, fuzz, execution, and environment tests in parallel
+        run: .venv-ci/bin/python -B scripts/run_backend_tests.py --workers 4
 
   frontend:
     name: Web lint and build
@@ -98,6 +107,12 @@ jobs:
           cache-dependency-path: |
             api/requirements.txt
             api/requirements-dev.txt
+      - name: Restore E2E Python virtualenv cache
+        id: cache-e2e-venv
+        uses: actions/cache@v4
+        with:
+          path: .venv-e2e
+          key: ${{ runner.os }}-py311-e2e-venv-pw1652-${{ hashFiles('api/requirements.txt', 'api/requirements-dev.txt') }}
       - name: Restore Playwright Chromium cache
         id: cache-playwright
         uses: actions/cache@v4
@@ -107,18 +122,21 @@ jobs:
       - name: Install Playwright and API test dependencies
         working-directory: .
         run: |
-          python -m pip install -r api/requirements-dev.txt playwright==1.65.2
+          if [ "${{ steps.cache-e2e-venv.outputs.cache-hit }}" != "true" ]; then
+            python -m venv .venv-e2e
+            .venv-e2e/bin/python -m pip install -r api/requirements-dev.txt playwright==1.65.2
+          fi
           if [ "${{ steps.cache-playwright.outputs.cache-hit }}" != "true" ]; then
-            python -m playwright install --with-deps chromium
+            .venv-e2e/bin/python -m playwright install --with-deps chromium
           else
-            python -m playwright install-deps chromium
+            .venv-e2e/bin/python -m playwright install-deps chromium
           fi
       - name: Run Playwright UI E2E tests
         working-directory: .
-        run: python scripts/e2e_ui_test.py
+        run: .venv-e2e/bin/python scripts/e2e_ui_test.py
       - name: Measure the candidate release
         working-directory: .
-        run: python scripts/measure_quality.py --profile github-ubuntu --output quality-report.json
+        run: .venv-e2e/bin/python scripts/measure_quality.py --profile github-ubuntu --output quality-report.json
       - uses: actions/upload-artifact@v4
         with:
           name: torchcode-quality

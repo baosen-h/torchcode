@@ -22,7 +22,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.routing import APIRoute
 from pydantic import BaseModel, ConfigDict, Field, SecretStr, StringConstraints, ValidationError
 from starlette.concurrency import run_in_threadpool
-from starlette.responses import StreamingResponse
+from starlette.responses import JSONResponse, StreamingResponse
 
 from api.document_organization import (
     DOCUMENT_EXCERPT_LENGTH, DOCUMENT_PREVIEW_BATCH_SIZE, STALE_PREVIEW, CategoryLabel as DocumentCategoryLabel, DocumentId,

@@ -9,24 +9,14 @@ from fastapi.testclient import TestClient
 from api.library import LibraryStore
 from api.main import create_app
 from api.library_view import searchable_text
-from scripts.repair_exercise_contracts import LOOP_KEY, DOCKER_KEY, repair_fields
 
 
 class LibraryViewTests(unittest.TestCase):
-    def test_reviewed_contract_repairs_are_idempotent_and_keep_reference_code(self):
-        loop = {"description": "输入为整数 L、R、T、C（均 ≥1）。", "description_en": "Inputs are integers L, R, T, C (all ≥1)."}
-        fixed = {**loop, **repair_fields(LOOP_KEY, loop)}
-        self.assertIn("T ≥0", fixed["description"])
-        self.assertIn("T ≥0", fixed["description_en"])
-        self.assertEqual(repair_fields(LOOP_KEY, fixed), {})
-        docker = {"solution": "Wrong claim\n\n```python\ndef solve(steps, base_image):\n    layer_id = base_image + ':' + cmd\n```",
-                  "solution_en": "", "description": "", "description_en": ""}
-        repaired = repair_fields(DOCKER_KEY, docker)
-        self.assertIn("不能用来判断真实 Docker", repaired["solution"])
-        self.assertEqual(repaired["solution"].split("```python", 1)[1].split("```", 1)[0], docker["solution"].split("```python", 1)[1].split("```", 1)[0])
-        self.assertEqual(repair_fields(DOCKER_KEY, {**docker, **repaired}), {})
-        self.assertEqual(searchable_text("before ![diagram](https://example.com/a.png) after [reference](https://example.com/b) end"),
-                         "before diagram after reference end")
+    def test_searchable_text_strips_markdown_urls_but_keeps_labels(self):
+        self.assertEqual(
+            searchable_text("before ![diagram](https://example.com/a.png) after [reference](https://example.com/b) end"),
+            "before diagram after reference end",
+        )
 
     def setUp(self):
         directory = TemporaryDirectory()

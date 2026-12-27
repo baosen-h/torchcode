@@ -104,11 +104,6 @@ class ProjectFileEditOp(BaseModel):
     append: str = Field(default="", max_length=60_000)
 
 
-class ProjectFilePatch(BaseModel):
-    path: str = Field(min_length=1, max_length=140)
-    edits: list[ProjectFileEditOp] = Field(default_factory=list, max_length=64)
-
-
 class ProjectPlanInput(BaseModel):
     schema_version: str = Field(default="torchcode-project-plan/v1", max_length=60)
     project_id: str | None = Field(default=None, max_length=80)
@@ -486,11 +481,13 @@ def find_dangling_module_refs(
     missing = missing_task_ids or set()
     live = {
         str(m.get("module") or "")
-        for m in project.get("modules", [])
-        if str(m.get("task_id") or "") not in missing
+        for m in (project.get("modules") or [])
+        if isinstance(m, dict) and str(m.get("task_id") or "") not in missing
     }
     dangling: dict[str, list[str]] = {}
-    for item in project.get("files", []):
+    for item in (project.get("files") or []):
+        if not isinstance(item, dict):
+            continue
         path = str(item.get("path") or "")
         if not path.endswith(".py"):
             continue
@@ -1975,7 +1972,9 @@ def build_saved_project_zip(
     slug = slugify_name(str(project.get("slug") or project_name))
     goal = str(project.get("description") or "")
 
-    custom_files: list[dict[str, str]] = project.get("files", [])
+    custom_files: list[dict[str, str]] = [
+        f for f in (project.get("files") or []) if isinstance(f, dict)
+    ]
     local_top_names = {"modules", "run", "check_env"}
     for file_item in custom_files:
         clean_p = str(file_item.get("path") or "").strip().replace("\\", "/").lstrip("/")
@@ -1987,7 +1986,9 @@ def build_saved_project_zip(
     module_files: list[tuple[str, str]] = []
     skipped_missing_modules: list[dict[str, str]] = []
     all_third_party: set[str] = set()
-    for idx, entry in enumerate(project.get("modules", []), start=1):
+    for idx, entry in enumerate(project.get("modules") or [], start=1):
+        if not isinstance(entry, dict) or not entry.get("task_id"):
+            continue
         task_id = str(entry["task_id"])
         task = _safe_read_task(task_reader, task_id)
         if task is None:
@@ -2056,7 +2057,10 @@ def build_saved_project_zip(
         for rel_path, content in module_files:
             add_text(rel_path, content)
         for file_item in custom_files:
-            add_text(_validate_project_file_path(file_item["path"]), str(file_item.get("content") or ""))
+            raw_file_path = str(file_item.get("path") or "").strip()
+            if not raw_file_path:
+                continue
+            add_text(_validate_project_file_path(raw_file_path), str(file_item.get("content") or ""))
         add_text("check_env.py", _render_check_env_py(sorted(all_third_party)))
         add_text("requirements.txt", _render_requirements_txt(sorted(all_third_party)))
         add_text(

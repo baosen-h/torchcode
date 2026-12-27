@@ -24,7 +24,6 @@ const nextConfig: NextConfig = {
     proxyClientMaxBodySize: "32mb",
     optimizePackageImports: [
       "lucide-react",
-      "motion",
       "@radix-ui/react-dropdown-menu",
       "@radix-ui/react-popover",
       "@radix-ui/react-select",

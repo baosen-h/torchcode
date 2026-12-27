@@ -53,8 +53,6 @@ export function cacheReadingPosition(id: string, position: ReadingPosition) {
   catch { /* The server stores the position independently. */ }
 }
 
-export const MAX_DOCUMENT_TEXT = 120_000;
-
 export type DocumentProblemSource = { name: string } & (
   | { mode: "whole"; id: string; collection: string }
   | { mode: "selection"; selection: string }

@@ -2,13 +2,32 @@
 
 import Link from "next/link";
 import { Activity, ArrowLeft, Archive, CheckCircle2, ExternalLink, GitCompareArrows, ShieldCheck } from "lucide-react";
-import registry from "@/lib/standards-registry.json";
-import reports from "@/lib/quality-reports.json";
+import type registryData from "@/lib/standards-registry.json";
 import { useLanguage } from "@/lib/i18n";
 import { useEffect, useState } from "react";
 import { MarkdownContent } from "./markdown-content";
 
-type Standard = typeof registry.items[number];
+type StandardsRegistry = typeof registryData;
+type Standard = StandardsRegistry["items"][number];
+export type StandardsReportObservation = {
+  value: number;
+  count?: number;
+  successes?: number;
+  failed?: string[];
+  detail?: string;
+};
+export type StandardsReportSummary = {
+  release: string;
+  rubric: number;
+  profile: string;
+  chromium: string;
+  runs: number;
+  comparison_id?: string;
+  dataset_sha256?: string;
+  workflow_dataset?: string;
+  environment?: Record<string, string | number>;
+  results: Record<string, StandardsReportObservation | undefined>;
+};
 type LiveCheck = {
   standard_id: string;
   status: string;
@@ -96,10 +115,9 @@ function standardLink(path: string, zh: boolean) {
   return <a href={path} target="_blank" rel="noreferrer">{zh ? "外部依据" : "External source"}<ExternalLink size={12} /></a>;
 }
 
-function observationText(item: Standard, live: LiveCheck | undefined, zh: boolean) {
+function observationText(item: Standard, live: LiveCheck | undefined, currentReport: StandardsReportSummary | undefined, zh: boolean) {
   if (live) return liveMetricSummary(live, zh);
-  const report = reports[0];
-  const observation = (report?.results as Record<string, { value: number; count?: number; successes?: number; failed?: string[]; detail?: string } | undefined>)[item.id];
+  const observation = currentReport?.results[item.id];
   if (observation) {
     if (observation.failed?.length || observation.detail) return zh ? "本次有失败，见原始报告" : "Failures in the current report";
     if (observation.successes !== undefined && observation.count) return `${observation.successes}/${observation.count}`;
@@ -117,7 +135,13 @@ function openStandardDocument(path: string) {
   if (target instanceof HTMLDetailsElement) target.open = true;
 }
 
-export function StandardsOverview() {
+export function StandardsOverview({
+  registry,
+  reports,
+}: {
+  registry: StandardsRegistry;
+  reports: StandardsReportSummary[];
+}) {
   const { locale } = useLanguage();
   const zh = locale === "zh-CN";
   const [documents, setDocuments] = useState<{ path: string; sha256: string; content: string }[]>([]);
@@ -230,7 +254,7 @@ export function StandardsOverview() {
                 const pillClass = live ? `standards-status-${live.status.toLowerCase()}` : `standards-status-${item.status}`;
                 return <tr key={item.id} id={item.id}>
                   <td><span className={`standards-status ${pillClass}`}>{item.status === "archived" ? <Archive size={13} /> : <CheckCircle2 size={13} />}{statusLabel(item, live, zh)}</span></td>
-                  <th scope="row"><strong>{item.title[zh ? "zh-CN" : "en"]}</strong><small>{item.id}</small><em>{observationText(item, live, zh)}</em></th>
+                  <th scope="row"><strong>{item.title[zh ? "zh-CN" : "en"]}</strong><small>{item.id}</small><em>{observationText(item, live, current, zh)}</em></th>
                   <td>{item.target}</td><td>{item.method}</td><td><a href={"#doc-" + item.source} onClick={() => openStandardDocument(item.source)}>{zh ? "标准原文" : "Original standard"}</a>{standardLink(item.source, zh)}</td>
                 </tr>;
               })}</tbody></table></div>

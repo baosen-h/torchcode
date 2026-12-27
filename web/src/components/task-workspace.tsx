@@ -18,7 +18,7 @@ import { useTaskDraft } from "@/lib/use-task-draft";
 import { useTestCases } from "@/lib/use-test-cases";
 import { useLibraryActions, useLibraryIdentity, useLibraryStructure } from "./library-provider";
 import { categoryTagClass, sortCategoriesByLayer } from "@/lib/categories";
-import { Tip } from "./primitives";
+import { Tip } from "./primitives-tooltip";
 import { CategoryPicker, DifficultyBadge, ErrorNotice, Modal } from "./ui";
 import { DialogLoading, LoadingState } from "./loading-state";
 import type { SubmissionResponse } from "./test-results";

@@ -539,6 +539,25 @@ body {
   box-shadow: var(--rim-top), 0 3px 10px rgba(0, 0, 0, 0.35);
   z-index: -1;
 }
+.haulix-capsule-indicator.haulix-capsule-slider {
+  inset: 4px auto 4px 0;
+  z-index: 0;
+  opacity: 0;
+  pointer-events: none;
+  will-change: transform, width;
+  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1), width 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.haulix-capsule-tabs[data-indicator-ready="true"] .haulix-capsule-tab {
+  z-index: 1;
+}
+.haulix-capsule-tabs:not([data-indicator-ready="true"]) .haulix-capsule-tab.is-active {
+  background: var(--surface-2);
+}
+@media (prefers-reduced-motion: reduce) {
+  .haulix-capsule-indicator.haulix-capsule-slider {
+    transition: none;
+  }
+}
 .haulix-capsule-count {
   display: inline-flex;
   align-items: center;

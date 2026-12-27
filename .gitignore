@@ -18,6 +18,7 @@ notebooks/
 dist/
 build/
 .venv/
+.venv-*/
 
 # Local temporary benchmark reports
 quality-report.json

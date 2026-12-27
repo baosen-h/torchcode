@@ -40,7 +40,7 @@ import {
   type VisualPreferences,
 } from "@/lib/visual-assets";
 import { LoadingState } from "./loading-state";
-import { Slider } from "./primitives";
+import { Slider } from "./primitives-overlays";
 import { VisualCategoryPager } from "./visual-category-pager";
 import { TOTAL_BRAND_EDITION_COUNT } from "@/lib/brand-editions";
 import { TOTAL_EFFECT_COUNT } from "./visual-effects-catalog";

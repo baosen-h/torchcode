@@ -25,10 +25,9 @@ import {
   Popover,
   PopoverContent,
   PopoverTrigger,
-  PortalContainerContext,
   Slider,
-  Tip,
-} from "./primitives";
+} from "./primitives-overlays";
+import { PortalContainerContext, Tip } from "./primitives-tooltip";
 
 export function SiteHeader() {
   const { t, locale, setLocale } = useLanguage();

@@ -22,7 +22,7 @@ import {
   Search,
   Sparkles,
 } from "lucide-react";
-import architecture from "@/lib/architecture-map.json";
+import type architectureData from "@/lib/architecture-map.json";
 import { useLanguage } from "@/lib/i18n";
 import { studyPlanPath } from "@/lib/study-plans";
 import { useLibraryIdentity } from "./library-provider";
@@ -43,7 +43,9 @@ const destinations: Record<string, { href: string; label: string }> = {
   agents: { href: "/documents", label: "打开文档库" },
 };
 
-type ArchitectureNode = (typeof architecture.requestPath)[number];
+type ArchitectureMap = typeof architectureData;
+type ArchitectureNode = ArchitectureMap["requestPath"][number];
+type ArchitectureChange = ArchitectureMap["changes"][number];
 
 function inferChangeTags(id: string): string[] {
   const lower = id.toLowerCase();
@@ -70,13 +72,13 @@ function splitSummaryPreview(text: string): { lead: string; bullets: string[] } 
 
 const INITIAL_CHANGE_LIMIT = 12;
 
-function ArchitectureChangelog() {
+function ArchitectureChangelog({ allChanges }: { allChanges: ArchitectureChange[] }) {
   const { t, locale } = useLanguage();
   const [query, setQuery] = useState("");
   const [visibleCount, setVisibleCount] = useState(INITIAL_CHANGE_LIMIT);
   const [expandedIds, setExpandedIds] = useState<Record<string, boolean>>({});
   const search = query.trim().toLocaleLowerCase();
-  const changes = architecture.changes.filter((change) =>
+  const changes = allChanges.filter((change) =>
     [change.date, change.problemKey, ...Object.values(change.title), ...Object.values(change.summary)].some((value) =>
       value.toLocaleLowerCase().includes(search),
     ),
@@ -192,7 +194,7 @@ function ArchitectureChangelog() {
   );
 }
 
-export function ArchitectureOverview() {
+export function ArchitectureOverview({ architecture }: { architecture: ArchitectureMap }) {
   const { t, locale } = useLanguage();
   const { account } = useLibraryIdentity();
   const isGuest = account?.role === "guest";
@@ -341,7 +343,7 @@ export function ArchitectureOverview() {
         </section>
         {!isGuest && (
           <>
-            <ArchitectureChangelog />
+            <ArchitectureChangelog allChanges={architecture.changes} />
             <Link className="architecture-course" href={studyPlanPath(architecture.coursePlanId)}>
               <BookOpen size={22} aria-hidden="true" />
               <span>{t("从零搭建 TorchCode")}</span>

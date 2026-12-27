@@ -134,6 +134,7 @@ jobs:
               --exclude='.git/' \
               --exclude='.github/' \
               --exclude='.venv/' \
+              --exclude='.venv-*/' \
               --exclude='assets/' \
               --exclude='api/tests/' \
               --exclude='tests/' \

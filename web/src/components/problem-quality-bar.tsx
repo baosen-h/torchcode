@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { AlertTriangle, Check, CheckCircle2, Copy } from "lucide-react";
 import { useLanguage } from "@/lib/i18n";
-import { Tip } from "./primitives";
+import { Tip } from "./primitives-tooltip";
 
 export type ProblemQualityCheck = {
   id: string;

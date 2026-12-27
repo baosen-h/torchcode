@@ -61,7 +61,7 @@ import {
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-} from "./primitives";
+} from "./primitives-overlays";
 
 const WishComposeView = dynamic(
   () => import("./wish-compose-view").then((m) => m.WishComposeView),

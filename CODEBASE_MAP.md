@@ -21,7 +21,7 @@ FastAPI Backend                 ──► api/main.py   (REST API + Auth + Sandb
 | Start Backend API | `api/main.py` (`create_app`) | `python -m uvicorn api.main:app --host 127.0.0.1 --port 8000` |
 | Start Frontend Web | `web/src/app/layout.tsx` | `cd web && npm run dev` (or `npm run build && npm start`) |
 | Docker (Full Stack) | `Dockerfile`, `docker/entrypoint.sh` | `docker compose up -d --build` |
-| Backend Tests | `api/tests/test_*.py` | `python -m unittest discover -s api/tests` |
+| Backend Tests | `api/tests/test_*.py` (incl. `test_fuzz_resilience.py`) | `python scripts/run_backend_tests.py` (or `python -m unittest discover -s api/tests`) |
 | Frontend Unit & UI E2E Tests | `web/tests/*.test.cjs`, `scripts/e2e_ui_test.py` | `npm --prefix web run test && python scripts/e2e_ui_test.py` |
 | Frontend Lint & Build | `web/package.json` | `npm --prefix web run lint && npm --prefix web run build` |
 | Architecture Gate | `scripts/check_architecture.py` | `python scripts/check_architecture.py --base HEAD~1 --head HEAD` |
@@ -50,7 +50,7 @@ FastAPI Backend                 ──► api/main.py   (REST API + Auth + Sandb
 | Folder | Role | Safe to Edit? |
 | --- | --- | --- |
 | `api/` | FastAPI routers, SQLite stores, code runner, auth, demo hub, wish pool | Yes — run `api/tests/` after edits |
-| `web/src/app/` | Next.js App Router pages & domain CSS (`globals.css`, `library.css`, `visual-assets.css`, `documents.css`) | Yes — run `lint` & `build` |
+| `web/src/app/` | Next.js App Router pages & modular domain CSS (`globals.css`, `base-shell.css`, `theme-harborline.css`, `library.css`, `workspace-studio.css`, `documents.css`, `visual-assets.css`, etc.) | Yes — run `lint` & `build` |
 | `web/src/components/` | Client UI components (one file per feature surface) | Yes |
 | `web/src/lib/` | API client, i18n, visual/brand registries, generated `architecture-map.json` | Yes (auto-folded files via scripts) |
 | `web/public/` | Static visual assets (`visuals/`), problem import spec (`problem-import/`), `/llms.txt` | Yes |
@@ -62,5 +62,5 @@ FastAPI Backend                 ──► api/main.py   (REST API + Auth + Sandb
 ## 5. Mandatory Verification Before Pushing to `main`
 
 1. Add a concise drop-in file under `docs/changes/<id>.json` and run `python scripts/apply_change_drops.py --write && python scripts/publish_transparency.py`.
-2. Run backend tests (`python -m unittest discover -s api/tests`) and frontend checks (`npm --prefix web run lint && npm --prefix web run build`).
+2. Run backend tests (`python scripts/run_backend_tests.py`) and frontend checks (`npm --prefix web run lint && npm --prefix web run test && npm --prefix web run build && python scripts/e2e_ui_test.py`).
 3. Verify `python scripts/check_architecture.py --base <prev_sha> --head HEAD` passes before pushing to `main` (which triggers `.github/workflows/deploy.yml`).

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import architecture from "@/lib/architecture-map.json";
 import { ArchitectureOverview } from "@/components/architecture-overview";
 
 export const metadata: Metadata = {
@@ -6,5 +7,5 @@ export const metadata: Metadata = {
 };
 
 export default function ArchitecturePage() {
-  return <ArchitectureOverview />;
+  return <ArchitectureOverview architecture={architecture} />;
 }

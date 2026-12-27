@@ -1,91 +1,31 @@
 "use client";
 
-import * as DropdownMenuPrimitive from "@radix-ui/react-dropdown-menu";
-import * as PopoverPrimitive from "@radix-ui/react-popover";
 import * as SelectPrimitive from "@radix-ui/react-select";
-import * as SliderPrimitive from "@radix-ui/react-slider";
-import * as TooltipPrimitive from "@radix-ui/react-tooltip";
 import { Check, ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
-import { type ComponentPropsWithoutRef, type ReactNode, createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
+import { type ComponentPropsWithoutRef, type ReactNode, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/cn";
+import { PortalContainerContext } from "./primitives-tooltip";
 
-export const PortalContainerContext = createContext<HTMLElement | null>(null);
-
-/* ==================== Radix Popover (Floating-UI Portal + Collision Flip) ==================== */
-export const Popover = PopoverPrimitive.Root;
-export const PopoverTrigger = PopoverPrimitive.Trigger;
-
-export function PopoverContent({
-  className,
-  align = "end",
-  sideOffset = 6,
-  collisionPadding = 12,
-  ...props
-}: ComponentPropsWithoutRef<typeof PopoverPrimitive.Content>) {
-  const container = useContext(PortalContainerContext);
-  return (
-    <PopoverPrimitive.Portal container={container ?? undefined}>
-      <PopoverPrimitive.Content
-        align={align}
-        sideOffset={sideOffset}
-        collisionPadding={collisionPadding}
-        className={cn("tc-popover-content", className)}
-        {...props}
-      />
-    </PopoverPrimitive.Portal>
-  );
-}
-
-/* ==================== Radix DropdownMenu (Floating-UI + Roving Focus) ==================== */
-export function DropdownMenu({
-  modal = false,
-  ...props
-}: ComponentPropsWithoutRef<typeof DropdownMenuPrimitive.Root>) {
-  return <DropdownMenuPrimitive.Root modal={modal} {...props} />;
-}
-export const DropdownMenuTrigger = DropdownMenuPrimitive.Trigger;
-
-export function DropdownMenuContent({
-  className,
-  align = "end",
-  sideOffset = 6,
-  collisionPadding = 12,
-  ...props
-}: ComponentPropsWithoutRef<typeof DropdownMenuPrimitive.Content>) {
-  const container = useContext(PortalContainerContext);
-  return (
-    <DropdownMenuPrimitive.Portal container={container ?? undefined}>
-      <DropdownMenuPrimitive.Content
-        align={align}
-        sideOffset={sideOffset}
-        collisionPadding={collisionPadding}
-        className={cn("tc-dropdown-content", className)}
-        {...props}
-      />
-    </DropdownMenuPrimitive.Portal>
-  );
-}
-
-export function DropdownMenuItem({
-  className,
-  ...props
-}: ComponentPropsWithoutRef<typeof DropdownMenuPrimitive.Item>) {
-  return <DropdownMenuPrimitive.Item className={cn("tc-dropdown-item", className)} {...props} />;
-}
-
-export function DropdownMenuLabel({
-  className,
-  ...props
-}: ComponentPropsWithoutRef<typeof DropdownMenuPrimitive.Label>) {
-  return <DropdownMenuPrimitive.Label className={cn("tc-dropdown-label", className)} {...props} />;
-}
-
-export function DropdownMenuSeparator({
-  className,
-  ...props
-}: ComponentPropsWithoutRef<typeof DropdownMenuPrimitive.Separator>) {
-  return <DropdownMenuPrimitive.Separator className={cn("tc-dropdown-sep", className)} {...props} />;
-}
+export {
+  PortalContainerContext,
+  Tip,
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "./primitives-tooltip";
+export {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+  Slider,
+} from "./primitives-overlays";
 
 /* ==================== Radix Select (Floating-UI + Typeahead + Portal) ==================== */
 export const Select = SelectPrimitive.Root;
@@ -144,68 +84,6 @@ export function SelectItem({
         <Check size={13} aria-hidden="true" />
       </SelectPrimitive.ItemIndicator>
     </SelectPrimitive.Item>
-  );
-}
-
-/* ==================== Radix Slider (Pointer Capture + Keyboard Stepping) ==================== */
-export function Slider({
-  className,
-  ...props
-}: ComponentPropsWithoutRef<typeof SliderPrimitive.Root>) {
-  return (
-    <SliderPrimitive.Root className={cn("tc-slider", className)} {...props}>
-      <SliderPrimitive.Track className="tc-slider-track">
-        <SliderPrimitive.Range className="tc-slider-range" />
-      </SliderPrimitive.Track>
-      <SliderPrimitive.Thumb className="tc-slider-thumb" />
-    </SliderPrimitive.Root>
-  );
-}
-
-/* ==================== Radix Tooltip (Floating-UI Auto-Flip + Portal) ==================== */
-export const TooltipProvider = TooltipPrimitive.Provider;
-export const Tooltip = TooltipPrimitive.Root;
-export const TooltipTrigger = TooltipPrimitive.Trigger;
-
-export function TooltipContent({
-  className,
-  sideOffset = 7,
-  collisionPadding = 10,
-  ...props
-}: ComponentPropsWithoutRef<typeof TooltipPrimitive.Content>) {
-  const container = useContext(PortalContainerContext);
-  return (
-    <TooltipPrimitive.Portal container={container ?? undefined}>
-      <TooltipPrimitive.Content
-        sideOffset={sideOffset}
-        collisionPadding={collisionPadding}
-        className={cn("tc-tooltip-content", className)}
-        {...props}
-      />
-    </TooltipPrimitive.Portal>
-  );
-}
-
-export function Tip({
-  content,
-  shortcut,
-  side = "bottom",
-  children,
-}: {
-  content: string;
-  shortcut?: string;
-  side?: "top" | "bottom" | "left" | "right";
-  children: ReactNode;
-}) {
-  if (!content) return <>{children}</>;
-  return (
-    <Tooltip>
-      <TooltipTrigger asChild>{children}</TooltipTrigger>
-      <TooltipContent side={side}>
-        <span>{content}</span>
-        {shortcut && <kbd className="tc-tooltip-kbd">{shortcut}</kbd>}
-      </TooltipContent>
-    </Tooltip>
   );
 }
 

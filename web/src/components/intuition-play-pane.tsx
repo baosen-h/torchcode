@@ -2,7 +2,6 @@
 
 import "@/app/intuition.css";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { AnimatePresence, motion } from "motion/react";
 import {
   ArrowRight,
   Bot,
@@ -251,12 +250,9 @@ export function IntuitionPlayPane({
     const selectedChoice = chosenIdx !== undefined ? ch.choices[chosenIdx] : null;
 
     return (
-      <motion.section
+      <section
         key={ch.id}
-        initial={{ opacity: 0, y: 6 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
-        className={`intuition-stage-block ${isCorrect ? "is-correct" : chosen ? "is-wrong" : ""}`}
+        className={`intuition-stage-block intuition-fade-in ${isCorrect ? "is-correct" : chosen ? "is-wrong" : ""}`}
       >
         {showHeaderTitle && (
           <div className="intuition-block-label">
@@ -307,15 +303,12 @@ export function IntuitionPlayPane({
               <code>
                 <span>{dedented.indent}</span>
                 {ch.prefix && <HighlightedCode text={ch.prefix} />}
-                <motion.span
+                <span
                   key={chosen ? chosen.label : "empty"}
-                  initial={{ opacity: 0.72, scale: 0.985 }}
-                  animate={{ opacity: 1, scale: 1 }}
-                  transition={{ duration: 0.18 }}
-                  className={`intuition-slot ${!chosen ? "is-awaiting" : ""}`}
+                  className={`intuition-slot intuition-slot-pop ${!chosen ? "is-awaiting" : ""}`}
                 >
                   {chosen ? <HighlightedCode text={chosen.label} /> : t("填入最符合直觉的核心表达")}
-                </motion.span>
+                </span>
                 {ch.suffix && <HighlightedCode text={ch.suffix} />}
               </code>
             </div>
@@ -368,39 +361,33 @@ export function IntuitionPlayPane({
           })}
         </div>
 
-        <AnimatePresence initial={false}>
-          {selectedChoice && (
-            <motion.div
-              key={`${ch.id}-fb-${chosenIdx}`}
-              initial={{ opacity: 0, y: -4 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -4 }}
-              transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
-              className={`intuition-option-feedback ${selectedChoice.isCorrect ? "is-ok" : "is-nudge"}`}
-            >
-              <span className="intuition-feedback-tag">
-                {selectedChoice.isCorrect ? t("✓ 命中直觉") : t("再想一步")}
-              </span>
-              <div className="intuition-feedback-body">
-                <MarkdownContent>{selectedChoice.hint}</MarkdownContent>
-              </div>
-              {selectedChoice.isCorrect && nextUnsolved >= 0 && (
-                <button
-                  type="button"
-                  className="intuition-next-step-btn"
-                  onClick={() => {
-                    playSfx("tab");
-                    setActiveIndex(nextUnsolved);
-                  }}
-                >
-                  {t("下一处直觉")}
-                  <ArrowRight size={13} />
-                </button>
-              )}
-            </motion.div>
-          )}
-        </AnimatePresence>
-      </motion.section>
+        {selectedChoice && (
+          <div
+            key={`${ch.id}-fb-${chosenIdx}`}
+            className={`intuition-option-feedback intuition-feedback-enter ${selectedChoice.isCorrect ? "is-ok" : "is-nudge"}`}
+          >
+            <span className="intuition-feedback-tag">
+              {selectedChoice.isCorrect ? t("✓ 命中直觉") : t("再想一步")}
+            </span>
+            <div className="intuition-feedback-body">
+              <MarkdownContent>{selectedChoice.hint}</MarkdownContent>
+            </div>
+            {selectedChoice.isCorrect && nextUnsolved >= 0 && (
+              <button
+                type="button"
+                className="intuition-next-step-btn"
+                onClick={() => {
+                  playSfx("tab");
+                  setActiveIndex(nextUnsolved);
+                }}
+              >
+                {t("下一处直觉")}
+                <ArrowRight size={13} />
+              </button>
+            )}
+          </div>
+        )}
+      </section>
     );
   }
 
@@ -545,11 +532,7 @@ export function IntuitionPlayPane({
                         }}
                       >
                         {isActive && (
-                          <motion.span
-                            layoutId={`intuition-step-pill-${taskId}`}
-                            className="intuition-step-pill-bg"
-                            transition={{ type: "spring", stiffness: 420, damping: 32 }}
-                          />
+                          <span className="intuition-step-pill-bg" aria-hidden="true" />
                         )}
                         <span className="intuition-step-tab-num">{String(idx + 1).padStart(2, "0")}</span>
                         <span className="intuition-step-tab-title">
