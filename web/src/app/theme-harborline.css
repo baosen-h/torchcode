@@ -2559,6 +2559,44 @@ html[data-theme="light"] .quality-checks td:last-child {
 html[data-theme="light"] .quality-bar-row.current i {
   background: #d94e14;
 }
+html[data-theme="light"] .selection-floating-toolbar {
+  background: rgba(255, 255, 255, 0.96);
+  backdrop-filter: blur(12px);
+  border-color: #cbd5e1;
+  color: #1e293b;
+  box-shadow: 0 12px 32px rgba(15, 23, 42, 0.16);
+}
+html[data-theme="light"] .selection-action-btn {
+  color: #1e293b;
+  border-left-color: #e2e8f0;
+}
+html[data-theme="light"] .selection-action-btn:hover {
+  color: #c2410c;
+}
+html[data-theme="light"] .selection-ask-btn {
+  border-color: #fb923c;
+  background: #fff7ed;
+  color: #c2410c;
+}
+html[data-theme="light"] .selection-ask-btn:hover {
+  border-color: #ea580c;
+  background: #ffedd5;
+  color: #9a3412;
+}
+html[data-theme="light"] .doc-ai-focus-card {
+  border-color: #fdba74;
+  background: #fffbf7;
+}
+html[data-theme="light"] .doc-ai-focus-source {
+  background: #ffffff;
+  border-color: #e2e8f0;
+  color: #475569;
+}
+html[data-theme="light"] .doc-ai-focus-quote {
+  background: #ffffff;
+  border-color: #e2e8f0;
+  color: #0f172a;
+}
 html[data-theme="light"] .wishlist-reply-explain-btn {
   color: #c2410c;
 }
@@ -2566,24 +2604,16 @@ html[data-theme="light"] .wishlist-reply-explain-btn:hover {
   background: #fff7ed;
   color: #9a3412;
 }
-html[data-theme="light"] .wishlist-prompt-modes {
-  background: #f1f5f9;
-  border-color: #cbd5e1;
-}
-html[data-theme="light"] .wishlist-prompt-mode-btn {
-  color: #475569;
-}
-html[data-theme="light"] .wishlist-prompt-mode-btn.is-active {
-  background: #ffffff;
-  color: #0f172a;
-  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.12);
-}
-html[data-theme="light"] .wishlist-explain-chip {
+html[data-theme="light"] .doc-webai-quick-chip {
   background: #f8fafc;
   border-color: #cbd5e1;
   color: #334155;
 }
-html[data-theme="light"] .wishlist-explain-chip.is-active {
+html[data-theme="light"] .doc-webai-quick-chip:hover {
+  border-color: #94a3b8;
+  color: #0f172a;
+}
+html[data-theme="light"] .doc-webai-quick-chip.is-active {
   background: #fff7ed;
   border-color: #ea580c;
   color: #9a3412;

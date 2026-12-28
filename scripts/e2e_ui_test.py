@@ -271,16 +271,17 @@ def test_wishlist_long_feedback_paste_back(page: Page, base_url: str, api_base: 
     page.goto(f"{base_url}/wishlist", wait_until="networkidle")
     page.locator("button.wishlist-commit-main", has_text="E2E 长回复体验反馈测试").first.click()
 
-    # 1. Verify "问 Web AI 解读" on Agent delivery note opens explain mode with full delivery text
+    # 1. Verify "问 Web AI 解读" on Agent delivery note opens unified Web AI modal (.tc-seg-switch)
     explain_btn = page.locator("button.wishlist-reply-explain-btn", has_text="问 Web AI 解读").first
     explain_btn.wait_for(state="visible", timeout=5000)
     explain_btn.click()
+    page.locator("dialog.modal .doc-webai-prompt-details summary").first.click()
     explain_pre = page.locator(".doc-webai-prompt-pre").first
     explain_pre.wait_for(state="visible", timeout=5000)
     explain_prompt = explain_pre.inner_text()
     assert "帮我解读 Agent 这次做了什么" in explain_prompt and "首版上线" in explain_prompt, f"Unexpected explain prompt: {explain_prompt[:180]}"
-    # Switch to Diagram-Explain mode inside WishPromptModal and verify visual style picker + live diagram prompt
-    page.locator(".wishlist-prompt-mode-btn", has_text="图解解读").first.click()
+    # Switch to unified 图解模式 inside WishPromptModal and verify visual style picker + live diagram prompt
+    page.locator("dialog.modal .tc-seg-switch button", has_text="图解模式").first.click()
     page.locator(".webai-visual-card", has_text="极简信息图").first.wait_for(state="visible", timeout=5000)
     page.locator(".webai-visual-card", has_text="极简信息图").first.click()
     page.wait_for_function(
@@ -290,7 +291,7 @@ def test_wishlist_long_feedback_paste_back(page: Page, base_url: str, api_base: 
     page.locator("dialog.modal button[aria-label='关闭'], dialog.modal button[aria-label='Close']").first.click()
     page.locator("dialog.modal").first.wait_for(state="hidden", timeout=5000)
 
-    # 2. Verify highlighting text in Agent delivery note shows floating "问 Web AI 解读这句" pill
+    # 2. Verify highlighting text in Agent delivery note shows unified SelectionFloatingToolbar ("只问这处")
     page.evaluate("""() => {
         const el = document.querySelector('.wishlist-delivery-note');
         if (!el || !el.firstChild) return;
@@ -303,10 +304,10 @@ def test_wishlist_long_feedback_paste_back(page: Page, base_url: str, api_base: 
         const rect = range.getBoundingClientRect();
         el.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, clientX: rect.right, clientY: rect.bottom }));
     }""")
-    sel_pill = page.locator(".wishlist-selection-toolbar button", has_text="问 Web AI 解读这句").first
+    sel_pill = page.locator(".selection-floating-toolbar .selection-ask-btn", has_text="只问这处").first
     sel_pill.wait_for(state="visible", timeout=5000)
     sel_pill.click()
-    quote_box = page.locator(".doc-ai-focus-quote").first
+    quote_box = page.locator(".doc-ai-focus-card .doc-ai-focus-quote").first
     quote_box.wait_for(state="visible", timeout=5000)
     assert "首版上线" in quote_box.inner_text()
     page.locator("dialog.modal button[aria-label='关闭'], dialog.modal button[aria-label='Close']").first.click()
@@ -316,13 +317,13 @@ def test_wishlist_long_feedback_paste_back(page: Page, base_url: str, api_base: 
     ask_btn = page.locator("button", has_text="问 Web AI 完善想法").first
     ask_btn.wait_for(state="visible", timeout=5000)
     ask_btn.click()
-    apply_ta = page.locator(".wishlist-prompt-apply textarea").first
+    apply_ta = page.locator(".doc-webai-inline-box textarea").first
     apply_ta.wait_for(state="visible", timeout=5000)
 
     long_reply = "Web AI 整理后的体验反馈：\n" + ("界面响应流畅、长文本回填无截断报错。" * 280)
     assert len(long_reply) > 4500
     apply_ta.fill(long_reply)
-    page.locator(".wishlist-prompt-apply button", has_text="回填到体验反馈框").first.click()
+    page.locator(".doc-webai-inline-box button", has_text="回填到体验反馈框").first.click()
     page.wait_for_function(
         "(expectedLen) => (document.querySelector('textarea.wishlist-feedback-input')?.value || '').length === expectedLen",
         arg=len(long_reply.strip()),

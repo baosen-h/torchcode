@@ -208,7 +208,8 @@
           "torchcode-build.hwr-finite-stroke-sanitizer",
           "torchcode-build.page-scoped-css-block-partitioner",
           "torchcode-build.wish-explain-prompt-context-selector",
-          "torchcode-build.light-wallpaper-effective-visibility-balance"
+          "torchcode-build.light-wallpaper-effective-visibility-balance",
+          "torchcode-build.selection-toolbar-viewport-clamp"
         ]
       },
       {
@@ -7739,6 +7740,42 @@
           "name": "识别过度白纱遮罩导致的背景看不清问题",
           "enabled": true,
           "code": "res = evaluate_light_wallpaper_balance(0.36, 0.85, 0.96)\nassert res['background_clear'] is False and res['card_crisp'] is True"
+        }
+      ]
+    },
+    {
+      "key": "torchcode-build.selection-toolbar-viewport-clamp",
+      "title": "实现跨页面统一的划选浮条视口防溢界定位算法",
+      "title_en": "Compute Viewport-Clamped Coordinates for a Unified Selection Floating Toolbar",
+      "difficulty": "Easy",
+      "categories": [
+        "Web 开发与数据工程/前端界面与交互设计"
+      ],
+      "description": "在题目、文档与许愿池复用同一个划选浮条 `<SelectionFloatingToolbar />` 时，需要根据选区首尾矩形计算浮条的 `left` 和 `top`，保证不超出视口左右/下边界且空间不足时自动翻到选区上方。请实现 `compute_toolbar_coords(top_rect, bottom_rect, viewport_w, viewport_h, toolbar_w=210, toolbar_h=44, padding=10)`：\n- 输入 `top_rect`、`bottom_rect` 为 `(left, top, width, height)` 元组；\n- 水平居中对齐 `bottom_rect`：`preferred_left = b_left + b_width / 2 - toolbar_w / 2`，再钳制到 `[padding, max(padding, viewport_w - toolbar_w - padding)]`；\n- 优先放下方：`below_top = b_top + b_height + 8`，若 `below_top + toolbar_h + padding <= viewport_h` 则取 `max(padding, below_top)`，否则翻到上方取 `max(padding, t_top - toolbar_h - 8)`；\n- 返回 `{\"left\": round(left, 2), \"top\": round(top, 2), \"placement\": \"below\" | \"above\"}`。\n\n### 函数签名\n```python\ndef compute_toolbar_coords(\n    top_rect: tuple[float, float, float, float],\n    bottom_rect: tuple[float, float, float, float],\n    viewport_w: float,\n    viewport_h: float,\n    toolbar_w: float = 210.0,\n    toolbar_h: float = 44.0,\n    padding: float = 10.0,\n) -> dict:\n    pass\n```\n\n### 行为要求\n- 返回 `left`、`top`（保留 2 位小数）与 `placement`（`\"below\"` 或 `\"above\"`）。",
+      "description_en": "When Problems, Documents, and Wishlist share `<SelectionFloatingToolbar />`, its `(left, top)` position must stay inside the viewport horizontally and flip above the selection when there is not enough room below. Implement `compute_toolbar_coords(top_rect, bottom_rect, viewport_w, viewport_h, toolbar_w=210, toolbar_h=44, padding=10)`:\n- `top_rect` and `bottom_rect` are `(left, top, width, height)` tuples;\n- Center horizontally on `bottom_rect`: `preferred_left = b_left + b_width / 2 - toolbar_w / 2`, clamped to `[padding, max(padding, viewport_w - toolbar_w - padding)]`;\n- Prefer placing below: `below_top = b_top + b_height + 8`; if `below_top + toolbar_h + padding <= viewport_h`, place at `max(padding, below_top)` with `placement='below'`, otherwise flip above to `max(padding, t_top - toolbar_h - 8)` with `placement='above'`;\n- Return `{\"left\": round(left, 2), \"top\": round(top, 2), \"placement\": \"below\" | \"above\"}`.\n\n### Signature\n```python\ndef compute_toolbar_coords(\n    top_rect: tuple[float, float, float, float],\n    bottom_rect: tuple[float, float, float, float],\n    viewport_w: float,\n    viewport_h: float,\n    toolbar_w: float = 210.0,\n    toolbar_h: float = 44.0,\n    padding: float = 10.0,\n) -> dict:\n    pass\n```\n\n### Requirements\n- Return `left`, `top` (rounded to 2 decimals) and `placement` (`\"below\"` or `\"above\"`).",
+      "examples": [
+        {
+          "input": "compute_toolbar_coords((40, 820, 120, 20), (40, 850, 120, 20), 1440, 900)",
+          "output": "{'left': 10.0, 'top': 768.0, 'placement': 'above'}",
+          "explanation": "选区贴近左边缘与底边缘，水平钳制到左边距 10，垂直自动翻到首行上方 820 - 44 - 8 = 768。",
+          "explanation_en": "Near the left and bottom viewport edges: `left` clamps to `10.0` and `top` flips above `top_rect` at `820 - 44 - 8 = 768.0`."
+        }
+      ],
+      "initial_code": "# ✏️ YOUR IMPLEMENTATION HERE\n\ndef compute_toolbar_coords(\n    top_rect: tuple[float, float, float, float],\n    bottom_rect: tuple[float, float, float, float],\n    viewport_w: float,\n    viewport_h: float,\n    toolbar_w: float = 210.0,\n    toolbar_h: float = 44.0,\n    padding: float = 10.0,\n) -> dict:\n    pass\n",
+      "solution": "### 核心思路\n分别按末行矩形居中并做视口左右钳制，按底部剩余高度决定放下方还是翻至首行上方。\n\n### 完整代码\n```python\ndef compute_toolbar_coords(\n    top_rect: tuple[float, float, float, float],\n    bottom_rect: tuple[float, float, float, float],\n    viewport_w: float,\n    viewport_h: float,\n    toolbar_w: float = 210.0,\n    toolbar_h: float = 44.0,\n    padding: float = 10.0,\n) -> dict:\n    _, t_top, _, _ = top_rect\n    b_left, b_top, b_width, b_height = bottom_rect\n    preferred_left = b_left + b_width / 2.0 - toolbar_w / 2.0\n    max_left = max(padding, viewport_w - toolbar_w - padding)\n    left = max(padding, min(max_left, preferred_left))\n    below_top = b_top + b_height + 8.0\n    if below_top + toolbar_h + padding <= viewport_h:\n        top = max(padding, below_top)\n        placement = \"below\"\n    else:\n        top = max(padding, t_top - toolbar_h - 8.0)\n        placement = \"above\"\n    return {\"left\": round(left, 2), \"top\": round(top, 2), \"placement\": placement}\n```\n\n### 复杂度分析\n时间 `O(1)`，空间 `O(1)`。",
+      "solution_en": "### Core Idea\nHorizontally center on the final selection rect with viewport clamping, and place below or flip above the first rect based on remaining vertical space.\n\n### Complete Code\n```python\ndef compute_toolbar_coords(\n    top_rect: tuple[float, float, float, float],\n    bottom_rect: tuple[float, float, float, float],\n    viewport_w: float,\n    viewport_h: float,\n    toolbar_w: float = 210.0,\n    toolbar_h: float = 44.0,\n    padding: float = 10.0,\n) -> dict:\n    _, t_top, _, _ = top_rect\n    b_left, b_top, b_width, b_height = bottom_rect\n    preferred_left = b_left + b_width / 2.0 - toolbar_w / 2.0\n    max_left = max(padding, viewport_w - toolbar_w - padding)\n    left = max(padding, min(max_left, preferred_left))\n    below_top = b_top + b_height + 8.0\n    if below_top + toolbar_h + padding <= viewport_h:\n        top = max(padding, below_top)\n        placement = \"below\"\n    else:\n        top = max(padding, t_top - toolbar_h - 8.0)\n        placement = \"above\"\n    return {\"left\": round(left, 2), \"top\": round(top, 2), \"placement\": placement}\n```\n\n### Complexity Analysis\nTime `O(1)`, space `O(1)`.",
+      "test_cases": [
+        {
+          "id": "clamps_left_and_flips_above_near_bottom",
+          "name": "选区贴近左下角时钳制左边距并翻转到上方",
+          "enabled": true,
+          "code": "res = compute_toolbar_coords((40, 820, 120, 20), (40, 850, 120, 20), 1440, 900)\nassert res == {'left': 10.0, 'top': 768.0, 'placement': 'above'}"
+        },
+        {
+          "id": "centers_below_when_space_available",
+          "name": "中部选区水平居中显示在下方",
+          "enabled": true,
+          "code": "res = compute_toolbar_coords((500, 200, 100, 22), (500, 200, 100, 22), 1440, 900)\nassert res == {'left': 445.0, 'top': 230.0, 'placement': 'below'}"
         }
       ]
     }

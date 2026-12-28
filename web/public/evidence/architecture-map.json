@@ -224,6 +224,20 @@
   ],
   "changes": [
     {
+      "id": "wishlist-unify-webai-modal-and-selection-toolbar",
+      "date": "2026-12-28",
+      "title": {
+        "zh-CN": "全站统一许愿池、题目与文档的划选浮条和「问 Web AI」弹窗 UI",
+        "en": "Unify Wishlist selection floating toolbar and Ask Web AI modal UI with Problems and Documents"
+      },
+      "summary": {
+        "zh-CN": "响应许愿 `21a6fc2021e2` 第 2 轮反馈，将许愿池的划选浮条与「问 Web AI」弹窗与题目页/文档页彻底统一为同一套设计系统：1) 移除手写无样式的 `.wishlist-selection-toolbar`，直接复用共享组件 `<SelectionFloatingToolbar />` 与 `computeSelectionToolbarCoords`（统一「复制」「🤖 只问这处」「×」横排胶囊、智能防溢界与深浅双主题样式），并移除无高亮圆点时的多余左分隔线；2) 将 `WishPromptModal` 全面对齐 `ProblemWebAiModal` / `DocumentWebAiModal`：采用共享 `.tc-seg-switch` 分段切换（解读改动 / 图解模式 / 梳理感受与反馈，记住用户上次选择的文字或图解偏好）、支持「仅问这一处 / 完整交付上下文」范围切换、采用共享 `.doc-ai-focus-card` 聚焦片段卡片、全宽主按钮 `.doc-webai-action-row`、`.doc-webai-status` 状态提示与默认折叠的 `.doc-webai-prompt-details`；3) 顺手清理 `wishlist.css`、`theme-harborline.css` 与 `translations.ts` 中 90+ 行废弃样式与重复词条。",
+        "en": "Addressed Round 2 feedback on wish `21a6fc2021e2` by unifying the Wishlist text-selection toolbar and Ask Web AI modal with Problems and Documents: (1) replaced the hand-rolled unstyled `.wishlist-selection-toolbar` with the shared `<SelectionFloatingToolbar />` + `computeSelectionToolbarCoords` (`Copy` + amber `Ask only this` pill + close button, viewport-clamped and themed for both Dark and Light modes); (2) aligned `WishPromptModal` 1-to-1 with `ProblemWebAiModal` and `DocumentWebAiModal` using shared `.tc-seg-switch` tabs (`Explain Changes` / `Image Mode` / `Refine Feedback` with persisted preference), focused vs. full-context scope switch, shared `.doc-ai-focus-card`, full-width `.doc-webai-action-row` CTA, `.doc-webai-status` banner, and collapsed-by-default `.doc-webai-prompt-details`; (3) deleted 90+ lines of obsolete Wishlist-only CSS and duplicate translation entries."
+      },
+      "problemKey": "torchcode-build.selection-toolbar-viewport-clamp",
+      "problemId": "custom_998ea406699a58bc9689522bfa3164da"
+    },
+    {
       "id": "wishlist-diagram-explain-and-clear-light-wallpaper",
       "date": "2026-12-28",
       "title": {

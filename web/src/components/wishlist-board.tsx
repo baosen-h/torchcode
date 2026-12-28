@@ -5,7 +5,7 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import {
   ArrowLeft,
-  BookOpen,
+  Bot,
   Calendar,
   Check,
   CheckCircle2,
@@ -20,7 +20,6 @@ import {
   Loader2,
   MessageSquarePlus,
   MoreHorizontal,
-  Palette,
   Paperclip,
   PenTool,
   Pencil,
@@ -56,7 +55,15 @@ import { WishlistEmptyIllustration } from "./empty-illustrations";
 import { DialogLoading } from "./loading-state";
 import { MarkdownContent as Markdown } from "./markdown-content";
 import { Modal } from "./ui";
-import type { PromptWishTarget, WishPromptMode } from "./wish-prompt-modal";
+import {
+  SelectionFloatingToolbar,
+  computeSelectionToolbarCoords,
+} from "./selection-toolbar";
+import {
+  loadSavedWishWebAiMode,
+  type PromptWishTarget,
+  type WishPromptMode,
+} from "./wish-prompt-modal";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -284,11 +291,12 @@ export function WishlistBoard({
   const [attachTargetFeedbackId, setAttachTargetFeedbackId] = useState("");
   const [detailSelection, setDetailSelection] = useState<{
     text: string;
-    x: number;
-    y: number;
+    left: number;
+    top: number;
     feedbackId?: string;
     roundNo?: number;
   } | null>(null);
+  const [detailSelectionCopied, setDetailSelectionCopied] = useState(false);
   const detailBodyRef = useRef<HTMLDivElement>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const pageRef = useRef<HTMLElement>(null);
@@ -341,7 +349,7 @@ export function WishlistBoard({
     const clearSelection = () => setDetailSelection(null);
     const onPointerDown = (event: PointerEvent) => {
       const target = event.target as HTMLElement | null;
-      if (target?.closest(".wishlist-selection-toolbar")) return;
+      if (target?.closest(".selection-floating-toolbar")) return;
       setDetailSelection(null);
     };
     const onKeyDown = (event: KeyboardEvent) => {
@@ -387,9 +395,9 @@ export function WishlistBoard({
     const roundHost = anchorEl.closest<HTMLElement>("[data-feedback-id]");
     const feedbackId = roundHost?.dataset.feedbackId || undefined;
     const roundNo = roundHost?.dataset.roundNo ? Number(roundHost.dataset.roundNo) : undefined;
-    const x = Math.min(Math.max(rect.left + rect.width / 2, 110), window.innerWidth - 110);
-    const y = Math.min(rect.bottom + 8, window.innerHeight - 54);
-    setDetailSelection({ text, x, y, feedbackId, roundNo });
+    const { left, top } = computeSelectionToolbarCoords(range, 210);
+    setDetailSelectionCopied(false);
+    setDetailSelection({ text, left, top, feedbackId, roundNo });
   }
 
   function openWishDetail(id: string) {
@@ -1447,24 +1455,14 @@ export function WishlistBoard({
                       <span className="wishlist-label">
                         {t(feedbackList.length > 0 ? "首轮交付说明" : "Agent 交付说明")}
                       </span>
-                      <span className="wishlist-explain-inline-actions">
-                        <button
-                          type="button"
-                          className="text-button wishlist-reply-explain-btn"
-                          onClick={() => void openPrompt(selected, { mode: "explain" })}
-                        >
-                          <BookOpen size={12} aria-hidden="true" />
-                          <span>{t("问 Web AI 解读")}</span>
-                        </button>
-                        <button
-                          type="button"
-                          className="text-button wishlist-reply-explain-btn"
-                          onClick={() => void openPrompt(selected, { mode: "diagram" })}
-                        >
-                          <Palette size={12} aria-hidden="true" />
-                          <span>{t("图解解读")}</span>
-                        </button>
-                      </span>
+                      <button
+                        type="button"
+                        className="text-button wishlist-reply-explain-btn"
+                        onClick={() => void openPrompt(selected, { mode: loadSavedWishWebAiMode() })}
+                      >
+                        <Bot size={13} aria-hidden="true" />
+                        <span>{t("问 Web AI 解读")}</span>
+                      </button>
                     </div>
                     <p className="wishlist-delivery-note">{trimmedNotes}</p>
                   </div>
@@ -2010,28 +2008,14 @@ export function WishlistBoard({
                                       className="text-button wishlist-reply-explain-btn"
                                       onClick={() =>
                                         void openPrompt(selected, {
-                                          mode: "explain",
+                                          mode: loadSavedWishWebAiMode(),
                                           feedbackId: fb.id,
                                           roundNo,
                                         })
                                       }
                                     >
-                                      <BookOpen size={12} aria-hidden="true" />
+                                      <Bot size={13} aria-hidden="true" />
                                       <span>{t("问 Web AI 解读本轮")}</span>
-                                    </button>
-                                    <button
-                                      type="button"
-                                      className="text-button wishlist-reply-explain-btn"
-                                      onClick={() =>
-                                        void openPrompt(selected, {
-                                          mode: "diagram",
-                                          feedbackId: fb.id,
-                                          roundNo,
-                                        })
-                                      }
-                                    >
-                                      <Palette size={12} aria-hidden="true" />
-                                      <span>{t("图解解读")}</span>
                                     </button>
                                   </div>
                                   <p className="wishlist-feedback-reply-text">{replyText}</p>
@@ -2135,49 +2119,33 @@ export function WishlistBoard({
         />
       )}
       {viewMode === "detail" && detailSelection && selected && (
-        <div
-          className="selection-floating-toolbar wishlist-selection-toolbar"
-          role="toolbar"
-          aria-label={t("选中文字快捷解读")}
-          style={{
-            position: "fixed",
-            left: `${detailSelection.x}px`,
-            top: `${detailSelection.y}px`,
-            transform: "translateX(-50%)",
-            zIndex: 60,
+        <SelectionFloatingToolbar
+          left={detailSelection.left}
+          top={detailSelection.top}
+          canHighlight={false}
+          isCopied={detailSelectionCopied}
+          onCopy={() => {
+            void navigator.clipboard.writeText(detailSelection.text).then(
+              () => {
+                setDetailSelectionCopied(true);
+                window.setTimeout(() => setDetailSelectionCopied(false), 1600);
+              },
+              () => toast.error(t("复制失败")),
+            );
           }}
-        >
-          <button
-            type="button"
-            className="selection-toolbar-btn is-primary"
-            onClick={() =>
-              void openPrompt(selected, {
-                mode: "explain",
-                feedbackId: detailSelection.feedbackId,
-                roundNo: detailSelection.roundNo,
-                selection: detailSelection.text,
-              })
-            }
-          >
-            <BookOpen size={13} aria-hidden="true" />
-            <span>{t("问 Web AI 解读这句")}</span>
-          </button>
-          <button
-            type="button"
-            className="selection-toolbar-btn"
-            onClick={() =>
-              void openPrompt(selected, {
-                mode: "diagram",
-                feedbackId: detailSelection.feedbackId,
-                roundNo: detailSelection.roundNo,
-                selection: detailSelection.text,
-              })
-            }
-          >
-            <Palette size={13} aria-hidden="true" />
-            <span>{t("图解这句")}</span>
-          </button>
-        </div>
+          onAskSelection={() =>
+            void openPrompt(selected, {
+              mode: loadSavedWishWebAiMode(),
+              feedbackId: detailSelection.feedbackId,
+              roundNo: detailSelection.roundNo,
+              selection: detailSelection.text,
+            })
+          }
+          onClose={() => {
+            setDetailSelection(null);
+            window.getSelection()?.removeAllRanges();
+          }}
+        />
       )}
       {preview && selected && (
         <WishImageAnnotatorModal

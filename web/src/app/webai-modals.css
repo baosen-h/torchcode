@@ -358,6 +358,38 @@
   flex-wrap: wrap;
   gap: 8px;
 }
+.doc-webai-quick-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.doc-webai-quick-chip {
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border-subtle);
+  background: var(--surface-2);
+  color: var(--ink-1);
+  font-size: 12px;
+  cursor: pointer;
+  transition: border-color 140ms ease, background-color 140ms ease, color 140ms ease;
+}
+.doc-webai-quick-chip:hover {
+  border-color: var(--border-strong);
+  color: var(--ink-0);
+}
+.doc-webai-quick-chip.is-active {
+  border-color: color-mix(in srgb, var(--accent-warm) 55%, var(--border-subtle));
+  background: color-mix(in srgb, var(--accent-warm) 12%, var(--surface-2));
+  color: var(--accent-warm);
+  font-weight: 560;
+}
+.doc-webai-inline-box {
+  display: grid;
+  gap: 10px;
+  margin-top: 4px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border-subtle);
+}
 @media (max-width: 820px) {
   .doc-webai-grid {
     grid-template-columns: 1fr;
