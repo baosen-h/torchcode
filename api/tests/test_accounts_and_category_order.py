@@ -194,6 +194,48 @@ class WorkspaceAccessTests(unittest.TestCase):
             self.assertEqual(response.status_code, 200)
             self.assertEqual([wish["id"] for wish in response.json()["wishes"]], [newest_id, *wish_ids[:-1]])
 
+    def test_reviewer_key_follows_new_wishes_with_live_access(self):
+        owner_headers, _ = self.register(self.owner, "owner", "owner@example.com")
+        admin_url = "/api/wishes/review-access"
+
+        def create(title, status, day):
+            with patch("api.wishes.timestamp", return_value=f"2026-12-{day}T00:00:00.000+00:00"):
+                response = self.owner.post("/api/wishes", headers=owner_headers, json={"title": title, "status": status})
+            return response.json()["created_wish_id"]
+
+        first = create("First wish", "ready", 27)
+        issued = self.owner.post(admin_url, headers=owner_headers, json={"label": "Muse", "wish_ids": [first]})
+        grant = issued.json()
+        self.assertEqual(grant["mode"], "selected")
+        grant_url = f"{admin_url}/{grant['id']}"
+        auth = {"X-API-Key": grant["token"]}
+        with TestClient(self.app, base_url=ORIGIN) as reviewer:
+            def read_ids(path="/api/wish-review"):
+                response = reviewer.get(path, headers=auth)
+                self.assertEqual(response.status_code, 200)
+                return [wish["id"] for wish in response.json()["wishes"]]
+
+            second = create("New wish", "ready", 28)
+            draft = create("Newer draft", "draft", 29)
+            self.assertEqual(read_ids(), [first])
+            updated = self.owner.patch(grant_url, headers=owner_headers, json={"mode": "latest"})
+            self.assertEqual(updated.status_code, 200)
+            self.assertNotIn("token", updated.json())
+            self.assertEqual(read_ids(), [second])
+            self.assertEqual(read_ids("/api/wishes"), [second])
+
+            self.owner.patch(f"/api/wishes/{first}", headers=owner_headers, json={"spec_md": "Edited"})
+            self.assertEqual(read_ids(), [second])
+            self.owner.patch(f"/api/wishes/{draft}", headers=owner_headers, json={"status": "ready"})
+            self.assertEqual(read_ids(), [draft])
+            self.assertEqual(self.owner.patch(grant_url, headers=owner_headers, json={"mode": "all"}).status_code, 200)
+            fourth = create("Future wish", "ready", 30)
+            self.assertCountEqual(read_ids(), [first, second, draft, fourth])
+            self.assertEqual(self.owner.patch(grant_url, headers=owner_headers, json={"wish_ids": [first]}).status_code, 200)
+            self.assertEqual(read_ids(), [first])
+            self.assertEqual(self.owner.delete(grant_url, headers=owner_headers).status_code, 204)
+            self.assertEqual(reviewer.get("/api/wish-review", headers=auth).status_code, 401)
+
     def test_problem_annotations_are_private_to_each_account(self):
         from api.tests.test_problem_annotations import annotation
         owner_headers, _ = self.register(self.owner, "owner", "owner@example.com")

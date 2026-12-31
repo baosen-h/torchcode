@@ -1,0 +1,62 @@
+{
+  "change": {
+    "id": "wish-review-live-access",
+    "date": "2026-12-31",
+    "title": {
+      "zh-CN": "让审阅密钥读取最新许愿",
+      "en": "Let reviewer keys follow new wishes"
+    },
+    "summary": {
+      "zh-CN": "所有者可将密钥设为仅查看最新许愿，或查看所有当前和未来的非草稿许愿。现有密钥可直接更改范围。",
+      "en": "Set a key to follow the latest wish or all current and future non-draft wishes. Update existing keys without rotating them."
+    }
+  },
+  "problem": {
+    "key": "torchcode-build.latest-non-draft-wish",
+    "title": "查找最新的非草稿许愿",
+    "title_en": "Find the Latest Non-Draft Wish",
+    "difficulty": "Easy",
+    "categories": [
+      "Web 开发与数据工程/前端界面与交互设计"
+    ],
+    "description": "返回按创建日期计算的最新非草稿许愿 ID。\n\n### 函数签名\n```python\ndef newest_wish_id(wishes: list[tuple[str, str, str]]) -> str | None:\n    pass\n```\n\n### 行为要求\n- 记录为 (ID, YYYY-MM-DD, 状态)。\n- 跳过草稿。同一天选择字典序最大的 ID。\n- 无可选项时返回 None。\n\n### API 实现步骤\n1. 收集符合条件的 (日期, ID)。\n2. 选取最大元组并返回 ID。",
+    "description_en": "Return the latest non-draft wish ID by creation date.\n\n### Signature\n```python\ndef newest_wish_id(wishes: list[tuple[str, str, str]]) -> str | None:\n    pass\n```\n\n### Requirements\n- Each record contains (ID, YYYY-MM-DD, status).\n- Skip drafts. Break date ties using the lexicographically largest ID.\n- Return None when no entry qualifies.\n\n### API Implementation Steps\n1. Collect eligible (date, ID) pairs.\n2. Read the ID from the maximum pair.",
+    "examples": [
+      {
+        "input": "newest_wish_id([('a', '2026-12-28', 'ready'), ('b', '2026-12-29', 'draft')])",
+        "output": "'a'",
+        "explanation": "b 是草稿。",
+        "explanation_en": "Wish b is a draft."
+      },
+      {
+        "input": "newest_wish_id([('a', '2026-12-28', 'ready'), ('b', '2026-12-28', 'ready')])",
+        "output": "'b'",
+        "explanation": "日期相同，选较大的 ID。",
+        "explanation_en": "The dates match, so the larger ID wins."
+      }
+    ],
+    "initial_code": "# ✏️ YOUR IMPLEMENTATION HERE\n\ndef newest_wish_id(wishes: list[tuple[str, str, str]]) -> str | None:\n    pass\n",
+    "solution": "### 背景与直觉\n日期格式统一时可以直接比较字符串。\n\n### 核心思路与手算推演\n排除草稿之后，按日期和 ID 比较元组。空列表返回 None。\n\n### 完整代码\n```python\ndef newest_wish_id(wishes: list[tuple[str, str, str]]) -> str | None:\n    candidates = [(created_at, wish_id) for wish_id, created_at, status in wishes if status != 'draft']\n    return max(candidates)[1] if candidates else None\n```\n\n### 复杂度分析\n时间 O(n)，空间 O(n)。\n\n### 常见误区\n- 草稿不应进入候选集合。\n\n**一句话记住**：先过滤，再比较日期与 ID。",
+    "solution_en": "### Context & Intuition\nUniform dates can be compared as strings.\n\n### Core Idea & Hand-Worked Trace\nExclude drafts and compare pairs by date, then by ID. If no pairs remain, return None.\n\n### Complete Code\n```python\ndef newest_wish_id(wishes: list[tuple[str, str, str]]) -> str | None:\n    candidates = [(created_at, wish_id) for wish_id, created_at, status in wishes if status != 'draft']\n    return max(candidates)[1] if candidates else None\n```\n\n### Complexity Analysis\nTime O(n), space O(n).\n\n### Common Pitfalls\n- Including drafts changes the result.\n\n**Key Takeaway**: Filter before comparing dates and IDs.",
+    "test_cases": [
+      {
+        "id": "draft",
+        "name": "Skip a newer draft",
+        "enabled": true,
+        "code": "assert newest_wish_id([('a', '2026-12-28', 'ready'), ('b', '2026-12-29', 'draft')]) == 'a'"
+      },
+      {
+        "id": "tie",
+        "name": "Resolve equal dates",
+        "enabled": true,
+        "code": "assert newest_wish_id([('a', '2026-12-28', 'ready'), ('b', '2026-12-28', 'ready')]) == 'b'"
+      },
+      {
+        "id": "empty",
+        "name": "Handle no visible wishes",
+        "enabled": true,
+        "code": "assert newest_wish_id([]) is None"
+      }
+    ]
+  }
+}

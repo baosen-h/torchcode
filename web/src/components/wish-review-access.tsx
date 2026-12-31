@@ -8,11 +8,20 @@ import { SCOPE_LABELS, type Wish } from "@/lib/wishlist-types";
 import { ErrorNotice, Modal } from "./ui";
 import styles from "./wish-review.module.css";
 
+const sharingLabels = {
+  selected: "指定许愿",
+  latest: "仅最新许愿",
+  all: "所有当前和未来许愿",
+} as const;
+
+type SharingMode = keyof typeof sharingLabels;
+
 type Grant = {
   id: string;
   label: string;
   expires_at: number;
   wish_ids: string[];
+  mode: SharingMode;
 };
 
 type IssuedGrant = Grant & { token: string };
@@ -24,6 +33,7 @@ export function WishReviewAccess({ wishes, onClose }: { wishes: Wish[]; onClose:
   const [days, setDays] = useState(30);
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState(() => new Set<string>());
+  const [mode, setMode] = useState<SharingMode>("selected");
   const [issued, setIssued] = useState<IssuedGrant | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [pending, setPending] = useState(true);
@@ -62,25 +72,26 @@ export function WishReviewAccess({ wishes, onClose }: { wishes: Wish[]; onClose:
     setIssued(null);
     setCopied(null);
     setTestedCount(null);
-    const wishIds = [...selected];
+    const selection = { mode, wish_ids: mode === "selected" ? [...selected] : [] };
     try {
       if (editingId) {
         const grant = await api<Grant>(`/wishes/review-access/${editingId}`, {
           method: "PATCH",
-          body: JSON.stringify({ wish_ids: wishIds }),
+          body: JSON.stringify(selection),
         });
         setGrants((current) => current.map((existing) => existing.id === grant.id ? grant : existing));
         setEditingId(null);
       } else {
         const { token, ...grant } = await api<IssuedGrant>("/wishes/review-access", {
           method: "POST",
-          body: JSON.stringify({ label: label.trim(), expires_in_days: days, wish_ids: wishIds }),
+          body: JSON.stringify({ label: label.trim(), expires_in_days: days, ...selection }),
         });
         setGrants((current) => [grant, ...current]);
         setIssued({ ...grant, token });
         setLabel("");
       }
       setSelected(new Set());
+      setMode("selected");
     } catch (error) {
       setError(errorMessage(error));
     } finally {
@@ -91,6 +102,7 @@ export function WishReviewAccess({ wishes, onClose }: { wishes: Wish[]; onClose:
   function editSelection(grant: Grant) {
     setIssued(null);
     setEditingId(grant.id);
+    setMode(grant.mode);
     const grantedIds = new Set(grant.wish_ids);
     setSelected(new Set(availableWishes.filter((wish) => grantedIds.has(wish.id)).map((wish) => wish.id)));
     setQuery("");
@@ -100,6 +112,7 @@ export function WishReviewAccess({ wishes, onClose }: { wishes: Wish[]; onClose:
   function cancelEditing() {
     setEditingId(null);
     setSelected(new Set());
+    setMode("selected");
   }
 
   function toggleWish(wishId: string, checked: boolean) {
@@ -187,7 +200,19 @@ export function WishReviewAccess({ wishes, onClose }: { wishes: Wish[]; onClose:
           </section>
         )}
         {!issued && <form onSubmit={(event) => void save(event)} className={styles.editor}>
-          <fieldset className={styles.selection}>
+          <div className={styles.scope}>
+            <label className={styles.label}>
+              {t("共享范围")}
+              <select className="field" value={mode} disabled={pending} onChange={(event) => setMode(event.target.value as SharingMode)}>
+                <option value="selected">{t(sharingLabels.selected)}</option>
+                <option value="latest">{t(sharingLabels.latest)}</option>
+                <option value="all">{t(sharingLabels.all)}</option>
+              </select>
+            </label>
+            {mode !== "selected" && <p>{t(mode === "latest"
+              ? "每次读取时返回最新创建的非草稿许愿。"
+              : "每次读取时返回所有非草稿许愿，包括之后新增的许愿。")}</p>}
+          {mode === "selected" && <fieldset className={styles.selection}>
             <legend>{t("选择要共享的许愿")} · {selected.size}</legend>
             <div className={styles.search}>
               <Search size={16} aria-hidden="true" />
@@ -218,7 +243,8 @@ export function WishReviewAccess({ wishes, onClose }: { wishes: Wish[]; onClose:
                 </div>
               ))}
             </div>
-          </fieldset>
+          </fieldset>}
+          </div>
           <div className={styles.settings}>
             <h3>{editingId ? grants.find((grant) => grant.id === editingId)?.label : t("新建 API 密钥")}</h3>
             {!editingId && <>
@@ -232,10 +258,9 @@ export function WishReviewAccess({ wishes, onClose }: { wishes: Wish[]; onClose:
                   onChange={(event) => setDays(Number(event.target.value))} />
               </label>
             </>}
-            <p>{t("仅共享选中许愿的标题、正文、分类和状态。")}</p>
             <div className={styles.actions}>
               {editingId && <button type="button" className="button" disabled={pending} onClick={cancelEditing}>{t("取消")}</button>}
-              <button className="button button-primary" type="submit" disabled={pending || testing || !selected.size || (!editingId && !label.trim())}>
+              <button className="button button-primary" type="submit" disabled={pending || testing || (mode === "selected" && !selected.size) || (!editingId && !label.trim())}>
                 {t(editingId ? "保存共享范围" : "创建 API 密钥")}
               </button>
             </div>
@@ -259,7 +284,7 @@ export function WishReviewAccess({ wishes, onClose }: { wishes: Wish[]; onClose:
               <li key={grant.id}>
                 <div>
                   <strong>{grant.label}</strong>
-                  <small>{t("共享 {0} 条许愿", grant.wish_ids.length)} · {t("有效期至 {0}", new Date(grant.expires_at * 1000).toLocaleDateString(locale))}</small>
+                  <small>{grant.mode === "selected" ? t("共享 {0} 条许愿", grant.wish_ids.length) : t(sharingLabels[grant.mode])} · {t("有效期至 {0}", new Date(grant.expires_at * 1000).toLocaleDateString(locale))}</small>
                 </div>
                 <div className={styles.actions}>
                   <button type="button" className="text-button" disabled={pending || testing} onClick={() => editSelection(grant)}>

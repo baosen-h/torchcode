@@ -224,6 +224,20 @@
   ],
   "changes": [
     {
+      "id": "wish-review-live-access",
+      "date": "2026-12-31",
+      "title": {
+        "zh-CN": "让审阅密钥读取最新许愿",
+        "en": "Let reviewer keys follow new wishes"
+      },
+      "summary": {
+        "zh-CN": "所有者可将密钥设为仅查看最新许愿，或查看所有当前和未来的非草稿许愿。现有密钥可直接更改范围。",
+        "en": "Set a key to follow the latest wish or all current and future non-draft wishes. Update existing keys without rotating them."
+      },
+      "problemKey": "torchcode-build.latest-non-draft-wish",
+      "problemId": "custom_3033ebc0cb1d5bfebb0f35d2a68def3e"
+    },
+    {
       "id": "wish-pool-api-key-connectors",
       "date": "2026-12-31",
       "title": {

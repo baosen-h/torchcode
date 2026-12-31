@@ -27,7 +27,7 @@ from uuid import uuid4
 
 from fastapi import APIRouter, HTTPException, Query, Request
 from fastapi.responses import JSONResponse, Response
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 from api.auth import WISH_REVIEW_PATH, WISH_REVIEW_PREFIX, digest, wish_review_key
 from api.library import timestamp
@@ -186,7 +186,14 @@ class WishReorder(BaseModel):
 
 
 class WishReviewSelection(BaseModel):
-    wish_ids: list[str] = Field(min_length=1)
+    wish_ids: list[str] = Field(default_factory=list)
+    mode: Literal["selected", "latest", "all"] = "selected"
+
+    @model_validator(mode="after")
+    def validate_selection(self):
+        if (self.mode == "selected") != bool(self.wish_ids):
+            raise ValueError("Choose wish IDs only for selected-wish access.")
+        return self
 
 
 class WishReviewAccessCreate(WishReviewSelection):
@@ -279,7 +286,8 @@ class WishStore:
                     id TEXT PRIMARY KEY,
                     token_digest TEXT NOT NULL UNIQUE,
                     label TEXT NOT NULL,
-                    expires_at INTEGER NOT NULL
+                    expires_at INTEGER NOT NULL,
+                    mode TEXT NOT NULL DEFAULT 'selected'
                 );
                 CREATE TABLE IF NOT EXISTS wish_review_grant_items (
                     grant_id TEXT NOT NULL REFERENCES wish_review_grants(id) ON DELETE CASCADE,
@@ -289,6 +297,9 @@ class WishStore:
                 CREATE INDEX IF NOT EXISTS wish_review_grant_items_by_wish ON wish_review_grant_items(wish_id);
             """)
             columns = {row["name"] for row in connection.execute("PRAGMA table_info(wishlist_config)")}
+            grant_columns = {row["name"] for row in connection.execute("PRAGMA table_info(wish_review_grants)")}
+            if "mode" not in grant_columns:
+                connection.execute("ALTER TABLE wish_review_grants ADD COLUMN mode TEXT NOT NULL DEFAULT 'selected'")
             if "max_batch_size" not in columns:
                 connection.execute(
                     f"ALTER TABLE wishlist_config ADD COLUMN max_batch_size INTEGER NOT NULL DEFAULT {DEFAULT_BATCH_SIZE}"
@@ -375,7 +386,7 @@ class WishStore:
     def review_access(self) -> list[dict]:
         with self.connection() as connection:
             rows = connection.execute(
-                """SELECT grants.id, grants.label, grants.expires_at, GROUP_CONCAT(items.wish_id) AS wish_ids
+                """SELECT grants.id, grants.label, grants.expires_at, grants.mode, GROUP_CONCAT(items.wish_id) AS wish_ids
                    FROM wish_review_grants AS grants
                    LEFT JOIN wish_review_grant_items AS items ON items.grant_id = grants.id
                    WHERE grants.expires_at > ?
@@ -406,8 +417,8 @@ class WishStore:
             connection.execute("BEGIN IMMEDIATE")
             connection.execute("DELETE FROM wish_review_grants WHERE expires_at <= ?", (now,))
             connection.execute(
-                "INSERT INTO wish_review_grants (id, token_digest, label, expires_at) VALUES (?, ?, ?, ?)",
-                (grant_id, digest(token), body.label.strip(), expires_at),
+                "INSERT INTO wish_review_grants (id, token_digest, label, expires_at, mode) VALUES (?, ?, ?, ?, ?)",
+                (grant_id, digest(token), body.label.strip(), expires_at, body.mode),
             )
             wish_ids = self.replace_review_selection(connection, grant_id, body.wish_ids)
         return {
@@ -415,6 +426,7 @@ class WishStore:
             "token": token,
             "label": body.label.strip(),
             "expires_at": expires_at,
+            "mode": body.mode,
             "wish_ids": wish_ids,
         }
 
@@ -427,7 +439,9 @@ class WishStore:
             ).fetchone()
             if row is None:
                 raise HTTPException(404, "The reviewer key is no longer active.")
-            return dict(row) | {"wish_ids": self.replace_review_selection(connection, grant_id, body.wish_ids)}
+            wish_ids = self.replace_review_selection(connection, grant_id, body.wish_ids)
+            connection.execute("UPDATE wish_review_grants SET mode = ? WHERE id = ?", (body.mode, grant_id))
+            return dict(row) | {"wish_ids": wish_ids, "mode": body.mode}
 
     def revoke_review_access(self, grant_id: str) -> None:
         with self.connection() as connection:
@@ -437,19 +451,26 @@ class WishStore:
         with self.connection() as connection:
             connection.execute("BEGIN")
             grant = connection.execute(
-                "SELECT id FROM wish_review_grants WHERE token_digest = ? AND expires_at > ?",
+                "SELECT id, mode FROM wish_review_grants WHERE token_digest = ? AND expires_at > ?",
                 (token_digest, int(time.time())),
             ).fetchone()
             if grant is None:
                 return None
-            rows = connection.execute(
-                """SELECT wishes.id, wishes.title, wishes.spec_md, wishes.scope, wishes.status, wishes.updated_at
-                   FROM wish_review_grant_items AS items
-                   JOIN wishes ON wishes.id = items.wish_id
-                   WHERE items.grant_id = ? AND wishes.status <> 'draft'
-                   ORDER BY wishes.updated_at DESC, wishes.id""",
-                (grant["id"],),
-            )
+            fields = "wishes.id, wishes.title, wishes.spec_md, wishes.scope, wishes.status, wishes.updated_at"
+            if grant["mode"] == "latest":
+                rows = connection.execute(f"SELECT {fields} FROM wishes WHERE status <> 'draft' "
+                                          "ORDER BY created_at DESC, id DESC LIMIT 1")
+            elif grant["mode"] == "all":
+                rows = connection.execute(f"SELECT {fields} FROM wishes WHERE status <> 'draft' "
+                                          "ORDER BY updated_at DESC, id")
+            else:
+                rows = connection.execute(
+                    f"""SELECT {fields} FROM wish_review_grant_items AS items
+                        JOIN wishes ON wishes.id = items.wish_id
+                        WHERE items.grant_id = ? AND wishes.status <> 'draft'
+                        ORDER BY wishes.updated_at DESC, wishes.id""",
+                    (grant["id"],),
+                )
             return [dict(row) for row in rows]
 
     def running_scopes(self, connection) -> set[str]:
