@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Editor, { loader, type EditorProps, type Monaco, type OnMount } from "@monaco-editor/react";
 import { Bot } from "lucide-react";
+import { useLanguage } from "@/lib/i18n";
 import { useAppTheme } from "@/lib/theme";
 
 loader.config({ paths: { vs: "/editor-assets/vs" } });
@@ -78,6 +79,7 @@ export default function WorkspaceCodeEditor({
   askActionLabel = "问 Web AI：只问这行 / 选中代码",
   ...props
 }: WorkspaceCodeEditorProps) {
+  const { t } = useLanguage();
   const { theme } = useAppTheme();
   const [floating, setFloating] = useState<{
     top: number;
@@ -168,7 +170,9 @@ export default function WorkspaceCodeEditor({
 
       disposablesRef.current.push(
         editor.onDidChangeCursorSelection(syncSelection),
-        editor.onDidScrollChange(() => setFloating(null)),
+        editor.onDidScrollChange(({ scrollLeftChanged, scrollTopChanged }) => {
+          if (scrollLeftChanged || scrollTopChanged) setFloating(null);
+        }),
         editor.onDidBlurEditorText(() => {
           window.setTimeout(() => setFloating(null), 160);
         }),
@@ -218,8 +222,8 @@ export default function WorkspaceCodeEditor({
           <Bot size={13} aria-hidden="true" />
           <span>
             {floating.selection.startLine === floating.selection.endLine
-              ? `只问 L${floating.selection.startLine}`
-              : `只问 L${floating.selection.startLine}–${floating.selection.endLine}`}
+              ? t("只问 L{0}", floating.selection.startLine)
+              : t("只问 L{0}", `${floating.selection.startLine}–${floating.selection.endLine}`)}
           </span>
         </button>
       )}

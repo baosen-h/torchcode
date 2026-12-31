@@ -23,7 +23,7 @@ import time
 import urllib.request
 from pathlib import Path
 
-from playwright.sync_api import Page, sync_playwright
+from playwright.sync_api import Page, expect, sync_playwright
 
 ROOT = Path(__file__).resolve().parents[1]
 WEB_DIR = ROOT / "web"
@@ -801,9 +801,42 @@ def test_problem_studio_painting_persistence(page: Page, base_url: str, _api_bas
                 btn.click()
 
 
+def test_editor_ask_selection_language(page: Page, base_url: str, _api_base: str) -> None:
+    route = f"{base_url}/problems/relu"
+    page.goto(route)
+    try:
+        page.evaluate("localStorage.setItem('torchcode_language', 'en')")
+        page.reload()
+        editor_lines = page.locator(".workspace-code-editor-host .view-lines")
+        editor_lines.click()
+        page.keyboard.press("Control+Home")
+        page.keyboard.press("Shift+End")
+        button = page.locator(".editor-ask-floating")
+        expect(button).to_have_text("Ask only L1")
+
+        page.keyboard.press("Control+Home")
+        page.keyboard.press("Shift+ArrowDown")
+        page.keyboard.press("Shift+End")
+        expect(button).to_have_text("Ask only L1–2")
+        button.click()
+        focus = page.locator(".problem-ai-focus-card")
+        expect(focus.locator(".problem-ai-focus-source")).to_contain_text("L1–2")
+        expect(focus.locator(".problem-ai-focus-quote")).to_have_text("import torch\nimport torch.nn as nn", use_inner_text=True)
+
+        page.evaluate("localStorage.setItem('torchcode_language', 'zh-CN')")
+        page.reload()
+        editor_lines.click()
+        page.keyboard.press("Control+Home")
+        page.keyboard.press("Shift+End")
+        expect(button).to_have_text("只问 L1")
+    finally:
+        page.evaluate("localStorage.setItem('torchcode_language', 'zh-CN')")
+
+
 TESTS = [
     ("overview_cockpit", test_overview_cockpit),
     ("problems_selection_toolbar", test_problems_bank_and_selection_toolbar),
+    ("editor_ask_selection_language", test_editor_ask_selection_language),
     ("problem_studio_painting_persistence", test_problem_studio_painting_persistence),
     ("documents_focused_webai", test_documents_selection_and_focused_webai),
     ("pdf_answer_area_splice_layout_and_selection", test_pdf_answer_area_no_overlap_and_selectable),

@@ -210,7 +210,8 @@
           "torchcode-build.wish-explain-prompt-context-selector",
           "torchcode-build.light-wallpaper-effective-visibility-balance",
           "torchcode-build.selection-toolbar-viewport-clamp",
-          "torchcode-build.localized-standard-title"
+          "torchcode-build.localized-standard-title",
+          "torchcode-build.editor-selection-reference"
         ]
       },
       {
@@ -7831,6 +7832,54 @@
           "name": "No title",
           "enabled": true,
           "code": "assert localized_text({}, 'en') == ''"
+        }
+      ]
+    },
+    {
+      "key": "torchcode-build.editor-selection-reference",
+      "title": "格式化编辑器选区行号",
+      "title_en": "Format an Editor Selection Reference",
+      "difficulty": "Easy",
+      "categories": [
+        "Web 开发与数据工程/前端界面与交互设计"
+      ],
+      "description": "将编辑器中的选区转换为紧凑的行号标签。\n\n### 函数签名\n```python\ndef selection_reference(start_line: int, end_line: int) -> str:\n    pass\n```\n\n### 行为要求\n- 行号从 1 开始，且起点不大于终点。\n- 同一行显示为 `L4`。\n- 多行显示为 `L4–6`，中间使用短破折号。\n\n### API 实现步骤\n1. 比较起点和终点。\n2. 用 f 字符串生成对应的行号标签。",
+      "description_en": "Turn the inclusive line bounds of an editor selection into a compact reference.\n\n### Signature\n```python\ndef selection_reference(start_line: int, end_line: int) -> str:\n    pass\n```\n\n### Requirements\n- The input lines are positive and ordered.\n- A single line is displayed as `L4`.\n- A range is displayed as `L4–6` with an en dash.\n\n### API Implementation Steps\n1. Compare the two bounds.\n2. Format the appropriate reference with an f-string.",
+      "examples": [
+        {
+          "input": "selection_reference(4, 4)",
+          "output": "'L4'",
+          "explanation": "起点和终点都是第 4 行，显示一次行号。",
+          "explanation_en": "Both bounds are line 4, so the reference displays it once."
+        },
+        {
+          "input": "selection_reference(4, 6)",
+          "output": "'L4–6'",
+          "explanation": "选区从第 4 行到第 6 行，保留两个端点。",
+          "explanation_en": "The selection spans lines 4 through 6, so the reference includes both endpoints."
+        }
+      ],
+      "initial_code": "# ✏️ YOUR IMPLEMENTATION HERE\n\ndef selection_reference(start_line: int, end_line: int) -> str:\n    pass\n",
+      "solution": "### 背景与直觉\n紧凑的标签有助于读者确认 Web AI 解释的代码位置。\n\n### 核心思路与手算推演\n标签始终保留选区端点。`(4, 4)` 只显示第 4 行，`(4, 6)` 用短破折号连接两个端点。\n\n### 完整代码\n```python\ndef selection_reference(start_line: int, end_line: int) -> str:\n    if start_line == end_line:\n        return f\"L{start_line}\"\n    return f\"L{start_line}–{end_line}\"\n```\n\n### 复杂度分析\n设端点行号总位数为 `d`，格式化时间和输出空间均为 `O(d)`。\n\n### 常见误区\n- 单行选区不需要重复行号。\n- 区间终点已包含在选区内，无需减一。\n\n**一句话记住**：端点相等时只显示一次。",
+      "solution_en": "### Context & Intuition\nA compact reference shows which code the assistant will explain.\n\n### Core Idea & Hand-Worked Trace\nThe reference preserves both bounds. With `(4, 4)`, display line 4 once. With `(4, 6)`, join the two bounds with an en dash.\n\n### Complete Code\n```python\ndef selection_reference(start_line: int, end_line: int) -> str:\n    if start_line == end_line:\n        return f\"L{start_line}\"\n    return f\"L{start_line}–{end_line}\"\n```\n\n### Complexity Analysis\nFor `d` digits across both bounds, formatting takes `O(d)` time and output space.\n\n### Common Pitfalls\n- A single-line selection displays its line number once.\n- The end line is inclusive, so subtracting one drops part of the selection.\n\n**Key Takeaway**: Display equal bounds once.",
+      "test_cases": [
+        {
+          "id": "single",
+          "name": "Single line",
+          "enabled": true,
+          "code": "assert selection_reference(4, 4) == 'L4'"
+        },
+        {
+          "id": "range",
+          "name": "Inclusive range",
+          "enabled": true,
+          "code": "assert selection_reference(4, 6) == 'L4–6'"
+        },
+        {
+          "id": "adjacent",
+          "name": "Adjacent lines across a digit boundary",
+          "enabled": true,
+          "code": "assert selection_reference(9, 10) == 'L9–10'"
         }
       ]
     }

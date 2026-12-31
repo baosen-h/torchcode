@@ -1586,6 +1586,7 @@ export const ENGLISH: Record<string, string> = {
   "来自我的代码 · L{0}": "From My Code · L{0}",
   "来自我的代码 · L{0}–{1}": "From My Code · L{0}–{1}",
   "问 L{0}": "Ask L{0}",
+  "只问 L{0}": "Ask only L{0}",
   "问 L{0}–{1}": "Ask L{0}–{1}",
   "问 Web AI：只问这行 / 选中代码": "Ask Web AI: Explain This Line / Selection",
   "只针对编辑器中当前行或选中代码向 Web AI 提问（选中代码也会弹出浮窗，或右键菜单）": "Ask Web AI about the current line or selected code in the editor (or right-click selection)",

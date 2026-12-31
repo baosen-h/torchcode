@@ -224,6 +224,20 @@
   ],
   "changes": [
     {
+      "id": "localized-editor-selection-label",
+      "date": "2026-12-31",
+      "title": {
+        "zh-CN": "代码选区提问按钮跟随界面语言",
+        "en": "Localize the editor’s Ask button"
+      },
+      "summary": {
+        "zh-CN": "代码选区的浮动提问按钮现在按界面语言显示单行或多行范围，并将选中的代码传给 Web AI。 编辑器高度变化且未滚动时，按钮仍保持可见。",
+        "en": "The floating Ask button follows the interface language for single-line and multi-line selections. It opens the focused Web AI prompt with the selected code. The button stays visible when the editor changes height with no scroll movement."
+      },
+      "problemKey": "torchcode-build.editor-selection-reference",
+      "problemId": "custom_f60b663df7425c1693b4fa0a85488d4a"
+    },
+    {
       "id": "english-first-authoring-and-standards",
       "date": "2026-12-31",
       "title": {
