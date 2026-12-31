@@ -1,5 +1,664 @@
 [
   {
+    "release": "wish-review-bulk-selection",
+    "rubric": 2,
+    "profile": "windows-local-v2",
+    "date": "2026-12-31T16:26:21+00:00",
+    "chromium": "159.0.8154.113",
+    "course_sha256": "7bf6fed9a08248a9ddb66851cda890b6b0408432543c39ee7baf2a8b73ef5abc",
+    "runs": 9,
+    "dataset_sha256": "9940cfac68f8d6a88e25541e015c3f5cf57e9b065a60d71c32993d025c10918e",
+    "environment": {
+      "platform": "Windows-10-10.0.26300-SP0",
+      "machine": "AMD64",
+      "cpu": "Intel64 Family 6 Model 154 Stepping 3, GenuineIntel",
+      "logical_cpus": 20,
+      "python": "3.11.7",
+      "node": "v24.11.1"
+    },
+    "cache": "cold browser; warmed server routes",
+    "load_only": false,
+    "comparison_id": "wish-review-selection-50a3cb8",
+    "workflow_dataset": "quality-course-v2",
+    "results": {
+      "library-desktop": {
+        "value": 324,
+        "samples": [
+          273,
+          290,
+          308,
+          310,
+          314,
+          317,
+          324,
+          329,
+          373
+        ],
+        "trials": [
+          {
+            "duration_ms": 373
+          },
+          {
+            "duration_ms": 317
+          },
+          {
+            "duration_ms": 314
+          },
+          {
+            "duration_ms": 329
+          },
+          {
+            "duration_ms": 290
+          },
+          {
+            "duration_ms": 310
+          },
+          {
+            "duration_ms": 273
+          },
+          {
+            "duration_ms": 308
+          },
+          {
+            "duration_ms": 324
+          }
+        ],
+        "count": 9,
+        "successes": 9,
+        "failed": []
+      },
+      "problem-desktop": {
+        "value": 287,
+        "samples": [
+          270,
+          274,
+          280,
+          281,
+          285,
+          287,
+          287,
+          305,
+          312
+        ],
+        "trials": [
+          {
+            "duration_ms": 287
+          },
+          {
+            "duration_ms": 305
+          },
+          {
+            "duration_ms": 312
+          },
+          {
+            "duration_ms": 274
+          },
+          {
+            "duration_ms": 280
+          },
+          {
+            "duration_ms": 287
+          },
+          {
+            "duration_ms": 281
+          },
+          {
+            "duration_ms": 270
+          },
+          {
+            "duration_ms": 285
+          }
+        ],
+        "count": 9,
+        "successes": 9,
+        "failed": []
+      },
+      "library-mobile": {
+        "value": 897,
+        "samples": [
+          744,
+          786,
+          818,
+          829,
+          839,
+          850,
+          897,
+          992,
+          1652
+        ],
+        "trials": [
+          {
+            "duration_ms": 1652
+          },
+          {
+            "duration_ms": 786
+          },
+          {
+            "duration_ms": 992
+          },
+          {
+            "duration_ms": 744
+          },
+          {
+            "duration_ms": 839
+          },
+          {
+            "duration_ms": 897
+          },
+          {
+            "duration_ms": 829
+          },
+          {
+            "duration_ms": 850
+          },
+          {
+            "duration_ms": 818
+          }
+        ],
+        "count": 9,
+        "successes": 9,
+        "failed": []
+      },
+      "problem-mobile": {
+        "value": 932,
+        "samples": [
+          811,
+          866,
+          870,
+          893,
+          909,
+          931,
+          932,
+          1086,
+          1115
+        ],
+        "trials": [
+          {
+            "duration_ms": 909
+          },
+          {
+            "duration_ms": 811
+          },
+          {
+            "duration_ms": 870
+          },
+          {
+            "duration_ms": 893
+          },
+          {
+            "duration_ms": 932
+          },
+          {
+            "duration_ms": 866
+          },
+          {
+            "duration_ms": 1086
+          },
+          {
+            "duration_ms": 1115
+          },
+          {
+            "duration_ms": 931
+          }
+        ],
+        "count": 9,
+        "successes": 9,
+        "failed": []
+      },
+      "database-link": {
+        "value": 1,
+        "count": 5,
+        "successes": 5
+      },
+      "database-link-time": {
+        "value": 613,
+        "samples": [
+          516,
+          586,
+          608,
+          613,
+          1242
+        ],
+        "count": 5
+      },
+      "course-link": {
+        "value": 1,
+        "count": 5,
+        "successes": 5
+      },
+      "course-link-time": {
+        "value": 588,
+        "samples": [
+          514,
+          519,
+          526,
+          588,
+          912
+        ],
+        "count": 5
+      },
+      "library-search": {
+        "value": 1,
+        "count": 5,
+        "successes": 5
+      },
+      "library-search-time": {
+        "value": 289,
+        "samples": [
+          267,
+          281,
+          281,
+          289,
+          290
+        ],
+        "count": 5
+      },
+      "mobile-width": {
+        "value": 1,
+        "count": 1,
+        "successes": 1
+      },
+      "draft-save": {
+        "value": 1,
+        "count": 5,
+        "successes": 5
+      },
+      "draft-save-time": {
+        "value": 1103,
+        "samples": [
+          1081,
+          1087,
+          1096,
+          1103,
+          1108
+        ],
+        "count": 5
+      },
+      "run-tests": {
+        "value": 1,
+        "count": 5,
+        "successes": 5
+      },
+      "run-tests-time": {
+        "value": 1193,
+        "samples": [
+          742,
+          1186,
+          1192,
+          1193,
+          1208
+        ],
+        "count": 5
+      },
+      "read-document": {
+        "value": 1,
+        "count": 5,
+        "successes": 5
+      },
+      "read-document-time": {
+        "value": 517,
+        "samples": [
+          432,
+          449,
+          473,
+          517,
+          662
+        ],
+        "count": 5
+      },
+      "auto-preview": {
+        "value": 1.0,
+        "count": 5,
+        "successes": 5
+      },
+      "auto-apply": {
+        "value": 1.0,
+        "count": 5,
+        "successes": 5
+      },
+      "auto-retry": {
+        "value": 1.0,
+        "count": 5,
+        "successes": 5
+      },
+      "auto-reject": {
+        "value": 1.0,
+        "count": 5,
+        "successes": 5
+      },
+      "auto-end-to-end": {
+        "value": 1.0,
+        "count": 5,
+        "successes": 5
+      },
+      "auto-time": {
+        "value": 85,
+        "samples": [
+          65,
+          81,
+          82,
+          85,
+          87
+        ]
+      },
+      "statement": {
+        "value": 1.0,
+        "count": 181,
+        "failed": []
+      },
+      "examples": {
+        "value": 0.6298342541436464,
+        "count": 181,
+        "failed": [
+          "torchcode-build.group-wishes-by-date-key",
+          "torchcode-build.normalize-local-environments",
+          "torchcode-build.select-passed-draft-or-reference",
+          "torchcode-build.paginate-with-clamped-page",
+          "torchcode-build.collapse-recipe-scaffold-sections",
+          "torchcode-build.partition-core-and-boundary-requirements",
+          "torchcode-build.resolve-group-checkbox-state",
+          "torchcode-build.select-adaptive-intuition-checkpoints",
+          "torchcode-build.find-next-unsolved-checkpoint",
+          "torchcode-build.map-intuition-hotkey-action",
+          "torchcode-build.apply-surgical-text-patch",
+          "torchcode-build.dedent-code-window-lines",
+          "torchcode-build.filter-early-exit-guard-returns",
+          "torchcode-build.dedupe-overlapping-taxonomy-topics",
+          "torchcode-build.resolve-valid-python-candidate",
+          "torchcode-build.compute-module-status-badge",
+          "torchcode-build.sanitize-python-raw-docstring",
+          "torchcode-build.discover-subpackage-pythonpaths",
+          "torchcode-build.repair-latex-json-escapes",
+          "torchcode-build.balanced-two-column-module-grid",
+          "torchcode-build.apply-surgical-file-edits",
+          "torchcode-build.visual-explanation-prompt-composer",
+          "torchcode-build.disambiguate-repo-path-chips",
+          "torchcode-build.extract-surrounding-code-window",
+          "torchcode-build.disambiguate-fenced-code-context",
+          "torchcode-build.compact-ellipsis-pagination",
+          "torchcode-build.editor-line-context-window",
+          "torchcode-build.sliding-window-visitor-gate",
+          "torchcode-build.visual-defaults-merge-precedence",
+          "torchcode-build.idempotent-caddy-site-block-rewrite",
+          "torchcode-build.i18n-fallback-category-label",
+          "torchcode-build.channel-counts-and-monogram-initials",
+          "torchcode-build.chat-room-chronological-and-inline-code",
+          "torchcode-build.multi-tab-visitor-presence-dedup",
+          "torchcode-build.whole-site-brand-edition-switch",
+          "torchcode-build.wishlist-feedback-paste-routing",
+          "torchcode-build.document-selection-toolbar-positioning",
+          "torchcode-build.import-reachability-dead-code-audit",
+          "torchcode-build.e2e-suite-result-aggregator",
+          "torchcode-build.pdf-splice-textlayer-shift-and-margin",
+          "torchcode-build.deterministic-e2e-locale-resolution",
+          "torchcode-build.bilingual-webai-prompt-builder",
+          "torchcode-build.answer-area-typography-normalization",
+          "torchcode-build.smart-ink-stroke-refiner",
+          "torchcode-build.import-reachability-pruner",
+          "torchcode-build.one-euro-adaptive-filter",
+          "torchcode-build.scoped-category-export-filter",
+          "torchcode-build.pdf-annotation-splice-offset",
+          "torchcode-build.drawing-prefs-sanitizer",
+          "torchcode-build.suggest-toolbar-skin-cycle",
+          "torchcode-build.pdf-margin-coord-bounds",
+          "torchcode-build.bottom-category-pager-nav",
+          "torchcode-build.problem-drawing-layer-store",
+          "torchcode-build.prune-unused-translation-keys",
+          "torchcode-build.backup-task-drawings-filter",
+          "torchcode-build.wish-round-reply-merge",
+          "torchcode-build.production-readiness-gate",
+          "torchcode-build.studio-drawing-layer-visibility",
+          "torchcode-build.split-pane-ratio-clamp",
+          "torchcode-build.wcag-contrast-ratio-audit",
+          "torchcode-build.css-bundle-route-partitioner",
+          "torchcode-build.responsive-header-wrap-budget",
+          "torchcode-build.light-mode-wallpaper-scrim-luminance",
+          "torchcode-build.hwr-finite-stroke-sanitizer",
+          "torchcode-build.wish-explain-prompt-context-selector",
+          "torchcode-build.light-wallpaper-effective-visibility-balance",
+          "torchcode-build.selection-toolbar-viewport-clamp"
+        ]
+      },
+      "assertions": {
+        "value": 0.9226519337016574,
+        "count": 181,
+        "failed": [
+          "torchcode-build.dedent-code-window-lines",
+          "torchcode-build.dedupe-overlapping-taxonomy-topics",
+          "torchcode-build.resolve-valid-python-candidate",
+          "torchcode-build.sanitize-python-raw-docstring",
+          "torchcode-build.discover-subpackage-pythonpaths",
+          "torchcode-build.repair-latex-json-escapes",
+          "torchcode-build.disambiguate-repo-path-chips",
+          "torchcode-build.disambiguate-fenced-code-context",
+          "torchcode-build.import-reachability-dead-code-audit",
+          "torchcode-build.pdf-splice-textlayer-shift-and-margin",
+          "torchcode-build.studio-drawing-layer-visibility",
+          "torchcode-build.hwr-finite-stroke-sanitizer",
+          "torchcode-build.wish-explain-prompt-context-selector",
+          "torchcode-build.selection-toolbar-viewport-clamp"
+        ]
+      },
+      "reference": {
+        "value": 0.9834254143646409,
+        "count": 181,
+        "failed": [
+          "torchcode-build.env-label-sanitizer-for-compact-modal",
+          "torchcode-build.disambiguate-fenced-code-context",
+          "torchcode-build.bilingual-webai-prompt-builder"
+        ]
+      }
+    }
+  },
+  {
+    "release": "before-wish-review-selection-50a3cb8",
+    "rubric": 2,
+    "profile": "windows-local-v2",
+    "date": "2026-12-31T16:18:20+00:00",
+    "chromium": "159.0.8154.113",
+    "course_sha256": "8f31c99bd6848935a3c829fb013cf398f2df9c7f7de32189adddf9aece615890",
+    "runs": 9,
+    "dataset_sha256": "9940cfac68f8d6a88e25541e015c3f5cf57e9b065a60d71c32993d025c10918e",
+    "environment": {
+      "platform": "Windows-10-10.0.26300-SP0",
+      "machine": "AMD64",
+      "cpu": "Intel64 Family 6 Model 154 Stepping 3, GenuineIntel",
+      "logical_cpus": 20,
+      "python": "3.11.7",
+      "node": "v24.11.1"
+    },
+    "cache": "cold browser; warmed server routes",
+    "load_only": true,
+    "comparison_id": "wish-review-selection-50a3cb8",
+    "workflow_dataset": "quality-course-v2",
+    "results": {
+      "library-desktop": {
+        "value": 362,
+        "samples": [
+          322,
+          336,
+          338,
+          342,
+          354,
+          361,
+          362,
+          364,
+          372
+        ],
+        "trials": [
+          {
+            "duration_ms": 354
+          },
+          {
+            "duration_ms": 336
+          },
+          {
+            "duration_ms": 372
+          },
+          {
+            "duration_ms": 342
+          },
+          {
+            "duration_ms": 338
+          },
+          {
+            "duration_ms": 364
+          },
+          {
+            "duration_ms": 362
+          },
+          {
+            "duration_ms": 322
+          },
+          {
+            "duration_ms": 361
+          }
+        ],
+        "count": 9,
+        "successes": 9,
+        "failed": []
+      },
+      "problem-desktop": {
+        "value": 355,
+        "samples": [
+          283,
+          315,
+          327,
+          337,
+          339,
+          348,
+          355,
+          369,
+          370
+        ],
+        "trials": [
+          {
+            "duration_ms": 315
+          },
+          {
+            "duration_ms": 327
+          },
+          {
+            "duration_ms": 355
+          },
+          {
+            "duration_ms": 369
+          },
+          {
+            "duration_ms": 339
+          },
+          {
+            "duration_ms": 337
+          },
+          {
+            "duration_ms": 370
+          },
+          {
+            "duration_ms": 348
+          },
+          {
+            "duration_ms": 283
+          }
+        ],
+        "count": 9,
+        "successes": 9,
+        "failed": []
+      },
+      "library-mobile": {
+        "value": 1240,
+        "samples": [
+          1022,
+          1116,
+          1119,
+          1142,
+          1149,
+          1177,
+          1240,
+          1323,
+          1809
+        ],
+        "trials": [
+          {
+            "duration_ms": 1809
+          },
+          {
+            "duration_ms": 1240
+          },
+          {
+            "duration_ms": 1323
+          },
+          {
+            "duration_ms": 1149
+          },
+          {
+            "duration_ms": 1119
+          },
+          {
+            "duration_ms": 1177
+          },
+          {
+            "duration_ms": 1022
+          },
+          {
+            "duration_ms": 1142
+          },
+          {
+            "duration_ms": 1116
+          }
+        ],
+        "count": 9,
+        "successes": 9,
+        "failed": []
+      },
+      "problem-mobile": {
+        "value": 2287,
+        "samples": [
+          1149,
+          1284,
+          1513,
+          1609,
+          2175,
+          2220,
+          2287,
+          2308,
+          2446
+        ],
+        "trials": [
+          {
+            "duration_ms": 2220
+          },
+          {
+            "duration_ms": 2287
+          },
+          {
+            "duration_ms": 1149
+          },
+          {
+            "duration_ms": 1284
+          },
+          {
+            "duration_ms": 1513
+          },
+          {
+            "duration_ms": 2308
+          },
+          {
+            "duration_ms": 1609
+          },
+          {
+            "duration_ms": 2175
+          },
+          {
+            "duration_ms": 2446
+          }
+        ],
+        "count": 9,
+        "successes": 9,
+        "failed": []
+      }
+    }
+  },
+  {
     "release": "wish-pool-reviewer-access",
     "rubric": 2,
     "profile": "windows-local-v2",

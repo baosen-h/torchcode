@@ -14,11 +14,12 @@ type SharedWish = {
 };
 
 export function WishReviewView() {
-  const { t } = useLanguage();
+  const { t, locale } = useLanguage();
   const [key, setKey] = useState("");
   const [wishes, setWishes] = useState<SharedWish[] | null>(null);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
+  const formatTime = new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" });
 
   async function open(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -72,7 +73,10 @@ export function WishReviewView() {
           {wishes.map((wish) => (
             <article key={wish.id} className={styles.wish}>
               <h2>{wish.title}</h2>
-              <small>{wish.id} · {wish.scope} · {wish.status}</small>
+              <small>
+                {wish.id} · {wish.scope} · {wish.status} ·{" "}
+                <time dateTime={wish.updated_at} title={t("最近更新")}>{formatTime.format(new Date(wish.updated_at))}</time>
+              </small>
               {wish.spec_md && <pre>{wish.spec_md}</pre>}
             </article>
           ))}

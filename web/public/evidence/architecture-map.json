@@ -224,6 +224,20 @@
   ],
   "changes": [
     {
+      "id": "wish-review-bulk-selection",
+      "date": "2026-12-31",
+      "title": {
+        "zh-CN": "许愿审阅支持全选和按时间查看",
+        "en": "Select and browse wishes for review"
+      },
+      "summary": {
+        "zh-CN": "可一键选择当前所有非草稿许愿，也可搜索后选择匹配项。选项和审阅结果按最近更新时间排序。",
+        "en": "Select all current non-draft wishes or use search to select matching wishes. The selection and review lists show the latest updates first."
+      },
+      "problemKey": "torchcode-build.sort-recent-wishes",
+      "problemId": "custom_4580ef6bb7b55ee18170e1a1bdeb247c"
+    },
+    {
       "id": "wish-pool-reviewer-access",
       "date": "2026-12-31",
       "title": {

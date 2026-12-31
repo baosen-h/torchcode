@@ -27,7 +27,7 @@
 ## Wish Pool Review
 - Browser: `/wish-review`. Enter the reviewer key from the site owner.
 - Automated access: `GET /api/wish-review` with `Authorization: Bearer <reviewer-key>` in a private connector credential. Returns the live title, spec, scope, status, and update time of the wishes shared with that key.
-- The owner can issue and revoke reviewer keys and change which wishes each key can read from `/wishlist`. Keys expire and give read-only access to selected wishes.
+- The owner can issue and revoke reviewer keys and change which wishes each key can read from `/wishlist`. Select all shares the current non-draft wishes. Keys expire and give read-only access to the selected IDs. The API and reviewer page list the most recently updated wishes first.
 
 ## Local Agent Workflow (Wish Pool)
 - Auth (PC-bound, outside git): `python scripts/wish.py auth --url https://torchcode.duckdns.org --token <TORCHCODE_WISH_TOKEN>`

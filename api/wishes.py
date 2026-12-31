@@ -186,7 +186,7 @@ class WishReorder(BaseModel):
 
 
 class WishReviewSelection(BaseModel):
-    wish_ids: list[str] = Field(min_length=1, max_length=100)
+    wish_ids: list[str] = Field(min_length=1)
 
 
 class WishReviewAccessCreate(WishReviewSelection):
@@ -389,17 +389,14 @@ class WishStore:
 
     def replace_review_selection(self, connection, grant_id: str, wish_ids: list[str]) -> list[str]:
         ids = sorted(set(wish_ids))
-        placeholders = ", ".join("?" for _ in ids)
-        count = connection.execute(
-            f"SELECT COUNT(*) FROM wishes WHERE status <> 'draft' AND id IN ({placeholders})", ids,
-        ).fetchone()[0]
-        if count != len(ids):
-            raise HTTPException(422, "Select existing wishes that are out of draft.")
         connection.execute("DELETE FROM wish_review_grant_items WHERE grant_id = ?", (grant_id,))
-        connection.executemany(
-            "INSERT INTO wish_review_grant_items (grant_id, wish_id) VALUES (?, ?)",
-            [(grant_id, wish_id) for wish_id in ids],
+        inserted = connection.executemany(
+            """INSERT INTO wish_review_grant_items (grant_id, wish_id)
+               SELECT ?, id FROM wishes WHERE id = ? AND status <> 'draft'""",
+            ((grant_id, wish_id) for wish_id in ids),
         )
+        if inserted.rowcount != len(ids):
+            raise HTTPException(422, "Select existing wishes that are out of draft.")
         return ids
 
     def issue_review_access(self, body: WishReviewAccessCreate) -> dict:
@@ -452,7 +449,7 @@ class WishStore:
                    FROM wish_review_grant_items AS items
                    JOIN wishes ON wishes.id = items.wish_id
                    WHERE items.grant_id = ? AND wishes.status <> 'draft'
-                   ORDER BY wishes.rank, wishes.id""",
+                   ORDER BY wishes.updated_at DESC, wishes.id""",
                 (grant["id"],),
             )
             return [dict(row) for row in rows]

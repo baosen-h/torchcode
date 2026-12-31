@@ -3,7 +3,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { api, apiResponse, errorMessage } from "@/lib/api";
 import { useLanguage } from "@/lib/i18n";
-import type { Wish } from "@/lib/wishlist-types";
+import { SCOPE_LABELS, type Wish } from "@/lib/wishlist-types";
 import { ErrorNotice, Modal } from "./ui";
 import styles from "./wish-review.module.css";
 
@@ -22,14 +22,19 @@ export function WishReviewAccess({ wishes, onClose }: { wishes: Wish[]; onClose:
   const [label, setLabel] = useState("");
   const [days, setDays] = useState(30);
   const [query, setQuery] = useState("");
-  const [selected, setSelected] = useState<string[]>([]);
+  const [selected, setSelected] = useState(() => new Set<string>());
   const [issued, setIssued] = useState<IssuedGrant | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [pending, setPending] = useState(true);
   const [copied, setCopied] = useState(false);
   const [error, setError] = useState("");
-  const availableWishes = wishes.filter((wish) => wish.status !== "draft");
-  const matchingWishes = availableWishes.filter((wish) => wish.title.toLowerCase().includes(query.trim().toLowerCase()));
+  const search = query.trim().toLowerCase();
+  const availableWishes = wishes.filter((wish) => wish.status !== "draft")
+    .sort((a, b) => b.updated_at.localeCompare(a.updated_at) || a.id.localeCompare(b.id));
+  const matchingWishes = availableWishes.filter((wish) => [wish.title, wish.scope, t(SCOPE_LABELS[wish.scope])]
+    .some((term) => term.toLowerCase().includes(search)));
+  const allMatchingSelected = matchingWishes.every((wish) => selected.has(wish.id));
+  const formatTime = new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" });
 
   useEffect(() => {
     const controller = new AbortController();
@@ -52,24 +57,25 @@ export function WishReviewAccess({ wishes, onClose }: { wishes: Wish[]; onClose:
     setError("");
     setIssued(null);
     setCopied(false);
+    const wishIds = [...selected];
     try {
       if (editingId) {
         const grant = await api<Grant>(`/wishes/review-access/${editingId}`, {
           method: "PATCH",
-          body: JSON.stringify({ wish_ids: selected }),
+          body: JSON.stringify({ wish_ids: wishIds }),
         });
         setGrants((current) => current.map((existing) => existing.id === grant.id ? grant : existing));
         setEditingId(null);
       } else {
         const { token, ...grant } = await api<IssuedGrant>("/wishes/review-access", {
           method: "POST",
-          body: JSON.stringify({ label: label.trim(), expires_in_days: days, wish_ids: selected }),
+          body: JSON.stringify({ label: label.trim(), expires_in_days: days, wish_ids: wishIds }),
         });
         setGrants((current) => [grant, ...current]);
         setIssued({ ...grant, token });
         setLabel("");
       }
-      setSelected([]);
+      setSelected(new Set());
     } catch (error) {
       setError(errorMessage(error));
     } finally {
@@ -79,14 +85,24 @@ export function WishReviewAccess({ wishes, onClose }: { wishes: Wish[]; onClose:
 
   function editSelection(grant: Grant) {
     setEditingId(grant.id);
-    setSelected(availableWishes.filter((wish) => grant.wish_ids.includes(wish.id)).map((wish) => wish.id));
+    const grantedIds = new Set(grant.wish_ids);
+    setSelected(new Set(availableWishes.filter((wish) => grantedIds.has(wish.id)).map((wish) => wish.id)));
     setQuery("");
     setError("");
   }
 
   function cancelEditing() {
     setEditingId(null);
-    setSelected([]);
+    setSelected(new Set());
+  }
+
+  function toggleWish(wishId: string, checked: boolean) {
+    setSelected((current) => {
+      const next = new Set(current);
+      if (checked) next.add(wishId);
+      else next.delete(wishId);
+      return next;
+    });
   }
 
   async function revoke(id: string) {
@@ -165,23 +181,31 @@ export function WishReviewAccess({ wishes, onClose }: { wishes: Wish[]; onClose:
             </label>
           </div>}
           <fieldset className={styles.selection}>
-            <legend>{t("选择要共享的许愿")} · {selected.length}</legend>
+            <legend>{t("选择要共享的许愿")} · {selected.size}</legend>
             <input className="field" type="search" aria-label={t("搜索许愿标题或模块…")} placeholder={t("搜索许愿标题或模块…")}
               value={query} onChange={(event) => setQuery(event.target.value)} />
+            <div className={styles.selectionActions}>
+              <small>{t("最近更新")}</small>
+              <button type="button" className="text-button" disabled={pending || allMatchingSelected}
+                onClick={() => setSelected((current) => new Set([...current, ...matchingWishes.map((wish) => wish.id)]))}>
+                {t(search ? "全选当前列表" : "全选")}
+              </button>
+              <button type="button" className="text-button" disabled={pending || !selected.size}
+                onClick={() => setSelected(new Set())}>
+                {t("清空选择")}
+              </button>
+            </div>
             <div className={styles.choices}>
+              {matchingWishes.length === 0 && !pending && <p>{t("没有匹配的许愿。")}</p>}
               {matchingWishes.map((wish) => (
-                <label key={wish.id}>
-                  <input
-                    type="checkbox"
-                    checked={selected.includes(wish.id)}
-                    disabled={!selected.includes(wish.id) && selected.length >= 100}
-                    onChange={(event) => {
-                      const checked = event.target.checked;
-                      setSelected((current) => checked ? [...current, wish.id] : current.filter((id) => id !== wish.id));
-                    }}
-                  />
-                  <span>{wish.title}</span>
-                </label>
+                <div key={wish.id} className={styles.choice}>
+                  <label>
+                    <input type="checkbox" checked={selected.has(wish.id)} disabled={pending}
+                      onChange={(event) => toggleWish(wish.id, event.target.checked)} />
+                    <span>{wish.title}</span>
+                  </label>
+                  <time dateTime={wish.updated_at}>{formatTime.format(new Date(wish.updated_at))}</time>
+                </div>
               ))}
             </div>
           </fieldset>
@@ -191,7 +215,7 @@ export function WishReviewAccess({ wishes, onClose }: { wishes: Wish[]; onClose:
             ) : (
               <a className="text-button" href="/wish-review">{t("查看审阅页面")}</a>
             )}
-            <button className="button button-primary" type="submit" disabled={pending || !selected.length || (!editingId && !label.trim())}>
+            <button className="button button-primary" type="submit" disabled={pending || !selected.size || (!editingId && !label.trim())}>
               {t(editingId ? "保存共享范围" : "签发审阅密钥")}
             </button>
           </div>

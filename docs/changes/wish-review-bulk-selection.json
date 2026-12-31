@@ -1,0 +1,62 @@
+{
+  "change": {
+    "id": "wish-review-bulk-selection",
+    "date": "2026-12-31",
+    "title": {
+      "zh-CN": "许愿审阅支持全选和按时间查看",
+      "en": "Select and browse wishes for review"
+    },
+    "summary": {
+      "zh-CN": "可一键选择当前所有非草稿许愿，也可搜索后选择匹配项。选项和审阅结果按最近更新时间排序。",
+      "en": "Select all current non-draft wishes or use search to select matching wishes. The selection and review lists show the latest updates first."
+    }
+  },
+  "problem": {
+    "key": "torchcode-build.sort-recent-wishes",
+    "title": "按更新时间排列许愿",
+    "title_en": "Sort Wishes by Last Update",
+    "difficulty": "Easy",
+    "categories": [
+      "Web 开发与数据工程/前端界面与交互设计"
+    ],
+    "description": "返回按更新时间排列的许愿 ID。\n\n### 函数签名\n```python\ndef recent_wish_ids(wishes: list[tuple[str, str]]) -> list[str]:\n    pass\n```\n\n### 行为要求\n- 输入为 (ID, 更新时间) 元组列表，时间格式统一为 UTC 的 YYYY-MM-DDTHH:MM:SSZ。\n- 最新的时间排在最前。时间相同按 ID 升序。\n- 不修改输入。\n\n### API 实现步骤\n1. 复制并按 ID 排序。\n2. 按更新时间稳定排序，再提取 ID。",
+    "description_en": "Return wish IDs ordered by last update.\n\n### Signature\n```python\ndef recent_wish_ids(wishes: list[tuple[str, str]]) -> list[str]:\n    pass\n```\n\n### Requirements\n- Each input tuple holds an ID and a UTC timestamp in YYYY-MM-DDTHH:MM:SSZ format.\n- Put the latest timestamp first. Break ties by ascending ID.\n- Leave the input list unchanged.\n\n### API Implementation Steps\n1. Copy and sort by ID.\n2. Stably sort by timestamp and collect the IDs.",
+    "examples": [
+      {
+        "input": "recent_wish_ids([('b', '2026-12-30T09:00:00Z'), ('a', '2026-12-31T09:00:00Z')])",
+        "output": "['a', 'b']",
+        "explanation": "a 的更新时间更晚。",
+        "explanation_en": "Wish a was updated later."
+      },
+      {
+        "input": "recent_wish_ids([('b', '2026-12-31T09:00:00Z'), ('a', '2026-12-31T09:00:00Z')])",
+        "output": "['a', 'b']",
+        "explanation": "两个时间相同，按 ID 排序。",
+        "explanation_en": "Both timestamps match, so IDs determine the order."
+      }
+    ],
+    "initial_code": "# ✏️ YOUR IMPLEMENTATION HERE\n\ndef recent_wish_ids(wishes: list[tuple[str, str]]) -> list[str]:\n    pass\n",
+    "solution": "### 背景与直觉\n相同格式的 UTC 时间字符串可以直接比较。\n\n### 核心思路与手算推演\n先按 ID 排序。再按时间降序稳定排序，相同时间的条目保留上一轮的 ID 顺序。\n\n### 完整代码\n```python\ndef recent_wish_ids(wishes: list[tuple[str, str]]) -> list[str]:\n    ordered = sorted(wishes, key=lambda wish: wish[0])\n    ordered.sort(key=lambda wish: wish[1], reverse=True)\n    return [wish_id for wish_id, _ in ordered]\n```\n\n### 复杂度分析\n时间 O(n log n)，空间 O(n)。\n\n### 常见误区\n- 以降序同时比较时间和 ID 会反转并列项。\n\n**一句话记住**：先排并列规则，再用稳定排序处理主规则。",
+    "solution_en": "### Context & Intuition\nUTC timestamps in a uniform format can be compared directly.\n\n### Core Idea & Hand-Worked Trace\nSort by ID first. A stable descending timestamp sort preserves that ID order for ties.\n\n### Complete Code\n```python\ndef recent_wish_ids(wishes: list[tuple[str, str]]) -> list[str]:\n    ordered = sorted(wishes, key=lambda wish: wish[0])\n    ordered.sort(key=lambda wish: wish[1], reverse=True)\n    return [wish_id for wish_id, _ in ordered]\n```\n\n### Complexity Analysis\nTime O(n log n), space O(n).\n\n### Common Pitfalls\n- Sorting timestamps and IDs both in reverse would reverse the tie order.\n\n**Key Takeaway**: Apply the tie-breaker before the stable sort on the primary key.",
+    "test_cases": [
+      {
+        "id": "recent",
+        "name": "Put the newest wish first",
+        "enabled": true,
+        "code": "assert recent_wish_ids([('b', '2026-12-30T09:00:00Z'), ('a', '2026-12-31T09:00:00Z')]) == ['a', 'b']"
+      },
+      {
+        "id": "tie",
+        "name": "Resolve equal timestamps by ID",
+        "enabled": true,
+        "code": "wishes = [('b', '2026-12-31T09:00:00Z'), ('a', '2026-12-31T09:00:00Z')]\nassert recent_wish_ids(wishes) == ['a', 'b']\nassert wishes == [('b', '2026-12-31T09:00:00Z'), ('a', '2026-12-31T09:00:00Z')]"
+      },
+      {
+        "id": "empty",
+        "name": "Handle an empty list",
+        "enabled": true,
+        "code": "assert recent_wish_ids([]) == []"
+      }
+    ]
+  }
+}

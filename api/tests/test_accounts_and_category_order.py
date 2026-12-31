@@ -11,6 +11,7 @@ from PIL import Image
 from api.auth import AccountStore
 from api.library import LibraryStore
 from api.main import create_app
+from api.wishes import wish_store_for
 
 
 ORIGIN = "https://practice.example"
@@ -71,8 +72,6 @@ class WorkspaceAccessTests(unittest.TestCase):
         self.assertEqual(self.owner.delete(f"/api/wishes/{wish_id}", headers=owner_headers).status_code, 200)
 
     def test_reviewer_key_is_scoped_read_only_and_revocable(self):
-        from api.wishes import wish_store_for
-
         admin_url = "/api/wishes/review-access"
         feed_url = "/api/wish-review"
         owner_headers, _ = self.register(self.owner, "owner", "owner@example.com")
@@ -146,6 +145,39 @@ class WorkspaceAccessTests(unittest.TestCase):
             expired_auth = {"Authorization": "Bearer " + expiring["token"]}
             self.assertEqual(reviewer.get(feed_url, headers=expired_auth).status_code, 401)
             self.assertEqual(self.owner.get(admin_url).json()["grants"], [])
+
+    def test_reviewer_bulk_selection_lists_newest_updates_first(self):
+        owner_headers, _ = self.register(self.owner, "owner", "owner@example.com")
+        wish_ids = [f"{index:012x}" for index in range(101)]
+        earlier = "2026-12-30T10:00:00.000+00:00"
+        later = "2026-12-31T10:00:00.000+00:00"
+        newest_id = wish_ids[-1]
+        draft_id = "draft"
+        store = wish_store_for(self.database)
+        with store.connection() as db:
+            db.executemany(
+                "INSERT INTO wishes (id, title, rank, status, created_at, updated_at) VALUES (?, ?, ?, 'ready', ?, ?)",
+                [(wish_id, wish_id, index, earlier, later if wish_id == newest_id else earlier)
+                 for index, wish_id in enumerate(wish_ids)],
+            )
+            db.execute("INSERT INTO wishes (id, title, created_at, updated_at) VALUES (?, 'Draft', ?, ?)",
+                       (draft_id, earlier, later))
+
+        admin_url = "/api/wishes/review-access"
+        issued = self.owner.post(admin_url, headers=owner_headers, json={"label": "All wishes", "wish_ids": wish_ids})
+        self.assertEqual(issued.status_code, 201)
+        grant = issued.json()
+        self.assertEqual(grant["wish_ids"], wish_ids)
+        invalid = self.owner.patch(f"{admin_url}/{grant['id']}", headers=owner_headers,
+                                   json={"wish_ids": [wish_ids[0], draft_id]})
+        self.assertEqual(invalid.status_code, 422)
+
+        self.owner.post("/api/wishes", headers=owner_headers, json={"title": "Later wish", "status": "ready"})
+        with TestClient(self.app, base_url=ORIGIN) as reviewer:
+            auth = {"Authorization": "Bearer " + grant["token"]}
+            response = reviewer.get("/api/wish-review", headers=auth)
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual([wish["id"] for wish in response.json()["wishes"]], [newest_id, *wish_ids[:-1]])
 
     def test_problem_annotations_are_private_to_each_account(self):
         from api.tests.test_problem_annotations import annotation

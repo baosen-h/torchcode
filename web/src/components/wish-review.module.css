@@ -28,18 +28,50 @@
   border-radius: 0.5rem;
 }
 
+.selectionActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.5rem 0;
+}
+
+.selectionActions small {
+  margin-inline-end: auto;
+  color: var(--muted);
+}
+
+.selectionActions button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
 .choices {
   max-height: 12rem;
   overflow: auto;
 }
 
-.choices label,
+.choice,
 .grants li {
   display: flex;
   align-items: center;
   gap: 0.65rem;
   padding: 0.4rem 0;
   overflow-wrap: anywhere;
+}
+
+.choice label {
+  display: flex;
+  align-items: center;
+  flex: 1;
+  min-width: 0;
+  gap: 0.65rem;
+}
+
+.choice time {
+  flex: none;
+  color: var(--muted);
+  font-size: 0.75rem;
 }
 
 .grants {
