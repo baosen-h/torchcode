@@ -23,13 +23,13 @@ from starlette.concurrency import run_in_threadpool
 
 sys.path.append(str(Path(__file__).resolve().parent.parent))
 
-from api.auth import AccountStore, add_authentication, configured_origin
+from api.auth import AccountStore, WISH_REVIEW_PATH, add_authentication, configured_origin
 from api.problem_annotations import (
     ProblemAnnotation,
     ProblemDrawingsPayload,
     create_problem_annotations_router,
 )
-from api.wishes import WISH_REVIEW_PATH, create_wish_review_router, create_wish_router, load_visual_assets_payload, wish_agent_token, wish_store_for
+from api.wishes import create_wish_review_router, create_wish_router, load_visual_assets_payload, wish_agent_token, wish_store_for
 from api.custom_runner import run_custom_code, run_builtin_code as execute_code
 from api.demo_hub import DemoHub, create_demo_router
 from api.environments import EnvironmentManager, EnvironmentBusyError
@@ -846,6 +846,13 @@ def create_app(database_path=None, environment_manager=None):
                 "local_companion_runner",
                 "bilingual_zh_en_ui",
             ],
+            "wish_review_access": {
+                "method": "GET",
+                "endpoint": WISH_REVIEW_PATH,
+                "api_key_header": "X-API-Key",
+                "supports_bearer": True,
+                "read_only": True,
+            },
             "local_companion": {
                 "command": "python scripts/torchcode_local.py",
                 "url": "http://127.0.0.1:4190",

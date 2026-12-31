@@ -95,6 +95,7 @@ class WorkspaceAccessTests(unittest.TestCase):
             agent_headers = {"Authorization": f"Bearer {AGENT_TOKEN}"}
             self.assertEqual(reviewer.post(admin_url, headers=agent_headers, json=body).status_code, 403)
             self.assertEqual(reviewer.get(feed_url, headers=agent_headers).status_code, 401)
+            self.assertIn("config", reviewer.get("/api/wishes", headers=agent_headers).json())
 
             issued = self.owner.post(admin_url, headers=owner_headers, json=body)
             self.assertEqual(issued.status_code, 201)
@@ -109,7 +110,6 @@ class WorkspaceAccessTests(unittest.TestCase):
 
             self.assertEqual(reviewer.get(feed_url, params={"token": token}).status_code, 401)
             self.assertEqual(reviewer.get(feed_url, headers={**auth, "Origin": DEMO_ORIGIN}).status_code, 403)
-            self.assertEqual(reviewer.get("/api/wishes", headers=auth).status_code, 403)
             self.assertEqual(reviewer.get(admin_url, headers=auth).status_code, 403)
             self.assertEqual(reviewer.post("/api/wishes/claim", headers=auth, json={"model": "reviewer"}).status_code, 403)
             self.assertEqual(reviewer.post(feed_url, headers={**auth, "Origin": ORIGIN}).status_code, 405)
@@ -119,6 +119,20 @@ class WorkspaceAccessTests(unittest.TestCase):
             [wish] = feed.json()["wishes"]
             self.assertEqual(wish["id"], shared)
             self.assertEqual(set(wish), {"id", "title", "spec_md", "scope", "status", "updated_at"})
+
+            key_header = {"X-API-Key": token}
+            for path in (feed_url, "/api/wishes"):
+                for headers in (auth, key_header, {"Authorization": token}):
+                    response = reviewer.get(path, headers=headers)
+                    self.assertEqual(response.status_code, 200)
+                    self.assertEqual(response.json(), feed.json())
+                    self.assertIn("no-store", response.headers["Cache-Control"])
+                self.assertEqual(reviewer.get(path, headers={**auth, **key_header}).status_code, 401)
+                self.assertEqual(reviewer.get(path, headers={**key_header, "Origin": DEMO_ORIGIN}).status_code, 403)
+                self.assertEqual(reviewer.get(path, headers={"X-API-Key": "invalid"}).status_code, 401)
+            self.assertEqual(reviewer.get(admin_url, headers=key_header).status_code, 401)
+            self.assertEqual(reviewer.post("/api/wishes/claim", headers={**key_header, "Origin": ORIGIN},
+                                           json={"model": "reviewer"}).status_code, 401)
 
             self.owner.patch(f"/api/wishes/{shared}", headers=owner_headers, json={"spec_md": "Updated"})
             self.assertEqual(reviewer.get(feed_url, headers=auth).json()["wishes"][0]["spec_md"], "Updated")
@@ -137,6 +151,7 @@ class WorkspaceAccessTests(unittest.TestCase):
             self.assertEqual(self.member.delete(grant_url, headers=member_headers).status_code, 403)
             self.assertEqual(self.owner.delete(grant_url, headers=owner_headers).status_code, 204)
             self.assertEqual(reviewer.get(feed_url, headers=auth).status_code, 401)
+            self.assertEqual(reviewer.get("/api/wishes", headers=key_header).status_code, 401)
 
             self.owner.patch(f"/api/wishes/{shared}", headers=owner_headers, json={"status": "ready"})
             expiring = self.owner.post(admin_url, headers=owner_headers, json=body).json()

@@ -213,7 +213,8 @@
           "torchcode-build.localized-standard-title",
           "torchcode-build.editor-selection-reference",
           "torchcode-build.filter-shared-wishes",
-          "torchcode-build.sort-recent-wishes"
+          "torchcode-build.sort-recent-wishes",
+          "torchcode-build.read-key-header"
         ]
       },
       {
@@ -7978,6 +7979,54 @@
           "name": "Handle an empty list",
           "enabled": true,
           "code": "assert recent_wish_ids([]) == []"
+        }
+      ]
+    },
+    {
+      "key": "torchcode-build.read-key-header",
+      "title": "读取连接器的密钥请求头",
+      "title_en": "Read a Connector Key Header",
+      "difficulty": "Easy",
+      "categories": [
+        "Web 开发与数据工程/前端界面与交互设计"
+      ],
+      "description": "从已经规范化名称的请求头字典读取值。\n\n### 函数签名\n```python\ndef key_header(headers: dict[str, str]) -> str:\n    pass\n```\n\n### 行为要求\n- 读取 X-API-Key，并移除首尾空白。\n- 缺少请求头时返回空字符串。\n\n### API 实现步骤\n1. 使用 dict.get 读取指定字段。\n2. 使用 str.strip 清理空白。",
+      "description_en": "Read a value from request headers with normalized names.\n\n### Signature\n```python\ndef key_header(headers: dict[str, str]) -> str:\n    pass\n```\n\n### Requirements\n- Read X-API-Key and trim leading and trailing whitespace.\n- Return an empty string when the header is absent.\n\n### API Implementation Steps\n1. Use dict.get to look up the header.\n2. Use str.strip to trim whitespace.",
+      "examples": [
+        {
+          "input": "key_header({'X-API-Key': ' demo '})",
+          "output": "'demo'",
+          "explanation": "去掉首尾空白。",
+          "explanation_en": "Trim the surrounding spaces."
+        },
+        {
+          "input": "key_header({})",
+          "output": "''",
+          "explanation": "缺少请求头。",
+          "explanation_en": "The header is absent."
+        }
+      ],
+      "initial_code": "# ✏️ YOUR IMPLEMENTATION HERE\n\ndef key_header(headers: dict[str, str]) -> str:\n    pass\n",
+      "solution": "### 背景与直觉\n字典默认值让缺失字段和普通值走同一路径。\n\n### 核心思路与手算推演\n获取字段或空字符串，然后清理空白。\n\n### 完整代码\n```python\ndef key_header(headers: dict[str, str]) -> str:\n    return headers.get('X-API-Key', '').strip()\n```\n\n### 复杂度分析\n长度为 n 的值需要 O(n) 时间和 O(n) 输出空间。\n\n### 常见误区\n- 直接索引在字段缺失时抛出异常。\n\n**一句话记住**：先取默认值，再移除空白。",
+      "solution_en": "### Context & Intuition\nA string default gives both cases the same formatting step.\n\n### Core Idea & Hand-Worked Trace\nRead the value with an empty-string default, then trim it.\n\n### Complete Code\n```python\ndef key_header(headers: dict[str, str]) -> str:\n    return headers.get('X-API-Key', '').strip()\n```\n\n### Complexity Analysis\nA value of length n takes O(n) time and O(n) output space.\n\n### Common Pitfalls\n- Direct indexing raises an exception when the header is absent.\n\n**Key Takeaway**: Read with a default, then trim.",
+      "test_cases": [
+        {
+          "id": "trim",
+          "name": "Trim the key",
+          "enabled": true,
+          "code": "assert key_header({'X-API-Key': '\\t demo '}) == 'demo'"
+        },
+        {
+          "id": "absent",
+          "name": "Handle missing header",
+          "enabled": true,
+          "code": "assert key_header({'Content-Type': 'application/json'}) == ''"
+        },
+        {
+          "id": "blank",
+          "name": "Handle whitespace-only header",
+          "enabled": true,
+          "code": "assert key_header({'X-API-Key': '  '}) == ''"
         }
       ]
     }

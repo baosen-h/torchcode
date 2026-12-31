@@ -29,7 +29,7 @@ from fastapi import APIRouter, HTTPException, Query, Request
 from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel, Field
 
-from api.auth import digest
+from api.auth import WISH_REVIEW_PATH, WISH_REVIEW_PREFIX, digest, wish_review_key
 from api.library import timestamp
 
 WishStatus = Literal["draft", "ready", "running", "in_review", "done", "blocked"]
@@ -194,8 +194,6 @@ class WishReviewAccessCreate(WishReviewSelection):
     expires_in_days: int = Field(default=30, ge=1, le=90)
 
 
-WISH_REVIEW_PATH = "/api/wish-review"
-WISH_REVIEW_PREFIX = "tc_review_"
 WISH_REVIEW_HEADERS = {"Cache-Control": "private, no-store"}
 
 
@@ -1271,6 +1269,9 @@ def create_wish_router(store: WishStore, agent_token: str = "") -> APIRouter:
 
     @router.get("")
     def list_wishes(request: Request):
+        key = wish_review_key(request)
+        if key is not None:
+            return review_response(store, key)
         guard(request, False)
         return JSONResponse(store.snapshot(), headers={"Cache-Control": "private, no-store"})
 
@@ -1453,25 +1454,28 @@ def create_wish_router(store: WishStore, agent_token: str = "") -> APIRouter:
     return router
 
 
+def review_response(store: WishStore, key: str) -> JSONResponse:
+    wishes = None
+    if re.fullmatch(rf"{WISH_REVIEW_PREFIX}[A-Za-z0-9_-]{{43}}", key):
+        wishes = store.shared_wishes(digest(key))
+    if wishes is None:
+        raise HTTPException(
+            401,
+            "Use a valid Wish Pool API key in X-API-Key or Authorization: Bearer.",
+            headers={**WISH_REVIEW_HEADERS, "WWW-Authenticate": 'Bearer realm="Wish Pool Review"'},
+        )
+    return JSONResponse(
+        {"format": "torchcode-wish-review", "version": 1, "wishes": wishes},
+        headers=WISH_REVIEW_HEADERS,
+    )
+
+
 def create_wish_review_router(store: WishStore) -> APIRouter:
     router = APIRouter(tags=["wish-review"])
 
     @router.get(WISH_REVIEW_PATH)
     def shared_wishes(request: Request):
-        scheme, _, token = request.headers.get("authorization", "").partition(" ")
-        wishes = None
-        if scheme.lower() == "bearer" and re.fullmatch(rf"{WISH_REVIEW_PREFIX}[A-Za-z0-9_-]{{43}}", token):
-            wishes = store.shared_wishes(digest(token))
-        if wishes is None:
-            raise HTTPException(
-                401,
-                "A valid Wish Pool reviewer key is required.",
-                headers={**WISH_REVIEW_HEADERS, "WWW-Authenticate": 'Bearer realm="Wish Pool Review"'},
-            )
-        return JSONResponse(
-            {"format": "torchcode-wish-review", "version": 1, "wishes": wishes},
-            headers=WISH_REVIEW_HEADERS,
-        )
+        return review_response(store, wish_review_key(request) or "")
 
     return router
 

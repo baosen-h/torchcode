@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
+import { Check, Copy, ExternalLink, KeyRound, Search } from "lucide-react";
 import { api, apiResponse, errorMessage } from "@/lib/api";
 import { useLanguage } from "@/lib/i18n";
 import { SCOPE_LABELS, type Wish } from "@/lib/wishlist-types";
@@ -26,7 +27,9 @@ export function WishReviewAccess({ wishes, onClose }: { wishes: Wish[]; onClose:
   const [issued, setIssued] = useState<IssuedGrant | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [pending, setPending] = useState(true);
-  const [copied, setCopied] = useState(false);
+  const [copied, setCopied] = useState<"key" | "url" | null>(null);
+  const [testedCount, setTestedCount] = useState<number | null>(null);
+  const [testing, setTesting] = useState(false);
   const [error, setError] = useState("");
   const search = query.trim().toLowerCase();
   const availableWishes = wishes.filter((wish) => wish.status !== "draft")
@@ -35,6 +38,7 @@ export function WishReviewAccess({ wishes, onClose }: { wishes: Wish[]; onClose:
     .some((term) => term.toLowerCase().includes(search)));
   const allMatchingSelected = matchingWishes.every((wish) => selected.has(wish.id));
   const formatTime = new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" });
+  const endpoint = new URL("/api/wish-review", window.location.origin).href;
 
   useEffect(() => {
     const controller = new AbortController();
@@ -56,7 +60,8 @@ export function WishReviewAccess({ wishes, onClose }: { wishes: Wish[]; onClose:
     setPending(true);
     setError("");
     setIssued(null);
-    setCopied(false);
+    setCopied(null);
+    setTestedCount(null);
     const wishIds = [...selected];
     try {
       if (editingId) {
@@ -84,6 +89,7 @@ export function WishReviewAccess({ wishes, onClose }: { wishes: Wish[]; onClose:
   }
 
   function editSelection(grant: Grant) {
+    setIssued(null);
     setEditingId(grant.id);
     const grantedIds = new Set(grant.wish_ids);
     setSelected(new Set(availableWishes.filter((wish) => grantedIds.has(wish.id)).map((wish) => wish.id)));
@@ -120,70 +126,74 @@ export function WishReviewAccess({ wishes, onClose }: { wishes: Wish[]; onClose:
     }
   }
 
-  async function copyKey() {
-    if (!issued) return;
+  async function copy(kind: "key" | "url", value: string) {
     try {
-      await navigator.clipboard.writeText(issued.token);
-      setCopied(true);
+      await navigator.clipboard.writeText(value);
+      setCopied(kind);
     } catch (error) {
       setError(errorMessage(error));
     }
   }
 
+  async function testKey(key: string) {
+    setTesting(true);
+    setTestedCount(null);
+    setError("");
+    try {
+      const response = await fetch(endpoint, {
+        headers: { "X-API-Key": key }, credentials: "omit", cache: "no-store", redirect: "error",
+      });
+      if (!response.ok) {
+        setError(response.status === 401 ? "审阅密钥无效或已过期。" : "无法加载共享许愿。");
+        return;
+      }
+      const result: { wishes: unknown[] } = await response.json();
+      setTestedCount(result.wishes.length);
+    } catch {
+      setError("无法加载共享许愿。");
+    } finally {
+      setTesting(false);
+    }
+  }
+
   return (
-    <Modal title={t("审阅权限")} onClose={onClose} isBusy={pending}>
+    <Modal title={t("许愿池 API 密钥")} onClose={onClose} isBusy={pending || testing} wide className={styles.modal}>
       <div className={styles.panel}>
+        <div className={styles.intro}>
+          <p>{t("为 Muse 或其他工具创建只读密钥。")}</p>
+          <a className="text-button" href="/wish-review" target="_blank" rel="noreferrer">
+            {t("查看审阅页面")} <ExternalLink size={14} aria-hidden="true" />
+          </a>
+        </div>
         <ErrorNotice message={error} />
         {issued && (
-          <div className={styles.issued}>
-            <p>{t("审阅密钥只显示这一次。请通过安全渠道发送。")}</p>
-            <label className={styles.label}>
-              {t("审阅密钥")}
-              <input className="field" readOnly value={issued.token} autoComplete="off" spellCheck={false} />
-            </label>
-            <button type="button" className="button" onClick={() => void copyKey()}>
-              {t(copied ? "密钥已复制" : "复制审阅密钥")}
-            </button>
-          </div>
+          <section className={styles.issued} aria-labelledby="issued-wish-key">
+            <h3 id="issued-wish-key"><KeyRound size={16} aria-hidden="true" /> {issued.label}</h3>
+            <p>{t("仅在此处显示一次。请将密钥存入连接器的私密凭证字段。")}</p>
+            <input className="field" aria-label={t("审阅密钥")} type="password" readOnly value={issued.token} autoComplete="off" />
+            <div className={styles.actions}>
+              <button type="button" className="text-button" disabled={testing} onClick={() => setIssued(null)}>{t("完成")}</button>
+              <button type="button" className="button" disabled={testing} onClick={() => void testKey(issued.token)}>
+                {t(testing ? "正在测试连接…" : "测试连接")}
+              </button>
+              <button type="button" className="button button-primary" onClick={() => void copy("key", issued.token)}>
+                {copied === "key" ? <Check size={15} aria-hidden="true" /> : <Copy size={15} aria-hidden="true" />}
+                {t(copied === "key" ? "密钥已复制" : "复制 API 密钥")}
+              </button>
+            </div>
+            {testedCount !== null && <p className={styles.connectionStatus} role="status">
+              <Check size={16} aria-hidden="true" /> {t("连接成功，可读取 {0} 条许愿。", testedCount)}
+            </p>}
+          </section>
         )}
-        {grants.length > 0 && (
-          <ul className={styles.grants}>
-            {grants.map((grant) => (
-              <li key={grant.id}>
-                <div>
-                  <strong>{grant.label}</strong>
-                  <small>{t("共享 {0} 条许愿", grant.wish_ids.length)} · {t("有效期至 {0}", new Date(grant.expires_at * 1000).toLocaleDateString(locale))}</small>
-                </div>
-                <div className={styles.actions}>
-                  <button type="button" className="button" disabled={pending} onClick={() => editSelection(grant)}>
-                    {t("编辑共享范围")}
-                  </button>
-                  <button type="button" className="button" disabled={pending} onClick={() => void revoke(grant.id)}>
-                    {t("撤销审阅权限")}
-                  </button>
-                </div>
-              </li>
-            ))}
-          </ul>
-        )}
-        <form onSubmit={(event) => void save(event)} className={styles.form}>
-          {editingId && <strong>{t("编辑共享范围")} · {grants.find((grant) => grant.id === editingId)?.label}</strong>}
-          <p>{t("仅共享选中许愿的标题、正文、分类和状态。")}</p>
-          {!editingId && <div className={styles.fields}>
-            <label className={styles.label}>
-              {t("审阅者名称")}
-              <input className="field" value={label} onChange={(event) => setLabel(event.target.value)} required maxLength={80} />
-            </label>
-            <label className={styles.label}>
-              {t("密钥有效期（天）")}
-              <input className="field" type="number" required min={1} max={90} value={days}
-                onChange={(event) => setDays(Number(event.target.value))} />
-            </label>
-          </div>}
+        {!issued && <form onSubmit={(event) => void save(event)} className={styles.editor}>
           <fieldset className={styles.selection}>
             <legend>{t("选择要共享的许愿")} · {selected.size}</legend>
-            <input className="field" type="search" aria-label={t("搜索许愿标题或模块…")} placeholder={t("搜索许愿标题或模块…")}
-              value={query} onChange={(event) => setQuery(event.target.value)} />
+            <div className={styles.search}>
+              <Search size={16} aria-hidden="true" />
+              <input className="field" type="search" aria-label={t("搜索许愿标题或模块…")} placeholder={t("搜索许愿标题或模块…")}
+                value={query} onChange={(event) => setQuery(event.target.value)} />
+            </div>
             <div className={styles.selectionActions}>
               <small>{t("最近更新")}</small>
               <button type="button" className="text-button" disabled={pending || allMatchingSelected}
@@ -209,17 +219,60 @@ export function WishReviewAccess({ wishes, onClose }: { wishes: Wish[]; onClose:
               ))}
             </div>
           </fieldset>
-          <div className={styles.actions}>
-            {editingId ? (
-              <button type="button" className="button" disabled={pending} onClick={cancelEditing}>{t("取消")}</button>
-            ) : (
-              <a className="text-button" href="/wish-review">{t("查看审阅页面")}</a>
-            )}
-            <button className="button button-primary" type="submit" disabled={pending || !selected.size || (!editingId && !label.trim())}>
-              {t(editingId ? "保存共享范围" : "签发审阅密钥")}
+          <div className={styles.settings}>
+            <h3>{editingId ? grants.find((grant) => grant.id === editingId)?.label : t("新建 API 密钥")}</h3>
+            {!editingId && <>
+              <label className={styles.label}>
+                {t("密钥名称")}
+                <input className="field" value={label} placeholder="Muse" onChange={(event) => setLabel(event.target.value)} required maxLength={80} />
+              </label>
+              <label className={styles.label}>
+                {t("密钥有效期（天）")}
+                <input className="field" type="number" required min={1} max={90} value={days}
+                  onChange={(event) => setDays(Number(event.target.value))} />
+              </label>
+            </>}
+            <p>{t("仅共享选中许愿的标题、正文、分类和状态。")}</p>
+            <div className={styles.actions}>
+              {editingId && <button type="button" className="button" disabled={pending} onClick={cancelEditing}>{t("取消")}</button>}
+              <button className="button button-primary" type="submit" disabled={pending || testing || !selected.size || (!editingId && !label.trim())}>
+                {t(editingId ? "保存共享范围" : "创建 API 密钥")}
+              </button>
+            </div>
+          </div>
+        </form>}
+        <section className={styles.connector} aria-labelledby="wish-connector">
+          <h3 id="wish-connector">{t("连接设置")}</h3>
+          <div className={styles.endpoint}>
+            <code>GET {endpoint}</code>
+            <button type="button" className="text-button" onClick={() => void copy("url", endpoint)}>
+              {copied === "url" ? <Check size={15} aria-hidden="true" /> : <Copy size={15} aria-hidden="true" />}
+              {t(copied === "url" ? "地址已复制" : "复制地址")}
             </button>
           </div>
-        </form>
+          <p>{t("凭证请求头")} <code>X-API-Key</code> · {t("也支持")} <code>Authorization: Bearer &lt;key&gt;</code></p>
+        </section>
+        {grants.length > 0 && <section aria-labelledby="active-wish-keys">
+          <h3 id="active-wish-keys">{t("有效密钥")}</h3>
+          <ul className={styles.grants}>
+            {grants.map((grant) => (
+              <li key={grant.id}>
+                <div>
+                  <strong>{grant.label}</strong>
+                  <small>{t("共享 {0} 条许愿", grant.wish_ids.length)} · {t("有效期至 {0}", new Date(grant.expires_at * 1000).toLocaleDateString(locale))}</small>
+                </div>
+                <div className={styles.actions}>
+                  <button type="button" className="text-button" disabled={pending || testing} onClick={() => editSelection(grant)}>
+                    {t("编辑共享范围")}
+                  </button>
+                  <button type="button" className="text-button" disabled={pending || testing} onClick={() => void revoke(grant.id)}>
+                    {t("撤销审阅权限")}
+                  </button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>}
       </div>
     </Modal>
   );

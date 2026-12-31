@@ -6,26 +6,101 @@
   gap: 0.6rem;
 }
 
-.panel {
-  padding: 1rem;
-  overflow: auto;
+.modal.modal {
+  width: min(56rem, calc(100vw - 1.5rem));
 }
 
-.fields {
-  display: grid;
-  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+.panel {
+  gap: 1.5rem;
+  padding: 1rem 0 0;
+}
+
+.intro,
+.endpoint {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
   gap: 0.75rem;
 }
 
-.label .field {
-  width: 100%;
+.panel h3 {
+  font-weight: 650;
+  margin: 0;
+}
+
+.panel p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.panel button svg,
+.intro a svg {
+  display: inline-block;
+  vertical-align: middle;
+  margin-inline-end: 0.25rem;
+}
+
+.editor {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(13rem, 0.55fr);
+  gap: 1.5rem;
+  align-items: start;
+}
+
+.settings,
+.connector {
+  display: grid;
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+.settings {
+  border-inline-start: 1px solid var(--border-subtle);
+  padding-inline-start: 1.5rem;
+}
+
+.connector {
+  border-top: 1px solid var(--border-subtle);
+  padding-block-start: 1rem;
+}
+
+.endpoint {
+  padding: 0.6rem 0.75rem;
+  border: 1px solid var(--border-subtle);
+  border-radius: 0.5rem;
+  background: var(--surface-0);
+  overflow-wrap: anywhere;
+  font-size: 0.85rem;
 }
 
 .selection {
   min-width: 0;
-  padding: 0.6rem;
-  border: 1px solid var(--border-subtle);
-  border-radius: 0.5rem;
+  padding: 0;
+  border: 0;
+}
+
+.selection legend {
+  margin-bottom: 0.75rem;
+  font-weight: 650;
+}
+
+.search {
+  position: relative;
+}
+
+.search svg {
+  position: absolute;
+  inset-inline-start: 0.7rem;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--muted);
+  pointer-events: none;
+}
+
+.search input:global(.field) {
+  padding-inline-start: 2.1rem;
 }
 
 .selectionActions {
@@ -47,8 +122,10 @@
 }
 
 .choices {
-  max-height: 12rem;
+  max-height: 15rem;
   overflow: auto;
+  scrollbar-width: thin;
+  border-block: 1px solid var(--border-subtle);
 }
 
 .choice,
@@ -60,12 +137,20 @@
   overflow-wrap: anywhere;
 }
 
+.choice + .choice {
+  border-top: 1px solid var(--border-subtle);
+}
+
 .choice label {
   display: flex;
   align-items: center;
   flex: 1;
   min-width: 0;
   gap: 0.65rem;
+}
+
+.choice input {
+  accent-color: var(--accent-warm);
 }
 
 .choice time {
@@ -77,6 +162,7 @@
 .grants {
   list-style: none;
   padding: 0;
+  margin: 0.4rem 0 0;
 }
 
 .grants li {
@@ -86,6 +172,7 @@
 
 .grants small {
   display: block;
+  color: var(--muted);
 }
 
 .issued,
@@ -95,14 +182,31 @@
   border-radius: 0.5rem;
 }
 
-.issued button {
-  justify-self: start;
+.issued {
+  padding: 1rem;
+  background: var(--surface-0);
+}
+
+.issued h3,
+.connectionStatus {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.panel .connectionStatus {
+  color: var(--foreground);
+}
+
+.connectionStatus svg {
+  color: var(--accent-warm);
 }
 
 .actions {
   display: flex;
   justify-content: flex-end;
   align-items: center;
+  flex-wrap: wrap;
   gap: 0.75rem;
 }
 
@@ -114,8 +218,18 @@
   overflow: auto;
 }
 
+.page h1 {
+  font-size: clamp(1.6rem, 4vw, 2.3rem);
+  font-weight: 650;
+  margin: 0 0 1rem;
+}
+
 .page form {
   max-width: 32rem;
+  padding: 1.2rem;
+  border: 1px solid var(--border-subtle);
+  border-radius: 0.75rem;
+  background: var(--surface-1);
 }
 
 .wish {
@@ -126,4 +240,35 @@
 .wish pre {
   white-space: pre-wrap;
   font: inherit;
+}
+
+@media (max-width: 640px) {
+  .modal :global(.modal-heading) {
+    margin-inline: -20px;
+    padding-inline: 20px;
+  }
+
+  .editor {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1rem;
+  }
+
+  .settings {
+    border-inline-start: 0;
+    padding-inline-start: 0;
+  }
+
+  .choice {
+    align-items: start;
+    flex-direction: column;
+    gap: 0.1rem;
+  }
+
+  .choice time {
+    margin-inline-start: 1.55rem;
+  }
+
+  .choices {
+    max-height: 11rem;
+  }
 }

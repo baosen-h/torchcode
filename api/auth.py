@@ -26,6 +26,8 @@ from api.library import LibraryStore
 
 
 SESSION_COOKIE = "torchcode_session"
+WISH_REVIEW_PATH = "/api/wish-review"
+WISH_REVIEW_PREFIX = "tc_review_"
 SESSION_LIFETIME = 14 * 86400
 INVITE_LIFETIME = 7 * 86400
 EMAIL_CODE_LIFETIME = 10 * 60
@@ -383,12 +385,22 @@ def owner_required(path):
                for prefix in ("/api/environments", "/api/submit", "/api/problem-agent", "/api/library/migrate"))
 
 
+def wish_review_key(request: Request) -> str | None:
+    api_key = request.headers.get("x-api-key")
+    authorization = request.headers.get("authorization", "").strip()
+    if api_key is not None:
+        return "" if authorization else api_key.strip()
+    scheme, _, value = authorization.partition(" ")
+    token = value.strip() if scheme.lower() == "bearer" else authorization
+    return token if token.startswith(WISH_REVIEW_PREFIX) else None
+
+
 def add_authentication(app, accounts, origin, guest_origin, current_workspace, workspace_for, wish_token=""):
     router = APIRouter(prefix="/api/auth", route_class=AuthRoute)
     secure_cookie = origin.startswith("https://")
     public_paths = {"/api/auth/session", "/api/auth/login", "/api/auth/login-code", "/api/auth/email-code",
                     "/api/auth/register", "/api/auth/logout", "/api/health", "/api/agent/manifest",
-                    "/api/local-companion/script", "/api/local-companion/installer", "/api/wish-review"}
+                    "/api/local-companion/script", "/api/local-companion/installer", WISH_REVIEW_PATH}
 
     @app.middleware("http")
     async def authenticate(request: Request, call_next):
@@ -401,7 +413,8 @@ def add_authentication(app, accounts, origin, guest_origin, current_workspace, w
             or request_origin == guest_origin or request.url.netloc == guest_host or forwarded_host == guest_host
         ))
         changes_state = request.method not in {"GET", "HEAD", "OPTIONS"}
-        if wish_token and path.startswith("/api/wishes"):
+        is_review_list = request.method == "GET" and path == "/api/wishes" and wish_review_key(request) is not None
+        if not is_review_list and wish_token and path.startswith("/api/wishes"):
             header = request.headers.get("authorization", "")
             supplied = header[7:].strip() if header[:7].lower() == "bearer " else ""
             if supplied and compare_digest(supplied.encode(), wish_token.encode()):
@@ -417,7 +430,7 @@ def add_authentication(app, accounts, origin, guest_origin, current_workspace, w
             or path == "/api/demo/presence"
             or path == "/api/demo/messages"
         )
-        if is_guest_request and (path.startswith("/api/wishes") or path == "/api/wish-review"):
+        if is_guest_request and (path.startswith("/api/wishes") or path == WISH_REVIEW_PATH):
             return JSONResponse({"detail": "公开体验站不开放内部许愿池，请使用「交流与反馈」。"}, status_code=403)
         if is_guest_request and changes_state and not is_demo_allowed_write:
             return JSONResponse({"detail": "测试用户只能体验运行代码与交流反馈，不能更改题库或保存数据。"}, status_code=403)
@@ -428,7 +441,7 @@ def add_authentication(app, accounts, origin, guest_origin, current_workspace, w
             return JSONResponse({"detail": "请从当前 TorchCode 网站操作。"}, status_code=403)
         if is_guest_request and path.startswith("/api/auth/"):
             return JSONResponse({"detail": "测试用户不能登录或管理账号。"}, status_code=403)
-        if path in public_paths:
+        if is_review_list or path in public_paths:
             return await call_next(request)
         account = (Account("public-guest", "测试用户", "guest") if is_guest_request
                    else await run_in_threadpool(accounts.session, request.cookies.get(SESSION_COOKIE, "")))

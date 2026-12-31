@@ -26,7 +26,8 @@
 
 ## Wish Pool Review
 - Browser: `/wish-review`. Enter the reviewer key from the site owner.
-- Automated access: `GET /api/wish-review` with `Authorization: Bearer <reviewer-key>` in a private connector credential. Returns the live title, spec, scope, status, and update time of the wishes shared with that key.
+- Automated access: `GET /api/wish-review` with the owner-issued `tc_review_…` key saved as a private connector credential. Set `X-API-Key: <key>` or `Authorization: Bearer <key>`. The response includes the live title, spec, scope, status, and update time of the wishes shared with that key.
+- For existing list integrations, `GET /api/wishes` accepts the same key and serves the same scoped response. Reviewer keys are for reading shared wishes. Claiming and finishing jobs require the local automation credential.
 - The owner can issue and revoke reviewer keys and change which wishes each key can read from `/wishlist`. Select all shares the current non-draft wishes. Keys expire and give read-only access to the selected IDs. The API and reviewer page list the most recently updated wishes first.
 
 ## Local Agent Workflow (Wish Pool)

@@ -832,7 +832,7 @@ export function WishlistBoard({
           {account?.role === "owner" && (
             <button type="button" className="button" onClick={() => setReviewAccessOpen(true)}>
               <ShieldCheck size={14} />
-              {t("审阅权限")}
+              {t("API 密钥")}
             </button>
           )}
           <Link

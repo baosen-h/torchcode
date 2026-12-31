@@ -27,7 +27,7 @@ export function WishReviewView() {
     setError("");
     try {
       const response = await fetch("/api/wish-review", {
-        headers: { Authorization: `Bearer ${key.trim()}` },
+        headers: { "X-API-Key": key.trim() },
         cache: "no-store",
         credentials: "omit",
         redirect: "error",
@@ -53,7 +53,7 @@ export function WishReviewView() {
         <form onSubmit={(event) => void open(event)} className={styles.form}>
           <label className={styles.label}>
             {t("审阅密钥")}
-            <input className="field" type="password" autoComplete="off" required value={key}
+            <input className="field" type="password" autoComplete="off" required value={key} placeholder="tc_review_…"
               onChange={(event) => setKey(event.target.value)} />
           </label>
           {error && <p role="alert">{t(error)}</p>}

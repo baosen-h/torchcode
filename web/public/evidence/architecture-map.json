@@ -224,6 +224,20 @@
   ],
   "changes": [
     {
+      "id": "wish-pool-api-key-connectors",
+      "date": "2026-12-31",
+      "title": {
+        "zh-CN": "使用 API 密钥连接许愿池",
+        "en": "Connect tools with Wish Pool API keys"
+      },
+      "summary": {
+        "zh-CN": "原有审阅密钥支持 X-API-Key 请求头。连接器可读取选中的许愿，所有者可复制地址和测试连接。",
+        "en": "Existing reviewer keys work in the X-API-Key header on both Wish Pool list URLs. The owner can copy the endpoint and test a newly issued key."
+      },
+      "problemKey": "torchcode-build.read-key-header",
+      "problemId": "custom_0ed77fdf3d1e5c27b31fcadaa61c7c8f"
+    },
+    {
       "id": "wish-review-bulk-selection",
       "date": "2026-12-31",
       "title": {
