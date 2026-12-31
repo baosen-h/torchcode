@@ -1,0 +1,97 @@
+.panel,
+.form,
+.issued,
+.label {
+  display: grid;
+  gap: 0.6rem;
+}
+
+.panel {
+  padding: 1rem;
+  overflow: auto;
+}
+
+.fields {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  gap: 0.75rem;
+}
+
+.label .field {
+  width: 100%;
+}
+
+.selection {
+  min-width: 0;
+  padding: 0.6rem;
+  border: 1px solid var(--border-subtle);
+  border-radius: 0.5rem;
+}
+
+.choices {
+  max-height: 12rem;
+  overflow: auto;
+}
+
+.choices label,
+.grants li {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  padding: 0.4rem 0;
+  overflow-wrap: anywhere;
+}
+
+.grants {
+  list-style: none;
+  padding: 0;
+}
+
+.grants li {
+  justify-content: space-between;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.grants small {
+  display: block;
+}
+
+.issued,
+.wish {
+  border: 1px solid var(--border-subtle);
+  padding: 0.75rem;
+  border-radius: 0.5rem;
+}
+
+.issued button {
+  justify-self: start;
+}
+
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.page {
+  width: min(100%, 52rem);
+  margin: 0 auto;
+  padding: clamp(1rem, 4vw, 3rem);
+  height: 100dvh;
+  overflow: auto;
+}
+
+.page form {
+  max-width: 32rem;
+}
+
+.wish {
+  margin-top: 0.8rem;
+  overflow-wrap: anywhere;
+}
+
+.wish pre {
+  white-space: pre-wrap;
+  font: inherit;
+}

@@ -14,13 +14,19 @@ from api.main import create_app
 
 
 ORIGIN = "https://practice.example"
+DEMO_ORIGIN = "https://demo.practice.example"
+AGENT_TOKEN = "test-only-wish-agent-credential"
 
 
 class WorkspaceAccessTests(unittest.TestCase):
     def setUp(self):
         temporary = TemporaryDirectory()
         self.addCleanup(temporary.cleanup)
-        settings = patch.dict("os.environ", {"TORCHCODE_AUTH_ORIGIN": ORIGIN})
+        settings = patch.dict("os.environ", {
+            "TORCHCODE_AUTH_ORIGIN": ORIGIN,
+            "TORCHCODE_GUEST_ORIGIN": DEMO_ORIGIN,
+            "TORCHCODE_WISH_TOKEN": AGENT_TOKEN,
+        })
         settings.start()
         self.addCleanup(settings.stop)
         database = Path(temporary.name) / "library.db"
@@ -63,6 +69,83 @@ class WorkspaceAccessTests(unittest.TestCase):
         self.assertEqual(self.owner.get(attachment_url).status_code, 200)
         self.assertEqual(self.owner.delete(attachment_url, headers=owner_headers).status_code, 200)
         self.assertEqual(self.owner.delete(f"/api/wishes/{wish_id}", headers=owner_headers).status_code, 200)
+
+    def test_reviewer_key_is_scoped_read_only_and_revocable(self):
+        from api.wishes import wish_store_for
+
+        admin_url = "/api/wishes/review-access"
+        feed_url = "/api/wish-review"
+        owner_headers, _ = self.register(self.owner, "owner", "owner@example.com")
+        member_headers, _ = self.register(self.member, "member", "member@example.com")
+
+        def create(title, status):
+            return self.owner.post(
+                "/api/wishes", headers=owner_headers,
+                json={"title": title, "status": status, "spec_md": f"Spec for {title}"},
+            ).json()["created_wish_id"]
+
+        shared = create("Shared", "ready")
+        private = create("Private", "ready")
+        draft = create("Draft", "draft")
+        body = {"label": "Reviewer A", "wish_ids": [shared], "expires_in_days": 7}
+        self.assertEqual(self.owner.post(admin_url, headers=owner_headers, json={**body, "wish_ids": [draft]}).status_code, 422)
+        self.assertEqual(self.member.get(admin_url).status_code, 403)
+        self.assertEqual(self.member.post(admin_url, headers=member_headers, json=body).status_code, 403)
+
+        with TestClient(self.app, base_url=ORIGIN) as reviewer:
+            agent_headers = {"Authorization": f"Bearer {AGENT_TOKEN}"}
+            self.assertEqual(reviewer.post(admin_url, headers=agent_headers, json=body).status_code, 403)
+            self.assertEqual(reviewer.get(feed_url, headers=agent_headers).status_code, 401)
+
+            issued = self.owner.post(admin_url, headers=owner_headers, json=body)
+            self.assertEqual(issued.status_code, 201)
+            self.assertIn("no-store", issued.headers["Cache-Control"])
+            grant = issued.json()
+            token = grant.pop("token")
+            auth = {"Authorization": f"Bearer {token}"}
+            self.assertEqual(self.owner.get(admin_url).json(), {"grants": [grant]})
+            with wish_store_for(self.database).connection() as db:
+                stored = db.execute("SELECT token_digest FROM wish_review_grants").fetchone()[0]
+                self.assertNotEqual(stored, token)
+
+            self.assertEqual(reviewer.get(feed_url, params={"token": token}).status_code, 401)
+            self.assertEqual(reviewer.get(feed_url, headers={**auth, "Origin": DEMO_ORIGIN}).status_code, 403)
+            self.assertEqual(reviewer.get("/api/wishes", headers=auth).status_code, 403)
+            self.assertEqual(reviewer.get(admin_url, headers=auth).status_code, 403)
+            self.assertEqual(reviewer.post("/api/wishes/claim", headers=auth, json={"model": "reviewer"}).status_code, 403)
+            self.assertEqual(reviewer.post(feed_url, headers={**auth, "Origin": ORIGIN}).status_code, 405)
+            feed = reviewer.get(feed_url, headers=auth)
+            self.assertEqual(feed.status_code, 200)
+            self.assertIn("no-store", feed.headers["Cache-Control"])
+            [wish] = feed.json()["wishes"]
+            self.assertEqual(wish["id"], shared)
+            self.assertEqual(set(wish), {"id", "title", "spec_md", "scope", "status", "updated_at"})
+
+            self.owner.patch(f"/api/wishes/{shared}", headers=owner_headers, json={"spec_md": "Updated"})
+            self.assertEqual(reviewer.get(feed_url, headers=auth).json()["wishes"][0]["spec_md"], "Updated")
+            self.owner.patch(f"/api/wishes/{shared}", headers=owner_headers, json={"status": "draft"})
+            self.assertEqual(reviewer.get(feed_url, headers=auth).json()["wishes"], [])
+
+            grant_url = f"{admin_url}/{grant['id']}"
+            new_scope = {"wish_ids": [private]}
+            self.assertEqual(self.member.patch(grant_url, headers=member_headers, json=new_scope).status_code, 403)
+            updated = self.owner.patch(grant_url, headers=owner_headers, json=new_scope)
+            self.assertEqual(updated.status_code, 200)
+            self.assertEqual(updated.json()["wish_ids"], [private])
+            self.assertEqual(updated.json()["expires_at"], grant["expires_at"])
+            self.assertNotIn("token", updated.json())
+            self.assertEqual(reviewer.get(feed_url, headers=auth).json()["wishes"][0]["id"], private)
+            self.assertEqual(self.member.delete(grant_url, headers=member_headers).status_code, 403)
+            self.assertEqual(self.owner.delete(grant_url, headers=owner_headers).status_code, 204)
+            self.assertEqual(reviewer.get(feed_url, headers=auth).status_code, 401)
+
+            self.owner.patch(f"/api/wishes/{shared}", headers=owner_headers, json={"status": "ready"})
+            expiring = self.owner.post(admin_url, headers=owner_headers, json=body).json()
+            with wish_store_for(self.database).connection() as db:
+                db.execute("UPDATE wish_review_grants SET expires_at = 0 WHERE id = ?", (expiring["id"],))
+            expired_auth = {"Authorization": "Bearer " + expiring["token"]}
+            self.assertEqual(reviewer.get(feed_url, headers=expired_auth).status_code, 401)
+            self.assertEqual(self.owner.get(admin_url).json()["grants"], [])
 
     def test_problem_annotations_are_private_to_each_account(self):
         from api.tests.test_problem_annotations import annotation

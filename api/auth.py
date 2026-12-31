@@ -388,7 +388,7 @@ def add_authentication(app, accounts, origin, guest_origin, current_workspace, w
     secure_cookie = origin.startswith("https://")
     public_paths = {"/api/auth/session", "/api/auth/login", "/api/auth/login-code", "/api/auth/email-code",
                     "/api/auth/register", "/api/auth/logout", "/api/health", "/api/agent/manifest",
-                    "/api/local-companion/script", "/api/local-companion/installer"}
+                    "/api/local-companion/script", "/api/local-companion/installer", "/api/wish-review"}
 
     @app.middleware("http")
     async def authenticate(request: Request, call_next):
@@ -417,7 +417,7 @@ def add_authentication(app, accounts, origin, guest_origin, current_workspace, w
             or path == "/api/demo/presence"
             or path == "/api/demo/messages"
         )
-        if is_guest_request and path.startswith("/api/wishes"):
+        if is_guest_request and (path.startswith("/api/wishes") or path == "/api/wish-review"):
             return JSONResponse({"detail": "公开体验站不开放内部许愿池，请使用「交流与反馈」。"}, status_code=403)
         if is_guest_request and changes_state and not is_demo_allowed_write:
             return JSONResponse({"detail": "测试用户只能体验运行代码与交流反馈，不能更改题库或保存数据。"}, status_code=403)

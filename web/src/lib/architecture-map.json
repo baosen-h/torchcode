@@ -224,6 +224,20 @@
   ],
   "changes": [
     {
+      "id": "wish-pool-reviewer-access",
+      "date": "2026-12-31",
+      "title": {
+        "zh-CN": "为许愿池提供可撤销的审阅权限",
+        "en": "Read-only reviewer access for the Wish Pool"
+      },
+      "summary": {
+        "zh-CN": "站点所有者可签发限时密钥，把选中的许愿共享给可信审阅者。审阅者可以通过网页或 API 读取最新内容，所有者可随时撤销密钥。 所有者可以直接调整共享范围，审阅者继续使用原密钥。",
+        "en": "The owner can issue an expiring key for a named reviewer and selected wishes. Reviewers can read the current specs through a browser or API. The owner can revoke keys at any time. The owner can update the shared selection without replacing the key."
+      },
+      "problemKey": "torchcode-build.filter-shared-wishes",
+      "problemId": "custom_6f47acec6c2453c3af217d875107fee0"
+    },
+    {
       "id": "localized-editor-selection-label",
       "date": "2026-12-31",
       "title": {

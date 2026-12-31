@@ -1,0 +1,62 @@
+{
+  "change": {
+    "id": "wish-pool-reviewer-access",
+    "date": "2026-12-31",
+    "title": {
+      "zh-CN": "为许愿池提供可撤销的审阅权限",
+      "en": "Read-only reviewer access for the Wish Pool"
+    },
+    "summary": {
+      "zh-CN": "站点所有者可签发限时密钥，把选中的许愿共享给可信审阅者。审阅者可以通过网页或 API 读取最新内容，所有者可随时撤销密钥。 所有者可以直接调整共享范围，审阅者继续使用原密钥。",
+      "en": "The owner can issue an expiring key for a named reviewer and selected wishes. Reviewers can read the current specs through a browser or API. The owner can revoke keys at any time. The owner can update the shared selection without replacing the key."
+    }
+  },
+  "problem": {
+    "key": "torchcode-build.filter-shared-wishes",
+    "title": "筛选可供审阅的许愿",
+    "title_en": "Filter Wishes for a Reviewer",
+    "difficulty": "Easy",
+    "categories": [
+      "Web 开发与数据工程/前端界面与交互设计"
+    ],
+    "description": "按共享范围筛选许愿 ID。\n\n### 函数签名\n```python\ndef shared_wish_ids(wishes: list[dict], allowed_ids: set[str]) -> list[str]:\n    pass\n```\n\n### 行为要求\n- 每条记录都有 `id` 和 `status`。\n- 仅包含位于 `allowed_ids` 中且不是草稿的许愿。\n- 保持输入顺序。\n\n### API 实现步骤\n1. 遍历记录。\n2. 同时检查 ID 与状态，收集符合条件的 ID。",
+    "description_en": "Filter wish IDs for a reviewer.\n\n### Signature\n```python\ndef shared_wish_ids(wishes: list[dict], allowed_ids: set[str]) -> list[str]:\n    pass\n```\n\n### Requirements\n- Each record has an `id` and a `status`.\n- Include a wish only if its ID is in `allowed_ids` and its status is anything other than `draft`.\n- Preserve input order.\n\n### API Implementation Steps\n1. Iterate through the wish records.\n2. Check membership and status, then collect the IDs that meet both conditions.",
+    "examples": [
+      {
+        "input": "shared_wish_ids([{'id': 'a', 'status': 'ready'}, {'id': 'b', 'status': 'ready'}], {'b'})",
+        "output": "['b']",
+        "explanation": "两条许愿都已提交，只有 b 在共享列表中。",
+        "explanation_en": "Both wishes are ready, and only b is shared."
+      },
+      {
+        "input": "shared_wish_ids([{'id': 'b', 'status': 'draft'}], {'b'})",
+        "output": "[]",
+        "explanation": "b 虽在共享列表中，但它已撤回至草稿。",
+        "explanation_en": "The shared wish has returned to draft, so the result is empty."
+      }
+    ],
+    "initial_code": "# ✏️ YOUR IMPLEMENTATION HERE\n\ndef shared_wish_ids(wishes: list[dict], allowed_ids: set[str]) -> list[str]:\n    pass\n",
+    "solution": "### 背景与直觉\n共享权限还要结合许愿的当前状态。\n\n### 核心思路与手算推演\n每个已输出 ID 都符合共享范围和状态要求。第一组示例中，跳过 a 并保留 b。\n\n### 完整代码\n```python\ndef shared_wish_ids(wishes: list[dict], allowed_ids: set[str]) -> list[str]:\n    return [\n        wish[\"id\"]\n        for wish in wishes\n        if wish[\"id\"] in allowed_ids and wish[\"status\"] != \"draft\"\n    ]\n```\n\n### 复杂度分析\n遍历 `n` 条记录，集合查找的平均时间为常数。总时间 `O(n)`，输出空间 `O(k)`，其中 `k` 为保留条数。\n\n### 常见误区\n- 仅按 ID 筛选会展示已撤回的草稿。\n- 按共享 ID 集合遍历会丢失输入顺序。\n\n**一句话记住**：按输入顺序检查共享范围和当前状态。",
+    "solution_en": "### Context & Intuition\nA wish's current state is part of the sharing decision.\n\n### Core Idea & Hand-Worked Trace\nEvery output ID belongs to a shared wish currently available to review. In the first example, skip a and retain b.\n\n### Complete Code\n```python\ndef shared_wish_ids(wishes: list[dict], allowed_ids: set[str]) -> list[str]:\n    return [\n        wish[\"id\"]\n        for wish in wishes\n        if wish[\"id\"] in allowed_ids and wish[\"status\"] != \"draft\"\n    ]\n```\n\n### Complexity Analysis\nFor `n` records and typical constant-time set membership, time is `O(n)` and output space is `O(k)` for `k` matching records.\n\n### Common Pitfalls\n- Checking IDs alone can expose withdrawn drafts.\n- Iterating over the allowed set loses the input order.\n\n**Key Takeaway**: Check membership and current status in input order.",
+    "test_cases": [
+      {
+        "id": "scope",
+        "name": "Limit results to granted IDs",
+        "enabled": true,
+        "code": "assert shared_wish_ids([{'id': 'a', 'status': 'ready'}, {'id': 'b', 'status': 'ready'}], {'b'}) == ['b']"
+      },
+      {
+        "id": "draft",
+        "name": "Hide draft",
+        "enabled": true,
+        "code": "assert shared_wish_ids([{'id': 'b', 'status': 'draft'}], {'b'}) == []"
+      },
+      {
+        "id": "order",
+        "name": "Preserve input order",
+        "enabled": true,
+        "code": "assert shared_wish_ids([{'id': 'b', 'status': 'done'}, {'id': 'a', 'status': 'blocked'}], {'a', 'b'}) == ['b', 'a']"
+      }
+    ]
+  }
+}

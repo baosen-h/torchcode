@@ -29,7 +29,7 @@ from api.problem_annotations import (
     ProblemDrawingsPayload,
     create_problem_annotations_router,
 )
-from api.wishes import create_wish_router, load_visual_assets_payload, wish_agent_token, wish_store_for
+from api.wishes import WISH_REVIEW_PATH, create_wish_review_router, create_wish_router, load_visual_assets_payload, wish_agent_token, wish_store_for
 from api.custom_runner import run_custom_code, run_builtin_code as execute_code
 from api.demo_hub import DemoHub, create_demo_router
 from api.environments import EnvironmentManager, EnvironmentBusyError
@@ -556,6 +556,7 @@ def create_app(database_path=None, environment_manager=None):
     application.include_router(create_problem_annotations_router(workspace, set(TASKS)))
     application.include_router(agent_router)
     application.include_router(create_wish_router(wish_store, wish_token))
+    application.include_router(create_wish_review_router(wish_store))
     application.include_router(create_demo_router(demo_hub))
 
     @application.get("/api/visual-assets")
@@ -826,17 +827,20 @@ def create_app(database_path=None, environment_manager=None):
                 "documents": "/documents",
                 "architecture": "/architecture",
                 "wishlist": "/wishlist",
+                "wish_review": "/wish-review",
             },
             "endpoints": {
                 "health": "/api/health",
                 "library": "/api/library?view=search",
                 "wishes": "/api/wishes",
+                "wish_review": WISH_REVIEW_PATH,
                 "problem_import_format": "/problem-import/format.md",
                 "evidence_architecture": "/evidence/architecture-map.json",
             },
             "capabilities": [
                 "problem_pack_json_import",
                 "wish_pool_batch_claim",
+                "wish_pool_read_only_review_grants",
                 "wish_pool_human_feel_feedback",
                 "pc_bound_bearer_token_auth",
                 "local_companion_runner",
