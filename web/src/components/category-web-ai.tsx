@@ -135,17 +135,17 @@ export function CategoryWebAiModal({
 
       const editPreamble = mode === "edit"
         ? [
-            "## 当前模式：局部微调 / 增量编辑（严格只改需要改动的部分）",
-            "- 下方提供了完整的 `categories` 分类树（供复用真实 ID），但 `tasks` 仅包含本次勾选范围的题目（未提及的分类与题目 100% 原样保留，请勿删除或改写它们）。",
-            "- 仅输出你实际需要修改的字段（如 `merges`、`renames`、`create_domains`、`create_topics`、`set_hierarchy`、`add_tags`、`delete_empty`、`order`），无需改动的字段直接留空数组或省略。",
-            ...(cleanNote ? ["", "### 本次微调需求（优先严格执行）", cleanNote] : []),
+            "## Incremental Editing",
+            "- Use the complete `categories` tree below to look up IDs. The `tasks` array contains only the selected scope. Only edit categories and tasks needed for the requested change.",
+            "- Include only the operations you need, such as `merges`, `renames`, `create_domains`, `create_topics`, `set_hierarchy`, `add_tags`, `delete_empty`, and `order`. Omit unused arrays or leave them empty.",
+            ...(cleanNote ? ["", "### Requested Changes", cleanNote] : []),
             "",
           ].join("\n")
         : cleanNote
-          ? ["## 本次整理补充要求", cleanNote, ""].join("\n")
+          ? ["## Additional Instructions", cleanNote, ""].join("\n")
           : "";
 
-      const combined = `${guideText}\n\n${editPreamble}## 当前分类与范围内题目数据（${snapshot.categories.length} 个分类 · ${snapshot.tasks.length} 道题）\n\n\`\`\`json\n${JSON.stringify(snapshot)}\n\`\`\``;
+      const combined = `${guideText}\n\n${editPreamble}## Current Data (${snapshot.categories.length} categories, ${snapshot.tasks.length} tasks in scope)\n\n\`\`\`json\n${JSON.stringify(snapshot)}\n\`\`\``;
       await navigator.clipboard.writeText(combined);
       setStatusNote(
         mode === "edit"

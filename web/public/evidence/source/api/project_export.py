@@ -12,7 +12,7 @@ import zipfile
 
 from pydantic import BaseModel, Field
 
-from api.problem_content import PROBLEM_AUTHORING_SPEC_ZH, build_canonical_example_problem
+from api.problem_content import PROBLEM_AUTHORING_SPEC, build_canonical_example_problem
 from api.project_templates import (
     PIP_PACKAGE_ALIASES,
     _extract_uv_project_dir,
@@ -1098,7 +1098,7 @@ def _render_existing_project_context(
         if fpath:
             tree_lines.append(f"├── {fpath}")
     tree_lines.append("├── run.py / run.sh / run.cmd / check_env.py")
-    tree_lines.append("├── outputs/   # 所有实验输出必须写入此处")
+    tree_lines.append("├── outputs/   # Write experiment outputs here")
     if existing_ext:
         ext_names = [str(ef.get("dst") or ef.get("src") or "") for ef in existing_ext[:8] if isinstance(ef, dict)]
         suffix = f" (+{len(existing_ext) - 8} more)" if len(existing_ext) > 8 else ""
@@ -1107,17 +1107,17 @@ def _render_existing_project_context(
         tree_lines.append("└── data/")
 
     lines: list[str] = [
-        "## 当前已有项目上下文（项目结构与接口摘要；请增量迭代、勿丢失已有模块）",
-        f"- **已有项目 ID**：`{existing_project.get('id', '')}`（名称：`{existing_project.get('title', '')}`，目录：`{slug}/`）",
+        "## Existing Project Context",
+        f"- **Project ID**: `{existing_project.get('id', '')}` (name: `{existing_project.get('title', '')}`, directory: `{slug}/`)",
         "",
-        "### 当前项目目录结构",
+        "### Project Directory Layout",
         "```text",
         *tree_lines,
         "```",
     ]
     if existing_modules:
         lines.append("")
-        lines.append("### 已有模块清单与对外可导入签名（系统自动原样保留；增量补丁 JSON 中无需重复列出旧模块，仅在需删除时写入 `remove_modules`）")
+        lines.append("### Existing Modules and Public Signatures")
         for idx, mod in enumerate(existing_modules, start=1):
             tid = str(mod.get("task_id") or "")
             mname = str(mod.get("module") or f"m{idx:02d}")
@@ -1135,25 +1135,25 @@ def _render_existing_project_context(
     if existing_ext:
         ext_preview = ", ".join(f"`{ef.get('dst') or ef.get('src')}`" for ef in existing_ext[:16] if isinstance(ef, dict))
         if ext_preview:
-            lines.append(f"- **已有 `external_files`（系统自动原样保留，仅追加新文件时写 `add_external_files`）**：{ext_preview}")
+            lines.append(f"- **Existing `external_files`**. Use `add_external_files` for additions: {ext_preview}")
     dangling = find_dangling_module_refs(existing_project, missing_task_ids=missing)
     if deleted_modules or dangling:
         lines.append("")
-        lines.append("### ⚠ 已删除模块与悬空引用（请在本次补丁中清理）")
+        lines.append("### Deleted Modules and Dangling References to Clean Up")
         for mod in deleted_modules:
             lines.append(
-                f"- `modules/{mod.get('module')}.py`（`task_id`: `{mod.get('task_id')}`）对应题目已从题库删除："
-                f"请将 `\"{mod.get('task_id')}\"` 加入 `remove_modules`。"
+                f"- `modules/{mod.get('module')}.py` (`task_id`: `{mod.get('task_id')}`) points to a deleted problem. "
+                f"Add `\"{mod.get('task_id')}\"` to `remove_modules`."
             )
         for path, names in dangling.items():
-            refs = "、".join(f"`modules.{n}`" for n in names)
+            refs = ", ".join(f"`modules.{n}`" for n in names)
             lines.append(
-                f"- `{path}` 仍引用已不存在的 {refs}：请在 `file_edits` 中删除对应 `import` 与调用，"
-                "并保持其余流程可运行（`--preset smoke` 30 秒内通过）。"
+                f"- `{path}` still references missing modules {refs}. Remove their imports and calls with `file_edits`. "
+                "Keep the remaining workflow runnable within 30 seconds with `--preset smoke`."
             )
     if existing_files:
         lines.append("")
-        lines.append("### 当前项目已有脚本（请优先用 `file_edits` 做局部 `find`/`replace` 修改，切勿把几百行未改代码整篇重写）")
+        lines.append("### Existing Scripts (use targeted `find` and `replace` operations in `file_edits`)")
         budget = 24_000
         used = 0
         for fitem in existing_files[:6]:
@@ -1230,15 +1230,15 @@ def build_web_ai_prompt_bundle(
     goal = request.goal.strip() or (str(study_plan.get("description") or "").strip() if study_plan else "")
     if existing_project is not None and not goal:
         if problem_count == 0:
-            resolved_goal = f"基于现有项目「{project_name}」优化实验脚本与模块串联（不新增练习题）。"
+            resolved_goal = f"Update the experiment script and module wiring in {project_name} without adding exercises."
         elif problem_count is not None and problem_count > 0:
-            resolved_goal = f"在现有项目「{project_name}」基础上，结合参考资料增量拆解 {problem_count} 道新练习题并更新实验脚本。"
+            resolved_goal = f"Create {problem_count} new exercises from the reference material and update the experiment script in {project_name}."
         elif cleaned_source:
-            resolved_goal = f"在现有项目「{project_name}」基础上，结合《{source_name or '补充资料'}》增量追加配套新题并更新实验脚本。"
+            resolved_goal = f"Add exercises from {source_name or 'the reference material'} and update the experiment script in {project_name}."
         else:
-            resolved_goal = f"基于现有项目「{project_name}」迭代优化脚本与模块组装。"
+            resolved_goal = f"Update the experiment script and module wiring in {project_name}."
     else:
-        resolved_goal = goal or f"将以下 {len(ordered_ids)} 个 TorchCode 模块组装成可本地运行的端到端实验项目。"
+        resolved_goal = goal or f"Assemble these {len(ordered_ids)} TorchCode modules into a runnable local experiment."
 
     existing_mod_map = {
         str(m.get("task_id") or ""): str(m.get("module") or "")
@@ -1267,23 +1267,23 @@ def build_web_ai_prompt_bundle(
                 module_blocks.append(
                     f"### `{mod_name}` — {title}\n"
                     f"- `task_id`: `{task_id}`\n"
-                    f"- `import path`: `modules/{mod_name}.py`（可直接 `from modules.{mod_name} import ...`）\n"
+                    f"- `import path`: `modules/{mod_name}.py` (import with `from modules.{mod_name} import ...`)\n"
                     f"- `code_source`: `{source_label}`\n\n"
                     f"```python\n{code.rstrip()}\n```"
                 )
         elif is_structure_only:
             iface = extract_module_interface(code, str(task.get("description") or task.get("description_en") or ""))
             module_blocks.append(
-                f"### `{mod_name}` — {title}（仅公开签名，省略实现）\n"
+                f"### `{mod_name}` — {title} (public signatures)\n"
                 f"- `task_id`: `{task_id}`\n"
-                f"- `import path`: `modules/{mod_name}.py`（可直接 `from modules.{mod_name} import ...`）\n\n"
+                f"- `import path`: `modules/{mod_name}.py` (import with `from modules.{mod_name} import ...`)\n\n"
                 f"```python\n{iface}\n```"
             )
         else:
             module_blocks.append(
                 f"### `{mod_name}` — {title}\n"
                 f"- `task_id`: `{task_id}`\n"
-                f"- `import path`: `modules/{mod_name}.py`（可直接 `from modules.{mod_name} import ...`）\n"
+                f"- `import path`: `modules/{mod_name}.py` (import with `from modules.{mod_name} import ...`)\n"
                 f"- `code_source`: `{source_label}`\n\n"
                 f"```python\n{code.rstrip()}\n```"
             )
@@ -1310,7 +1310,7 @@ def build_web_ai_prompt_bundle(
                 {
                     "problem_key": canonical_new_problem["key"],
                     "module": f"m{next_mod_idx:02d}_new_problem_module",
-                    "role": "本次新增题目模块说明（仅列本次新增，旧模块系统自动 100% 保留）",
+                    "role": "Role of this new exercise module",
                 }
             ]
         patch_payload["file_edits"] = [
@@ -1318,8 +1318,8 @@ def build_web_ai_prompt_bundle(
                 "path": "experiment.py",
                 "edits": [
                     {
-                        "find": "粘贴 experiment.py 中唯一存在的 2–4 行原文锚点",
-                        "replace": "替换后的局部代码片段（只写改动部分，绝不整文件重写！）",
+                        "find": "Paste two to four lines that occur exactly once in experiment.py",
+                        "replace": "Replacement for the matched code fragment",
                     }
                 ],
             }
@@ -1327,7 +1327,7 @@ def build_web_ai_prompt_bundle(
         patch_payload["files"] = [
             {
                 "path": f"stages/s{next_mod_idx:02d}_helper.py",
-                "content": "# 可选：若新增实验逻辑较长(>60行)，拆到此新文件并在 experiment.py 用 1 处 file_edits 导入调用；无新文件时直接省略或设为 []\n",
+                "content": "# Optional helper for new logic over 60 lines. Import and call it from experiment.py with one file edit. Omit files or use [] when adding none.\n",
             }
         ]
         schema_example = json.dumps(patch_payload, ensure_ascii=False, indent=2)
@@ -1365,51 +1365,51 @@ def build_web_ai_prompt_bundle(
         schema_example = json.dumps(schema_payload, ensure_ascii=False, indent=2)
 
     category_line = (
-        f"   - 现有推荐分类（新增题目时优先复用 `\"一级领域/二级子类\"`）：{', '.join(category_hints[:36])}"
+        f"   - Reuse existing `\"Domain/Topic\"` labels for new exercises: {', '.join(category_hints[:36])}"
         if category_hints
-        else '   - 新增题目分类请使用 `"一级领域/二级子类"` 格式。'
+        else '   - Use `"Domain/Topic"` for new exercise categories.'
     )
     if existing_project is not None:
         if problem_count == 0:
-            problem_count_rule = "   - **本次仅改脚本 / 调整现有模块组装**：省略 `problems` 与 `add_modules`（或留空 `[]`），只输出 `file_edits`（或新辅助文件 `files`）。"
+            problem_count_rule = "   - **Script and module wiring only**. Omit `problems` and `add_modules` or set them to `[]`. Include `file_edits` and any new helper `files`."
         elif problem_count is not None and problem_count > 0:
             problem_count_rule = (
-                f"   - **本次需严格新增 {problem_count} 道配套新练习题**：在顶层 `problems` 数组中生成 {problem_count} 道完整 TorchCode 题目，"
-                "并在 `add_modules` 中逐一列出新模块 `{\"problem_key\": \"<新题key>\", \"module\": \"m0X_...\", \"role\": \"...\"}`（**无需重复列出任何旧模块**，系统自动 100% 保留）。"
+                f"   - **Add exactly {problem_count} exercises**. Include {problem_count} complete TorchCode problems in the top-level `problems` array "
+                "and one `add_modules` entry for each new module, such as `{\"problem_key\": \"<new-problem-key>\", \"module\": \"m0X_...\", \"role\": \"...\"}`. List only new modules."
             )
         else:
             problem_count_rule = (
-                "   - 如果上方「迭代需求」或下方「参考资料」要求**新增题目或新练习模块**（例如追加作业里的下一道 Problem），**绝不要把新题的核心代码直接硬编码塞进 `experiment.py` 了事**！"
-                "请：① 在顶层 **`problems`** 数组中仅输出本次新增的完整 TorchCode 题目；② 在 **`add_modules`** 中仅追加新模块 `{\"problem_key\": \"<新题key>\", \"module\": \"m0X_...\", \"role\": \"...\"}`（旧模块自动保留，勿重复输出）；③ 在 `experiment.py` 中用 `file_edits` 局部导入并调用新模块。若仅修改脚本，直接省略 `problems` 与 `add_modules`。"
+                "   - When the goal or source material calls for a new exercise, put its core implementation in a problem module. "
+                "List only new problems in `problems` and only new modules in `add_modules` using `{\"problem_key\": \"<new-problem-key>\", \"module\": \"m0X_...\", \"role\": \"...\"}`. Import and call these modules from `experiment.py` with `file_edits`. Omit `problems` and `add_modules` for a script-only patch."
             )
         iteration_problem_rules: list[str] = [
-            "4. **⚡ 极简增量补丁模式 `torchcode-project-patch/v1`（防输出超长截断，可节省 75%+ 输出长度！）**：",
-            "   - **绝不重复输出未改动内容**：`title`、`slug`、`description`、`commands`、所有已有 `modules`、所有已有 `external_files` 与未改动的脚本文件，TorchCode 后端会 **100% 自动保留**，禁止在 JSON 中重复抄写。",
-            "   - **修改 `experiment.py` 等大脚本一律优先使用 `file_edits`**：每条给出 `find`（原文唯一 2–4 行锚点）与 `replace`（新片段）；若新增逻辑较长（>60 行），请放到独立新文件写入 `files`（如 `stages/s12_xxx.py`），再在 `experiment.py` 用 1 条极短 `file_edits` 接入，**绝不要把几百行旧脚本整篇重写一遍**。",
-            "   - 如需删除已废弃模块或旧文件，只需写入 `remove_modules` / `remove_files`；如需追加外部参考文件，写入 `add_external_files`。",
-            "5. **支持在本次迭代中直接新增练习题（极重要！）**：",
+            "4. **Incremental patch format `torchcode-project-patch/v1`**",
+            "   - **Omit unchanged data**. Skip unchanged `title`, `slug`, `description`, `commands`, `modules`, `external_files`, and scripts.",
+            "   - **Use targeted `file_edits`** for scripts such as `experiment.py`. Give each edit a unique two- to four-line `find` anchor and a `replace` fragment. For new logic over 60 lines, add a helper in `files` and wire it in with one small edit.",
+            "   - Use `remove_modules` or `remove_files` for removals and `add_external_files` for new reference files.",
+            "5. **Add Companion Exercises**",
             problem_count_rule,
             *(
                 [
-                    f"   - 新增题目必须严格遵守 TorchCode 金标准与 6 段深透题解规范：{PROBLEM_AUTHORING_SPEC_ZH}",
+                    f"   - Follow these authoring rules for new exercises.\n{PROBLEM_AUTHORING_SPEC}",
                     category_line,
                 ]
                 if problem_count != 0
                 else []
             ),
-            f"6. {JSON_STRICT_RULE_ZH}",
+            f"6. {JSON_STRICT_RULE}",
         ]
     else:
         iteration_problem_rules = [
-            f"5. {JSON_STRICT_RULE_ZH}",
+            f"5. {JSON_STRICT_RULE}",
         ]
 
     all_clips = _collect_data_clips(request)
     data_section = _render_data_strategy_section(request, all_clips)
     source_section: list[str] = (
         [
-            f"## 参考资料 / 新增作业要求" + ("（已截取前 48,000 字符）" if is_source_truncated else ""),
-            *([f"- **关联文档**：`{source_name}`"] if source_name else []),
+            f"## Reference Material and Assignment Requirements" + (" (first 48,000 characters)" if is_source_truncated else ""),
+            *([f"- **Linked document**: `{source_name}`"] if source_name else []),
             "```text",
             source_excerpt,
             "```",
@@ -1420,45 +1420,45 @@ def build_web_ai_prompt_bundle(
     )
 
     heading = (
-        f"# TorchCode Web AI 项目增量迭代任务（极简补丁 · 防超长截断）：{project_name}"
+        f"# Update a TorchCode Project: {project_name}"
         if existing_project is not None
-        else f"# TorchCode Web AI 项目组装任务：{project_name}"
+        else f"# Assemble a TorchCode Project: {project_name}"
     )
     output_instruction = (
-        "请阅读下方项目上下文与参考资料（如有），**仅输出一个极简合法 `torchcode-project-patch/v1` 增量补丁 JSON 代码块**（禁止多余寒暄、禁止重复输出未改动的旧模块或几百行旧代码），粘贴回 TorchCode 即可自动无损合并并导入新题。"
+        "Use the project context and reference material below. Return one valid `torchcode-project-patch/v1` JSON code block containing only the requested edits. Paste it into TorchCode to apply the patch."
         if existing_project is not None
-        else "请阅读下方 TorchCode 模块与参考资料（如有），**仅输出一个合法 `torchcode-project-plan/v1` JSON 代码块**（禁止多余寒暄），粘贴回 TorchCode 即可一次性创建项目。"
+        else "Use the modules and reference material below. Return one valid `torchcode-project-plan/v1` JSON code block to create the project in TorchCode."
     )
 
     bundle_md = "\n".join(
         [
             heading,
             "",
-            f"> **迭代目标 / 实验目标**：{resolved_goal}",
-            *([f"> **参考文档**：`{source_name}`"] if source_name else []),
+            f"> **Goal**: {resolved_goal}",
+            *([f"> **Reference document**: `{source_name}`"] if source_name else []),
             "",
             output_instruction,
             "",
-            "## 硬性工程标准",
+            "## Engineering Requirements",
             *_render_project_engineering_rules(env_note, include_preserve_modules=(existing_project is None)),
             *iteration_problem_rules,
             "",
             *existing_section,
             *data_section,
             *context_section,
-            "## 输出 JSON 模板" + ("（仅输出本次增量改动）" if existing_project is not None else ""),
+            "## JSON Output Template" + (" (patch fields only)" if existing_project is not None else ""),
             "```json",
             schema_example,
             "```",
             "",
             *source_section,
             *(
-                ["## 额外附带的指定模块完整源码", "", *module_blocks, ""]
+                ["## Source Code for Selected Modules", "", *module_blocks, ""]
                 if (is_structure_only and existing_project is not None and module_blocks)
                 else (
                     []
                     if (is_structure_only and existing_project is not None)
-                    else ["## 已有模块完整源码" if not is_structure_only else "## 已有模块公开接口摘要（省 Token 模式）", "", *module_blocks, ""]
+                    else ["## Existing Module Source Code" if not is_structure_only else "## Existing Module Public Interfaces", "", *module_blocks, ""]
                 )
             ),
         ]
@@ -1501,13 +1501,13 @@ def build_content_project_prompt_bundle(
         fallback="torchcode-content-lab",
     )
     problem_count = max(1, min(100, request.problem_count)) if request.problem_count is not None else None
-    count_phrase = f"{problem_count} 道" if problem_count is not None else "最合适数量（可 1–N 道，按资料自然拆解）的"
+    count_phrase = str(problem_count) if problem_count is not None else "a suitable number of"
     resolved_goal = (
         request.goal.strip()
         or (
-            f"在现有项目「{project_name}」基础上，基于《{source_name or project_name}》增量拆解{count_phrase}新练习题并更新实验脚本。"
+            f"Create {count_phrase} new exercises from {source_name or project_name} and update the experiment script in {project_name}."
             if existing_project is not None
-            else f"基于《{source_name or project_name}》拆解{count_phrase}核心实战练习题，并组装成可本地运行的端到端项目。"
+            else f"Create {count_phrase} exercises from {source_name or project_name} and assemble them into a runnable local project."
         )
     )
     max_source_chars = 48_000
@@ -1527,9 +1527,9 @@ def build_content_project_prompt_bundle(
     data_lines = _render_data_strategy_section(request, all_clips)
 
     category_line = (
-        f"- 现有推荐分类（优先复用 `\"一级领域/二级子类\"` 格式）：{', '.join(category_hints[:36])}"
+        f"- Reuse existing `\"Domain/Topic\"` category labels: {', '.join(category_hints[:36])}"
         if category_hints
-        else '- 分类请使用 `"一级领域/二级子类"` 格式（如 `["推理、解码与量化/KV Cache"]`、`["算法与数据结构/DFS / BFS 与回溯"]`）。'
+        else '- Use `"Domain/Topic"` category labels, for example `["推理、解码与量化/KV Cache"]` or `["算法与数据结构/DFS / BFS 与回溯"]`.'
     )
 
     canonical_problem = build_canonical_example_problem(slug)
@@ -1589,46 +1589,46 @@ def build_content_project_prompt_bundle(
     )
 
     heading = (
-        f"# TorchCode Web AI：为现有项目「{project_name}」增量追加新题目并更新实验脚本"
+        f"# Add Exercises and Update the Experiment in {project_name}"
         if existing_project is not None
-        else f"# TorchCode Web AI：基于文档/内容一键生成「题目 + 可运行项目」"
+        else f"# Create TorchCode Exercises and a Runnable Project from Source Material"
     )
     modules_rule = (
-        "2. **`modules` 数组必须保留已有模块并追加本次新题**：\n"
-        "   - 原样保留下方「当前已有项目上下文」中的所有旧模块（保留其 `task_id` 与 `module` 名）；\n"
-        "   - 在 `modules` 末尾为上方 `problems` 中的每道新题追加一条 `{\"problem_key\": \"<新题key>\", \"module\": \"m0X_...\", \"role\": \"...\"}`。"
+        "2. **Keep existing modules and append one module per new problem**.\n"
+        "   - Use the original `task_id` and `module` values for every existing module.\n"
+        "   - Append one entry to `modules` for every new problem, such as `{\"problem_key\": \"<new-problem-key>\", \"module\": \"m0X_...\", \"role\": \"...\"}`."
         if existing_project is not None
-        else "2. **`modules` 数组与 `problems` 一一对应**：\n"
-        "   - 每条模块用 `problem_key` 精确引用上方 `problems` 中的 `key`，并指定清晰的 Python 模块名 `module`（如 `m01_...`）与 `role`。"
+        else "2. **Provide one module per problem**.\n"
+        "   - Set `problem_key` to the exact problem `key`. Include a Python module name such as `m01_...` and a `role`."
     )
 
     bundle_md = "\n".join(
         [
             heading,
             "",
-            f"> **项目名称**：{project_name}",
-            f"> **实验目标**：{resolved_goal}",
-            *([f"> **参考文档**：`{source_name}`"] if source_name else []),
+            f"> **Project name**: {project_name}",
+            f"> **Experiment goal**: {resolved_goal}",
+            *([f"> **Reference document**: `{source_name}`"] if source_name else []),
             "",
-            f"请阅读下方资料，设计 **{count_phrase}循序渐进的 TorchCode 编程题**（每道题对应一个核心模块），并同时产出将这些模块串联起来的**可运行实验项目**。**仅输出一个合法 `torchcode-project-plan/v1` JSON 代码块**（禁止多余寒暄），粘贴回 TorchCode 即可一次性自动导入新题目并{'更新' if existing_project is not None else '创建'}关联项目。",
+            f"Use the source material to design {count_phrase} progressive TorchCode exercises, with one core module each. Assemble the modules into a runnable experiment. Return one valid `torchcode-project-plan/v1` JSON code block to import the exercises and {'update' if existing_project is not None else 'create'} the project.",
             "",
-            "## 硬性工程标准",
-            f"1. **`problems` 数组（{f'共 {problem_count} 题' if problem_count is not None else '数量按资料体量自主决定'}，统一采用 TorchCode 金标准出题与 6 段式深透题解规范）**：",
-            f"   {PROBLEM_AUTHORING_SPEC_ZH}",
+            "## Engineering Requirements",
+            f"1. **`problems` ({f'exactly {problem_count} exercises' if problem_count is not None else 'choose the count based on the source material'})**",
+            f"   {PROBLEM_AUTHORING_SPEC}",
             category_line,
             modules_rule,
             *_render_project_engineering_rules(env_note, include_preserve_modules=False, start_index=3),
-            f"6. {JSON_STRICT_RULE_ZH}",
+            f"6. {JSON_STRICT_RULE}",
             "",
             *existing_section,
             *data_lines,
             *context_section,
-            "## 输出 JSON 模板（严格参照下方完整示范的质量密度，单次返回 `problems` + `modules` + `files`）",
+            "## JSON Output Template (include `problems`, `modules`, and `files`)",
             "```json",
             schema_example,
             "```",
             "",
-            f"## 参考资料内容" + ("（已截取前 48,000 字符）" if is_truncated else ""),
+            f"## Source Material" + (" (first 48,000 characters)" if is_truncated else ""),
             "```text",
             excerpt,
             "```",
@@ -1648,12 +1648,12 @@ def build_content_project_prompt_bundle(
     }
 
 
-JSON_STRICT_RULE_ZH = (
-    "**严格合法 RFC 8259 JSON 输出规范（防解析失败）**："
-    "① 只输出**一个**完整 JSON 对象（不要在 JSON 外写多余说明，不要写 `//` 注释或尾随逗号）；"
-    "② 字符串内所有 LaTeX 公式与反斜杠必须**双写**（如 `\\\\cdot`、`\\\\frac`、`\\\\sum`、`\\\\sqrt`），路径一律用正斜杠 `/`；"
-    "③ 字符串内换行必须写成 `\\n`（不可出现未转义真实换行），Python 代码字符串内优先用单引号 `'...'` 避免与 JSON 双引号冲突；"
-    "④ 所有 `.py` 文件、`solution` 与 `test_cases` 必须通过 Python 3.10+ 语法检查（正则/LaTeX 字面量一律用原始字符串 `r'...'`，禁止产生 `SyntaxWarning`）。"
+JSON_STRICT_RULE = (
+    "**RFC 8259 JSON Output**. "
+    "Return one complete JSON object. Omit comments, trailing commas, and surrounding commentary. "
+    "Double backslashes inside JSON strings, including `\\\\cdot`, `\\\\frac`, `\\\\sum`, `\\\\sqrt`. Use forward slashes in paths. "
+    "Encode string newlines as `\\n`. Prefer single quotes inside Python code strings. "
+    "Ensure Python files, solutions, and tests pass Python 3.10+ syntax checks. Use raw strings for regex and LaTeX literals to avoid `SyntaxWarning`."
 )
 
 
@@ -1666,17 +1666,17 @@ def _render_project_engineering_rules(
     """Single canonical engineering rules block shared by project assembly, content-gen, and iteration prompts."""
     n = start_index
     rules = [
-        f"{n}. **绝不重写 `modules/` 核心算法，禁止硬编码本机路径**：`experiment.py`（及可选 `adapters.py`）直接 `from modules.<module> import ...` 导入题目模块；`run.py` 已自动把项目根目录与同步进来的外部子包目录加入 `PYTHONPATH`，不要在代码里写死 `/mnt/f/...` 等脆弱路径；也不要生成 `run.py` / `run.sh` / `run.cmd` / `check_env.py` / `manifest.json` / `modules/*`。",
-        f"{n + 1}. **统一 CLI 与两档预设**：`experiment.py` 必须支持 `argparse` 参数 `--preset {{smoke,full}}`、`--device {{auto,cpu,cuda,mps}}` 与可选 `--data <path>`：\n"
-        "   - `--preset smoke`：纯 CPU **30 秒内**跑通全流程并产出 `outputs/metrics.json`；\n"
-        "   - `--preset full`：`auto` 自动选用 `cuda`/`mps`/`cpu`，优先读取 `--data` 跑完整实验规模。",
-        f"{n + 2}. **PyTorch 2.x / GPU 稳健性与项目内输出**：{env_note}\n"
-        "   - **所有产物严格写入项目内 `outputs/`**：统一使用 `OUTPUT_DIR = Path(os.environ.get('TORCHCODE_OUTPUT_DIR') or (Path(__file__).resolve().parent / 'outputs'))` 并 `OUTPUT_DIR.mkdir(parents=True, exist_ok=True)`；\n"
-        "   - **CUDA 最佳实践**：当 `device == 'cuda'` 时调用 `torch.set_float32_matmul_precision('high')` 启用 TF32 Tensor Cores，大批量/长序列 sweep 捕获 `torch.cuda.OutOfMemoryError` 并执行 `torch.cuda.empty_cache()` 记为 `oom` 继续后续项，避免单次 OOM 拖垮整组实验。",
+        f"{n}. **Reuse exercise modules and portable paths**. Import with `from modules.<module> import ...` in `experiment.py` or `adapters.py`. The runner adds the project and copied packages to `PYTHONPATH`. Avoid absolute local paths. Leave `run.py`, `run.sh`, `run.cmd`, `check_env.py`, `manifest.json`, and `modules/*` to TorchCode.",
+        f"{n + 1}. **CLI and presets**. Use `argparse` to accept `--preset {{smoke,full}}`, `--device {{auto,cpu,cuda,mps}}`, and optional `--data <path>` in `experiment.py`.\n"
+        "   - `--preset smoke` runs the whole experiment on CPU within 30 seconds and writes `outputs/metrics.json`.\n"
+        "   - `--preset full` runs at full scale, using `--data` when available. With `--device auto`, choose CUDA, MPS, or CPU in that order.",
+        f"{n + 2}. **PyTorch 2.x, GPU behavior, and output files**. {env_note}\n"
+        "   - Write outputs under the project's `outputs/`. Set `OUTPUT_DIR = Path(os.environ.get('TORCHCODE_OUTPUT_DIR') or (Path(__file__).resolve().parent / 'outputs'))` and call `OUTPUT_DIR.mkdir(parents=True, exist_ok=True)`.\n"
+        "   - On CUDA, enable TF32 with `torch.set_float32_matmul_precision('high')`. When sweeping large batches or sequences, catch `torch.cuda.OutOfMemoryError`, call `torch.cuda.empty_cache()`, record `oom`, and continue.",
     ]
     if include_preserve_modules:
         rules.append(
-            f"{n + 3}. **保留已有模块的原始 `task_id` 与 `module` 名称**：不要编造不存在的 `task_id`，已有模块原样保留。"
+            f"{n + 3}. **Retain the original `task_id` and `module` values**. Use task IDs from the supplied context."
         )
     return rules
 
@@ -1721,24 +1721,23 @@ def _render_context_repo_section(request: ProjectExportRequest) -> list[str]:
         return []
     wsl_ext = _to_wsl_posix_path(ext_dir) if ext_dir else ""
     path_line = (
-        f"- **只读外部仓库本机路径**：`{ext_dir}`"
-        + (f"（WSL2 自动映射：`{wsl_ext}`）" if wsl_ext and wsl_ext != ext_dir else "")
+        f"- **Local read-only repository path**: `{ext_dir}`"
+        + (f" (WSL2 path: `{wsl_ext}`)" if wsl_ext and wsl_ext != ext_dir else "")
         if ext_dir
         else ""
     )
     lines: list[str] = [
-        "## 外部参考仓库（只读拷贝源 — 与运行环境、输出目录完全分离）",
+        "## Read-Only Reference Repository",
         *([path_line] if path_line else []),
-        "- **严格边界（绝不混淆）**：",
-        "  1. **外部仓库仅为只读文件来源**：绝不要修改外部仓库、绝不要把 `.venv` 或任何 `outputs/` 写入外部仓库目录；",
-        "  2. **对齐依赖与包名**：阅读下方目录树与配置文件（如 `pyproject.toml`），复用外部仓库已定义的包/模块签名，不重复造轮子；",
-        "  3. **零网页上传、声明式自动拷贝**：绝不要把外部仓库已有大文件源码粘贴进 `files`；只需在 JSON 的 **`external_files`** 数组中列出需要拷贝进本项目的相对路径（例如 `[{\"src\": \"cs336-basics/pyproject.toml\", \"dst\": \"cs336-basics/pyproject.toml\", \"reason\": \"依赖配置\"}]`），TorchCode 会用纯 `python3` 秒级同步所需文件到本项目内；",
-        "  4. 全程保持 **简短清晰**，只输出合法 JSON。",
+        "  1. Use the repository as a read-only copy source. Keep the environment and outputs inside their designated project paths.",
+        "  2. Read the directory tree and configuration such as `pyproject.toml`. Reuse existing packages and module signatures.",
+        "  3. Declare files to copy by relative path in `external_files`. For example, `[{\"src\": \"cs336-basics/pyproject.toml\", \"dst\": \"cs336-basics/pyproject.toml\", \"reason\": \"dependency configuration\"}]`. TorchCode copies those files locally with `python3`.",
+        "  4. Keep the result concise and return only the JSON output.",
         "",
     ]
     if tree:
         lines.extend([
-            "### 外部仓库目录结构",
+            "### Reference Repository Layout",
             "```text",
             tree[:20_000],
             "```",
@@ -1755,7 +1754,7 @@ def _render_context_repo_section(request: ProjectExportRequest) -> list[str]:
             snippet = snippet[:remaining] + "\n# ... [truncated]"
         used += len(snippet)
         lines.extend([
-            f"### 参考文件 {idx}：`{item.path.strip()}`",
+            f"### Reference File {idx}: `{item.path.strip()}`",
             "```text",
             snippet,
             "```",
@@ -1767,19 +1766,19 @@ def _render_context_repo_section(request: ProjectExportRequest) -> list[str]:
 def _render_data_strategy_section(request: ProjectExportRequest, all_clips: list[DataClipInput]) -> list[str]:
     if request.data_mode == "none":
         return [
-            "## 数据策略：无外部数据集 (`none`)",
-            "- 仅验证算法/模型前向与反向数值逻辑，不要求加载外部数据集文件。",
+            "## Data Strategy: No External Dataset (`none`)",
+            "- Verify numerical behavior of the algorithm or the model's forward and backward passes using local test inputs.",
             "",
         ]
     if request.data_mode == "real" and (all_clips or request.data_dir.strip()):
         data_section = [
-            f"## 数据策略：真实本地数据集（共 {len(all_clips)} 个文件，均仅由浏览器本地截取前 <=4 KB 切片）",
-            *([f"- 本地数据目录提示：`{request.data_dir.strip()}`"] if request.data_dir.strip() else []),
-            "- `experiment.py` 必须接受可选 `--data <dir_or_file>` 参数并自动扫描 `./data/`：只要 `--data` 或 `./data/` 下存在真实文件，**`smoke` 模式取真实文件前几批小切片验证（30 秒内），`full` 模式用 `memmap`/流式读取完整全量数据集训练评测**；仅在无任何本地文件时才回退迷你合成数据。",
+            f"## Data Strategy: Local Dataset ({len(all_clips)} files, browser excerpts up to 4 KB each)",
+            *([f"- Local data directory: `{request.data_dir.strip()}`"] if request.data_dir.strip() else []),
+            "- Accept optional `--data <dir_or_file>` in `experiment.py` and scan `./data/`. If local files exist, use the first small batches for the 30-second smoke run and stream or memory-map the full dataset for training and evaluation. Fall back to a tiny synthetic dataset when no local files exist.",
         ]
         if all_clips:
             data_section.append("")
-            data_section.append("| # | 文件名 | 原始大小 | 本地路径提示 |")
+            data_section.append("| # | File | Original size | Local path |")
             data_section.append("| --- | --- | --- | --- |")
             for idx_c, clip in enumerate(all_clips, start=1):
                 size_label = (
@@ -1802,7 +1801,7 @@ def _render_data_strategy_section(request: ProjectExportRequest, all_clips: list
                 if clip.preview_text.strip():
                     data_section.extend([
                         "",
-                        f"### 样本切片 {idx_c}：`{clip.filename or f'file_{idx_c}'}`",
+                        f"### Sample Excerpt {idx_c}: `{clip.filename or f'file_{idx_c}'}`",
                         "```text",
                         clip.preview_text[:4096].rstrip(),
                         "```",
@@ -1810,8 +1809,8 @@ def _render_data_strategy_section(request: ProjectExportRequest, all_clips: list
         data_section.append("")
         return data_section
     return [
-        "## 数据策略：模拟/合成数据 (`synthetic`)",
-        "- 在 `experiment.py` 中内置可复现的合成数据生成（支持可选 `--data <path>` 覆盖为本地真实文件/目录），确保 `smoke` 30 秒内零外网依赖直接跑通。",
+        "## Data Strategy: Synthetic Data (`synthetic`)",
+        "- Generate reproducible synthetic data in `experiment.py`. Accept optional `--data <path>` for a local file or directory. Complete smoke runs offline within 30 seconds.",
         "",
     ]
 

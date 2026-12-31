@@ -259,7 +259,7 @@ class ProjectExportTests(unittest.TestCase):
                     },
                 )
                 self.assertEqual(bundle_auto.status_code, 200, bundle_auto.text)
-                self.assertIn("按资料自然拆解", bundle_auto.json()["bundle_markdown"])
+                self.assertIn("choose the count based on the source material", bundle_auto.json()["bundle_markdown"])
 
                 bundle_many = client.post(
                     "/api/projects/prompt-bundle",
@@ -488,7 +488,7 @@ class ProjectExportTests(unittest.TestCase):
             "### 函数签名",
             "### 行为要求",
             "### API 实现步骤",
-            "严格合法 RFC 8259 JSON 输出规范",
+            "RFC 8259 JSON Output",
             "### 背景与直觉",
             "### 核心思路与手算推演",
             "### 完整代码",
@@ -626,7 +626,7 @@ class ProjectExportTests(unittest.TestCase):
             source_text="Benchmark transformer forward/backward.",
         )["bundle_markdown"]
         self.assertIn("UV_PROJECT_ENVIRONMENT", prompt_out)
-        self.assertIn("只读拷贝源", prompt_out)
+        self.assertIn("read-only copy source", prompt_out)
         self.assertIn("/mnt/f/Desktop/job/agent/assignment2-systems-main", prompt_out)
 
         run_py = _render_run_py("Demo", ["m01"], "", "~/assignment2-systems-main", [{"src": "a.py", "dst": "a.py"}])
@@ -662,7 +662,7 @@ class ProjectExportTests(unittest.TestCase):
                 )
                 self.assertEqual(iter_existing.status_code, 200, iter_existing.text)
                 md1 = iter_existing.json()["bundle_markdown"]
-                self.assertIn("支持在本次迭代中直接新增练习题", md1)
+                self.assertIn("Add Companion Exercises", md1)
                 self.assertIn('"problems":', md1)
                 self.assertIn('"problem_key":', md1)
                 self.assertIn("print('v1')", md1)
@@ -680,7 +680,7 @@ class ProjectExportTests(unittest.TestCase):
                 )
                 self.assertEqual(iter_content.status_code, 200, iter_content.text)
                 md2 = iter_content.json()["bundle_markdown"]
-                self.assertIn("当前已有项目上下文", md2)
+                self.assertIn("Existing Project Context", md2)
                 self.assertIn("torchcode-project-patch/v1", md2)
                 self.assertIn("`task_id`: `relu`", md2)
                 self.assertIn('"problem_key":', md2)
@@ -747,7 +747,7 @@ class ProjectExportTests(unittest.TestCase):
                 )
                 self.assertEqual(struct_resp.status_code, 200, struct_resp.text)
                 struct_md = struct_resp.json()["bundle_markdown"]
-                self.assertIn("当前项目目录结构", struct_md)
+                self.assertIn("Project Directory Layout", struct_md)
                 self.assertIn("m01_relu.py", struct_md)
                 self.assertIn("m02_nsys_profile.py", struct_md)
                 self.assertIn("def make_nvtx_tag(name): ...", struct_md)
@@ -841,7 +841,7 @@ class ProjectExportTests(unittest.TestCase):
                     json={"mode": "existing_tasks", "project_id": project_id, "module_context_mode": "structure"},
                 )
                 self.assertEqual(bundle.status_code, 200, bundle.text)
-                self.assertIn("悬空引用", bundle.json()["bundle_markdown"])
+                self.assertIn("Dangling References", bundle.json()["bundle_markdown"])
                 self.assertIn("modules.m02_mixed_precision_accumulation", bundle.json()["bundle_markdown"])
 
                 # 3. Export still works and no longer 404s on the ghost module
@@ -949,17 +949,17 @@ class ProjectExportTests(unittest.TestCase):
 
         # 3. Both format.md and Web AI project prompt bundles document Easy Learning (`intuition`)
         format_md = (Path(__file__).resolve().parents[2] / "web/public/problem-import/format.md").read_text(encoding="utf-8")
-        self.assertIn("轻松学 · 直觉模式", format_md)
+        self.assertIn("## 4. Easy Learning (`intuition`)", format_md)
         self.assertIn('"intuition"', format_md)
         bundle = build_content_project_prompt_bundle(
             ProjectExportRequest(mode="from_content", project_name="Easy Learn Sync"),
             source_text="Explain RMSNorm and autocast.",
         )
-        self.assertIn("轻松学 · 直觉模式", bundle["bundle_markdown"])
+        self.assertIn("Easy Learning", bundle["bundle_markdown"])
         self.assertIn('"intuition"', bundle["bundle_markdown"])
 
     def test_intuition_allows_agent_decided_checkpoint_count_and_connected_chain_guidance(self):
-        from api.problem_content import PROBLEM_AUTHORING_SPEC_ZH, ProblemIntuition
+        from api.problem_content import PROBLEM_AUTHORING_SPEC, ProblemIntuition
 
         # Agent can freely decide checkpoint count beyond the old 8-item cap (e.g. 10 connected steps)
         many = ProblemIntuition.model_validate({
@@ -982,10 +982,9 @@ class ProjectExportTests(unittest.TestCase):
         self.assertEqual(len(many.checkpoints), 10)
 
         format_md = (Path(__file__).resolve().parents[2] / "web/public/problem-import/format.md").read_text(encoding="utf-8")
-        for text in (PROBLEM_AUTHORING_SPEC_ZH, format_md):
-            self.assertIn("自主决定", text)
-            self.assertIn("固定上下限", text)
-            self.assertIn("完整、连贯的思维链", text)
+        for source in (PROBLEM_AUTHORING_SPEC, format_md):
+            for phrase in ("number of checkpoints freely", "no fixed minimum or maximum", "one connected reasoning chain"):
+                self.assertIn(phrase, source)
 
         # Unified format.md: both creation + patch modes, canonical categories, zero local CLI clutter
         self.assertIn("torchcode-problems", format_md)

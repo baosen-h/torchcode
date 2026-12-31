@@ -267,19 +267,19 @@ export function ProblemImport({ onClose, onImported, existingTasks = [] }: {
       const domainName = categoryLabel(category);
       const cleanChildren = selectCanonicalTopicsForPrompt(children, categoryLabel, counts);
       if (cleanChildren.length) {
-        const topics = cleanChildren.map((child) => `\`${categoryLabel(child)}\``).join("、");
-        lines.push(`- **${domainName}**：${topics}`);
+        const topics = cleanChildren.map((child) => `\`${categoryLabel(child)}\``).join(", ");
+        lines.push(`- **${domainName}**: ${topics}`);
       } else {
         lines.push(`- **${domainName}**`);
       }
     }
     const cleanOrphans = selectCanonicalTopicsForPrompt(grouped.orphanTopics, categoryLabel, counts);
     if (cleanOrphans.length) {
-      const orphans = cleanOrphans.map((topic) => `\`${categoryLabel(topic)}\``).join("、");
-      lines.push(`- **其他细分技法**：${orphans}`);
+      const orphans = cleanOrphans.map((topic) => `\`${categoryLabel(topic)}\``).join(", ");
+      lines.push(`- **Topics without a domain**: ${orphans}`);
     }
     if (!lines.length) return "";
-    return `\n\n---\n\n## 当前题库两级分类（请优先复用 \`"一级领域/二级子类"\`）\n\n${lines.join("\n")}\n`;
+    return `\n\n---\n\n## Current Library Categories\n\nReuse these labels exactly. Use \`"Domain/Topic"\` for nested topics.\n\n${lines.join("\n")}\n`;
   }
 
   async function copyGuide() {
@@ -398,13 +398,13 @@ export function ProblemImport({ onClose, onImported, existingTasks = [] }: {
   async function copyErrorForAiFix() {
     if (!error) return;
     const prompt = [
-      "刚才导入你生成的 TorchCode JSON 时解析失败，精准报错定位如下：",
+      "TorchCode could not parse the generated JSON. The import error follows.",
       "",
       "```text",
       error,
       "```",
       "",
-      "请只修复上述语法/转义/截断问题并重新输出完整合法的 RFC 8259 JSON 代码块（所有 LaTeX 反斜杠双写如 `\\\\frac`/`\\\\vert`，字符串内双引号转义或改单引号，无多余寒暄）。",
+      "Fix the indicated syntax, escaping, or truncation issue. Return one complete RFC 8259 JSON code block. Double LaTeX backslashes such as `\\\\frac` and `\\\\vert`. Escape double quotes inside JSON strings.",
     ].join("\n");
     try {
       await navigator.clipboard.writeText(prompt);

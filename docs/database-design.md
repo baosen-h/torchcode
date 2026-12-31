@@ -1,29 +1,27 @@
-# TorchCode 数据库设计
+# TorchCode Database Design
 
-数据库优化与验收采用 [数据库评测标准 v1](database-evaluation.md)。标准列出 SQLite、YCSB、TPC 与 LDBC 的公开依据，分别评价正确性、隔离、恢复与实际业务性能，未测试项目不计作通过。
+The [database evaluation standard](database-evaluation.md) defines how we measure correctness, isolation, recovery, and workload performance.
 
-## 现有数据库
+## Data boundaries
 
-TorchCode 使用轻量可靠的 SQLite 数据库。账户数据库保存账户、登录会话、验证码、邀请和头像；应用按账户选择学习工作区，站点所有者、成员和访客各有独立工作区文件，题目、项目、文档、批注与许愿池数据均按工作区隔离访问。
+The account SQLite file holds identities, sessions, email codes, invitations, and avatars. Owner, member, and guest workspaces use separate SQLite files. The application selects the workspace before accessing problems, projects, documents, annotations, or wishes.
 
-| 业务 | 数据位置 | 关系 |
+| Area | Storage | Relationship |
 | --- | --- | --- |
-| 账户与会话 | `accounts`、`sessions`、`invitations`、`account_invitations`、`account_avatars`、`auth_attempts`、`email_codes` | 数据保存在独立的账户 SQLite 文件 |
-| 题目与作答 | 内置题目录、`custom_tasks`、`progress`、`task_titles`、`learning_reviews` | 用题目 ID 关联。内置题定义来自代码，因此这些关系由应用校验 |
-| 题目分类 | `categories`、`task_categories` | 一题可进多个分类。题集按有序 JSON 存放题目和章节，作答状态按题目 ID 共享 |
-| 实战项目与许愿池 | `projects`、`wishes`、`wish_feedbacks`、`wish_attachments`、`wish_config` | 保存端到端项目编排、多轮反馈时间线、附件与自动消费配置 |
-| 文件与阅读 | `documents`、`document_categories`、`images` | 文档可引用两级分类主题；原始 PDF、预览、阅读位置、画笔与答题区笔记存于工作区，题图由独立表管理 |
-| 模型连接 | `model_connections` | 部署的主学习库保存加密的模型连接配置 |
+| Accounts | `accounts`, `sessions`, `invitations`, `account_invitations`, `account_avatars`, `auth_attempts`, `email_codes` | Separate account database |
+| Practice | Built-in catalog, `custom_tasks`, `progress`, `task_titles`, `learning_reviews` | Task ID joins, with built-in references checked by the application |
+| Taxonomy | `categories`, `task_categories` | Many-to-many tags. Study plans store ordered items and sections as JSON. |
+| Projects and wishes | `projects`, `wishes`, `wish_feedbacks`, `wish_attachments`, `wish_config` | Project orchestration, feedback, attachments, and queue settings |
+| Reading | `documents`, `document_categories`, `images` | Workspace topics, original bytes, previews, progress, drawings, and notes |
+| Model access | `model_connections` | Encrypted connection configuration in the primary workspace |
 
-## 在线表关系图
+Select SQLite on the architecture page to inspect foreign keys, application references, and JSON references.
 
-在架构页选择 SQLite 数据存储节点，可进入数据库视图。模块按账户、练习、文档、项目与工具导航，关系标明 SQLite 外键、应用校验与 JSON 引用。
-
-## 文档改造
+## Document organization
 
 ```mermaid
 erDiagram
-    DOCUMENT_CATEGORIES o|--o{ DOCUMENTS : "主题"
+    DOCUMENT_CATEGORIES o|--o{ DOCUMENTS : "topic"
     DOCUMENT_CATEGORIES {
         text id PK
         text name_zh
@@ -34,7 +32,7 @@ erDiagram
     DOCUMENTS {
         text id PK
         text category_id FK
-        text name "原件文件名"
+        text name "original filename"
         text title_zh
         text title_en
         blob content
@@ -44,36 +42,22 @@ erDiagram
     }
 ```
 
-- 分类保存在各自的工作区内。中英文名称经 Unicode 规范化后去重，用独立 ID 关联文档。按分类、创建时间查询有对应索引。
-- 界面按当前语言显示相应标题。旧文件和没有显示标题的文档用原文件名展示。搜索同时匹配两种标题、原文件名和主题。上传文件中的字节、阅读位置、下载文件名各有自己的用途。
-- Agent 读取短摘录，按批次生成建议，每个批次沿用已有主题和前批次建议。确认应用时检查文档的文件名、双语标题和分类是否仍与预览时一致，然后在同一个 SQLite 事务写入。阅读位置不参与版本校对。
-- 首次打开旧工作区时，增量迁移加入两列显示标题、一个可空外键及对应分类表。旧文档初始显示为未分类。迁移与 \`schema.documents.bilingual-organization.v1\` 记录在同一事务提交，已升级的工作区可跳过该迁移。
+- Normalize bilingual topic names for uniqueness within each workspace. Use IDs for references and indexes for category and creation-time queries.
+- Display the matching localized title, falling back to the original filename. Search both titles, the original filename, and the topic. Keep upload bytes, reading state, and download filename separate.
+- The agent sends short excerpts in batches and reuses existing topics and prior suggestions. Apply checks filename, bilingual titles, and category against the preview and writes in a single transaction. Reading position is independent of organization.
+- Opening an older workspace adds nullable display titles and the category relation. Existing documents start uncategorized. The update and `schema.documents.bilingual-organization.v1` marker commit together.
 
-## 接下来的设计
+## Migrations and performance
 
-| 优先级 | 设计 | 采用条件 |
-| --- | --- | --- |
-| 首先 | 按版本管理 SQLite 结构迁移，给每次迁移配旧库升级检查 | 下次新增或调整表时逐步收拢现有启动逻辑 |
-| 其次 | 将文档查询移到服务端，按分类和时间分页。若需要正文检索，再用 FTS5 建索引 | 文档列表响应或搜索的采样耗时达到需要优化的水平 |
-| 其后 | 将题集的有序题目拆成 `study_plan_items`，以题集、位置和题目 ID 表达关系 | 出现按题反查、跨题集维护或并发编辑需求时 |
-| 按需 | 将文档文件与阅读记录进一步拆表，评估附件迁移到对象存储 | 实际观察到数据库备份时长、文件容量或 I/O 成为瓶颈时 |
+Courses sync stable problem IDs in a transaction. Existing problem content and progress retain their IDs. Changelog links resolve to the same problems.
 
-SQLite 继续作为现阶段的主数据库。按查询和备份负担推进调整，先统一文档分类的关系和写入方式。
+PDF range reads use SQLite incremental BLOB access. Metadata and bytes come from the same read transaction. Full downloads, HEAD requests, and runtimes without the BLOB interface have separate paths. On the deployment server, 120 paired 64 KiB reads from a 24 MiB synthetic file fell from 11.6 ms to 3.0 ms median at the database layer. Responses were byte-identical. The comparison excludes browser, network, and rendering time. A category-first covering index supports lookups, counts, and merges.
 
-在 DBX 中选择 SQLite 并打开通过 SQLite Backup API 生成的工作区副本，可以查看表、外键和索引。账户、成员、访客库须分别检查，因为它们是独立文件。[DBX](https://dbxio.com/cn)
+| Next change | Trigger |
+| --- | --- |
+| Versioned SQLite migrations | The next schema change, with an old-workspace upgrade test |
+| Server-side document pagination and FTS5 | Measured list or full-text search bottleneck |
+| Normalize ordered items into `study_plan_items` | Reverse task lookup, cross-plan maintenance, or concurrent editing |
+| Separate large attachments and reading state | Measured capacity, backup-time, or I/O bottleneck |
 
-
-## SQLite、DBX 与 Agent
-
-SQLite 是网站实际读写数据的引擎。DBX 可以打开 SQLite，提供浏览结构、运行查询与结构对比界面。网站继续直接访问 SQLite，人工核对表结构可以用 DBX，Agent 在单一工作区执行固定迁移或查询时直接使用 SQLite 即可。
-
-课程题包的发布使用稳定题目 ID。启用课程同步后，应用在事务中添加新题与题集条目并记录版本。库里已有题目的内容和进度按原 ID 读取。架构变更通过相同的题目 ID 跳转。
-
-
-## 现有查询的优化
-
-PDF 的 HTTP 分段读取使用 SQLite 增量 BLOB 接口，直接按字节偏移读所需片段。完整下载、HEAD 和旧版 Python 都有对应的读取路径。分段元数据和字节来自同一个读事务。
-
-题目与分类的关联表已有按题目索引。本轮加入以分类 ID 开头的覆盖索引，供按分类读取题目、统计及合并分类时使用。初始化时自动建立索引。
-
-在部署服务器上，用 24 MiB 的合成文件交替测量 120 组 64 KiB 区间。查询中位耗时从 11.6 ms 降至 3.0 ms，两种路径返回的字节逐段一致。该数据只覆盖数据库读取，不含浏览器、网络与 PDF 渲染。EXPLAIN QUERY PLAN 也确认分类查询由扫描变为覆盖索引查找。
+Inspect separate account, member, and guest snapshots from the SQLite Backup API. Use SQLite directly for scripted checks or open a snapshot in [DBX](https://dbxio.com/cn).

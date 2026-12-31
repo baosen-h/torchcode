@@ -41,28 +41,25 @@ Follow these 7 rules in both `description` (Simplified Chinese) and `description
    - Order checkpoints as a connected chain from setup -> core deduction -> key resolution (skipping trivial early-return guards and parameter validation boilerplate), each with `title`, `title_en`, `before_lines`, `after_lines`, `indent`, `prefix`, `answer`, `suffix`, `explanation`, `explanation_en`, and 2 realistic `distractors` (`{code, reason, reason_en}`)."""
 
 
-PROBLEM_AUTHORING_SPEC_ZH = """每道题严格对齐 TorchCode 金标准原生风格（`#14 KV Cache`、`#262 组装 17M TransformerLM`）——简短、精准、同类归组、句式统一、逻辑 100% 闭合，**与题库「复制 AI 格式指南」完全同源**：
-   - **必备字段**：唯一稳定 `key`、`title`（简体中文）、`title_en`（英文）、`difficulty`（`Easy`/`Medium`/`Hard`）、`categories`（两级 `"一级领域/二级子类"`）、`description`、`description_en`、`examples`（≥2 组具体可手算微样例）、`images: []`、`initial_code`、`solution`、`solution_en`、`test_cases`（≥3 条确定性 `assert`）。
-   - **`description`（全中文小节名，禁止中英混拼）与 `description_en`（全英文小节名）严格分层，绝不重复、绝不跳步**：
-     1. **开头**：1 句目标 + 可选 1 条核心公式（仅用 `$...$` / `$$...$$`）。
-     2. **`### 架构` / `### Architecture`**（多步/模型结构题必写）：2–6 行纯文本数据流伪代码 + `# (B, T) -> ...` 张量形状注释。
-     3. **`### 函数签名` / `### Signature`**：紧凑 ` ```python ` 签名，函数体内用 `#` 注释写清输入形状与返回结构/键名。
-     4. **`### 行为要求` / `### Requirements`（纯行为契约与边界约束，绝不写具体 API 实现步骤）**：每条单事实（不用分号拼接，去“用/调用/将/当…时”冗余词），写清声明与参数量、输入前提与边界（如非负/已归一化/`None` 处理）、条件分支（`` `if cond`: `action` ``）、行为不变量（**非原地**、**严格因果**、数值精度）与返回/异常契约（`` `if invalid` → `ValueError` ``）。
-     5. **`### API 实现步骤` / `### API Implementation Steps`（纯实现配方 / API 脚手架，绝不复述行为要求，也不要单开重复的 `### 子模块与辅助组件` / `### Components` 小节；多入口时写 `### API 实现步骤 — <名称>`）**：有自建子模块或辅助函数时，直接在本节开头逐个写清其 `__init__`（权重初始化/buffer/校验）与 `forward` 计算流水，再按 **校验 → 初始化 → 主流程 → 返回** 编号覆盖主类 `__init__`、`forward` 及每个入口函数，顺序动作用 `→` 串联，且**所有变量名与 API 参数必须与 `solution` 完整代码严格一致**（前端自动渲染为可折叠脚手架卡片）。
-     6. **折叠提示**：`> **提示**` / `> **Hint**`，1–2 句高密度核心公式或速记。
-   - **`initial_code`**：仅保留精简 `import`（不写 `from __future__ import annotations` 或大段 `typing`），紧接 `# ✏️ YOUR IMPLEMENTATION HERE`，为主类与辅助类给出紧凑骨架与 `pass  # <简短提示>`（不用 `raise NotImplementedError`）。
-   - **`examples`**：≥2 组真实可调用的输入/输出样例，并在 `explanation` / `explanation_en` 中给出具体数值或形状核对过程（禁止敷衍占位符）。
-   - **`solution` / `solution_en`（强制 6 模块深透题解，禁止只贴裸代码）**：
-     1. `### 背景与直觉` / `### Context & Intuition`：为什么该模块/算法重要，以及最朴素写法为何会出错。
-     2. `### 核心思路与手算推演` / `### Core Idea & Hand-Worked Trace`：1 句核心**不变量** + 1 组微型具体输入的**手算/形状推演**。
-     3. `### 完整代码` / `### Complete Code`：完整可运行的 ` ```python ... ``` ` 实现（严格匹配 `initial_code` 并通过全部 `test_cases`）。
-     4. `### 复杂度分析` / `### Complexity Analysis`：定义尺寸符号，给出时间与额外空间复杂度。
-     5. `### 常见误区` / `### Common Pitfalls`：2–3 条具体易错点与失败原因。
-     6. `**一句话记住**：...` / `**Key Takeaway**: ...`：1 句高密度记忆口诀。
-   - **`intuition`（轻松学 · 直觉模式，推荐每道题都附上）**：
-     - `analogy` / `analogy_en`：1–2 句生动的现实类比或直觉点拨（支持 `$...$` 数学公式，JSON 内反斜杠双写如 `\\frac`）；
-     - `takeaway` / `takeaway_en`：1 句核心收获口诀；
-     - `checkpoints`：**题数完全由你自主决定，无任何固定上下限（严禁机械凑数或截断成孤立的单个边界特判！）**；按代码主干顺序串联成一条**完整、连贯的思维链**（从前置构造 → 核心推演 → 关键落点，跳过琐碎的空输入早退与参数校验样板），每条包含 `title`、`title_en`、`before_lines`、`after_lines`、`indent`、`prefix`、`answer`、`suffix`、`explanation`、`explanation_en` 与 2 个高迷惑度 `distractors`（`{code, reason, reason_en}`）。"""
+PROBLEM_AUTHORING_SPEC = r"""Write concise, precise TorchCode exercises in the style of #14 KV Cache and #262 Assemble a 17M TransformerLM.
+
+- **Required fields.** Use a unique stable `key`, bilingual `title` and `title_en`, `difficulty` (`Easy`, `Medium`, or `Hard`), two-level `categories` (`"Domain/Topic"`), `description`, `description_en`, `examples`, `images: []`, `initial_code`, `solution`, `solution_en`, and `test_cases` with at least three deterministic assertions.
+- **Statements.** Write the unsuffixed fields in Simplified Chinese and the `_en` fields in English. Open with one sentence stating the goal and optionally a formula in `$...$` or `$$...$$`.
+  1. `### 架构` / `### Architecture` is required for multi-step or modular data flow. Use two to six lines of pseudocode and include tensor shape comments.
+  2. `### 函数签名` / `### Signature` gives a compact Python signature with input shapes and return fields.
+  3. `### 行为要求` / `### Requirements` covers constraints, parameter counts, edge cases, conditional behavior, invariants, and return or error contracts. Give each bullet one fact.
+  4. `### API 实现步骤` / `### API Implementation Steps` describes helper initialization and computation, then the main entry points in validation → initialization → computation → return order. Match names and arguments to the solution. Keep helpers here and omit a separate `### Components` section.
+  5. Use an optional collapsible `> **提示**` / `> **Hint**` for a short formula or insight.
+- **Starter code.** Include essential imports and compact stubs with `# ✏️ YOUR IMPLEMENTATION HERE` and `pass`. Use the same signatures in the reference solution.
+- **Examples.** Give at least two concrete calls with expected outputs. Use `explanation` and `explanation_en` for numerical or shape checks.
+- **Reference solutions.** Include all six parts in both languages.
+  1. `### 背景与直觉` / `### Context & Intuition` explains the goal and where a naive approach fails.
+  2. `### 核心思路与手算推演` / `### Core Idea & Hand-Worked Trace` states the invariant and walks through a small input.
+  3. `### 完整代码` / `### Complete Code` gives runnable Python that passes the enabled tests.
+  4. `### 复杂度分析` / `### Complexity Analysis` defines input sizes and time and extra space bounds.
+  5. `### 常见误区` / `### Common Pitfalls` gives two or three concrete mistakes and why they fail.
+  6. `**一句话记住**` / `**Key Takeaway**` states the rule to remember.
+- **Easy Learning (`intuition`).** Provide `analogy` / `analogy_en` and `takeaway` / `takeaway_en`. Choose the number of checkpoints freely, with no fixed minimum or maximum. Build one connected reasoning chain from setup to the core step and final result. Skip trivial guards. Include `title`, `title_en`, `before_lines`, `after_lines`, `indent`, `prefix`, `answer`, `suffix`, `explanation`, `explanation_en`, and two realistic `distractors` with `code`, `reason`, and `reason_en`."""
 
 
 def build_canonical_example_problem(key_prefix: str = "attention") -> dict:
@@ -408,26 +405,27 @@ def summarize_pack_quality(items: list[dict], *, context: str = "problem_pack") 
             needs_fix.append((
                 str(item.get("key") or ""),
                 str(item.get("title") or item.get("key") or ""),
-                list(q.get("missing_zh") or []),
+                list(q.get("missing_en") or []),
             ))
 
     repair_prompt = ""
     if needs_fix:
         scope_hint = (
-            "保持整个 `torchcode-project-plan/v1` JSON 结构、`modules`、`files`、`external_files` 及已有测试契约不变"
+            "Preserve the `torchcode-project-plan/v1` structure, `modules`, `files`, `external_files`, and existing test contracts."
             if context == "project"
-            else "保持整个 `torchcode-problems` JSON 结构、题目 `key`、函数/类签名及已有测试契约不变"
+            else "Preserve the `torchcode-problems` structure, problem keys, function and class signatures, and existing test contracts."
         )
         lines = [
-            "请按 TorchCode 金标准**仅补齐下面缺失的题面/题解小节**，然后重新输出完整合法的 JSON 代码块（不要多余解释）：",
+            "Fill in the missing problem statement and solution sections below. Return one complete, valid JSON code block.",
             "",
-            f"- 约束：{scope_hint}；全程简短清晰，每条 `### 行为要求` / `### Requirements` 单事实，子模块与主流程统一写在 `### API 实现步骤` / `### API Implementation Steps` 内（不要单开重复的 `### 子模块与辅助组件`）。",
-            "- 题解统一 6 段式：`### 背景与直觉`、`### 核心思路与手算推演`（给不变量+微型数值手算）、`### 完整代码`（` ```python `）、`### 复杂度分析`、`### 常见误区`（2–3 条）、`**一句话记住**：...`（英文 `solution_en` 同步补齐）。",
+            f"- {scope_hint}",
+            "- Give each requirement one fact. Put helpers and the main workflow together under `### API Implementation Steps` / `### API 实现步骤`.",
+            "- Write all six solution sections in both languages. Include an invariant and hand-worked trace, runnable Python, time and space bounds, two or three pitfalls, and a one-sentence takeaway.",
             "",
-            "### 需要补齐的题目清单",
+            "### Problems to Repair",
         ]
         for key, title, missing in needs_fix:
-            lines.append(f"- `{key}`（{title}）：缺少 **{'、'.join(missing)}**")
+            lines.append(f"- `{key}` ({title}) is missing **{', '.join(missing)}**")
         repair_prompt = "\n".join(lines)
 
     return {

@@ -1,90 +1,76 @@
-# TorchCode Web AI 出题与局部微调统一规范
+# TorchCode Web AI Problem Import and Editing Guide
 
-> 整篇发给 Web AI，末尾附上你的出题主题、论文/代码，或直接说明要修改哪道已有题目的哪一处即可。
+Send this guide to your AI assistant with a topic, source material, or a description of the exact edit you want. Return a single valid JSON object without a Markdown fence, commentary, or standalone source code.
 
-## 1. 模式选择（仅返回合法 JSON，禁止寒暄与裸源码）
+## 1. Choose an import mode
 
-根据用户需求自动二选一：
+- **Create or import complete problems.** Return a `torchcode-problems` object with `version: 1` and a `problems` array. Section 5 shows a complete example. Optionally include a `study_plan` with bilingual `title` and `description` fields and their `_en` counterparts. Preserve any supplied `target_id` when replacing an exact record.
+- **Edit part of an existing problem.** Return a `torchcode-problem-patch` object. Use this mode for a local change to code, formulas, solutions, tests, or intuition checkpoints. Omit untouched fields.
 
-- **模式 A · 新建 / 整题导入** → 返回 `torchcode-problems`：
-  ```json
-  { "format": "torchcode-problems", "version": 1, "problems": [ /* 单题对象，见第 5 节 */ ] }
-  ```
-  - 可选附加 `"study_plan": { "title": "...", "title_en": "...", "description": "...", "description_en": "..." }` 将本批题目自动编入题集。
-  - 若用户输入带 `target_id`，原样保留以便精准原地替换原题。
+```json
+{
+  "format": "torchcode-problem-patch",
+  "version": 1,
+  "patches": [
+    {
+      "target_id": "existing-task-id",
+      "edits": [
+        { "field": "solution_en", "find": "A unique old excerpt", "replace": "The revised excerpt" }
+      ],
+      "set": { "initial_code": "Optional full replacement for this field" },
+      "add_test_cases": [
+        { "id": "edge-1", "name": "Empty input", "code": "assert solve([]) == 0", "enabled": true }
+      ],
+      "remove_test_case_ids": []
+    }
+  ]
+}
+```
 
-- **模式 B · 局部微调已有题目（修改已有大题的局部代码、公式、题解、测试或直觉卡时强制使用，严禁整题重写）** → 返回超轻量 `torchcode-problem-patch`，未提及字段 100% 原样保留：
-  ```json
-  {
-    "format": "torchcode-problem-patch",
-    "version": 1,
-    "patches": [
-      {
-        "target_id": "原题 target_id（也可改用 problem_number 题号或 title 标题定位）",
-        "edits": [
-          { "field": "solution", "find": "原内容中唯一匹配的旧片段（可带 1–2 行上下文）", "replace": "替换后的新片段" }
-        ],
-        "set": {
-          "initial_code": "可选：仅当需整段替换某个字段时才写，不改的字段全部省略"
-        },
-        "add_test_cases": [
-          { "id": "edge-1", "name": "补充边界测试", "code": "assert ...", "enabled": true }
-        ],
-        "remove_test_case_ids": []
-      }
-    ]
-  }
-  ```
-  - `edits[].field` 支持：`title` / `title_en` / `description` / `description_en` / `initial_code` / `solution` / `solution_en`。
-  - `set` 还支持整字段更新：`intuition` / `examples` / `difficulty` / `categories` / `test_cases`。
+Use `target_id`, `problem_number`, or an exact `title` to identify the target. Include one or two lines of context when needed for a unique `find` match. The editable text fields are `title`, `title_en`, `description`, `description_en`, `initial_code`, `solution`, and `solution_en`. The `set` object can also replace `intuition`, `examples`, `difficulty`, `categories`, and `test_cases`.
 
----
+## 2. Encode valid JSON
 
-## 2. 严格 JSON 转义约定
+Follow RFC 8259. Double every literal backslash, including LaTeX commands such as `\\frac`, `\\cdot`, `\\sum`, and `\\sqrt`. Encode newlines as `\n`, use forward slashes in paths, and prefer single quotes inside Python code strings. Omit comments and trailing commas.
 
-- **RFC 8259 严格转义**：字符串内所有 LaTeX 反斜杠必须双写（如 `\\frac`、`\\cdot`、`\\sum`、`\\sqrt`），换行写 `\n`，Python 代码内字符串优先用单引号 `'...'`，严禁 `//` 注释或尾随逗号。
+## 3. Author a complete problem
 
----
+Use a stable, unique `key`, `difficulty` (`Easy`, `Medium`, or `Hard`), and `categories`. Write English learner-facing prose in `title_en`, `description_en`, `solution_en`, and `explanation_en`. Supply equivalent Simplified Chinese in the corresponding fields without the suffix.
 
-## 3. 单题字段标准（对齐内置题原生风格）
+### 3.1 Problem statements
 
-每道题字段：`key`（唯一稳定）、`title`（简体中文）、`title_en`、`difficulty`（`Easy`/`Medium`/`Hard`）、`categories`、`description`、`description_en`、`examples`、`images: []`、`initial_code`、`solution`、`solution_en`、`test_cases`、`intuition`。
+1. Open with one sentence stating the goal. Use `$...$` or `$$...$$` for any formula.
+2. For multi-step or modular data flow, include `### Architecture` / `### 架构` with two to six lines of pseudocode and shape comments.
+3. Use `### Signature` / `### 函数签名` for a compact Python signature with input shapes and return fields in comments.
+4. Use `### Requirements` / `### 行为要求` for input constraints, conditions, invariants, and the return or error contract. Give each bullet one fact.
+5. Use `### API Implementation Steps` / `### API 实现步骤` for helper and entry-point recipes, in validation → initialization → core computation → return order. Match names and arguments to the reference code. Put helpers here and omit a separate `### Components` / `### 子模块与辅助组件` section.
+6. Optionally add a short collapsible hint with `> **Hint**` / `> **提示**`.
 
-### 3.1 `description` 与 `description_en`
-短、准、同类归组、逻辑闭合，严禁中英小节名混拼，也不要单开重复的 `### 子模块与辅助组件` / `### Components`：
-1. **开头**：1 句核心目标 + 可选 1 条公式（仅用 `$...$` / `$$...$$`）。
-2. **`### 架构` / `### Architecture`**（多步或模型结构题可选）：2–6 行数据流伪代码 + `# (B, T) -> ...` 形状注释。
-3. **`### 函数签名` / `### Signature`**：紧凑代码块，体内用 `#` 注释写清输入形状与返回结构。
-4. **`### 行为要求` / `### Requirements`**（纯契约与边界，不写实现步骤）：每条单事实，写清输入前提（非负/归一化/`None` 处理）、条件分支（`` `if cond`: `action` ``）、不变量（**非原地**、**严格因果**、精度规则）与返回/异常契约。
-5. **`### API 实现步骤` / `### API Implementation Steps`**（纯实现配方，不复述行为要求）：有自建子模块/辅助函数直接写在本节开头（`__init__` 与 `forward`），再编号覆盖主类/入口函数，顺序动作用 `→` 串联；**所有变量名与 API 参数必须与 `solution` 完整代码完全一致**（前端自动渲染为可折叠脚手架）。
-6. **折叠提示（可选）**：`> **提示**` / `> **Hint**`，1–2 句核心公式或速记。
+Keep headings in the same language as the field.
 
-### 3.2 `initial_code`、`examples`、`test_cases`、`categories`
-- **`initial_code`**：仅保留必要 `import`（不写 `from __future__ import annotations` 或冗长 `typing` 墙），紧接 `# ✏️ YOUR IMPLEMENTATION HERE` 与紧凑骨架（`pass  # 简短提示`，不用 `raise NotImplementedError`）。
-- **`examples`**：≥2 组具体可手算微样例（含 `input`、`output`、`explanation`、`explanation_en`；正文不写 `<!-- torchcode:examples -->`）。
-- **`test_cases`**：≥3 条确定性 `assert`（`{id, name, code, enabled: true}`）。
-- **`categories`**：`"一级领域/二级子类"` 格式（如 `["推理、解码与量化/KV Cache"]`、`["算法与数据结构/DFS / BFS 与回溯"]`），**优先严格复用文末「当前题库两级分类」中的现有名称**，仅在确有可复用细分技法时新增子类。
+### 3.2 Starter code, examples, and tests
 
-### 3.3 `solution` 与 `solution_en`（6 段式深透题解，禁止裸代码）
-1. `### 背景与直觉` / `### Context & Intuition`：为什么重要 + 最朴素写法为何会错。
-2. `### 核心思路与手算推演` / `### Core Idea & Hand-Worked Trace`：1 句核心不变量 + 1 组微型具体输入的手算/形状推演。
-3. `### 完整代码` / `### Complete Code`：完整可运行代码（严格匹配 `initial_code` 并通过全部 `test_cases`）。
-4. `### 复杂度分析` / `### Complexity Analysis`：定义尺寸符号，给出时间与额外空间复杂度。
-5. `### 常见误区` / `### Common Pitfalls`：2–3 条真实易错点与失败原因。
-6. `**一句话记住**：...` / `**Key Takeaway**: ...`：1 句高密度口诀。
+- `initial_code` includes essential imports, `# ✏️ YOUR IMPLEMENTATION HERE`, and compact stubs with `pass`. Use the same signatures in the solution.
+- Include at least two concrete `examples` with `input`, `output`, `explanation_en`, and `explanation`. The importer supplies the example marker.
+- Include at least three deterministic assertions in enabled `test_cases` with `id`, `name`, and `code`. Set `images: []` unless a relevant, attributed image is available.
+- Reuse exact category labels from the attached taxonomy in `Domain/Topic` form, such as `推理、解码与量化/KV Cache`. Create a topic only if it represents a reusable technique.
 
----
+### 3.3 Reference solutions
 
-## 4. 轻松学 · 直觉模式（`intuition`，推荐每道题同步提供）
+1. `### Context & Intuition` / `### 背景与直觉` explains the goal and where a naive approach fails.
+2. `### Core Idea & Hand-Worked Trace` / `### 核心思路与手算推演` states the invariant and walks through a small input.
+3. `### Complete Code` / `### 完整代码` gives runnable Python that passes the enabled tests.
+4. `### Complexity Analysis` / `### 复杂度分析` defines the input sizes and gives time and extra space bounds.
+5. `### Common Pitfalls` / `### 常见误区` gives two or three concrete mistakes and why they fail.
+6. `**Key Takeaway**` / `**一句话记住**` states the rule to remember.
 
-用于编辑器右侧「轻松学 · 直觉模式」，让学习者先打通核心逻辑再写完整代码：
-- `analogy` / `analogy_en`：1–2 句生动的现实类比或直觉点拨（支持 `$...$` 公式）。
-- `takeaway` / `takeaway_en`：1 句核心收获口诀。
-- `checkpoints`：**题数完全由你根据题目真实逻辑深度自主决定，不设固定上下限（严禁硬凑固定数量或只抽一条孤立边界特判！）**；请按代码主干顺序把关键步骤串成一条**完整、连贯的思维链**（前置准备 → 核心推演 → 最终落点，跳过琐碎早退与参数校验样板）。每条包含：`title`、`title_en`、`before_lines`、`after_lines`、`indent`、`prefix`、`answer`、`suffix`、`explanation`、`explanation_en`，以及 2 个贴近真实踩坑的 `distractors`（`{code, reason, reason_en}`）。
+## 4. Easy Learning (`intuition`)
 
----
+Provide `analogy_en` / `analogy` and `takeaway_en` / `takeaway`. Choose the number of checkpoints freely based on the problem, with no fixed minimum or maximum. Build one connected reasoning chain from setup to the core step and final result. Skip trivial guards and avoid filler.
 
-## 5. 完整示范 JSON（新建模式）
+Each checkpoint includes `title`, `title_en`, `before_lines`, `after_lines`, `indent`, `prefix`, `answer`, `suffix`, `explanation`, `explanation_en`, and two realistic `distractors` with `code`, `reason`, and `reason_en`.
+
+## 5. Complete bilingual import example
 
 ```json
 {

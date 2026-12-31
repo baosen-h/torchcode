@@ -1,32 +1,25 @@
-# AI 自主构建与优先级评分标准 (`process-priority-score`)
+# AI Engineering Priorities
 
-> 用统一量化优先级决定迭代顺序，并由 `scripts/audit_live_standards.py` 与 `scripts/measure_quality.py` 自动计算每项运营与体验门禁。
-
-## 1. 优先级公式与分档
+Use the same scoring policy for implementation, operations, and experience changes. The live audit produces the work queue.
 
 $$\text{Priority} = 40 \times \text{Severity} + 25 \times \text{Impact} + 20 \times \text{Leverage} + 15 \times \text{Safety}$$
 
-- 因子取值 `[0, 1]`：`Severity`（1.0 阻断/高危 · 0.6 核心退化 · 0.3 增强 · 0.1 美化）、`Impact`（日活路径覆盖）、`Leverage`（自动化长期复用）、`Safety`（可备份/可单测/可回滚）。
+Score each factor from 0 to 1. Severity ranges from 1.0 for blocked or high-risk paths through 0.6 for degraded core flows and 0.3 for improvements to 0.1 for cosmetic changes. Impact measures daily workflow coverage, leverage measures lasting reuse, and safety measures backup, test, and rollback options.
 
-| 档位 | 分值 | 行动规则 |
+| Priority | Score | Action |
 | --- | --- | --- |
-| **P0** | `>= 80` | 立即阻断修复、实测并上线，优先于一切新功能 |
-| **P1** | `60–79` | 当前迭代自主完成，必须产出同口径前后实测 |
-| **P2** | `40–59` | 记入路线图，待 P0/P1 全部达标后推进 |
-| **Backlog** | `< 40` | 暂缓，不稀释维护预算 |
+| P0 | ≥80 | Fix, verify, and release before new work. |
+| P1 | 60–79 | Complete this iteration with comparable before/after measurements. |
+| P2 | 40–59 | Schedule after P0 and P1. |
+| Backlog | <40 | Defer to preserve maintenance capacity. |
 
-## 2. 运营与体验可计算门禁
-
-| 标准 ID | 公式 / 检查内容 | 目标阈值 |
+| Standard | Measure | Target |
 | --- | --- | --- |
-| `ai-interactive-reliability` | 近 7 天交互式 AI 调用 `success_rate` / `truncation_rate`（免 Key Web AI 流程时记为 0 调用通过） | `>= 95%` / `== 0%` |
-| `wishpool-autonomous-loop` | 许愿池全链路（认领 → 改动 → CI 门禁 → VPS 部署 → 逐轮闭环反馈）与并发控制 | `100%` 可追溯闭环 |
-| `library-category-coverage` | `categorized_problems / total_problems` | `>= 95%` |
-| `ops-disk-headroom` | `disk_free_bytes / disk_total_bytes` | `>= 25%`（`< 15%` P0 清理旧目录） |
-| `ui-viewport-and-clarity` | `390px` 7 核心路由横向溢出；`/problems` 顶栏一级按钮数 | `== 0px`；`<= 3` |
-| `learning-discovery-flow` | 未探索新主题数 `unseen_frontier_available`；严禁过期复习/打卡压迫文案 | `>= 30`；`zero_quota_ui == true` |
+| `ai-interactive-reliability` | Seven-day interactive AI success and truncation. Record zero calls for key-free Web AI. | ≥95% success and zero truncation |
+| `wishpool-autonomous-loop` | Claim, implementation, CI, deployment, feedback, and concurrency controls. | Fully traceable |
+| `library-category-coverage` | Categorized problems divided by all problems. | ≥95% |
+| `ops-disk-headroom` | Free space divided by capacity. | ≥25%. Retire old releases at P0 below 15%. |
+| `ui-viewport-and-clarity` | Seven core routes at 390 px and the /problems top actions. | Zero horizontal overflow and ≤3 actions |
+| `learning-discovery-flow` | Unexplored topics and quota-free discovery copy. | ≥30 topics and no overdue or quota counts |
 
-## 3. 冲突与归档治理
-
-- 过时或已退场功能的标准（如已下线的每日见闻、题目宇宙与旧日更成本账本）统一标记 `status: "archived"`，填写 `retired_at`、证据报告路径与 `replacement` 继任 ID，并将旧原文归档至 `docs/archive/`，不留在现行标准页面干扰阅读。
-- 所有交互延迟 `*-time` 必须声明明确 P75 毫秒上限。
+Mark retired features as archived, give a retirement date and evidence, and link the replacement. Keep historical source documents in `docs/archive/`. Give every `*-time` metric a P75 limit in milliseconds.

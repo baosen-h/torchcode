@@ -224,6 +224,20 @@
   ],
   "changes": [
     {
+      "id": "english-first-authoring-and-standards",
+      "date": "2026-12-31",
+      "title": {
+        "zh-CN": "题目编写指南与架构标准优先使用英文",
+        "en": "English-first authoring guides and architecture standards"
+      },
+      "summary": {
+        "zh-CN": "将现行标准文档、题目导入指南、分类整理、项目生成和题目修复的指令改为英文。保留双语题目字段和示例、现有分类名称与导入格式。",
+        "en": "Use English for current standards, problem import and repair, category planning, and project authoring instructions. Preserve bilingual problem fields and examples, existing category names, and import formats."
+      },
+      "problemKey": "torchcode-build.localized-standard-title",
+      "problemId": "custom_8325315a02b15075aae2b541f4a8ccbe"
+    },
+    {
       "id": "wishlist-unify-webai-modal-and-selection-toolbar",
       "date": "2026-12-28",
       "title": {

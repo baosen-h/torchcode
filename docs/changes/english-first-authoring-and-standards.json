@@ -1,0 +1,68 @@
+{
+  "change": {
+    "id": "english-first-authoring-and-standards",
+    "date": "2026-12-31",
+    "title": {
+      "zh-CN": "题目编写指南与架构标准优先使用英文",
+      "en": "English-first authoring guides and architecture standards"
+    },
+    "summary": {
+      "zh-CN": "将现行标准文档、题目导入指南、分类整理、项目生成和题目修复的指令改为英文。保留双语题目字段和示例、现有分类名称与导入格式。",
+      "en": "Use English for current standards, problem import and repair, category planning, and project authoring instructions. Preserve bilingual problem fields and examples, existing category names, and import formats."
+    }
+  },
+  "problem": {
+    "key": "torchcode-build.localized-standard-title",
+    "title": "按语言回退读取标准标题",
+    "title_en": "Resolve a Localized Standard Title",
+    "difficulty": "Easy",
+    "categories": [
+      "Web 开发与数据工程/前端界面与交互设计"
+    ],
+    "description": "从语言标签到标题的字典中选择要显示的标题。\n\n### 函数签名\n```python\ndef localized_text(entry: dict[str, str], language: str) -> str:\n    pass\n```\n\n### 行为要求\n- 返回请求语言的非空标题。\n- 依次回退到 `en` 和 `zh-CN`。\n- 所有候选值均缺失或为空时返回空字符串。\n\n### API 实现步骤\n1. 按顺序使用 `entry.get(key)` 查询候选语言。\n2. 返回第一个非空标题。",
+    "description_en": "Choose a display title from a mapping of language tags to titles.\n\n### Signature\n```python\ndef localized_text(entry: dict[str, str], language: str) -> str:\n    pass\n```\n\n### Requirements\n- Return the nonempty title for the requested language.\n- Fall back to `en` and then `zh-CN`.\n- Return an empty string if every candidate is absent or empty.\n\n### API Implementation Steps\n1. Look up each candidate in order with `entry.get(key)`.\n2. Return the first nonempty title.",
+    "examples": [
+      {
+        "input": "localized_text({'en': 'Speed', 'zh-CN': '速度'}, 'zh-CN')",
+        "output": "'速度'",
+        "explanation": "请求的中文标题存在，直接返回。",
+        "explanation_en": "The requested Chinese title is available and takes priority."
+      },
+      {
+        "input": "localized_text({'en': '', 'zh-CN': '速度'}, 'fr')",
+        "output": "'速度'",
+        "explanation": "法语标题缺失，英语标题为空，因此采用中文标题。",
+        "explanation_en": "The French title is absent and the English title is empty, so the function uses the Chinese title."
+      }
+    ],
+    "initial_code": "# ✏️ YOUR IMPLEMENTATION HERE\n\ndef localized_text(entry: dict[str, str], language: str) -> str:\n    pass\n",
+    "solution": "### 背景与直觉\n部分旧记录只有中文标题，使用固定的回退顺序即可处理缺失的翻译。\n\n### 核心思路与手算推演\n每次检查前，更优先的候选均为空或缺失。以第二组示例为例，跳过 `fr` 和空的 `en`，然后返回 `速度`。\n\n### 完整代码\n```python\ndef localized_text(entry: dict[str, str], language: str) -> str:\n    for key in (language, \"en\", \"zh-CN\"):\n        if entry.get(key):\n            return entry[key]\n    return \"\"\n```\n\n### 复杂度分析\n最多查询三次，时间和额外空间均为 `O(1)`。\n\n### 常见误区\n- 直接索引字典会在翻译缺失时抛出异常。\n- 只检查键是否存在会错误地选中空字符串。\n\n**一句话记住**：按优先顺序返回第一个非空标题。",
+    "solution_en": "### Context & Intuition\nSome older records have only a Chinese title. A fixed fallback order handles missing translations.\n\n### Core Idea & Hand-Worked Trace\nBefore each lookup, every higher-priority candidate is absent or empty. In the second example, the function skips missing `fr` and empty `en`, then returns `速度`.\n\n### Complete Code\n```python\ndef localized_text(entry: dict[str, str], language: str) -> str:\n    for key in (language, \"en\", \"zh-CN\"):\n        if entry.get(key):\n            return entry[key]\n    return \"\"\n```\n\n### Complexity Analysis\nThe function makes at most three lookups, so time and extra space are both `O(1)`.\n\n### Common Pitfalls\n- Direct indexing raises an error for a missing translation.\n- Checking only for the presence of a key can select an empty string.\n\n**Key Takeaway**: Return the first nonempty title in priority order.",
+    "test_cases": [
+      {
+        "id": "requested",
+        "name": "Requested title",
+        "enabled": true,
+        "code": "assert localized_text({'en': 'Speed', 'zh-CN': '速度'}, 'zh-CN') == '速度'"
+      },
+      {
+        "id": "english",
+        "name": "English fallback",
+        "enabled": true,
+        "code": "assert localized_text({'en': 'Speed', 'zh-CN': '速度'}, 'fr') == 'Speed'"
+      },
+      {
+        "id": "chinese",
+        "name": "Chinese fallback",
+        "enabled": true,
+        "code": "assert localized_text({'en': '', 'zh-CN': '速度'}, 'fr') == '速度'"
+      },
+      {
+        "id": "empty",
+        "name": "No title",
+        "enabled": true,
+        "code": "assert localized_text({}, 'en') == ''"
+      }
+    ]
+  }
+}

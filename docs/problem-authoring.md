@@ -1,42 +1,27 @@
-# 题包出题约定
+# Authoring TorchCode Problem Packs
 
-每题聚焦一个学习目标，按「任务 → 接口与约束 → 示例 → 留空代码 → 测试 → 独立题解」组织。
-题集按先修关系排列，避免同一组题只换名词、重复同一个算法。
+Give each exercise one learning goal. Present the task, interface, constraints, worked examples, starter code, tests, and an independent solution. Order exercises by prerequisite and avoid repeating an algorithm with only the names changed.
 
-公共格式入口是 `web/public/problem-import/format.md`，网页「批量导入题目」、CLI 导入脚本与「从文档/内容创建项目」共用同一份规范，面向 Python / PyTorch 练习与系统题包。
-所有出题与校验共用 `api/problem_content.py` 的核心要求，确保示例、测试断言与参考题解一致，避免模型在题面中漏写约束或直接输出裸代码。
+| Field | Authoring rule |
+| --- | --- |
+| Statement | Write equivalent English and Chinese versions. Define symbols, shapes, units, and bounds before using them. |
+| Examples | Include at least two concrete calls with expected outputs and explanations. Cover an ordinary input and a boundary that changes the result. |
+| Images | Default to an empty array. Images need a valid URL, alt text, and preferably attribution. State all information needed to solve the exercise in text. |
+| Tests | Use the same interface as the examples. Include tests that distinguish plausible wrong implementations. |
+| Solution | Show a small trace, the general rule, runnable code, and why the rule and its bounds hold. |
 
-- `examples` 保存可读的函数调用、预期输出和简短说明；新生成至少两个，普通与边界情况各有覆盖。
-- `images` 默认空数组；相关图片才加入，必须提供真实地址、替代文字，推荐注明出处。图片不是解题的唯一依据。
-- 代码题的公开示例和执行测试使用同一接口；隐藏答案留在 `solution`。测试需区分合理的错误实现。
-- 中英文题面语义一致，代码共用；不为了凑难度增加含糊要求，不为了凑字数增加背景段落。
+The [import guide](../web/public/problem-import/format.md) applies to the bulk importer, CLI, and project creation from a document or other material. It shares core rules with `api/problem_content.py`.
 
-导入后示例与图片转为 Markdown，因此沿用现有题面编辑、备份和恢复，无需维护第二份图片状态。
-旧格式仍可导入；新出题助手会拒收缺少双语题面、示例或最低测试数量的结果。
-这是结构与完整性检查；生成的代码、多语言测试和示例仍需通过「导入体检条」与实际运行验证，参考实现须全部通过启用的测试用例。
+The importer renders examples and images into Markdown so normal editing, backup, and restore still work. Older pack formats remain importable. Newly generated exercises require bilingual content, examples, and a minimum test count. Format checks do not establish correctness. Run the reference implementation against every enabled test and verify the examples by hand.
 
-新题导入后还建议确保测试能拦住常见错误实现（如边界差一、未重置状态等），保持双语题面语义一致且避免纯文字墙。已有人工维护的 curated 内容沿用原有参考解验证。
+Use short collapsible hints that move from the initial challenge to an invariant or likely mistake. Use `Hint 1` through `Hint 3` in English and their equivalents in Chinese. Put the complete implementation in the solution.
 
-共享提示词增加“先挑战、三级提示、错误原因、迁移问题”的约定；提示使用 `> **提示 1**` 至 `> **提示 3**`，英文使用 `Hint`，在题面中默认折叠。提示保持简短，题解保留完整实现。公共复制提示词后面的「学习循环」给出相同约定。
+The legacy migration can extract safe literal examples from assertions and append them to problem text while retaining drafts, notes, tests, and progress. Author examples separately for stateful cases.
 
-已有题集在数据库初始化时补齐可从字面量断言安全提取的示例；课程中的状态修改等复杂案例使用人工编写的示例。迁移只追加题面内容，保留代码草稿、笔记、测试与完成状态。
+## Review before publishing
 
-参考资料（2026-11-26 查阅）：
+- Derive the first example from the statement alone and list any hidden assumptions.
+- Hand-check a boundary and try a common incorrect solution, such as an off-by-one or missed reset.
+- State what the learner should notice, then vary a condition to check transfer.
 
-- [OpenAI Structured Outputs](https://developers.openai.com/api/docs/guides/structured-outputs)：结构化输出约束字段形状，业务规则仍需单独验证。当前保留 DeepSeek/兼容接口的 JSON mode，在本地继续校验。
-- [ICPC Problem Package Format](https://icpc.io/problem-package-format/spec/2025-09.html)：题面、样例和判题数据分别组织；样例输入与输出需对应。
-- [W3C Combobox Pattern](https://www.w3.org/WAI/ARIA/apg/patterns/combobox/)：可搜索选项、键盘移动、确认与 Escape 关闭。日期与页码弹层按可用空间限高，在内部滚动。
-
-
-## 好题的三个判断
-
-1. **从题面出发就能推理。** 题目在首次用到符号、形状和单位时交代它们。以标准、无偏置的稠密自注意力为例，若学习目标是参数计数，告诉读者 Q、K、V、O 各有一个 d×d 投影矩阵。若目标是显存预算，把 4d² 作为已知条件，并交代它来自这四块同形矩阵。模型变体需要重述假设。
-2. **约束和样例能引出关键观察。** 一行场景加一组对照就可以构成趣味。比如预算差 1 字节时，最多能多放一个样本还是必须舍去。选择能区分向下取整与向上取整的样例，再加预算刚好够和静态内存已经超额的测试。
-3. **题解可以沿着信息逐步读完。** 先展示小例子里的数字或形状，再写一般式。解释系数、单位、边界、为什么成立，以及一种合理错误算法会在哪个输入上失败。按题量安排前置练习，逐步从矩阵计数走到状态核算和容量判断。
-
-样例与题人实践参考：
-
-- 力扣「两数之和」用短题面固定接口、索引输出和不能重复使用同一个元素的规则，样例覆盖重复值。[力扣](https://leetcode.cn/problems/two-sum/)
-- AtCoder 的 Otoshidama 题从日常纸币出发，把面额、约束、可接受的任一解和无解输出写清，样例用具体组合解释结果。[AtCoder](https://atcoder.jp/contests/abc085/tasks/abc085_c?lang=en)
-- 洛谷的题目帮助页按难度组织训练，题面说明也区分输入输出与评测。TorchCode 据此把需要先掌握的操作安排成小题，再把条件变化留给下一题。[洛谷帮助中心](https://help.luogu.com.cn/manual/luogu/problem)
-- Codeforces 题人用 Testlib 分开处理样例生成、输入验证和输出检查。TorchCode 借用其中可落地的部分，为同一接口手验样例，并用边界与反例区分可运行但错误的实现。[Testlib](https://github.com/MikeMirzayanov/testlib) · [ICPC 题包规范](https://icpc.io/problem-package-format/spec/2025-09.html)
+See [OpenAI Structured Outputs](https://developers.openai.com/api/docs/guides/structured-outputs) for output shape, the [ICPC problem package specification](https://icpc.io/problem-package-format/spec/2025-09.html) for separating examples and tests, and [Codeforces Testlib](https://codeforces.com/testlib) for validator patterns.

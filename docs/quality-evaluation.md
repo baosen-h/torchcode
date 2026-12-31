@@ -1,55 +1,40 @@
-# TorchCode 质量评估与迭代
+# TorchCode Quality Evaluation
 
-> 凡能被客观衡量的，就一定能被优化。
+## Comparable releases
 
-## 版本对比
+Protocol v2 freezes 25 exercises in `scripts/fixtures/quality-course-v2.json`. Course growth affects content checks without changing the loading dataset. Warm each server route, then use nine independent cache-disabled browser contexts. Measure the first visible body paragraph for a problem. Record timeouts separately and omit the speed index when a load measurement fails.
 
-### 协议 v2：固定负载与可解释比较
+Match the protocol, dataset digest, device settings, machine, OS, Node, Python, browser, and sample count. For causal claims, alternate baseline and candidate A-B-B-A-A-B on the same machine. Publish each round's P75 and raw samples, plus median and worst relative change. Call a change stable only if all three rounds agree and the change exceeds 10%. Keep older v1 reports as historical data. They lack a frozen load and consistent warm-up.
 
-速度指数是四项加载耗时的相对指数，不是网站质量总分，更不代表数据库或自动化能力。v1 的题库随课程版本增长，缺少环境指纹和统一服务端预热，因此历史降分同时可能包含负载增加、首次服务开销和机器争用。历史报告保留，不修改旧分，也不将其变化全归因于代码。
-
-v2 将 `scripts/fixtures/quality-course-v2.json` 冻结为性能数据集，初始课程固定为 25 题。课程之后增加的题只参加内容正确性检查，不改变加载性能负载。题面就绪改为实际正文段落可见，不再只看到标题就结束计时。每项先预热服务端路由，再在 9 个独立浏览器上下文中禁用缓存测量；页面自身记录正文首次可见时间，减少控制程序往返的计时偏差。超时列入失败率，不当作一个成功的 20 秒样本。失败时不显示速度指数。
-
-比较必须匹配协议、数据集摘要、设备配置、机器/系统/Node/Python 信息、浏览器版本和采样数。正式因果比较以 A-B-B-A-A-B 顺序在同机交替测前版与候选，共 3 轮；报告每轮 P75、原始样本、中位变化及最差变化。只有 3 轮方向一致且变化超过 10% 才称明确改善/回退，否则标为“差异未稳定”。不能把单次快慢当作结论。10% 是减少日常噪声的工程规则，不是统计显著性检验。
-
-暂定体验预算：桌面正文/题库 P75 ≤1 秒；模拟手机 ≤4 秒。该预算衡量本机合成负载，不是 Core Web Vitals 的真实访问者 LCP/INP。真实用户 LCP/INP/CLS 应另行采集，不能以标题可见时间冒充。诊断表与关键操作必须全通过；成功样本快不能抵消失败。按需加载的编辑器还须通过编辑、自动保存、运行测试和公式渲染回归，防止只优化“看见页面”的时间却损害使用。
-
-v2 的交互检查使用本版完整课程验证新功能，加载速度单独使用冻结题库。题库规模不同的交互耗时不能直接作性能因果结论，必须同时记录课程摘要。
-
-| 维度 | 证据 |
+| Area | Evidence |
 | --- | --- |
-| 打开速度 | 桌面和模拟手机分别测题库、题面。每项做九次冷加载，取最近秩 P75，保存毫秒值和原始样本。 |
-| 交互等待 | 七项关键操作（手机宽度只跑一次，其余各跑五次），从点击或输入计到可用结果或保存完成，公布成功次数和成功样本的 P75。 |
-| 自动化 | 固定题包回放五次，独立检查预览、写入、重复导入、无效输入拒绝和全流程成功率。 |
-| 关键操作 | 数据库架构跳转、变更练习跳转、题库搜索、手机宽度、草稿自动保存、运行测试、打开文档。逐项保留通过或失败。 |
-| 题包检查 | 全量检查《从零搭建 TorchCode》的双语内容、两组双语示例、至少三条启用的断言和参考解。保留通过数、样本数和失败题目。 |
+| Opening speed | Desktop and simulated mobile, library and problem. Report nearest-rank P75 from nine cold loads. The local experience budget is ≤1 s desktop and ≤4 s simulated mobile. |
+| Interaction | Run each action five times, except the single mobile-width check. Report success count and the P75 for successful actions. |
+| Workflows | Database navigation, changelog exercise navigation, library search, mobile width, draft autosave, test execution, and opening a document. |
+| Automation | Replay the fixed pack five times and separately check preview, write, repeated import, invalid-input rejection, and end-to-end success. |
+| Course | Audit all exercises for bilingual statements, two bilingual examples, three enabled assertions, and working reference code. Publish failing exercise keys. |
 
-四项耗时用同一零点与毫秒刻度画前后双条。变化率以最近的可比前版为分母。速度指数取四项基准耗时与当前耗时之比的几何平均，再乘 100。最早的可比实测是 100，指数没有上限。比较匹配测量协议、测试设备配置、Chromium 版本与采样次数。课程使用各版随附内容，题量变化显示在检查表的分母中。指标定义见 [quality-rubric.json](../web/src/lib/quality-rubric.json)。
+Use the current course to test new interactions, or pass `--frozen-workflows` for a matched interaction dataset. Record the full course digest. Also verify editing, autosave, test execution, and math rendering when changing the problem editor. Real-user LCP, INP, and CLS require separate field data. See [Web Vitals](https://web.dev/articles/vitals).
 
-## 发布时复测
+Plot before/after load values on a shared millisecond axis from zero. Use the nearest comparable release for percentage change. The speed index is 100 times the geometric mean of the four baseline-to-current latency ratios. See the [quality rubric](../web/src/lib/quality-rubric.json) for metric definitions.
 
-1. 在 web 目录构建候选版本，设置 TORCHCODE_API_URL=http://127.0.0.1:3197。
-2. 安装 API 开发依赖和 playwright==1.65.2，再执行 python -m playwright install chromium。
-3. 在仓库根目录执行 python scripts/measure_quality.py --profile YOUR_RUNNER --output quality-report.json --record。使用同一台参考机器时保持配置名一致。脚本使用临时数据库，基线使用课程题包。
-4. 将生成的 web/src/lib/quality-reports.json 随版本发布，并用正常部署参数重建网站以显示本次实测。每个实现变更的链接直接进入相应报告。GitHub Checks 另存候选版本的 JSON 测量构件，可用于检查或重跑。
+## Reproduce a release report
 
-用公开 Core Web Vitals 作为未来接入真实访客数据的口径。本地冷加载 P75 衡量「打开后多久看到题库或题面」。 [Web Vitals](https://web.dev/articles/vitals)
+1. Build `web/` with `TORCHCODE_API_URL=http://127.0.0.1:3197`.
+2. Install the API dev dependencies and `playwright==1.65.2`, then run `python -m playwright install chromium`.
+3. Run `python scripts/measure_quality.py --profile YOUR_RUNNER --output quality-report.json --record`. Use matching profile names and temporary databases for paired runs.
+4. Publish `web/src/lib/quality-reports.json` with the release and rebuild with the normal deployment settings. CI also retains the raw candidate report.
 
-## 一道题的人工审题表
+## Review an exercise
 
-每条记录通过、失败或证据不足，并注明题号、题面原句、反例或验算过程。一项可重现错误就有一处明确的修改位置。
-
-| 检查 | 如何复验 |
+| Check | How to verify |
 | --- | --- |
-| 题面是否自足 | 不看题解，用题面推导出第一组输出。列出所有外部前提，检查符号、形状、单位和限制在使用前有出处。比如标准无偏置注意力的参数量题，先给出 Q/K/V/O 四个矩阵的尺寸。 |
-| 示例是否有效 | 手算两组输入和输出，其中一组跨过能改变答案的边界。中英题面用同一输入做独立验算。 |
-| 判题是否有区分度 | 写出两个常见的错解，如边界差一和忘了初始化。每种错解应至少有一个已启用的测试能抓住。 |
-| 题解是否解释原因 | 找到关键不变量或状态定义，再验证边界和复杂度结论。 |
-| 转折是否值得思考 | 写下一句话说明读者在哪一步会发现新东西，再用一个小变式看这个方法能否迁移。由人工给出例子和评价。 |
+| Self-contained statement | Derive the first output from the statement alone. Verify definitions, shapes, units, and constraints. |
+| Examples | Hand-check two cases, including a boundary that changes the result. Check both languages on the same input. |
+| Tests | Try plausible mistakes such as an off-by-one or absent initialization. An enabled test should catch each. |
+| Solution | Find the invariant and check boundary and complexity claims. |
+| Transfer | Vary a condition and check whether the technique still applies. Record any hints. |
 
-一次 lint 或格式检查可以可靠地发现具体违规。采用风格规则前，应能说明它减少了哪种错误。判断分支完整性时，优先检查遗漏返回、未覆盖的状态和测试边界。明确的提前返回允许后续逻辑保持平直。空分支本身只体现格式。
+Record pass, fail, or insufficient evidence with the exercise ID and a quote, counterexample, or trace. Review missed returns and states before using style alone as a signal.
 
-## 无压探索与外部练习
-
-系统在总览页与题库提供基于真实已做题证据的领域掌握度矩阵与随机推荐，未做题不判薄弱、不设每日打卡配额压迫；外部练习按人工核对的来源目录与多语言导入规范提供，并走统一的预览校验与体检流程。
-
+Discovery uses observed problem completions, without penalizing unseen exercises or requiring daily quotas. External exercises use reviewed sources and the same multilingual import validation.
