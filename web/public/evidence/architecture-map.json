@@ -225,14 +225,14 @@
   "changes": [
     {
       "id": "wish-review-live-access",
-      "date": "2026-12-31",
+      "date": "2027-01-01",
       "title": {
-        "zh-CN": "让审阅密钥读取最新许愿",
-        "en": "Let reviewer keys follow new wishes"
+        "zh-CN": "审阅密钥读取全部许愿",
+        "en": "Reviewer keys read the full Wish Pool"
       },
       "summary": {
-        "zh-CN": "所有者可将密钥设为仅查看最新许愿，或查看所有当前和未来的非草稿许愿。现有密钥可直接更改范围。",
-        "en": "Set a key to follow the latest wish or all current and future non-draft wishes. Update existing keys without rotating them."
+        "zh-CN": "移除共享范围选择。每个有效审阅密钥都可读取全部非草稿许愿，最新创建的排在最前，包括之后新增的许愿；现有密钥无需更换。",
+        "en": "Remove the scope picker. Every active reviewer key reads all non-draft wishes, newest first, including future wishes, without rotating existing keys."
       },
       "problemKey": "torchcode-build.latest-non-draft-wish",
       "problemId": "custom_3033ebc0cb1d5bfebb0f35d2a68def3e"

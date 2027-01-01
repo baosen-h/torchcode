@@ -852,6 +852,7 @@ def create_app(database_path=None, environment_manager=None):
                 "api_key_header": "X-API-Key",
                 "supports_bearer": True,
                 "read_only": True,
+                "scope": "all_non_draft_newest_first",
             },
             "local_companion": {
                 "command": "python scripts/torchcode_local.py",

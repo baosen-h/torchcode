@@ -856,7 +856,7 @@ export function WishlistBoard({
       </div>
       )}
       {account?.role === "owner" && reviewAccessOpen && (
-        <WishReviewAccess wishes={snapshot?.wishes ?? []} onClose={() => setReviewAccessOpen(false)} />
+        <WishReviewAccess onClose={() => setReviewAccessOpen(false)} />
       )}
       {error && (
         <div className="wishlist-error" role="alert">
