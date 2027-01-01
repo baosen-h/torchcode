@@ -502,12 +502,14 @@ def create_app(database_path=None, environment_manager=None):
             for mod in project_spec.get("modules", []):
                 tid = key_to_id.get(mod["key"])
                 if tid:
-                    modules.append({"task_id": tid, "module": mod["module"], "role": mod["role"]})
+                    modules.append({"task_id": tid, "module": mod["module"], "role": mod["role"], "role_en": mod.get("role_en", "")})
             library.save_project(
                 {
                     "slug": project_spec["slug"],
                     "title": project_spec["title"],
+                    "title_en": project_spec.get("title_en", ""),
                     "description": project_spec.get("description", ""),
+                    "description_en": project_spec.get("description_en", ""),
                     "study_plan_id": plan_id,
                     "env_mode": "reuse",
                     "code_source": "draft_or_solution",

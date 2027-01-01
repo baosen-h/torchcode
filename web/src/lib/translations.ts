@@ -2,6 +2,14 @@ import { WORKSPACE_ENGLISH } from "./workspace-translations";
 
 export const ENGLISH: Record<string, string> = {
   ...WORKSPACE_ENGLISH,
+  "未命名题集": "Untitled study plan",
+  "未命名项目": "Untitled project",
+  "暂无英文简介": "No English description yet",
+  "英文标题（可选）": "English title (optional)",
+  "英文简介（可选）": "English description (optional)",
+  "章节英文名（可选）": "English section name (optional)",
+  "项目分类": "Project category",
+  "练习章节": "Exercises",
   "测试用户只能浏览内置练习，数据不会保存。": "Demo users can browse built-in exercises. Changes are not saved.",
   "我的": "My account",
   "账号菜单": "Account menu",

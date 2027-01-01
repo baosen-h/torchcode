@@ -1266,6 +1266,36 @@ class ProjectExportTests(unittest.TestCase):
                 self.assertEqual(bad_resp.status_code, 422)
                 self.assertIn("未找到匹配的原文片段", bad_resp.json()["detail"])
 
+    def test_project_plan_stores_english_metadata_for_english_mode(self):
+        with tempfile.TemporaryDirectory() as directory:
+            app = create_app(Path(directory) / "library.db")
+            with TestClient(app) as client:
+                payload = {
+                    "schema_version": "torchcode-project-plan/v1",
+                    "title": "中文项目",
+                    "title_en": "Chinese Project",
+                    "slug": "chinese-project",
+                    "description": "中文简介",
+                    "description_en": "English description",
+                    "modules": [{"task_id": "relu", "module": "m01_relu", "role": "实现 ReLU", "role_en": "Implement ReLU"}],
+                    "files": [{"path": "experiment.py", "content": "print('ok')\n"}],
+                }
+                applied = client.post("/api/projects/plan?apply=true", json={"raw_text": json.dumps(payload, ensure_ascii=False)})
+                self.assertEqual(applied.status_code, 200, applied.text)
+                saved = applied.json()["project"]
+                self.assertEqual(saved["title_en"], "Chinese Project")
+                self.assertEqual(saved["description_en"], "English description")
+                self.assertEqual(saved["modules"][0]["role_en"], "Implement ReLU")
+                listed = client.get("/api/projects").json()["projects"][0]
+                self.assertEqual(listed["title_en"], "Chinese Project")
+                self.assertEqual(listed["modules"][0]["role_en"], "Implement ReLU")
+                bundle = client.post("/api/projects/prompt-bundle", json={"task_ids": ["relu"], "project_name": "中文项目"})
+                self.assertEqual(bundle.status_code, 200, bundle.text)
+                markdown = bundle.json()["bundle_markdown"]
+                self.assertIn('"title_en"', markdown)
+                self.assertIn('"role_en"', markdown)
+                self.assertIn("Bilingual project metadata", markdown)
+
 
 if __name__ == "__main__":
     unittest.main()

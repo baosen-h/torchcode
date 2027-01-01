@@ -29,27 +29,32 @@
       {
         "key": "demo.cs336-a1.assemble-transformer-overfit",
         "module": "m01_transformer_overfit",
-        "role": "组装 17M TransformerLM 与单批次过拟合诊断"
+        "role": "组装 17M TransformerLM 与单批次过拟合诊断",
+        "role_en": "Assemble the 17M TransformerLM and diagnose single-batch overfitting"
       },
       {
         "key": "demo.cs336-a1.lr-sweep-edge-of-stability",
         "module": "m02_lr_sweep_stability",
-        "role": "学习率网格搜索与稳定性边界分析（LR Sweep & Edge of Stability）"
+        "role": "学习率网格搜索与稳定性边界分析（LR Sweep & Edge of Stability）",
+        "role_en": "Learning-rate grid search and stability-boundary analysis (LR Sweep & Edge of Stability)"
       },
       {
         "key": "demo.cs336-a1.fixed-token-batch-size",
         "module": "m03_fixed_token_batch_size",
-        "role": "固定 Token 预算下的 Batch Size 对比实验"
+        "role": "固定 Token 预算下的 Batch Size 对比实验",
+        "role_en": "Batch-size comparison under a fixed token budget"
       },
       {
         "key": "demo.cs336-a1.checkpoint-autoregressive-decode",
         "module": "m04_checkpoint_decode",
-        "role": "基于检查点与自回归解码器的端到端文本生成"
+        "role": "基于检查点与自回归解码器的端到端文本生成",
+        "role_en": "End-to-end text generation from checkpoints with an autoregressive decoder"
       },
       {
         "key": "demo.cs336-a1.end-to-end-training-loop",
         "module": "m05_end_to_end_pipeline",
-        "role": "端到端运行语言模型训练流水线"
+        "role": "端到端运行语言模型训练流水线",
+        "role_en": "Run the language-model training pipeline end to end"
       }
     ],
     "files": [
@@ -57,7 +62,9 @@
         "path": "experiment.py",
         "content": "import argparse\nfrom modules.m01_transformer_overfit import run_single_batch_overfit_check\nfrom modules.m02_lr_sweep_stability import summarize_lr_sweep\nfrom modules.m03_fixed_token_batch_size import plan_fixed_token_runs\n\ndef main():\n    parser = argparse.ArgumentParser(description='CS336 Assignment 1 Experiment Runner')\n    parser.add_argument('--preset', choices=['smoke', 'full'], default='smoke')\n    args = parser.parse_args()\n    print(f'[cs336-assignment-1] preset={args.preset}')\n    print('[plan]', plan_fixed_token_runs(total_tokens=4096, context_length=64, batch_sizes=[4, 8, 16]))\n\nif __name__ == '__main__':\n    main()\n"
       }
-    ]
+    ],
+    "title_en": "CS336 Assignment 1",
+    "description_en": "Five runnable modules for 17M Transformer LM pretraining: trainable model assembly and single-batch overfit diagnostics, learning-rate stability-boundary sweep, fixed token-budget batch-size comparison, checkpoint autoregressive decoding, and an end-to-end training pipeline."
   },
   "problems": [
     {

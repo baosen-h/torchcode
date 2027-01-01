@@ -46,6 +46,7 @@ export type ProjectModuleView = {
   task_id: string;
   module: string;
   role: string;
+  role_en?: string;
   title?: string;
   title_en?: string;
   status?: string;
@@ -78,7 +79,9 @@ export type SavedProject = {
   id: string;
   slug: string;
   title: string;
+  title_en?: string;
   description: string;
+  description_en?: string;
   study_plan_id?: string | null;
   category_id?: string | null;
   env_mode: "reuse" | "venv";
@@ -121,8 +124,10 @@ export type ProjectPatchSummary = {
 
 export type ProjectPreview = {
   title: string;
+  title_en?: string;
   slug: string;
   description: string;
+  description_en?: string;
   env_mode: "reuse" | "venv";
   code_source: string;
   modules: ProjectModuleView[];

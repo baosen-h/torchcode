@@ -97,7 +97,9 @@ def decode_project(row):
         "id": row["id"],
         "slug": row["slug"],
         "title": row["title"],
+        "title_en": (row["title_en"] if "title_en" in keys else None) or "",
         "description": row["description"],
+        "description_en": (row["description_en"] if "description_en" in keys else None) or "",
         "study_plan_id": row["study_plan_id"],
         "env_mode": row["env_mode"] or "reuse",
         "code_source": row["code_source"] or "draft_or_solution",
@@ -302,6 +304,9 @@ class LibraryStore:
                 connection.execute("ALTER TABLE projects ADD COLUMN external_files_json TEXT NOT NULL DEFAULT '[]'")
             if "category_id" not in project_columns:
                 connection.execute("ALTER TABLE projects ADD COLUMN category_id TEXT REFERENCES project_categories(id) ON DELETE SET NULL")
+            for field in ("title_en", "description_en"):
+                if field not in project_columns:
+                    connection.execute(f"ALTER TABLE projects ADD COLUMN {field} TEXT NOT NULL DEFAULT ''")
             progress_columns = {row["name"] for row in connection.execute("PRAGMA table_info(progress)")}
             if "last_opened_at" not in progress_columns:
                 connection.execute("ALTER TABLE progress ADD COLUMN last_opened_at TEXT")
@@ -934,6 +939,12 @@ class LibraryStore:
             raise ValueError("每个题集最多收录 500 道题")
         if apply and (additions or not row):
             self._write_study_plan(connection, identifier, {**exported, "items": [*exported["items"], *additions]})
+        elif apply and row:
+            refreshed = {**exported,
+                         "title_en": exported.get("title_en") or plan.get("title_en", ""),
+                         "description_en": exported.get("description_en") or plan.get("description_en", "")}
+            if refreshed != exported:
+                self._write_study_plan(connection, identifier, refreshed)
         return {"id": identifier, "title": exported["title"], "added": len(additions), "created": not bool(row)}
 
     def _write_study_plan(self, connection, identifier, values):
@@ -1049,14 +1060,16 @@ class LibraryStore:
             connection.execute(
                 """
                 INSERT INTO projects (
-                    id, slug, title, description, study_plan_id, env_mode, code_source,
+                    id, slug, title, title_en, description, description_en, study_plan_id, env_mode, code_source,
                     data_mode, data_dir, data_clips_json, local_python, external_source_dir, external_files_json, category_id,
                     modules_json, files_json, commands_json, created_at, updated_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT(id) DO UPDATE SET
                     slug = excluded.slug,
                     title = excluded.title,
+                    title_en = excluded.title_en,
                     description = excluded.description,
+                    description_en = excluded.description_en,
                     study_plan_id = excluded.study_plan_id,
                     env_mode = excluded.env_mode,
                     code_source = excluded.code_source,
@@ -1076,7 +1089,9 @@ class LibraryStore:
                     project_id,
                     values["slug"],
                     values["title"],
+                    values.get("title_en") or existing_decoded.get("title_en", ""),
                     values.get("description", ""),
+                    values.get("description_en") or existing_decoded.get("description_en", ""),
                     values.get("study_plan_id"),
                     values.get("env_mode", "reuse"),
                     values.get("code_source", "draft_or_solution"),

@@ -87,6 +87,7 @@ class ProjectPlanModule(BaseModel):
     problem_key: str = Field(default="", max_length=120)
     module: str = Field(default="", max_length=80)
     role: str = Field(default="", max_length=240)
+    role_en: str = Field(default="", max_length=240)
 
 
 class ProjectPlanFile(BaseModel):
@@ -104,8 +105,10 @@ class ProjectPlanInput(BaseModel):
     schema_version: str = Field(default="torchcode-project-plan/v1", max_length=60)
     project_id: str | None = Field(default=None, max_length=80)
     title: str = Field(min_length=1, max_length=120)
+    title_en: str = Field(default="", max_length=120)
     slug: str = Field(default="", max_length=60)
     description: str = Field(default="", max_length=2000)
+    description_en: str = Field(default="", max_length=2000)
     study_plan_id: str | None = Field(default=None, max_length=80)
     env_mode: Literal["reuse", "venv"] = "reuse"
     code_source: Literal["passed_draft_or_solution", "draft_or_solution", "solution", "draft_only"] = "passed_draft_or_solution"
@@ -219,7 +222,7 @@ def merge_project_patch(
     if not is_patch:
         merged = dict(raw_obj)
         if existing_project is not None:
-            for key in ("title", "slug", "description", "study_plan_id", "env_mode", "code_source", "external_source_dir"):
+            for key in ("title", "title_en", "slug", "description", "description_en", "study_plan_id", "env_mode", "code_source", "external_source_dir"):
                 if not merged.get(key) and existing_project.get(key):
                     merged[key] = existing_project[key]
             if "external_files" not in merged and existing_project.get("external_files"):
@@ -242,6 +245,8 @@ def merge_project_patch(
             if "description" in raw_obj and str(raw_obj.get("description") or "").strip()
             else str(existing_project.get("description") or "")
         ),
+        "title_en": str(raw_obj.get("title_en") or "").strip() or str(existing_project.get("title_en") or ""),
+        "description_en": str(raw_obj.get("description_en") or "").strip() or str(existing_project.get("description_en") or ""),
         "study_plan_id": (
             raw_obj.get("study_plan_id")
             if raw_obj.get("study_plan_id") is not None
@@ -276,6 +281,7 @@ def merge_project_patch(
             "task_id": str(m.get("task_id") or ""),
             "module": str(m.get("module") or ""),
             "role": str(m.get("role") or m.get("title") or ""),
+            "role_en": str(m.get("role_en") or ""),
         }
         for m in (existing_project.get("modules") or [])
         if m.get("task_id")
@@ -1307,6 +1313,7 @@ def build_web_ai_prompt_bundle(
                     "problem_key": canonical_new_problem["key"],
                     "module": f"m{next_mod_idx:02d}_new_problem_module",
                     "role": "Role of this new exercise module",
+                    "role_en": "English role of this new exercise module",
                 }
             ]
         patch_payload["file_edits"] = [
@@ -1329,7 +1336,7 @@ def build_web_ai_prompt_bundle(
         schema_example = json.dumps(patch_payload, ensure_ascii=False, indent=2)
     else:
         example_modules: list[dict[str, Any]] = [
-            {"task_id": m["task_id"], "module": m["module"], "role": m["title"][:60]}
+            {"task_id": m["task_id"], "module": m["module"], "role": m["title"][:60], "role_en": (m.get("title_en") or "")[:60]}
             for m in module_entries
         ]
         existing_ext_example = [
@@ -1338,8 +1345,10 @@ def build_web_ai_prompt_bundle(
         schema_payload: dict[str, Any] = {
             "schema_version": "torchcode-project-plan/v1",
             "title": project_name,
+            "title_en": "English project title",
             "slug": slug,
             "description": resolved_goal,
+            "description_en": "English project description",
             "study_plan_id": request.study_plan_id,
             "env_mode": request.env_mode,
             "code_source": request.code_source,
@@ -1379,11 +1388,11 @@ def build_web_ai_prompt_bundle(
                 "List only new problems in `problems` and only new modules in `add_modules` using `{\"problem_key\": \"<new-problem-key>\", \"module\": \"m0X_...\", \"role\": \"...\"}`. Import and call these modules from `experiment.py` with `file_edits`. Omit `problems` and `add_modules` for a script-only patch."
             )
         iteration_problem_rules: list[str] = [
-            "4. **Incremental patch format `torchcode-project-patch/v1`**",
+            "5. **Incremental patch format `torchcode-project-patch/v1`**",
             "   - **Omit unchanged data**. Skip unchanged `title`, `slug`, `description`, `commands`, `modules`, `external_files`, and scripts.",
             "   - **Use targeted `file_edits`** for scripts such as `experiment.py`. Give each edit a unique two- to four-line `find` anchor and a `replace` fragment. For new logic over 60 lines, add a helper in `files` and wire it in with one small edit.",
             "   - Use `remove_modules` or `remove_files` for removals and `add_external_files` for new reference files.",
-            "5. **Add Companion Exercises**",
+            "6. **Add Companion Exercises**",
             problem_count_rule,
             *(
                 [
@@ -1393,11 +1402,11 @@ def build_web_ai_prompt_bundle(
                 if problem_count != 0
                 else []
             ),
-            f"6. {JSON_STRICT_RULE}",
+            f"7. {JSON_STRICT_RULE}",
         ]
     else:
         iteration_problem_rules = [
-            f"5. {JSON_STRICT_RULE}",
+            f"6. {JSON_STRICT_RULE}",
         ]
 
     all_clips = _collect_data_clips(request)
@@ -1545,6 +1554,7 @@ def build_content_project_prompt_bundle(
             "problem_key": canonical_problem["key"],
             "module": f"m{next_idx:02d}_rmsnorm_block",
             "role": "New companion problem module appended to the project",
+            "role_en": "English role of the new companion module",
         },
     ]
     preserved_content_desc = (
@@ -1556,8 +1566,10 @@ def build_content_project_prompt_bundle(
         {
             "schema_version": "torchcode-project-plan/v1",
             "title": project_name,
+            "title_en": "English project title",
             "slug": slug,
             "description": preserved_content_desc,
+            "description_en": "English project description",
             "env_mode": request.env_mode,
             "code_source": request.code_source,
             "problems": [canonical_problem],
@@ -1614,7 +1626,7 @@ def build_content_project_prompt_bundle(
             category_line,
             modules_rule,
             *_render_project_engineering_rules(env_note, include_preserve_modules=False, start_index=3),
-            f"6. {JSON_STRICT_RULE}",
+            f"7. {JSON_STRICT_RULE}",
             "",
             *existing_section,
             *data_lines,
@@ -1666,13 +1678,14 @@ def _render_project_engineering_rules(
         f"{n + 1}. **CLI and presets**. Use `argparse` to accept `--preset {{smoke,full}}`, `--device {{auto,cpu,cuda,mps}}`, and optional `--data <path>` in `experiment.py`.\n"
         "   - `--preset smoke` runs the whole experiment on CPU within 30 seconds and writes `outputs/metrics.json`.\n"
         "   - `--preset full` runs at full scale, using `--data` when available. With `--device auto`, choose CUDA, MPS, or CPU in that order.",
-        f"{n + 2}. **PyTorch 2.x, GPU behavior, and output files**. {env_note}\n"
+        f"{n + 2}. **Bilingual project metadata**. Always include English `title_en` and `description_en` for the project and `role_en` for every module, even when `title`, `description`, and `role` are Chinese, so English mode never shows Chinese project text.",
+        f"{n + 3}. **PyTorch 2.x, GPU behavior, and output files**. {env_note}\n"
         "   - Write outputs under the project's `outputs/`. Set `OUTPUT_DIR = Path(os.environ.get('TORCHCODE_OUTPUT_DIR') or (Path(__file__).resolve().parent / 'outputs'))` and call `OUTPUT_DIR.mkdir(parents=True, exist_ok=True)`.\n"
         "   - On CUDA, enable TF32 with `torch.set_float32_matmul_precision('high')`. When sweeping large batches or sequences, catch `torch.cuda.OutOfMemoryError`, call `torch.cuda.empty_cache()`, record `oom`, and continue.",
     ]
     if include_preserve_modules:
         rules.append(
-            f"{n + 3}. **Retain the original `task_id` and `module` values**. Use task IDs from the supplied context."
+            f"{n + 4}. **Retain the original `task_id` and `module` values**. Use task IDs from the supplied context."
         )
     return rules
 
@@ -1828,6 +1841,7 @@ def validate_project_plan(
                         problem_key=key,
                         module="",
                         role=str(prob.get("title") or key)[:240],
+                        role_en=str(prob.get("title_en") or "")[:240],
                     )
                 )
     if not plan_modules:
@@ -1873,6 +1887,7 @@ def validate_project_plan(
                 "task_id": resolved_task_id,
                 "module": stem,
                 "role": mod.role.strip() or str(task.get("title") or resolved_task_id),
+                "role_en": mod.role_en.strip() or str(task.get("title_en") or ""),
                 "title": str(task.get("title") or resolved_task_id),
                 "title_en": str(task.get("title_en") or ""),
                 "status": str(progress.get("status") or "todo"),
@@ -1915,11 +1930,13 @@ def validate_project_plan(
     stored_values = {
         "slug": slug,
         "title": plan.title.strip(),
+        "title_en": plan.title_en.strip(),
         "description": plan.description.strip(),
+        "description_en": plan.description_en.strip(),
         "study_plan_id": plan.study_plan_id,
         "env_mode": plan.env_mode,
         "code_source": plan.code_source,
-        "modules": [{"task_id": m["task_id"], "module": m["module"], "role": m["role"]} for m in normalized_modules],
+        "modules": [{"task_id": m["task_id"], "module": m["module"], "role": m["role"], "role_en": m["role_en"]} for m in normalized_modules],
         "files": normalized_files,
         "external_files": normalized_external_files,
         **({"external_source_dir": plan.external_source_dir.strip()} if plan.external_source_dir.strip() else {}),
@@ -1934,8 +1951,10 @@ def validate_project_plan(
         "values": stored_values,
         "preview": {
             "title": stored_values["title"],
+            "title_en": stored_values["title_en"],
             "slug": slug,
             "description": stored_values["description"],
+            "description_en": stored_values["description_en"],
             "env_mode": stored_values["env_mode"],
             "code_source": stored_values["code_source"],
             "modules": normalized_modules,

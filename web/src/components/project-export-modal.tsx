@@ -5,6 +5,7 @@ import { Check, Download, FolderArchive, Search } from "lucide-react";
 import { apiResponse, errorMessage, problemTitle, type Category, type StudyPlan, type Task } from "@/lib/api";
 import { matchingCategoryIds } from "@/lib/categories";
 import { useLanguage } from "@/lib/i18n";
+import { localizedText } from "@/lib/localized-content";
 import { CompactCategoryFilter } from "./compact-category-filter";
 import { LOCAL_PYTHON_KEY } from "./projects-library";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./primitives";
@@ -35,10 +36,10 @@ export function ProjectExportModal({
   }, [plan, tasks]);
 
   const [projectName, setProjectName] = useState(
-    (locale === "en" && plan?.title_en) || plan?.title || "",
+    plan ? localizedText(locale, t, plan.title, plan.title_en, "") : "",
   );
   const [goal, setGoal] = useState(
-    (locale === "en" && plan?.description_en) || plan?.description || "",
+    plan ? localizedText(locale, t, plan.description, plan.description_en, "") : "",
   );
   const [codeSource, setCodeSource] = useState<CodeSourceMode>("passed_draft_or_solution");
   const [envMode, setEnvMode] = useState<EnvMode>("reuse");
