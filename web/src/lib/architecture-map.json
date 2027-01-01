@@ -227,12 +227,12 @@
       "date": "2027-01-01",
       "id": "maintenance-dead-code-fuzz-ci",
       "summary": {
-        "en": "Remove pyflakes-verified unused imports and add a stdlib dead-code gate; extend fuzzing to a malformed-request sweep over every route (zero 5xx); make CI checkouts shallow and drop the pip cache duplicated by the virtualenv cache. Audit confirmed no experiment branches, no feature flags, every frontend dependency in use, and heavy libraries already lazy-loaded.",
-        "zh-CN": "删除经 pyflakes 验证的未使用导入并新增标准库死代码门禁；模糊测试扩展为全路由畸形请求扫描（零 5xx）；CI 改为浅克隆并移除与虚拟环境缓存重复的 pip 缓存。审计确认无实验分支、无功能开关、前端依赖全部在用且重型库已按需加载。"
+        "zh-CN": "删除经 pyflakes 验证的未使用导入并新增标准库死代码门禁脚本；模糊测试扩展为全路由畸形请求扫描（零 5xx）。审计确认无实验分支、无功能开关、前端依赖全部在用且重型库已按需加载，JS 包体积不变。CI 工作流文件因 GitHub 集成权限无法由 Muse 修改，浅克隆与缓存精简留待有权限的代理。",
+        "en": "Remove pyflakes-verified unused imports and add a stdlib dead-code gate script; extend fuzzing to a malformed-request sweep over every route (zero 5xx). Audit confirmed no experiment branches, no feature flags, every frontend dependency in use, heavy libraries already lazy-loaded, and JS bundle bytes unchanged. CI workflow edits are blocked by GitHub integration permissions, so shallow checkout and cache trimming remain for an agent with workflow write access."
       },
       "title": {
-        "en": "Maintenance batch: dead-code cleanup, full-route fuzzing, leaner CI",
-        "zh-CN": "维护批次：死代码清理、全路由模糊测试与 CI 精简"
+        "zh-CN": "维护批次：死代码清理与全路由模糊测试",
+        "en": "Maintenance batch: dead-code cleanup and full-route fuzzing"
       },
       "problemKey": "torchcode-build.unused-imports",
       "problemId": "custom_72cf6120bdae5b1288b752c4113c4bdd"
