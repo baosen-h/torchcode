@@ -43,23 +43,14 @@
 }
 
 .editor {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(13rem, 0.55fr);
-  gap: 1.5rem;
-  align-items: start;
+  max-width: 32rem;
 }
 
 .settings,
-.scope,
 .connector {
   display: grid;
   gap: 0.75rem;
   min-width: 0;
-}
-
-.settings {
-  border-inline-start: 1px solid var(--border-subtle);
-  padding-inline-start: 1.5rem;
 }
 
 .connector {
@@ -76,88 +67,12 @@
   font-size: 0.85rem;
 }
 
-.selection {
-  min-width: 0;
-  padding: 0;
-  border: 0;
-}
-
-.selection legend {
-  margin-bottom: 0.75rem;
-  font-weight: 650;
-}
-
-.search {
-  position: relative;
-}
-
-.search svg {
-  position: absolute;
-  inset-inline-start: 0.7rem;
-  top: 50%;
-  transform: translateY(-50%);
-  color: var(--muted);
-  pointer-events: none;
-}
-
-.search input:global(.field) {
-  padding-inline-start: 2.1rem;
-}
-
-.selectionActions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.75rem;
-  padding: 0.5rem 0;
-}
-
-.selectionActions small {
-  margin-inline-end: auto;
-  color: var(--muted);
-}
-
-.selectionActions button:disabled {
-  opacity: 0.5;
-  cursor: default;
-}
-
-.choices {
-  max-height: 15rem;
-  overflow: auto;
-  scrollbar-width: thin;
-  border-block: 1px solid var(--border-subtle);
-}
-
-.choice,
 .grants li {
   display: flex;
   align-items: center;
   gap: 0.65rem;
   padding: 0.4rem 0;
   overflow-wrap: anywhere;
-}
-
-.choice + .choice {
-  border-top: 1px solid var(--border-subtle);
-}
-
-.choice label {
-  display: flex;
-  align-items: center;
-  flex: 1;
-  min-width: 0;
-  gap: 0.65rem;
-}
-
-.choice input {
-  accent-color: var(--accent-warm);
-}
-
-.choice time {
-  flex: none;
-  color: var(--muted);
-  font-size: 0.75rem;
 }
 
 .grants {
@@ -249,27 +164,4 @@
     padding-inline: 20px;
   }
 
-  .editor {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 1rem;
-  }
-
-  .settings {
-    border-inline-start: 0;
-    padding-inline-start: 0;
-  }
-
-  .choice {
-    align-items: start;
-    flex-direction: column;
-    gap: 0.1rem;
-  }
-
-  .choice time {
-    margin-inline-start: 1.55rem;
-  }
-
-  .choices {
-    max-height: 11rem;
-  }
 }
