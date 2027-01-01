@@ -1,0 +1,62 @@
+{
+  "change": {
+    "date": "2027-01-01",
+    "id": "maintenance-dead-code-fuzz-ci",
+    "summary": {
+      "zh-CN": "删除经 pyflakes 验证的未使用导入并新增标准库死代码门禁脚本；模糊测试扩展为全路由畸形请求扫描（零 5xx）。审计确认无实验分支、无功能开关、前端依赖全部在用且重型库已按需加载，JS 包体积不变。CI 工作流文件因 GitHub 集成权限无法由 Muse 修改，浅克隆与缓存精简留待有权限的代理。",
+      "en": "Remove pyflakes-verified unused imports and add a stdlib dead-code gate script; extend fuzzing to a malformed-request sweep over every route (zero 5xx). Audit confirmed no experiment branches, no feature flags, every frontend dependency in use, heavy libraries already lazy-loaded, and JS bundle bytes unchanged. CI workflow edits are blocked by GitHub integration permissions, so shallow checkout and cache trimming remain for an agent with workflow write access."
+    },
+    "title": {
+      "zh-CN": "维护批次：死代码清理与全路由模糊测试",
+      "en": "Maintenance batch: dead-code cleanup and full-route fuzzing"
+    }
+  },
+  "problem": {
+    "categories": [
+      "Web 开发与数据工程/前端界面与交互设计"
+    ],
+    "description": "给定导入名列表与源码中实际使用的名字集合，返回未被使用的导入名并按字典序排序。\n\n### 函数签名\n```python\ndef unused_imports(imported: list[str], used: set[str]) -> list[str]:\n    pass\n```",
+    "description_en": "Given imported names and the set of names actually used in the source, return the unused imports sorted alphabetically.\n\n### Signature\n```python\ndef unused_imports(imported: list[str], used: set[str]) -> list[str]:\n    pass\n```",
+    "difficulty": "Easy",
+    "examples": [
+      {
+        "explanation": "re 导入后从未使用。",
+        "explanation_en": "re is imported but never used.",
+        "input": "unused_imports(['os', 're', 'json'], {'os', 'json'})",
+        "output": "['re']"
+      },
+      {
+        "explanation": "全部未使用，按字典序返回。",
+        "explanation_en": "All are unused; return them sorted.",
+        "input": "unused_imports(['b', 'a'], set())",
+        "output": "['a', 'b']"
+      }
+    ],
+    "initial_code": "# ✏️ YOUR IMPLEMENTATION HERE\n\ndef unused_imports(imported: list[str], used: set[str]) -> list[str]:\n    pass\n",
+    "key": "torchcode-build.unused-imports",
+    "solution": "### 背景与直觉\n死代码门禁只需比较导入集合与使用集合。\n\n### 核心思路与手算推演\n取差集后排序即可。\n\n### 完整代码\n```python\ndef unused_imports(imported, used):\n    return sorted(set(imported) - set(used))\n```\n\n### 复杂度分析\n时间 O(n log n)，空间 O(n)。\n\n### 常见误区\n- 忘记去重会让重复导入重复出现。\n\n**一句话记住**：差集加排序。",
+    "solution_en": "### Context & Intuition\nA dead-code gate only compares the imported set with the used set.\n\n### Core Idea & Hand-Worked Trace\nTake the set difference, then sort.\n\n### Complete Code\n```python\ndef unused_imports(imported, used):\n    return sorted(set(imported) - set(used))\n```\n\n### Complexity Analysis\nTime O(n log n), space O(n).\n\n### Common Pitfalls\n- Skipping deduplication repeats duplicate imports.\n\n**Key Takeaway**: Difference, then sort.",
+    "test_cases": [
+      {
+        "code": "assert unused_imports(['os', 're', 'json'], {'os', 'json'}) == ['re']",
+        "enabled": true,
+        "id": "one-unused",
+        "name": "One unused import"
+      },
+      {
+        "code": "assert unused_imports(['b', 'a'], set()) == ['a', 'b']",
+        "enabled": true,
+        "id": "all-unused",
+        "name": "All unused, sorted"
+      },
+      {
+        "code": "assert unused_imports(['os'], {'os', 'sys'}) == []",
+        "enabled": true,
+        "id": "none-unused",
+        "name": "None unused"
+      }
+    ],
+    "title": "找出未使用的导入名",
+    "title_en": "Find Unused Import Names"
+  }
+}

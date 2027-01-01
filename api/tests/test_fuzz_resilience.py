@@ -11,6 +11,7 @@ import json
 import os
 from pathlib import Path
 import random
+import re
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -310,6 +311,31 @@ class FuzzResilienceTests(unittest.TestCase):
             ]:
                 with self.subTest(method=method, path=path):
                     self._assert_no_5xx(method, path)
+
+
+    def test_every_route_tolerates_malformed_bodies_and_queries(self) -> None:
+        # Route sweep added by the maintenance wish: every registered route,
+        # including ones added later, must reject garbage without a 5xx.
+        payloads = [b"null", b"{", b'{"x":[1,{"y":null}]}', b"\xff\x00" * 50]
+        checked = 0
+        for route in self.app.routes:
+            for method in sorted(getattr(route, "methods", None) or set()):
+                if method not in {"GET", "POST", "PUT", "PATCH", "DELETE"}:
+                    continue
+                path = re.sub(r"\{[^}]+\}", "missing%00id", route.path)
+                for payload in payloads:
+                    with self.subTest(method=method, path=path, payload=payload[:16]):
+                        self._assert_no_5xx(
+                            method, path, content=payload,
+                            headers={"Content-Type": "application/json"},
+                        )
+                with self.subTest(method=method, path=path, payload="query"):
+                    self._assert_no_5xx(
+                        method, path,
+                        params={"q": "\x00" + "A" * 3000, "limit": "-999999999999", "offset": "abc"},
+                    )
+                checked += 1
+        self.assertGreater(checked, 40)
 
 
 if __name__ == "__main__":

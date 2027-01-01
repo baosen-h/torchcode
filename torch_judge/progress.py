@@ -8,7 +8,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from torch_judge.tasks import list_tasks, TASKS
+from torch_judge.tasks import list_tasks
 
 PROGRESS_PATH = os.environ.get("PROGRESS_PATH", "data/progress.json")
 
