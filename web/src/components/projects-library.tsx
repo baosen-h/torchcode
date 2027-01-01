@@ -21,6 +21,7 @@ import {
 import { toast } from "sonner";
 import { api, apiResponse, errorMessage } from "@/lib/api";
 import { useLanguage } from "@/lib/i18n";
+import { humanizeSlug, localizedText } from "@/lib/localized-content";
 import { INTUITION_EVENT, loadIntuitionMastered } from "@/lib/intuition-mode";
 import {
   getDefaultLocalEnv,
@@ -195,7 +196,16 @@ export function ProjectsLibrary({
   }, [projects, categoryFilter, projectCatTree, projectQuery]);
 
   function projectCatName(cat: ProjectCategory): string {
-    return locale === "en" ? cat.name_en || cat.name_zh : cat.name_zh || cat.name_en;
+    return localizedText(locale, t, cat.name_zh, cat.name_en === cat.name_zh ? "" : cat.name_en, t("项目分类"));
+  }
+
+  function projectTitleOf(project: SavedProject): string {
+    return localizedText(locale, t, project.title, project.title_en, humanizeSlug(project.slug) || t("未命名项目"));
+  }
+
+  function projectDescriptionOf(project: SavedProject): string {
+    return localizedText(locale, t, project.description, project.description_en,
+      project.description || project.description_en ? t("暂无英文简介") : "");
   }
 
   function projectCatPath(categoryId: string | null | undefined): string {
@@ -241,7 +251,7 @@ export function ProjectsLibrary({
         method: "POST",
         body: JSON.stringify({
           name_zh: newCatZh.trim(),
-          name_en: (newCatEn.trim() || newCatZh.trim()),
+          name_en: newCatEn.trim(),
           parent_id: newCatParentId || null,
         }),
       });
@@ -516,14 +526,14 @@ export function ProjectsLibrary({
                     />
                     <div className="project-card-meta">
                       <div className="project-card-title-line">
-                        <h2 title={project.title}>{project.title}</h2>
+                        <h2 title={projectTitleOf(project)}>{projectTitleOf(project)}</h2>
                         {catLabel && <span className="project-category-badge">{catLabel}</span>}
                         {project.data_mode === "real" && (
                           <span className="projects-env-badge is-ready">{t("真实数据 ({0})", clips.length)}</span>
                         )}
                       </div>
-                      <p className="project-row-desc" title={project.description ? t(project.description) : ""}>
-                        {project.description ? t(project.description) : "\u00a0"}
+                      <p className="project-row-desc" title={projectDescriptionOf(project)}>
+                        {projectDescriptionOf(project) || "\u00a0"}
                       </p>
                       <div className="project-row-stats">
                         <span className="project-row-stat-main">
@@ -626,7 +636,7 @@ export function ProjectsLibrary({
                   )}
                   <ul className="project-module-list">
                     {project.modules.map((m, idx) => {
-                      const label = (locale !== "zh-CN" && m.title_en) || m.title || m.role || m.module;
+                      const label = localizedText(locale, t, m.title || m.role, m.title_en || m.role_en, m.module);
                       if (m.status === "missing") {
                         return (
                           <li key={m.task_id} className="project-module-item is-missing">
@@ -755,8 +765,8 @@ export function ProjectsLibrary({
             setAssemblerTarget(undefined);
             setStatusBanner(
               addedProblems > 0
-                ? t("项目「{0}」已保存，并同时导入 {1} 道配套练习题。", saved.title, addedProblems)
-                : t("项目「{0}」已保存到项目库。", saved.title),
+                ? t("项目「{0}」已保存，并同时导入 {1} 道配套练习题。", projectTitleOf(saved), addedProblems)
+                : t("项目「{0}」已保存到项目库。", projectTitleOf(saved)),
             );
             void loadProjects();
             if (addedProblems > 0) {
@@ -785,7 +795,7 @@ export function ProjectsLibrary({
 
       {deletingProject && (
         <Modal title={t("删除项目")} onClose={() => setDeletingProject(null)} isBusy={busyId === deletingProject.id}>
-          <p>{t("确定删除「{0}」？关联的题目和代码草稿不会受影响。", deletingProject.title)}</p>
+          <p>{t("确定删除「{0}」？关联的题目和代码草稿不会受影响。", projectTitleOf(deletingProject))}</p>
           <div className="modal-actions">
             <button type="button" className="button" onClick={() => setDeletingProject(null)}>
               {t("取消")}

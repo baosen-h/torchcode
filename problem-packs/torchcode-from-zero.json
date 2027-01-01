@@ -217,7 +217,8 @@
           "torchcode-build.read-key-header",
           "torchcode-build.latest-non-draft-wish",
           "torchcode-build.unused-imports",
-          "torchcode-build.active-routes"
+          "torchcode-build.active-routes",
+          "torchcode-build.localized-text"
         ]
       },
       {
@@ -8176,6 +8177,54 @@
       ],
       "title": "删除功能后保留的路由",
       "title_en": "Routes Kept After Deleting a Feature"
+    },
+    {
+      "categories": [
+        "Web 开发与数据工程/前端界面与交互设计"
+      ],
+      "description": "给定中文原文、英文译文与兜底标签，英文模式优先返回译文，其次返回不含中文的原文，最后返回兜底。\n\n### 函数签名\n```python\ndef localized_text(primary: str, english: str, fallback: str) -> str:\n    pass\n```",
+      "description_en": "Given the Chinese original, its English translation, and a fallback label, English mode returns the translation first, then a non-Chinese original, then the fallback.\n\n### Signature\n```python\ndef localized_text(primary: str, english: str, fallback: str) -> str:\n    pass\n```",
+      "difficulty": "Easy",
+      "examples": [
+        {
+          "explanation": "有英文译文时优先译文。",
+          "explanation_en": "The stored English wins.",
+          "input": "localized_text('我的题集', 'My Study Plan', 'Untitled')",
+          "output": "'My Study Plan'"
+        },
+        {
+          "explanation": "纯中文且无译文时用兜底标签。",
+          "explanation_en": "Chinese-only content uses the fallback label.",
+          "input": "localized_text('我的题集', '', 'Untitled')",
+          "output": "'Untitled'"
+        }
+      ],
+      "initial_code": "# ✏️ YOUR IMPLEMENTATION HERE\n\ndef localized_text(primary: str, english: str, fallback: str) -> str:\n    pass\n",
+      "key": "torchcode-build.localized-text",
+      "solution": "### 背景与直觉\n英文模式不能直接显示中文内容，需要分层回退。\n\n### 核心思路与手算推演\n先看英文译文是否非空，再看原文是否含中文字符，最后用兜底标签。\n\n### 完整代码\n```python\ndef localized_text(primary, english, fallback):\n    if english.strip():\n        return english.strip()\n    if primary.strip() and not any('\\u3400' <= ch <= '\\u9fff' for ch in primary):\n        return primary.strip()\n    return fallback\n```\n\n### 复杂度分析\n时间 O(n)，空间 O(1)。\n\n### 常见误区\n- 直接回退原文会把中文漏进英文界面。\n\n**一句话记住**：译文优先，中文不漏，兜底收尾。",
+      "solution_en": "### Context & Intuition\nEnglish mode must never render raw Chinese content, so display text needs layered fallbacks.\n\n### Core Idea & Hand-Worked Trace\nCheck the stored English first, then whether the original contains CJK characters, then use the fallback label.\n\n### Complete Code\n```python\ndef localized_text(primary, english, fallback):\n    if english.strip():\n        return english.strip()\n    if primary.strip() and not any('\\u3400' <= ch <= '\\u9fff' for ch in primary):\n        return primary.strip()\n    return fallback\n```\n\n### Complexity Analysis\nTime O(n), space O(1).\n\n### Common Pitfalls\n- Falling back to the original leaks Chinese into the English UI.\n\n**Key Takeaway**: English first, no Chinese leaks, fallback last.",
+      "test_cases": [
+        {
+          "code": "assert localized_text('我的题集', 'My Study Plan', 'Untitled') == 'My Study Plan'",
+          "enabled": true,
+          "id": "english-wins",
+          "name": "English wins"
+        },
+        {
+          "code": "assert localized_text('我的题集', '', 'Untitled') == 'Untitled'",
+          "enabled": true,
+          "id": "fallback",
+          "name": "Fallback label"
+        },
+        {
+          "code": "assert localized_text('CS336 Lab', '', 'Untitled') == 'CS336 Lab'",
+          "enabled": true,
+          "id": "ascii-original",
+          "name": "ASCII original kept"
+        }
+      ],
+      "title": "英文模式的文本回退",
+      "title_en": "Localized Text Fallback for English Mode"
     }
   ]
 }

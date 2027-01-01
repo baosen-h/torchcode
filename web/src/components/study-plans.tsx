@@ -9,6 +9,7 @@ import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Check, Circle, FileCode2, Fo
 import { api, apiResponse, errorMessage, type Library, problemTitle, STATUS_LABELS, type Category, type StudyPlan, type StudyPlanCategory, type StudyPlanInput, type Task } from "@/lib/api";
 import { matchingCategoryIds } from "@/lib/categories";
 import { useLanguage } from "@/lib/i18n";
+import { localizedText } from "@/lib/localized-content";
 import { studyPlanPath, studyProblemPath } from "@/lib/study-plans";
 import { CompactCategoryFilter } from "./compact-category-filter";
 import { StudyPlansEmptyIllustration } from "./empty-illustrations";
@@ -40,10 +41,13 @@ function planCoverSrc(plan: StudyPlan, index: number): string {
   return ["/covers/cover-tensors.jpg", "/covers/cover-systems.jpg", "/covers/cover-architecture.jpg"][index % 3];
 }
 
-function planEntries(plan: StudyPlan, tasksById: Map<string, Task>, locale: string) {
+function planEntries(plan: StudyPlan, tasksById: Map<string, Task>, locale: string, t: (message: string) => string) {
   return plan.items.flatMap((item, index) => {
     const task = tasksById.get(item.task_id);
-    return task ? [{ task, section: (locale === "en" && item.section_en) || item.section, position: index + 1 }] : [];
+    const section = item.section || item.section_en
+      ? localizedText(locale, t, item.section, item.section_en, t("练习章节"))
+      : "";
+    return task ? [{ task, section, position: index + 1 }] : [];
   });
 }
 
@@ -52,7 +56,9 @@ function StudyPlanEditor({ plan, tasks, categories, onClose, onSaved }: {
 }) {
   const { t, locale } = useLanguage();
   const [title, setTitle] = useState(plan?.title ?? "");
+  const [titleEn, setTitleEn] = useState(plan?.title_en ?? "");
   const [description, setDescription] = useState(plan?.description ?? "");
+  const [descriptionEn, setDescriptionEn] = useState(plan?.description_en ?? "");
   const [category, setCategory] = useState<StudyPlanCategory>(plan?.category ?? "personal");
   const [items, setItems] = useState<StudyPlanInput["items"]>(plan?.items ?? []);
   const [query, setQuery] = useState("");
@@ -108,8 +114,8 @@ function StudyPlanEditor({ plan, tasks, categories, onClose, onSaved }: {
         method: plan ? "PUT" : "POST",
         body: JSON.stringify({
           title, description, items, category,
-          title_en: title === plan?.title ? plan.title_en : undefined,
-          description_en: description === plan?.description ? plan.description_en : undefined,
+          title_en: titleEn.trim() || undefined,
+          description_en: descriptionEn.trim() || undefined,
         }),
       });
       onSaved(result);
@@ -130,6 +136,10 @@ function StudyPlanEditor({ plan, tasks, categories, onClose, onSaved }: {
           </select></label>
         </div>
         <label className="form-label">{t("题集简介")}<textarea className="field" rows={2} value={description} onChange={(event) => setDescription(event.target.value)} maxLength={2000} /></label>
+        {locale === "en" && <div className="project-export-grid">
+          <label className="form-label">{t("英文标题（可选）")}<input className="field" value={titleEn} onChange={(event) => setTitleEn(event.target.value)} maxLength={100} /></label>
+          <label className="form-label">{t("英文简介（可选）")}<input className="field" value={descriptionEn} onChange={(event) => setDescriptionEn(event.target.value)} maxLength={2000} /></label>
+        </div>}
 
         <div className="study-batch-picker">
           <div className="study-batch-controls">
@@ -163,8 +173,8 @@ function StudyPlanEditor({ plan, tasks, categories, onClose, onSaved }: {
             const name = task ? problemTitle(task, locale) : item.task_id;
             return <li key={item.task_id}>
               <strong>{index + 1}. {name}</strong>
-              <input className="field" aria-label={t("第 {0} 题的章节", index + 1)} placeholder={t("章节名（可选）")} value={item.section} maxLength={100}
-                onChange={(event) => setItems(items.map((entry, position) => position === index ? { ...entry, section: event.target.value, section_en: undefined } : entry))} />
+              <input className="field" aria-label={t("第 {0} 题的章节", index + 1)} placeholder={t(locale === "en" ? "章节英文名（可选）" : "章节名（可选）")} value={locale === "en" ? (item.section_en ?? "") : item.section} maxLength={100}
+                onChange={(event) => setItems(items.map((entry, position) => position === index ? (locale === "en" ? { ...entry, section_en: event.target.value } : { ...entry, section: event.target.value }) : entry))} />
               <div className="study-row-actions">
                 <button type="button" className="icon-button" disabled={!index} aria-label={t("上移 {0}", name)} onClick={() => moveItem(index, -1)}><ArrowUp size={15} /></button>
                 <button type="button" className="icon-button" disabled={index === items.length - 1} aria-label={t("下移 {0}", name)} onClick={() => moveItem(index, 1)}><ArrowDown size={15} /></button>
@@ -221,6 +231,8 @@ export function StudyPlans({ id, initialLibrary = null }: { id?: string; initial
   const [planQuery, setPlanQuery] = useState("");
   const [planFilter, setPlanFilter] = useState<"" | StudyPlanCategory>("");
   const canEdit = account?.role !== "guest";
+  const planTitleOf = (item: StudyPlan) => localizedText(locale, t, item.title, item.title_en, t("未命名题集"));
+  const planDescriptionOf = (item: StudyPlan) => localizedText(locale, t, item.description, item.description_en, item.description || item.description_en ? t("暂无英文简介") : "");
   const visiblePlans = useMemo(() => plans.filter((item) => item.category !== "daily"), [plans]);
   const plan = visiblePlans.find((item) => item.id === id);
   const tasksById = useMemo(() => new Map(tasks.map((task) => [task.id, task])), [tasks]);
@@ -257,9 +269,9 @@ export function StudyPlans({ id, initialLibrary = null }: { id?: string; initial
     return scored.find((entry) => entry.inProgress) ?? scored.find((entry) => entry.solved < entry.total) ?? scored[0] ?? null;
   }, [visiblePlans, tasksById]);
 
-  const entries = useMemo(() => (plan ? planEntries(plan, tasksById, locale) : []), [plan, tasksById, locale]);
-  const planTitle = (locale === "en" && plan?.title_en) || plan?.title;
-  const planDescription = (locale === "en" && plan?.description_en) || plan?.description;
+  const entries = useMemo(() => (plan ? planEntries(plan, tasksById, locale, t) : []), [plan, tasksById, locale, t]);
+  const planTitle = plan ? planTitleOf(plan) : undefined;
+  const planDescription = plan ? planDescriptionOf(plan) : undefined;
   const next = entries.find(({ task }) => task.progress.status !== "solved");
   const solvedInPlan = entries.reduce((count, { task }) => count + (task.progress.status === "solved" ? 1 : 0), 0);
   const draftedInPlan = entries.reduce((count, { task }) => count + (task.progress.draft_updated_at ? 1 : 0), 0);
@@ -316,12 +328,10 @@ export function StudyPlans({ id, initialLibrary = null }: { id?: string; initial
               <span className="study-focus-kicker">
                 {focusPlan.inProgress ? t("继续当前题集") : t("推荐优先题集")}
               </span>
-              <h2>{(locale === "en" && focusPlan.item.title_en) || focusPlan.item.title}</h2>
+              <h2>{planTitleOf(focusPlan.item)}</h2>
               <p>
                 {t("已完成 {0} / {1} 题", focusPlan.solved, focusPlan.total)}
-                {((locale === "en" && focusPlan.item.description_en) || focusPlan.item.description)
-                  ? ` · ${(locale === "en" && focusPlan.item.description_en) || focusPlan.item.description}`
-                  : ""}
+                {planDescriptionOf(focusPlan.item) ? ` · ${planDescriptionOf(focusPlan.item)}` : ""}
               </p>
             </div>
           </div>
@@ -397,7 +407,7 @@ export function StudyPlans({ id, initialLibrary = null }: { id?: string; initial
                 </div>
               )}
               <div className={showCover ? "study-card-inner" : "study-card-plain-inner"}>
-                <div className="study-card-body"><h3>{(locale === "en" && item.title_en) || item.title}</h3><p>{(locale === "en" && item.description_en) || item.description}</p></div>
+                <div className="study-card-body"><h3>{planTitleOf(item)}</h3><p>{planDescriptionOf(item)}</p></div>
                 <div className="study-card-footer">
                   <div className="study-card-footer-row">
                     <span className="study-card-progress-text">

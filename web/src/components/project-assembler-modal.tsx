@@ -28,6 +28,7 @@ import { api, errorMessage, problemTitle, type Category, type StudyPlan, type Ta
 import { matchingCategoryIds } from "@/lib/categories";
 import { documentTitle, type DocumentLibrary, type DocumentProjectSource, type StoredDocument } from "@/lib/documents";
 import { useLanguage } from "@/lib/i18n";
+import { localizedText } from "@/lib/localized-content";
 import { AUTO_WSL_UV_CMD, getDefaultLocalEnv, loadSavedLocalEnvs, normalizeSavedLocalEnvs, toWslPosixPath, type SavedLocalEnv } from "@/lib/local-envs";
 import {
   EXTERNAL_SOURCE_DIR_KEY,
@@ -182,19 +183,17 @@ export function ProjectAssemblerModal({
   const [customCountInput, setCustomCountInput] = useState("");
 
   const [projectName, setProjectName] = useState(
-    initialProject?.title ||
+    (initialProject ? localizedText(locale, t, initialProject.title, initialProject.title_en, "") : "") ||
       initialDocument?.documentTitle.replace(/\.[^.]+$/, "") ||
-      (locale === "en" && initialPlan?.title_en) ||
-      initialPlan?.title ||
-      "",
+      (initialPlan ? localizedText(locale, t, initialPlan.title, initialPlan.title_en, "") : ""),
   );
   // Keep iteration request blank when editing an existing project so one-off prompts never overwrite the saved project description.
   const [goal, setGoal] = useState(
     initialProject
       ? ""
-      : (locale === "en" && initialPlan?.description_en) ||
-        initialPlan?.description ||
-        "",
+      : initialPlan
+        ? localizedText(locale, t, initialPlan.description, initialPlan.description_en, "")
+        : "",
   );
   const [studyPlanId, setStudyPlanId] = useState<string>(initialProject?.study_plan_id || initialPlan?.id || "");
   const [codeSource, setCodeSource] = useState<CodeSourceMode>(
@@ -290,8 +289,8 @@ export function ProjectAssemblerModal({
     const found = plans.find((p) => p.id === planId);
     if (!found) return;
     setSelectedIds(found.items.map((item) => item.task_id).slice(0, 40));
-    if (!projectName.trim()) setProjectName((locale === "en" && found.title_en) || found.title);
-    if (!goal.trim()) setGoal((locale === "en" && found.description_en) || found.description);
+    if (!projectName.trim()) setProjectName(localizedText(locale, t, found.title, found.title_en, ""));
+    if (!goal.trim()) setGoal(localizedText(locale, t, found.description, found.description_en, ""));
   }
 
   function handleDocSelect(docId: string) {
@@ -969,7 +968,7 @@ export function ProjectAssemblerModal({
                               <SelectItem value="__none__">{t("自由挑选题目…")}</SelectItem>
                               {plans.map((p) => (
                                 <SelectItem key={p.id} value={p.id}>
-                                  {(locale === "en" && p.title_en) || p.title} ({p.items.length})
+                                  {localizedText(locale, t, p.title, p.title_en, t("未命名题集"))} ({p.items.length})
                                 </SelectItem>
                               ))}
                             </SelectContent>
@@ -1037,7 +1036,7 @@ export function ProjectAssemblerModal({
                         <SelectItem value="__none__">{t("自由挑选题目…")}</SelectItem>
                         {plans.map((p) => (
                           <SelectItem key={p.id} value={p.id}>
-                            {(locale === "en" && p.title_en) || p.title} ({p.items.length})
+                            {localizedText(locale, t, p.title, p.title_en, t("未命名题集"))} ({p.items.length})
                           </SelectItem>
                         ))}
                       </SelectContent>
@@ -1559,7 +1558,7 @@ export function ProjectAssemblerModal({
                       {preview.new_problems.map((prob) => (
                         <li key={prob.key}>
                           <div className="project-preview-problem-row">
-                            <span>{(locale === "en" && prob.title_en) || prob.title}</span>
+                            <span>{localizedText(locale, t, prob.title, prob.title_en, prob.title)}</span>
                             <span className="project-preview-problem-badges">
                               <ProblemQualityBadge quality={prob.quality} />
                               {prob.difficulty && <DifficultyBadge difficulty={prob.difficulty as "Easy" | "Medium" | "Hard"} />}

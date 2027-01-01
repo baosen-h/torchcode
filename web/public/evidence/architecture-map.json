@@ -225,6 +225,20 @@
   "changes": [
     {
       "date": "2027-01-01",
+      "id": "english-mode-study-projects",
+      "summary": {
+        "en": "Stop Chinese leaking into English mode on Study Plans and Projects: projects now store title_en/description_en and module role_en end to end (schema, assembler prompt, demo pack), study-plan sections and editor gain English fields, and legacy Chinese-only content falls back to a dictionary translation or a clean English label instead of raw Chinese.",
+        "zh-CN": "修复英文模式下题集与项目仍显示中文：项目全链路新增 title_en/description_en 与模块 role_en（数据库、组装提示词、演示包），题集章节与编辑器补齐英文字段，旧的纯中文内容在英文模式回退为词典译文或干净的英文标签，不再直接显示中文。"
+      },
+      "title": {
+        "en": "English mode without Chinese on Study Plans and Projects",
+        "zh-CN": "题集与项目英文模式不再混入中文"
+      },
+      "problemKey": "torchcode-build.localized-text",
+      "problemId": "custom_359735c850ea517cb0b6b653174a9f62"
+    },
+    {
+      "date": "2027-01-01",
       "id": "delete-review-key",
       "summary": {
         "en": "Delete the Wish Pool reviewer-key feature: remove the API-keys UI and /wish-review page, the /api/wish-review and review-access endpoints, the tc_review_ auth path, and the wish_review_grants storage tables (dropped on init). The agent token already reads, claims, and finishes wishes, so the read-only reviewer key is redundant; fewer functions, clearer surface.",

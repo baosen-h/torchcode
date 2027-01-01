@@ -1,0 +1,451 @@
+{
+  "release": "english-mode-study-projects",
+  "rubric": 2,
+  "profile": "muse-linux-v2",
+  "date": "2027-01-01T07:18:13+00:00",
+  "chromium": "159.0.8154.6",
+  "course_sha256": "f5bd7906caef9aa19ac6eecf4777018660e972e6bb73415350f89fc700c45b8f",
+  "runs": 9,
+  "dataset_sha256": "4f630649a3b7a20fe79e4ae90a607d357b136399c012e35695fcd16d4a1e1811",
+  "environment": {
+    "platform": "Linux-7.0.0-58-generic-x86_64-with-glibc2.39",
+    "machine": "x86_64",
+    "cpu": "x86_64",
+    "logical_cpus": 4,
+    "python": "3.12.3",
+    "node": "v24.22.1"
+  },
+  "cache": "cold browser; warmed server routes",
+  "load_only": false,
+  "comparison_id": "english-mode-f11db4d",
+  "workflow_dataset": "release-course",
+  "results": {
+    "library-desktop": {
+      "value": 204,
+      "samples": [
+        153,
+        157,
+        181,
+        192,
+        198,
+        204,
+        204,
+        207,
+        213
+      ],
+      "trials": [
+        {
+          "duration_ms": 207
+        },
+        {
+          "duration_ms": 204
+        },
+        {
+          "duration_ms": 204
+        },
+        {
+          "duration_ms": 181
+        },
+        {
+          "duration_ms": 213
+        },
+        {
+          "duration_ms": 198
+        },
+        {
+          "duration_ms": 157
+        },
+        {
+          "duration_ms": 153
+        },
+        {
+          "duration_ms": 192
+        }
+      ],
+      "count": 9,
+      "successes": 9,
+      "failed": []
+    },
+    "problem-desktop": {
+      "value": 190,
+      "samples": [
+        158,
+        161,
+        172,
+        172,
+        173,
+        178,
+        190,
+        191,
+        199
+      ],
+      "trials": [
+        {
+          "duration_ms": 161
+        },
+        {
+          "duration_ms": 172
+        },
+        {
+          "duration_ms": 191
+        },
+        {
+          "duration_ms": 173
+        },
+        {
+          "duration_ms": 199
+        },
+        {
+          "duration_ms": 158
+        },
+        {
+          "duration_ms": 178
+        },
+        {
+          "duration_ms": 172
+        },
+        {
+          "duration_ms": 190
+        }
+      ],
+      "count": 9,
+      "successes": 9,
+      "failed": []
+    },
+    "library-mobile": {
+      "value": 614,
+      "samples": [
+        602,
+        606,
+        606,
+        611,
+        612,
+        614,
+        614,
+        632,
+        654
+      ],
+      "trials": [
+        {
+          "duration_ms": 606
+        },
+        {
+          "duration_ms": 654
+        },
+        {
+          "duration_ms": 612
+        },
+        {
+          "duration_ms": 614
+        },
+        {
+          "duration_ms": 602
+        },
+        {
+          "duration_ms": 606
+        },
+        {
+          "duration_ms": 614
+        },
+        {
+          "duration_ms": 632
+        },
+        {
+          "duration_ms": 611
+        }
+      ],
+      "count": 9,
+      "successes": 9,
+      "failed": []
+    },
+    "problem-mobile": {
+      "value": 669,
+      "samples": [
+        650,
+        657,
+        658,
+        662,
+        665,
+        668,
+        669,
+        669,
+        676
+      ],
+      "trials": [
+        {
+          "duration_ms": 668
+        },
+        {
+          "duration_ms": 650
+        },
+        {
+          "duration_ms": 657
+        },
+        {
+          "duration_ms": 658
+        },
+        {
+          "duration_ms": 676
+        },
+        {
+          "duration_ms": 665
+        },
+        {
+          "duration_ms": 669
+        },
+        {
+          "duration_ms": 662
+        },
+        {
+          "duration_ms": 669
+        }
+      ],
+      "count": 9,
+      "successes": 9,
+      "failed": []
+    },
+    "database-link": {
+      "value": 1,
+      "count": 5,
+      "successes": 5
+    },
+    "database-link-time": {
+      "value": 506,
+      "samples": [
+        389,
+        428,
+        488,
+        506,
+        517
+      ],
+      "count": 5
+    },
+    "course-link": {
+      "value": 1,
+      "count": 5,
+      "successes": 5
+    },
+    "course-link-time": {
+      "value": 492,
+      "samples": [
+        410,
+        474,
+        480,
+        492,
+        591
+      ],
+      "count": 5
+    },
+    "library-search": {
+      "value": 1,
+      "count": 5,
+      "successes": 5
+    },
+    "library-search-time": {
+      "value": 276,
+      "samples": [
+        196,
+        241,
+        251,
+        276,
+        338
+      ],
+      "count": 5
+    },
+    "mobile-width": {
+      "value": 1,
+      "count": 1,
+      "successes": 1
+    },
+    "draft-save": {
+      "value": 1,
+      "count": 5,
+      "successes": 5
+    },
+    "draft-save-time": {
+      "value": 1004,
+      "samples": [
+        1000,
+        1001,
+        1002,
+        1004,
+        1023
+      ],
+      "count": 5
+    },
+    "run-tests": {
+      "value": 1,
+      "count": 5,
+      "successes": 5
+    },
+    "run-tests-time": {
+      "value": 482,
+      "samples": [
+        391,
+        470,
+        470,
+        482,
+        508
+      ],
+      "count": 5
+    },
+    "read-document": {
+      "value": 1,
+      "count": 5,
+      "successes": 5
+    },
+    "read-document-time": {
+      "value": 579,
+      "samples": [
+        503,
+        539,
+        551,
+        579,
+        596
+      ],
+      "count": 5
+    },
+    "auto-preview": {
+      "value": 1.0,
+      "count": 5,
+      "successes": 5
+    },
+    "auto-apply": {
+      "value": 1.0,
+      "count": 5,
+      "successes": 5
+    },
+    "auto-retry": {
+      "value": 1.0,
+      "count": 5,
+      "successes": 5
+    },
+    "auto-reject": {
+      "value": 1.0,
+      "count": 5,
+      "successes": 5
+    },
+    "auto-end-to-end": {
+      "value": 1.0,
+      "count": 5,
+      "successes": 5
+    },
+    "auto-time": {
+      "value": 36,
+      "samples": [
+        26,
+        28,
+        28,
+        36,
+        55
+      ]
+    },
+    "statement": {
+      "value": 1.0,
+      "count": 186,
+      "failed": []
+    },
+    "examples": {
+      "value": 0.6397849462365591,
+      "count": 186,
+      "failed": [
+        "torchcode-build.group-wishes-by-date-key",
+        "torchcode-build.normalize-local-environments",
+        "torchcode-build.select-passed-draft-or-reference",
+        "torchcode-build.paginate-with-clamped-page",
+        "torchcode-build.collapse-recipe-scaffold-sections",
+        "torchcode-build.partition-core-and-boundary-requirements",
+        "torchcode-build.resolve-group-checkbox-state",
+        "torchcode-build.select-adaptive-intuition-checkpoints",
+        "torchcode-build.find-next-unsolved-checkpoint",
+        "torchcode-build.map-intuition-hotkey-action",
+        "torchcode-build.apply-surgical-text-patch",
+        "torchcode-build.dedent-code-window-lines",
+        "torchcode-build.filter-early-exit-guard-returns",
+        "torchcode-build.dedupe-overlapping-taxonomy-topics",
+        "torchcode-build.resolve-valid-python-candidate",
+        "torchcode-build.compute-module-status-badge",
+        "torchcode-build.sanitize-python-raw-docstring",
+        "torchcode-build.discover-subpackage-pythonpaths",
+        "torchcode-build.repair-latex-json-escapes",
+        "torchcode-build.balanced-two-column-module-grid",
+        "torchcode-build.apply-surgical-file-edits",
+        "torchcode-build.visual-explanation-prompt-composer",
+        "torchcode-build.disambiguate-repo-path-chips",
+        "torchcode-build.extract-surrounding-code-window",
+        "torchcode-build.disambiguate-fenced-code-context",
+        "torchcode-build.compact-ellipsis-pagination",
+        "torchcode-build.editor-line-context-window",
+        "torchcode-build.sliding-window-visitor-gate",
+        "torchcode-build.visual-defaults-merge-precedence",
+        "torchcode-build.idempotent-caddy-site-block-rewrite",
+        "torchcode-build.i18n-fallback-category-label",
+        "torchcode-build.channel-counts-and-monogram-initials",
+        "torchcode-build.chat-room-chronological-and-inline-code",
+        "torchcode-build.multi-tab-visitor-presence-dedup",
+        "torchcode-build.whole-site-brand-edition-switch",
+        "torchcode-build.wishlist-feedback-paste-routing",
+        "torchcode-build.document-selection-toolbar-positioning",
+        "torchcode-build.import-reachability-dead-code-audit",
+        "torchcode-build.e2e-suite-result-aggregator",
+        "torchcode-build.pdf-splice-textlayer-shift-and-margin",
+        "torchcode-build.deterministic-e2e-locale-resolution",
+        "torchcode-build.bilingual-webai-prompt-builder",
+        "torchcode-build.answer-area-typography-normalization",
+        "torchcode-build.smart-ink-stroke-refiner",
+        "torchcode-build.import-reachability-pruner",
+        "torchcode-build.one-euro-adaptive-filter",
+        "torchcode-build.scoped-category-export-filter",
+        "torchcode-build.pdf-annotation-splice-offset",
+        "torchcode-build.drawing-prefs-sanitizer",
+        "torchcode-build.suggest-toolbar-skin-cycle",
+        "torchcode-build.pdf-margin-coord-bounds",
+        "torchcode-build.bottom-category-pager-nav",
+        "torchcode-build.problem-drawing-layer-store",
+        "torchcode-build.prune-unused-translation-keys",
+        "torchcode-build.backup-task-drawings-filter",
+        "torchcode-build.wish-round-reply-merge",
+        "torchcode-build.production-readiness-gate",
+        "torchcode-build.studio-drawing-layer-visibility",
+        "torchcode-build.split-pane-ratio-clamp",
+        "torchcode-build.wcag-contrast-ratio-audit",
+        "torchcode-build.css-bundle-route-partitioner",
+        "torchcode-build.responsive-header-wrap-budget",
+        "torchcode-build.light-mode-wallpaper-scrim-luminance",
+        "torchcode-build.hwr-finite-stroke-sanitizer",
+        "torchcode-build.wish-explain-prompt-context-selector",
+        "torchcode-build.light-wallpaper-effective-visibility-balance",
+        "torchcode-build.selection-toolbar-viewport-clamp"
+      ]
+    },
+    "assertions": {
+      "value": 0.9247311827956989,
+      "count": 186,
+      "failed": [
+        "torchcode-build.dedent-code-window-lines",
+        "torchcode-build.dedupe-overlapping-taxonomy-topics",
+        "torchcode-build.resolve-valid-python-candidate",
+        "torchcode-build.sanitize-python-raw-docstring",
+        "torchcode-build.discover-subpackage-pythonpaths",
+        "torchcode-build.repair-latex-json-escapes",
+        "torchcode-build.disambiguate-repo-path-chips",
+        "torchcode-build.disambiguate-fenced-code-context",
+        "torchcode-build.import-reachability-dead-code-audit",
+        "torchcode-build.pdf-splice-textlayer-shift-and-margin",
+        "torchcode-build.studio-drawing-layer-visibility",
+        "torchcode-build.hwr-finite-stroke-sanitizer",
+        "torchcode-build.wish-explain-prompt-context-selector",
+        "torchcode-build.selection-toolbar-viewport-clamp"
+      ]
+    },
+    "reference": {
+      "value": 0.9838709677419355,
+      "count": 186,
+      "failed": [
+        "torchcode-build.env-label-sanitizer-for-compact-modal",
+        "torchcode-build.disambiguate-fenced-code-context",
+        "torchcode-build.bilingual-webai-prompt-builder"
+      ]
+    }
+  }
+}

@@ -5,6 +5,7 @@ import { Check, Copy, Cpu, Download, Maximize2, Minimize2, Play, RefreshCw, Squa
 import { toast } from "sonner";
 import { API_BASE, apiResponse } from "@/lib/api";
 import { useLanguage } from "@/lib/i18n";
+import { humanizeSlug, localizedText } from "@/lib/localized-content";
 import { cleanEnvLabelText } from "@/lib/local-envs";
 import type { SavedProject } from "@/lib/project-helpers";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./primitives";
@@ -84,7 +85,7 @@ export function LocalCompanionModal({
   defaultLocalPython?: string;
   onClose: () => void;
 }) {
-  const { t } = useLanguage();
+  const { t, locale } = useLanguage();
   const [health, setHealth] = useState<CompanionHealth | null>(null);
   const [checking, setChecking] = useState(false);
   const [offlineNote, setOfflineNote] = useState("");
@@ -424,7 +425,7 @@ export function LocalCompanionModal({
                     <SelectContent>
                       {projects.map((p) => (
                         <SelectItem key={p.id} value={p.slug}>
-                          {p.title} ({p.slug})
+                          {localizedText(locale, t, p.title, p.title_en, humanizeSlug(p.slug) || t("未命名项目"))} ({p.slug})
                         </SelectItem>
                       ))}
                     </SelectContent>
