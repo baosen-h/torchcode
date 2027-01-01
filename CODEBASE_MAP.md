@@ -25,6 +25,7 @@ FastAPI Backend                 ──► api/main.py   (REST API + Auth + Sandb
 | Frontend Unit & UI E2E Tests | `web/tests/*.test.cjs`, `scripts/e2e_ui_test.py` | `npm --prefix web run test && python scripts/e2e_ui_test.py` |
 | Frontend Lint & Build | `web/package.json` | `npm --prefix web run lint && npm --prefix web run build` |
 | Architecture Gate | `scripts/check_architecture.py` | `python scripts/check_architecture.py --base HEAD~1 --head HEAD` |
+| Dead Code Guard | `scripts/check_dead_imports.py` | `python scripts/check_dead_imports.py` |
 | Local GPU Companion | `scripts/torchcode_local.py` | `python scripts/torchcode_local.py` |
 | Wish Pool CLI | `scripts/wish.py` | `python scripts/wish.py next --model <model>` |
 

@@ -1,7 +1,6 @@
 """Generate validated problem packs and run site AI assistant workflows."""
 
 import asyncio
-from hashlib import sha256
 from hmac import compare_digest
 from http.client import HTTPSConnection, IncompleteRead, RemoteDisconnected
 from ipaddress import ip_address
@@ -9,7 +8,6 @@ import json
 import os
 from pathlib import Path
 import re
-import secrets
 import socket
 import tempfile
 import time
@@ -29,7 +27,7 @@ from api.document_organization import (
     DocumentOrganizationApply, DocumentSuggestion, apply_document_organization, canonical_suggestions, organization_snapshot,
 )
 from api.documents import MAX_DOCUMENT_TEXT, read_document_text
-from api.model_generation import DEEPSEEK_OUTPUT_TOKENS, FIRST_TEXT_SECONDS, GenerationDeadline, read_generation_stream
+from api.model_generation import FIRST_TEXT_SECONDS, GenerationDeadline, read_generation_stream
 from api.problem_content import EXAMPLE_MARKER, QUALITY_RULES
 
 

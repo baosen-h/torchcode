@@ -1,11 +1,10 @@
 import io
-import sys
 import time
 import traceback
 from contextlib import redirect_stdout, redirect_stderr
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List
 
-from torch_judge.tasks import get_task, TASKS
+from torch_judge.tasks import get_task
 
 def execute_code(task_id: str, user_code: str) -> Dict[str, Any]:
     """

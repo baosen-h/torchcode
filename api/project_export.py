@@ -14,10 +14,7 @@ from pydantic import BaseModel, Field
 
 from api.problem_content import PROBLEM_AUTHORING_SPEC, build_canonical_example_problem
 from api.project_templates import (
-    PIP_PACKAGE_ALIASES,
-    _extract_uv_project_dir,
     _infer_external_source_dir,
-    _is_wsl_or_posix_hint,
     _render_check_env_py,
     _render_compose_prompt,
     _render_module_file,
@@ -26,7 +23,6 @@ from api.project_templates import (
     _render_run_cmd,
     _render_run_py,
     _render_run_sh,
-    _to_bash_path_expr,
     _to_wsl_posix_path,
     extract_signature_summary,
     normalize_local_python,
@@ -1408,7 +1404,7 @@ def build_web_ai_prompt_bundle(
     data_section = _render_data_strategy_section(request, all_clips)
     source_section: list[str] = (
         [
-            f"## Reference Material and Assignment Requirements" + (" (first 48,000 characters)" if is_source_truncated else ""),
+            "## Reference Material and Assignment Requirements" + (" (first 48,000 characters)" if is_source_truncated else ""),
             *([f"- **Linked document**: `{source_name}`"] if source_name else []),
             "```text",
             source_excerpt,
@@ -1591,7 +1587,7 @@ def build_content_project_prompt_bundle(
     heading = (
         f"# Add Exercises and Update the Experiment in {project_name}"
         if existing_project is not None
-        else f"# Create TorchCode Exercises and a Runnable Project from Source Material"
+        else "# Create TorchCode Exercises and a Runnable Project from Source Material"
     )
     modules_rule = (
         "2. **Keep existing modules and append one module per new problem**.\n"
@@ -1628,7 +1624,7 @@ def build_content_project_prompt_bundle(
             schema_example,
             "```",
             "",
-            f"## Source Material" + (" (first 48,000 characters)" if is_truncated else ""),
+            "## Source Material" + (" (first 48,000 characters)" if is_truncated else ""),
             "```text",
             excerpt,
             "```",

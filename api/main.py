@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import json
 import os
-import re
 import sqlite3
 import sys
 from contextlib import asynccontextmanager
@@ -52,7 +51,6 @@ from api.project_export import (
     build_project_zip,
     build_saved_project_zip,
     build_web_ai_prompt_bundle,
-    extract_json_object,
     find_dangling_module_refs,
     merge_project_patch,
     parse_llm_json_with_diagnostics,
