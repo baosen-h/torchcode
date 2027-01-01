@@ -17,9 +17,7 @@ from __future__ import annotations
 import json
 import os
 import re
-import secrets
 import sqlite3
-import time
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Literal
@@ -29,7 +27,6 @@ from fastapi import APIRouter, HTTPException, Query, Request
 from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel, Field
 
-from api.auth import WISH_REVIEW_PATH, WISH_REVIEW_PREFIX, digest, wish_review_key
 from api.library import timestamp
 
 WishStatus = Literal["draft", "ready", "running", "in_review", "done", "blocked"]
@@ -185,21 +182,6 @@ class WishReorder(BaseModel):
     ids: list[str] = Field(min_length=1, max_length=500)
 
 
-class WishReviewSelection(BaseModel):
-    # Legacy scope fields are accepted for older clients and ignored:
-    # every active reviewer key reads the full non-draft pool, newest first.
-    wish_ids: list[str] = Field(default_factory=list)
-    mode: Literal["selected", "latest", "all"] = "all"
-
-
-class WishReviewAccessCreate(WishReviewSelection):
-    label: str = Field(min_length=1, max_length=80, pattern=r"\S")
-    expires_in_days: int = Field(default=30, ge=1, le=90)
-
-
-WISH_REVIEW_HEADERS = {"Cache-Control": "private, no-store"}
-
-
 def safe_filename(name: str) -> str:
     cleaned = UNSAFE_NAME.sub("_", (name or "file").strip())[:80].strip("._") or "file"
     return cleaned
@@ -278,24 +260,10 @@ class WishStore:
                     max_batch_size INTEGER NOT NULL DEFAULT 3
                 );
                 INSERT OR IGNORE INTO wishlist_config (id) VALUES (1);
-                CREATE TABLE IF NOT EXISTS wish_review_grants (
-                    id TEXT PRIMARY KEY,
-                    token_digest TEXT NOT NULL UNIQUE,
-                    label TEXT NOT NULL,
-                    expires_at INTEGER NOT NULL,
-                    mode TEXT NOT NULL DEFAULT 'selected'
-                );
-                CREATE TABLE IF NOT EXISTS wish_review_grant_items (
-                    grant_id TEXT NOT NULL REFERENCES wish_review_grants(id) ON DELETE CASCADE,
-                    wish_id TEXT NOT NULL REFERENCES wishes(id) ON DELETE CASCADE,
-                    PRIMARY KEY (grant_id, wish_id)
-                );
-                CREATE INDEX IF NOT EXISTS wish_review_grant_items_by_wish ON wish_review_grant_items(wish_id);
+                DROP TABLE IF EXISTS wish_review_grant_items;
+                DROP TABLE IF EXISTS wish_review_grants;
             """)
             columns = {row["name"] for row in connection.execute("PRAGMA table_info(wishlist_config)")}
-            grant_columns = {row["name"] for row in connection.execute("PRAGMA table_info(wish_review_grants)")}
-            if "mode" not in grant_columns:
-                connection.execute("ALTER TABLE wish_review_grants ADD COLUMN mode TEXT NOT NULL DEFAULT 'selected'")
             if "max_batch_size" not in columns:
                 connection.execute(
                     f"ALTER TABLE wishlist_config ADD COLUMN max_batch_size INTEGER NOT NULL DEFAULT {DEFAULT_BATCH_SIZE}"
@@ -378,64 +346,6 @@ class WishStore:
                 (wish_id,),
             )
         ]
-
-    def review_access(self) -> list[dict]:
-        with self.connection() as connection:
-            rows = connection.execute(
-                """SELECT id, label, expires_at FROM wish_review_grants
-                   WHERE expires_at > ? ORDER BY expires_at DESC, label""",
-                (int(time.time()),),
-            )
-            return [dict(row) for row in rows]
-
-    def issue_review_access(self, body: WishReviewAccessCreate) -> dict:
-        token = WISH_REVIEW_PREFIX + secrets.token_urlsafe(32)
-        grant_id = uuid4().hex
-        now = int(time.time())
-        expires_at = now + body.expires_in_days * 86400
-        with self.connection() as connection:
-            connection.execute("BEGIN IMMEDIATE")
-            connection.execute("DELETE FROM wish_review_grants WHERE expires_at <= ?", (now,))
-            connection.execute(
-                "INSERT INTO wish_review_grants (id, token_digest, label, expires_at, mode) VALUES (?, ?, ?, ?, 'all')",
-                (grant_id, digest(token), body.label.strip(), expires_at),
-            )
-        return {
-            "id": grant_id,
-            "token": token,
-            "label": body.label.strip(),
-            "expires_at": expires_at,
-        }
-
-    def update_review_access(self, grant_id: str, body: WishReviewSelection) -> dict:
-        """Accept legacy scope edits as a no-op; access is always the full pool."""
-        with self.connection() as connection:
-            row = connection.execute(
-                "SELECT id, label, expires_at FROM wish_review_grants WHERE id = ? AND expires_at > ?",
-                (grant_id, int(time.time())),
-            ).fetchone()
-            if row is None:
-                raise HTTPException(404, "The reviewer key is no longer active.")
-            return dict(row)
-
-    def revoke_review_access(self, grant_id: str) -> None:
-        with self.connection() as connection:
-            connection.execute("DELETE FROM wish_review_grants WHERE id = ?", (grant_id,))
-
-    def shared_wishes(self, token_digest: str) -> list[dict] | None:
-        with self.connection() as connection:
-            connection.execute("BEGIN")
-            grant = connection.execute(
-                "SELECT id FROM wish_review_grants WHERE token_digest = ? AND expires_at > ?",
-                (token_digest, int(time.time())),
-            ).fetchone()
-            if grant is None:
-                return None
-            rows = connection.execute(
-                """SELECT id, title, spec_md, scope, status, updated_at FROM wishes
-                   WHERE status <> 'draft' ORDER BY created_at DESC, id DESC"""
-            )
-            return [dict(row) for row in rows]
 
     def running_scopes(self, connection) -> set[str]:
         return {row["scope"] for row in connection.execute("SELECT DISTINCT scope FROM wishes WHERE status = 'running'")}
@@ -1254,9 +1164,6 @@ def create_wish_router(store: WishStore, agent_token: str = "") -> APIRouter:
 
     @router.get("")
     def list_wishes(request: Request):
-        key = wish_review_key(request)
-        if key is not None:
-            return review_response(store, key)
         guard(request, False)
         return JSONResponse(store.snapshot(), headers={"Cache-Control": "private, no-store"})
 
@@ -1280,32 +1187,6 @@ def create_wish_router(store: WishStore, agent_token: str = "") -> APIRouter:
         guard(request, True)
         wishes, reason = store.claim(body.model, limit=body.limit, batch=body.batch)
         return JSONResponse({"wish": wishes[0] if wishes else None, "wishes": wishes, "reason": reason})
-
-    def require_review_access_owner(request: Request) -> None:
-        account = getattr(request.state, "account", None)
-        if account is None or account.role != "owner" or getattr(request.state, "wish_agent", False):
-            raise HTTPException(403, "Only the site owner can manage reviewer access.", headers=WISH_REVIEW_HEADERS)
-
-    @router.get("/review-access")
-    def list_review_access(request: Request):
-        require_review_access_owner(request)
-        return JSONResponse({"grants": store.review_access()}, headers=WISH_REVIEW_HEADERS)
-
-    @router.post("/review-access", status_code=201)
-    def issue_review_access(body: WishReviewAccessCreate, request: Request):
-        require_review_access_owner(request)
-        return JSONResponse(store.issue_review_access(body), status_code=201, headers=WISH_REVIEW_HEADERS)
-
-    @router.patch("/review-access/{grant_id}")
-    def update_review_access(grant_id: str, body: WishReviewSelection, request: Request):
-        require_review_access_owner(request)
-        return JSONResponse(store.update_review_access(grant_id, body), headers=WISH_REVIEW_HEADERS)
-
-    @router.delete("/review-access/{grant_id}", status_code=204)
-    def revoke_review_access(grant_id: str, request: Request):
-        require_review_access_owner(request)
-        store.revoke_review_access(grant_id)
-        return Response(status_code=204, headers=WISH_REVIEW_HEADERS)
 
     @router.get("/visual-assets")
     def list_visual_assets(request: Request):
@@ -1438,31 +1319,6 @@ def create_wish_router(store: WishStore, agent_token: str = "") -> APIRouter:
 
     return router
 
-
-def review_response(store: WishStore, key: str) -> JSONResponse:
-    wishes = None
-    if re.fullmatch(rf"{WISH_REVIEW_PREFIX}[A-Za-z0-9_-]{{43}}", key):
-        wishes = store.shared_wishes(digest(key))
-    if wishes is None:
-        raise HTTPException(
-            401,
-            "Use a valid Wish Pool API key in X-API-Key or Authorization: Bearer.",
-            headers={**WISH_REVIEW_HEADERS, "WWW-Authenticate": 'Bearer realm="Wish Pool Review"'},
-        )
-    return JSONResponse(
-        {"format": "torchcode-wish-review", "version": 1, "wishes": wishes},
-        headers=WISH_REVIEW_HEADERS,
-    )
-
-
-def create_wish_review_router(store: WishStore) -> APIRouter:
-    router = APIRouter(tags=["wish-review"])
-
-    @router.get(WISH_REVIEW_PATH)
-    def shared_wishes(request: Request):
-        return review_response(store, wish_review_key(request) or "")
-
-    return router
 
 
 def wish_store_for(database_path: Path) -> WishStore:

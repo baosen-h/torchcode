@@ -216,7 +216,8 @@
           "torchcode-build.sort-recent-wishes",
           "torchcode-build.read-key-header",
           "torchcode-build.latest-non-draft-wish",
-          "torchcode-build.unused-imports"
+          "torchcode-build.unused-imports",
+          "torchcode-build.active-routes"
         ]
       },
       {
@@ -8127,6 +8128,54 @@
       ],
       "title": "找出未使用的导入名",
       "title_en": "Find Unused Import Names"
+    },
+    {
+      "categories": [
+        "Web 开发与数据工程/前端界面与交互设计"
+      ],
+      "description": "给定路由列表与要删除的前缀，返回不以该前缀开头的路由并保持原顺序。\n\n### 函数签名\n```python\ndef active_routes(routes: list[str], removed_prefix: str) -> list[str]:\n    pass\n```",
+      "description_en": "Given a list of routes and a prefix to remove, return the routes that do not start with that prefix, preserving order.\n\n### Signature\n```python\ndef active_routes(routes: list[str], removed_prefix: str) -> list[str]:\n    pass\n```",
+      "difficulty": "Easy",
+      "examples": [
+        {
+          "explanation": "审阅路由被删除，其余保留。",
+          "explanation_en": "The review routes are removed, the rest stay.",
+          "input": "active_routes(['/api/wishes', '/api/wish-review', '/wishlist'], '/api/wish-review')",
+          "output": "['/api/wishes', '/wishlist']"
+        },
+        {
+          "explanation": "没有匹配时原样返回。",
+          "explanation_en": "No match returns the list unchanged.",
+          "input": "active_routes(['/api/wishes'], '/api/wish-review')",
+          "output": "['/api/wishes']"
+        }
+      ],
+      "initial_code": "# ✏️ YOUR IMPLEMENTATION HERE\n\ndef active_routes(routes: list[str], removed_prefix: str) -> list[str]:\n    pass\n",
+      "key": "torchcode-build.active-routes",
+      "solution": "### 背景与直觉\n删除一个功能就是按前缀过滤掉它的路由。\n\n### 核心思路与手算推演\n逐个检查路由是否以被删前缀开头，保留不匹配的。\n\n### 完整代码\n```python\ndef active_routes(routes, removed_prefix):\n    return [route for route in routes if not route.startswith(removed_prefix)]\n```\n\n### 复杂度分析\n时间 O(n)，空间 O(n)。\n\n### 常见误区\n- 用子串匹配会误删名字相近的路由，必须用前缀匹配。\n\n**一句话记住**：前缀过滤，顺序不变。",
+      "solution_en": "### Context & Intuition\nDeleting a feature means filtering out its routes by prefix.\n\n### Core Idea & Hand-Worked Trace\nCheck each route against the removed prefix and keep the non-matches.\n\n### Complete Code\n```python\ndef active_routes(routes, removed_prefix):\n    return [route for route in routes if not route.startswith(removed_prefix)]\n```\n\n### Complexity Analysis\nTime O(n), space O(n).\n\n### Common Pitfalls\n- Substring matching deletes similarly named routes; use prefix matching.\n\n**Key Takeaway**: Prefix filter, order preserved.",
+      "test_cases": [
+        {
+          "code": "assert active_routes(['/api/wishes', '/api/wish-review', '/wishlist'], '/api/wish-review') == ['/api/wishes', '/wishlist']",
+          "enabled": true,
+          "id": "removes-review",
+          "name": "Removes review routes"
+        },
+        {
+          "code": "assert active_routes(['/api/wishes'], '/api/wish-review') == ['/api/wishes']",
+          "enabled": true,
+          "id": "no-match",
+          "name": "No match unchanged"
+        },
+        {
+          "code": "assert active_routes([], '/api/wish-review') == []",
+          "enabled": true,
+          "id": "empty",
+          "name": "Empty input"
+        }
+      ],
+      "title": "删除功能后保留的路由",
+      "title_en": "Routes Kept After Deleting a Feature"
     }
   ]
 }

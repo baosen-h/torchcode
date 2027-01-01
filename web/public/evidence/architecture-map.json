@@ -225,6 +225,20 @@
   "changes": [
     {
       "date": "2027-01-01",
+      "id": "delete-review-key",
+      "summary": {
+        "en": "Delete the Wish Pool reviewer-key feature: remove the API-keys UI and /wish-review page, the /api/wish-review and review-access endpoints, the tc_review_ auth path, and the wish_review_grants storage tables (dropped on init). The agent token already reads, claims, and finishes wishes, so the read-only reviewer key is redundant; fewer functions, clearer surface.",
+        "zh-CN": "删除许愿池审阅密钥功能：移除 API 密钥界面与 /wish-review 页面、/api/wish-review 与 review-access 接口、tc_review_ 鉴权路径及 wish_review_grants 存储表（初始化时自动删除旧表）。Agent 令牌已可读取、认领与完成许愿，只读审阅密钥不再需要，功能更少更清晰。"
+      },
+      "title": {
+        "en": "Delete the reviewer key, keep only the agent token",
+        "zh-CN": "删除审阅密钥，只保留 Agent 令牌"
+      },
+      "problemKey": "torchcode-build.active-routes",
+      "problemId": "custom_1bd28b97c380539383b0a5fa5e8e0b4c"
+    },
+    {
+      "date": "2027-01-01",
       "id": "maintenance-dead-code-fuzz-ci",
       "summary": {
         "zh-CN": "删除经 pyflakes 验证的未使用导入并新增标准库死代码门禁脚本；模糊测试扩展为全路由畸形请求扫描（零 5xx）。审计确认无实验分支、无功能开关、前端依赖全部在用且重型库已按需加载，JS 包体积不变。CI 工作流文件因 GitHub 集成权限无法由 Muse 修改，浅克隆与缓存精简留待有权限的代理。",
