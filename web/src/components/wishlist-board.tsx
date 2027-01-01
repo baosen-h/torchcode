@@ -87,11 +87,6 @@ const WishPromptModal = dynamic(
 
 export type { WishlistSnapshot };
 type Snapshot = WishlistSnapshot;
-const WishReviewAccess = dynamic(
-  () => import("./wish-review-access").then((module) => module.WishReviewAccess),
-  { loading: DialogLoading },
-);
-
 const WISHLIST_PREFS_KEY = "torchcode_wishlist_prefs_v1";
 const WISHES_PER_PAGE = 12;
 const FEEDBACK_STATUS_LABELS: Record<"active" | "resolved" | "canceled", string> = {
@@ -229,7 +224,6 @@ export function WishlistBoard({
   const { account } = useLibraryIdentity();
   const canEdit = !account || account.role === "owner";
   const [snapshot, setSnapshot] = useState(initialSnapshot);
-  const [reviewAccessOpen, setReviewAccessOpen] = useState(false);
   const [sortMode, setSortMode] = useState<"latest" | "queue">("latest");
   const [selectedId, setSelectedId] = useState(() => {
     if (!initialSnapshot?.wishes.length) return "";
@@ -829,12 +823,6 @@ export function WishlistBoard({
               </span>
             </div>
           )}
-          {account?.role === "owner" && (
-            <button type="button" className="button" onClick={() => setReviewAccessOpen(true)}>
-              <ShieldCheck size={14} />
-              {t("API 密钥")}
-            </button>
-          )}
           <Link
             className="button"
             href="/visual-assets"
@@ -854,9 +842,6 @@ export function WishlistBoard({
           )}
         </div>
       </div>
-      )}
-      {account?.role === "owner" && reviewAccessOpen && (
-        <WishReviewAccess onClose={() => setReviewAccessOpen(false)} />
       )}
       {error && (
         <div className="wishlist-error" role="alert">
